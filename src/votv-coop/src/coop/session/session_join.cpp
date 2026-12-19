@@ -1,4 +1,4 @@
-// coop/session/session_join.cpp -- the session manager's join lane: a lobby join through its master,
+// coop/session/session_join.cpp -- the session manager's join lane: a lobby join through its master, a join by game code,
 // a Join by address to an address and a P2P connect to an identity, the join password the prompt lends
 // them, and the version pre-flight a lobby join makes first. The host lane is session_manager.cpp.
 
@@ -9,7 +9,9 @@
 #include "coop/config/config.h"           // Resolve* -- the join password and host identity rows
 #include "coop/config/config_registry.h"
 #include "coop/net/endpoint_log.h"
+#include "coop/net/lobby_code.h"    // the classifier, the answers' meaning and the seam of a join by code
 #include "coop/net/master_slots.h"  // DefaultSignalingUrl -- a P2P connect's relay when none is named
+#include "coop/net/peer_identity.h"  // LocalIdentityString -- a code that names this machine's own game
 #include "coop/net/protocol.h"      // kProtocolVersion, kDefaultPort, kReleasesUrl
 #include "coop/session/host_state.h"  // the action latch, QueueStart, SubstrateRefusal, host_notice::Say
 #include "coop/session/join_progress.h"
@@ -21,6 +23,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <optional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -35,6 +38,7 @@ using coop::host_state::SubstrateRefusal;
 namespace {
 
 namespace lobby = coop::net::lobby;
+namespace lobby_code = coop::net::lobby_code;
 namespace slots = coop::net::master_slots;
 
 // The password for the join the player is about to make, set by the prompt just before Connect
@@ -122,6 +126,45 @@ PreflightVerdict VersionMismatchVerdict(const std::string& hostGame, int hostPro
         break;
     }
     return {};
+}
+
+// The back half of a join the master answered, for a lobby id and for a code alike: the answer's dial, Direct or P2P, queued as
+// the session start, with `password` for the host's admission. `who` names the join in the log, and is never a code. A direct
+// address that does not parse fails the join here. `masterOrigin` is the answering master's slot, which a P2P dial's relay
+// inherits for the online-services backstop.
+void DialFromJoinInfo(const lobby::JoinInfo& info, const std::string& password, net::online_services::Origin masterOrigin,
+                      const std::string& who) {
+    net::Config cfg;
+    cfg.role = net::Role::Client;
+    if (info.direct) {
+        // A direct lobby: the master handed us the host's forwarded ip:port, a plain
+        // LanDirect dial, the browser's manual Join by address shape.
+        std::string host;
+        uint16_t port = 0;
+        if (!ParseHostPort(info.addr, host, port)) {
+            UE_LOGW("session_manager: %s -- bad direct addr '%s'", who.c_str(),
+                    ue_wrap::log::Addr(info.addr).c_str());
+            coop::join_progress::Fail(net::EndReason::BadAddress, "");
+            return;
+        }
+        cfg.topology = net::Topology::LanDirect;
+        cfg.peerIp = host;
+        cfg.port = port;
+        cfg.lobbyPassword = password;
+        // Which host is at that address, when the master says: the binding a locked
+        // DIRECT lobby needs before the joiner may send a password proof. Empty against
+        // an old master, deliberately: open direct lobbies join fine, locked ones
+        // refuse with a sentence.
+        cfg.hostIdentity = info.hostIdentity;
+        QueueStart(cfg, 0);   // a client start: no world to check
+        UE_LOGI("session_manager: JOIN ready -- DIRECT lobby (LanDirect dial; session boot = harness Tier 2)");
+        return;
+    }
+    cfg = LobbyP2PConfig(net::Role::Client, info, masterOrigin);
+    cfg.hostIdentity = info.hostIdentity;
+    cfg.lobbyPassword = password;
+    QueueStart(cfg, 0);   // a client start: no world to check
+    UE_LOGI("session_manager: JOIN ready -- host=%s (session boot = harness Tier 2)", info.hostIdentity.c_str());
 }
 
 }  // namespace
@@ -215,39 +258,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
             }
             const lobby::JoinInfo info = lobby::LobbyClient::Join(masterUrl, lobbyId, 8000);
             if (info.ok && !coop::shutdown::IsShuttingDown()) {
-                net::Config cfg;
-                cfg.role = net::Role::Client;
-                if (info.direct) {
-                    // A direct lobby: the master handed us the host's forwarded ip:port, a plain
-                    // LanDirect dial, the browser's manual Join by address shape.
-                    std::string host;
-                    uint16_t port = 0;
-                    if (!ParseHostPort(info.addr, host, port)) {
-                        UE_LOGW("session_manager: JoinLobby '%s' -- bad direct addr '%s'",
-                                lobbyId.c_str(), ue_wrap::log::Addr(info.addr).c_str());
-                        coop::join_progress::Fail(net::EndReason::BadAddress, "");
-                        g_actionBusy.store(false);
-                        return;
-                    }
-                    cfg.topology = net::Topology::LanDirect;
-                    cfg.peerIp = host;
-                    cfg.port = port;
-                    cfg.lobbyPassword = TakeJoinPassword();
-                    // Which host is at that address, when the master says: the binding a locked
-                    // DIRECT lobby needs before the joiner may send a password proof. Empty against
-                    // an old master, deliberately: open direct lobbies join fine, locked ones
-                    // refuse with a sentence.
-                    cfg.hostIdentity = info.hostIdentity;
-                    QueueStart(cfg, 0);   // a client start: no world to check
-                    UE_LOGI("session_manager: JOIN ready -- DIRECT lobby (LanDirect dial; session boot = harness Tier 2)");
-                } else {
-                    cfg = LobbyP2PConfig(net::Role::Client, info, slots::OriginOf(masterUrl));
-                    cfg.hostIdentity = info.hostIdentity;
-                    cfg.lobbyPassword = TakeJoinPassword();
-                    QueueStart(cfg, 0);   // a client start: no world to check
-                    UE_LOGI("session_manager: JOIN ready -- host=%s (session boot = harness Tier 2)",
-                            info.hostIdentity.c_str());
-                }
+                DialFromJoinInfo(info, TakeJoinPassword(), slots::OriginOf(masterUrl), "JoinLobby '" + lobbyId + "'");
             } else if (!info.ok) {
                 UE_LOGW("session_manager: JoinLobby '%s' failed", lobbyId.c_str());
                 coop::join_progress::Fail(net::EndReason::MasterUnreachable, "");
@@ -258,6 +269,68 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
             }
         } catch (const std::exception& e) {
             UE_LOGW("session_manager: JoinLobby worker exception: %s", e.what());
+            coop::join_progress::Fail(net::EndReason::JoinError, e.what());
+        }
+        g_actionBusy.store(false);
+    }).detach();
+    return true;
+}
+
+bool JoinByCode(const std::string& code, const std::string& password, net::Refusal* refused) {
+    if (refused) *refused = net::Refusal{};
+    if (RefusedBySubstrate("JOIN by code", refused)) return false;
+    // The classifier is the one gate on what leaves this machine: a window has already said why it would not send, and a
+    // caller that is no window gets the same answer.
+    const std::optional<std::string> sendable = lobby_code::NormaliseForSend(code);
+    if (!sendable) {
+        UE_LOGW("session_manager: JoinByCode ignored -- that is not a game code");
+        return false;
+    }
+    const std::string held = lobby_code::CodeJoinRefusal();
+    if (!held.empty()) {
+        UE_LOGW("session_manager: JoinByCode refused -- %s", held.c_str());
+        return false;
+    }
+    const slots::Slot master = slots::Selected();
+    const std::string problem = lobby_code::MasterProblem(master.url, slots::SelectedIndex());
+    if (!problem.empty()) {
+        UE_LOGW("session_manager: JoinByCode refused -- %s", problem.c_str());
+        return false;
+    }
+    if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- JoinByCode ignored"); return false; }
+    // The password is lent as a lobby join's is: set now, taken by the dial.
+    SetJoinPassword(password);
+    UE_LOGI("session_manager: JoinByCode -- asking the %s list", slots::LogName(master.url).c_str());
+    NoteAttempt(JoinRoute::CodeScreen, std::string());
+    coop::join_progress::BeginConnect("the server", coop::join_progress::Stage::FindingHost);
+    // The code is copied into the worker's request and appears in no string it formats.
+    std::thread([masterUrl = master.url, request = *sendable] {
+        try {
+            if (coop::shutdown::IsShuttingDown()) {
+                coop::join_progress::Fail(net::EndReason::ShuttingDown, "");
+                g_actionBusy.store(false);
+                return;
+            }
+            const lobby::JoinInfo info = lobby::LobbyClient::JoinByCode(masterUrl, request, 8000);
+            if (!info.ok) {
+                const net::EndReason why = lobby_code::ReasonOf(info.status, info.error);
+                UE_LOGW("session_manager: JoinByCode failed -- [%s]", net::Describe(why).id);
+                coop::join_progress::Fail(why, "");
+            } else if (coop::shutdown::IsShuttingDown()) {
+                coop::join_progress::Fail(net::EndReason::ShuttingDown, "");
+            } else if (!coop::net::peer_identity::LocalIdentityString().empty() &&
+                       info.hostIdentity == coop::net::peer_identity::LocalIdentityString()) {
+                // A host typing its own code, refused as its own lobby id is (JoinLobby): a joiner never connects to itself.
+                // The cover is already up, so the join is cancelled, which is silent.
+                UE_LOGW("session_manager: refusing to join our OWN game by code -- you are the host");
+                coop::host_notice::Say(l10n::T("That's your own server -- you're already hosting it."));
+                coop::join_progress::RequestCancel();
+            } else {
+                UE_LOGI("session_manager: joined by code: conn=%s", info.direct ? "direct" : "p2p");
+                DialFromJoinInfo(info, TakeJoinPassword(), slots::OriginOf(masterUrl), "JoinByCode");
+            }
+        } catch (const std::exception& e) {
+            UE_LOGW("session_manager: JoinByCode worker exception: %s", e.what());
             coop::join_progress::Fail(net::EndReason::JoinError, e.what());
         }
         g_actionBusy.store(false);

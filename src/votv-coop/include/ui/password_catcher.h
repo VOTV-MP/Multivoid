@@ -1,11 +1,12 @@
-// ui/password_catcher.h -- a join the Join by address window started and the host refused for its password brings the player
-// back to that window, never to the end-reason dialog.
+// ui/password_catcher.h -- a join the Join by IP window or the Join by code window started and the host refused for its
+// password brings the player back to that window, never to the end-reason dialog.
 //
 // The refusal listener (coop/session/join_progress) is told BEFORE a notice is stashed. It consumes a refusal only when the
-// attempt in flight came from the direct window (session_manager::CurrentJoinAttempt) and the code is a missing, required
-// or wrong password: it records the address, and no notice is stashed, so the dialog never shows. The next main-menu tick
-// turns the record into an ask: the window opens with the address filled, the password box empty and focused, and the reason
-// under the boxes. Any other refusal, and every other route, is the dialog's, as it was.
+// attempt in flight came from one of the two windows (session_manager::CurrentJoinAttempt) and the code is a missing, required
+// or wrong password: it records the address (a code join has none, and the code is never held here), and no notice is stashed,
+// so the dialog never shows. The next main-menu tick turns the record into an ask: the window opens with the address filled,
+// the password box empty and focused, and the reason under the boxes. Any other refusal, and every other route, is the
+// dialog's, as it was.
 
 #pragma once
 
@@ -13,10 +14,11 @@
 
 namespace ui::password_catcher {
 
-// What the next showing of the direct window answers.
+// What the next showing of a window answers, and which window it is.
 struct Ask {
     std::string address;
     std::string line;   // UTF-8, the reason under the boxes
+    bool        code = false;   // the Join by code window answers it, not the Join by IP window
 };
 
 // Registers the refusal listener, once, unless the drill's red arm leaves it off. Main-menu tick, game thread.
@@ -28,7 +30,6 @@ bool Tick();
 
 // The ask the window's showing answers; true once, then it is gone. Game thread.
 bool TakeAsk(Ask& out);
-
 // The player chose a route to a screen, or the intent to open went unconsumed: an ask left over is not theirs. Game thread.
 void ForgetAsk();
 

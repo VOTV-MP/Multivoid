@@ -165,6 +165,10 @@ public:
     // through an announce's POST. Any thread.
     std::string OwnLobbyId() const;
 
+    // The join code the master last told this host, empty while it holds no lobby or the master told none (an older master).
+    // A capability: the caller shows it to its own player and logs none of it. Any thread.
+    std::string HeldCode() const;
+
 private:
     void HeartbeatLoop();
     // Heartbeat thread: POSTs the kept request again.

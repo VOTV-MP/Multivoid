@@ -389,6 +389,11 @@ std::string LobbyAnnouncer::OwnLobbyId() const {
     return active_.load() ? lobbyId_ : std::string();
 }
 
+std::string LobbyAnnouncer::HeldCode() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return active_.load() ? request_.heldCode : std::string();
+}
+
 ReannounceResult LobbyAnnouncer::Reannounce() {
     ReannounceResult out;
     if (stop_.load() || coop::shutdown::IsShuttingDown()) { out.stopped = true; return out; }  // before any POST

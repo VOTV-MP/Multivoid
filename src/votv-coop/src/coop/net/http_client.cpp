@@ -75,6 +75,18 @@ bool SplitHostPort(const std::string& in, std::string& host, uint16_t& port, boo
 
 }  // namespace
 
+bool IsLoopbackLiteral(const std::string& host) {
+    return host == "127.0.0.1" || host == "::1" || host == "[::1]";
+}
+
+bool IsCleartextOffLoopback(const std::string& hostPort) {
+    std::string host;
+    uint16_t port = 0;
+    bool secure = true;
+    if (!SplitHostPort(hostPort, host, port, secure)) return false;
+    return !secure && !IsLoopbackLiteral(host);
+}
+
 // The name a lobby proof is signed for, by the rules of the master's canon_host_name
 // (server/src/common.rs), whose cases server/tests/vectors/master_names.json holds for both sides:
 // the host Request dials, a login ("name@") dropped, one trailing dot dropped, ASCII lower-cased.
@@ -95,8 +107,8 @@ std::string HostName(const std::string& hostPort) {
 }
 
 Response Request(const online_services::Contact& contact, const std::string& hostPort,
-                 const std::string& path, const char* method, const std::string& body, int timeoutMs,
-                 size_t bodyCap) {
+                 const std::string& path, const char* method, const std::string& body, int timeoutMs, size_t bodyCap,
+                 bool followRedirects) {
     Response out;
 
     std::string host;
@@ -136,6 +148,11 @@ Response Request(const online_services::Contact& contact, const std::string& hos
                                            WINHTTP_DEFAULT_ACCEPT_TYPES,
                                            secure ? WINHTTP_FLAG_SECURE : 0));
     if (!req) return out;
+
+    if (!followRedirects) {
+        DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+        if (!::WinHttpSetOption(req.h, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy))) return out;
+    }
 
     LPCWSTR headers = WINHTTP_NO_ADDITIONAL_HEADERS;
     DWORD headersLen = 0;

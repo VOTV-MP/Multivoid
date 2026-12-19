@@ -65,6 +65,10 @@ struct LobbyRow {
 // nothing to relay).
 struct JoinInfo {
     bool ok = false;
+    // The master's HTTP status (0: it never answered, or a refusal came before the request) and, for a join by code, the
+    // word of its error body when it is one of the five the master speaks (empty otherwise).
+    int status = 0;
+    std::string error;
     bool direct = false;
     std::string addr;            // direct only: "ip:port" to ConnectDirect to
     std::string sessionId;
@@ -166,6 +170,11 @@ public:
     // (ok=false on any failure).
     static JoinInfo Join(const std::string& masterUrl, const std::string& lobbyId,
                          int timeoutMs);
+
+    // Blocking join POST by the game code a host gave (8 characters, as lobby_code::NormaliseForSend makes them). The code
+    // reaches no log line, and an address that would carry it in clear off this machine is refused before anything is sent
+    // (error "insecure"). The answer holds no lobby id, and the POST follows no redirect. Call on a worker thread.
+    static JoinInfo JoinByCode(const std::string& masterUrl, const std::string& code, int timeoutMs);
 
 private:
     // One fetch of `url`'s list, published only if `url` is still the list shown. A worker's body.

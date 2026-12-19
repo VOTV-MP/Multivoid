@@ -613,6 +613,9 @@ msgstr "[[Close it]]"
 msgid "Code %s -- include it in a bug report"
 msgstr "[[Code %s -- include it in a bug report]]"
 
+msgid "Codes need a secure server list address"
+msgstr "[[Codes need a secure server list address]]"
+
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
 msgstr "[[Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour.]]"
 
@@ -1178,9 +1181,15 @@ msgstr "[[No answer from the host.]]"
 msgid "No banned players."
 msgstr "[[No banned players.]]"
 
+msgid "No custom server list is set"
+msgstr "[[No custom server list is set]]"
+
 #, c-format
 msgid "No custom server list set. Set its address in %s."
 msgstr "[[No custom server list set. Set its address in %s.]]"
+
+msgid "No game with this code on the selected server list."
+msgstr "[[No game with this code on the selected server list.]]"
 
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
@@ -1211,6 +1220,9 @@ msgstr "[[No route to the host through its firewall or router.]]"
 
 msgid "No safe place to land there."
 msgstr "[[No safe place to land there.]]"
+
+msgid "No server list address is set"
+msgstr "[[No server list address is set]]"
 
 msgid "No server matches"
 msgstr "[[No server matches]]"
@@ -1811,6 +1823,9 @@ msgstr "[[That is being held]]"
 msgid "That is busy right now."
 msgstr "[[That is busy right now.]]"
 
+msgid "That is not a game code: 8 letters and digits, like ABCD-2345"
+msgstr "[[That is not a game code: 8 letters and digits, like ABCD-2345]]"
+
 msgid "That is not a model the host can print."
 msgstr "[[That is not a model the host can print.]]"
 
@@ -2119,6 +2134,9 @@ msgstr "[[The server list could not reach the host.]]"
 msgid "The server list gave a bad address for this host."
 msgstr "[[The server list gave a bad address for this host.]]"
 
+msgid "The server list is busy, try again shortly."
+msgstr "[[The server list is busy, try again shortly.]]"
+
 msgid "The server list is out of reach. Refresh to try again"
 msgstr "[[The server list is out of reach. Refresh to try again]]"
 
@@ -2223,6 +2241,9 @@ msgstr "[[This server has no settings to change here.]]"
 msgid "This server is full."
 msgstr "[[This server is full.]]"
 
+msgid "This server list does not support game codes."
+msgstr "[[This server list does not support game codes.]]"
+
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr "[[This server needs a password, and nothing told this machine which host it was dialling.]]"
 
@@ -2277,6 +2298,9 @@ msgstr "[[Too many requests; try again in a minute]]"
 
 msgid "Too many searches; wait a minute and press Enter again"
 msgstr "[[Too many searches; wait a minute and press Enter again]]"
+
+msgid "Too many tries. Wait a minute, then try again."
+msgstr "[[Too many tries. Wait a minute, then try again.]]"
 
 msgid "Tools the host grants"
 msgstr "[[Tools the host grants]]"

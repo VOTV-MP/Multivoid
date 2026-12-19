@@ -862,6 +862,10 @@ msgstr "Закрыть"
 msgid "Code %s -- include it in a bug report"
 msgstr "Код %s -- укажите его в отчёте об ошибке"
 
+#: include/coop/net/lobby_code.h
+msgid "Codes need a secure server list address"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
@@ -1770,10 +1774,18 @@ msgstr "Хост не отвечает."
 msgid "No banned players."
 msgstr "Забаненных игроков нет."
 
+#: include/coop/net/lobby_code.h
+msgid "No custom server list is set"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "No custom server list set. Set its address in %s."
 msgstr "Свой список серверов не задан. Укажите его адрес в разделе %s."
+
+#: src/coop/net/end_reason.cpp
+msgid "No game with this code on the selected server list."
+msgstr ""
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -1824,6 +1836,10 @@ msgstr "Нет пути к хосту через его брандмауэр и�
 #, fuzzy
 msgid "No safe place to land there."
 msgstr "Там нет безопасного места для приземления."
+
+#: include/coop/net/lobby_code.h
+msgid "No server list address is set"
+msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -2770,6 +2786,10 @@ msgstr "Это сейчас держат."
 msgid "That is busy right now."
 msgstr "Это сейчас занято."
 
+#: include/coop/net/lobby_code.h
+msgid "That is not a game code: 8 letters and digits, like ABCD-2345"
+msgstr ""
+
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
 msgid "That is not a model the host can print."
@@ -3280,6 +3300,10 @@ msgstr "Список серверов не смог связаться с хос
 msgid "The server list gave a bad address for this host."
 msgstr "Список серверов выдал неверный адрес этого хоста."
 
+#: src/coop/net/end_reason.cpp
+msgid "The server list is busy, try again shortly."
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
 msgid "The server list is out of reach. Refresh to try again"
@@ -3439,6 +3463,10 @@ msgid "This server is full."
 msgstr "Этот сервер заполнен."
 
 #: src/coop/net/end_reason.cpp
+msgid "This server list does not support game codes."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr "Этому серверу нужен пароль, а этот компьютер не знает, к какому хосту он подключался."
@@ -3527,6 +3555,10 @@ msgstr "Слишком много запросов; повторите чере�
 #, fuzzy
 msgid "Too many searches; wait a minute and press Enter again"
 msgstr "Слишком много поисков; подождите минуту и снова нажмите Enter"
+
+#: src/coop/net/end_reason.cpp
+msgid "Too many tries. Wait a minute, then try again."
+msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy

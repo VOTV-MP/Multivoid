@@ -695,6 +695,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/lobby_proof.cpp
     src/coop/net/http_client.cpp
     src/coop/net/lobby_client.cpp
+    src/coop/net/lobby_code.cpp
     src/coop/net/lobby_detail.cpp
     src/coop/net/lobby_find.cpp
     src/coop/net/lobby_announcer.cpp

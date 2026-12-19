@@ -40,10 +40,19 @@ struct Response {
 // payload (Content-Type: application/json); for GET pass an empty body. `timeoutMs`
 // bounds resolve+connect+send+receive each. `bodyCap` bounds the response body read (bytes past it
 // are dropped and the answer is still ok); a caller whose answer can be larger than a master's
-// usual one names its own. Never throws; on any failure returns {ok=false}.
+// usual one names its own. `followRedirects` false answers a 3xx as the status it is, never re-sending the body to the place it
+// names (a request that carries a secret). Never throws; on any failure returns {ok=false}.
 Response Request(const online_services::Contact& contact, const std::string& hostPort,
                  const std::string& path, const char* method, const std::string& body, int timeoutMs,
-                 size_t bodyCap = kDefaultBodyCap);
+                 size_t bodyCap = kDefaultBodyCap, bool followRedirects = true);
+
+// Whether `host` (as Request splits it from a host:port) is a loopback IP literal: 127.0.0.1, ::1 or [::1]. A name is not
+// one, not even localhost, since a name resolves where the machine's resolver says.
+bool IsLoopbackLiteral(const std::string& host);
+
+// Whether `hostPort` names an explicit http:// address whose host is not a loopback literal: a request to it would cross the
+// network in clear. False for a TLS address (schemeless or https://) and for one Request would refuse.
+bool IsCleartextOffLoopback(const std::string& hostPort);
 
 // The host part of `hostPort` as Request extracts it (the same extractor), in the form the master
 // compares: ASCII lower-cased, port, scheme, login and one trailing dot stripped, IPv6 brackets
@@ -59,6 +68,10 @@ inline Response Get(const online_services::Contact& contact, const std::string& 
 inline Response Post(const online_services::Contact& contact, const std::string& hostPort,
                      const std::string& path, const std::string& body, int timeoutMs) {
     return Request(contact, hostPort, path, "POST", body, timeoutMs);
+}
+inline Response PostNoRedirect(const online_services::Contact& contact, const std::string& hostPort,
+                               const std::string& path, const std::string& body, int timeoutMs) {
+    return Request(contact, hostPort, path, "POST", body, timeoutMs, kDefaultBodyCap, /*followRedirects=*/false);
 }
 
 }  // namespace coop::net::http

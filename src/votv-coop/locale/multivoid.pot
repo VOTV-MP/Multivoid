@@ -777,6 +777,10 @@ msgstr ""
 msgid "Code %s -- include it in a bug report"
 msgstr ""
 
+#: include/coop/net/lobby_code.h
+msgid "Codes need a secure server list address"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
 msgstr ""
@@ -1519,9 +1523,17 @@ msgstr ""
 msgid "No banned players."
 msgstr ""
 
+#: include/coop/net/lobby_code.h
+msgid "No custom server list is set"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "No custom server list set. Set its address in %s."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "No game with this code on the selected server list."
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -1562,6 +1574,10 @@ msgstr ""
 
 #: src/coop/cheats/self_teleport.cpp
 msgid "No safe place to land there."
+msgstr ""
+
+#: include/coop/net/lobby_code.h
+msgid "No server list address is set"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -2338,6 +2354,10 @@ msgstr ""
 msgid "That is busy right now."
 msgstr ""
 
+#: include/coop/net/lobby_code.h
+msgid "That is not a game code: 8 letters and digits, like ABCD-2345"
+msgstr ""
+
 #: src/coop/props/printer_job_client.cpp
 msgid "That is not a model the host can print."
 msgstr ""
@@ -2748,6 +2768,10 @@ msgstr ""
 msgid "The server list gave a bad address for this host."
 msgstr ""
 
+#: src/coop/net/end_reason.cpp
+msgid "The server list is busy, try again shortly."
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 msgid "The server list is out of reach. Refresh to try again"
 msgstr ""
@@ -2879,6 +2903,10 @@ msgid "This server is full."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "This server list does not support game codes."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr ""
 
@@ -2949,6 +2977,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "Too many searches; wait a minute and press Enter again"
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "Too many tries. Wait a minute, then try again."
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp

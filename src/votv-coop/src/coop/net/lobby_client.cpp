@@ -154,6 +154,50 @@ void EraseUrl(std::vector<std::string>& v, const std::string& url) {
         if (*it == url) { v.erase(it); return; }
 }
 
+// A join answer's dial fields, read the same way whether the join named a lobby id or a code; `ok` says they carry what a
+// dial needs. Logs nothing: the caller words its own failure.
+void ReadJoinAnswer(const J::Json& j, JoinInfo& info) {
+    // A direct lobby: the whole join capability is the host's address.
+    if (J::Str(j, "conn") == "direct") {
+        info.direct = true;
+        info.addr = J::Str(j, "addr");
+        // The host identity is parsed here too. It is read again below on the P2P path, and this
+        // branch returns before reaching that, so a direct join once arrived with an empty
+        // identity, the client had nothing to bind the answering key to, and a locked direct lobby
+        // refused every browser join; an early return inherits none of the branch it skips.
+        // Optional, not required: `ok` stays keyed on the address alone, since an older master does
+        // not send the field and making it mandatory would turn every direct join against a
+        // not-yet-updated master into a hard failure, losing open direct lobbies to fix a case that
+        // only affects locked ones. Empty means unbound, a true statement about what the joiner
+        // knows.
+        info.hostIdentity = J::StrN(j, "hostIdentity", 80);
+        info.ok = !info.addr.empty();
+        return;
+    }
+    // Length-cap the identities, URLs and tokens: a hostile or on-path master must not feed
+    // oversized strings into the transport config. The TURN block is read as the host's announce
+    // reads it (json_util.h).
+    info.sessionId      = J::StrN(j, "sessionId", 64);
+    // 80, not 64: a durable identity renders as a prefix plus 64 hex, 68 chars, and a cap of 64
+    // would truncate it into a name that dials nobody, which reads as P2P being broken rather than
+    // a string being cut. The peer identity is no longer read at all (see JoinInfo); it was
+    // retired server-side only once the last cohort that required it was, since a field dead in
+    // the tree can still be load-bearing on the wire.
+    info.hostIdentity   = J::StrN(j, "hostIdentity", 80);
+    info.signalingUrl   = J::StrN(j, "signalingUrl", 128);
+    info.signalingToken = J::StrN(j, "signalingToken", 128);
+    info.stun           = J::StrN(j, "stun", 128);
+    info.turn           = J::ParseTurnCredential(j);
+    // The host identity to dial and a signaling endpoint are the minimum to start P2P.
+    info.ok = !info.hostIdentity.empty() && !info.signalingUrl.empty();
+}
+
+// The words of the master's error bodies a join by code reads (server/src/lobby/join_code.rs, and lobby.rs for an old master).
+// Any other body's word is dropped, so nothing a server echoes is kept or logged.
+bool IsKnownErrorWord(const std::string& w) {
+    return w == "no such code" || w == "bad code" || w == "lobbyId required" || w == "busy" || w == "rate";
+}
+
 }  // namespace
 
 void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& versionFilter) {
@@ -362,43 +406,49 @@ JoinInfo LobbyClient::Join(const std::string& masterUrl, const std::string& lobb
         UE_LOGW("lobby: join '%s' -- malformed response", lobbyId.c_str());
         return info;
     }
-    // A direct lobby: the whole join capability is the host's address.
-    if (J::Str(j, "conn") == "direct") {
-        info.direct = true;
-        info.addr = J::Str(j, "addr");
-        // The host identity is parsed here too. It is read again below on the P2P path, and this
-        // branch returns before reaching that, so a direct join once arrived with an empty
-        // identity, the client had nothing to bind the answering key to, and a locked direct lobby
-        // refused every browser join; an early return inherits none of the branch it skips.
-        // Optional, not required: `ok` stays keyed on the address alone, since an older master does
-        // not send the field and making it mandatory would turn every direct join against a
-        // not-yet-updated master into a hard failure, losing open direct lobbies to fix a case that
-        // only affects locked ones. Empty means unbound, a true statement about what the joiner
-        // knows.
-        info.hostIdentity = J::StrN(j, "hostIdentity", 80);
-        info.ok = !info.addr.empty();
-        if (!info.ok) UE_LOGW("lobby: join '%s' -- direct response missing addr", lobbyId.c_str());
+    info.status = resp.status;
+    ReadJoinAnswer(j, info);
+    if (!info.ok) {
+        UE_LOGW("lobby: join '%s' -- %s", lobbyId.c_str(),
+                info.direct ? "direct response missing addr" : "response missing identities/signaling");
+    }
+    return info;
+}
+
+JoinInfo LobbyClient::JoinByCode(const std::string& masterUrl, const std::string& code, int timeoutMs) {
+    JoinInfo info;
+    // A code is a capability: it never crosses the network in clear, and a loopback literal (a lab master on this machine)
+    // is not the network.
+    if (http::IsCleartextOffLoopback(masterUrl)) {
+        UE_LOGW("lobby: join by code -- refused, the server list address is not secure");
+        info.error = "insecure";
         return info;
     }
-    // Length-cap the identities, URLs and tokens: a hostile or on-path master must not feed
-    // oversized strings into the transport config. The TURN block is read as the host's announce
-    // reads it (json_util.h).
-    info.sessionId      = J::StrN(j, "sessionId", 64);
-    // 80, not 64: a durable identity renders as a prefix plus 64 hex, 68 chars, and a cap of 64
-    // would truncate it into a name that dials nobody, which reads as P2P being broken rather than
-    // a string being cut. The peer identity is no longer read at all (see JoinInfo); it was
-    // retired server-side only once the last cohort that required it was, since a field dead in
-    // the tree can still be load-bearing on the wire.
-    info.hostIdentity   = J::StrN(j, "hostIdentity", 80);
-    info.signalingUrl   = J::StrN(j, "signalingUrl", 128);
-    info.signalingToken = J::StrN(j, "signalingToken", 128);
-    info.stun           = J::StrN(j, "stun", 128);
-    info.turn           = J::ParseTurnCredential(j);
-    // The host identity to dial and a signaling endpoint are the minimum to start P2P.
-    info.ok = !info.hostIdentity.empty() && !info.signalingUrl.empty();
-    if (!info.ok) {
-        UE_LOGW("lobby: join '%s' -- response missing identities/signaling", lobbyId.c_str());
+    J::Json b;
+    b["code"] = code;
+    const http::Response resp = http::PostNoRedirect({"join_code"}, masterUrl, "/v1/join", J::Dump(b), timeoutMs);
+    if (!resp.ok) {
+        UE_LOGW("lobby: join by code -- master unreachable");
+        return info;
     }
+    info.status = resp.status;
+    J::Json j;
+    const bool parsed = J::ParseObject(resp.body, j);
+    if (resp.status != 200) {
+        // An old master's 400 is told by its exact body (json_util.h); a current master's error word is read only when it
+        // is one of the words it speaks.
+        if (J::IsOldMasterLobbyIdRequired(resp)) info.error = "lobbyId required";
+        else if (parsed && IsKnownErrorWord(J::StrN(j, "error", 32))) info.error = J::StrN(j, "error", 32);
+        UE_LOGW("lobby: join by code -- master answered %d %s", resp.status,
+                info.error.empty() ? "(no known word)" : info.error.c_str());
+        return info;
+    }
+    if (!parsed) {
+        UE_LOGW("lobby: join by code -- malformed response");
+        return info;
+    }
+    ReadJoinAnswer(j, info);
+    if (!info.ok) UE_LOGW("lobby: join by code -- the answer lacks what a dial needs");
     return info;
 }
 

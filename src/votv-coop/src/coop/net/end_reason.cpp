@@ -58,8 +58,12 @@ constexpr Row kRows[] = {
     {EndReason::ScriptHooksUnavailable, {"MV-J32", L10N_MARK("Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.")}},
     {EndReason::HostJoinUnreadable,    {"MV-J33", L10N_MARK("The host sent join data this game could not read. Make sure you both run the same Multivoid build.")}},
     {EndReason::OnlineServicesOff,     {"MV-J34", L10N_MARK("Online services are off. Turn them on in Settings > Multiplayer to use the relay.")}},
+    {EndReason::CodeUnknown,           {"MV-J35", L10N_MARK("No game with this code on the selected server list.")}},
+    {EndReason::CodeBusy,              {"MV-J36", L10N_MARK("The server list is busy, try again shortly.")}},
+    {EndReason::CodeTooMany,           {"MV-J37", L10N_MARK("Too many tries. Wait a minute, then try again.")}},
+    {EndReason::CodeUnsupported,       {"MV-J38", L10N_MARK("This server list does not support game codes.")}},
     // H -- the host decided
-    {EndReason::WrongPassword,           {"MV-H01", L10N_MARK("Wrong password.")}},
+    {EndReason::WrongPassword,          {"MV-H01", L10N_MARK("Wrong password.")}},
     {EndReason::PasswordRequired,        {"MV-H02", L10N_MARK("This server needs a password.")}},
     {EndReason::TooManyPasswordAttempts, {"MV-H03", L10N_MARK("Too many password attempts. Try again in ten minutes.")}},
     {EndReason::HostCannotCheckPassword, {"MV-H04", L10N_MARK("The host could not check the password.")}},

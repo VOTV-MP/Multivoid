@@ -22,6 +22,7 @@
 #include "coop/net/end_reason.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/latest_wins.h"
+#include "coop/net/lobby_code.h"
 #include "coop/net/lobby_password.h"
 #include "coop/net/lobby_proof.h"
 #include "coop/net/peer_admission.h"
@@ -66,6 +67,10 @@ void RunAll() {
     // And the end-reason table every close names a code from: ids unique and in their family,
     // and a code surviving the trip through the transport's end reason.
     coop::net::end_reason::RunSelftest();
+    // And the game code a joiner types: the classifier's table, what each answer of the server list means, where a code may be
+    // sent, and that driving them leaves no piece of a code in a log line. A wrong verdict sends a code nowhere or somewhere it
+    // should not go, and reads as a typo.
+    coop::net::lobby_code::RunSelftest();
     // And the per-source history behind the connection cap and the password-guess bound: a count
     // that refuses, a refusal that lifts, a window that slides, a full table that refuses nobody.
     coop::net::connect_history::RunSelftest();

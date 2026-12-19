@@ -96,9 +96,18 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
 enum class VersionTier { Compatible, GameTarget, GameBuild, HostOlder, HostNewer };
 VersionTier VersionMismatchTier(const std::string& hostGame, int hostProto, const std::string& hostGameBuild);
 
-// How a join attempt was started, which decides who answers its refusal: the Join by address window (it asks the player
-// again for what the host wanted), a browser row (the end-reason dialog), or any other door (a drill, a scripted start).
-enum class JoinRoute { Other, BrowserRow, DirectScreen };
+// Join by the game code a host gave, through the selected master (the same master for the code and for everything after it).
+// `code` is what lobby_code::NormaliseForSend accepts; `password` is the one the host's window asked for, empty when it did
+// not. The request runs on a worker and the answer takes the dial a lobby join takes. True when accepted (the window closes);
+// false when the code is not a code, the lobby_code::CodeJoinRefusal seam is up, the selected master has no address, this build
+// starts no session (`refused`, reset on entry, gets the code) or another action is in flight. The code is never logged and
+// never stored; it lives in the worker's request only. The attempt is recorded as JoinRoute::CodeScreen.
+bool JoinByCode(const std::string& code, const std::string& password, coop::net::Refusal* refused = nullptr);
+
+// How a join attempt was started, which decides who answers its refusal: the Join by IP window and the Join by code window
+// (each asks the player again for what the host wanted), a browser row (the end-reason dialog), or any other door (a drill, a
+// scripted start).
+enum class JoinRoute { Other, BrowserRow, DirectScreen, CodeScreen };
 
 // The route of the attempt last begun, and for a direct one the address as typed. Set where the attempt's loading state
 // begins, so it always describes the attempt a refusal belongs to. Safe from any thread.

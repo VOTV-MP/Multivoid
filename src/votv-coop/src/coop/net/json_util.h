@@ -129,6 +129,15 @@ inline bool IsOldMasterNotFound(const http::Response& resp) {
     return it != j.end() && it->is_string() && it->get<std::string>() == "not found";
 }
 
+// A master that predates join codes answers a join with no `lobbyId` exactly this (server/src/lobby.rs's 400), so a join by
+// code reaching it is told apart from a proxy's own 400.
+inline bool IsOldMasterLobbyIdRequired(const http::Response& resp) {
+    Json j;
+    if (resp.status != 400 || !ParseObject(resp.body, j) || j.size() != 1) return false;
+    auto it = j.find("error");
+    return it != j.end() && it->is_string() && it->get<std::string>() == "lobbyId required";
+}
+
 // Serialize a body with the `replace` error handler: a string containing invalid UTF-8 (a user
 // pasting odd bytes into the host-name box) yields replacement chars instead of THROWING
 // json::type_error -- which, escaping a detached worker thread, would std::terminate the whole game

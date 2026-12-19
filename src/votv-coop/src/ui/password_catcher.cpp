@@ -24,6 +24,7 @@ struct Recorded {
     bool        wrong = false;
     std::string address;
     bool        pending = false;
+    bool        code = false;   // the attempt came from the Join by code window
 };
 std::mutex g_mu;
 Recorded   g_recorded;
@@ -35,11 +36,13 @@ bool       g_askPending = false;
 bool OnRefusal(coop::net::EndReason code) {
     using coop::net::EndReason;
     const bool wrong = code == EndReason::WrongPassword;
-    if (!wrong && code != EndReason::PasswordMissing && code != EndReason::PasswordRequired) return false;
+    const bool password = wrong || code == EndReason::PasswordMissing || code == EndReason::PasswordRequired;
     const sm::JoinAttempt attempt = sm::CurrentJoinAttempt();
-    if (attempt.route != sm::JoinRoute::DirectScreen) return false;
+    const bool fromCode = attempt.route == sm::JoinRoute::CodeScreen;
+    if (!password) return false;
+    if (attempt.route != sm::JoinRoute::DirectScreen && !fromCode) return false;
     std::lock_guard<std::mutex> lk(g_mu);
-    g_recorded = Recorded{wrong, attempt.address, true};
+    g_recorded = Recorded{wrong, attempt.address, true, fromCode};
     return true;
 }
 
@@ -60,11 +63,15 @@ bool Tick() {
         if (!g_recorded.pending) return false;
         in = g_recorded;
         g_recorded = Recorded{};
-        g_ask = Ask{in.address, Line(in.wrong)};
+        g_ask = Ask{in.address, Line(in.wrong), in.code};
         g_askPending = true;
     }
-    UE_LOGI("password-catcher: %s refusal consumed before the stash -- the direct window reopens for %s",
-            in.wrong ? "wrong password" : "password needed", in.address.c_str());
+    if (in.code)
+        UE_LOGI("password-catcher: %s refusal consumed before the stash -- the code window reopens",
+                in.wrong ? "wrong password" : "password needed");
+    else
+        UE_LOGI("password-catcher: %s refusal consumed before the stash -- the direct window reopens for %s",
+                in.wrong ? "wrong password" : "password needed", in.address.c_str());
     return true;
 }
 
