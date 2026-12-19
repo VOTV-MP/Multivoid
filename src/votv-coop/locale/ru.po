@@ -9,2137 +9,2502 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: src/ui/host_window_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "  (+%llu bkp)"
-msgstr ""
+msgstr "  (+%llu копий)"
 
 #: src/ui/chat_input.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
-msgstr ""
+msgstr "  ... (%1$d/%2$d)"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%.0f cm"
-msgstr ""
+msgstr "%.0f см"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$.1f / %2$.1f MB"
-msgstr ""
+msgstr "%1$.1f / %2$.1f МБ"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$d of %2$d items"
-msgstr ""
+msgstr "%1$d из %2$d предметов"
 
 #: src/ui/server_browser_table.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$d/%2$d"
-msgstr ""
+msgstr "%1$d/%2$d"
 
 #: src/ui/server_browser_table.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$d/%2$d full"
-msgstr ""
+msgstr "заполнено %1$d/%2$d"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s  |  %2$s"
-msgstr ""
+msgstr "%1$s  |  %2$s"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "%1$s  |  %2$s\n"
 "Can wreck a save: Ctrl+click to trigger."
 msgstr ""
+"%1$s  |  %2$s\n"
+"Может испортить сохранение: Ctrl+щелчок, чтобы запустить."
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "%1$s  |  Day %2$d\n"
 "%3$d pts  |  HP %4$.0f/%5$.0f"
 msgstr ""
+"%1$s  |  День %2$d\n"
+"%3$d очк.  |  Здоровье %4$.0f/%5$.0f"
 
 #: src/coop/content_policy/transfer_hud.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
-msgstr ""
+msgstr "%1$s %2$llu/%3$llu (%4$s из %5$s)"
 
 #: src/coop/content_policy/transfer_hud.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr ""
+msgstr "%1$s %2$llu/%3$llu (%4$s из %5$s), не удалось: %6$llu"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
-msgstr ""
+msgstr "%1$s (%2$llu КБ)"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s (dev; latest released b%2$d)"
-msgstr ""
+msgstr "%1$s (разработка; последний выпуск: b%2$d)"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
-msgstr ""
+msgstr "%1$s (последние %2$llu КБ из %3$llu КБ)"
 
 #: src/ui/content_offer_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- %2$llu file, %3$s"
 msgid_plural "%1$s -- %2$llu files, %3$s"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1$s -- %2$llu файл, %3$s"
+msgstr[1] "%1$s -- %2$llu файла, %3$s"
+msgstr[2] "%1$s -- %2$llu файлов, %3$s"
 
 #: src/coop/session/session_manager.cpp src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
-msgstr ""
+msgstr "%1$s -- ДОСТУПНО ОБНОВЛЕНИЕ: %2$s"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- a build for your game: %2$s"
-msgstr ""
+msgstr "%1$s -- сборка для вашей игры: %2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- for your game: %2$s"
-msgstr ""
+msgstr "%1$s -- для вашей игры: %2$s"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- left out: %2$s"
-msgstr ""
+msgstr "%1$s -- не включено: %2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- newest: %2$s for VOTV %3$s"
-msgstr ""
+msgstr "%1$s -- новейшая: %2$s для VOTV %3$s"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
-msgstr ""
+msgstr "%1$s -- новейшая: %2$s, для VOTV %3$s"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it."
-msgstr ""
+msgstr "%1$s = '%2$s' (%3$s) -- %4$s; не используется, его переопределяет %5$s."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed."
-msgstr ""
+msgstr "%1$s = '%2$s' (%3$s) -- %4$s; ничто из того, чем он управляет, не запустится, пока это не исправлено."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used."
-msgstr ""
+msgstr "%1$s = '%2$s' (%3$s) -- %4$s; используется значение по умолчанию."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
-msgstr ""
+msgstr "%1$s = '%2$s' -- неизвестная настройка (опечатка или устаревший параметр)."
 
 #: src/ui/f1_search.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s > %2$s: %3$s"
-msgstr ""
+msgstr "%1$s > %2$s: %3$s"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s added %2$d points"
-msgstr ""
+msgstr "%1$s: добавлено очков: %2$d"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
 msgid_plural "%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%1$s встречается %2$llu раз с разными значениями; побеждает ПЕРВАЯ строка (строка %3$d). Выберите, какую оставить:"
+msgstr[1] "%1$s встречается %2$llu раза с разными значениями; побеждает ПЕРВАЯ строка (строка %3$d). Выберите, какую оставить:"
+msgstr[2] "%1$s встречается %2$llu раз с разными значениями; побеждает ПЕРВАЯ строка (строка %3$d). Выберите, какую оставить:"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s caught signal '%2$s'"
-msgstr ""
+msgstr "%1$s: пойман сигнал '%2$s'"
 
 #: src/coop/session/player_handshake_prefs.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s changed skin to %2$s"
-msgstr ""
+msgstr "Игрок %1$s сменил скин на %2$s"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: an item was not in the host's store"
-msgstr ""
+msgstr "Игрок %1$s не смог заказать: предмета не оказалось в магазине хоста"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: the delivery could not be placed"
-msgstr ""
+msgstr "Игрок %1$s не смог заказать: не удалось разместить доставку"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: the host could not read its store"
-msgstr ""
+msgstr "Игрок %1$s не смог заказать: хост не смог прочитать свой магазин"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: the host refused it"
-msgstr ""
+msgstr "Игрок %1$s не смог заказать: хост отказал"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: there were not enough credits"
-msgstr ""
+msgstr "Игрок %1$s не смог заказать: не хватило кредитов"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: too many items in one order"
-msgstr ""
+msgstr "Игрок %1$s не смог заказать: слишком много предметов в одном заказе"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: it was already sold"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать: оно уже продано"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: no coin gun exists in the host's world"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать: в мире хоста нет монетной пушки"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host does not have it"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать: у хоста этого нет"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host does not see you next to it"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать: хост не видит вас рядом с ним"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host hit an internal error"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать: у хоста произошла внутренняя ошибка"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host's store will not take it"
-msgstr ""
+msgstr "Игрок %1$s не смог это продать: магазин хоста это не принимает"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s deleted an email: %2$s"
-msgstr ""
+msgstr "Игрок %1$s удалил письмо: %2$s"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is Multivoid's own key for %2$s."
-msgstr ""
+msgstr "%1$s -- собственная клавиша Multivoid для: %2$s."
 
 #: src/coop/player/sleep_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is asleep -- sleeping does not speed the world up"
-msgstr ""
+msgstr "%1$s спит -- сон не ускоряет мир"
 
 #: src/coop/player/sleep_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is asleep -- the world runs faster"
-msgstr ""
+msgstr "%1$s спит -- мир идёт быстрее"
 
 #: src/coop/player/sleep_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is asleep -- the world speeds up once everyone sleeps"
-msgstr ""
+msgstr "%1$s спит -- мир ускорится, когда уснут все"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is connecting to the game..."
-msgstr ""
+msgstr "%1$s подключается к игре..."
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
-msgstr ""
+msgstr "%1$s -- клавиша игры для \"%2$s\"."
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is using %2$s"
-msgstr ""
+msgstr "%1$s использует %2$s"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s joined the game"
-msgstr ""
+msgstr "Игрок %1$s присоединился к игре"
 
 #: src/coop/dispatch/event_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s left the game"
-msgstr ""
+msgstr "Игрок %1$s вышел из игры"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s removed %2$d points"
-msgstr ""
+msgstr "%1$s: убрано очков: %2$d"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s saved the game"
-msgstr ""
+msgstr "Игрок %1$s сохранил игру"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s saved the game, but the save may not have taken"
-msgstr ""
+msgstr "Игрок %1$s сохранил игру, но сохранение могло не удаться"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s sold it for %2$lld point (the host's price)"
 msgid_plural "%1$s sold it for %2$lld points (the host's price)"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Игрок %1$s продал это за %2$lld очко (цена хоста)"
+msgstr[1] "Игрок %1$s продал это за %2$lld очка (цена хоста)"
+msgstr[2] "Игрок %1$s продал это за %2$lld очков (цена хоста)"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s spawned %2$d x %3$s"
-msgstr ""
+msgstr "Игрок %1$s заспавнил %2$d x %3$s"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s tried to save the game, but it cannot be saved during an event"
-msgstr ""
+msgstr "Игрок %1$s попытался сохранить игру, но во время события её нельзя сохранить"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s triggered the event %2$s"
-msgstr ""
+msgstr "Игрок %1$s запустил событие %2$s"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
-msgstr ""
+msgstr "Игрок %1$s отклонён: версии игры не совпадают: сервер играет на VOTV %2$s, у клиента VOTV %3$s. [%4$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: malformed join (a player choice out of range) [%2$s]"
-msgstr ""
+msgstr "Игрок %1$s отклонён: некорректное подключение (выбор игрока вне допустимого диапазона) [%2$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: malformed join (version field missing) [%2$s]"
-msgstr ""
+msgstr "Игрок %1$s отклонён: некорректное подключение (нет поля версии) [%2$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: official build %2$s [%3$s]"
-msgstr ""
+msgstr "Игрок %1$s отклонён: официальная сборка %2$s [%3$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
-msgstr ""
+msgstr "Игрок %1$s отклонён: неофициальная сборка %2$s [%3$s]"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
-msgstr ""
+msgstr "Назначение %1$s перехватит клавишу игры %2$s (\"%3$s\"), пока вы удерживаете %4$s (\"%5$s\")."
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  (yours)"
-msgstr ""
+msgstr "%1$s%2$s  (ваш)"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- built for a different game version"
-msgstr ""
+msgstr "%1$s%2$s  -- собрано для другой версии игры"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- the host must update"
-msgstr ""
+msgstr "%1$s%2$s  -- хосту нужно обновиться"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
-msgstr ""
+msgstr "%1$s%2$s  -- у хоста игра VOTV %3$s"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- you must update"
-msgstr ""
+msgstr "%1$s%2$s  -- вам нужно обновиться"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s, %2$d hidden by your filters"
-msgstr ""
+msgstr "%1$s, скрыто вашими фильтрами: %2$d"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$u / %2$u objects"
-msgstr ""
+msgstr "%1$u / %2$u объектов"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d direct"
-msgstr ""
+msgstr "%d напрямую"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d items"
-msgstr ""
+msgstr "предметов: %d"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d on the host's network"
-msgstr ""
+msgstr "%d в сети хоста"
 
 #: src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d online"
-msgstr ""
+msgstr "%d в сети"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d pts"
-msgstr ""
+msgstr "%d очк."
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d relayed"
-msgstr ""
+msgstr "%d через ретранслятор"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%ds ago"
-msgstr ""
+msgstr "%d с назад"
 
 #: src/ui/world_rules_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%llu rule in force differs from the rules saved with this world."
 msgid_plural "%llu rules in force differ from the rules saved with this world."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%llu действующее правило отличается от правил, сохранённых в этом мире."
+msgstr[1] "%llu действующих правила отличаются от правил, сохранённых в этом мире."
+msgstr[2] "%llu действующих правил отличаются от правил, сохранённых в этом мире."
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%llu s in this step"
-msgstr ""
+msgstr "%llu с на этом шаге"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%llu server"
 msgid_plural "%llu servers"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "%llu сервер"
+msgstr[1] "%llu сервера"
+msgstr[2] "%llu серверов"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (latest)"
-msgstr ""
+msgstr "%s (последняя)"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (without passwords)"
-msgstr ""
+msgstr "%s (без паролей)"
 
 #: src/ui/cheat_player_picker.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (you)"
-msgstr ""
+msgstr "%s (вы)"
 
 #: src/coop/interactables/claim_deny_gate.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s can't be used now."
-msgstr ""
+msgstr "%s сейчас нельзя использовать."
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s server list address is not valid"
-msgstr ""
+msgstr "Адрес списка серверов %s недействителен"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "(Q closes it too)"
-msgstr ""
+msgstr "(Q тоже закрывает его)"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "(Unstuck puts you on the nearest safe floor)"
-msgstr ""
+msgstr "(«Освободиться» переносит вас на ближайший безопасный пол)"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "(food, sleep and health)"
-msgstr ""
+msgstr "(еда, сон и здоровье)"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "(hidden -- friends join by invite/IP)"
-msgstr ""
+msgstr "(скрыта -- друзья подключаются по приглашению/IP)"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "(it goes for that player, not for you)"
-msgstr ""
+msgstr "(оно идёт за тем игроком, а не за вами)"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "(it stalks you; the other players see a harmless copy)"
-msgstr ""
+msgstr "(оно преследует вас; другие игроки видят безобидную копию)"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "(its beam and blast run on the host)"
-msgstr ""
+msgstr "(его луч и взрыв обрабатываются на хосте)"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "(no description)"
-msgstr ""
+msgstr "(нет описания)"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "(no nick)"
-msgstr ""
+msgstr "(без ника)"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "(others can find your game)"
-msgstr ""
+msgstr "(другие могут найти вашу игру)"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "(the clients follow)"
-msgstr ""
+msgstr "(клиенты подхватывают)"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "(unnamed)"
-msgstr ""
+msgstr "(без названия)"
 
 #: src/coop/build_trust/self_identity.cpp
+#, fuzzy
 msgid "(unofficial build)"
-msgstr ""
+msgstr "(неофициальная сборка)"
 
 #: src/coop/session/session_manager.cpp
+#, fuzzy
 msgid "(untested game version)"
-msgstr ""
+msgstr "(непроверенная версия игры)"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "(you)"
-msgstr ""
+msgstr "(вы)"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgid "(your server)"
-msgstr ""
+msgstr "(ваш сервер)"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "+  New game"
-msgstr ""
+msgstr "+  Новая игра"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "2nd Victor server break"
-msgstr ""
+msgstr "Второй сбой сервера Виктора"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
-msgstr ""
+msgstr "Несколько слов об этом сервере, которые видят те, кто выбирает его в списке серверов: до 240 байт, более длинный текст обрезается. Изменение попадает в список в течение минуты."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
-msgstr ""
+msgstr "Заблокированное правило здесь выглядит так же, как открытое. Нажмите «Обновить», чтобы повторить."
 
 #: src/ui/content_offer_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
-msgstr ""
+msgstr "Любой может присвоить себе название. Ключ этого сервера начинается с %1$s, и ни один другой сервер не может его предъявить."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "A new game can take a moment to load"
-msgstr ""
+msgstr "Загрузка новой игры может занять некоторое время"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "A newer connection with your identity replaced this one."
-msgstr ""
+msgstr "Более новое подключение с вашей личностью заменило это."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "A plant cannot be buried in a hole."
-msgstr ""
+msgstr "Растение нельзя закопать в яму."
 
 #: src/coop/session/player_handshake_version.cpp
+#, fuzzy
 msgid "A player"
-msgstr ""
+msgstr "Игрок"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "A proof arrived before a hello."
-msgstr ""
+msgstr "Подтверждение пришло раньше приветствия."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "A second hello arrived on one connection."
-msgstr ""
+msgstr "По одному подключению пришло второе приветствие."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ATV boobytrap (car.trap = true)"
-msgstr ""
+msgstr "Ловушка на квадроцикле (car.trap = true)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ATV teleport"
-msgstr ""
+msgstr "Телепорт квадроцикла"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "AUTOMATIC  (recommended)"
-msgstr ""
+msgstr "АВТОМАТИЧЕСКИ  (рекомендуется)"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Actions"
-msgstr ""
+msgstr "Действия"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Add"
-msgstr ""
+msgstr "Добавить"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Add points"
-msgstr ""
+msgstr "Добавить очки"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Administration"
-msgstr ""
+msgstr "Администрирование"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Allow other builds"
-msgstr ""
+msgstr "Разрешить другие сборки"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Allow the backrooms"
-msgstr ""
+msgstr "Разрешить закулисье"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "Already at its default."
-msgstr ""
+msgstr "Уже по умолчанию."
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Already in"
-msgstr ""
+msgstr "Уже в игре"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Also refuse their address"
-msgstr ""
+msgstr "Также отклонять их адрес"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
-msgstr ""
+msgstr "Также не пускает любого, кто подключается с того же адреса -- люди, которые делят один роутер или адрес провайдера, тоже будут отклонены. Работает только для игрока, который не идёт через ретранслятор; игрока через ретранслятор не пускают только по его личности."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
-msgstr ""
+msgstr "Alt+F4 закрывает окно игры, поэтому не может быть клавишей события."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Always use the relay"
-msgstr ""
+msgstr "Всегда использовать ретранслятор"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Always use the relay is on, and this session has no relay server."
-msgstr ""
+msgstr "Параметр «Всегда использовать ретранслятор» включён, а у этой сессии нет ретранслятора."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
-msgstr ""
+msgstr "«Всегда использовать ретранслятор» скрывает ваш адрес от хоста и других игроков, когда вы ПОДКЛЮЧАЕТЕСЬ: всё идёт через ретранслятор. Список серверов и ретранслятор его всё равно видят, как любой интернет-сервер. К играм в режиме «Открытый порт» так подключиться нельзя, а игра в режиме «Открытый порт», которую вы создаёте, показывает ваш адрес всем, кто подключается. Применяется к следующему подключению."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Amber"
-msgstr ""
+msgstr "Янтарный"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Ambience: calm space scanning without scary signals or random events."
-msgstr ""
+msgstr "Эмбиент: спокойное сканирование космоса без пугающих сигналов и случайных событий."
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Amount"
-msgstr ""
+msgstr "Количество"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
-msgstr ""
+msgstr "Событие с зоной-триггером на уровне только взводится: войдите в зону или нажмите «Завершить сейчас». События с пометкой «Опасно» могут испортить сохранение: Ctrl+щелчок."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Another player is using that item."
-msgstr ""
+msgstr "Другой игрок использует этот предмет."
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Anyone can find your game in the list."
-msgstr ""
+msgstr "Любой может найти вашу игру в списке."
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Anyone can join"
-msgstr ""
+msgstr "Любой может подключиться"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Anyone with this can join. Give it out the way you would give out an invite link."
-msgstr ""
+msgstr "Любой, у кого это есть, может подключиться. Передавайте это так же, как ссылку-приглашение."
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address."
-msgstr ""
+msgstr "Любой, у кого это есть, может подключиться. При этом типе подключения дайте друзьям свой адрес и этот пароль -- они вводят оба в окне «Подключиться по IP»."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Ariral"
-msgstr ""
+msgstr "Арирал"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Armed: walk in"
-msgstr ""
+msgstr "Взведено: войдите в зону"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "As a client you see only what the host allows you."
-msgstr ""
+msgstr "Клиенту видно только то, что разрешил хост."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Ask me when I join a server"
-msgstr ""
+msgstr "Спрашивать при подключении к серверу"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Asked the host..."
-msgstr ""
+msgstr "Запрос отправлен хосту..."
 
 #: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Automatic"
-msgstr ""
+msgstr "Автоматически"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
-msgstr ""
+msgstr "Игры в режиме «Автоматически» всегда видны в списке -- так друзья находят вас. Задайте пароль ниже, чтобы не пускать посторонних."
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
-msgstr ""
+msgstr "Доступно, пока вы в чужой игре, а настройка стоит на «Спрашивать при подключении к серверу»."
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "BACKUPS"
-msgstr ""
+msgstr "РЕЗЕРВНЫЕ КОПИИ"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "BACKUPS (%llu)"
-msgstr ""
+msgstr "РЕЗЕРВНЫЕ КОПИИ (%llu)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
-msgstr ""
+msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
 
 #: src/ui/host_session_settings_build.cpp src/ui/host_window_native.cpp
+#, fuzzy
 msgid "Back"
-msgstr ""
+msgstr "Назад"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Ban (permanent)"
-msgstr ""
+msgstr "Бан (навсегда)"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Ban player"
-msgstr ""
+msgstr "Забанить игрока"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Banned"
-msgstr ""
+msgstr "Забаненные"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Bind"
-msgstr ""
+msgstr "Назначить"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Bind puts an event on a key of your keyboard."
-msgstr ""
+msgstr "Назначить привязывает событие к клавише вашей клавиатуры."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Blue"
-msgstr ""
+msgstr "Синий"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Body skin not saved"
-msgstr ""
+msgstr "Скин тела не сохранён"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Bound to %s. Click to rebind, right-click to clear."
-msgstr ""
+msgstr "Назначено: %s. Щёлкните, чтобы переназначить, правый щелчок -- сбросить."
 
 #: src/coop/building/building_inert.cpp
+#, fuzzy
 msgid "Building is done by the host for now."
-msgstr ""
+msgstr "Пока строит только хост."
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Busy -- another host or join is already starting."
-msgstr ""
+msgstr "Занято -- уже идёт запуск другой игры или подключения."
 
 #: src/ui/end_reason_dialog.cpp
+#, fuzzy
 msgid "COULD NOT CONNECT"
-msgstr ""
+msgstr "НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
-msgstr ""
+msgstr "Не удаётся связаться со списком серверов %s. Попробуйте другой список выше или проверьте подключение."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Careful"
-msgstr ""
+msgstr "Осторожно"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Change the voice keys in Settings, under Binds."
-msgstr ""
+msgstr "Клавиши голоса меняются в Настройках, в разделе «Назначение клавиш»."
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Chat"
-msgstr ""
+msgstr "Чат"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Cheats"
-msgstr ""
+msgstr "Читы"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "Check for an update"
-msgstr ""
+msgstr "Проверить обновления"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
-msgstr ""
+msgstr "Сверяем сохранённые назначения клавиш с клавишами игры..."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Clear keybind"
-msgstr ""
+msgstr "Сбросить назначение"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
-msgstr ""
+msgstr "Нажмите «Назначить», затем нужную клавишу (или Ctrl, Shift либо Alt с клавишей). Клавиша, которую уже использует игра, например E, или одна из собственных клавиш Multivoid, например T для чата, отклоняется, поэтому назначенная клавиша никогда не отнимет у вас управление; Ctrl, Shift или Alt с клавишей допускаются, только если игра не использует такое сочетание, а событие, способное испортить сохранение, принимает только сочетание с Ctrl. Правый щелчок по назначенной клавише сбрасывает её."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Click on the name of the rule to see its description."
-msgstr ""
+msgstr "Щёлкните название правила, чтобы увидеть его описание."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Click to assign a keybind to this event."
-msgstr ""
+msgstr "Щёлкните, чтобы назначить клавишу для этого события."
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Click to mute your mic"
-msgstr ""
+msgstr "Щёлкните, чтобы выключить микрофон"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Clock"
-msgstr ""
+msgstr "Часы"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Close it"
-msgstr ""
+msgstr "Закрыть"
 
 #: src/ui/end_reason_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Code %s -- include it in a bug report"
-msgstr ""
+msgstr "Код %s -- укажите его в отчёте об ошибке"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
-msgstr ""
+msgstr "Окрашивает ваше имя везде, где оно показывается (табличка, чат, список игроков), для всех остальных игроков, включая тех, кто подключится позже. «По умолчанию» -- у каждого места свой цвет. «Сбросить» не меняет ваш цвет."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Complete now"
-msgstr ""
+msgstr "Завершить сейчас"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Confirm ban"
-msgstr ""
+msgstr "Подтвердить бан"
 
 #: src/ui/host_window_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Conflict version! %1$s, game %2$s. Next again to launch."
-msgstr ""
+msgstr "Конфликтующие версии! %1$s, игра %2$s. Нажмите «Далее» ещё раз, чтобы запустить."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Connect directly when possible"
-msgstr ""
+msgstr "Подключаться напрямую, когда возможно"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Connecting to %1$s's game..."
-msgstr ""
+msgstr "Подключение к игре %1$s..."
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Connecting to %s"
-msgstr ""
+msgstr "Подключение к %s"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Connection"
-msgstr ""
+msgstr "Подключение"
 
 #: src/ui/console.cpp
+#, fuzzy
 msgid "Console"
-msgstr ""
+msgstr "Консоль"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Contact (optional, e.g. a Discord name)"
-msgstr ""
+msgstr "Контакт (необязательно, например, имя в Discord)"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "Continue anyway"
-msgstr ""
+msgstr "Всё равно продолжить"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
-msgstr ""
+msgstr "Настройки кооператива (лимит игроков, ускорение сна, читы) находятся в разделе Администрирование > Настройки сервера."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Cosmetic"
-msgstr ""
+msgstr "Косметическое"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not compute the password proof on this machine."
-msgstr ""
+msgstr "Не удалось вычислить подтверждение пароля на этом компьютере."
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Could not connect to that address -- check it, or another action is already in flight."
-msgstr ""
+msgstr "Не удалось подключиться по этому адресу -- проверьте его, либо уже выполняется другое действие."
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not find the log."
-msgstr ""
+msgstr "Не удалось найти журнал."
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Could not generate a password on this system -- the lock stays off."
-msgstr ""
+msgstr "Не удалось создать пароль в этой системе -- защита остаётся выключенной."
 
 #: src/coop/session/session_manager.cpp
+#, fuzzy
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
-msgstr ""
+msgstr "Не удалось добавить игру в список -- список серверов недоступен. Друзья всё равно могут воспользоваться пунктом «Подключиться по IP»."
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Could not load the players"
-msgstr ""
+msgstr "Не удалось загрузить игроков"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not reach the server list."
-msgstr ""
+msgstr "Не удалось связаться со списком серверов."
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not read the log."
-msgstr ""
+msgstr "Не удалось прочитать журнал."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed."
-msgstr ""
+msgstr "Не удалось перезаписать multivoid.ini (файл отсутствует или запись не удалась) -- ничего не изменено."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Could not rewrite multivoid.ini (locked or failing) -- nothing was changed. Close whatever holds the file and press Tidy up again."
-msgstr ""
+msgstr "Не удалось перезаписать multivoid.ini (файл заблокирован или сбоит) -- ничего не изменено. Закройте то, что держит файл, и снова нажмите «Привести в порядок»."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
-msgstr ""
+msgstr "Не удалось перезаписать multivoid.ini: в нём нулевой байт или метка порядка байтов UTF-16 -- ничего не изменено. Сохраните его заново в UTF-8 и снова нажмите «Привести в порядок»."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Could not search players"
-msgstr ""
+msgstr "Не удалось найти игроков"
 
 #: src/coop/commands/command_sync.cpp
+#, fuzzy
 msgid "Could not send the command."
-msgstr ""
+msgstr "Не удалось отправить команду."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not send the identity proof to the host."
-msgstr ""
+msgstr "Не удалось отправить хосту подтверждение личности."
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Could not start that connection -- another action is already in flight."
-msgstr ""
+msgstr "Не удалось начать это подключение -- уже выполняется другое действие."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not start the connection."
-msgstr ""
+msgstr "Не удалось начать подключение."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not start the identity exchange with this host."
-msgstr ""
+msgstr "Не удалось начать обмен данными о личности с этим хостом."
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not start the report."
-msgstr ""
+msgstr "Не удалось начать отчёт."
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not write the report file."
-msgstr ""
+msgstr "Не удалось записать файл отчёта."
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Count"
-msgstr ""
+msgstr "Количество"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "Create fresh world"
-msgstr ""
+msgstr "Создать новый мир"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Creature"
-msgstr ""
+msgstr "Существо"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Custom"
-msgstr ""
+msgstr "Свой"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Custom amount"
-msgstr ""
+msgstr "Своя сумма"
 
 #: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Custom content"
-msgstr ""
+msgstr "Пользовательский контент"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Custom content from servers"
-msgstr ""
+msgstr "Пользовательский контент с серверов"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Custom content from this server..."
-msgstr ""
+msgstr "Пользовательский контент с этого сервера..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Custom server list"
-msgstr ""
+msgstr "Свой список серверов"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Cyan"
-msgstr ""
+msgstr "Голубой"
 
 #: src/ui/end_reason_dialog.cpp
+#, fuzzy
 msgid "DISCONNECTED"
-msgstr ""
+msgstr "ОТКЛЮЧЕНО"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Dangerous"
-msgstr ""
+msgstr "Опасно"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Day %d"
-msgstr ""
+msgstr "День %d"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Default"
-msgstr ""
+msgstr "По умолчанию"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Description"
-msgstr ""
+msgstr "Описание"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Developer tools are hidden. They are meant for people working on the mod."
-msgstr ""
+msgstr "Инструменты разработчика скрыты. Они предназначены для тех, кто работает над модом."
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "Direct"
-msgstr ""
+msgstr "Напрямую"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Disabled"
-msgstr ""
+msgstr "Отключено"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Disconnected now and refused whenever they rejoin."
-msgstr ""
+msgstr "Отключён сейчас и не будет принят при повторном подключении."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Don't show custom content"
-msgstr ""
+msgstr "Не показывать пользовательский контент"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Done."
-msgstr ""
+msgstr "Готово."
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Down:  %1$s now,  %2$s total,  %3$llu packet"
 msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Приём:  %1$s сейчас,  %2$s всего,  %3$llu пакет"
+msgstr[1] "Приём:  %1$s сейчас,  %2$s всего,  %3$llu пакета"
+msgstr[2] "Приём:  %1$s сейчас,  %2$s всего,  %3$llu пакетов"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Download"
-msgstr ""
+msgstr "Загрузить"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Download and show"
-msgstr ""
+msgstr "Загрузить и показать"
 
 #: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy
 msgid "Downloading custom content:"
-msgstr ""
+msgstr "Загрузка пользовательского контента:"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Downloading the host's world"
-msgstr ""
+msgstr "Загрузка мира хоста"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Dream"
-msgstr ""
+msgstr "Сон"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "Drop the camera or put it away to close this view."
-msgstr ""
+msgstr "Бросьте камеру или уберите её, чтобы закрыть этот вид."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Duplicate settings with different values"
-msgstr ""
+msgstr "Повторяющиеся настройки с разными значениями"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
-msgstr ""
+msgstr "Каждый игрок голодает тем медленнее, чем больше игроков в игре (примерно три четверти обычной скорости для двоих, чуть больше половины для четверых), поэтому большой компании не нужна такая же гора еды. Выносливость и сон не меняются. По умолчанию выключено."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Economy"
-msgstr ""
+msgstr "Экономика"
 
 #: src/ui/chat_emoji_picker.cpp
+#, fuzzy
 msgid "Emoji are not available in this game."
-msgstr ""
+msgstr "Эмодзи недоступны в этой игре."
 
 #: src/ui/chat_emoji_picker.cpp
+#, fuzzy
 msgid "Emoji are still loading..."
-msgstr ""
+msgstr "Эмодзи ещё загружаются..."
 
 #: src/ui/chat_emoji_picker.cpp
+#, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
-msgstr ""
+msgstr "Эмодзи: щёлкните, чтобы добавить, или введите : и название"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "Empty it before putting it in a shared container."
-msgstr ""
+msgstr "Опустошите его, прежде чем класть в общий контейнер."
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Endless mode with random events and special locations, no story ending."
-msgstr ""
+msgstr "Бесконечный режим со случайными событиями и особыми локациями, без сюжетной концовки."
 
 #: src/ui/chat_input.cpp
+#, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
-msgstr ""
+msgstr "Enter = отправить, Esc = закрыть, Вверх/Вниз = история"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Entities"
-msgstr ""
+msgstr "Сущности"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Escape cannot be a voice key."
-msgstr ""
+msgstr "Escape не может быть клавишей голоса."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Events"
-msgstr ""
+msgstr "События"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Every server is left out by your filters"
-msgstr ""
+msgstr "Ваши фильтры скрывают все серверы"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Everyone in the registry is online."
-msgstr ""
+msgstr "Все из реестра сейчас в сети."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Exchanging identities with the host"
-msgstr ""
+msgstr "Обмен данными о личности с хостом"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Fallen players fall as the plush Kel"
-msgstr ""
+msgstr "Павшие игроки падают в виде плюшевого КЕЛа"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Files that will be included"
-msgstr ""
+msgstr "Файлы, которые будут включены"
 
 #: src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Filter by name"
-msgstr ""
+msgstr "Фильтр по имени"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Finding a route to %s"
-msgstr ""
+msgstr "Поиск маршрута до %s"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Finish saving your other board first."
-msgstr ""
+msgstr "Сначала закончите сохранять вашу другую доску."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Fired"
-msgstr ""
+msgstr "Запущено"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "For Open port games: the host's address, or address:port."
-msgstr ""
+msgstr "Для игр в режиме «Открытый порт»: адрес хоста или адрес:порт."
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Forget every server you answered for? You will be asked again on each."
-msgstr ""
+msgstr "Забыть все серверы, на запросы которых вы отвечали? Вас снова спросят на каждом."
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Forget remembered servers"
-msgstr ""
+msgstr "Забыть запомненные серверы"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Free camera"
-msgstr ""
+msgstr "Свободная камера"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Free camera: the host has not allowed this."
-msgstr ""
+msgstr "Свободная камера: хост этого не разрешил."
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "Friends connect straight to your PC."
-msgstr ""
+msgstr "Друзья подключаются прямо к вашему ПК."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "From servers"
-msgstr ""
+msgstr "С серверов"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Game"
-msgstr ""
+msgstr "Игра"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Game mode:"
-msgstr ""
+msgstr "Режим игры:"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Gamemode:"
-msgstr ""
+msgstr "Режим игры:"
 
 #: src/ui/dev_menu.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Graphics API: %s"
-msgstr ""
+msgstr "Графический API: %s"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Green"
-msgstr ""
+msgstr "Зелёный"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Grey"
-msgstr ""
+msgstr "Серый"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
-msgstr ""
+msgstr "HOME тоже переключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстро, колесо меняет скорость."
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "HOST"
-msgstr ""
+msgstr "ХОСТ"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "HOW FRIENDS REACH YOU"
-msgstr ""
+msgstr "КАК ДРУЗЬЯ ПОДКЛЮЧАЮТСЯ К ВАМ"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Hidden"
-msgstr ""
+msgstr "Скрыта"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Hide the Multiplayer menu button"
-msgstr ""
+msgstr "Скрыть кнопку меню «Мультиплеер»"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
 msgstr ""
+"Удерживайте клавишу, чтобы говорить со всеми игроками сразу, на любом расстоянии, через помехи.\n"
+"Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
 
 #: src/ui/host_window_native.cpp src/ui/multiplayer_menu.cpp
+#, fuzzy
 msgid "Host a game"
-msgstr ""
+msgstr "Открыть игру"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
-msgstr ""
+msgstr "Администрирование хоста. Баны следуют за игроком и сохраняются после перезапуска; реестр помнит каждого игрока, когда-либо подключавшегося к этому хосту."
 
 #: src/coop/session/session_manager.cpp src/harness/world_boot.cpp src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Host failed [%1$s]: %2$s"
-msgstr ""
+msgstr "Не удалось открыть игру [%1$s]: %2$s"
 
 #: src/harness/world_boot.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Host failed [%1$s]: %2$s (%3$s)"
-msgstr ""
+msgstr "Не удалось открыть игру [%1$s]: %2$s (%3$s)"
 
 #: src/coop/session/session_manager.cpp src/harness/world_boot.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Host failed: %s"
-msgstr ""
+msgstr "Не удалось открыть игру: %s"
 
 #: src/harness/world_boot.cpp
+#, fuzzy
 msgid "Host failed: could not create the new save"
-msgstr ""
+msgstr "Не удалось открыть игру: не получилось создать новое сохранение"
 
 #: src/harness/world_boot.cpp
+#, fuzzy
 msgid "Host failed: could not load that save"
-msgstr ""
+msgstr "Не удалось открыть игру: не получилось загрузить это сохранение"
 
 #: src/harness/world_boot.cpp
+#, fuzzy
 msgid "Host failed: the world did not load in time"
-msgstr ""
+msgstr "Не удалось открыть игру: мир не загрузился вовремя"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Host key"
-msgstr ""
+msgstr "Ключ хоста"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Host tools"
-msgstr ""
+msgstr "Инструменты хоста"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosted with: %s"
-msgstr ""
+msgstr "Игра открыта через: %s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
-msgstr ""
+msgstr "Игра «%1$s» открыта (открытый порт) -- скрыта по вашему выбору, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password"
-msgstr ""
+msgstr "Игра «%1$s» открыта (открытый порт) -- скрыта по вашему выбору, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%2$s и пароль"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
-msgstr ""
+msgstr "Игра «%1$s» открыта (открытый порт) -- в списке; пробросьте UDP-порт %2$u на этот ПК"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%s' -- announced (hidden from list)"
-msgstr ""
+msgstr "Игра «%s» открыта -- объявлена (скрыта в списке)"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%s' -- lobby listed"
-msgstr ""
+msgstr "Игра «%s» открыта -- лобби в списке"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s"
-msgstr ""
+msgstr "Игра открыта (открытый порт) -- список серверов недоступен, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password"
-msgstr ""
+msgstr "Игра открыта (открытый порт) -- список серверов недоступен, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s и пароль"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s"
-msgstr ""
+msgstr "Игра открыта (открытый порт, список серверов был недоступен) -- в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password"
-msgstr ""
+msgstr "Игра открыта (открытый порт, список серверов был недоступен) -- в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s и пароль"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "How loud other players' voices are."
-msgstr ""
+msgstr "Громкость голосов других игроков."
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
-msgstr ""
+msgstr "Сколько игроков вмещает этот сервер, включая вас. Действует для следующих подключений; игроки, уже находящиеся на сервере, остаются, а меньшее число никого не удаляет."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
-msgstr ""
+msgstr "Как вас видят другие игроки. Его картинка рисуется по самому скину при открытии этого раздела и хранится в папке игры; у скина без картинки показывается его название. Скин меняется, когда вы нажимаете «Применить». «Сбросить» оставляет ваш скин."
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
-msgstr ""
+msgstr "В режиме «Открытый микрофон» передаётся речь громче этого уровня. Установите его чуть выше шума в вашей комнате."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Items"
-msgstr ""
+msgstr "Предметы"
 
 #: src/ui/multiplayer_menu.cpp
+#, fuzzy
 msgid "Join a game"
-msgstr ""
+msgstr "Присоединиться к игре"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Join by address"
-msgstr ""
+msgstr "Подключиться по IP"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Joined %1$s's game"
-msgstr ""
+msgstr "Вы присоединились к игре игрока %1$s"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Joining %s"
-msgstr ""
+msgstr "Подключение к %s"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Keep line %1$d: %2$s"
-msgstr ""
+msgstr "Оставить строку %1$d: %2$s"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Keep them"
-msgstr ""
+msgstr "Оставить"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
-msgstr ""
+msgstr "Хранится в content_servers.txt в папке игры, под ключом этого сервера. Изменить можно в любой момент: F1 > Пользовательский контент > С серверов."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "Kerfur commands are not available right now."
-msgstr ""
+msgstr "Команды керфуру сейчас недоступны."
 
 #: src/ui/admin_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Kick %s?"
-msgstr ""
+msgstr "Исключить %s?"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Last seen"
-msgstr ""
+msgstr "Последний раз в сети"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Left the session."
-msgstr ""
+msgstr "Вы покинули сессию."
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends."
-msgstr ""
+msgstr "Позволяет игроку, проваливающемуся сквозь мир (клип), попадать в закулисье и на две секретные карты игры, каждому в одиночку. Если выключено, клип ни на кого в сессии не действует, а игрок, уже оказавшийся там, остаётся до конца визита."
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let players use cheats"
-msgstr ""
+msgstr "Разрешить игрокам использовать читы"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr ""
+msgstr "Разрешить подключаться игрокам, чья сборка Multivoid отличается от серверной -- неофициальная сборка, когда сервер работает на официальной, и официальная, когда сервер работает на изменённой. Действует для следующих подключений; игроки, уже находящиеся на сервере, остаются."
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
-msgstr ""
+msgstr "Позволяет игрокам этой игры пользоваться читерскими инструментами хоста: спавнить предметы, добавлять и убирать очки и запускать события. Их запросы отправляются хосту, который проверяет и выполняет каждый из них; собственные инструменты хоста всегда принадлежат только ему. Пока опция включена, игроки видят «Предметы», «Экономика» и «События» в разделе «Инструменты игрока», каждое использование записывается на компьютере хоста и показывается в его чате, игрокам предлагаются только безопасные события и никаких взрывчатых веществ, а сюжетные события и всё, что перемещает игроков, остаются только за хостом. По умолчанию выключено."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr ""
+msgstr "Позволяет списку серверов показывать ваше имя рядом с сервером, в котором вы находитесь, а поиску по имени -- находить его. Настройка самого сервера всё равно действует: ваше имя показывается, только если разрешают обе. Оно отправляется при подключении, поэтому изменение вступит в силу со следующего подключения."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Lime"
-msgstr ""
+msgstr "Салатовый"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Listed"
-msgstr ""
+msgstr "В списке"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Loading players..."
-msgstr ""
+msgstr "Загрузка игроков..."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Loading the world"
-msgstr ""
+msgstr "Загрузка мира"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "Local network"
-msgstr ""
+msgstr "Локальная сеть"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Lock unknown"
-msgstr ""
+msgstr "Блокировка неизвестна"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Locked"
-msgstr ""
+msgstr "Заблокировано"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Looking up %s"
-msgstr ""
+msgstr "Поиск %s"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "MULTIPLAYER"
-msgstr ""
+msgstr "МУЛЬТИПЛЕЕР"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "MULTIVOID SETTINGS CHECK"
-msgstr ""
+msgstr "ПРОВЕРКА НАСТРОЕК MULTIVOID"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Main campaign: story events, random events, anomalies and progression."
-msgstr ""
+msgstr "Основная кампания: сюжетные события, случайные события, аномалии и прогресс."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
-msgstr ""
+msgstr "В основном для внутриигровой видеокамеры: когда включено, камера записывает голоса других игроков, и каждый голос звучит оттуда, где стоит его игрок. Выключите, чтобы воспроизводить голоса на отдельном устройстве."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgstr ""
+msgstr "Делает меню, чат и таблички с именами мода крупнее или мельче, поверх автоматического масштаба под ваш экран."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Makes your microphone louder or quieter, in decibels."
-msgstr ""
+msgstr "Делает ваш микрофон громче или тише, в децибелах."
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Map (click for the next)"
-msgstr ""
+msgstr "Карта (щёлкните для следующей)"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
-msgstr ""
+msgstr "Максимальная слышимость голоса в сантиметрах (4800 = 48 м); 0 = без ограничения (шёпот остаётся локальным); в сессии действует настройка хоста. Значение 1..99 -- почти полное заглушение, выбор за хостом."
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Menu / panels"
-msgstr ""
+msgstr "Меню / панели"
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Mic"
-msgstr ""
+msgstr "Микрофон"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Mic muted"
-msgstr ""
+msgstr "Микрофон выключен"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Microphone"
-msgstr ""
+msgstr "Микрофон"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Microphone boost"
-msgstr ""
+msgstr "Усиление микрофона"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Mod interface size"
-msgstr ""
+msgstr "Размер интерфейса мода"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Mod language"
-msgstr ""
+msgstr "Язык мода"
 
 #: src/ui/host_window_newgame.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Mode"
-msgstr ""
+msgstr "Режим"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "More custom content is offered -- F1 > Custom content > From servers"
-msgstr ""
+msgstr "Предлагается ещё пользовательский контент -- F1 > Пользовательский контент > С серверов"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Move"
-msgstr ""
+msgstr "Перемещение"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version."
-msgstr ""
+msgstr "Мультиплеер может не работать: вы можете не видеть других игроков, а некоторые функции могут быть отключены. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s."
-msgstr ""
+msgstr "Мультиплеер может не работать: вы можете не видеть других игроков, а некоторые функции могут быть отключены. Найдите сборку Multivoid для VOTV %1$s."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Multiplayer voice"
-msgstr ""
+msgstr "Голос в мультиплеере"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Multivoid"
-msgstr ""
+msgstr "Multivoid"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
-msgstr ""
+msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
-msgstr ""
+msgstr "Multivoid не смог перехватить эту версию игры там, где работают её скрипты, поэтому не может сопоставлять объекты между игроками, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Mute for me"
-msgstr ""
+msgstr "Заглушить для меня"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Mute microphone"
-msgstr ""
+msgstr "Выключить микрофон"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Mute my microphone"
-msgstr ""
+msgstr "Выключить мой микрофон"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Muted for you (click for volume)"
-msgstr ""
+msgstr "Заглушён для вас (щёлкните для громкости)"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Myself"
-msgstr ""
+msgstr "Я сам"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "NET  %1$llu peer  %2$d ms"
 msgid_plural "NET  %1$llu peers  %2$d ms"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "СЕТЬ  %1$llu участник  %2$d мс"
+msgstr[1] "СЕТЬ  %1$llu участника  %2$d мс"
+msgstr[2] "СЕТЬ  %1$llu участников  %2$d мс"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "NET  %llu peer"
 msgid_plural "NET  %llu peers"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "СЕТЬ  %llu участник"
+msgstr[1] "СЕТЬ  %llu участника"
+msgstr[2] "СЕТЬ  %llu участников"
 
 #: src/ui/net_stats_panel.cpp
+#, fuzzy
 msgid "NET  offline"
-msgstr ""
+msgstr "СЕТЬ  не в сети"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "NEW WORLD"
-msgstr ""
+msgstr "НОВЫЙ МИР"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Name"
-msgstr ""
+msgstr "Название"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Name colour"
-msgstr ""
+msgstr "Цвет имени"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Name colour, exact (#RRGGBB)"
-msgstr ""
+msgstr "Цвет имени, точно (#RRGGBB)"
 
 #: src/coop/player/nameplate.cpp
+#, fuzzy
 msgid "Nameplate: hidden from other players"
-msgstr ""
+msgstr "Табличка с именем: скрыта от других игроков"
 
 #: src/coop/player/nameplate.cpp
+#, fuzzy
 msgid "Nameplate: shown to other players"
-msgstr ""
+msgstr "Табличка с именем: видна другим игрокам"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Names as announced by the host"
-msgstr ""
+msgstr "Имена, как их объявил хост"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Names show when the host updates Multivoid"
-msgstr ""
+msgstr "Имена появятся, когда хост обновит Multivoid"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Needs a password"
-msgstr ""
+msgstr "Нужен пароль"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Network"
-msgstr ""
+msgstr "Сеть"
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Network stats"
-msgstr ""
+msgstr "Статистика сети"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "Next"
-msgstr ""
+msgstr "Далее"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "No"
-msgstr ""
+msgstr "Нет"
 
 #: src/ui/net_stats_panel.cpp
+#, fuzzy
 msgid "No active session."
-msgstr ""
+msgstr "Нет активной сессии."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "No answer from the host."
-msgstr ""
+msgstr "Хост не отвечает."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "No banned players."
-msgstr ""
+msgstr "Забаненных игроков нет."
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "No custom server list set. Set its address in %s."
-msgstr ""
+msgstr "Свой список серверов не задан. Укажите его адрес в разделе %s."
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "No microphone -- voice is receive-only."
-msgstr ""
+msgstr "Нет микрофона -- голос только принимается."
 
 #: src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "No other players"
-msgstr ""
+msgstr "Других игроков нет"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "No output device -- you can't hear voice."
-msgstr ""
+msgstr "Нет устройства вывода -- вы не слышите голос."
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "No password"
-msgstr ""
+msgstr "Без пароля"
 
 #: src/coop/session/session_manager.cpp
+#, fuzzy
 msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
-msgstr ""
+msgstr "Пароль не задан, поэтому сессия ОТКРЫТА для всех -- задайте его в настройках сессии в окне открытия игры."
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "No players listed"
-msgstr ""
+msgstr "Игроков в списке нет"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "No players."
-msgstr ""
+msgstr "Игроков нет."
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "No preview"
-msgstr ""
+msgstr "Нет предпросмотра"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "No remote players connected."
-msgstr ""
+msgstr "Удалённые игроки не подключены."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "No route to the host through its firewall or router."
-msgstr ""
+msgstr "Нет пути к хосту через его брандмауэр или роутер."
 
 #: src/coop/cheats/self_teleport.cpp
+#, fuzzy
 msgid "No safe place to land there."
-msgstr ""
+msgstr "Там нет безопасного места для приземления."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "No server matches"
-msgstr ""
+msgstr "Нет подходящих серверов"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "No servers right now"
-msgstr ""
+msgstr "Сейчас серверов нет"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "No setup: the server list introduces you."
-msgstr ""
+msgstr "Без настройки: вас знакомит список серверов."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Nobody in the registry yet (players are recorded when they join)."
-msgstr ""
+msgstr "В реестре пока никого нет (игроки записываются при подключении)."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Not active: this key has not been checked against the game's keys."
-msgstr ""
+msgstr "Не активна: эта клавиша не проверена по клавишам игры."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Not available right now: the host is not ready for another request."
-msgstr ""
+msgstr "Сейчас недоступно: хост не готов принять ещё один запрос."
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
-msgstr ""
+msgstr "Не назначено на %1$s: %2$s Выберите другую клавишу."
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "Not changeable right now"
-msgstr ""
+msgstr "Сейчас нельзя изменить"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Not connected to the host."
-msgstr ""
+msgstr "Нет подключения к хосту."
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "Not enough space."
-msgstr ""
+msgstr "Недостаточно места."
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Not now"
-msgstr ""
+msgstr "Не сейчас"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Not ready to place this yet."
-msgstr ""
+msgstr "Пока не готово это разместить."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Not ready yet -- try again in a moment."
-msgstr ""
+msgstr "Пока не готово -- повторите через мгновение."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Not ready yet, try again in a moment."
-msgstr ""
+msgstr "Пока не готово, повторите через мгновение."
 
 #: src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "Not removable right now"
-msgstr ""
+msgstr "Сейчас нельзя убрать"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Nothing is downloaded until you choose. These are the server's own files."
-msgstr ""
+msgstr "Ничего не загружается, пока вы не выберете. Это собственные файлы сервера."
 
 #: src/ui/f1_search.cpp
+#, fuzzy
 msgid "Nothing matches that."
-msgstr ""
+msgstr "Ничего не найдено."
 
 #: src/ui/cheat_world_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
-msgstr ""
+msgstr "Сейчас: день %1$d, %2$02d:%3$02d"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "OFF"
-msgstr ""
+msgstr "ВЫКЛ"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "ON"
-msgstr ""
+msgstr "ВКЛ"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "OPEN PORT  (you forward a port)"
-msgstr ""
+msgstr "ОТКРЫТЫЙ ПОРТ  (вы пробрасываете порт)"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
-msgstr ""
+msgstr "Выкл.: упавший игрок падает в собственном теле. Вкл.: в виде плюшевого КЕЛа, как в одиночной игре. Действует со следующего падения."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
-msgstr ""
+msgstr "Выкл.: другие игроки больше не видят над вашей головой плавающие имя и полосу здоровья, включая тех, кто подключится позже."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Offline (seen before)"
-msgstr ""
+msgstr "Не в сети (был ранее)"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "On the radio"
-msgstr ""
+msgstr "По радио"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Online"
-msgstr ""
+msgstr "В сети"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Only friends you give your address to."
-msgstr ""
+msgstr "Только друзья, которым вы дадите свой адрес."
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Only players you give the password to."
-msgstr ""
+msgstr "Только игроки, которым вы дадите пароль."
 
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Only the host can do this."
-msgstr ""
+msgstr "Это может сделать только хост."
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Only the sun's angle; the clock above is what events and the save follow."
-msgstr ""
+msgstr "Только угол солнца; события и сохранение следуют за часами выше."
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Open it now"
-msgstr ""
+msgstr "Открыть сейчас"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Open mic"
-msgstr ""
+msgstr "Открытый микрофон"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Open or join a world, then press Refresh."
-msgstr ""
+msgstr "Откройте мир или подключитесь к нему, затем нажмите «Обновить»."
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Open port"
-msgstr ""
+msgstr "Открытый порт"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Open port (you forward the port)"
-msgstr ""
+msgstr "Открытый порт (вы пробрасываете порт)"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Open port shows your address to the players who join, even with Always use the relay."
-msgstr ""
+msgstr "Открытый порт показывает ваш адрес подключающимся игрокам, даже при включённом «Всегда использовать ретранслятор»."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Orange"
-msgstr ""
+msgstr "Оранжевый"
 
 #: src/ui/host_window_rules.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Other"
-msgstr ""
+msgstr "Другое"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "Overview"
-msgstr ""
+msgstr "Обзор"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "PLAYERS"
-msgstr ""
+msgstr "ИГРОКИ"
 
 #: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Password"
-msgstr ""
+msgstr "Пароль"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Password  (leave empty if the server has none)"
-msgstr ""
+msgstr "Пароль  (оставьте пустым, если на сервере его нет)"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Password required"
-msgstr ""
+msgstr "Нужен пароль"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Peers: %1$d,  worst ping %2$d ms"
-msgstr ""
+msgstr "Участники: %1$d,  худший пинг %2$d мс"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Peers: %d"
-msgstr ""
+msgstr "Участники: %d"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Permanently ban %s?"
-msgstr ""
+msgstr "Забанить %s навсегда?"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Physics"
-msgstr ""
+msgstr "Физика"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Pick a server from the list first."
-msgstr ""
+msgstr "Сначала выберите сервер из списка."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Pick a server to join"
-msgstr ""
+msgstr "Выберите сервер для подключения"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Pick an item from the list; a double-click spawns it in front of you."
-msgstr ""
+msgstr "Выберите предмет из списка; двойной щелчок спавнит его перед вами."
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Pictures (posters, rugs, flags, paintings)"
-msgstr ""
+msgstr "Картинки (плакаты, ковры, флаги, картины)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
-msgstr ""
+msgstr "Картинки и напечатанные модели, сделанные хостом сервера. «Спрашивать при подключении к серверу» показывает список того, что предлагает сервер, и ничего не загружается, пока вы не выберете. Хост всегда видит собственный контент."
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Ping"
-msgstr ""
+msgstr "Пинг"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Pink"
-msgstr ""
+msgstr "Розовый"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Play voices through the game's sound"
-msgstr ""
+msgstr "Воспроизводить голоса через звук игры"
 
 #: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Player"
-msgstr ""
+msgstr "Игрок"
 
 #: src/ui/admin_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "Player id %1$s\n"
 "Address %2$s"
 msgstr ""
+"ID игрока %1$s\n"
+"Адрес %2$s"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Player id %s"
-msgstr ""
+msgstr "ID игрока %s"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Player limit"
-msgstr ""
+msgstr "Лимит игроков"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Player names are hidden by this server"
-msgstr ""
+msgstr "Этот сервер скрывает имена игроков"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Player tools"
-msgstr ""
+msgstr "Инструменты игрока"
 
 #: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Players"
-msgstr ""
+msgstr "Игроки"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Players (%1$d/%2$d)"
-msgstr ""
+msgstr "Игроки (%1$d/%2$d)"
 
 #: src/coop/bug_report/report_form.cpp
+#, fuzzy
 msgid "Please describe what happened (at least 20 characters)."
-msgstr ""
+msgstr "Опишите, что произошло (не менее 20 символов)."
 
 #: src/ui/cheat_economy_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Points: %d"
-msgstr ""
+msgstr "Очки: %d"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Points: not available yet"
-msgstr ""
+msgstr "Очки: пока недоступны"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Position and camera readout"
-msgstr ""
+msgstr "Показания положения и камеры"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Position readout: the host has not allowed this."
-msgstr ""
+msgstr "Показания положения: хост этого не разрешил."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Press Refresh to try again."
-msgstr ""
+msgstr "Нажмите «Обновить», чтобы повторить."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
-msgstr ""
+msgstr "Нажмите любую клавишу (или Ctrl/Shift/Alt + клавиша). Esc -- отмена."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Press key..."
-msgstr ""
+msgstr "Нажмите клавишу..."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Prop"
-msgstr ""
+msgstr "Объект"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Purple"
-msgstr ""
+msgstr "Фиолетовый"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Push to talk"
-msgstr ""
+msgstr "Нажми и говори"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Push to talk needs a key."
-msgstr ""
+msgstr "Для режима «Нажми и говори» нужна клавиша."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
-msgstr ""
+msgstr "«Нажми и говори»: удерживайте клавишу разговора, чтобы вас слышали. «Открытый микрофон»: вас слышно, когда вы говорите громче уровня активации."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
-msgstr ""
+msgstr "СЛУЧАЙНАЯ шутка арирала по уровню репутации (summonArirPrank)"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Radio"
-msgstr ""
+msgstr "Радио"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Radio push to talk"
-msgstr ""
+msgstr "Радио (нажми и говори)"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Radio push-to-talk"
-msgstr ""
+msgstr "Радио (нажми и говори)"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
-msgstr ""
+msgstr "Дождь, туман и остальная погода находятся в разделе События > Погода."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Read-only. The host's save sets the rules for everyone."
-msgstr ""
+msgstr "Только чтение. Правила для всех задаёт сохранение хоста."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Reading rules..."
-msgstr ""
+msgstr "Чтение правил..."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Reason"
-msgstr ""
+msgstr "Причина"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Receiving world from the host"
-msgstr ""
+msgstr "Получение мира от хоста"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "Recording: the camera keeps recording when dropped."
-msgstr ""
+msgstr "Запись: камера продолжает записывать, когда её бросают."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Red"
-msgstr ""
+msgstr "Красный"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Refresh"
-msgstr ""
+msgstr "Обновить"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Refreshing the server list..."
-msgstr ""
+msgstr "Обновление списка серверов..."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Refused whenever they rejoin."
-msgstr ""
+msgstr "Отказ при каждом повторном подключении."
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "Relayed"
-msgstr ""
+msgstr "Через ретранслятор"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Remember for this server"
-msgstr ""
+msgstr "Запомнить для этого сервера"
 
 #: src/coop/dispatch/event_feed.cpp src/ui/admin_panel.cpp src/ui/cheat_player_picker.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Remote player"
-msgstr ""
+msgstr "Удалённый игрок"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Remove"
-msgstr ""
+msgstr "Удалить"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Remove points"
-msgstr ""
+msgstr "Удалить очки"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Report"
-msgstr ""
+msgstr "Отчёт"
 
 #: src/ui/bug_report_pane.cpp src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Report a bug"
-msgstr ""
+msgstr "Сообщить об ошибке"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "Reset defaults"
-msgstr ""
+msgstr "Сбросить по умолчанию"
 
 #: src/ui/server_settings_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Resets to %s."
-msgstr ""
+msgstr "Сбрасывается на %s."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Restore everyone's vitals"
-msgstr ""
+msgstr "Восстановить жизненные показатели всех"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Restore my vitals"
-msgstr ""
+msgstr "Восстановить мои жизненные показатели"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
 "last, each setting under its section, exact-duplicate lines merged.\n"
@@ -2150,1723 +2515,2117 @@ msgid ""
 "Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
 "buttons above. Your comments travel with their settings."
 msgstr ""
+"Переписывает multivoid.ini в стандартном виде: сначала [net], [dev]\n"
+"в конце, каждая настройка в своей секции, точные дубликаты строк объединены.\n"
+"Неизвестные настройки и недопустимые значения закомментированы (остаются\n"
+"в файле, просто отключены) -- это снимает их предупреждения выше.\n"
+"Недопустимое значение настройки, которая вместо этого отказывается (%s),\n"
+"остаётся как есть: отключение переключило бы эту настройку на значение по умолчанию.\n"
+"Конфликтующие дубликаты НИКОГДА не разрешаются автоматически -- используйте\n"
+"кнопки «Оставить строку» выше. Ваши комментарии остаются при своих настройках."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Rule"
-msgstr ""
+msgstr "Правило"
 
 #: src/ui/dev_menu.cpp src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Rules"
-msgstr ""
+msgstr "Правила"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "SAVE DETAILS"
-msgstr ""
+msgstr "СВЕДЕНИЯ О СОХРАНЕНИИ"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "SERVER LIST"
-msgstr ""
+msgstr "СПИСОК СЕРВЕРОВ"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Sandbox"
-msgstr ""
+msgstr "Песочница"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
-msgstr ""
+msgstr "Песочница: меню спавна, полёт и читы включены (содержит спойлеры)."
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Save report"
-msgstr ""
+msgstr "Сохранить отчёт"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
-msgstr ""
+msgstr "Сохранённое назначение клавиши для %1$s удалено: %2$s"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Saved: %1$s (%2$llu KB)"
-msgstr ""
+msgstr "Сохранено: %1$s (%2$llu КБ)"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Saves a report file on this PC. Nothing is sent."
-msgstr ""
+msgstr "Сохраняет файл отчёта на этом ПК. Ничего не отправляется."
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Saving the report..."
-msgstr ""
+msgstr "Сохранение отчёта..."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Scare"
-msgstr ""
+msgstr "Испуг"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Search events..."
-msgstr ""
+msgstr "Поиск событий..."
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Search items..."
-msgstr ""
+msgstr "Поиск предметов..."
 
 #: src/ui/f1_search.cpp
+#, fuzzy
 msgid "Search settings..."
-msgstr ""
+msgstr "Поиск настроек..."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Searching players..."
-msgstr ""
+msgstr "Поиск игроков..."
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
-msgstr ""
+msgstr "Сезонный режим Хэллоуина: вечная ночь, тыквы и жуткие опасности."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Select a category on the left."
-msgstr ""
+msgstr "Выберите категорию слева."
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Selected: %s"
-msgstr ""
+msgstr "Выбрано: %s"
 
 #: src/ui/admin_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Send %s to the crematorium?"
-msgstr ""
+msgstr "Отправить %s в крематорий?"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Server address"
-msgstr ""
+msgstr "Адрес сервера"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Server description"
-msgstr ""
+msgstr "Описание сервера"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Server list: %s"
-msgstr ""
+msgstr "Список серверов: %s"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Server password"
-msgstr ""
+msgstr "Пароль сервера"
 
 #: src/coop/session/server_settings_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Server setting changed: %1$s is now %2$s."
-msgstr ""
+msgstr "Настройка сервера изменена: %1$s теперь %2$s."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Server settings"
-msgstr ""
+msgstr "Настройки сервера"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Server:"
-msgstr ""
+msgstr "Сервер:"
 
 #: src/ui/net_stats_panel.cpp
+#, fuzzy
 msgid "Session"
-msgstr ""
+msgstr "Сессия"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Session settings"
-msgstr ""
+msgstr "Настройки сессии"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Set clock"
-msgstr ""
+msgstr "Установить время"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
-msgstr ""
+msgstr "Устанавливает собственные часы игры. Перевод дня вперёд запускает сразу все события, назначенные в промежутке."
 
 #: include/coop/net/master_slots.h
+#, fuzzy
 msgid "Settings > Multiplayer > Custom server list"
-msgstr ""
+msgstr "Настройки > Мультиплеер > Свой список серверов"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
-msgstr ""
+msgstr "Показывать всем игрокам строку в чате, когда кто-то меняет скин. Если выключено, никто в этой сессии их не увидит, какова бы ни была их собственная настройка."
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Show in folder"
-msgstr ""
+msgstr "Показать в папке"
 
 #: src/ui/host_session_settings_state.h src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Show in server browser"
-msgstr ""
+msgstr "Показывать в списке серверов"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show my name above my head"
-msgstr ""
+msgstr "Показывать моё имя над головой"
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show my name in server lists and search"
-msgstr ""
+msgstr "Показывать моё имя в списках серверов и поиске"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show network stats"
-msgstr ""
+msgstr "Показывать статистику сети"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Show only what I already have"
-msgstr ""
+msgstr "Показывать только то, что у меня уже есть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show other players' actions in chat"
-msgstr ""
+msgstr "Показывать действия других игроков в чате"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Show player names in the server list and search"
-msgstr ""
+msgstr "Показывать имена игроков в списке серверов и поиске"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show skin changes in chat"
-msgstr ""
+msgstr "Показывать смену скинов в чате"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Showing %1$d of %2$d; refine the search"
-msgstr ""
+msgstr "Показано %1$d из %2$d; уточните поиск"
 
 #: src/ui/server_browser_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Showing the %s server list."
-msgstr ""
+msgstr "Показан список серверов: %s."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
-msgstr ""
+msgstr "Показывает строку в чате, когда другой игрок меняет скин. Хост также может отключить эти строки для всех."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows a chat line when another player does a shared action, such as deleting an email."
-msgstr ""
+msgstr "Показывает строку в чате, когда другой игрок совершает общее действие, например удаляет письмо."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows a small box with the connection's ping and packet counts."
-msgstr ""
+msgstr "Показывает небольшое окно с пингом соединения и счётчиками пакетов."
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers that ask for a password."
-msgstr ""
+msgstr "Показывает серверы, которые запрашивают пароль."
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers that have no seat left."
-msgstr ""
+msgstr "Показывает серверы, на которых не осталось свободных мест."
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
-msgstr ""
+msgstr "Показывает серверы с другой версией игры или сборкой мода, чем у вас, -- кнопка «Присоединиться» к ним откажет."
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers with nobody in them but the host."
-msgstr ""
+msgstr "Показывает серверы, на которых никого нет, кроме хоста."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Signal"
-msgstr ""
+msgstr "Сигнал"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Skin"
-msgstr ""
+msgstr "Скин"
 
 #: src/coop/player/local_body.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
-msgstr ""
+msgstr "Скин «%s» здесь не установлен -- остаётся текущий"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Skin change messages"
-msgstr ""
+msgstr "Сообщения о смене скина"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Slower hunger in larger groups"
-msgstr ""
+msgstr "Голод медленнее в больших группах"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Snow"
-msgstr ""
+msgstr "Снег"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Solar survival: permanent Bad Sun by day and dangerous nights."
-msgstr ""
+msgstr "Солнечное выживание: постоянное Вредное Солнце днём и опасные ночи."
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Someone else has that item."
-msgstr ""
+msgstr "Этот предмет у кого-то другого."
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Someone else is drawing on this board."
-msgstr ""
+msgstr "На этой доске уже кто-то рисует."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Something was sent before the identity was proved."
-msgstr ""
+msgstr "Что-то было отправлено до подтверждения личности."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Sound"
-msgstr ""
+msgstr "Звук"
 
 #: src/ui/cheat_entities_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Spawn %s in front of me"
-msgstr ""
+msgstr "Заспавнить %s передо мной"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Spawn at %s"
-msgstr ""
+msgstr "Заспавнить у %s"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Spawn in front of me"
-msgstr ""
+msgstr "Заспавнить передо мной"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "Spawn killerWisp on a client"
-msgstr ""
+msgstr "Заспавнить killerWisp у клиента"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Spawned %d."
-msgstr ""
+msgstr "Заспавнено: %d."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Speakers"
-msgstr ""
+msgstr "Динамики"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Started."
-msgstr ""
+msgstr "Запущено."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Starting your server"
-msgstr ""
+msgstr "Запуск вашего сервера"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Starting your server -- loading %s"
-msgstr ""
+msgstr "Запуск вашего сервера -- загрузка: %s"
 
 #: src/coop/session/session_manager.cpp src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Starting..."
-msgstr ""
+msgstr "Запуск..."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Stats"
-msgstr ""
+msgstr "Статистика"
 
 #: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Story"
-msgstr ""
+msgstr "Сюжетный"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Sun position"
-msgstr ""
+msgstr "Положение солнца"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "System default"
-msgstr ""
+msgstr "Системное по умолчанию"
 
 #: src/ui/chat_input.cpp
+#, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
-msgstr ""
+msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелчок = подставить"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "Takes effect at the next session."
-msgstr ""
+msgstr "Вступит в силу в следующей сессии."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
-msgstr ""
+msgstr "Убирает кнопку «Мультиплеер» из главного меню. Применяется при следующем запуске игры."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Talk mode"
-msgstr ""
+msgstr "Режим разговора"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Talking"
-msgstr ""
+msgstr "Говорит"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Teleport"
-msgstr ""
+msgstr "Телепорт"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Teleport everyone to me"
-msgstr ""
+msgstr "Телепортировать всех ко мне"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Teleport to me"
-msgstr ""
+msgstr "Телепортировать ко мне"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Teleport to the host"
-msgstr ""
+msgstr "Телепортироваться к хосту"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "That can't be done right now."
-msgstr ""
+msgstr "Сейчас это невозможно."
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "That can't go in there."
-msgstr ""
+msgstr "Это нельзя положить сюда."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That cannot take kerfur commands."
-msgstr ""
+msgstr "Этот объект не принимает команды керфура."
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "That container is locked."
-msgstr ""
+msgstr "Этот контейнер заперт."
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "That container is too far away."
-msgstr ""
+msgstr "Этот контейнер слишком далеко."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "That hole is already gone."
-msgstr ""
+msgstr "Этой ямы уже нет."
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "That is being held"
-msgstr ""
+msgstr "Это сейчас держат."
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "That is busy right now."
-msgstr ""
+msgstr "Это сейчас занято."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "That is not a model the host can print."
-msgstr ""
+msgstr "Хост не может напечатать эту модель."
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "That is not available right now."
-msgstr ""
+msgstr "Это сейчас недоступно."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "That item is gone."
-msgstr ""
+msgstr "Этого предмета больше нет."
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "That item is too far away."
-msgstr ""
+msgstr "Этот предмет слишком далеко."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That kerfur is busy with a task."
-msgstr ""
+msgstr "Этот керфур занят задачей."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That kerfur is no longer there."
-msgstr ""
+msgstr "Этого керфура больше нет."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That kerfur will not take orders."
-msgstr ""
+msgstr "Этот керфур не принимает приказы."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "That key cannot be used for voice."
-msgstr ""
+msgstr "Эту клавишу нельзя использовать для голоса."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "That key is one Multivoid already uses."
-msgstr ""
+msgstr "Эта клавиша уже используется в Multivoid."
 
 #: src/coop/commands/command_sync.cpp
+#, fuzzy
 msgid "That line is too long."
-msgstr ""
+msgstr "Эта строка слишком длинная."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "That player is not here."
-msgstr ""
+msgstr "Этого игрока здесь нет."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "That plush cannot be buried."
-msgstr ""
+msgstr "Эту плюшевую игрушку нельзя закопать."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "That spot is too far from you."
-msgstr ""
+msgstr "Это место слишком далеко от вас."
 
 #: src/coop/bug_report/report_form.cpp
+#, fuzzy
 msgid "That text is too long."
-msgstr ""
+msgstr "Этот текст слишком длинный."
 
 #: src/coop/player/run_end_travel.cpp
+#, fuzzy
 msgid "That way is closed while playing together."
-msgstr ""
+msgstr "Этот путь закрыт, пока вы играете вместе."
 
 #: src/coop/session/session_join.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "That's your own server -- you're already hosting it."
-msgstr ""
+msgstr "Это ваш собственный сервер -- вы уже его открыли."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
-msgstr ""
+msgstr "Адрес вашего собственного списка серверов в виде host:port. Применяется при следующем запуске игры. «Сбросить» сохраняет этот адрес."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
-msgstr ""
+msgstr "В файле банов есть записи, которые эта версия не может прочитать, поэтому новые баны действуют только до остановки сервера. Подробности в журнале."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
-msgstr ""
+msgstr "Цвет в виде шести шестнадцатеричных цифр, например #FF8900. Пустое поле означает «По умолчанию». Выбор цвета выше заполняет это поле."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The connection fell too far behind and was closed."
-msgstr ""
+msgstr "Соединение слишком сильно отстало и было закрыто."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The connection to the host could not be set up."
-msgstr ""
+msgstr "Не удалось установить соединение с хостом."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The connection was lost."
-msgstr ""
+msgstr "Соединение потеряно."
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "The creatures are the game's own; every player sees them."
-msgstr ""
+msgstr "Существа принадлежат самой игре; их видят все игроки."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
-msgstr ""
+msgstr "Устройство, на котором воспроизводятся голоса других игроков. Используется, только пока голоса не воспроизводятся через звук игры."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The download of the host's world stopped part way through."
-msgstr ""
+msgstr "Загрузка мира хоста оборвалась на полпути."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the chat."
-msgstr ""
+msgstr "Шрифт чата."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the mod's menus and panels."
-msgstr ""
+msgstr "Шрифт меню и панелей мода."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the network stats box."
-msgstr ""
+msgstr "Шрифт окна сетевой статистики."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the pop-up notices."
-msgstr ""
+msgstr "Шрифт всплывающих уведомлений."
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "The game is closing."
-msgstr ""
+msgstr "Игра закрывается."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The game is shutting down."
-msgstr ""
+msgstr "Игра завершает работу."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The game refused it."
-msgstr ""
+msgstr "Игра отклонила это."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The game's description of this rule could not be read."
-msgstr ""
+msgstr "Не удалось прочитать описание этого правила в игре."
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "The game's item list is still loading -- it fills a little after the world is up."
-msgstr ""
+msgstr "Список предметов игры ещё загружается -- он заполняется чуть позже, после входа в мир."
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "The game's mode buttons could not be read, so only Story is offered."
-msgstr ""
+msgstr "Не удалось прочитать кнопки режимов игры, поэтому предлагается только «Сюжетный»."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "The game's own key list could not be read."
-msgstr ""
+msgstr "Не удалось прочитать список клавиш самой игры."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
-msgstr ""
+msgstr "Не удалось прочитать собственную раскладку правил игры, поэтому правила показаны одним списком, и ни у одного из них нет значка блокировки и описания."
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "The game's sandbox map list could not be read, so Sandbox is not offered."
-msgstr ""
+msgstr "Не удалось прочитать список песочных карт игры, поэтому «Песочница» недоступна."
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "The game's spawn menu (Q) in story mode"
-msgstr ""
+msgstr "Меню спавна игры (Q) в сюжетном режиме"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The ground there cannot be dug."
-msgstr ""
+msgstr "Эту землю нельзя копать."
 
 #: src/ui/end_reason_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The host allows %d players."
-msgstr ""
+msgstr "Игроков, допущенных хостом: %d."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host banned you."
-msgstr ""
+msgstr "Хост забанил вас."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host cannot run that right now."
-msgstr ""
+msgstr "Хост сейчас не может это выполнить."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host closed the connection."
-msgstr ""
+msgstr "Хост закрыл соединение."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host closed the connection: it fell too far behind."
-msgstr ""
+msgstr "Хост закрыл соединение: оно слишком сильно отстало."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not accept the connection."
-msgstr ""
+msgstr "Хост не смог принять соединение."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "The host could not be asked; try again."
-msgstr ""
+msgstr "Не удалось обратиться к хосту; повторите попытку."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not check the password."
-msgstr ""
+msgstr "Хост не смог проверить пароль."
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "The host could not place this."
-msgstr ""
+msgstr "Хост не смог разместить это."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not prove its identity."
-msgstr ""
+msgstr "Хост не смог подтвердить свою личность."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not read your hello."
-msgstr ""
+msgstr "Хост не смог прочитать ваше приветствие."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not read your proof."
-msgstr ""
+msgstr "Хост не смог прочитать ваше подтверждение."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not send its challenge."
-msgstr ""
+msgstr "Хост не смог отправить свой проверочный запрос."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not send its world to this machine."
-msgstr ""
+msgstr "Хост не смог отправить свой мир на этот компьютер."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host did not answer through the server list. It may be offline, or reconnecting -- try again in a minute."
-msgstr ""
+msgstr "Хост не ответил через список серверов. Возможно, он отключён или переподключается -- повторите попытку через минуту."
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "The host does not allow the properties tool"
-msgstr ""
+msgstr "Хост не разрешает инструмент свойств"
 
 #: src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "The host does not allow the remover"
-msgstr ""
+msgstr "Хост не разрешает инструмент удаления"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host does not have that model."
-msgstr ""
+msgstr "У хоста нет этой модели."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host does not know that printer."
-msgstr ""
+msgstr "Хост не знает этот принтер."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host does not offer that to players."
-msgstr ""
+msgstr "Хост не предлагает этого игрокам."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host does not see dirt on your shovel."
-msgstr ""
+msgstr "Хост не видит грунта на вашей лопате."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host does not see that item in your hand."
-msgstr ""
+msgstr "Хост не видит этого предмета у вас в руке."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host ended the session."
-msgstr ""
+msgstr "Хост завершил сессию."
 
 #: src/coop/interactables/claim_deny_gate.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The host ended your use of %s."
-msgstr ""
+msgstr "Хост прекратил ваше использование: %s."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host has no randomness to challenge with."
-msgstr ""
+msgstr "У хоста нет случайных данных для проверочного запроса."
 
 #: src/coop/cheats/cheat_request.cpp src/coop/interactables/atv_spawn_ask.cpp src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "The host has not allowed cheats."
-msgstr ""
+msgstr "Хост не разрешил читы."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host has not allowed you to use the printer"
-msgstr ""
+msgstr "Хост не разрешил вам пользоваться принтером"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "The host has not given you the cheat tools."
-msgstr ""
+msgstr "Хост не выдал вам чит-инструменты."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host is printing your model."
-msgstr ""
+msgstr "Хост печатает вашу модель."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "The host is settling its world"
-msgstr ""
+msgstr "Хост приводит свой мир в порядок"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host is still busy with your last use."
-msgstr ""
+msgstr "Хост всё ещё занят вашим предыдущим действием."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host kicked you."
-msgstr ""
+msgstr "Хост исключил вас."
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
-msgstr ""
+msgstr "Хост разрешает игрокам читы: слева -- «Предметы», «Экономика» и «События». Каждое использование -- это запрос, который хост проверяет и выполняет."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host never finished preparing its world for you."
-msgstr ""
+msgstr "Хост так и не подготовил свой мир для вас."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host never sent your inventory."
-msgstr ""
+msgstr "Хост так и не прислал ваш инвентарь."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host plays a different version of the game."
-msgstr ""
+msgstr "Хост играет в другую версию игры."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host received a malformed packet."
-msgstr ""
+msgstr "Хост получил повреждённый пакет."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host refused that request."
-msgstr ""
+msgstr "Хост отклонил этот запрос."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host runs a newer build of the mod. Update to join."
-msgstr ""
+msgstr "Хост использует более новую сборку мода. Обновитесь, чтобы подключиться."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host runs an older build of the mod. They need to update."
-msgstr ""
+msgstr "Хост использует более старую сборку мода. Ему нужно обновиться."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host sent an identity challenge this build cannot read."
-msgstr ""
+msgstr "Хост прислал проверочный запрос личности, который эта сборка не может прочитать."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host sent join data this game could not read. Make sure you both run the same Multivoid build."
-msgstr ""
+msgstr "Хост прислал данные для входа, которые эта игра не смогла прочитать. Убедитесь, что у вас обоих одна и та же сборка Multivoid."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
-msgstr ""
+msgstr "Хост перестал отправлять мир, который был должен, или соединение перестало его доставлять."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host was busy, and this connection was the slowest to prove itself."
-msgstr ""
+msgstr "Хост был занят, и это соединение дольше всех подтверждало свою личность."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "The host will run that kerfur command in a moment."
-msgstr ""
+msgstr "Хост выполнит эту команду керфуру через мгновение."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host's game cannot spawn that item."
-msgstr ""
+msgstr "Игра хоста не может заспавнить этот предмет."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host's game has no such event."
-msgstr ""
+msgstr "В игре хоста нет такого события."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host's world arrived damaged and could not be used."
-msgstr ""
+msgstr "Мир хоста пришёл повреждённым и непригоден к использованию."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host's world is too large to download."
-msgstr ""
+msgstr "Мир хоста слишком большой для загрузки."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host's world would not load on this machine."
-msgstr ""
+msgstr "Мир хоста не загрузился на этом компьютере."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The identity proof did not arrive in time."
-msgstr ""
+msgstr "Подтверждение личности не пришло вовремя."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The join failed before it started. The log has the error."
-msgstr ""
+msgstr "Вход не удался ещё до начала. Ошибка записана в журнале."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
-msgstr ""
+msgstr "Язык собственных текстов мода. «Автоматически» следует языку интерфейса Windows. Применяется при следующем запуске игры."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The microphone your voice is taken from. System default follows Windows."
-msgstr ""
+msgstr "Микрофон, с которого берётся ваш голос. «Системное по умолчанию» берёт устройство из Windows."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
-msgstr ""
+msgstr "Имя, которое видят другие игроки. Применяется при следующем входе в игру или её создании. «Сбросить» сохраняет ваше имя."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The printer is already printing."
-msgstr ""
+msgstr "Принтер уже печатает."
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "The properties tool cannot change that in multiplayer"
-msgstr ""
+msgstr "Инструмент свойств не может изменить это в мультиплеере"
 
 #: src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "The remover cannot remove that in multiplayer"
-msgstr ""
+msgstr "Инструмент удаления не может удалить это в мультиплеере"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "The report could not be made."
-msgstr ""
+msgstr "Не удалось создать отчёт."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The rules belong to a world, and none is open."
-msgstr ""
+msgstr "Правила относятся к миру, а ни один мир не открыт."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The rules could not be read from the game."
-msgstr ""
+msgstr "Не удалось прочитать правила из игры."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server is full."
-msgstr ""
+msgstr "Сервер заполнен."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server list could not reach the host."
-msgstr ""
+msgstr "Список серверов не смог связаться с хостом."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server list gave a bad address for this host."
-msgstr ""
+msgstr "Список серверов выдал неверный адрес этого хоста."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "The server list is out of reach. Refresh to try again"
-msgstr ""
+msgstr "Список серверов недоступен. Обновите, чтобы повторить попытку"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "The world clock is not available yet -- enter a world."
-msgstr ""
+msgstr "Мировые часы пока недоступны -- зайдите в мир."
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Their identity is not proved yet."
-msgstr ""
+msgstr "Их личность ещё не подтверждена."
 
 #: src/ui/content_offer_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
-msgstr ""
+msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s; те, что придут позже, подчиняются вашему выбору."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "They are disconnected from this session."
-msgstr ""
+msgstr "Они отключены от этой сессии."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "They are sent to the crematorium and kicked after the burn."
-msgstr ""
+msgstr "Их отправляют в крематорий и исключают из игры после сожжения."
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
-msgstr ""
+msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. У вас VOTV %3$s -- более новая версия."
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, an older version."
-msgstr ""
+msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. У вас VOTV %3$s -- более старая версия."
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
-msgstr ""
+msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. У вас версия игры, на которой она не проверялась."
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "This board is still being saved."
-msgstr ""
+msgstr "Эта доска ещё сохраняется."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
-msgstr ""
+msgstr "Это событие может испортить сохранение, поэтому к нему можно привязать только сочетание с Ctrl."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
-msgstr ""
+msgstr "Это игра с открытым портом: при подключении хост увидит ваш адрес. Чтобы подключиться, выберите в «Ваш адрес» вариант «Подключаться напрямую, когда возможно»."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
-msgstr ""
+msgstr "Этот параметр хранит скин вашего тела -- если победившее значение не то, которое вы ожидаете, оставьте другую строку."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr ""
+msgstr "Этот запуск работает на переопределениях из окружения и встроенных значениях по умолчанию; настройки, которые отказывают вместо отката (%s), отказывают в том, чем управляют, пока файл нельзя прочитать."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "This list cannot search players"
-msgstr ""
+msgstr "Этот список не умеет искать игроков"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine asked the host for its world a second time in one visit, which this game never does."
-msgstr ""
+msgstr "Этот компьютер второй раз за одно посещение запросил у хоста его мир, чего эта игра никогда не делает."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine has no working connection to the server list, so the host could not be dialled."
-msgstr ""
+msgstr "У этого компьютера нет рабочего соединения со списком серверов, поэтому дозвониться до хоста не удалось."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine sent the host a malformed transfer."
-msgstr ""
+msgstr "Этот компьютер отправил хосту повреждённую передачу."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine sent the host more than a player can. Wait ten minutes before joining again."
-msgstr ""
+msgstr "Этот компьютер отправил хосту больше, чем может отправить игрок. Подождите десять минут, прежде чем входить снова."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine sent the host pictures an honest sender never makes."
-msgstr ""
+msgstr "Этот компьютер отправил хосту картинки, которых честный отправитель не создаёт."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine told the host its world was ready far more often than a join does."
-msgstr ""
+msgstr "Этот компьютер сообщал хосту, что его мир готов, гораздо чаще, чем бывает при входе."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "This page has no controls yet."
-msgstr ""
+msgstr "На этой странице пока нет элементов управления."
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
+#, fuzzy
 msgid "This paper is still being saved."
-msgstr ""
+msgstr "Эта бумага ещё сохраняется."
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid ""
 "This rule is achievement-locked!\n"
 "Unlock this rule by getting following achievements:"
 msgstr ""
+"Это правило заблокировано достижением!\n"
+"Разблокируйте его, получив следующие достижения:"
 
 #: src/ui/world_rules_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "This rule is day-locked!\n"
 "Unlock this rule by playing past day %d"
 msgstr ""
+"Это правило заблокировано днём!\n"
+"Разблокируйте его, сыграв дальше дня %d"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
-msgstr ""
+msgstr "Этот сервер допускает только официальную сборку Multivoid. Установите официальный выпуск (весь zip-архив целиком)."
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "This server has custom content"
-msgstr ""
+msgstr "На этом сервере есть пользовательский контент"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "This server has left the list"
-msgstr ""
+msgstr "Этот сервер пропал из списка"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "This server has no settings to change here."
-msgstr ""
+msgstr "На этом сервере здесь нечего настраивать."
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "This server is full."
-msgstr ""
+msgstr "Этот сервер заполнен."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
-msgstr ""
+msgstr "Этому серверу нужен пароль, а этот компьютер не знает, к какому хосту он подключался."
 
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
+#, fuzzy
 msgid "This server needs a password."
-msgstr ""
+msgstr "Этому серверу нужен пароль."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
-msgstr ""
+msgstr "Этот сервер использует изменённую (неофициальную) сборку Multivoid и допускает только изменённые сборки."
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "This server's identity is not known, so an answer cannot be remembered."
-msgstr ""
+msgstr "Личность этого сервера неизвестна, поэтому ответ нельзя запомнить."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
-msgstr ""
+msgstr "Приведено в порядок: объединено повторяющихся строк: %1$d, настроек перенесено в свои секции: %2$d, неизвестных или неверных строк закомментировано: %3$d. Всё, что всё ещё указано выше, требует вашего выбора или не может быть исправлено из файла."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Tidy up multivoid.ini"
-msgstr ""
+msgstr "Привести в порядок multivoid.ini"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Time and weather"
-msgstr ""
+msgstr "Время и погода"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Time speeds up while sleeping"
-msgstr ""
+msgstr "Время ускоряется во сне"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
-msgstr ""
+msgstr "Чтобы остановить, посмотрите на камеру и нажмите Alt+E. Щелчок или одна клавиша E только ставят на паузу."
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Too far away to place this."
-msgstr ""
+msgstr "Слишком далеко, чтобы это разместить."
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Too fast -- wait a moment."
-msgstr ""
+msgstr "Слишком быстро -- подождите мгновение."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Too many actions at once, try again."
-msgstr ""
+msgstr "Слишком много действий сразу, повторите попытку."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Too many connections from you in a short time. Try again shortly."
-msgstr ""
+msgstr "Слишком много подключений от вас за короткое время. Повторите попытку чуть позже."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "Too many kerfur commands at once, try again."
-msgstr ""
+msgstr "Слишком много команд керфуру сразу, повторите попытку."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Too many password attempts. Try again in ten minutes."
-msgstr ""
+msgstr "Слишком много попыток ввода пароля. Повторите через десять минут."
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "Too many requests, try again in a moment."
-msgstr ""
+msgstr "Слишком много запросов, повторите через мгновение."
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Too many requests; try again in a minute"
-msgstr ""
+msgstr "Слишком много запросов; повторите через минуту"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Too many searches; wait a minute and press Enter again"
-msgstr ""
+msgstr "Слишком много поисков; подождите минуту и снова нажмите Enter"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Tools the host grants"
-msgstr ""
+msgstr "Инструменты, которые выдаёт хост"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
-msgstr ""
+msgstr "Запустить игровое событие. 'day N' -- день, с которого оно доступно; синее время -- когда игра его планирует."
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "Try again in a moment."
-msgstr ""
+msgstr "Повторите через мгновение."
 
 #: src/ui/f1_search.cpp
+#, fuzzy
 msgid "Try fewer or shorter words."
-msgstr ""
+msgstr "Попробуйте меньше слов или слова покороче."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Turns voice chat on or off. It applies the next time you start the game."
-msgstr ""
+msgstr "Включает или выключает голосовой чат. Применяется при следующем запуске игры."
 
 #: include/coop/commands/command_dispatcher.h
+#, fuzzy
 msgid "Type /help for the commands."
-msgstr ""
+msgstr "Введите /help, чтобы увидеть команды."
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Type a password, or choose \"Anyone can join\"."
-msgstr ""
+msgstr "Введите пароль или выберите «Любой может подключиться»."
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Type an address first -- host or host:port."
-msgstr ""
+msgstr "Сначала введите адрес -- host или host:port."
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Type the password this server was locked with."
-msgstr ""
+msgstr "Введите пароль, которым защищён этот сервер."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a body (ufoDropper_body_C)"
-msgstr ""
+msgstr "НЛО сбрасывает тело (ufoDropper_body_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a body (window variant)"
-msgstr ""
+msgstr "НЛО сбрасывает тело (вариант с окном)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a car (ufoDropper_car_C)"
-msgstr ""
+msgstr "НЛО сбрасывает машину (ufoDropper_car_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a tank + pig"
-msgstr ""
+msgstr "НЛО сбрасывает танк и свинью"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "UNTESTED GAME VERSION"
-msgstr ""
+msgstr "НЕПРОВЕРЕННАЯ ВЕРСИЯ ИГРЫ"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "Unknown"
-msgstr ""
+msgstr "Неизвестно"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Unknown settings (nothing reads these)"
-msgstr ""
+msgstr "Неизвестные настройки (их ничто не читает)"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Unstuck"
-msgstr ""
+msgstr "Освободиться"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
 msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакет"
+msgstr[1] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакета"
+msgstr[2] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакетов"
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Update notice"
-msgstr ""
+msgstr "Уведомление об обновлении"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Update the game to VOTV %1$s."
-msgstr ""
+msgstr "Обновите игру до VOTV %1$s."
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
-msgstr ""
+msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "V: voice settings"
-msgstr ""
+msgstr "V: настройки голоса"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Value"
-msgstr ""
+msgstr "Значение"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Values that could not be used"
-msgstr ""
+msgstr "Значения, которые не удалось использовать"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "Version mismatch:\n"
 "save %1$s != game %2$s"
 msgstr ""
+"Несовпадение версий:\n"
+"сохранение %1$s != игра %2$s"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Version: %s (ok)"
-msgstr ""
+msgstr "Версия: %s (в порядке)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Voice activation level"
-msgstr ""
+msgstr "Уровень активации голоса"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Voice chat"
-msgstr ""
+msgstr "Голосовой чат"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
-msgstr ""
+msgstr "Голосовой чат выключен. Включите «Голосовой чат» в Настройках, в разделе «Голосовой чат»."
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Voice connected (click for volume)"
-msgstr ""
+msgstr "Голос подключён (щёлкните, чтобы изменить громкость)"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Voice disconnected"
-msgstr ""
+msgstr "Голос отключён"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Voice off"
-msgstr ""
+msgstr "Голос выключен"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Voice range"
-msgstr ""
+msgstr "Дальность голоса"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Voice range: %s"
-msgstr ""
+msgstr "Дальность голоса: %s"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Voice range: %s (set by the host)"
-msgstr ""
+msgstr "Дальность голоса: %s (задана хостом)"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
-msgstr ""
+msgstr "Дальность голоса: %s (вашего сервера; multivoid.ini, пока нет страницы настроек)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Voice volume"
-msgstr ""
+msgstr "Громкость голоса"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Volume unknown"
-msgstr ""
+msgstr "Громкость неизвестна"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "WHO MAY JOIN"
-msgstr ""
+msgstr "КТО МОЖЕТ ПОДКЛЮЧИТЬСЯ"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "WORLD"
-msgstr ""
+msgstr "МИР"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "WORLD RULES"
-msgstr ""
+msgstr "ПРАВИЛА МИРА"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "WORLD RULES (NEW)"
-msgstr ""
+msgstr "ПРАВИЛА МИРА (НОВЫЕ)"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "WORLD RULES: could not be read"
-msgstr ""
+msgstr "ПРАВИЛА МИРА: не удалось прочитать"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Wait a moment before drawing on this board again."
-msgstr ""
+msgstr "Подождите немного, прежде чем снова рисовать на этой доске."
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Wait a moment before placing another."
-msgstr ""
+msgstr "Подождите немного, прежде чем разместить ещё одно."
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Waiting for the %s list..."
-msgstr ""
+msgstr "Ожидание списка: %s..."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Waiting for the host to capture its world"
-msgstr ""
+msgstr "Ожидание, пока хост запишет свой мир"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Waiting for the host's world"
-msgstr ""
+msgstr "Ожидание мира хоста"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Waits for a volume"
-msgstr ""
+msgstr "Ждёт зону-триггер"
 
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Weather"
-msgstr ""
+msgstr "Погода"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "What happened"
-msgstr ""
+msgstr "Что произошло"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "What you expected"
-msgstr ""
+msgstr "Что вы ожидали"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "When"
-msgstr ""
+msgstr "Когда"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
-msgstr ""
+msgstr "Показывает ли список серверов, кто играет на этом сервере, и может ли поиск по имени найти игроков. Когда выключено, никто не видит имена игроков в списке; сервер с паролем никогда их не показывает. Учитывается и собственная настройка каждого игрока, так что игрок может скрыть своё имя. Вступает в силу в течение нескольких секунд."
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr ""
+msgstr "Показывает ли список серверов ваше имя рядом с сервером, на котором вы играете, и может ли поиск по имени вас найти. Настройка самого сервера тоже действует: ваше имя показывается, только если разрешают оба. Она отправляется при входе, поэтому изменение вступит в силу со следующего входа."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Whisper"
-msgstr ""
+msgstr "Шёпот"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Whispering"
-msgstr ""
+msgstr "Шепчет"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "White"
-msgstr ""
+msgstr "Белый"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgstr ""
+msgstr "Чей сон ускоряет мир. host: только сон хоста, как в одиночной игре, что бы ни делали остальные. everyone: мир ускоряется, только пока спят все игроки, и возвращается к обычной скорости, как только кто-то проснулся или вошёл. never: ничей сон не ускоряет мир; каждый спящий отдыхает с обычной скоростью."
 
 #: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "World"
-msgstr ""
+msgstr "Мир"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "World name (leave empty for Coop):"
-msgstr ""
+msgstr "Название мира (оставьте пустым для Coop):"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "World rules"
-msgstr ""
+msgstr "Правила мира"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "World: %s"
-msgstr ""
+msgstr "Мир: %s"
 
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
+#, fuzzy
 msgid "Wrong password."
-msgstr ""
+msgstr "Неверный пароль."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Yellow"
-msgstr ""
+msgstr "Жёлтый"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Yes"
-msgstr ""
+msgstr "Да"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Yes, forget them"
-msgstr ""
+msgstr "Да, забыть их"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "You are banned from this server."
-msgstr ""
+msgstr "Вы забанены на этом сервере."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "You are digging too fast."
-msgstr ""
+msgstr "Вы копаете слишком быстро."
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "You are not holding a toolgun"
-msgstr ""
+msgstr "Вы не держите toolgun"
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "You are not holding that plate."
-msgstr ""
+msgstr "Вы не держите эту тарелку."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "You are too far from that kerfur."
-msgstr ""
+msgstr "Вы слишком далеко от этого керфура."
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "You are too far from that."
-msgstr ""
+msgstr "Вы слишком далеко от этого."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "You are too far from the printer."
-msgstr ""
+msgstr "Вы слишком далеко от принтера."
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "You can play anyway. This message will not show again for this game version."
-msgstr ""
+msgstr "Вы всё равно можете играть. Это сообщение больше не появится для этой версии игры."
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "You can't do that while you are down."
-msgstr ""
+msgstr "Вы не можете этого делать, пока вы повержены."
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "You can't do that with this item."
-msgstr ""
+msgstr "Этим предметом так сделать нельзя."
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "You can't see that from there"
-msgstr ""
+msgstr "Вы не можете увидеть это оттуда"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "You cannot draw on this board from here."
-msgstr ""
+msgstr "Отсюда нельзя рисовать на этой доске."
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "You have dug too many holes already."
-msgstr ""
+msgstr "Вы уже выкопали слишком много ям."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "You were sent to the crematorium."
-msgstr ""
+msgstr "Вас отправили в крематорий."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Your address"
-msgstr ""
+msgstr "Ваш адрес"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
-msgstr ""
+msgstr "Ваш адрес в multivoid.ini (net.ice) не равен all или relay, либо файл не удаётся прочитать, поэтому интернет-сессии отклоняются, пока он не задан в Настройки > Мультиплеер > Ваш адрес."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
-msgstr ""
+msgstr "Скин вашего тела (%s) не удалось сохранить в multivoid.ini при этом запуске -- он временный на эту сессию. Устраните то, что мешает прочитать или сохранить файл (блокировка редактором или антивирусом, права доступа или файл, сохранённый в UTF-16); ничего не потеряется, как только запуск снова сможет сохранять."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your connection presented no key identity."
-msgstr ""
+msgstr "Ваше соединение не предъявило ключа личности."
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
+#, fuzzy
 msgid "Your drawing on this paper was not saved."
-msgstr ""
+msgstr "Ваш рисунок на этой бумаге не сохранён."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your game could not leave this world for the main menu."
-msgstr ""
+msgstr "Ваша игра не смогла выйти из этого мира в главное меню."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your game loaded the world but never finished settling into it."
-msgstr ""
+msgstr "Ваша игра загрузила мир, но так и не закончила в нём освоиться."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your game sent join data this server could not read. Make sure you both run the same Multivoid build."
-msgstr ""
+msgstr "Ваша игра отправила данные для входа, которые этот сервер не смог прочитать. Убедитесь, что у вас обоих одна и та же сборка Multivoid."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your identity changed during the exchange."
-msgstr ""
+msgstr "Ваша личность изменилась во время обмена."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your identity proof did not verify."
-msgstr ""
+msgstr "Ваше подтверждение личности не прошло проверку."
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "Your last print is still running."
-msgstr ""
+msgstr "Ваша последняя печать ещё идёт."
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Your mic is muted -- click to unmute"
-msgstr ""
+msgstr "Ваш микрофон выключен -- щёлкните, чтобы включить"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your mod build differs from the host's."
-msgstr ""
+msgstr "Ваша сборка мода отличается от сборки хоста."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Your name"
-msgstr ""
+msgstr "Ваше имя"
 
 #: src/coop/object_content/kinds/custom_picture_names.cpp
+#, fuzzy
 msgid "Your own pictures are not shared: pick one from the host's."
-msgstr ""
+msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
 
 #: src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Your own volume for each player's voice; only you hear the change."
-msgstr ""
+msgstr "Ваша собственная громкость голоса каждого игрока; изменение слышите только вы."
 
 #: src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your player id %s"
-msgstr ""
+msgstr "Ваш ID игрока %s"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
-msgstr ""
+msgstr "Ваши сохранённые назначения клавиш сбиты: не удалось прочитать список клавиш самой игры."
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Your session is open to everyone who finds it."
-msgstr ""
+msgstr "Ваша сессия открыта для всех, кто её найдёт."
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Your session:"
-msgstr ""
+msgstr "Ваша сессия:"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Your turn on this board has ended."
-msgstr ""
+msgstr "Ваша очередь на этой доске закончилась."
 
 #: src/coop/save/save_transfer.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
-msgstr ""
+msgstr "Сохранение вашего мира слишком велико, чтобы друг мог его скачать (%1$u МБ; предел -- 128 МБ). Игроки не смогут подключиться к этому миру. Уберите часть размещённых объектов или начните новый мир, чтобы открыть игру."
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "[Main] Current save"
-msgstr ""
+msgstr "[ОСНОВНОЕ] Текущее сохранение"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "a new game"
-msgstr ""
+msgstr "новая игра"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "all players"
-msgstr ""
+msgstr "все игроки"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "ambient"
-msgstr ""
+msgstr "эмбиент"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
-msgstr ""
+msgstr "аномальные цветы (mainGamemode.flowerSpawner)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "anti-gravity (gated isPhysicalEvents)"
-msgstr ""
+msgstr "антигравитация (зависит от isPhysicalEvents)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral 'sus' interaction (per-player)"
-msgstr ""
+msgstr "взаимодействие арирала «sus» (для каждого игрока)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral ATV repair (toolbox)"
-msgstr ""
+msgstr "арирал чинит квадроцикл (ремкомплект)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral refuels the ATV"
-msgstr ""
+msgstr "арирал заправляет квадроцикл"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral satellite signal"
-msgstr ""
+msgstr "спутниковый сигнал ариралов"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral signal (forceObjects)"
-msgstr ""
+msgstr "сигнал ариралов (forceObjects)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral speak message (forceObjects)"
-msgstr ""
+msgstr "арирал передаёт сообщение (forceObjects)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws SPIKED food (bad tier)"
-msgstr ""
+msgstr "арирал бросает ЗАРАЖЁННУЮ еду (плохой уровень)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws a drive prop (good tier)"
-msgstr ""
+msgstr "арирал бросает диск (хороший уровень)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws a food prop (good tier)"
-msgstr ""
+msgstr "арирал бросает еду (хороший уровень)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws an EXPLOSIVE drive (bad tier)"
-msgstr ""
+msgstr "арирал бросает ВЗРЫВООПАСНЫЙ диск (плохой уровень)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral treehouse build stage 0"
-msgstr ""
+msgstr "домик арирала на дереве: этап постройки 0"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms a paper-gray prop scare"
-msgstr ""
+msgstr "включает испуг с бумажным серым предметом"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms a wisp_C swarm"
-msgstr ""
+msgstr "включает рой wisp_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms arirShip_C (radio-tower ariral ship)"
-msgstr ""
+msgstr "включает arirShip_C (корабль ариралов у радиовышки)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms prop_arirEgg_C"
-msgstr ""
+msgstr "включает prop_arirEgg_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms prop_cookiebox_C"
-msgstr ""
+msgstr "включает prop_cookiebox_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms the piramid structure"
-msgstr ""
+msgstr "включает сооружение-пирамиду"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms the warning obelisk + alarms"
-msgstr ""
+msgstr "включает предупреждающий обелиск и сирены"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
-msgstr ""
+msgstr "вредное Солнце (mainGamemode.'Spawn Bad Sun')"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "banned"
-msgstr ""
+msgstr "забанен"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "boar invasion (90 min)"
-msgstr ""
+msgstr "нашествие кабанов (90 мин)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "bottom-hole controller"
-msgstr ""
+msgstr "контроллер нижней дыры"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "breaks the Romeo/Sierra servers"
-msgstr ""
+msgstr "ломает серверы Romeo/Sierra"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "breaks the Victor servers"
-msgstr ""
+msgstr "ломает серверы Victor"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "chat"
-msgstr ""
+msgstr "чат"
 
 #: src/coop/bug_report/report_files.cpp
+#, fuzzy
 msgid "could not be read"
-msgstr ""
+msgstr "не удалось прочитать"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "day"
-msgstr ""
+msgstr "день"
 
 #: src/ui/cheat_events_pane.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "day %d"
-msgstr ""
+msgstr "день %d"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "day-47 END (roar; alphaFinish gate)"
-msgstr ""
+msgstr "КОНЕЦ дня 47 (рёв; условие alphaFinish)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "daynightCycle.causeRain(false)"
-msgstr ""
+msgstr "daynightCycle.causeRain(false)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "daynightCycle.causeRain(true)"
-msgstr ""
+msgstr "daynightCycle.causeRain(true)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "door keypad guessed (event_passwordGuesser_C)"
-msgstr ""
+msgstr "подбор кода на двери (event_passwordGuesser_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "drops a croissant + the enacros note"
-msgstr ""
+msgstr "бросает круассан и записку enacros"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "drops sushi + the enasus note"
-msgstr ""
+msgstr "бросает суши и записку enasus"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "duration"
-msgstr ""
+msgstr "длительность"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "empty"
-msgstr ""
+msgstr "пусто"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "event_crys"
-msgstr ""
+msgstr "event_crys"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "explosive gascans (event_funnyGascans_C)"
-msgstr ""
+msgstr "взрывоопасные канистры (event_funnyGascans_C)"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "first 20 matches"
-msgstr ""
+msgstr "первые 20 совпадений"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "forceObjects += looker"
-msgstr ""
+msgstr "forceObjects += looker"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "forceObjects += looker (sky)"
-msgstr ""
+msgstr "forceObjects += looker (небо)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "forceObjects += looker (window)"
-msgstr ""
+msgstr "forceObjects += looker (окно)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 0 (grime_arirGraffiti_C)"
-msgstr ""
+msgstr "граффити, вариант 0 (grime_arirGraffiti_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 1"
-msgstr ""
+msgstr "граффити, вариант 1"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 2"
-msgstr ""
+msgstr "граффити, вариант 2"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 3"
-msgstr ""
+msgstr "граффити, вариант 3"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 4"
-msgstr ""
+msgstr "граффити, вариант 4"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 5"
-msgstr ""
+msgstr "граффити, вариант 5"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 6"
-msgstr ""
+msgstr "граффити, вариант 6"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "gray forest invasion controller"
-msgstr ""
+msgstr "контроллер вторжения серого леса"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "h"
-msgstr ""
+msgstr "ч"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "host"
-msgstr ""
+msgstr "хост"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
-msgstr ""
+msgstr "попытка появления бессонника (внутреннее условие -- может ничего не сделать)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "lights turn off (event_lightsTurnoffer_C)"
-msgstr ""
+msgstr "свет выключается (event_lightsTurnoffer_C)"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "locked: achievement"
-msgstr ""
+msgstr "заблокировано: достижение"
 
 #: src/ui/host_window_rules.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "locked: day %d"
-msgstr ""
+msgstr "заблокировано: день %d"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "m"
-msgstr ""
+msgstr "мин"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "measuring..."
-msgstr ""
+msgstr "измерение..."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini could not be read"
-msgstr ""
+msgstr "не удалось прочитать multivoid.ini"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr ""
+msgstr "multivoid.ini не удалось прочитать ранее при этом запуске (нулевой байт или метка порядка байтов UTF-16), а теперь он читается. Настройки, прочитанные в то время, использовали значения по умолчанию; перезапустите игру, чтобы все настройки читались из файла."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr ""
+msgstr "multivoid.ini не удалось прочитать ранее при этом запуске (файл заблокирован или даёт сбой), а теперь он читается. Настройки, прочитанные в то время, использовали значения по умолчанию; перезапустите игру, чтобы все настройки читались из файла."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini exists but could not be read (locked or failing)."
-msgstr ""
+msgstr "multivoid.ini существует, но его не удалось прочитать (файл заблокирован или даёт сбой)."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini holds a zero byte or starts with a UTF-16 byte-order mark, as a file saved as UTF-16 (\"Unicode\") does. Save it again as UTF-8."
-msgstr ""
+msgstr "multivoid.ini содержит нулевой байт или начинается с метки порядка байтов UTF-16, как файл, сохранённый в UTF-16 (\"Юникод\"). Сохраните его снова в UTF-8."
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "multivoid.ini was checked against the known settings at launch.\n"
 "Nothing was changed automatically -- broken values fall back to\n"
@@ -3874,922 +4633,1123 @@ msgid ""
 "instead (%s). The buttons below edit the file only when you click\n"
 "them. This notice returns next launch while anything is still off."
 msgstr ""
+"multivoid.ini проверен по списку известных настроек при запуске.\n"
+"Автоматически ничего не менялось -- неверные значения заменяются\n"
+"значениями по умолчанию на эту сессию, кроме настроек, которые\n"
+"вместо этого отказываются работать (%s). Кнопки ниже правят файл только\n"
+"по вашему нажатию. Это уведомление вернётся при следующем запуске, пока что-то остаётся не так."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "muting the microphone"
-msgstr ""
+msgstr "выключение микрофона"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "n/a"
-msgstr ""
+msgstr "н/д"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "nearest player"
-msgstr ""
+msgstr "ближайший игрок"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "new"
-msgstr ""
+msgstr "новый"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "noiser_C x3 (alien noises)"
-msgstr ""
+msgstr "noiser_C x3 (шумы пришельцев)"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "not blocked"
-msgstr ""
+msgstr "не забанен"
 
 #: src/coop/bug_report/report_files.cpp
+#, fuzzy
 msgid "not present"
-msgstr ""
+msgstr "отсутствует"
 
 #: src/ui/server_settings_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "now: %s"
-msgstr ""
+msgstr "сейчас: %s"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "off"
-msgstr ""
+msgstr "выкл"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "offline"
-msgstr ""
+msgstr "не в сети"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "opening this menu"
-msgstr ""
+msgstr "открытие этого меню"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "other build"
-msgstr ""
+msgstr "другая сборка"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgid "other version"
-msgstr ""
+msgstr "другая версия"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "password"
-msgstr ""
+msgstr "пароль"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player false-enter scare"
-msgstr ""
+msgstr "испуг с ложным входом (для каждого игрока)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player gray hallucination"
-msgstr ""
+msgstr "серая галлюцинация (для каждого игрока)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player mannequin scare"
-msgstr ""
+msgstr "испуг с манекеном (для каждого игрока)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player toe-stab scare"
-msgstr ""
+msgstr "испуг с ударом в палец ноги (для каждого игрока)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player vent scare"
-msgstr ""
+msgstr "испуг в вентиляции (для каждого игрока)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "picnic signal (forceObjects)"
-msgstr ""
+msgstr "сигнал пикника (forceObjects)"
 
 #: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy
 msgid "pictures"
-msgstr ""
+msgstr "картинки"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "piramid signal (forceObjects)"
-msgstr ""
+msgstr "сигнал пирамиды (forceObjects)"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "pkt/s  %1$.0f in   %2$.0f out"
-msgstr ""
+msgstr "пак/с  %1$.0f вх.   %2$.0f исх."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "places the picnic props"
-msgstr ""
+msgstr "размещает предметы для пикника"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "push-to-talk"
-msgstr ""
+msgstr "нажми и говори"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "random player"
-msgstr ""
+msgstr "случайный игрок"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "read-only here"
-msgstr ""
+msgstr "здесь только для чтения"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "reason (shown in the Banned list)"
-msgstr ""
+msgstr "причина (будет показана в списке «Забаненные»)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "red-sky ambience (mainGamemode.spawnRedSky)"
-msgstr ""
+msgstr "атмосфера красного неба (mainGamemode.spawnRedSky)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "removes the picnic props"
-msgstr ""
+msgstr "убирает предметы для пикника"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "rep-gated"
-msgstr ""
+msgstr "по репутации"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "rockThrower_C x3 (rocks at window)"
-msgstr ""
+msgstr "rockThrower_C x3 (камни в окно)"
 
 #: src/ui/chat_input.cpp
+#, fuzzy
 msgid "say:"
-msgstr ""
+msgstr "сказать:"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
-msgstr ""
+msgstr "излучатель падающих звёзд и метеоров (eff_shootingStar_rain)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "sleep/dream (trigger_bedEvent)"
-msgstr ""
+msgstr "сон/сновидение (trigger_bedEvent)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "solar sky/light flash + boom"
-msgstr ""
+msgstr "солнечная вспышка неба/света и взрыв"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns alienJump_C"
-msgstr ""
+msgstr "спавнит alienJump_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns arirBusterSpawner_C"
-msgstr ""
+msgstr "спавнит arirBusterSpawner_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns arirTrasher_C"
-msgstr ""
+msgstr "спавнит arirTrasher_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns begoExplosion_C x4"
-msgstr ""
+msgstr "спавнит begoExplosion_C x4"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns event_vaccine_C"
-msgstr ""
+msgstr "спавнит event_vaccine_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns hillRollerSpawner_C"
-msgstr ""
+msgstr "спавнит hillRollerSpawner_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns kocker_C (vent banging)"
-msgstr ""
+msgstr "спавнит kocker_C (стук в вентиляции)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns morningUfo_C"
-msgstr ""
+msgstr "спавнит morningUfo_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns npc_arirFollower_C"
-msgstr ""
+msgstr "спавнит npc_arirFollower_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns oilStainSpawn_C x8"
-msgstr ""
+msgstr "спавнит oilStainSpawn_C x8"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns prop_bombbox_C"
-msgstr ""
+msgstr "спавнит prop_bombbox_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns prop_cookiebox_C (gift)"
-msgstr ""
+msgstr "спавнит prop_cookiebox_C (подарок)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns saltpile_C (salt heart)"
-msgstr ""
+msgstr "спавнит saltpile_C (сердце из соли)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns soltomiaCleaning_C"
-msgstr ""
+msgstr "спавнит soltomiaCleaning_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns tentacleBallsFollower_C"
-msgstr ""
+msgstr "спавнит tentacleBallsFollower_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns the dreambase + pivots"
-msgstr ""
+msgstr "спавнит базу из сна и опорные точки"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns the rozitBorg mothership"
-msgstr ""
+msgstr "спавнит материнский корабль rozitBorg"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns ventCrawler_C"
-msgstr ""
+msgstr "спавнит ventCrawler_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "superEgger_C invasion"
-msgstr ""
+msgstr "вторжение superEgger_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "teleports the triggering player"
-msgstr ""
+msgstr "телепортирует игрока, вызвавшего событие"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "terminal types commands (event_consoleWrite_C)"
-msgstr ""
+msgstr "терминал вводит команды (event_consoleWrite_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "the 'peace' signal (forceObjects)"
-msgstr ""
+msgstr "сигнал «мир» (forceObjects)"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "the host"
-msgstr ""
+msgstr "хост"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "the player list"
-msgstr ""
+msgstr "список игроков"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "the profile is not loaded"
-msgstr ""
+msgstr "профиль не загружен"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "the radio"
-msgstr ""
+msgstr "радио"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "the voice panel"
-msgstr ""
+msgstr "панель голоса"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
-msgstr ""
+msgstr "густой стелющийся туман СЕЙЧАС (weatherFogController_C, 5-20 мин)"
 
 #: src/coop/interactables/claim_deny_gate.cpp
+#, fuzzy
 msgid "this device"
-msgstr ""
+msgstr "это устройство"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "this player"
-msgstr ""
+msgstr "этот игрок"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "trash props at doorways"
-msgstr ""
+msgstr "мусор в дверных проёмах"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 1"
-msgstr ""
+msgstr "домик на дереве: этап постройки 1"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 2"
-msgstr ""
+msgstr "домик на дереве: этап постройки 2"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 3"
-msgstr ""
+msgstr "домик на дереве: этап постройки 3"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 4"
-msgstr ""
+msgstr "домик на дереве: этап постройки 4"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 5 (final)"
-msgstr ""
+msgstr "домик на дереве: этап постройки 5 (последний)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse kidnapping (sleep -> teleport)"
-msgstr ""
+msgstr "похищение в домик на дереве (сон -> телепорт)"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "trigger"
-msgstr ""
+msgstr "срабатывание"
 
 #: src/ui/console.cpp
+#, fuzzy
 msgid "type a command -- 'help'"
-msgstr ""
+msgstr "введите команду -- 'help'"
 
 #: src/ui/host_window_details.cpp src/ui/host_window_native.cpp
+#, fuzzy
 msgid "unk!"
-msgstr ""
+msgstr "неизв.!"
 
 #: src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "unknown"
-msgstr ""
+msgstr "неизвестно"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "unlimited"
-msgstr ""
+msgstr "без ограничений"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "updated %ds ago"
-msgstr ""
+msgstr "обновлено %d с назад"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "updated just now"
-msgstr ""
+msgstr "только что обновлено"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "verified"
-msgstr ""
+msgstr "проверен"
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "volume %.2fx"
-msgstr ""
+msgstr "громкость %.2fx"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "whispering"
-msgstr ""
+msgstr "шёпот"
 
 #: src/coop/bug_report/report_files.cpp
+#, fuzzy
 msgid "written by a build with another log format"
-msgstr ""
+msgstr "записан сборкой с другим форматом журнала"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "yourself"
-msgstr ""
+msgstr "вы сами"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "button"
 msgid "Host"
-msgstr ""
+msgstr "Открыть игру"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgctxt "cremate"
 msgid "Send to the crematorium"
-msgstr ""
+msgstr "Отправить в крематорий"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Actions"
-msgstr ""
+msgstr "Действия"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Apply"
-msgstr ""
+msgstr "Применить"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Ban"
-msgstr ""
+msgstr "Забанить"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Ban..."
-msgstr ""
+msgstr "Забанить..."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Cancel"
-msgstr ""
+msgstr "Отмена"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Cremate"
-msgstr ""
+msgstr "Кремировать"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Go to them"
-msgstr ""
+msgstr "Перейти к игроку"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Kick"
-msgstr ""
+msgstr "Исключить"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Kick..."
-msgstr ""
+msgstr "Исключить..."
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Off"
-msgstr ""
+msgstr "Выкл"
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "On"
-msgstr ""
+msgstr "Вкл"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Refresh"
-msgstr ""
+msgstr "Обновить"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Reset"
-msgstr ""
+msgstr "Сбросить"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Restore vitals"
-msgstr ""
+msgstr "Восстановить жизненные показатели"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Send to the crematorium"
-msgstr ""
+msgstr "Отправить в крематорий"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Send to the crematorium..."
-msgstr ""
+msgstr "Отправить в крематорий..."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Teleport to me"
-msgstr ""
+msgstr "Телепортировать ко мне"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Unban"
-msgstr ""
+msgstr "Разбанить"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "x"
-msgstr ""
+msgstr "x"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "field hint"
 msgid "password"
-msgstr ""
+msgstr "пароль"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "field hint"
 msgid "server name"
-msgstr ""
+msgstr "название сервера"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Ambient"
-msgstr ""
+msgstr "Эмбиент"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Custom"
-msgstr ""
+msgstr "Пользовательский"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Halloween"
-msgstr ""
+msgstr "Хэллоуин"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Infinite"
-msgstr ""
+msgstr "Бесконечный"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Sandbox"
-msgstr ""
+msgstr "Песочница"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Solar"
-msgstr ""
+msgstr "Солнечный"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Story"
-msgstr ""
+msgstr "Сюжетный"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Tutorial"
-msgstr ""
+msgstr "Обучение"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "\"Touch Grass\""
-msgstr ""
+msgstr "\"Touch Grass\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Change seasons weekly"
-msgstr ""
+msgstr "Менять времена года каждую неделю"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Custom content"
-msgstr ""
+msgstr "Пользовательский контент"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Daily task fine"
-msgstr ""
+msgstr "Штраф за ежедневное задание"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Day speed"
-msgstr ""
+msgstr "Скорость дня"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Difficulty"
-msgstr ""
+msgstr "Сложность"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"BitFit\""
-msgstr ""
+msgstr "Включить \"BitFit\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Cold Swap\""
-msgstr ""
+msgstr "Включить \"Cold Swap\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Hack\""
-msgstr ""
+msgstr "Включить \"Hack\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Lights Out\" minigames"
-msgstr ""
+msgstr "Включить мини-игры \"Lights Out\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Math\""
-msgstr ""
+msgstr "Включить \"Math\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Maze\""
-msgstr ""
+msgstr "Включить \"Maze\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Pipe\""
-msgstr ""
+msgstr "Включить \"Pipe\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Simon\""
-msgstr ""
+msgstr "Включить \"Simon\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Slider\""
-msgstr ""
+msgstr "Включить \"Slider\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Wires\""
-msgstr ""
+msgstr "Включить \"Wires\""
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable blood loss"
-msgstr ""
+msgstr "Включить потерю крови"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable coordinate radar decay"
-msgstr ""
+msgstr "Включить износ радара координат"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable nightmares"
-msgstr ""
+msgstr "Включить кошмары"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable permanent season"
-msgstr ""
+msgstr "Включить постоянное время года"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable radio tower decay"
-msgstr ""
+msgstr "Включить износ радиовышки"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable seasonal events"
-msgstr ""
+msgstr "Включить сезонные события"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable transformer decay"
-msgstr ""
+msgstr "Включить износ трансформатора"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable water fall damage"
-msgstr ""
+msgstr "Включить урон от падения в воду"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Experimental WIP"
-msgstr ""
+msgstr "Экспериментальное (в разработке)"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Extreme combat"
-msgstr ""
+msgstr "Экстремальные бои"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Food fatigue"
-msgstr ""
+msgstr "Усталость от еды"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Food spoiling"
-msgstr ""
+msgstr "Порча еды"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Funny rule"
-msgstr ""
+msgstr "Забавное правило"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Permanent fog"
-msgstr ""
+msgstr "Постоянный туман"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Permanent rain"
-msgstr ""
+msgstr "Постоянный дождь"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Permanent season"
-msgstr ""
+msgstr "Постоянное время года"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Physics damage"
-msgstr ""
+msgstr "Урон от физики"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Physics events"
-msgstr ""
+msgstr "События физики"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Secret setting A"
-msgstr ""
+msgstr "Секретная настройка A"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Basic"
-msgstr ""
+msgstr "Основные"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Challenges"
-msgstr ""
+msgstr "Испытания"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Environment"
-msgstr ""
+msgstr "Окружение"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Gameplay"
-msgstr ""
+msgstr "Геймплей"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Misc"
-msgstr ""
+msgstr "Прочее"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Server minigames"
-msgstr ""
+msgstr "Мини-игры сервера"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "World"
-msgstr ""
+msgstr "Мир"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Autumn"
-msgstr ""
+msgstr "Осень"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Easy"
-msgstr ""
+msgstr "Лёгкая"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Easy++"
-msgstr ""
+msgstr "Лёгкая++"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Hard"
-msgstr ""
+msgstr "Сложная"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Hard++"
-msgstr ""
+msgstr "Сложная++"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Normal"
-msgstr ""
+msgstr "Нормальная"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Spring"
-msgstr ""
+msgstr "Весна"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Summer"
-msgstr ""
+msgstr "Лето"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Winter"
-msgstr ""
+msgstr "Зима"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "Ban"
-msgstr ""
+msgstr "Забанить"
 
 #: src/ui/loading_screen.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "Cancel"
-msgstr ""
+msgstr "Отмена"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "Dismiss"
-msgstr ""
+msgstr "Скрыть"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "Kick"
-msgstr ""
+msgstr "Исключить"
 
 #: src/ui/end_reason_dialog.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: include/coop/net/master_slots.h
+#, fuzzy
 msgctxt "master tab"
 msgid "Custom"
-msgstr ""
+msgstr "Пользовательские"
 
 #: include/coop/net/master_slots.h
+#, fuzzy
 msgctxt "master tab"
 msgid "Public"
-msgstr ""
+msgstr "Публичные"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Back"
-msgstr ""
+msgstr "Назад"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Connect"
-msgstr ""
+msgstr "Подключиться"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Full"
-msgstr ""
+msgstr "Полные"
 
 #: src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Include:"
-msgstr ""
+msgstr "Показывать:"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Join"
-msgstr ""
+msgstr "Присоединиться"
 
 #: src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Join a game"
-msgstr ""
+msgstr "Присоединиться к игре"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Locked"
-msgstr ""
+msgstr "С паролем"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "More info"
-msgstr ""
+msgstr "Подробнее"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "No guests yet"
-msgstr ""
+msgstr "Гостей пока нет"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Other versions"
-msgstr ""
+msgstr "Другие версии"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Pick a server to see its details."
-msgstr ""
+msgstr "Выберите сервер, чтобы увидеть подробности."
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Players"
-msgstr ""
+msgstr "Игроки"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Server"
-msgstr ""
+msgstr "Сервер"
 
 #: src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Server name, or a player's name and Enter"
-msgstr ""
+msgstr "Название сервера или имя игрока и Enter"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Version"
-msgstr ""
+msgstr "Версия"
 
 #: src/coop/session/server_settings_sync.cpp
+#, fuzzy
 msgctxt "setting_value"
 msgid "off"
-msgstr ""
+msgstr "выкл"
 
 #: src/coop/session/server_settings_sync.cpp
+#, fuzzy
 msgctxt "setting_value"
 msgid "on"
-msgstr ""
+msgstr "вкл"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Multiplayer"
-msgstr ""
+msgstr "Мультиплеер"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Multiplayer interface"
-msgstr ""
+msgstr "Интерфейс мультиплеера"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Profile"
-msgstr ""
+msgstr "Профиль"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Voice chat"
-msgstr ""
+msgstr "Голосовой чат"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Contributors"
-msgstr ""
+msgstr "Участники разработки"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Supporters"
-msgstr ""
+msgstr "Поддержавшие"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Team"
-msgstr ""
+msgstr "Команда"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Testers"
-msgstr ""
+msgstr "Тестировщики"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks title"
 msgid "The people behind Multivoid"
-msgstr ""
+msgstr "Люди, создавшие Multivoid"
