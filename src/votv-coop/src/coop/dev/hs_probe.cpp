@@ -144,26 +144,15 @@ bool Effect(int target, void* menu) {
     }
 }
 
-// The one UFunction of `owner`'s class whose name starts with `prefix` and holds `needle`: a bound-event stub that a button's
-// delegate calls, found by its name among the class's own functions. `label` names the stub in the log.
+// The one bound-event stub of `owner`'s class whose name starts with `prefix` and holds `needle` (ue_wrap::engine::
+// FindBoundEventStub, which the product's Play call uses too). `label` names the stub in the log.
 bool FindStub(void* owner, const wchar_t* prefix, const wchar_t* needle, const char* label, std::wstring& out, std::wstring& why) {
-    void* const cls = R::ClassOf(owner);
-    const int32_t n = R::NumObjects();
-    int found = 0, bound = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        void* const o = R::ObjectAt(i);
-        if (!o || R::OuterOf(o) != cls || !R::IsLiveByIndex(o, i)) continue;
-        const std::wstring name = R::ToString(R::NameOf(o));
-        if (name.rfind(L"BndEvt__", 0) != 0) continue;
-        ++bound;
-        if (name.rfind(prefix, 0) != 0 || name.find(needle) == std::wstring::npos) continue;
-        ++found;
-        out = name;
-    }
-    UE_LOGI("hs_probe: %s: the class declares %d BndEvt stubs; %d match '%ls' ... '%ls': '%ls'", label, bound, found, prefix, needle,
-            out.c_str());
-    if (found == 1) return true;
-    why = std::wstring(found == 0 ? L"no bound-event stub matches " : L"more than one bound-event stub matches ") + prefix;
+    const ue_wrap::engine::BoundEventStub f = ue_wrap::engine::FindBoundEventStub(owner, prefix, needle);
+    out = f.name;
+    UE_LOGI("hs_probe: %s: the class declares %d BndEvt stubs; %d match '%ls' ... '%ls': '%ls'", label, f.declared, f.matches, prefix,
+            needle, out.c_str());
+    if (f.matches == 1) return true;
+    why = std::wstring(f.matches == 0 ? L"no bound-event stub matches " : L"more than one bound-event stub matches ") + prefix;
     return false;
 }
 

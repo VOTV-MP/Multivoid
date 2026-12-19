@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ue_wrap::engine {
 
 // Calls `fname` on `obj` through ProcessEvent with no arguments, the function `obj`'s class dispatches (its own or an
@@ -15,5 +17,16 @@ namespace ue_wrap::engine {
 // that name, the function takes parameters (a zeroed frame is no argument list, so it is refused rather than run), or the
 // dispatch was refused. Game thread.
 bool CallBoundEvent(void* obj, const wchar_t* fname);
+
+// The bound-event stubs `owner`'s own class declares (functions named `BndEvt__...` outered to the class), and among them the
+// ones whose name starts with `prefix` and holds `needle`; `name` is the last match. A stub's name carries the designer's
+// K2Node number, so a caller that must call one without knowing it asks here, demands exactly one match, and keeps the name it
+// got. A walk of the object array: once per arm, never per frame. Game thread.
+struct BoundEventStub {
+    std::wstring name;
+    int          declared = 0;   // every BndEvt__ stub the class declares
+    int          matches = 0;    // those the prefix and the needle select
+};
+BoundEventStub FindBoundEventStub(void* owner, const wchar_t* prefix, const wchar_t* needle);
 
 }  // namespace ue_wrap::engine
