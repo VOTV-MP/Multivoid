@@ -12,134 +12,138 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #: src/ui/host_window_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "  (+%llu bkp)"
-msgstr ""
+msgstr "  （+%llu 个备份）"
 
 #: src/ui/chat_input.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
-msgstr ""
+msgstr "  ...（%1$d/%2$d）"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%.0f cm"
-msgstr ""
+msgstr "%.0f cm"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$.1f / %2$.1f MB"
-msgstr ""
+msgstr "%1$.1f / %2$.1f MB"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$d of %2$d items"
-msgstr ""
+msgstr "%1$d / %2$d 个物品"
 
 #: src/ui/server_browser_table.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$d/%2$d"
-msgstr ""
+msgstr "%1$d/%2$d"
 
 #: src/ui/server_browser_table.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$d/%2$d full"
-msgstr ""
+msgstr "%1$d/%2$d 已满"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s  |  %2$s"
-msgstr ""
+msgstr "%1$s  |  %2$s"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "%1$s  |  %2$s\n"
 "Can wreck a save: Ctrl+click to trigger."
 msgstr ""
+"%1$s  |  %2$s\n"
+"可能毁掉存档：按住 Ctrl 点击才会触发。"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "%1$s  |  Day %2$d\n"
 "%3$d pts  |  HP %4$.0f/%5$.0f"
 msgstr ""
+"%1$s  |  第 %2$d 天\n"
+"%3$d 点数  |  HP %4$.0f/%5$.0f"
 
 #: src/coop/content_policy/transfer_hud.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
-msgstr ""
+msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s）"
 
 #: src/coop/content_policy/transfer_hud.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr ""
+msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s），%6$llu 个失败"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
-msgstr ""
+msgstr "%1$s（%2$llu KB）"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s (dev; latest released b%2$d)"
-msgstr ""
+msgstr "%1$s（开发版；最新正式版 b%2$d）"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
-msgstr ""
+msgstr "%1$s（%3$llu KB 中的最后 %2$llu KB）"
 
 #: src/ui/content_offer_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- %2$llu file, %3$s"
 msgid_plural "%1$s -- %2$llu files, %3$s"
-msgstr[0] ""
+msgstr[0] "%1$s —— %2$llu 个文件，%3$s"
 
 #: src/coop/session/session_manager.cpp src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
-msgstr ""
+msgstr "%1$s —— 有可用更新：%2$s"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- a build for your game: %2$s"
-msgstr ""
+msgstr "%1$s —— 适合你游戏的版本：%2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- for your game: %2$s"
-msgstr ""
+msgstr "%1$s —— 适合你的游戏：%2$s"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- left out: %2$s"
-msgstr ""
+msgstr "%1$s —— 已排除：%2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- newest: %2$s for VOTV %3$s"
-msgstr ""
+msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
-msgstr ""
+msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it."
-msgstr ""
+msgstr "%1$s = '%2$s'（%3$s）—— %4$s；未使用，被 %5$s 覆盖。"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed."
-msgstr ""
+msgstr "%1$s = '%2$s'（%3$s）—— %4$s；在修复之前，它管辖的一切都不会启动。"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used."
-msgstr ""
+msgstr "%1$s = '%2$s'（%3$s）—— %4$s；改用内置默认值。"
 
 #: src/ui/config_review_panel.cpp
 #, c-format
@@ -147,779 +151,879 @@ msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
 msgstr "%s = '%s' —— 未知设置（拼错了，或已弃用）。"
 
 #: src/ui/f1_search.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s > %2$s: %3$s"
-msgstr ""
+msgstr "%1$s > %2$s：%3$s"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s added %2$d points"
-msgstr ""
+msgstr "%1$s 增加了 %2$d 点数"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
 msgid_plural "%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgstr[0] ""
+msgstr[0] "%1$s 以不同的值出现了 %2$llu 次；以第一行（第 %3$d 行）为准。选择保留哪一行："
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s caught signal '%2$s'"
-msgstr ""
+msgstr "%1$s 收到了信号“%2$s”"
 
 #: src/coop/session/player_handshake_prefs.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s changed skin to %2$s"
-msgstr ""
+msgstr "%1$s 把皮肤换成了 %2$s"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: an item was not in the host's store"
-msgstr ""
+msgstr "%1$s 下单失败：有物品不在房主的商店里"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: the delivery could not be placed"
-msgstr ""
+msgstr "%1$s 下单失败：无法放置送货"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: the host could not read its store"
-msgstr ""
+msgstr "%1$s 下单失败：房主无法读取商店"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: the host refused it"
-msgstr ""
+msgstr "%1$s 下单失败：房主拒绝了订单"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: there were not enough credits"
-msgstr ""
+msgstr "%1$s 下单失败：点数不足"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not order: too many items in one order"
-msgstr ""
+msgstr "%1$s 下单失败：一个订单里的物品太多"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that"
-msgstr ""
+msgstr "%1$s 无法出售那件东西"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: it was already sold"
-msgstr ""
+msgstr "%1$s 无法出售那件东西：它已经卖掉了"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: no coin gun exists in the host's world"
-msgstr ""
+msgstr "%1$s 无法出售那件东西：房主的世界里没有硬币枪"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host does not have it"
-msgstr ""
+msgstr "%1$s 无法出售那件东西：房主那里没有它"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host does not see you next to it"
-msgstr ""
+msgstr "%1$s 无法出售那件东西：房主没看到你在它旁边"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host hit an internal error"
-msgstr ""
+msgstr "%1$s 无法出售那件东西：房主遇到了内部错误"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s could not sell that: the host's store will not take it"
-msgstr ""
+msgstr "%1$s 无法出售那件东西：房主的商店不收它"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s deleted an email: %2$s"
-msgstr ""
+msgstr "%1$s 删除了一封邮件：%2$s"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is Multivoid's own key for %2$s."
-msgstr ""
+msgstr "%1$s 是 Multivoid 自己用于 %2$s 的按键。"
 
 #: src/coop/player/sleep_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is asleep -- sleeping does not speed the world up"
-msgstr ""
+msgstr "%1$s 睡着了 —— 睡觉不会加快世界的流速"
 
 #: src/coop/player/sleep_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is asleep -- the world runs faster"
-msgstr ""
+msgstr "%1$s 睡着了 —— 世界流速变快"
 
 #: src/coop/player/sleep_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is asleep -- the world speeds up once everyone sleeps"
-msgstr ""
+msgstr "%1$s 睡着了 —— 所有人都睡着后，世界流速才会变快"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is connecting to the game..."
-msgstr ""
+msgstr "%1$s 正在连接游戏..."
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
-msgstr ""
+msgstr "%1$s 是游戏中“%2$s”的按键。"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s is using %2$s"
-msgstr ""
+msgstr "%1$s 正在使用 %2$s"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s joined the game"
-msgstr ""
+msgstr "%1$s 加入了游戏"
 
 #: src/coop/dispatch/event_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s left the game"
-msgstr ""
+msgstr "%1$s 离开了游戏"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s removed %2$d points"
-msgstr ""
+msgstr "%1$s 扣除了 %2$d 点数"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s saved the game"
-msgstr ""
+msgstr "%1$s 保存了游戏"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s saved the game, but the save may not have taken"
-msgstr ""
+msgstr "%1$s 保存了游戏，但存档可能没有生效"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s sold it for %2$lld point (the host's price)"
 msgid_plural "%1$s sold it for %2$lld points (the host's price)"
-msgstr[0] ""
+msgstr[0] "%1$s 以 %2$lld 点数卖掉了它（房主定的价）"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s spawned %2$d x %3$s"
-msgstr ""
+msgstr "%1$s 生成了 %2$d x %3$s"
 
 #: src/coop/comms/peer_action_feed.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s tried to save the game, but it cannot be saved during an event"
-msgstr ""
+msgstr "%1$s 想保存游戏，但事件期间无法保存"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s triggered the event %2$s"
-msgstr ""
+msgstr "%1$s 触发了事件 %2$s"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]"
-msgstr ""
+msgstr "%1$s 被拒绝加入：游戏版本不一致：服务器运行的是 VOTV %2$s，客户端是 VOTV %3$s。[%4$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: malformed join (a player choice out of range) [%2$s]"
-msgstr ""
+msgstr "%1$s 被拒绝加入：加入请求格式有误（玩家的某项选择超出范围）[%2$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: malformed join (version field missing) [%2$s]"
-msgstr ""
+msgstr "%1$s 被拒绝加入：加入请求格式有误（缺少版本字段）[%2$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: official build %2$s [%3$s]"
-msgstr ""
+msgstr "%1$s 被拒绝加入：官方版本 %2$s [%3$s]"
 
 #: src/coop/session/player_handshake_version.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
-msgstr ""
+msgstr "%1$s 被拒绝加入：非官方版本 %2$s [%3$s]"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
-msgstr ""
+msgstr "只要你按住 %4$s（“%5$s”），%1$s 就会占用游戏的按键 %2$s（“%3$s”）。"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  (yours)"
-msgstr ""
+msgstr "%1$s%2$s  （你的）"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- built for a different game version"
-msgstr ""
+msgstr "%1$s%2$s  —— 为不同的游戏版本构建"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- the host must update"
-msgstr ""
+msgstr "%1$s%2$s  —— 房主需要更新"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
-msgstr ""
+msgstr "%1$s%2$s  —— 房主的游戏是 VOTV %3$s"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s%2$s  -- you must update"
-msgstr ""
+msgstr "%1$s%2$s  —— 你需要更新"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s, %2$d hidden by your filters"
-msgstr ""
+msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$u / %2$u objects"
-msgstr ""
+msgstr "%1$u / %2$u 个对象"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d direct"
-msgstr ""
+msgstr "%d 个直连"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d items"
-msgstr ""
+msgstr "%d 个物品"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d on the host's network"
-msgstr ""
+msgstr "%d 个在房主的网络中"
 
 #: src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d online"
-msgstr ""
+msgstr "%d 人在线"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d pts"
-msgstr ""
+msgstr "%d 点数"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d relayed"
-msgstr ""
+msgstr "%d 个经中继"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%ds ago"
-msgstr ""
+msgstr "%d 秒前"
 
 #: src/ui/world_rules_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%llu rule in force differs from the rules saved with this world."
 msgid_plural "%llu rules in force differ from the rules saved with this world."
-msgstr[0] ""
+msgstr[0] "%llu 条生效的规则与此世界保存的规则不同。"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%llu s in this step"
-msgstr ""
+msgstr "此步骤已用 %llu 秒"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%llu server"
 msgid_plural "%llu servers"
-msgstr[0] ""
+msgstr[0] "%llu 个服务器"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (latest)"
-msgstr ""
+msgstr "%s（最新）"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (without passwords)"
-msgstr ""
+msgstr "%s（不含密码）"
 
 #: src/ui/cheat_player_picker.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (you)"
-msgstr ""
+msgstr "%s（你）"
 
 #: src/coop/interactables/claim_deny_gate.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s can't be used now."
-msgstr ""
+msgstr "%s 现在无法使用。"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s server list address is not valid"
-msgstr ""
+msgstr "%s 服务器列表的地址无效"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "(Q closes it too)"
-msgstr ""
+msgstr "（按 Q 也可关闭）"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "(Unstuck puts you on the nearest safe floor)"
-msgstr ""
+msgstr "（「脱困」会把你放到最近的安全地面上）"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "(food, sleep and health)"
-msgstr ""
+msgstr "（食物、睡眠和健康）"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "(hidden -- friends join by invite/IP)"
-msgstr ""
+msgstr "（已隐藏 —— 朋友通过邀请或 IP 加入）"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "(it goes for that player, not for you)"
-msgstr ""
+msgstr "（它会冲着那名玩家去，而不是你）"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "(it stalks you; the other players see a harmless copy)"
-msgstr ""
+msgstr "（它会跟踪你；其他玩家看到的是无害的副本）"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "(its beam and blast run on the host)"
-msgstr ""
+msgstr "（它的光束和爆炸在房主那边运行）"
 
 #: src/ui/world_rules_panel.cpp
 msgid "(no description)"
 msgstr "无描述"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "(no nick)"
-msgstr ""
+msgstr "（无昵称）"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "(others can find your game)"
-msgstr ""
+msgstr "（其他人能找到你的游戏）"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "(the clients follow)"
-msgstr ""
+msgstr "（客户端会跟随）"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "(unnamed)"
-msgstr ""
+msgstr "（未命名）"
 
 #: src/coop/build_trust/self_identity.cpp
+#, fuzzy
 msgid "(unofficial build)"
-msgstr ""
+msgstr "（非官方版本）"
 
 #: src/coop/session/session_manager.cpp
+#, fuzzy
 msgid "(untested game version)"
-msgstr ""
+msgstr "（未经测试的游戏版本）"
 
 #: src/ui/scoreboard.cpp
 msgid "(you)"
 msgstr "（你）"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgid "(your server)"
-msgstr ""
+msgstr "（你的服务器）"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "+  New game"
-msgstr ""
+msgstr "+  新游戏"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "2nd Victor server break"
-msgstr ""
+msgstr "第二次 Victor 服务器故障"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
-msgstr ""
+msgstr "关于这个服务器的几句话，在服务器列表里选中它的人会看到：最多 240 字节，超出的部分会被截掉。更改会在一分钟内同步到列表。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
-msgstr ""
+msgstr "已锁定的规则在这里看起来和开放的规则一样。按「刷新」重试。"
 
 #: src/ui/content_offer_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
-msgstr ""
+msgstr "名字谁都可以冒用。这个服务器的密钥以 %1$s 开头，其他服务器无法出示它。"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "A new game can take a moment to load"
-msgstr ""
+msgstr "新游戏可能需要一点时间加载"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "A newer connection with your identity replaced this one."
-msgstr ""
+msgstr "同一身份的新连接取代了这个连接。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "A plant cannot be buried in a hole."
-msgstr ""
+msgstr "植物不能埋进坑里。"
 
 #: src/coop/session/player_handshake_version.cpp
+#, fuzzy
 msgid "A player"
-msgstr ""
+msgstr "一名玩家"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "A proof arrived before a hello."
-msgstr ""
+msgstr "收到了证明，但之前没有收到问候。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "A second hello arrived on one connection."
-msgstr ""
+msgstr "同一个连接上收到了第二次问候。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ATV boobytrap (car.trap = true)"
-msgstr ""
+msgstr "ATV 诡雷（car.trap = true）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ATV teleport"
-msgstr ""
+msgstr "ATV 传送"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "AUTOMATIC  (recommended)"
-msgstr ""
+msgstr "自动  （推荐）"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Actions"
-msgstr ""
+msgstr "操作"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Add"
-msgstr ""
+msgstr "添加"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Add points"
-msgstr ""
+msgstr "增加点数"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Administration"
-msgstr ""
+msgstr "管理"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Allow other builds"
-msgstr ""
+msgstr "允许其他版本"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Allow the backrooms"
-msgstr ""
+msgstr "允许进入后室"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "Already at its default."
-msgstr ""
+msgstr "已是默认值。"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Already in"
-msgstr ""
+msgstr "已在其中"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Also refuse their address"
-msgstr ""
+msgstr "同时拒绝其地址"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
-msgstr ""
+msgstr "同时拒绝从同一地址连接的任何人——共用路由器或网络提供商地址的人也会被拒绝。这只对未经中继的玩家有效；经中继的玩家只按身份拒绝。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
-msgstr ""
+msgstr "Alt+F4 会关闭游戏窗口，所以不能用作事件按键。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Always use the relay"
-msgstr ""
+msgstr "始终使用中继"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Always use the relay is on, and this session has no relay server."
-msgstr ""
+msgstr "「始终使用中继」已开启，但这个会话没有中继服务器。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
-msgstr ""
+msgstr "「始终使用中继」会在你加入时，不让房主和其他玩家得知你的地址：一切都经由中继转发。服务器列表和中继仍然能看到它，任何互联网服务器都是如此。无法用这种方式加入开放端口的游戏，而且你自己开的开放端口游戏会把你的地址暴露给每个加入的人。下次连接时生效。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Amber"
-msgstr ""
+msgstr "琥珀色"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Ambience: calm space scanning without scary signals or random events."
-msgstr ""
+msgstr "氛围：平静的太空扫描，没有恐怖信号，也没有随机事件。"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Amount"
-msgstr ""
+msgstr "数量"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
-msgstr ""
+msgstr "带有关卡触发区的事件只会进入待命状态：走进去，或按「立即完成」。标为「危险」的事件可能毁掉存档：按住 Ctrl 点击。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Another player is using that item."
-msgstr ""
+msgstr "另一名玩家正在使用那件物品。"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Anyone can find your game in the list."
-msgstr ""
+msgstr "任何人都能在列表里找到你的游戏。"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Anyone can join"
-msgstr ""
+msgstr "任何人都可以加入"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Anyone with this can join. Give it out the way you would give out an invite link."
-msgstr ""
+msgstr "拿到这个的人都能加入。像分享邀请链接那样分享它。"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address."
-msgstr ""
+msgstr "拿到这个的人都能加入。在这种连接类型下，把你的地址和这个密码给朋友——他们在「通过地址加入」里输入这两项。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Ariral"
-msgstr ""
+msgstr "Ariral"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Armed: walk in"
-msgstr ""
+msgstr "待命：走进去"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "As a client you see only what the host allows you."
-msgstr ""
+msgstr "作为客户端，你只能看到房主允许你看的内容。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Ask me when I join a server"
-msgstr ""
+msgstr "加入服务器时询问我"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Asked the host..."
-msgstr ""
+msgstr "已询问房主..."
 
 #: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Automatic"
-msgstr ""
+msgstr "自动"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
-msgstr ""
+msgstr "自动模式的游戏始终会列出——朋友靠列表找到你。在下面设一个密码，把陌生人挡在外面。"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
-msgstr ""
+msgstr "在你身处别人的游戏、且设置为「询问我」时可用。"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "BACKUPS"
-msgstr ""
+msgstr "备份"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "BACKUPS (%llu)"
-msgstr ""
+msgstr "备份（%llu）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
-msgstr ""
+msgstr "黑色雾 + eyer_C 幽灵（mainGamemode）"
 
 #: src/ui/host_session_settings_build.cpp src/ui/host_window_native.cpp
+#, fuzzy
 msgid "Back"
-msgstr ""
+msgstr "返回"
 
 #: src/ui/scoreboard.cpp
 msgid "Ban (permanent)"
 msgstr "封禁（永久）"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Ban player"
-msgstr ""
+msgstr "封禁玩家"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Banned"
-msgstr ""
+msgstr "已封禁"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Bind"
-msgstr ""
+msgstr "绑定"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Bind puts an event on a key of your keyboard."
-msgstr ""
+msgstr "「绑定」会把一个事件放到你键盘的某个键上。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Blue"
-msgstr ""
+msgstr "蓝色"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Body skin not saved"
-msgstr ""
+msgstr "身体皮肤未保存"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Bound to %s. Click to rebind, right-click to clear."
-msgstr ""
+msgstr "已绑定到 %s。点击重新绑定，右键清除。"
 
 #: src/coop/building/building_inert.cpp
+#, fuzzy
 msgid "Building is done by the host for now."
-msgstr ""
+msgstr "目前建造由房主负责。"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Busy -- another host or join is already starting."
-msgstr ""
+msgstr "忙碌中 —— 另一个开房或加入正在启动。"
 
 #: src/ui/end_reason_dialog.cpp
+#, fuzzy
 msgid "COULD NOT CONNECT"
-msgstr ""
+msgstr "无法连接"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
-msgstr ""
+msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或检查你的网络连接。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Careful"
-msgstr ""
+msgstr "小心"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Change the voice keys in Settings, under Binds."
-msgstr ""
+msgstr "在设置的「按键绑定」里更改语音按键。"
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Chat"
-msgstr ""
+msgstr "聊天"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Cheats"
-msgstr ""
+msgstr "作弊"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "Check for an update"
-msgstr ""
+msgstr "检查更新"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
-msgstr ""
+msgstr "正在把你保存的按键绑定与游戏的按键核对..."
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Clear keybind"
-msgstr ""
+msgstr "清除按键绑定"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
-msgstr ""
+msgstr "点「绑定」，然后按下要用的键（或 Ctrl、Shift、Alt 加一个键）。游戏已在使用的键（如 E）或 Multivoid 自己的键（如聊天用的 T）会被拒绝，这样绑定的键绝不会夺走你原有的操作；Ctrl、Shift、Alt 加一个键，只有在游戏没有使用该组合时才允许，而可能毁掉存档的事件只接受 Ctrl 组合。右键点击已绑定的键可清除。"
 
 #: src/ui/world_rules_panel.cpp
 msgid "Click on the name of the rule to see its description."
 msgstr "点击规则名称查看说明。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Click to assign a keybind to this event."
-msgstr ""
+msgstr "点击为这个事件指定按键绑定。"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Click to mute your mic"
-msgstr ""
+msgstr "点击静音你的麦克风"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Clock"
-msgstr ""
+msgstr "时钟"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Close it"
-msgstr ""
+msgstr "关闭"
 
 #: src/ui/end_reason_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Code %s -- include it in a bug report"
-msgstr ""
+msgstr "代码 %s —— 请在 bug 报告中附上"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
-msgstr ""
+msgstr "为所有其他玩家（包括之后加入的玩家）给你的名字上色，在名字出现的各处都生效（名牌、聊天、玩家列表）。「默认」让每处保留自己的颜色。「重置」会保留你的颜色。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Complete now"
-msgstr ""
+msgstr "立即完成"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Confirm ban"
-msgstr ""
+msgstr "确认封禁"
 
 #: src/ui/host_window_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Conflict version! %1$s, game %2$s. Next again to launch."
-msgstr ""
+msgstr "版本冲突！%1$s，游戏 %2$s。再点一次「下一步」以启动。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Connect directly when possible"
-msgstr ""
+msgstr "尽可能直接连接"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Connecting to %1$s's game..."
-msgstr ""
+msgstr "正在连接到 %1$s 的游戏..."
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Connecting to %s"
-msgstr ""
+msgstr "正在连接到 %s"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Connection"
-msgstr ""
+msgstr "连接"
 
 #: src/ui/console.cpp
+#, fuzzy
 msgid "Console"
-msgstr ""
+msgstr "控制台"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Contact (optional, e.g. a Discord name)"
-msgstr ""
+msgstr "联系方式（可选，例如 Discord 名字）"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "Continue anyway"
-msgstr ""
+msgstr "仍然继续"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
-msgstr ""
+msgstr "联机设置（玩家上限、睡眠加速、作弊）在「管理」>「服务器设置」里。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Cosmetic"
-msgstr ""
+msgstr "装饰"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not compute the password proof on this machine."
-msgstr ""
+msgstr "无法在这台电脑上计算密码证明。"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Could not connect to that address -- check it, or another action is already in flight."
-msgstr ""
+msgstr "无法连接到该地址 —— 请检查地址，或者已有另一个操作正在进行。"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not find the log."
-msgstr ""
+msgstr "找不到日志。"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Could not generate a password on this system -- the lock stays off."
-msgstr ""
+msgstr "无法在这个系统上生成密码 —— 锁保持关闭。"
 
 #: src/coop/session/session_manager.cpp
+#, fuzzy
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
-msgstr ""
+msgstr "无法列出这个游戏 —— 服务器列表连不上。朋友仍然可以使用「通过地址加入」。"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Could not load the players"
-msgstr ""
+msgstr "无法加载玩家"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not reach the server list."
-msgstr ""
+msgstr "无法连接到服务器列表。"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not read the log."
-msgstr ""
+msgstr "无法读取日志。"
 
 #: src/ui/config_review_panel.cpp
 msgid "Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed."
@@ -934,97 +1038,119 @@ msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-or
 msgstr "无法重写 multivoid.ini：它是零字节文件或带 UTF-16 字节序标记。请另存为 UTF-8，再点一次「整理」。"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Could not search players"
-msgstr ""
+msgstr "无法搜索玩家"
 
 #: src/coop/commands/command_sync.cpp
+#, fuzzy
 msgid "Could not send the command."
-msgstr ""
+msgstr "无法发送命令。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not send the identity proof to the host."
-msgstr ""
+msgstr "无法把身份证明发送给房主。"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Could not start that connection -- another action is already in flight."
-msgstr ""
+msgstr "无法开始那个连接 —— 已有另一个操作正在进行。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not start the connection."
-msgstr ""
+msgstr "无法开始连接。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Could not start the identity exchange with this host."
-msgstr ""
+msgstr "无法与这位房主开始交换身份。"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not start the report."
-msgstr ""
+msgstr "无法开始报告。"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "Could not write the report file."
-msgstr ""
+msgstr "无法写入报告文件。"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Count"
-msgstr ""
+msgstr "数量"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "Create fresh world"
-msgstr ""
+msgstr "创建全新世界"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Creature"
-msgstr ""
+msgstr "生物"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Custom"
-msgstr ""
+msgstr "自定义"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Custom amount"
-msgstr ""
+msgstr "自定义数量"
 
 #: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Custom content"
-msgstr ""
+msgstr "自定义内容"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Custom content from servers"
-msgstr ""
+msgstr "来自服务器的自定义内容"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Custom content from this server..."
-msgstr ""
+msgstr "来自这个服务器的自定义内容..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Custom server list"
-msgstr ""
+msgstr "自定义服务器列表"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Cyan"
-msgstr ""
+msgstr "青色"
 
 #: src/ui/end_reason_dialog.cpp
+#, fuzzy
 msgid "DISCONNECTED"
-msgstr ""
+msgstr "已断开连接"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Dangerous"
-msgstr ""
+msgstr "危险"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Day %d"
-msgstr ""
+msgstr "第 %d 天"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Default"
-msgstr ""
+msgstr "默认"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Description"
-msgstr ""
+msgstr "描述"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1032,175 +1158,215 @@ msgid "Developer tools are hidden. They are meant for people working on the mod.
 msgstr "开发者工具已隐藏。在 multivoid.ini 里设 [dev] devkeys=1 可显示。"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "Direct"
-msgstr ""
+msgstr "直连"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Disabled"
-msgstr ""
+msgstr "已禁用"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Disconnected now and refused whenever they rejoin."
-msgstr ""
+msgstr "已断开连接，之后每次重新加入都会被拒绝。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Don't show custom content"
-msgstr ""
+msgstr "不显示自定义内容"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Done."
-msgstr ""
+msgstr "完成。"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Down:  %1$s now,  %2$s total,  %3$llu packet"
 msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] ""
+msgstr[0] "下行：%1$s/秒，共 %2$s，%3$llu 个数据包"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Download"
-msgstr ""
+msgstr "下载"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Download and show"
-msgstr ""
+msgstr "下载并显示"
 
 #: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy
 msgid "Downloading custom content:"
-msgstr ""
+msgstr "正在下载自定义内容："
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Downloading the host's world"
-msgstr ""
+msgstr "正在下载房主的世界"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Dream"
-msgstr ""
+msgstr "梦境"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "Drop the camera or put it away to close this view."
-msgstr ""
+msgstr "放下相机或收起它，即可关闭这个视图。"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Duplicate settings with different values"
-msgstr ""
+msgstr "重复的设置，值不同"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
-msgstr ""
+msgstr "游戏中的玩家越多，每名玩家变饿得越慢（两名玩家时约为正常速度的四分之三，四名玩家时略高于一半），所以人多时不需要一大堆食物。体力和睡眠不变。默认关闭。"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Economy"
-msgstr ""
+msgstr "经济"
 
 #: src/ui/chat_emoji_picker.cpp
+#, fuzzy
 msgid "Emoji are not available in this game."
-msgstr ""
+msgstr "这个游戏里没有表情符号。"
 
 #: src/ui/chat_emoji_picker.cpp
+#, fuzzy
 msgid "Emoji are still loading..."
-msgstr ""
+msgstr "表情符号仍在加载..."
 
 #: src/ui/chat_emoji_picker.cpp
+#, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
-msgstr ""
+msgstr "表情符号：点一个添加，或输入 : 加名称"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "Empty it before putting it in a shared container."
-msgstr ""
+msgstr "放进共用容器之前，请先把它清空。"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Endless mode with random events and special locations, no story ending."
-msgstr ""
+msgstr "无尽模式，有随机事件和特殊地点，没有剧情结局。"
 
 #: src/ui/chat_input.cpp
+#, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
-msgstr ""
+msgstr "Enter = 发送，Esc = 关闭，上/下 = 历史记录"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Entities"
-msgstr ""
+msgstr "实体"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Escape cannot be a voice key."
-msgstr ""
+msgstr "Escape 不能用作语音按键。"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Events"
-msgstr ""
+msgstr "事件"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Every server is left out by your filters"
-msgstr ""
+msgstr "所有服务器都被你的筛选条件排除了"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Everyone in the registry is online."
-msgstr ""
+msgstr "名单里的所有人都在线。"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Exchanging identities with the host"
-msgstr ""
+msgstr "正在与房主交换身份"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Fallen players fall as the plush Kel"
-msgstr ""
+msgstr "倒下的玩家会变成毛绒 Kel 倒下"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Files that will be included"
-msgstr ""
+msgstr "将包含的文件"
 
 #: src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Filter by name"
-msgstr ""
+msgstr "按名称筛选"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Finding a route to %s"
-msgstr ""
+msgstr "正在寻找通往 %s 的路线"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Finish saving your other board first."
-msgstr ""
+msgstr "请先保存完你的另一块白板。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Fired"
-msgstr ""
+msgstr "已触发"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "For Open port games: the host's address, or address:port."
-msgstr ""
+msgstr "用于开放端口的游戏：房主的地址，或 地址:端口。"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Forget every server you answered for? You will be asked again on each."
-msgstr ""
+msgstr "忘记你回答过的所有服务器吗？之后每个服务器都会再次询问你。"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Forget remembered servers"
-msgstr ""
+msgstr "忘记已记住的服务器"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Free camera"
-msgstr ""
+msgstr "自由相机"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Free camera: the host has not allowed this."
-msgstr ""
+msgstr "自由相机：房主不允许这样做。"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "Friends connect straight to your PC."
-msgstr ""
+msgstr "朋友直接连接到你的电脑。"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "From servers"
-msgstr ""
+msgstr "来自服务器"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Game"
-msgstr ""
+msgstr "游戏"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Game mode:"
-msgstr ""
+msgstr "游戏模式："
 
 #: src/ui/world_rules_panel.cpp
 msgid "Gamemode:"
@@ -1212,661 +1378,787 @@ msgid "Graphics API: %s"
 msgstr "图形API：%s"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Green"
-msgstr ""
+msgstr "绿色"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Grey"
-msgstr ""
+msgstr "灰色"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
-msgstr ""
+msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "HOST"
-msgstr ""
+msgstr "房主"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "HOW FRIENDS REACH YOU"
-msgstr ""
+msgstr "朋友如何连到你"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Hidden"
-msgstr ""
+msgstr "隐藏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Hide the Multiplayer menu button"
-msgstr ""
+msgstr "隐藏多人游戏菜单按钮"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
 msgstr ""
+"按住按键，即可在任意距离通过杂音向所有玩家喊话。\n"
+"房主的游戏进行事件期间，电台会被干扰：没有人能听到。"
 
 #: src/ui/host_window_native.cpp src/ui/multiplayer_menu.cpp
+#, fuzzy
 msgid "Host a game"
-msgstr ""
+msgstr "创建游戏"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
-msgstr ""
+msgstr "房主管理。封禁跟着玩家走，重启后依然有效；名单会记住所有加入过这位房主的玩家。"
 
 #: src/coop/session/session_manager.cpp src/harness/world_boot.cpp src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Host failed [%1$s]: %2$s"
-msgstr ""
+msgstr "开房失败 [%1$s]：%2$s"
 
 #: src/harness/world_boot.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Host failed [%1$s]: %2$s (%3$s)"
-msgstr ""
+msgstr "开房失败 [%1$s]：%2$s（%3$s）"
 
 #: src/coop/session/session_manager.cpp src/harness/world_boot.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Host failed: %s"
-msgstr ""
+msgstr "开房失败：%s"
 
 #: src/harness/world_boot.cpp
+#, fuzzy
 msgid "Host failed: could not create the new save"
-msgstr ""
+msgstr "开房失败：无法创建新存档"
 
 #: src/harness/world_boot.cpp
+#, fuzzy
 msgid "Host failed: could not load that save"
-msgstr ""
+msgstr "开房失败：无法载入该存档"
 
 #: src/harness/world_boot.cpp
+#, fuzzy
 msgid "Host failed: the world did not load in time"
-msgstr ""
+msgstr "开房失败：世界未能在限定时间内加载完成"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Host key"
-msgstr ""
+msgstr "房主密钥"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Host tools"
-msgstr ""
+msgstr "房主工具"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosted with: %s"
-msgstr ""
+msgstr "开房方式：%s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
-msgstr ""
+msgstr "正在以开放端口开房「%1$s」——已按你的选择隐藏，不会列出；朋友请用你的地址通过地址加入%2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password"
-msgstr ""
+msgstr "正在以开放端口开房「%1$s」——已按你的选择隐藏，不会列出；朋友请用你的地址和密码通过地址加入%2$s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
-msgstr ""
+msgstr "正在以开放端口开房「%1$s」——已列出；请把 UDP 端口 %2$u 转发到这台电脑"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%s' -- announced (hidden from list)"
-msgstr ""
+msgstr "正在开房「%s」——已公布（在列表中隐藏）"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting '%s' -- lobby listed"
-msgstr ""
+msgstr "正在开房「%s」——房间已列出"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s"
-msgstr ""
+msgstr "正在以开放端口开房——服务器列表无法连接，未列出；朋友请用你的地址通过地址加入%s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password"
-msgstr ""
+msgstr "正在以开放端口开房——服务器列表无法连接，未列出；朋友请用你的地址和密码通过地址加入%s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s"
-msgstr ""
+msgstr "正在以开放端口开房（服务器列表无法连接）——未列出；朋友请用你的地址通过地址加入%s"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password"
-msgstr ""
+msgstr "正在以开放端口开房（服务器列表无法连接）——未列出；朋友请用你的地址和密码通过地址加入%s"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "How loud other players' voices are."
-msgstr ""
+msgstr "其他玩家的语音有多大声。"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
-msgstr ""
+msgstr "这个服务器最多容纳多少名玩家（包括你）。对之后加入的人生效；已在房间里的玩家不受影响，调低数字也不会踢走任何人。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
-msgstr ""
+msgstr "其他玩家看到你的样子。打开本栏时会根据皮肤本身绘制预览图并保存在游戏文件夹里；还没有预览图的皮肤会显示名称。按下「应用」后皮肤才会更换。重置不会改变你的皮肤。"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
-msgstr ""
+msgstr "在开放麦克风模式下，比这个音量大的说话声会被发送。请把它设在比你房间噪音略高的位置。"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Items"
-msgstr ""
+msgstr "物品"
 
 #: src/ui/multiplayer_menu.cpp
+#, fuzzy
 msgid "Join a game"
-msgstr ""
+msgstr "加入游戏"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Join by address"
-msgstr ""
+msgstr "通过地址加入"
 
 #: src/coop/session/player_handshake.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Joined %1$s's game"
-msgstr ""
+msgstr "已加入 %1$s 的游戏"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Joining %s"
-msgstr ""
+msgstr "正在加入 %s"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Keep line %1$d: %2$s"
-msgstr ""
+msgstr "保留第 %1$d 行：%2$s"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Keep them"
-msgstr ""
+msgstr "保留"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
-msgstr ""
+msgstr "保存在游戏文件夹的 content_servers.txt 中，记在这个服务器的密钥下。随时可在 F1 > 自定义内容 > 来自服务器 中更改。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "Kerfur commands are not available right now."
-msgstr ""
+msgstr "Kerfur 指令目前不可用。"
 
 #: src/ui/admin_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Kick %s?"
-msgstr ""
+msgstr "踢出 %s？"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Last seen"
-msgstr ""
+msgstr "最后在线"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Left the session."
-msgstr ""
+msgstr "已离开会话。"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends."
-msgstr ""
+msgstr "允许玩家通过穿过世界的剪辑把自己带到后室和游戏的两张秘密地图，每名玩家单独前往。关闭后，该剪辑对会话中的所有人都不起作用；已经在里面的玩家会留到本次访问结束。"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let players use cheats"
-msgstr ""
+msgstr "允许玩家使用作弊"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr ""
+msgstr "允许 Multivoid 版本与这个服务器不同的玩家加入——服务器运行官方版本时允许非官方版本，服务器运行修改版时允许官方版本。对之后加入的人生效；已在房间里的玩家不受影响。"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
-msgstr ""
+msgstr "允许本局游戏中的玩家使用房主的作弊工具：生成物品、增减点数和触发事件。他们的请求会发送给房主，由房主检查并逐条执行；房主自己的工具始终只属于房主。开启后，玩家会在「玩家工具」下看到物品、经济和事件，每次使用都会记录在房主的电脑上并显示在聊天里；玩家只能使用安全事件，不能使用爆炸物，剧情事件和任何会移动玩家的操作仍只有房主能用。默认关闭。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr ""
+msgstr "让服务器列表在你所在服务器旁显示你的名字，并让按名字搜索能找到它。服务器自己的设置依然有效：只有两边都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Lime"
-msgstr ""
+msgstr "青柠绿"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Listed"
-msgstr ""
+msgstr "已列出"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Loading players..."
-msgstr ""
+msgstr "正在加载玩家……"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Loading the world"
-msgstr ""
+msgstr "正在加载世界"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "Local network"
-msgstr ""
+msgstr "本地网络"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Lock unknown"
-msgstr ""
+msgstr "锁定状态未知"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Locked"
-msgstr ""
+msgstr "已锁定"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Looking up %s"
-msgstr ""
+msgstr "正在查找 %s"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "MULTIPLAYER"
-msgstr ""
+msgstr "多人游戏"
 
 #: src/ui/config_review_panel.cpp
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "MULTIVOID 设置检查"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Main campaign: story events, random events, anomalies and progression."
-msgstr ""
+msgstr "主线战役：剧情事件、随机事件、异常现象与进度。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
-msgstr ""
+msgstr "主要用于游戏里的摄像机：开启后，摄像机会录下其他玩家的语音，每个声音都来自该玩家所站的位置。关闭后可在单独的设备上播放语音。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgstr ""
+msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和名牌调大或调小。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Makes your microphone louder or quieter, in decibels."
-msgstr ""
+msgstr "调大或调小你的麦克风音量，单位为分贝。"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Map (click for the next)"
-msgstr ""
+msgstr "地图（点击切换下一张）"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
-msgstr ""
+msgstr "语音最大可听距离，单位为厘米（4800 = 48 米）；0 = 不限（耳语仍只在附近）；会话中以房主的设置为准。1 到 99 的值近乎静音范围，由房主自行决定。"
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Menu / panels"
-msgstr ""
+msgstr "菜单 / 面板"
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Mic"
-msgstr ""
+msgstr "麦克风"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Mic muted"
-msgstr ""
+msgstr "麦克风已静音"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Microphone"
-msgstr ""
+msgstr "麦克风"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Microphone boost"
-msgstr ""
+msgstr "麦克风增益"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Mod interface size"
-msgstr ""
+msgstr "模组界面大小"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Mod language"
-msgstr ""
+msgstr "模组语言"
 
 #: src/ui/host_window_newgame.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Mode"
-msgstr ""
+msgstr "模式"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "More custom content is offered -- F1 > Custom content > From servers"
-msgstr ""
+msgstr "有更多自定义内容可用——F1 > 自定义内容 > 来自服务器"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Move"
-msgstr ""
+msgstr "移动"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version."
-msgstr ""
+msgstr "多人游戏可能无法正常工作：你可能看不到其他玩家，部分功能可能被关闭。请检查是否有适配你游戏版本的 Multivoid 更新。"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s."
-msgstr ""
+msgstr "多人游戏可能无法正常工作：你可能看不到其他玩家，部分功能可能被关闭。请寻找适配 VOTV %1$s 的 Multivoid 版本。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Multiplayer voice"
-msgstr ""
+msgstr "多人语音"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Multivoid"
-msgstr ""
+msgstr "Multivoid"
 
 #: src/coop/session/session_manager.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
-msgstr ""
+msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
-msgstr ""
+msgstr "Multivoid 无法在这个游戏版本中挂接脚本运行的位置，因此无法在玩家之间匹配物体，也无法开始任何会话。请检查是否有适配你游戏版本的 Multivoid 更新。"
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
 msgid "Mute for me"
 msgstr "为我静音"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Mute microphone"
-msgstr ""
+msgstr "静音麦克风"
 
 #: src/ui/voice_panel.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Muted for you (click for volume)"
-msgstr ""
+msgstr "已为你静音（点击调节音量）"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Myself"
-msgstr ""
+msgstr "我自己"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "NET  %1$llu peer  %2$d ms"
 msgid_plural "NET  %1$llu peers  %2$d ms"
-msgstr[0] ""
+msgstr[0] "网络  %1$llu 名同伴  %2$d ms"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "NET  %llu peer"
 msgid_plural "NET  %llu peers"
-msgstr[0] ""
+msgstr[0] "网络  %llu 名同伴"
 
 #: src/ui/net_stats_panel.cpp
+#, fuzzy
 msgid "NET  offline"
-msgstr ""
+msgstr "网络  离线"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "NEW WORLD"
-msgstr ""
+msgstr "新世界"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Name"
-msgstr ""
+msgstr "名称"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Name colour"
-msgstr ""
+msgstr "名字颜色"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Name colour, exact (#RRGGBB)"
-msgstr ""
+msgstr "名字颜色，精确值 (#RRGGBB)"
 
 #: src/coop/player/nameplate.cpp
+#, fuzzy
 msgid "Nameplate: hidden from other players"
-msgstr ""
+msgstr "名牌：对其他玩家隐藏"
 
 #: src/coop/player/nameplate.cpp
+#, fuzzy
 msgid "Nameplate: shown to other players"
-msgstr ""
+msgstr "名牌：对其他玩家显示"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Names as announced by the host"
-msgstr ""
+msgstr "房主公布的名字"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Names show when the host updates Multivoid"
-msgstr ""
+msgstr "房主更新 Multivoid 后才会显示名字"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Needs a password"
-msgstr ""
+msgstr "需要密码"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Network"
-msgstr ""
+msgstr "网络"
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Network stats"
-msgstr ""
+msgstr "网络统计"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "Next"
-msgstr ""
+msgstr "下一步"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "No"
-msgstr ""
+msgstr "否"
 
 #: src/ui/net_stats_panel.cpp
 msgid "No active session."
 msgstr "当前没有会话。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "No answer from the host."
-msgstr ""
+msgstr "房主没有回应。"
 
 #: src/ui/admin_panel.cpp
 msgid "No banned players."
 msgstr "暂无被封禁的玩家。"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "No custom server list set. Set its address in %s."
-msgstr ""
+msgstr "尚未设置自定义服务器列表。请在 %s 中设置它的地址。"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "No microphone -- voice is receive-only."
-msgstr ""
+msgstr "没有麦克风——语音只能接收。"
 
 #: src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "No other players"
-msgstr ""
+msgstr "没有其他玩家"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "No output device -- you can't hear voice."
-msgstr ""
+msgstr "没有输出设备——你听不到语音。"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "No password"
-msgstr ""
+msgstr "无密码"
 
 #: src/coop/session/session_manager.cpp
+#, fuzzy
 msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
-msgstr ""
+msgstr "没有设置密码，所以这个会话是开放的——请在开房窗口的会话设置里设一个。"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "No players listed"
-msgstr ""
+msgstr "没有列出玩家"
 
 #: src/ui/scoreboard.cpp
 msgid "No players."
 msgstr "没有玩家。"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "No preview"
-msgstr ""
+msgstr "无预览"
 
 #: src/ui/admin_panel.cpp
 msgid "No remote players connected."
 msgstr "没有其他玩家连接。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "No route to the host through its firewall or router."
-msgstr ""
+msgstr "无法穿过房主的防火墙或路由器连到房主。"
 
 #: src/coop/cheats/self_teleport.cpp
+#, fuzzy
 msgid "No safe place to land there."
-msgstr ""
+msgstr "那里没有安全的落脚点。"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "No server matches"
-msgstr ""
+msgstr "没有匹配的服务器"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "No servers right now"
-msgstr ""
+msgstr "目前没有服务器"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "No setup: the server list introduces you."
-msgstr ""
+msgstr "无需设置：服务器列表会替你们牵线。"
 
 #: src/ui/admin_panel.cpp
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Not active: this key has not been checked against the game's keys."
-msgstr ""
+msgstr "未生效：这个按键还没有与游戏自身的按键核对过。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Not available right now: the host is not ready for another request."
-msgstr ""
+msgstr "暂不可用：房主还没准备好处理下一个请求。"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
-msgstr ""
+msgstr "未绑定到 %1$s：%2$s 请换一个按键。"
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "Not changeable right now"
-msgstr ""
+msgstr "目前无法更改"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Not connected to the host."
-msgstr ""
+msgstr "未连接到房主。"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "Not enough space."
-msgstr ""
+msgstr "空间不足。"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Not now"
-msgstr ""
+msgstr "暂时不要"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Not ready to place this yet."
-msgstr ""
+msgstr "还不能放置这个。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Not ready yet -- try again in a moment."
-msgstr ""
+msgstr "还没准备好——请稍后再试。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Not ready yet, try again in a moment."
-msgstr ""
+msgstr "还没准备好，请稍后再试。"
 
 #: src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "Not removable right now"
-msgstr ""
+msgstr "目前无法移除"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Nothing is downloaded until you choose. These are the server's own files."
-msgstr ""
+msgstr "在你选择之前不会下载任何内容。这些是服务器自己的文件。"
 
 #: src/ui/f1_search.cpp
+#, fuzzy
 msgid "Nothing matches that."
-msgstr ""
+msgstr "没有匹配的内容。"
 
 #: src/ui/cheat_world_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
-msgstr ""
+msgstr "现在：第 %1$d 天，%2$02d:%3$02d"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "OFF"
-msgstr ""
+msgstr "关"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "ON"
-msgstr ""
+msgstr "开"
 
 #: src/ui/host_window_conn.cpp
+#, fuzzy
 msgid "OPEN PORT  (you forward a port)"
-msgstr ""
+msgstr "开放端口（你自己转发端口）"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
-msgstr ""
+msgstr "关闭：倒下的玩家倒在自己的身体里。开启：变成毛绒玩具 Kel，即单人游戏里的样子。下次倒下时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
-msgstr ""
+msgstr "关闭：其他玩家不再看到你头顶悬浮的名字和血条，之后加入的玩家也看不到。"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Offline (seen before)"
-msgstr ""
+msgstr "离线（以前见过）"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "On the radio"
-msgstr ""
+msgstr "在电台中"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Online"
-msgstr ""
+msgstr "在线"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Only friends you give your address to."
-msgstr ""
+msgstr "只有你给了地址的朋友。"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Only players you give the password to."
-msgstr ""
+msgstr "只有你给了密码的玩家。"
 
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Only the host can do this."
-msgstr ""
+msgstr "只有房主能这样做。"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Only the sun's angle; the clock above is what events and the save follow."
-msgstr ""
+msgstr "这只改变太阳的角度；上面的时钟才是事件和存档所依据的时间。"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Open it now"
-msgstr ""
+msgstr "现在打开"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Open mic"
-msgstr ""
+msgstr "开放麦克风"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Open or join a world, then press Refresh."
-msgstr ""
+msgstr "请先开房或加入一个世界，然后按「刷新」。"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Open port"
-msgstr ""
+msgstr "开放端口"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Open port (you forward the port)"
-msgstr ""
+msgstr "开放端口（你自己转发端口）"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Open port shows your address to the players who join, even with Always use the relay."
-msgstr ""
+msgstr "开放端口会向加入的玩家显示你的地址，即使选了「始终使用中继」。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Orange"
-msgstr ""
+msgstr "橙色"
 
 #: src/ui/host_window_rules.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Other"
-msgstr ""
+msgstr "其他"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "Overview"
-msgstr ""
+msgstr "概览"
 
 #: src/ui/scoreboard.cpp
 msgid "PLAYERS"
@@ -1881,8 +2173,9 @@ msgid "Password  (leave empty if the server has none)"
 msgstr "密码（服务器没设密码就留空）"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Password required"
-msgstr ""
+msgstr "需要密码"
 
 #: src/ui/net_stats_panel.cpp
 #, c-format
@@ -1900,231 +2193,282 @@ msgid "Permanently ban %s?"
 msgstr "永久封禁 %s？"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Physics"
-msgstr ""
+msgstr "物理"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Pick a server from the list first."
-msgstr ""
+msgstr "请先从列表中选一个服务器。"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Pick a server to join"
-msgstr ""
+msgstr "选一个服务器加入"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Pick an item from the list; a double-click spawns it in front of you."
-msgstr ""
+msgstr "从列表中选一个物品；双击会把它生成在你面前。"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Pictures (posters, rugs, flags, paintings)"
-msgstr ""
+msgstr "图片（海报、地毯、旗帜、画作）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
-msgstr ""
+msgstr "服务器房主制作的图片和打印模型。选「询问」会在你加入时列出服务器提供的内容，在你选择之前不会下载任何东西。房主始终能看到自己的内容。"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Ping"
-msgstr ""
+msgstr "延迟"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Pink"
-msgstr ""
+msgstr "粉色"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Play voices through the game's sound"
-msgstr ""
+msgstr "通过游戏自身的声音系统播放语音"
 
 #: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Player"
-msgstr ""
+msgstr "玩家"
 
 #: src/ui/admin_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "Player id %1$s\n"
 "Address %2$s"
 msgstr ""
+"玩家 ID %1$s\n"
+"地址 %2$s"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Player id %s"
-msgstr ""
+msgstr "玩家 ID %s"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Player limit"
-msgstr ""
+msgstr "玩家上限"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Player names are hidden by this server"
-msgstr ""
+msgstr "这个服务器隐藏了玩家名字"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Player tools"
-msgstr ""
+msgstr "玩家工具"
 
 #: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Players"
-msgstr ""
+msgstr "玩家"
 
 #: src/ui/server_browser_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Players (%1$d/%2$d)"
-msgstr ""
+msgstr "玩家（%1$d/%2$d）"
 
 #: src/coop/bug_report/report_form.cpp
+#, fuzzy
 msgid "Please describe what happened (at least 20 characters)."
-msgstr ""
+msgstr "请描述发生了什么（至少 20 个字符）。"
 
 #: src/ui/cheat_economy_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Points: %d"
-msgstr ""
+msgstr "点数：%d"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Points: not available yet"
-msgstr ""
+msgstr "点数：暂不可用"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Position and camera readout"
-msgstr ""
+msgstr "位置与镜头读数"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Position readout: the host has not allowed this."
-msgstr ""
+msgstr "位置读数：房主没有允许。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Press Refresh to try again."
-msgstr ""
+msgstr "按「刷新」重试。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
-msgstr ""
+msgstr "按任意键（或 Ctrl/Shift/Alt + 按键）。按 Esc 取消。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Press key..."
-msgstr ""
+msgstr "请按键..."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Prop"
-msgstr ""
+msgstr "道具"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Purple"
-msgstr ""
+msgstr "紫色"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Push to talk"
-msgstr ""
+msgstr "按键说话"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Push to talk needs a key."
-msgstr ""
+msgstr "按键说话需要设置一个按键。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
-msgstr ""
+msgstr "按键说话：按住说话键才能被听到。开放麦克风：只要你的声音超过激活音量，就会被听到。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
-msgstr ""
+msgstr "随机的、按声望分级的 Ariral 恶作剧（summonArirPrank）"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Radio"
-msgstr ""
+msgstr "电台"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Radio push to talk"
-msgstr ""
+msgstr "电台按键说话"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Radio push-to-talk"
-msgstr ""
+msgstr "电台按键说话"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
-msgstr ""
+msgstr "雨、雾和其他天气在 事件 > 天气 里。"
 
 #: src/ui/world_rules_panel.cpp
 msgid "Read-only. The host's save sets the rules for everyone."
 msgstr "只读。房主的存档决定所有人的规则。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Reading rules..."
-msgstr ""
+msgstr "正在读取规则..."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Reason"
-msgstr ""
+msgstr "原因"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Receiving world from the host"
-msgstr ""
+msgstr "正在从房主接收世界"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "Recording: the camera keeps recording when dropped."
-msgstr ""
+msgstr "录制中：摄像机被丢下后仍会继续录制。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Red"
-msgstr ""
+msgstr "红色"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Refresh"
-msgstr ""
+msgstr "刷新"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "Refreshing the server list..."
-msgstr ""
+msgstr "正在刷新服务器列表..."
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Refused whenever they rejoin."
-msgstr ""
+msgstr "无论何时重新加入都会被拒绝。"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "Relayed"
-msgstr ""
+msgstr "经中继"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Remember for this server"
-msgstr ""
+msgstr "为这个服务器记住"
 
 #: src/coop/dispatch/event_feed.cpp src/ui/admin_panel.cpp src/ui/cheat_player_picker.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Remote player"
-msgstr ""
+msgstr "远程玩家"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Remove"
-msgstr ""
+msgstr "移除"
 
 #: src/ui/cheat_economy_pane.cpp
+#, fuzzy
 msgid "Remove points"
-msgstr ""
+msgstr "扣除点数"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Report"
-msgstr ""
+msgstr "报告"
 
 #: src/ui/bug_report_pane.cpp src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Report a bug"
-msgstr ""
+msgstr "报告错误"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "Reset defaults"
-msgstr ""
+msgstr "恢复默认值"
 
 #: src/ui/server_settings_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Resets to %s."
-msgstr ""
+msgstr "重置为 %s。"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Restore everyone's vitals"
-msgstr ""
+msgstr "恢复所有人的状态"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Restore my vitals"
-msgstr ""
+msgstr "恢复我的状态"
 
 #: src/ui/config_review_panel.cpp
 #, c-format
@@ -2140,896 +2484,1089 @@ msgid ""
 msgstr "按标准布局重写 multivoid.ini：[net] 在前、[dev] 在后，每个设置归到自己的分区，完全重复的行合并。未知设置与无效值会被注释掉（保留在文件里，只是禁用），这样就清掉了上面的警告。遇到「拒绝回退」的设置而值无效时（%s），保持原样——禁用它等于切回默认值。互相冲突的重复行绝不会自动裁决，请用上面的「保留哪一行」按钮。你的注释会跟着对应设置一起搬。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Rule"
-msgstr ""
+msgstr "规则"
 
 #: src/ui/dev_menu.cpp src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Rules"
-msgstr ""
+msgstr "规则"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "SAVE DETAILS"
-msgstr ""
+msgstr "存档详情"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "SERVER LIST"
-msgstr ""
+msgstr "服务器列表"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Sandbox"
-msgstr ""
+msgstr "沙盒"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
-msgstr ""
+msgstr "沙盒：开启生成菜单、飞行和作弊（含剧透）。"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Save report"
-msgstr ""
+msgstr "保存报告"
 
 #: src/ui/cheat_events_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
-msgstr ""
+msgstr "已移除 %1$s 的已保存按键绑定：%2$s"
 
 #: src/ui/bug_report_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Saved: %1$s (%2$llu KB)"
-msgstr ""
+msgstr "已保存：%1$s（%2$llu KB）"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Saves a report file on this PC. Nothing is sent."
-msgstr ""
+msgstr "在这台电脑上保存一个报告文件。不会发送任何内容。"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Saving the report..."
-msgstr ""
+msgstr "正在保存报告..."
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Scare"
-msgstr ""
+msgstr "惊吓"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Search events..."
-msgstr ""
+msgstr "搜索事件..."
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Search items..."
-msgstr ""
+msgstr "搜索物品..."
 
 #: src/ui/f1_search.cpp
+#, fuzzy
 msgid "Search settings..."
-msgstr ""
+msgstr "搜索设置..."
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Searching players..."
-msgstr ""
+msgstr "正在搜索玩家..."
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
-msgstr ""
+msgstr "季节性万圣节模式：永夜、南瓜和阴森的危险。"
 
 #: src/ui/dev_menu.cpp
 msgid "Select a category on the left."
 msgstr "在左侧选择类别。"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Selected: %s"
-msgstr ""
+msgstr "已选择：%s"
 
 #: src/ui/admin_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Send %s to the crematorium?"
-msgstr ""
+msgstr "把 %s 送进焚化炉？"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Server address"
 msgstr "服务器地址"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Server description"
-msgstr ""
+msgstr "服务器描述"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Server list: %s"
-msgstr ""
+msgstr "服务器列表：%s"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Server password"
 msgstr "服务器密码"
 
 #: src/coop/session/server_settings_sync.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Server setting changed: %1$s is now %2$s."
-msgstr ""
+msgstr "服务器设置已更改：%1$s 现在是 %2$s。"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Server settings"
-msgstr ""
+msgstr "服务器设置"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "Server:"
-msgstr ""
+msgstr "服务器："
 
 #: src/ui/net_stats_panel.cpp
+#, fuzzy
 msgid "Session"
-msgstr ""
+msgstr "会话"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Session settings"
-msgstr ""
+msgstr "会话设置"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Set clock"
-msgstr ""
+msgstr "设置时钟"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
-msgstr ""
+msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所有事件会一次全部运行。"
 
 #: include/coop/net/master_slots.h
+#, fuzzy
 msgid "Settings > Multiplayer > Custom server list"
-msgstr ""
+msgstr "设置 > 多人游戏 > 自定义服务器列表"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
-msgstr ""
+msgstr "有人更换皮肤时，向每个玩家显示一条聊天消息。关闭后，无论各自的设置如何，会话中没有人能看到这些消息。"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "Show in folder"
-msgstr ""
+msgstr "在文件夹中显示"
 
 #: src/ui/host_session_settings_state.h src/ui/scoreboard.cpp
 msgid "Show in server browser"
 msgstr "显示在服务器浏览器中"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show my name above my head"
-msgstr ""
+msgstr "在我头顶显示我的名字"
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show my name in server lists and search"
-msgstr ""
+msgstr "在服务器列表和搜索中显示我的名字"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show network stats"
-msgstr ""
+msgstr "显示网络统计"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "Show only what I already have"
-msgstr ""
+msgstr "只显示我已有的"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show other players' actions in chat"
-msgstr ""
+msgstr "在聊天中显示其他玩家的操作"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Show player names in the server list and search"
-msgstr ""
+msgstr "在服务器列表和搜索中显示玩家名字"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show skin changes in chat"
-msgstr ""
+msgstr "在聊天中显示皮肤更换"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Showing %1$d of %2$d; refine the search"
-msgstr ""
+msgstr "显示 %2$d 个中的 %1$d 个；请缩小搜索范围"
 
 #: src/ui/server_browser_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Showing the %s server list."
-msgstr ""
+msgstr "正在显示 %s 服务器列表。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
-msgstr ""
+msgstr "其他玩家更换皮肤时显示一条聊天消息。房主也可以为所有人关闭这些消息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows a chat line when another player does a shared action, such as deleting an email."
-msgstr ""
+msgstr "其他玩家执行共享操作（例如删除邮件）时显示一条聊天消息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows a small box with the connection's ping and packet counts."
-msgstr ""
+msgstr "显示一个小框，里面是连接的延迟和数据包数量。"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers that ask for a password."
-msgstr ""
+msgstr "显示需要密码的服务器。"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers that have no seat left."
-msgstr ""
+msgstr "显示没有空位的服务器。"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
-msgstr ""
+msgstr "显示游戏版本或模组版本与你不同的服务器，加入按钮会拒绝这些服务器。"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgid "Shows servers with nobody in them but the host."
-msgstr ""
+msgstr "显示除房主外没有其他人的服务器。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Signal"
-msgstr ""
+msgstr "信号"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Skin"
-msgstr ""
+msgstr "皮肤"
 
 #: src/coop/player/local_body.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
-msgstr ""
+msgstr "这里没有安装皮肤「%s」——继续使用你当前的皮肤"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Skin change messages"
-msgstr ""
+msgstr "皮肤更换消息"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Slower hunger in larger groups"
-msgstr ""
+msgstr "人多时饥饿变慢"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Snow"
-msgstr ""
+msgstr "雪"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "Solar survival: permanent Bad Sun by day and dangerous nights."
-msgstr ""
+msgstr "太阳生存：永久的恶劣太阳（白天）和危险的夜晚。"
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Someone else has that item."
-msgstr ""
+msgstr "别人拿着那个物品。"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Someone else is drawing on this board."
-msgstr ""
+msgstr "别人正在这块板子上画画。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Something was sent before the identity was proved."
-msgstr ""
+msgstr "在身份验证通过之前就发送了内容。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Sound"
-msgstr ""
+msgstr "声音"
 
 #: src/ui/cheat_entities_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Spawn %s in front of me"
-msgstr ""
+msgstr "在我面前生成 %s"
 
 #: src/ui/cheat_items_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Spawn at %s"
-msgstr ""
+msgstr "在 %s 生成"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "Spawn in front of me"
-msgstr ""
+msgstr "在我面前生成"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "Spawn killerWisp on a client"
-msgstr ""
+msgstr "在一名客户端上生成 killerWisp"
 
 #: src/coop/cheats/cheat_request.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Spawned %d."
-msgstr ""
+msgstr "已生成 %d 个。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Speakers"
-msgstr ""
+msgstr "扬声器"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Started."
-msgstr ""
+msgstr "已开始。"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Starting your server"
-msgstr ""
+msgstr "正在启动你的服务器"
 
 #: src/ui/loading_screen.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Starting your server -- loading %s"
-msgstr ""
+msgstr "正在启动你的服务器 —— 正在加载 %s"
 
 #: src/coop/session/session_manager.cpp src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Starting..."
-msgstr ""
+msgstr "正在启动..."
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Stats"
-msgstr ""
+msgstr "统计"
 
 #: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Story"
-msgstr ""
+msgstr "剧情"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Sun position"
-msgstr ""
+msgstr "太阳位置"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
 msgid "System default"
-msgstr ""
+msgstr "系统默认"
 
 #: src/ui/chat_input.cpp
+#, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
-msgstr ""
+msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "Takes effect at the next session."
-msgstr ""
+msgstr "下次会话生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
-msgstr ""
+msgstr "从主菜单移除「多人游戏」按钮。下次启动游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Talk mode"
-msgstr ""
+msgstr "说话模式"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Talking"
-msgstr ""
+msgstr "正在说话"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "Teleport"
-msgstr ""
+msgstr "传送"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "Teleport everyone to me"
-msgstr ""
+msgstr "把所有人传送到我这里"
 
 #: src/ui/scoreboard.cpp
 msgid "Teleport to me"
 msgstr "传送到我这里"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Teleport to the host"
-msgstr ""
+msgstr "传送到房主身边"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "That can't be done right now."
-msgstr ""
+msgstr "现在做不了这件事。"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "That can't go in there."
-msgstr ""
+msgstr "那个东西放不进去。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That cannot take kerfur commands."
-msgstr ""
+msgstr "它不能接受 Kerfur 指令。"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "That container is locked."
-msgstr ""
+msgstr "那个容器上了锁。"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "That container is too far away."
-msgstr ""
+msgstr "那个容器太远了。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "That hole is already gone."
-msgstr ""
+msgstr "那个坑已经没了。"
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "That is being held"
-msgstr ""
+msgstr "那个东西正被人拿着"
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "That is busy right now."
-msgstr ""
+msgstr "那个现在正忙。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "That is not a model the host can print."
-msgstr ""
+msgstr "房主无法打印这个模型。"
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "That is not available right now."
-msgstr ""
+msgstr "现在无法使用。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "That item is gone."
-msgstr ""
+msgstr "那个物品已经没了。"
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "That item is too far away."
-msgstr ""
+msgstr "那个物品太远了。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That kerfur is busy with a task."
-msgstr ""
+msgstr "那个 Kerfur 正在执行任务。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That kerfur is no longer there."
-msgstr ""
+msgstr "那个 Kerfur 已经不在了。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "That kerfur will not take orders."
-msgstr ""
+msgstr "那个 Kerfur 不接受指令。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "That key cannot be used for voice."
-msgstr ""
+msgstr "这个按键不能用于语音。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "That key is one Multivoid already uses."
-msgstr ""
+msgstr "这个按键已被 Multivoid 占用。"
 
 #: src/coop/commands/command_sync.cpp
+#, fuzzy
 msgid "That line is too long."
-msgstr ""
+msgstr "这一行太长了。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "That player is not here."
-msgstr ""
+msgstr "那名玩家不在这里。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "That plush cannot be buried."
-msgstr ""
+msgstr "那个玩偶不能埋。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "That spot is too far from you."
-msgstr ""
+msgstr "那个位置离你太远了。"
 
 #: src/coop/bug_report/report_form.cpp
+#, fuzzy
 msgid "That text is too long."
-msgstr ""
+msgstr "文字太长了。"
 
 #: src/coop/player/run_end_travel.cpp
+#, fuzzy
 msgid "That way is closed while playing together."
-msgstr ""
+msgstr "一起玩的时候不能走这条路。"
 
 #: src/coop/session/session_join.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "That's your own server -- you're already hosting it."
-msgstr ""
+msgstr "那是你自己的服务器 —— 你已经在开房了。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
-msgstr ""
+msgstr "你自己的服务器列表的地址，格式为 主机:端口。下次启动游戏时生效。重置会保留此地址。"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
-msgstr ""
+msgstr "封禁文件里有这个版本读不了的条目，所以现在做的封禁只在服务器停止前有效。详见日志。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
-msgstr ""
+msgstr "颜色用六位十六进制数表示，例如 #FF8900。留空即为默认。上面选了颜色会自动填入这里。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The connection fell too far behind and was closed."
-msgstr ""
+msgstr "连接落后太多，已被关闭。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The connection to the host could not be set up."
-msgstr ""
+msgstr "无法建立到房主的连接。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The connection was lost."
-msgstr ""
+msgstr "连接已断开。"
 
 #: src/ui/cheat_entities_pane.cpp
+#, fuzzy
 msgid "The creatures are the game's own; every player sees them."
-msgstr ""
+msgstr "这些生物是游戏自带的；每个玩家都能看到它们。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
-msgstr ""
+msgstr "其他玩家的语音所播放的设备。只在语音不通过游戏音效播放时使用。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The download of the host's world stopped part way through."
-msgstr ""
+msgstr "下载房主的世界时中途停止了。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the chat."
-msgstr ""
+msgstr "聊天的字体。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the mod's menus and panels."
-msgstr ""
+msgstr "本模组菜单和面板的字体。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the network stats box."
-msgstr ""
+msgstr "网络统计框的字体。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the pop-up notices."
-msgstr ""
+msgstr "弹出通知的字体。"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "The game is closing."
-msgstr ""
+msgstr "游戏正在关闭。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The game is shutting down."
-msgstr ""
+msgstr "游戏正在关闭。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The game refused it."
-msgstr ""
+msgstr "游戏拒绝了它。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The game's description of this rule could not be read."
-msgstr ""
+msgstr "无法读取游戏对这条规则的说明。"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "The game's item list is still loading -- it fills a little after the world is up."
-msgstr ""
+msgstr "游戏的物品列表仍在加载 —— 进入世界后稍等片刻就会填满。"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "The game's mode buttons could not be read, so only Story is offered."
-msgstr ""
+msgstr "无法读取游戏的模式按钮，所以只提供剧情模式。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "The game's own key list could not be read."
-msgstr ""
+msgstr "无法读取游戏自己的按键列表。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
-msgstr ""
+msgstr "无法读取游戏自己的规则布局，所以规则平铺列出，任何规则都不显示锁定状态和说明。"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "The game's sandbox map list could not be read, so Sandbox is not offered."
-msgstr ""
+msgstr "无法读取游戏的沙盒地图列表，所以不提供沙盒模式。"
 
 #: src/ui/cheat_items_pane.cpp
+#, fuzzy
 msgid "The game's spawn menu (Q) in story mode"
-msgstr ""
+msgstr "剧情模式中游戏自带的生成菜单（Q）"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The ground there cannot be dug."
-msgstr ""
+msgstr "那里的地面挖不动。"
 
 #: src/ui/end_reason_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The host allows %d players."
-msgstr ""
+msgstr "房主允许 %d 名玩家。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host banned you."
-msgstr ""
+msgstr "房主封禁了你。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host cannot run that right now."
-msgstr ""
+msgstr "房主现在无法执行这个操作。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host closed the connection."
-msgstr ""
+msgstr "房主关闭了连接。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host closed the connection: it fell too far behind."
-msgstr ""
+msgstr "房主关闭了连接：连接落后太多。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not accept the connection."
-msgstr ""
+msgstr "房主无法接受这个连接。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "The host could not be asked; try again."
-msgstr ""
+msgstr "无法询问房主，请重试。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not check the password."
-msgstr ""
+msgstr "房主无法验证密码。"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "The host could not place this."
-msgstr ""
+msgstr "房主无法放置这个东西。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not prove its identity."
-msgstr ""
+msgstr "房主无法证明自己的身份。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not read your hello."
-msgstr ""
+msgstr "房主读不懂你的问候消息。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not read your proof."
-msgstr ""
+msgstr "房主读不懂你的证明。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not send its challenge."
-msgstr ""
+msgstr "房主无法发出它的质询。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host could not send its world to this machine."
-msgstr ""
+msgstr "房主无法把它的世界发送到这台电脑。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host did not answer through the server list. It may be offline, or reconnecting -- try again in a minute."
-msgstr ""
+msgstr "房主没有通过服务器列表回应。他可能已离线，或正在重连 —— 请一分钟后再试。"
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "The host does not allow the properties tool"
-msgstr ""
+msgstr "房主不允许使用属性工具"
 
 #: src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "The host does not allow the remover"
-msgstr ""
+msgstr "房主不允许使用移除工具"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host does not have that model."
-msgstr ""
+msgstr "房主没有那个模型。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host does not know that printer."
-msgstr ""
+msgstr "房主不认识那台打印机。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host does not offer that to players."
-msgstr ""
+msgstr "房主没有向玩家开放那个功能。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host does not see dirt on your shovel."
-msgstr ""
+msgstr "房主没有看到你的铁锹上有泥土。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host does not see that item in your hand."
-msgstr ""
+msgstr "房主没有看到你手里有那个物品。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host ended the session."
-msgstr ""
+msgstr "房主结束了会话。"
 
 #: src/coop/interactables/claim_deny_gate.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The host ended your use of %s."
-msgstr ""
+msgstr "房主终止了你对 %s 的使用。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host has no randomness to challenge with."
-msgstr ""
+msgstr "房主没有可用于质询的随机数。"
 
 #: src/coop/cheats/cheat_request.cpp src/coop/interactables/atv_spawn_ask.cpp src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "The host has not allowed cheats."
-msgstr ""
+msgstr "房主没有允许作弊。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host has not allowed you to use the printer"
-msgstr ""
+msgstr "房主没有允许你使用打印机"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "The host has not given you the cheat tools."
-msgstr ""
+msgstr "房主没有给你作弊工具。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The host is printing your model."
-msgstr ""
+msgstr "房主正在打印你的模型。"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "The host is settling its world"
-msgstr ""
+msgstr "房主正在整理它的世界"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "The host is still busy with your last use."
-msgstr ""
+msgstr "房主还在处理你上一次的操作。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host kicked you."
-msgstr ""
+msgstr "房主把你踢出了。"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
-msgstr ""
+msgstr "房主允许玩家使用作弊：左边有物品、经济和事件。每次使用都是一个请求，由房主检查并执行。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host never finished preparing its world for you."
-msgstr ""
+msgstr "房主始终没有为你准备好它的世界。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host never sent your inventory."
-msgstr ""
+msgstr "房主始终没有发来你的库存。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host plays a different version of the game."
-msgstr ""
+msgstr "房主玩的游戏版本不同。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host received a malformed packet."
-msgstr ""
+msgstr "房主收到了一个格式错误的数据包。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host refused that request."
-msgstr ""
+msgstr "房主拒绝了那个请求。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host runs a newer build of the mod. Update to join."
-msgstr ""
+msgstr "房主运行的模组版本更新。请更新后再加入。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host runs an older build of the mod. They need to update."
-msgstr ""
+msgstr "房主运行的模组版本较旧。他们需要更新。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host sent an identity challenge this build cannot read."
-msgstr ""
+msgstr "房主发来了此版本读不懂的身份质询。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host sent join data this game could not read. Make sure you both run the same Multivoid build."
-msgstr ""
+msgstr "房主发来了这个游戏读不懂的加入数据。请确认你们运行的是同一个 Multivoid 版本。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
-msgstr ""
+msgstr "房主停止发送它欠你的世界数据，或者连接不再传送这些数据。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host was busy, and this connection was the slowest to prove itself."
-msgstr ""
+msgstr "房主太忙了，而这个连接是最后完成自我证明的。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "The host will run that kerfur command in a moment."
-msgstr ""
+msgstr "房主稍后会执行那条 Kerfur 指令。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host's game cannot spawn that item."
-msgstr ""
+msgstr "房主的游戏无法生成那个物品。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "The host's game has no such event."
-msgstr ""
+msgstr "房主的游戏里没有这个事件。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host's world arrived damaged and could not be used."
-msgstr ""
+msgstr "房主的世界到达时已损坏，无法使用。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host's world is too large to download."
-msgstr ""
+msgstr "房主的世界太大，无法下载。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The host's world would not load on this machine."
-msgstr ""
+msgstr "房主的世界无法在这台电脑上加载。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The identity proof did not arrive in time."
-msgstr ""
+msgstr "身份证明没有及时到达。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The join failed before it started. The log has the error."
-msgstr ""
+msgstr "加入在开始之前就失败了。日志里有错误信息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
-msgstr ""
+msgstr "本模组自己文字的语言。「自动」跟随你的 Windows 显示语言。下次启动游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The microphone your voice is taken from. System default follows Windows."
-msgstr ""
+msgstr "采集你声音的麦克风。「系统默认」跟随 Windows。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
-msgstr ""
+msgstr "其他玩家看到的名字。下次加入或创建游戏时生效。重置会保留你的名字。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "The printer is already printing."
-msgstr ""
+msgstr "打印机已经在打印了。"
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "The properties tool cannot change that in multiplayer"
-msgstr ""
+msgstr "多人游戏中属性工具不能更改那个"
 
 #: src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "The remover cannot remove that in multiplayer"
-msgstr ""
+msgstr "多人游戏中移除工具不能移除那个"
 
 #: src/coop/bug_report/report_bundle.cpp
+#, fuzzy
 msgid "The report could not be made."
-msgstr ""
+msgstr "无法生成报告。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The rules belong to a world, and none is open."
-msgstr ""
+msgstr "规则属于某个世界，而现在没有打开任何世界。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "The rules could not be read from the game."
-msgstr ""
+msgstr "无法从游戏读取规则。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server is full."
-msgstr ""
+msgstr "服务器已满。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server list could not reach the host."
-msgstr ""
+msgstr "服务器列表无法联系到房主。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server list gave a bad address for this host."
-msgstr ""
+msgstr "服务器列表给出了这位房主的错误地址。"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "The server list is out of reach. Refresh to try again"
-msgstr ""
+msgstr "无法连接服务器列表。点击刷新重试"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "The world clock is not available yet -- enter a world."
-msgstr ""
+msgstr "世界时钟暂不可用 —— 请先进入世界。"
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Their identity is not proved yet."
-msgstr ""
+msgstr "他们的身份尚未得到证明。"
 
 #: src/ui/content_offer_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
-msgstr ""
+msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s；之后收到的更多内容按你的选择处理。"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "They are disconnected from this session."
-msgstr ""
+msgstr "他们会从本次会话中断开。"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "They are sent to the crematorium and kicked after the burn."
-msgstr ""
+msgstr "他们会被送进焚化炉，焚化后被踢出。"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
-msgstr ""
+msgstr "这个 Multivoid（b%1$s）适用于 VOTV %2$s。你的游戏是 VOTV %3$s，版本更新。"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, an older version."
-msgstr ""
+msgstr "这个 Multivoid（b%1$s）适用于 VOTV %2$s。你的游戏是 VOTV %3$s，版本更旧。"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
-msgstr ""
+msgstr "这个 Multivoid（b%1$s）适用于 VOTV %2$s。你的游戏版本它还没有测试过。"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "This board is still being saved."
-msgstr ""
+msgstr "这块板子还在保存中。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
-msgstr ""
+msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
-msgstr ""
+msgstr "这是一个开放端口的游戏：加入它会向房主显示你的地址。要加入它，请把「你的地址」设为「尽可能直接连接」。"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
-msgstr ""
+msgstr "这个键保存着你的身体皮肤 —— 如果胜出的值不是你想要的，请保留另一行。"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr ""
+msgstr "本次启动使用环境变量覆盖和内置默认值；那些「拒绝回退」的设置（%s）在文件能被读取之前，会拒绝它们所管辖的内容。"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "This list cannot search players"
-msgstr ""
+msgstr "这个列表不能搜索玩家"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine asked the host for its world a second time in one visit, which this game never does."
-msgstr ""
+msgstr "这台电脑在一次访问中第二次向房主索要它的世界，而这个游戏从不会这样做。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine has no working connection to the server list, so the host could not be dialled."
-msgstr ""
+msgstr "这台电脑没有可用的服务器列表连接，所以无法联系房主。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine sent the host a malformed transfer."
-msgstr ""
+msgstr "这台电脑向房主发送了格式错误的传输数据。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine sent the host more than a player can. Wait ten minutes before joining again."
-msgstr ""
+msgstr "这台电脑向房主发送的数据超出了一名玩家的正常量。请等十分钟再加入。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine sent the host pictures an honest sender never makes."
-msgstr ""
+msgstr "这台电脑向房主发送了诚实的发送者绝不会产生的图片。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This machine told the host its world was ready far more often than a join does."
-msgstr ""
+msgstr "这台电脑告知房主它的世界已就绪的次数，远多于一次加入应有的次数。"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -3037,57 +3574,72 @@ msgid "This page has no controls yet."
 msgstr "这里还没有工具 -- 近期推出。"
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
+#, fuzzy
 msgid "This paper is still being saved."
-msgstr ""
+msgstr "这张纸还在保存中。"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid ""
 "This rule is achievement-locked!\n"
 "Unlock this rule by getting following achievements:"
 msgstr ""
+"此规则已被成就锁定！\n"
+"获得以下成就即可解锁此规则："
 
 #: src/ui/world_rules_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "This rule is day-locked!\n"
 "Unlock this rule by playing past day %d"
 msgstr ""
+"此规则已被天数锁定！\n"
+"游玩超过第 %d 天即可解锁此规则"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
-msgstr ""
+msgstr "这个服务器只接受官方 Multivoid 版本。请安装官方发布版（整个压缩包）。"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "This server has custom content"
-msgstr ""
+msgstr "这个服务器有自定义内容"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "This server has left the list"
-msgstr ""
+msgstr "这个服务器已离开列表"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "This server has no settings to change here."
-msgstr ""
+msgstr "这个服务器在这里没有可更改的设置。"
 
 #: src/ui/server_browser_actions.cpp
+#, fuzzy
 msgid "This server is full."
-msgstr ""
+msgstr "这个服务器已满。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
-msgstr ""
+msgstr "这个服务器需要密码，而没有任何信息告诉这台电脑它在连接哪位房主。"
 
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
+#, fuzzy
 msgid "This server needs a password."
-msgstr ""
+msgstr "这个服务器需要密码。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
-msgstr ""
+msgstr "这个服务器运行的是修改过的（非官方）Multivoid 版本，只接受修改版。"
 
 #: src/ui/content_offer_dialog.cpp
+#, fuzzy
 msgid "This server's identity is not known, so an answer cannot be remembered."
-msgstr ""
+msgstr "不知道这个服务器的身份，所以无法记住答复。"
 
 #: src/ui/config_review_panel.cpp
 #, c-format
@@ -3095,754 +3647,920 @@ msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their
 msgstr "整理完成：合并 %d 条重复行，%d 个设置归位，%d 条未知或无效行已注释。上面还列着的，需要你选择，或无法从文件里修复。"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Tidy up multivoid.ini"
-msgstr ""
+msgstr "整理 multivoid.ini"
 
 #: src/ui/dev_menu.cpp
+#, fuzzy
 msgid "Time and weather"
-msgstr ""
+msgstr "时间和天气"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Time speeds up while sleeping"
-msgstr ""
+msgstr "睡觉时时间加速"
 
 #: src/ui/hud.cpp
+#, fuzzy
 msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
-msgstr ""
+msgstr "要停止，请看向摄像头并按 Alt+E。单击或只按 E 只会暂停。"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Too far away to place this."
-msgstr ""
+msgstr "离得太远，无法放置。"
 
 #: src/coop/cheats/cheat_request.cpp
+#, fuzzy
 msgid "Too fast -- wait a moment."
-msgstr ""
+msgstr "太快了 —— 请稍等片刻。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "Too many actions at once, try again."
-msgstr ""
+msgstr "同时操作太多，请重试。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Too many connections from you in a short time. Try again shortly."
-msgstr ""
+msgstr "你在短时间内连接次数过多。请稍后再试。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "Too many kerfur commands at once, try again."
-msgstr ""
+msgstr "同时下达的 Kerfur 指令太多，请重试。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Too many password attempts. Try again in ten minutes."
-msgstr ""
+msgstr "密码尝试次数过多。请十分钟后再试。"
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "Too many requests, try again in a moment."
-msgstr ""
+msgstr "请求太多，请稍后再试。"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Too many requests; try again in a minute"
-msgstr ""
+msgstr "请求太多；请一分钟后再试"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "Too many searches; wait a minute and press Enter again"
-msgstr ""
+msgstr "搜索次数太多；请等一分钟再按 Enter"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Tools the host grants"
-msgstr ""
+msgstr "房主授予的工具"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
-msgstr ""
+msgstr "触发一个游戏事件。「day N」是它解锁的天数；蓝色的时间是游戏安排它发生的时间。"
 
 #: src/coop/props/container_act_request.cpp
+#, fuzzy
 msgid "Try again in a moment."
-msgstr ""
+msgstr "请稍后再试。"
 
 #: src/ui/f1_search.cpp
+#, fuzzy
 msgid "Try fewer or shorter words."
-msgstr ""
+msgstr "请少用几个词，或用更短的词。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Turns voice chat on or off. It applies the next time you start the game."
-msgstr ""
+msgstr "开启或关闭语音聊天。下次启动游戏时生效。"
 
 #: include/coop/commands/command_dispatcher.h
+#, fuzzy
 msgid "Type /help for the commands."
-msgstr ""
+msgstr "输入 /help 查看指令。"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Type a password, or choose \"Anyone can join\"."
-msgstr ""
+msgstr "请输入密码，或选择「任何人都可以加入」。"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Type an address first -- host or host:port."
-msgstr ""
+msgstr "请先输入地址 —— 主机 或 主机:端口。"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "Type the password this server was locked with."
-msgstr ""
+msgstr "请输入这个服务器设置的密码。"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a body (ufoDropper_body_C)"
-msgstr ""
+msgstr "UFO 投下一具尸体 (ufoDropper_body_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a body (window variant)"
-msgstr ""
+msgstr "UFO 投下一具尸体（窗户版）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a car (ufoDropper_car_C)"
-msgstr ""
+msgstr "UFO 投下一辆汽车 (ufoDropper_car_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "UFO drops a tank + pig"
-msgstr ""
+msgstr "UFO 投下一个油罐 + 猪"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "UNTESTED GAME VERSION"
-msgstr ""
+msgstr "未测试的游戏版本"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "Unknown"
-msgstr ""
+msgstr "未知"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Unknown settings (nothing reads these)"
-msgstr ""
+msgstr "未知设置（没有任何东西读取它们）"
 
 #: src/ui/player_tools_pane.cpp
+#, fuzzy
 msgid "Unstuck"
-msgstr ""
+msgstr "脱困"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
 msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] ""
+msgstr[0] "上行：%1$s 当前，%2$s 累计，%3$llu 个数据包"
 
 #: src/ui/fonts.cpp
+#, fuzzy
 msgid "Update notice"
-msgstr ""
+msgstr "更新通知"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Update the game to VOTV %1$s."
-msgstr ""
+msgstr "请把游戏更新到 VOTV %1$s。"
 
 #: src/ui/game_build_dialog.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
-msgstr ""
+msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
 
 #: src/ui/scoreboard.cpp
 msgid "V: voice settings"
 msgstr "V: 语音设置"
 
 #: src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "Value"
-msgstr ""
+msgstr "值"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "Values that could not be used"
-msgstr ""
+msgstr "无法使用的值"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid ""
 "Version mismatch:\n"
 "save %1$s != game %2$s"
 msgstr ""
+"版本不匹配：\n"
+"存档 %1$s != 游戏 %2$s"
 
 #: src/ui/host_window_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Version: %s (ok)"
-msgstr ""
+msgstr "版本：%s（正常）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Voice activation level"
-msgstr ""
+msgstr "语音激活阈值"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Voice chat"
-msgstr ""
+msgstr "语音聊天"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
-msgstr ""
+msgstr "语音聊天已关闭。请在设置的「语音聊天」下开启语音聊天。"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Voice connected (click for volume)"
-msgstr ""
+msgstr "语音已连接（点击调节音量）"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Voice disconnected"
-msgstr ""
+msgstr "语音已断开"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Voice off"
-msgstr ""
+msgstr "语音已关闭"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Voice range"
-msgstr ""
+msgstr "语音范围"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Voice range: %s"
-msgstr ""
+msgstr "语音范围：%s"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Voice range: %s (set by the host)"
-msgstr ""
+msgstr "语音范围：%s（由房主设定）"
 
 #: src/ui/voice_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
-msgstr ""
+msgstr "语音范围：%s（你服务器的设置；在设置页面做好前请编辑 multivoid.ini）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice volume"
 msgstr "语音音量"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Volume unknown"
-msgstr ""
+msgstr "音量未知"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "WHO MAY JOIN"
-msgstr ""
+msgstr "谁可以加入"
 
 #: src/ui/host_window_native.cpp
+#, fuzzy
 msgid "WORLD"
-msgstr ""
+msgstr "世界"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "WORLD RULES"
-msgstr ""
+msgstr "世界规则"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "WORLD RULES (NEW)"
-msgstr ""
+msgstr "世界规则（新）"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "WORLD RULES: could not be read"
-msgstr ""
+msgstr "世界规则：无法读取"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Wait a moment before drawing on this board again."
-msgstr ""
+msgstr "请稍等片刻，再在这块板子上画画。"
 
 #: src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
 msgid "Wait a moment before placing another."
-msgstr ""
+msgstr "请稍等片刻，再放置下一个。"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Waiting for the %s list..."
-msgstr ""
+msgstr "正在等待%s列表..."
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Waiting for the host to capture its world"
-msgstr ""
+msgstr "正在等待房主抓取它的世界"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "Waiting for the host's world"
-msgstr ""
+msgstr "正在等待房主的世界"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Waits for a volume"
-msgstr ""
+msgstr "等待一个音量"
 
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "Weather"
-msgstr ""
+msgstr "天气"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "What happened"
-msgstr ""
+msgstr "发生了什么"
 
 #: src/ui/bug_report_pane.cpp
+#, fuzzy
 msgid "What you expected"
-msgstr ""
+msgstr "你期望的结果"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "When"
-msgstr ""
+msgstr "时间"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
-msgstr ""
+msgstr "服务器列表是否显示谁正在这个服务器上玩，以及按名字搜索能否找到他们。关闭后，没有人能从列表里看到玩家的名字；有密码锁的服务器从不显示。每个玩家自己的设置同样生效，所以玩家可以不公开自己的名字。几秒内生效。"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr ""
+msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
 msgid "Whisper"
-msgstr ""
+msgstr "耳语"
 
 #: src/ui/voice_icons.cpp
+#, fuzzy
 msgid "Whispering"
-msgstr ""
+msgstr "正在耳语"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "White"
-msgstr ""
+msgstr "白色"
 
 #: include/coop/config/config_registry_rows.inc
+#, fuzzy
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgstr ""
+msgstr "谁睡觉会让世界加速。host：只有房主睡觉才会，和单人游戏一样，不管其他人在做什么。everyone：只有所有玩家都睡着时世界才加速，只要有人醒着或有人加入，就立刻恢复正常速度。never：谁睡觉都不会让世界加速；所有睡觉的人都以正常速度休息。"
 
 #: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "World"
-msgstr ""
+msgstr "世界"
 
 #: src/ui/host_window_newgame.cpp
+#, fuzzy
 msgid "World name (leave empty for Coop):"
-msgstr ""
+msgstr "世界名称（留空则为 Coop）："
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "World rules"
-msgstr ""
+msgstr "世界规则"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "World: %s"
-msgstr ""
+msgstr "世界：%s"
 
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
+#, fuzzy
 msgid "Wrong password."
-msgstr ""
+msgstr "密码错误。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
+#, fuzzy
 msgid "Yellow"
-msgstr ""
+msgstr "黄色"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "Yes"
-msgstr ""
+msgstr "是"
 
 #: src/ui/custom_content_pane.cpp
+#, fuzzy
 msgid "Yes, forget them"
-msgstr ""
+msgstr "是，忘记它们"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "You are banned from this server."
-msgstr ""
+msgstr "你已被这个服务器封禁。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "You are digging too fast."
-msgstr ""
+msgstr "你挖得太快了。"
 
 #: src/coop/props/prop_tool_flags.cpp
+#, fuzzy
 msgid "You are not holding a toolgun"
-msgstr ""
+msgstr "你没有拿着工具枪"
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "You are not holding that plate."
-msgstr ""
+msgstr "你没有拿着那个盘子。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
+#, fuzzy
 msgid "You are too far from that kerfur."
-msgstr ""
+msgstr "你离那个 Kerfur 太远了。"
 
 #: src/coop/world/cover_sync.cpp
+#, fuzzy
 msgid "You are too far from that."
-msgstr ""
+msgstr "你离那个太远了。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "You are too far from the printer."
-msgstr ""
+msgstr "你离打印机太远了。"
 
 #: src/ui/game_build_dialog.cpp
+#, fuzzy
 msgid "You can play anyway. This message will not show again for this game version."
-msgstr ""
+msgstr "你仍然可以继续玩。这个游戏版本不会再显示此消息。"
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "You can't do that while you are down."
-msgstr ""
+msgstr "你倒下的时候不能这样做。"
 
 #: src/coop/props/prop_act_lines.cpp
+#, fuzzy
 msgid "You can't do that with this item."
-msgstr ""
+msgstr "不能对这个物品这样做。"
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
+#, fuzzy
 msgid "You can't see that from there"
-msgstr ""
+msgstr "你从那里看不到那个"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "You cannot draw on this board from here."
-msgstr ""
+msgstr "你在这里不能在这块板子上画画。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
+#, fuzzy
 msgid "You have dug too many holes already."
-msgstr ""
+msgstr "你已经挖了太多坑了。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "You were sent to the crematorium."
-msgstr ""
+msgstr "你被送进了焚化炉。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Your address"
-msgstr ""
+msgstr "你的地址"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
-msgstr ""
+msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏 > 你的地址 中设置好。"
 
 #: src/ui/config_review_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
-msgstr ""
+msgstr "你的身体皮肤（%s）本次启动无法保存到 multivoid.ini —— 它只在本次会话中临时有效。请修复导致文件无法读取或保存的原因（编辑器或杀毒软件的占用、权限，或文件被存成了 UTF-16）；等到某次启动能再次保存后，什么都不会丢失。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your connection presented no key identity."
-msgstr ""
+msgstr "你的连接没有提供密钥身份。"
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
+#, fuzzy
 msgid "Your drawing on this paper was not saved."
-msgstr ""
+msgstr "你在这张纸上的涂画没有保存。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your game could not leave this world for the main menu."
-msgstr ""
+msgstr "你的游戏无法离开这个世界返回主菜单。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your game loaded the world but never finished settling into it."
-msgstr ""
+msgstr "你的游戏加载了世界，但始终没有完成进入。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your game sent join data this server could not read. Make sure you both run the same Multivoid build."
-msgstr ""
+msgstr "你的游戏发出了这个服务器读不懂的加入数据。请确认你们运行的是同一个 Multivoid 版本。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your identity changed during the exchange."
-msgstr ""
+msgstr "你的身份在交换过程中发生了变化。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your identity proof did not verify."
-msgstr ""
+msgstr "你的身份证明验证未通过。"
 
 #: src/coop/props/printer_job_client.cpp
+#, fuzzy
 msgid "Your last print is still running."
-msgstr ""
+msgstr "你上一次打印还在进行。"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "Your mic is muted -- click to unmute"
-msgstr ""
+msgstr "你的麦克风已静音 —— 点击取消静音"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Your mod build differs from the host's."
-msgstr ""
+msgstr "你的模组版本和房主的不同。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Your name"
 msgstr "你的名字"
 
 #: src/coop/object_content/kinds/custom_picture_names.cpp
+#, fuzzy
 msgid "Your own pictures are not shared: pick one from the host's."
-msgstr ""
+msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
 
 #: src/ui/voice_panel_players.cpp
+#, fuzzy
 msgid "Your own volume for each player's voice; only you hear the change."
-msgstr ""
+msgstr "你对每位玩家语音的个人音量；只有你能听到这个改动。"
 
 #: src/ui/scoreboard.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your player id %s"
-msgstr ""
+msgstr "你的玩家 ID %s"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
-msgstr ""
+msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列表。"
 
 #: src/ui/host_session_settings_state.h
+#, fuzzy
 msgid "Your session is open to everyone who finds it."
-msgstr ""
+msgstr "你的会话对所有找到它的人开放。"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Your session:"
-msgstr ""
+msgstr "你的会话："
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
+#, fuzzy
 msgid "Your turn on this board has ended."
-msgstr ""
+msgstr "你在这块白板上的回合已结束。"
 
 #: src/coop/save/save_transfer.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
-msgstr ""
+msgstr "你的世界存档太大，朋友无法下载（%1$u MB；上限为 128 MB）。玩家无法加入这个世界。请移除一些已放置的物体，或开一个新世界再开房。"
 
 #: src/ui/host_window_details.cpp
+#, fuzzy
 msgid "[Main] Current save"
-msgstr ""
+msgstr "[Main] 当前存档"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "a new game"
-msgstr ""
+msgstr "新游戏"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "all players"
-msgstr ""
+msgstr "所有玩家"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "ambient"
-msgstr ""
+msgstr "环境"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
-msgstr ""
+msgstr "异常花朵 (mainGamemode.flowerSpawner)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "anti-gravity (gated isPhysicalEvents)"
-msgstr ""
+msgstr "反重力（受 isPhysicalEvents 限制）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral 'sus' interaction (per-player)"
-msgstr ""
+msgstr "Ariral“可疑”互动（每名玩家）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral ATV repair (toolbox)"
-msgstr ""
+msgstr "Ariral 修理 ATV（工具箱）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral refuels the ATV"
-msgstr ""
+msgstr "Ariral 给 ATV 加油"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral satellite signal"
-msgstr ""
+msgstr "Ariral 卫星信号"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral signal (forceObjects)"
-msgstr ""
+msgstr "Ariral 信号 (forceObjects)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral speak message (forceObjects)"
-msgstr ""
+msgstr "Ariral 说话消息 (forceObjects)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws SPIKED food (bad tier)"
-msgstr ""
+msgstr "Ariral 扔下掺毒食物（差等级）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws a drive prop (good tier)"
-msgstr ""
+msgstr "Ariral 扔下硬盘道具（好等级）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws a food prop (good tier)"
-msgstr ""
+msgstr "Ariral 扔下食物道具（好等级）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral throws an EXPLOSIVE drive (bad tier)"
-msgstr ""
+msgstr "Ariral 扔下会爆炸的硬盘（差等级）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "ariral treehouse build stage 0"
-msgstr ""
+msgstr "Ariral 树屋建造阶段 0"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms a paper-gray prop scare"
-msgstr ""
+msgstr "触发纸灰色道具惊吓"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms a wisp_C swarm"
-msgstr ""
+msgstr "触发 wisp_C 鬼火群"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms arirShip_C (radio-tower ariral ship)"
-msgstr ""
+msgstr "触发 arirShip_C（无线电塔 Ariral 飞船）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms prop_arirEgg_C"
-msgstr ""
+msgstr "触发 prop_arirEgg_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms prop_cookiebox_C"
-msgstr ""
+msgstr "触发 prop_cookiebox_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms the piramid structure"
-msgstr ""
+msgstr "触发金字塔建筑"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "arms the warning obelisk + alarms"
-msgstr ""
+msgstr "触发警告方尖碑和警报"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
-msgstr ""
+msgstr "坏太阳 (mainGamemode.'Spawn Bad Sun')"
 
 #: src/ui/admin_panel.cpp
 msgid "banned"
 msgstr "已封禁"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "boar invasion (90 min)"
-msgstr ""
+msgstr "野猪入侵（90 分钟）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "bottom-hole controller"
-msgstr ""
+msgstr "底洞控制器"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "breaks the Romeo/Sierra servers"
-msgstr ""
+msgstr "弄坏 Romeo/Sierra 服务器"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "breaks the Victor servers"
-msgstr ""
+msgstr "弄坏 Victor 服务器"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "chat"
-msgstr ""
+msgstr "聊天"
 
 #: src/coop/bug_report/report_files.cpp
+#, fuzzy
 msgid "could not be read"
-msgstr ""
+msgstr "无法读取"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "day"
-msgstr ""
+msgstr "天"
 
 #: src/ui/cheat_events_pane.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "day %d"
-msgstr ""
+msgstr "第 %d 天"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "day-47 END (roar; alphaFinish gate)"
-msgstr ""
+msgstr "第 47 天结局（咆哮；alphaFinish 条件）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "daynightCycle.causeRain(false)"
-msgstr ""
+msgstr "daynightCycle.causeRain(false)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "daynightCycle.causeRain(true)"
-msgstr ""
+msgstr "daynightCycle.causeRain(true)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "door keypad guessed (event_passwordGuesser_C)"
-msgstr ""
+msgstr "门禁密码被猜中 (event_passwordGuesser_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "drops a croissant + the enacros note"
-msgstr ""
+msgstr "掉落一个羊角面包和 enacros 便条"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "drops sushi + the enasus note"
-msgstr ""
+msgstr "掉落寿司和 enasus 便条"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "duration"
-msgstr ""
+msgstr "时长"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgid "empty"
-msgstr ""
+msgstr "空"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "event_crys"
-msgstr ""
+msgstr "event_crys"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "explosive gascans (event_funnyGascans_C)"
-msgstr ""
+msgstr "会爆炸的汽油罐 (event_funnyGascans_C)"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "first 20 matches"
-msgstr ""
+msgstr "前 20 个匹配项"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "forceObjects += looker"
-msgstr ""
+msgstr "forceObjects += looker"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "forceObjects += looker (sky)"
-msgstr ""
+msgstr "forceObjects += looker（天空）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "forceObjects += looker (window)"
-msgstr ""
+msgstr "forceObjects += looker（窗户）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 0 (grime_arirGraffiti_C)"
-msgstr ""
+msgstr "涂鸦贴花变体 0 (grime_arirGraffiti_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 1"
-msgstr ""
+msgstr "涂鸦贴花变体 1"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 2"
-msgstr ""
+msgstr "涂鸦贴花变体 2"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 3"
-msgstr ""
+msgstr "涂鸦贴花变体 3"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 4"
-msgstr ""
+msgstr "涂鸦贴花变体 4"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 5"
-msgstr ""
+msgstr "涂鸦贴花变体 5"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "graffiti decal variant 6"
-msgstr ""
+msgstr "涂鸦贴花变体 6"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "gray forest invasion controller"
-msgstr ""
+msgstr "灰色森林入侵控制器"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "h"
-msgstr ""
+msgstr "时"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "host"
-msgstr ""
+msgstr "房主"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
-msgstr ""
+msgstr "失眠者生成尝试（内部有条件限制——可能无效果）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "lights turn off (event_lightsTurnoffer_C)"
-msgstr ""
+msgstr "灯光熄灭 (event_lightsTurnoffer_C)"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "locked: achievement"
-msgstr ""
+msgstr "已锁定：成就"
 
 #: src/ui/host_window_rules.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "locked: day %d"
-msgstr ""
+msgstr "已锁定：第 %d 天"
 
 #: src/ui/cheat_world_pane.cpp
+#, fuzzy
 msgid "m"
-msgstr ""
+msgstr "分"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "measuring..."
-msgstr ""
+msgstr "测量中..."
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini could not be read"
-msgstr ""
+msgstr "无法读取 multivoid.ini"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr ""
+msgstr "本次启动早些时候无法读取 multivoid.ini（零字节文件或 UTF-16 字节序标记），现在已能读取。无法读取期间读到的设置使用了默认值；请重启，让所有设置都从该文件读取。"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgid "multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr ""
+msgstr "本次启动早些时候无法读取 multivoid.ini（被锁定或读取失败），现在已能读取。无法读取期间读到的设置使用了默认值；请重启，让所有设置都从该文件读取。"
 
 #: src/ui/config_review_panel.cpp
 msgid "multivoid.ini exists but could not be read (locked or failing)."
@@ -3863,378 +4581,464 @@ msgid ""
 msgstr "multivoid.ini 在启动时已与已知设置核对过。没有自动改动任何东西——出错的值本次会话回退到默认值，但那些「拒绝回退」的设置除外（%s）。下面的按钮只有在你点击时才编辑文件。只要还有问题，这条提示下次启动还会出现。"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "muting the microphone"
-msgstr ""
+msgstr "静音麦克风"
 
 #: src/ui/link_format.cpp
+#, fuzzy
 msgid "n/a"
-msgstr ""
+msgstr "无"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "nearest player"
-msgstr ""
+msgstr "最近的玩家"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "new"
-msgstr ""
+msgstr "新"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "noiser_C x3 (alien noises)"
-msgstr ""
+msgstr "noiser_C x3（外星噪音）"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "not blocked"
-msgstr ""
+msgstr "未被封禁"
 
 #: src/coop/bug_report/report_files.cpp
+#, fuzzy
 msgid "not present"
-msgstr ""
+msgstr "不存在"
 
 #: src/ui/server_settings_pane.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "now: %s"
-msgstr ""
+msgstr "当前：%s"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "off"
-msgstr ""
+msgstr "关"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgid "offline"
-msgstr ""
+msgstr "离线"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "opening this menu"
-msgstr ""
+msgstr "打开此菜单"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "other build"
-msgstr ""
+msgstr "其他构建"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgid "other version"
-msgstr ""
+msgstr "其他版本"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "password"
-msgstr ""
+msgstr "密码"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player false-enter scare"
-msgstr ""
+msgstr "每名玩家的假进门惊吓"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player gray hallucination"
-msgstr ""
+msgstr "每名玩家的灰色幻觉"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player mannequin scare"
-msgstr ""
+msgstr "每名玩家的人体模特惊吓"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player toe-stab scare"
-msgstr ""
+msgstr "每名玩家的刺脚趾惊吓"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "per-player vent scare"
-msgstr ""
+msgstr "每名玩家的通风口惊吓"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "picnic signal (forceObjects)"
-msgstr ""
+msgstr "野餐信号 (forceObjects)"
 
 #: src/coop/content_policy/transfer_hud.cpp
+#, fuzzy
 msgid "pictures"
-msgstr ""
+msgstr "图片"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "piramid signal (forceObjects)"
-msgstr ""
+msgstr "金字塔信号 (forceObjects)"
 
 #: src/ui/net_stats_panel.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "pkt/s  %1$.0f in   %2$.0f out"
-msgstr ""
+msgstr "包/秒  收 %1$.0f   发 %2$.0f"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "places the picnic props"
-msgstr ""
+msgstr "摆放野餐道具"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "push-to-talk"
-msgstr ""
+msgstr "按键说话"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "random player"
-msgstr ""
+msgstr "随机玩家"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "read-only here"
-msgstr ""
+msgstr "在此只读"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "reason (shown in the Banned list)"
-msgstr ""
+msgstr "原因（显示在封禁列表中）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "red-sky ambience (mainGamemode.spawnRedSky)"
-msgstr ""
+msgstr "红色天空氛围 (mainGamemode.spawnRedSky)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "removes the picnic props"
-msgstr ""
+msgstr "移除野餐道具"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "rep-gated"
-msgstr ""
+msgstr "受声望限制"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "rockThrower_C x3 (rocks at window)"
-msgstr ""
+msgstr "rockThrower_C x3（朝窗户扔石头）"
 
 #: src/ui/chat_input.cpp
 msgid "say:"
 msgstr "说："
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
-msgstr ""
+msgstr "流星/陨石发射器 (eff_shootingStar_rain)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "sleep/dream (trigger_bedEvent)"
-msgstr ""
+msgstr "睡眠/梦境 (trigger_bedEvent)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "solar sky/light flash + boom"
-msgstr ""
+msgstr "太阳天空/光线闪烁和轰鸣"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns alienJump_C"
-msgstr ""
+msgstr "生成 alienJump_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns arirBusterSpawner_C"
-msgstr ""
+msgstr "生成 arirBusterSpawner_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns arirTrasher_C"
-msgstr ""
+msgstr "生成 arirTrasher_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns begoExplosion_C x4"
-msgstr ""
+msgstr "生成 begoExplosion_C x4"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns event_vaccine_C"
-msgstr ""
+msgstr "生成 event_vaccine_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns hillRollerSpawner_C"
-msgstr ""
+msgstr "生成 hillRollerSpawner_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns kocker_C (vent banging)"
-msgstr ""
+msgstr "生成 kocker_C（敲打通风口）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns morningUfo_C"
-msgstr ""
+msgstr "生成 morningUfo_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns npc_arirFollower_C"
-msgstr ""
+msgstr "生成 npc_arirFollower_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns oilStainSpawn_C x8"
-msgstr ""
+msgstr "生成 oilStainSpawn_C x8"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns prop_bombbox_C"
-msgstr ""
+msgstr "生成 prop_bombbox_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns prop_cookiebox_C (gift)"
-msgstr ""
+msgstr "生成 prop_cookiebox_C（礼物）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns saltpile_C (salt heart)"
-msgstr ""
+msgstr "生成 saltpile_C（盐心）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns soltomiaCleaning_C"
-msgstr ""
+msgstr "生成 soltomiaCleaning_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns tentacleBallsFollower_C"
-msgstr ""
+msgstr "生成 tentacleBallsFollower_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns the dreambase + pivots"
-msgstr ""
+msgstr "生成梦境基地和枢轴"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns the rozitBorg mothership"
-msgstr ""
+msgstr "生成 rozitBorg 母舰"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "spawns ventCrawler_C"
-msgstr ""
+msgstr "生成 ventCrawler_C"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "superEgger_C invasion"
-msgstr ""
+msgstr "superEgger_C 入侵"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "teleports the triggering player"
-msgstr ""
+msgstr "传送触发者"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "terminal types commands (event_consoleWrite_C)"
-msgstr ""
+msgstr "终端输入命令 (event_consoleWrite_C)"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "the 'peace' signal (forceObjects)"
-msgstr ""
+msgstr "“和平”信号 (forceObjects)"
 
 #: src/ui/loading_screen.cpp
+#, fuzzy
 msgid "the host"
-msgstr ""
+msgstr "房主"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "the player list"
-msgstr ""
+msgstr "玩家列表"
 
 #: src/ui/host_window_rules.cpp
+#, fuzzy
 msgid "the profile is not loaded"
-msgstr ""
+msgstr "配置文件未加载"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "the radio"
-msgstr ""
+msgstr "收音机"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "the voice panel"
-msgstr ""
+msgstr "语音面板"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
-msgstr ""
+msgstr "立即生成浓厚的滚动大雾 (weatherFogController_C，5-20 分钟)"
 
 #: src/coop/interactables/claim_deny_gate.cpp
+#, fuzzy
 msgid "this device"
-msgstr ""
+msgstr "这台设备"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgid "this player"
-msgstr ""
+msgstr "这名玩家"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "trash props at doorways"
-msgstr ""
+msgstr "门口的垃圾道具"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 1"
-msgstr ""
+msgstr "树屋建造阶段 1"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 2"
-msgstr ""
+msgstr "树屋建造阶段 2"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 3"
-msgstr ""
+msgstr "树屋建造阶段 3"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 4"
-msgstr ""
+msgstr "树屋建造阶段 4"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse build stage 5 (final)"
-msgstr ""
+msgstr "树屋建造阶段 5（最终）"
 
 #: src/coop/dev/event_trigger.cpp
+#, fuzzy
 msgid "treehouse kidnapping (sleep -> teleport)"
-msgstr ""
+msgstr "树屋绑架（睡眠 -> 传送）"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "trigger"
-msgstr ""
+msgstr "触发"
 
 #: src/ui/console.cpp
+#, fuzzy
 msgid "type a command -- 'help'"
-msgstr ""
+msgstr "输入命令——'help'"
 
 #: src/ui/host_window_details.cpp src/ui/host_window_native.cpp
+#, fuzzy
 msgid "unk!"
-msgstr ""
+msgstr "未知！"
 
 #: src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgid "unknown"
-msgstr ""
+msgstr "未知"
 
 #: src/ui/voice_panel.cpp
+#, fuzzy
 msgid "unlimited"
-msgstr ""
+msgstr "无限制"
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "updated %ds ago"
-msgstr ""
+msgstr "%d 秒前更新"
 
 #: src/ui/server_browser_panels.cpp
+#, fuzzy
 msgid "updated just now"
-msgstr ""
+msgstr "刚刚更新"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgid "verified"
-msgstr ""
+msgstr "已验证"
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "volume %.2fx"
-msgstr ""
+msgstr "音量 %.2fx"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgid "whispering"
-msgstr ""
+msgstr "低语"
 
 #: src/coop/bug_report/report_files.cpp
+#, fuzzy
 msgid "written by a build with another log format"
-msgstr ""
+msgstr "由使用另一种日志格式的构建写入"
 
 #: src/coop/commands/command_complete.cpp
+#, fuzzy
 msgid "yourself"
-msgstr ""
+msgstr "你自己"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "button"
 msgid "Host"
-msgstr ""
+msgstr "创建游戏"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgctxt "cremate"
 msgid "Send to the crematorium"
-msgstr ""
+msgstr "送进焚化炉"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Actions"
-msgstr ""
+msgstr "操作"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Apply"
-msgstr ""
+msgstr "应用"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Ban"
-msgstr ""
+msgstr "封禁"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Ban..."
-msgstr ""
+msgstr "封禁..."
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
@@ -4242,14 +5046,16 @@ msgid "Cancel"
 msgstr "取消"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Cremate"
-msgstr ""
+msgstr "焚化"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Go to them"
-msgstr ""
+msgstr "传送到他们那里"
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
@@ -4257,19 +5063,22 @@ msgid "Kick"
 msgstr "踢出"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Kick..."
-msgstr ""
+msgstr "踢出..."
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Off"
-msgstr ""
+msgstr "关"
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "On"
-msgstr ""
+msgstr "开"
 
 #: src/ui/world_rules_panel.cpp
 msgctxt "f1"
@@ -4277,24 +5086,28 @@ msgid "Refresh"
 msgstr "刷新"
 
 #: src/ui/server_settings_pane.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Reset"
-msgstr ""
+msgstr "重置"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Restore vitals"
-msgstr ""
+msgstr "恢复状态"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Send to the crematorium"
-msgstr ""
+msgstr "送进焚化炉"
 
 #: src/ui/admin_panel.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "Send to the crematorium..."
-msgstr ""
+msgstr "送进焚化炉..."
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
@@ -4307,319 +5120,382 @@ msgid "Unban"
 msgstr "解除封禁"
 
 #: src/ui/cheat_events_pane.cpp
+#, fuzzy
 msgctxt "f1"
 msgid "x"
-msgstr ""
+msgstr "x"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "field hint"
 msgid "password"
-msgstr ""
+msgstr "密码"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "field hint"
 msgid "server name"
-msgstr ""
+msgstr "服务器名称"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Ambient"
-msgstr ""
+msgstr "环境"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Custom"
-msgstr ""
+msgstr "自定义"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Halloween"
-msgstr ""
+msgstr "万圣节"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Infinite"
-msgstr ""
+msgstr "无限"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Sandbox"
-msgstr ""
+msgstr "沙盒"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Solar"
-msgstr ""
+msgstr "阳光"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Story"
-msgstr ""
+msgstr "故事"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game mode"
 msgid "Tutorial"
-msgstr ""
+msgstr "教程"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "\"Touch Grass\""
-msgstr ""
+msgstr "“摸摸草”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Change seasons weekly"
-msgstr ""
+msgstr "每周更换季节"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Custom content"
-msgstr ""
+msgstr "自定义内容"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Daily task fine"
-msgstr ""
+msgstr "日常任务罚款"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Day speed"
-msgstr ""
+msgstr "昼夜速度"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Difficulty"
-msgstr ""
+msgstr "难度"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"BitFit\""
-msgstr ""
+msgstr "启用“BitFit”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Cold Swap\""
-msgstr ""
+msgstr "启用“Cold Swap”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Hack\""
-msgstr ""
+msgstr "启用“Hack”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Lights Out\" minigames"
-msgstr ""
+msgstr "启用“Lights Out”小游戏"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Math\""
-msgstr ""
+msgstr "启用“Math”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Maze\""
-msgstr ""
+msgstr "启用“Maze”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Pipe\""
-msgstr ""
+msgstr "启用“Pipe”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Simon\""
-msgstr ""
+msgstr "启用“Simon”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Slider\""
-msgstr ""
+msgstr "启用“Slider”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable \"Wires\""
-msgstr ""
+msgstr "启用“Wires”"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable blood loss"
-msgstr ""
+msgstr "启用失血"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable coordinate radar decay"
-msgstr ""
+msgstr "启用坐标雷达衰减"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable nightmares"
-msgstr ""
+msgstr "启用噩梦"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable permanent season"
-msgstr ""
+msgstr "启用固定季节"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable radio tower decay"
-msgstr ""
+msgstr "启用无线电塔衰减"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable seasonal events"
-msgstr ""
+msgstr "启用季节性事件"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable transformer decay"
-msgstr ""
+msgstr "启用变压器衰减"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Enable water fall damage"
-msgstr ""
+msgstr "启用落水伤害"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Experimental WIP"
-msgstr ""
+msgstr "实验性（开发中）"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Extreme combat"
-msgstr ""
+msgstr "极限战斗"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Food fatigue"
-msgstr ""
+msgstr "食物疲劳"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Food spoiling"
-msgstr ""
+msgstr "食物腐坏"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Funny rule"
-msgstr ""
+msgstr "搞笑规则"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Permanent fog"
-msgstr ""
+msgstr "永久大雾"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Permanent rain"
-msgstr ""
+msgstr "永久降雨"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Permanent season"
-msgstr ""
+msgstr "固定季节"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Physics damage"
-msgstr ""
+msgstr "物理伤害"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Physics events"
-msgstr ""
+msgstr "物理事件"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule"
 msgid "Secret setting A"
-msgstr ""
+msgstr "秘密设置 A"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Basic"
-msgstr ""
+msgstr "基础"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Challenges"
-msgstr ""
+msgstr "挑战"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Environment"
-msgstr ""
+msgstr "环境"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Gameplay"
-msgstr ""
+msgstr "游戏玩法"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Misc"
-msgstr ""
+msgstr "杂项"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "Server minigames"
-msgstr ""
+msgstr "服务器小游戏"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule group"
 msgid "World"
-msgstr ""
+msgstr "世界"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Autumn"
-msgstr ""
+msgstr "秋季"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Easy"
-msgstr ""
+msgstr "简单"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Easy++"
-msgstr ""
+msgstr "简单++"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Hard"
-msgstr ""
+msgstr "困难"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Hard++"
-msgstr ""
+msgstr "困难++"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Normal"
-msgstr ""
+msgstr "普通"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Spring"
-msgstr ""
+msgstr "春季"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Summer"
-msgstr ""
+msgstr "夏季"
 
 #: src/ui/game_text_msgids.inc
+#, fuzzy
 msgctxt "game rule value"
 msgid "Winter"
-msgstr ""
+msgstr "冬季"
 
 #: src/ui/scoreboard.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "Ban"
-msgstr ""
+msgstr "封禁"
 
 #: src/ui/loading_screen.cpp src/ui/scoreboard.cpp
 msgctxt "hud"
@@ -4627,9 +5503,10 @@ msgid "Cancel"
 msgstr "取消"
 
 #: src/ui/config_review_panel.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "Dismiss"
-msgstr ""
+msgstr "忽略"
 
 #: src/ui/scoreboard.cpp
 msgctxt "hud"
@@ -4637,19 +5514,22 @@ msgid "Kick"
 msgstr "踢出"
 
 #: src/ui/end_reason_dialog.cpp
+#, fuzzy
 msgctxt "hud"
 msgid "OK"
-msgstr ""
+msgstr "确定"
 
 #: include/coop/net/master_slots.h
+#, fuzzy
 msgctxt "master tab"
 msgid "Custom"
-msgstr ""
+msgstr "自定义"
 
 #: include/coop/net/master_slots.h
+#, fuzzy
 msgctxt "master tab"
 msgid "Public"
-msgstr ""
+msgstr "公开"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp
 msgctxt "server_browser"
@@ -4662,14 +5542,16 @@ msgid "Connect"
 msgstr "连接"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Full"
-msgstr ""
+msgstr "已满"
 
 #: src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Include:"
-msgstr ""
+msgstr "包含："
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgctxt "server_browser"
@@ -4677,106 +5559,127 @@ msgid "Join"
 msgstr "加入"
 
 #: src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Join a game"
-msgstr ""
+msgstr "加入游戏"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Locked"
-msgstr ""
+msgstr "已上锁"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "More info"
-msgstr ""
+msgstr "更多信息"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "No guests yet"
-msgstr ""
+msgstr "还没有客人"
 
 #: src/ui/server_browser_filter.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Other versions"
-msgstr ""
+msgstr "其他版本"
 
 #: src/ui/server_browser_pane.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Pick a server to see its details."
-msgstr ""
+msgstr "选择一个服务器查看详情。"
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Players"
-msgstr ""
+msgstr "玩家"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Server"
-msgstr ""
+msgstr "服务器"
 
 #: src/ui/server_browser_native.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Server name, or a player's name and Enter"
-msgstr ""
+msgstr "服务器名称，或玩家名字后按 Enter"
 
 #: src/ui/server_browser_table.cpp
+#, fuzzy
 msgctxt "server_browser"
 msgid "Version"
-msgstr ""
+msgstr "版本"
 
 #: src/coop/session/server_settings_sync.cpp
+#, fuzzy
 msgctxt "setting_value"
 msgid "off"
-msgstr ""
+msgstr "关"
 
 #: src/coop/session/server_settings_sync.cpp
+#, fuzzy
 msgctxt "setting_value"
 msgid "on"
-msgstr ""
+msgstr "开"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Multiplayer"
-msgstr ""
+msgstr "多人游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Multiplayer interface"
-msgstr ""
+msgstr "多人游戏界面"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Profile"
-msgstr ""
+msgstr "个人资料"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgctxt "settings section"
 msgid "Voice chat"
-msgstr ""
+msgstr "语音聊天"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Contributors"
-msgstr ""
+msgstr "贡献者"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Supporters"
-msgstr ""
+msgstr "支持者"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Team"
-msgstr ""
+msgstr "团队"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks section"
 msgid "Testers"
-msgstr ""
+msgstr "测试者"
 
 #: src/ui/thanks_msgids.inc
+#, fuzzy
 msgctxt "thanks title"
 msgid "The people behind Multivoid"
-msgstr ""
+msgstr "Multivoid 背后的人们"
