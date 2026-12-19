@@ -349,7 +349,7 @@ CFG_ENUM(window_drill, "window_drill", "dev", "off", "off|splotch|dab_held|clien
     "host's hash of the window's render target against the client's at the same stream position, said as rig: VERDICT window-drill "
     "PASS|FAIL|INVALID (a bound says only INVALID; a client that skipped an echo after a foreign draw says INVALID, since the order "
     "differs by one step of 255 where two dabs overlap). splotch -- the host's own dirtify draws three splotches (red window_stream_off: "
-    "the host sends none, FAIL at the host). dab_held -- the client holds a sponge and dabs the window three times through "
+    "the host sends none, FAIL at the host). dab_held -- the client holds a sponge and, once the host has its body within reach, dabs the window three times through "
     "cleanAtPoint: its own dab stays, the host draws and numbers it, the echo is skipped. client_cancel -- the client's own dirtify is "
     "refused and its target is unchanged. gap -- with window_drop_one on the host, one draw is left out of the client's copy; the client "
     "asks for the picture and converges (red window_gap_want_off: FAIL at the client). join -- the host draws four splotches one tick "

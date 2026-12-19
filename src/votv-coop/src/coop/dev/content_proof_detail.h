@@ -28,6 +28,9 @@ inline constexpr uint64_t kBoundMs = 180000;
 inline constexpr uint64_t kJoinBoundMs = 900000;
 // The frames a board is given after a picture lands on it before it is read (the lane's own settle).
 inline constexpr int kSettleFrames = 5;
+// The frames a read waits for its board to stand on this peer: a joiner's picture can land while the join's replay has yet to
+// spawn the paper it belongs to (a save of thousands of props), and the read then follows the birth, settled again.
+inline constexpr int kBirthWaitFrames = 1800;
 
 enum class Leg : uint8_t { Off, Board, Claim, Cross, ClaimJoin, Handoff, Cap, Share, Hostile, PaperDraw, PaperHost, PaperJoin, PaperJoinOpen,
                           PaperForced, PaperStale };
