@@ -180,13 +180,17 @@ void Request(const std::vector<std::string>& names) {
     TakeWorldChange();
     const std::wstring dir = CacheDir();
     if (dir.empty()) return;
-    std::error_code ec;
-    fs::create_directories(dir, ec);
+    bool dirMade = false;
     for (const std::string& name : names) {
         if (!coop::skins::IsValidSkinName(name)) continue;
         const std::wstring path = PathFor(dir, name);
         Entry* e = Find(name);
-        if (e && e->path == path) continue;
+        if (e && e->path == path) continue;   // a skin already known under this stamp: no file is touched
+        if (!dirMade) {
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            dirMade = true;
+        }
         if (!e) {
             g_entries.emplace_back();
             e = &g_entries.back();
@@ -205,7 +209,10 @@ void Request(const std::vector<std::string>& names) {
 
 void Tick(bool shown) {
     TakeWorldChange();
-    if (!shown) return;
+    if (!shown) {
+        g_wornTick = 0;   // a shot half-timed when the section hid is timed again from the next sighting of the worn skin
+        return;
+    }
     ++g_tick;
     if (g_active < 0) {
         for (size_t i = 0; i < g_entries.size(); ++i) {

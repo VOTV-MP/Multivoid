@@ -180,6 +180,24 @@ std::vector<std::wstring> PakDirs() {
     return dirs;
 }
 
+namespace {
+// The write time and the size of the pak that provides `name` in `dirs`, mixed: either changing changes the stamp. 0 for the stock
+// body, a builtin, a name no pak provides, and a pak that cannot be read.
+uint64_t StampOnDisk(const std::vector<std::wstring>& dirs, const std::string& name) {
+    if (name == kNativeSkinName || BuiltinSkinPath(name) || !IsValidSkinName(name)) return 0;
+    std::error_code ec;
+    for (const std::wstring& dirW : dirs) {
+        const fs::path pak = PakProvidingSkin(dirW, name.c_str());
+        if (pak.empty()) continue;
+        const auto written = fs::last_write_time(pak, ec);
+        const uintmax_t size = fs::file_size(pak, ec);
+        if (ec) return 0;
+        return static_cast<uint64_t>(written.time_since_epoch().count()) ^ (static_cast<uint64_t>(size) * 0x9E3779B97F4A7C15ull);
+    }
+    return 0;
+}
+}  // namespace
+
 const std::vector<SkinEntry>& Entries(bool rescan) {
     if (g_scanned && !rescan) return g_entries;
     g_scanned = true;
@@ -240,23 +258,16 @@ const std::vector<SkinEntry>& Entries(bool rescan) {
             g_entries.push_back({std::move(stem)});
         }
     }
+    for (SkinEntry& e : g_entries) e.stamp = StampOnDisk(dirs, e.name);
     UE_LOGI("skin_registry: %zu skin(s) catalogued (incl. dr_kel) across %zu LogicMods subdir(s)",
             g_entries.size(), dirs.size());
     return g_entries;
 }
 
 uint64_t PakStamp(const std::string& name) {
-    if (name == kNativeSkinName || BuiltinSkinPath(name) || !IsValidSkinName(name)) return 0;
-    std::error_code ec;
-    for (const std::wstring& dirW : PakDirs()) {
-        const fs::path pak = PakProvidingSkin(dirW, name.c_str());
-        if (pak.empty()) continue;
-        const auto written = fs::last_write_time(pak, ec);
-        const uintmax_t size = fs::file_size(pak, ec);
-        if (ec) return 0;
-        // The write time and the size, mixed: either changing changes the stamp.
-        return static_cast<uint64_t>(written.time_since_epoch().count()) ^ (static_cast<uint64_t>(size) * 0x9E3779B97F4A7C15ull);
-    }
+    UE_ASSERT_GAME_THREAD("skins::PakStamp");
+    for (const SkinEntry& e : Entries())
+        if (e.name == name) return e.stamp;
     return 0;
 }
 

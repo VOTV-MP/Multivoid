@@ -18,7 +18,7 @@
 
 namespace coop::skin_preview {
 
-// Keep-alive + skin request, under a lock. Called every tick the asker needs the mannequin (idempotent).
+// Keep-alive + skin request. Called every tick the asker needs the mannequin (idempotent).
 void Activate(const std::string& name);
 
 // Game thread. Drives the mannequin lifecycle + pose.
@@ -29,7 +29,8 @@ void OnDisconnect();
 
 // What the mannequin wears of a skin that was asked for with Activate. Waiting: no mannequin stands yet, or its apply of this
 // name has not run. Worn: the apply ran and put the skin on. Refused: it ran and the skin did not go on (the mannequin keeps
-// the body it had), and is not asked again while the same name stays requested. Game thread.
+// the body it had) or the mannequin's spawn was refused for this request, and is not asked again while the same name stays
+// requested. Game thread.
 enum class Wear : unsigned char { Waiting, Worn, Refused };
 Wear WearOf(const std::string& name);
 

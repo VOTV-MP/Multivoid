@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,7 @@ std::string PickRandomStarterSkin();
 struct SkinEntry {
     std::string name;   // the SKIN name = package name = wire name (a single-skin
                         // pak's stem, or a bundle member -- never a bundle's stem)
+    uint64_t stamp = 0; // PakStamp's value, read once when the catalog was scanned
 };
 
 // Does a skin's mesh actually EXIST on this machine? A pak is not a skin: the scan offers
@@ -70,7 +72,8 @@ bool IsValidSkinName(const std::string& name);
 
 // A number that changes when the pak providing a skin does (its last-write time and size, mixed): the key a picture of the skin
 // is kept under. 0 for the stock body and the builtin skins, which have no pak, for a name no pak provides, and for a pak that
-// cannot be read. Touches the filesystem; any thread.
+// cannot be read. Read from the catalog (the stamp taken when it was scanned, so a rescan is what notices a changed pak); touches
+// no filesystem unless the catalog was never scanned. GAME THREAD.
 uint64_t PakStamp(const std::string& name);
 
 // Builtin skins: skin name -> the full game object path of a body mesh on the
