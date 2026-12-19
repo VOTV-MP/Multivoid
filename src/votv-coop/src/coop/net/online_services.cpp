@@ -30,6 +30,11 @@ void OnRowChanged() {
     const bool now = ::coop::config::ResolveFlag(::coop::config_registry::rows::net_online_services);
     if (g_on.exchange(now, std::memory_order_relaxed) == now) return;
     UE_LOGI("online: services %s", now ? "on" : "off");
+    {
+        // A contact racing the flip can log one false LEAK; a fresh set keeps that from muting a later real one.
+        std::lock_guard<std::mutex> lk(g_leakMu);
+        g_leakSaid.clear();
+    }
     // A copy, so a listener may register another without holding the lock it is called under.
     std::vector<void (*)()> copy;
     {

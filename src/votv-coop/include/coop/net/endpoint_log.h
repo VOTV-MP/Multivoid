@@ -1,6 +1,7 @@
 // coop/net/endpoint_log.h -- how a log line prints an endpoint: a master, a signaling relay, a
-// STUN or TURN server. One that belongs to the project (its domain) prints as written; any other is marked with ue_wrap::log::Addr, because a configured or
-// handed-out address is its owner's and a bug report must not carry it. Pure; any thread.
+// STUN or TURN server. One that belongs to the project (its domain) prints as written; any other
+// is marked with ue_wrap::log::Addr, because a configured or handed-out address is its owner's and
+// a bug report must not carry it. Pure; any thread.
 
 #pragma once
 

@@ -9,7 +9,7 @@
 
 #include "coop/config/config.h"
 #include "coop/game_build/game_build.h"
-#include "coop/net/online_services.h"   // On -- the line shown while the switch is off
+#include "coop/net/master_slots.h"      // Reason -- the line shown while the chosen slot is off with the switch
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
 #include "coop/text/utf8_codec.h"
@@ -91,6 +91,7 @@ constexpr ue_wrap::FLinearColor kVersionWhite{1.f, 1.f, 1.f, 1.f};
 // something to say, then edge-applied (its text and its visibility change only when the switch does).
 ue_wrap::CachedObjRef g_offText;
 void* g_offMenu = nullptr;              // the menu instance it was injected into
+void* g_offFailedMenu = nullptr;        // the menu instance whose inject failed: not tried again until the menu is another
 bool g_offShown = false;                // true while the block carries the line, false while it is empty and collapsed
 constexpr ue_wrap::FLinearColor kOffDim{0.6f, 0.6f, 0.6f, 1.f};
 std::string g_versionLastLine;          // last string pushed to the block (edge-apply SetText)
@@ -222,9 +223,12 @@ std::string OfflineLine() { return l10n::T("Update check off (Settings > Multipl
 // block at the top of the label rows, so it sits above the version label, not under it. Game thread only.
 void UpdateOfflineLabel(void* menu) {
     if (g_txtVersionOff < 0) return;
-    const bool off = !coop::net::online_services::On();
+    // Only when no update check would run: a Custom master chosen is still asked for its latest build.
+    const bool off = coop::net::master_slots::Reason(coop::net::master_slots::SelectedIndex()) ==
+                     coop::net::master_slots::OffReason::OnlineServicesOff;
     if (menu != g_offMenu || !g_offText.Alive()) {
         if (!off) return;   // nothing to say: nothing is injected
+        if (menu == g_offFailedMenu) return;   // this instance's inject failed once: not retried every tick
         void* txtVersion = ReadPtr(menu, g_txtVersionOff);
         if (!txtVersion || !R::IsLive(txtVersion)) return;
         g_offText.Reset();
@@ -238,6 +242,9 @@ void UpdateOfflineLabel(void* menu) {
             // The colour that must be a dispatch: the block is already attached to Slate.
             E::SetTextBlockColorDispatch(block, kOffDim);
             UE_LOGI("multiplayer_menu: update-check-off line injected (text=%p) above txt_version=%p", block, txtVersion);
+        } else {
+            g_offFailedMenu = menu;
+            UE_LOGW("multiplayer_menu: update-check-off line could not be injected above txt_version=%p", txtVersion);
         }
         return;
     }

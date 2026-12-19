@@ -149,8 +149,9 @@ bool Is64LowerHex(const std::string& s) {
 // POST /v1/host/challenge, whose answer is the nonce one create signs. `failure` is the response to
 // return as the create's when this is Failed (unreachable, another status, another 404). A 200
 // whose nonce is not 64 hex is a master that does not speak this exchange: the old-master case.
-Challenge FetchChallenge(const AnnounceRequest& r, std::string& nonce, http::Response& failure) {
-    const http::Response resp = http::Post({"host challenge"}, r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
+Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::string& nonce, http::Response& failure) {
+    const http::Response resp =
+        http::Post({"host challenge", sessionOwned}, r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
     if (resp.ok && J::IsOldMasterNotFound(resp)) return Challenge::OldMaster;
     if (!resp.ok || resp.status != 200) { failure = resp; return Challenge::Failed; }
     J::Json j;
@@ -203,8 +204,11 @@ struct CreateStop {
 //
 // `stop` is read before every POST after the first, so a slow master cannot hold a stopping caller
 // for the sum of four requests. An abandoned create returns a response that is not ok.
+//
+// `sessionOwned` is true only for the heartbeat's re-announce: the running lobby relisting itself,
+// which the offline switch does not end. A first announce is a new contact and passes false.
 http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildClaim& claim,
-                           const CreateStop& stop, const LobbyFacts& facts) {
+                           const CreateStop& stop, const LobbyFacts& facts, bool sessionOwned) {
     auto stopped = [&stop] {
         const bool now = stop.Now();
         if (now) UE_LOGI("lobby: host announce -- stopped before the next request");
@@ -217,7 +221,7 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
         if (attempt > 0 && stopped()) return http::Response{};
         std::string nonce;
         http::Response failure;
-        const Challenge ch = FetchChallenge(r, nonce, failure);
+        const Challenge ch = FetchChallenge(r, sessionOwned, nonce, failure);
         if (ch == Challenge::Failed) return failure;
         if (stopped()) return http::Response{};
         if (ch == Challenge::OldMaster) {
@@ -227,7 +231,8 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
             static std::atomic<bool> said{false};
             if (!said.exchange(true))
                 UE_LOGW("lobby: this master predates the lobby proof -- announcing unproved");
-            return http::Post({"host"}, r.masterUrl, "/v1/host", HostBody(r, listed, claim, {}, {}, facts), r.timeoutMs);
+            return http::Post({"host", sessionOwned}, r.masterUrl, "/v1/host",
+                              HostBody(r, listed, claim, {}, {}, facts), r.timeoutMs);
         }
         // The name signed is the host part of the URL that was dialled, taken by the same code that
         // dials it, so a proof made for a master that was not asked verifies nowhere else.
@@ -237,8 +242,8 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
             UE_LOGW("lobby: host announce -- no proof could be made");
             return http::Response{};
         }
-        resp = http::Post({"host"}, r.masterUrl, "/v1/host", HostBody(r, listed, claim, nonce, proof, facts),
-                          r.timeoutMs);
+        resp = http::Post({"host", sessionOwned}, r.masterUrl, "/v1/host",
+                          HostBody(r, listed, claim, nonce, proof, facts), r.timeoutMs);
         if (!resp.ok) return resp;
         const std::string why = ErrorWord(resp);
         if (resp.status == 400 && why == "bad-proof") {
@@ -309,7 +314,8 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     const uint64_t gen = entryGen + 1;
     g_cutSaid.store(false);  // a new hosting says its first cut again
     reach_.store(Reach::Unknown, std::memory_order_release);  // a new hosting is told nothing yet
-    const http::Response resp = CreateLobby(req, listed, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts());
+    const http::Response resp =
+        CreateLobby(req, listed, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts(), false);
     // No master address in these lines: they reach the console, and which master was asked is the
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
@@ -397,7 +403,7 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     // Outside mu_: a POST never runs under it. The claim is read again, so the re-announced lobby
     // carries the same one.
     const http::Response resp =
-        CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts());
+        CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts(), true);
     out.reached = resp.ok;
     out.status = resp.status;
     out.refused = PermanentRefusal(resp);

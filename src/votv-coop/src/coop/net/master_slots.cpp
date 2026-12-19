@@ -194,6 +194,10 @@ void RunSelftest() {
         {true, "master.multivoid.dev:10443", OffReason::None, Origin::Public, false, "a Public address, on"},
         {false, "my.host:1", OffReason::None, Origin::Custom, false, "a Custom address, off"},
         {false, "other.host:1", OffReason::None, Origin::Typed, false, "a typed address, off"},
+        {true, "", OffReason::None, Origin::Typed, false, "no address, on"},
+        {true, "", OffReason::OnlineServicesOff, Origin::Typed, false, "no address, on, a stale chosen reason"},
+        {false, "", OffReason::Rejected, Origin::Typed, false, "no address, the chosen slot's text was rejected"},
+        {false, "", OffReason::None, Origin::Typed, false, "no address, the chosen slot has none to say"},
     };
     for (const OffCase& c : kOff) {
         if (ServicesOffDecide(c.on, c.url, c.chosen, c.origin) != c.want) {
@@ -201,10 +205,31 @@ void RunSelftest() {
             ++bad;
         }
     }
+    // The shipped composition (ServicesOffFor): the origin comes from OriginFor, not from a literal.
+    struct ComposedCase {
+        bool on; const char* url; const char* pub; const char* custom; OffReason chosen; bool want; const char* what;
+    };
+    static const ComposedCase kComposed[] = {
+        {false, "master.multivoid.dev:10443", "master.multivoid.dev:10443", "", OffReason::OnlineServicesOff, true,
+         "our address, off"},
+        {false, "master.multivoid.dev:10443", "master.multivoid.dev:10443", "master.multivoid.dev:10443",
+         OffReason::None, false, "a Custom address equal to ours, off: the player's own"},
+        {false, "my.host:1", "master.multivoid.dev:10443", "my.host:1", OffReason::None, false, "the Custom address, off"},
+        {true, "master.multivoid.dev:10443", "master.multivoid.dev:10443", "", OffReason::None, false, "our address, on"},
+        {false, "", "master.multivoid.dev:10443", "", OffReason::OnlineServicesOff, true, "no address, Public chosen, off"},
+        {false, "", "master.multivoid.dev:10443", "", OffReason::Empty, false, "no address, Custom chosen and empty"},
+    };
+    for (const ComposedCase& c : kComposed) {
+        if (ServicesOffDecide(c.on, c.url, c.chosen, OriginFor(c.url, c.pub, c.custom)) != c.want) {
+            UE_LOGE("master_slots selftest FAIL: composed, %s -- gave %d", c.what, c.want ? 0 : 1);
+            ++bad;
+        }
+    }
     if (bad == 0)
         UE_LOGI("master_slots selftest: ALL PASS (%zu cases)",
                 sizeof(kCases) / sizeof(kCases[0]) + sizeof(kOld) / sizeof(kOld[0]) +
-                sizeof(kOrigin) / sizeof(kOrigin[0]) + sizeof(kOff) / sizeof(kOff[0]));
+                sizeof(kOrigin) / sizeof(kOrigin[0]) + sizeof(kOff) / sizeof(kOff[0]) +
+                sizeof(kComposed) / sizeof(kComposed[0]));
 }
 
 std::mutex g_sayMu;
@@ -427,10 +452,11 @@ bool SayIfOff(const char* tag) {
     return true;
 }
 
-std::string PublicStoredUrl() {
+std::string StoredUrl(int index) {
     EnsureInit();
     std::lock_guard<std::mutex> lk(g_mu);
-    return g_state.slots[kOfficialIndex].url;
+    if (index < 0 || index >= 2) return {};
+    return g_state.slots[index].url;
 }
 
 bool ChoiceIsRemembered() {

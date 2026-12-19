@@ -392,6 +392,14 @@ bool Session::StartP2P(bool relayOnly) {
         cfg_.signalingOrigin = master_slots::Selected().origin;
         cfg_.usesOnlineServices = (cfg_.signalingOrigin == online_services::Origin::Public);
     }
+    if (cfg_.signalingUrl.empty() &&
+        master_slots::Reason(master_slots::SelectedIndex()) == master_slots::OffReason::OnlineServicesOff) {
+        // StartP2P has no Refusal out: the latch's two lines, so the log says why nothing was dialled.
+        UE_LOGW("net: refusing to start -- [%s] %s", Describe(EndReason::OnlineServicesOff).id,
+                Describe(EndReason::OnlineServicesOff).text);
+        UE_LOGI("online: session not started: online services off");
+        return false;
+    }
     if (cfg_.signalingUrl.empty()) {
         UE_LOGE("net: P2P requires a signaling server: net.signaling is empty and no master is "
                 "chosen to take the relay from");
