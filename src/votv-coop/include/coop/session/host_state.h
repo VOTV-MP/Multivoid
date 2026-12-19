@@ -108,13 +108,16 @@ void EndHostedLobby();
 
 namespace coop::host_notice {
 
-// One outcome of hosting, said in one place: the log, the host status line (host_state::HostStatus, which a hosting window
-// paints) and the game's own hint feed, so a player who is back in the world reads it too. Any thread; the hint is raised on the
-// game thread. `text` is in the player's language already.
+// One outcome of hosting, said in one place: the log, the host status line (host_state::HostStatus) and the game's own hint feed,
+// which reads at the main menu as well as in a world (the hint's context is the local player, or the Start game screen where no
+// player exists). Any thread; the hint is raised on the game thread. `text` is in the player's language already.
 void Say(const std::string& text, host_state::HostStatusKind kind = host_state::HostStatusKind::Info);
 
-// A start the session layer refused or failed, said as "Could not start multiplayer: [<code>] <sentence>" with the refusal's code
-// for a report to quote, as a failure. Any thread.
+// "Could not start multiplayer: [<code>] <sentence>" with the refusal's code for a report to quote, in the player's language: the
+// words a refusal is shown in, for a window that paints them itself. Any thread.
+std::string CouldNotStartText(const net::Refusal& refusal);
+
+// A start the session layer refused or failed, said as CouldNotStartText, as a failure. Any thread.
 void SayCouldNotStart(const net::Refusal& refusal);
 
 // A host start discarded because its world is gone: "Multiplayer cancelled: you left the world." as a failure. Any thread.

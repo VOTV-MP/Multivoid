@@ -27,6 +27,12 @@ uint16_t PlayerListenPort();
 // listen on `port`.
 net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port);
 
+// What a host action is refused for before anything is armed, so the host window can say so with Back still there, or None: this
+// build's substrate (host_state::SubstrateRefusal) and an ICE policy that cannot be read, which refuses whatever the policy
+// governs. What needs the master's answer (a relay-only policy with no TURN server) is not knowable yet and is refused by
+// StartHostingWorld on the Config the start takes. `direct` is an open-port host. Game thread.
+net::Refusal PreArmRefusal(bool direct);
+
 // Start hosting in the world that is up now. Game thread, once per world: it names `slot` the world this process serves
 // (save_transfer::SetHostSlot; empty for a New Game that has no file yet), then:
 //   - `direct` and not `listed`: no announce, nothing leaves the machine; a LanDirect start is queued at once;

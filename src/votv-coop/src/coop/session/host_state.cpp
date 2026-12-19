@@ -11,6 +11,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/world/votv_lib.h"
 
 #include <exception>
@@ -182,14 +183,17 @@ void Say(const std::string& text, host_state::HostStatusKind kind) {
     // The hint is the game's own widget on the machine's own HUD: the game thread's, whichever thread said the outcome.
     const bool failed = kind == host_state::HostStatusKind::Failed;
     ue_wrap::game_thread::Post([text, failed] {
+        // The hint's world context is the local player in a world and the Start game screen at the main menu, where no player
+        // exists: the game's own slot-screen hints ("Could not load the slot") reach its hint feed from that screen.
         void* const local = coop::players::Registry::Get().Local();
+        void* const context = local ? local : ue_wrap::save_slots_screen::MainMenuScreen();
         std::wstring wide;
-        if (!local || !coop::text::FromUtf8Strict(text.data(), text.size(), &wide)) return;
-        ue_wrap::votv_lib::AddHint(wide, failed ? 1 : 0, local);
+        if (!context || !coop::text::FromUtf8Strict(text.data(), text.size(), &wide)) return;
+        ue_wrap::votv_lib::AddHint(wide, failed ? 1 : 0, context);
     });
 }
 
-void SayCouldNotStart(const net::Refusal& r) {
+std::string CouldNotStartText(const net::Refusal& r) {
     const auto& info = net::Describe(r.code);
     char text[512];
     if (r.detail.empty())
@@ -197,8 +201,10 @@ void SayCouldNotStart(const net::Refusal& r) {
     else
         l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: [%1$s] %2$s (%3$s)"), info.id, l10n::T(info.text),
                   r.detail.c_str());
-    Say(text, host_state::HostStatusKind::Failed);
+    return text;
 }
+
+void SayCouldNotStart(const net::Refusal& r) { Say(CouldNotStartText(r), host_state::HostStatusKind::Failed); }
 
 void SayCancelled() {
     Say(l10n::T("Multiplayer cancelled: you left the world."), host_state::HostStatusKind::Failed);

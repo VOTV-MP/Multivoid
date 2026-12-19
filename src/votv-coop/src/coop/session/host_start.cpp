@@ -51,6 +51,17 @@ void SayOpenPort(uint16_t port) {
 
 }  // namespace
 
+net::Refusal PreArmRefusal(bool direct) {
+    UE_ASSERT_GAME_THREAD("host_start::PreArmRefusal");
+    if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) return r;
+    // OFFLINE: OnlineServicesRefusal joins IcePolicyRefusal here
+    net::Config cfg;
+    cfg.role = net::Role::Host;
+    cfg.topology = direct ? net::Topology::LanDirect : net::Topology::P2P;
+    const net::IcePolicy policy = net::ResolveIcePolicy();
+    return policy.readable ? net::Refusal{} : net::IcePolicyRefusal(policy, cfg);
+}
+
 bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
                        bool direct, bool announceHidden) {
     UE_ASSERT_GAME_THREAD("host_start::StartHostingWorld");
