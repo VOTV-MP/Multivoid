@@ -12,7 +12,7 @@ use crate::lobby_proof::{MAX_SPENT, SPENT_ENTRY_BYTES};
 
 /// The create's context at the real clock, with no name list, no floor and no block list.
 fn ctx_now() -> HostCtx<'static> {
-    HostCtx { now: std::time::Instant::now(), names: &[], min_listed_proto: 0, blocked: &[] }
+    HostCtx::test(std::time::Instant::now(), &[], 0, &[])
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn a_refused_create_at_the_global_cap_evicts_nothing() {
     }
     let before: Vec<String> = state.lobbies.keys().cloned().collect();
     // No identity: refused with a 400 after the version gate passes the empty pair.
-    let ctx = HostCtx { now: std::time::Instant::now(), names: &[], min_listed_proto: 0, blocked: &[] };
+    let ctx = HostCtx::test(std::time::Instant::now(), &[], 0, &[]);
     let (status, _) = h_host(&mut state, &ctx, "198.51.100.7", &serde_json::json!({}));
     assert_eq!(status, 400);
     assert_eq!(state.lobbies.len(), MAX_LOBBIES_GLOBAL, "a refused create evicted a live lobby");
@@ -205,7 +205,7 @@ fn a_challenge_is_counted_in_its_own_rate_class() {
     let (status, body) = h_challenge(&mut state, now, "198.51.100.9");
     assert_eq!((status, body["error"].as_str()), (429, Some("rate")));
     // The create class is untouched: a create from the same address is judged, not rate-limited.
-    let ctx = HostCtx { now, names: &[], min_listed_proto: 0, blocked: &[] };
+    let ctx = HostCtx::test(now, &[], 0, &[]);
     assert_eq!(h_host(&mut state, &ctx, "198.51.100.9", &serde_json::json!({})).0, 400);
 }
 
@@ -225,7 +225,7 @@ fn a_full_rate_table_refuses_no_address_it_does_not_hold() {
     // An honest host from a new address: its challenge, its create and a joiner's join all pass the rate class.
     let (status, body) = h_challenge(&mut state, now, "198.51.100.77");
     assert_eq!((status, body["error"].as_str()), (200, None), "a flood of new addresses refused a challenge");
-    let ctx = HostCtx { now, names: &[], min_listed_proto: 0, blocked: &[] };
+    let ctx = HostCtx::test(now, &[], 0, &[]);
     assert_eq!(h_host(&mut state, &ctx, "198.51.100.77", &serde_json::json!({})).0, 400, "the create hit the rate class");
     assert_eq!(super::h_join(&mut state, "198.51.100.78", &serde_json::json!({})).0, 400, "the join hit the rate class");
     assert_eq!(state.rate.len(), MAX_RATE_KEYS, "the table grew past its cap");

@@ -29,7 +29,10 @@ relayed, direct, on a LAN) and whether it is listed, can flip its listing, and l
 lobby that misses three heartbeats is reaped, so a killed host disappears from the browser within a
 minute and a half (`coop/net/lobby_announcer`). If the master forgets a lobby -- a restart, a
 lapse -- it answers the next heartbeat "unknown session", and the host announces the same game
-again. A client fetches the list for its
+again. A lobby is shown in the list only once the master has reached its host: a Direct host's
+address answers a challenge the master sends it (`server/src/lobby/reach.rs`), and a lobby that
+is not reached is not shown and expires after a few minutes; a join by id to a lobby its host
+hides is answered as an unknown id. [?] A client fetches the list for its
 version and, on a join, asks the master for the way to dial the host: the credentials, both
 identities and the ICE configuration (`coop/net/lobby_client`). For a brokered lobby that
 includes short-lived TURN credentials the master mints from a shared secret, the same recipe the

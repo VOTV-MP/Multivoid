@@ -10,13 +10,17 @@ use crate::master_config::CFG;
 use crate::rate_table::RateTable;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub mod host;
+pub mod reach;
+pub mod reach_probe;
 pub mod roster;
 use host::{h_challenge, h_host, HostCtx};
+use reach::CheckState;
 use roster::{apply_facts, h_find, h_lobby, Player};
 
 // 90s = 3 missed 30s heartbeats before a lobby is reaped. Was 300s (ghost-lobby bug:
@@ -170,8 +174,18 @@ pub struct Lobby {
     pub build_sig: String,
     pub last_seen: Instant,
     pub ip: String,
+    // The TCP peer that made the create, and whether `ip` is NOT that peer (it came from a proxy header):
+    // an address from a header is never probed into the private ranges (`reach_probe::direct_target`).
+    pub peer_ip: IpAddr,
+    pub ip_from_header: bool,
     pub conn: String, // "p2p" | "direct"
     pub direct_port: i64,
+    // The row is SHOWN when `listed` (the host's switch) and `reached` (the master's check) both hold.
+    pub reached: bool,
+    // Drawn at every create, so a probe result applies only to the row it was taken from.
+    pub generation: u64,
+    pub created_at: Instant,
+    pub check: CheckState, // `reach`: the row's started flag, its target and its check schedule
     // The host's TURN credential by this record; None for a lobby that holds none (a direct one, or a
     // master with no TURN configured).
     pub turn: Option<HostTurn>,
@@ -245,6 +259,7 @@ impl Lobby {
     /// A row with no ids yet. `h_host` fills it from the body and draws the ids only after
     /// every refusal has passed, so a refused create pays for no randomness.
     fn draft(ip: &str) -> Lobby {
+        let now = Instant::now();
         Lobby {
             session_id: String::new(),
             lobby_id: String::new(),
@@ -268,10 +283,16 @@ impl Lobby {
             build_sha: String::new(),
             build_key: 0,
             build_sig: String::new(),
-            last_seen: Instant::now(),
+            last_seen: now,
             ip: ip.to_string(),
+            peer_ip: reach_probe::parse_ip(ip).unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
+            ip_from_header: false,
             conn: "p2p".to_string(),
             direct_port: 0,
+            reached: false,
+            generation: 0,
+            created_at: now,
+            check: CheckState::new(now),
             turn: None,
             links: LobbyLinks::default(),
             day: 0,
@@ -295,11 +316,19 @@ pub struct MasterState {
     // serialized it against all host/join/heartbeat processing).
     pub cache_all_body: Arc<Vec<u8>>,
     pub nonces: Nonces, // minted by /v1/host/challenge, spent by /v1/host
+    generation_seq: u64,
 }
 
 impl MasterState {
+    /// The next row generation: one number for every create and every renewal, never reused.
+    pub fn next_generation(&mut self) -> u64 {
+        self.generation_seq += 1;
+        self.generation_seq
+    }
+
     fn new() -> MasterState {
         MasterState {
+            generation_seq: 0,
             lobbies: HashMap::new(),
             lobby_by_public: HashMap::new(),
             rate: RateTable::new(MAX_RATE_KEYS),
@@ -462,6 +491,7 @@ pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     // that lowered its limit under the players already in lists as 5/2, as MTA's query reports the
     // joined count against the maximum (ASE.cpp:376-378), not as a lobby of 2/2.
     lo.players_cur = pc.clamp(0, MAX_PLAYERS);
+    let was_listed = lo.listed;
     if body_has(body, "listed") {
         lo.listed = as_bool(body, "listed", lo.listed);
     }
@@ -470,6 +500,9 @@ pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     }
     apply_facts(lo, body, now);
     lo.last_seen = now;
+    reach::on_beat(lo, body, was_listed, now);
+    // Told on both answers below: the host learns what the master measured from its beat.
+    let reach = reach::word(lo);
     // The host's TURN credential: it allocates with it for every joiner its lobby takes, so the one from
     // /v1/host alone left a relay-only host unjoinable after its lifetime. A beat reports the username of the
     // credential its session holds; one that reports none is from a mod that takes no renewal and is
@@ -483,9 +516,9 @@ pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     if let Some(block) = heartbeat_turn(&mut lo.turn, as_str(body, "turn_user"), now, minted) {
         let renewed = lo.turn.as_ref().map(|t| &t.username) != before.as_ref();
         log(&format!("heartbeat {} turn {}", lo.lobby_id, if renewed { "renewed" } else { "re-sent" }));
-        return (200, json!({"ok": true, "turn": block}));
+        return (200, json!({"ok": true, "turn": block, "reach": reach}));
     }
-    (200, json!({"ok": true}))
+    (200, json!({"ok": true, "reach": reach}))
 }
 
 pub fn h_leave(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
@@ -520,6 +553,9 @@ pub fn h_visibility(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Va
     let listed = as_bool(body, "listed", true);
     let (ok, lobby_id) = match state.lobbies.get_mut(&sid) {
         Some(lo) if ct_eq(tok.as_bytes(), lo.token.as_bytes()) => {
+            if listed && !lo.listed {
+                reach::shown(lo, Instant::now());
+            }
             lo.listed = listed;
             (true, lo.lobby_id.clone())
         }
@@ -575,7 +611,7 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
         // costs one clone of a value this function already holds.
         return (200, json!({
             "conn": "direct",
-            "addr": format!("{}:{}", lo.ip, lo.direct_port),
+            "addr": reach_probe::dial_string(&lo.ip, lo.direct_port),
             "hostIdentity": lo.host_identity.clone()
         }));
     }
@@ -597,10 +633,12 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
     (200, Value::Object(resp))
 }
 
-/// Every lobby the master lists: the one place the LISTINGS read `listed`. The list, the detail and the find
-/// walk only this; `h_join` is the way in and not a listing, so it keeps its own lookup and its own read.
+/// Every lobby the master shows: listed by its host AND reached by the master. The list, the detail and the
+/// find walk only this; `h_join` is the way in and not a listing, so it keeps its own lookup and reads
+/// `listed` itself, and never `reached`: a join to a dead host fails by itself, and what the check guards
+/// is what a stranger is shown.
 pub fn listed_lobbies(state: &MasterState) -> impl Iterator<Item = &Lobby> {
-    state.lobbies.values().filter(|lo| lo.listed)
+    state.lobbies.values().filter(|lo| lo.listed && lo.reached)
 }
 
 pub fn build_rows(state: &MasterState) -> Vec<Value> {
@@ -662,12 +700,14 @@ pub fn lobbies_snapshot(state: &mut MasterState) -> Arc<Vec<u8>> {
     Arc::clone(&state.cache_all_body)
 }
 
-pub fn dispatch_post(path: &str, ip: &str, body: &Value) -> Option<(u16, Value)> {
+/// `peer` is the TCP peer of the request and `ip` the address resolved from it (a trusted proxy's header
+/// may name another): the create keeps both, since only the peer proves where the request came from.
+pub fn dispatch_post(path: &str, peer: IpAddr, ip: &str, body: &Value) -> Option<(u16, Value)> {
     let mut state = lock_state();
     let r = match path {
-        "/v1/host" => h_host(&mut state, &HostCtx::live(), ip, body),
+        "/v1/host" => h_host(&mut state, &HostCtx::live(peer), ip, body),
         "/v1/host/challenge" => h_challenge(&mut state, Instant::now(), ip),
-        "/v1/heartbeat" => h_heartbeat(&mut state, &HostCtx::live(), ip, body),
+        "/v1/heartbeat" => h_heartbeat(&mut state, &HostCtx::live(peer), ip, body),
         "/v1/leave" => h_leave(&mut state, ip, body),
         "/v1/visibility" => h_visibility(&mut state, ip, body),
         "/v1/join" => h_join(&mut state, ip, body),
@@ -709,5 +749,7 @@ pub async fn sweeper() {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_reach;
 #[cfg(test)]
 mod tests_roster;

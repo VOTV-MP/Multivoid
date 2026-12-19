@@ -17,15 +17,17 @@ use coop_server::http_transport::{
     json_bytes, parse_head, read_head, write_response, HeadErr, HeadReject, CONNS, HTTP_TIMEOUT, MAX_BODY,
     MAX_HEADER,
 };
+use coop_server::lobby::reach::{self, NetReach};
 use coop_server::lobby::{
-    dispatch_post, h_browse, latest_answer, lock_state, parse_latest_games, resolve_client_ip, sweeper,
-    LATEST_URL,
+    dispatch_post, h_browse, latest_answer, lock_state, parse_latest_games, resolve_client_ip, sweeper, LATEST_URL,
+    STATE,
 };
 use coop_server::master_config::{blocked_faults, config_faults, CFG};
 use coop_server::thanks::{thanks_answer, Answer};
 use coop_server::tls;
 use serde_json::{json, Value};
-use std::sync::LazyLock;
+use std::net::IpAddr;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite};
 use tokio::time::{timeout_at, Instant};
@@ -33,7 +35,8 @@ use tokio::net::TcpListener;
 
 /// One request. The connection was admitted at accept, and `deadline` -- set there too -- bounds
 /// everything up to the answer: the TLS handshake the caller already did, the head and the body.
-async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut stream: S, peer_ip: String, deadline: Instant) {
+async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut stream: S, peer: IpAddr, deadline: Instant) {
+    let peer_ip = peer.to_string();
     // ---- read + parse header block (bounded + timed) ----
     let (head, leftover) = match timeout_at(deadline, read_head(&mut stream, MAX_HEADER)).await {
         Ok(Ok(v)) => v,
@@ -70,7 +73,7 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut stream: S, peer_ip: Strin
         let (status, answer) = match read_post_body(&mut stream, leftover, content_length.as_deref(), deadline).await {
             Err(None) => return, // eof / timeout
             Err(Some((status, error))) => (status, json_bytes(&json!({ "error": error }))),
-            Ok(body) => match dispatch_post(path, &client_ip, &body) {
+            Ok(body) => match dispatch_post(path, peer, &client_ip, &body) {
                 Some((status, resp)) => (status, json_bytes(&resp)),
                 None => (404, json_bytes(&json!({"error": "not found"}))),
             },
@@ -211,6 +214,14 @@ async fn main() {
     ));
 
     tokio::spawn(sweeper());
+    // The checker is what shows a row: one that stopped would hide every new lobby while /healthz stayed
+    // green, so its end is the master's end and the supervisor restarts both.
+    let checker = tokio::spawn(reach::checker(&STATE, Arc::new(NetReach)));
+    tokio::spawn(async move {
+        let ended = checker.await;
+        log(&format!("FATAL: the reach checker ended: {ended:?}"));
+        std::process::exit(1);
+    });
 
     // TLS listener on its OWN port, beside the plaintext one (Tier B arc 1).
     // Parallel ports -- not an in-place flip -- so every client build keeps
@@ -252,7 +263,8 @@ async fn serve_plain(listener: TcpListener, pool: &'static Pool, budget: Duratio
     loop {
         match listener.accept().await {
             Ok((stream, addr)) => {
-                let peer_ip = addr.ip().to_string();
+                let peer = addr.ip();
+                let peer_ip = peer.to_string();
                 if !CONNECTS.allow(&peer_ip, std::time::Instant::now()) {
                     continue;
                 }
@@ -261,7 +273,7 @@ async fn serve_plain(listener: TcpListener, pool: &'static Pool, budget: Duratio
                 let deadline = Instant::now() + budget;
                 tokio::spawn(async move {
                     let _slot = slot;
-                    handle(stream, peer_ip, deadline).await
+                    handle(stream, peer, deadline).await
                 });
             }
             Err(e) => log(&format!("accept error: {e}")),
@@ -284,7 +296,8 @@ async fn serve_tls(
     loop {
         match listener.accept().await {
             Ok((stream, addr)) => {
-                let peer_ip = addr.ip().to_string();
+                let peer = addr.ip();
+                let peer_ip = peer.to_string();
                 if !CONNECTS.allow(&peer_ip, std::time::Instant::now()) {
                     continue;
                 }
@@ -294,7 +307,7 @@ async fn serve_tls(
                 tokio::spawn(async move {
                     let _slot = slot;
                     match timeout_at(deadline, acceptor.accept_with(stream, tls::limit_send_buffer)).await {
-                        Ok(Ok(tls_stream)) => handle(tls_stream, peer_ip, deadline).await,
+                        Ok(Ok(tls_stream)) => handle(tls_stream, peer, deadline).await,
                         Ok(Err(e)) => log(&format!("tls handshake failed [{peer_ip}]: {e}")),
                         Err(_) => log(&format!("tls handshake timed out [{peer_ip}]")),
                     }
@@ -350,7 +363,7 @@ mod tests {
         use tokio::io::AsyncWriteExt;
         let (mut client, server) = tokio::io::duplex(1 << 16);
         let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-        let served = tokio::spawn(super::handle(server, "192.0.2.50".to_string(), deadline));
+        let served = tokio::spawn(super::handle(server, std::net::IpAddr::from([192, 0, 2, 50]), deadline));
         client.write_all(&request).await.unwrap();
         let mut answer = Vec::new();
         client.read_to_end(&mut answer).await.unwrap();
@@ -366,6 +379,15 @@ mod tests {
         r
     }
 
+    /// What the checker does for a host that answers: every row reached, and the list's 5 s cache dropped.
+    fn show_every_row() {
+        let mut state = coop_server::lobby::lock_state();
+        for lo in state.lobbies.values_mut() {
+            lo.reached = true;
+        }
+        state.cache_t = None;
+    }
+
     #[tokio::test]
     async fn a_post_is_answered_and_its_limits_hold() {
         let identity = format!("gen:{}", "ab01cd23".repeat(8));
@@ -375,6 +397,8 @@ mod tests {
         assert_eq!(status, 200, "a direct host announce was refused: {body}");
         let lobby: serde_json::Value = serde_json::from_str(&body).unwrap();
         let id = lobby["lobbyId"].as_str().expect("no lobbyId").to_string();
+        assert_eq!(lobby["reach"], "checking", "a create is answered unreached");
+        show_every_row();
         let (status, list) = ask(b"GET /v1/lobbies HTTP/1.1\r\nHost: x\r\n\r\n".to_vec()).await;
         assert!(status == 200 && list.contains(&id), "the new lobby is not listed");
         let (status, list) = ask(b"GET /v1/lobbies?version=zzz HTTP/1.1\r\nHost: x\r\n\r\n".to_vec()).await;
@@ -391,9 +415,10 @@ mod tests {
     async fn a_beat_with_sixteen_maximal_nicks_parses_at_the_body_cap() {
         let identity = format!("gen:{}", "ef01cd23".repeat(8));
         let host = serde_json::json!({"name": "t", "game": "0.9.0n", "proto": 216, "identity": identity,
-                                      "conn": "direct", "direct_port": 7777, "players_max": 16});
+                                      "conn": "direct", "direct_port": 7778, "players_max": 16});
         let (status, body) = ask(post("/v1/host", host.to_string().as_bytes())).await;
         assert_eq!(status, 200, "{body}");
+        show_every_row();
         let lobby: serde_json::Value = serde_json::from_str(&body).unwrap();
         // The body as the host writes it, by hand: a nick of 20 characters (80 bytes once parsed) with four of them
         // escaped as a surrogate pair, a description of 240 escaped characters, every field. serde_json would write

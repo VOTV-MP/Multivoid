@@ -2,6 +2,7 @@
 //! routes that serve them. The clock is injected everywhere a time matters.
 
 use super::host::{h_host, HostCtx};
+use super::reach::{mark_all_reached, mark_reached};
 use super::roster::{apply_facts, fold, h_find, h_lobby};
 use super::{build_rows, h_browse, h_heartbeat, listed_lobbies, Lobby, MasterState, RL_FIND, RL_FIND_ALL, RL_LOBBY};
 use crate::common::{captured, clamp_bytes};
@@ -11,7 +12,7 @@ use std::time::{Duration, Instant};
 const IP: &str = "198.51.100.1";
 
 fn ctx(now: Instant) -> HostCtx<'static> {
-    HostCtx { now, names: &[], min_listed_proto: 0, blocked: &[] }
+    HostCtx::test(now, &[], 0, &[])
 }
 
 /// A clock far enough past the process start that `now - 31 days of seconds` never underflows.
@@ -19,12 +20,14 @@ fn clock() -> Instant {
     Instant::now() + Duration::from_secs(10_000_000)
 }
 
-/// One lobby in the table; its session id, host token and public id.
+/// One lobby in the table, reached (these tests read what a shown row serves; the unreached case is
+/// `tests_reach`); its session id, host token and public id.
 fn lobby(state: &mut MasterState, ip: &str) -> (String, String, String) {
     let lo = Lobby::new(ip);
     let ids = (lo.session_id.clone(), lo.token.clone(), lo.lobby_id.clone());
     state.lobby_by_public.insert(lo.lobby_id.clone(), lo.session_id.clone());
     state.lobbies.insert(lo.session_id.clone(), lo);
+    mark_reached(state, &ids.0);
     ids
 }
 
@@ -92,6 +95,7 @@ fn a_create_carries_the_facts_too() {
                       "names": true, "players": names(&["Host"])});
     let (status, answer) = h_host(&mut state, &ctx(clock()), IP, &body);
     assert_eq!(status, 200, "{answer}");
+    mark_all_reached(&mut state);
     let rows = build_rows(&state);
     assert_eq!((rows[0]["day"].as_i64(), rows[0]["mode"].as_i64(), rows[0]["custom"].as_bool()), (Some(3), Some(0), Some(false)));
     let (_, shown) = h_lobby(&mut state, clock(), IP, &json!({"id": answer["lobbyId"]}));
@@ -371,6 +375,7 @@ fn no_log_line_names_a_nick_a_query_or_a_description() {
                             "players": names(&["SENTINELNICK"])});
         let (status, answer) = h_host(&mut state, &ctx(now), IP, &create);
         assert_eq!(status, 200, "{answer}");
+        mark_all_reached(&mut state);
         let ids = (
             answer["sessionId"].as_str().unwrap().to_string(),
             answer["token"].as_str().unwrap().to_string(),
@@ -403,7 +408,7 @@ fn a_lobby_whose_key_is_blocked_leaves_the_list_on_its_beat() {
     assert_eq!(beat(&mut state, now, &ids, json!({})).0, 200);
     assert_eq!(build_rows(&state).len(), 1);
     let blocked = [identity];
-    let ctx_blocked = HostCtx { now, names: &[], min_listed_proto: 0, blocked: &blocked };
+    let ctx_blocked = HostCtx::test(now, &[], 0, &blocked);
     let body = json!({"sessionId": ids.0, "token": ids.1});
     let (status, answer) = h_heartbeat(&mut state, &ctx_blocked, IP, &body);
     assert_eq!((status, answer["error"].as_str()), (403, Some("blocked")));

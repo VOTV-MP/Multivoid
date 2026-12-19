@@ -2,6 +2,7 @@
 //! master's clock, names, floor and block list injected through `HostCtx`.
 
 use crate::lobby::host::{h_challenge, h_host, HostCtx};
+use crate::lobby::reach::mark_all_reached;
 use super::ctx_now;
 use crate::lobby::{build_rows, h_heartbeat, Lobby, MasterState, MAX_LOBBIES_GLOBAL, MAX_PLAYERS};
 use crate::lobby_proof::{blob, NONCE_LIFE};
@@ -9,6 +10,7 @@ use crate::version_gate::MIN_PROVED_PROTO;
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{Duration, Instant};
 
 const NAME: &str = "master.multivoid.dev";
@@ -17,15 +19,19 @@ const NEW: i64 = MIN_PROVED_PROTO;
 const OLD: i64 = MIN_PROVED_PROTO - 1;
 
 struct Host {
+    /// The Direct port its creates name: one per host, since two Direct creates naming one address and
+    /// port are one row (the newer replaces the older).
+    port: i64,
     ident: String,
     kp: Ed25519KeyPair,
 }
 
 fn host() -> Host {
+    static NEXT_PORT: AtomicI64 = AtomicI64::new(20_000);
     let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
     let kp = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
     let ident = format!("gen:{}", hex(kp.public_key().as_ref()));
-    Host { ident, kp }
+    Host { port: NEXT_PORT.fetch_add(1, Ordering::Relaxed), ident, kp }
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -50,7 +56,7 @@ impl Env {
     }
 
     fn create(&self, state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
-        let ctx = HostCtx { now: self.now, names: &self.names, min_listed_proto: self.floor, blocked: &self.blocked };
+        let ctx = HostCtx::test(self.now, &self.names, self.floor, &self.blocked);
         h_host(state, &ctx, ip, body)
     }
 
@@ -72,7 +78,7 @@ impl Env {
 
 /// A create body with no nonce and no proof: what a build that cannot sign sends.
 fn plain(h: &Host, proto: i64) -> Value {
-    json!({"name": "t", "game": "0.9.0n", "proto": proto, "identity": h.ident, "conn": "direct", "direct_port": 7777})
+    json!({"name": "t", "game": "0.9.0n", "proto": proto, "identity": h.ident, "conn": "direct", "direct_port": h.port})
 }
 
 fn error_of(r: &(u16, Value)) -> (u16, &str) {
@@ -106,6 +112,7 @@ fn a_valid_proof_lists_a_proved_row_that_names_its_key() {
     let body = env.signed(&mut state, IP, &h, NEW, NAME);
     let (status, answer) = env.create(&mut state, IP, &body);
     assert_eq!(status, 200, "{answer}");
+    mark_all_reached(&mut state);
     let rows = build_rows(&state);
     let mine = rows_of(&rows, &h);
     assert_eq!(mine.len(), 1);
@@ -127,6 +134,7 @@ fn a_create_keeps_the_players_max_it_names_within_the_ceiling() {
         }
         let (status, _) = env.create(&mut state, IP, &body);
         assert_eq!(status, 200);
+        mark_all_reached(&mut state);
         let rows = build_rows(&state);
         assert_eq!(rows_of(&rows, &h)[0]["players_max"], want, "a create naming {sent:?}");
     }
@@ -277,6 +285,7 @@ fn a_build_that_signs_is_refused_without_a_proof_and_an_older_one_is_listed_unpr
     assert_eq!(error_of(&env.create(&mut state, IP, &plain(&new_host, 65535))), (409, "proof-required"));
     assert!(state.lobbies.is_empty());
     assert_eq!(env.create(&mut state, IP, &plain(&old_host, OLD)).0, 200);
+    mark_all_reached(&mut state);
     let rows = build_rows(&state);
     let mine = rows_of(&rows, &old_host);
     assert_eq!((mine.len(), &mine[0]["proved"]), (1, &json!(false)));
@@ -370,6 +379,7 @@ fn a_proved_create_takes_over_an_unproved_row_listing_its_key_and_a_refused_one_
     assert_eq!(status, 200);
     assert_eq!(state.lobbies.len(), 1);
     assert_eq!(answer["lobbyId"], squat["lobbyId"]);
+    mark_all_reached(&mut state);
     let rows = build_rows(&state);
     assert_eq!(rows_of(&rows, &h)[0]["proved"], true);
 }
