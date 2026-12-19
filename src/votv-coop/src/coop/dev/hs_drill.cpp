@@ -512,6 +512,14 @@ void Tick() {
         case Step::Press: {
             void* const menu = ue_wrap::ui_menu::GamemodeMenu();
             if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) {
+                // The window's Host arms the intent and runs the game's Play in one frame, and the level travel can take the menu
+                // before this step reads the press's effect: an armed intent IS that effect, so the walk goes on to the world.
+                if (g_target == kHostBtn && coop::host_intent::Tallies().armed > 0) {
+                    UE_LOGI("hs_drill: the window's Host took its effect (the intent armed) as the menu went away");
+                    ++g_target;
+                    Go(Step::WaitWorld);
+                    return;
+                }
                 Finish(false, "the main menu went away during the walk");
                 return;
             }

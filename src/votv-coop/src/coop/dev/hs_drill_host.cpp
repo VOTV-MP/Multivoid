@@ -79,7 +79,8 @@ bool HostStartFailed(std::string& text) {
 HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t now, uint64_t waitedSinceMs) {
     std::string summary;
     WatchWorld(frame, now, summary);   // the world kinds still logged
-    if (std::string said; HostStartFailed(said)) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
+    // A drop is judged first: an expected drop (the forced early return, the version panel's Back) tells the player why with a
+    // "Could not start" notice of its own, which is that drop's line, not a failed start.
     if (t.dropped > 0) {
         const char* const why = HI::LastDropWhy();
         const bool expected = (ForcedDrop() && std::strcmp(why, "witness") == 0) || (w.backPressed && std::strcmp(why, "version back") == 0);
@@ -88,6 +89,7 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
         UE_LOGI("hs_drill: the intent dropped at '%s', as it must, and released the script gate; playing a slot plain", why);
         return Say(HostEnd::Plain, "%s", why);
     }
+    if (std::string said; HostStartFailed(said)) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
     if (VersionBack() && !w.backPressed) {
         const HI::State st = HI::CurrentState();
         if (st == HI::State::PendingVersion) return PressVersionBack(w, t);
