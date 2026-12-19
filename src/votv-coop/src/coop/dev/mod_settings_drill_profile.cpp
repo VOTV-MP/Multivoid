@@ -7,9 +7,11 @@
 // a skin and types another colour, presses Back and judges that nothing was written.
 // Run line (mp.py): `menudrill --config mod_settings_drill=profile --config drill_cursor=1 --verdict-tag mod-settings-profile`;
 // its red adds mod_settings_profile_red=1 (the skin row's writer asks the local body for nothing) and must end FAIL "Apply asked the
-// local body for no skin". Says `rig: SHOT settings-profile` and `rig: SHOT settings-skin-list`. See coop/dev/mod_settings_drill.h.
+// local body for no skin". Says `rig: SHOT settings-profile` and `rig: SHOT settings-skin-list`. See coop/dev/mod_settings_drill.h and
+// mod_settings_drill_profile.h (the judges are in mod_settings_drill_profile_judge.cpp).
 
 #include "mod_settings_drill_detail.h"
+#include "mod_settings_drill_profile.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -74,23 +76,6 @@ constexpr const wchar_t* kResetButton = L"button_reset";
 
 // The colour the name colour row is seeded to, so that the combo's first row (Default) is a change.
 constexpr const char* kSeedColour = "#FF8900";
-// What the exact row is typed: a preset's hex (the combo must select Cyan), a text that is no colour (Apply must refuse it), and a
-// preset that is staged and never applied (Back must drop it).
-constexpr const wchar_t* kGoodHex = L"#3FE0FF";
-constexpr const wchar_t* kBadHex = L"#12345G";
-constexpr const wchar_t* kStageHex = L"#FF4A4A";
-constexpr const char* kGoodPreset = "3FE0FF";
-constexpr const char* kStagePreset = "FF4A4A";
-
-enum class Press {
-    Settings, Collapse, Expand, SkinOpen, SkinRow, ColourOpen, ColourRow, Apply, TypeGood, ApplyGood, TypeBad, ApplyBad, Reset, SkinOpenAgain,
-    SkinRowAgain, TypeStage, Back
-};
-enum class Step { WaitReady, WaitBake, Shot, Aim, Down, Up, Effect, Typing, Committed, WaitSkin, Done };
-
-bool IsTyping(Press p) { return p == Press::TypeGood || p == Press::TypeBad || p == Press::TypeStage; }
-
-const wchar_t* TypedFor(Press p) { return p == Press::TypeGood ? kGoodHex : p == Press::TypeBad ? kBadHex : kStageHex; }
 
 const char* PressName(Press p) {
     switch (p) {
@@ -143,9 +128,21 @@ const char* StepWaits(Step s, Press p) {
     return "?";
 }
 
-// Game thread only: OnFrameTail is the pump's.
+}  // namespace
+
+// Game thread only: OnFrameTail is the pump's. The state the judges share (see mod_settings_drill_profile.h).
+Press                    g_press = Press::Settings;
+bool                     g_shotScrolled = false;
+std::string              g_pick;                // the skin it picks
+std::string              g_applied;             // the skin Apply was given
+std::string              g_colourSet;           // the name colour row after Apply took the typed preset
+std::vector<std::string> g_usable;              // the usable skins the bake was judged on
+MS::Counts               g_before;
+uint32_t                 g_skinWritesAtApply = 0;
+
+namespace {
+
 Step        g_step = Step::WaitReady;
-Press       g_press = Press::Settings;
 uint64_t    g_stepMs = 0;
 uint64_t    g_holdUntil = 0;
 uint64_t    g_progressMs = 0;          // the bake's last progress
@@ -155,19 +152,14 @@ PC::Aim     g_aim;
 bool        g_scrolled = false;
 bool        g_classChecked = false;
 bool        g_foldSeen = false;        // the area was seen to change under a header press: the tick reads it one frame later
-bool        g_shotScrolled = false;
 bool        g_sawBuilt = false;        // the sections stood in a screen: from then on their going is INVALID
 void*       g_target = nullptr;        // the widget of this press, null for a press on the combo's open list
 size_t      g_pickRow = 0;             // the list row this skin pick presses
-std::string g_pick;                    // the skin it picks
-std::string g_applied;                 // the skin Apply was given
 std::string g_origColour;              // the name colour row as the config held it
-std::string g_colourSet;               // the name colour row after Apply took the typed preset
-std::vector<std::string> g_usable;     // the usable skins the bake was judged on
-MS::Counts  g_before;
-uint32_t    g_skinWritesAtApply = 0;
 ue_wrap::CachedObjRef g_menu;
 std::vector<MS::SavedValue> g_saved;
+
+}  // namespace
 
 void Go(Step s) {
     g_step = s;
@@ -200,6 +192,8 @@ void FinishF(RV::Outcome o, const char* fmt, ...) {
     va_end(args);
     Finish(o, buf);
 }
+
+namespace {
 
 // The widget a press aims at, null while it is not there to be read (or for the press on the combo's open list, which has none).
 void* TargetOf(Press p) {
@@ -248,13 +242,16 @@ bool Fired(uint32_t now, uint32_t before, const char* button) {
     return false;
 }
 
-// The skins the catalog offers and the engine can wear, in the catalog's order.
+}  // namespace
+
 std::vector<std::string> UsableSkins() {
     std::vector<std::string> out;
     for (const coop::skins::SkinEntry& e : coop::skins::Entries())
         if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) out.push_back(e.name);
     return out;
 }
+
+namespace {
 
 // What the engine has said of the catalog's skins, and how many the baker has been asked about (any state but Unknown).
 struct Verdicts {
@@ -297,25 +294,6 @@ bool BakeSettled() {
     return ST::Pending() == 0;
 }
 
-// The bake's end, judged: each usable skin's picture file exists.
-void JudgeBake() {
-    g_usable = UsableSkins();
-    for (const std::string& n : g_usable) {
-        std::error_code ec;
-        if (ST::StateOf(n) != ST::State::Ready || !std::filesystem::exists(ST::PathOf(n), ec)) {
-            FinishF(RV::Outcome::Fail, "the picture of the usable skin %s was not baked: its file is missing", n.c_str());
-            return;
-        }
-    }
-    if (g_usable.size() < 2) {
-        FinishF(RV::Outcome::Invalid, "the catalog offers %zu usable skin: a pick needs two", g_usable.size());
-        return;
-    }
-    UE_LOGI("%s: profile: the %zu usable skins each have their picture file", kTag, g_usable.size());
-    g_shotScrolled = false;
-    Go(Step::Shot);
-}
-
 // The Profile section scrolled into view, the line the runner captures the window on, and a hold with nothing posted.
 void ShotStep() {
     void* first = MS::Control(CR::rows::net_nick.row);
@@ -354,149 +332,6 @@ bool ChoosePick() {
     g_pickRow = current >= rows ? 0 : current > 0 ? current - 1 : 1;
     g_pick = MS::SkinListName(g_pickRow);
     return true;
-}
-
-// What a pick of the skin list must have left: the skin row's handler fired, its widget holds the pick and so does the stage.
-void JudgeSkinPick() {
-    const MS::Counts seen = MS::Seen();
-    if (seen.lastChanged != CR::rows::player_skin.row) {
-        FinishF(RV::Outcome::Invalid, "the %s row's handler fired after the skin list's row was pressed, not the skin row's",
-                seen.lastChanged ? seen.lastChanged->key : "?");
-        return;
-    }
-    std::string widget, staged;
-    if (!MS::WidgetValue(CR::rows::player_skin.row, widget)) {
-        Finish(RV::Outcome::Invalid, "the skin row's widget could not be read after the pick");
-        return;
-    }
-    if (widget != g_pick || !MS::Staged(CR::rows::player_skin.row, staged) || staged != g_pick) {
-        FinishF(RV::Outcome::Fail, "after the pick of %s the skin row's widget holds '%s' and the stage holds '%s'", g_pick.c_str(),
-                widget.c_str(), MS::Staged(CR::rows::player_skin.row, staged) ? staged.c_str() : "nothing");
-        return;
-    }
-    UE_LOGI("%s: profile: the skin row changed to '%s' and staged it", kTag, g_pick.c_str());
-}
-
-// What the pick of a name colour preset must have left: the combo shows Default and its pair, the exact text row, holds "" both
-// on the widget and in the stage.
-void JudgeColourPick() {
-    const MS::Counts seen = MS::Seen();
-    if (seen.lastChanged != CR::rows::nick_color.row) {
-        FinishF(RV::Outcome::Invalid, "the %s row's handler fired after the combo's row was pressed, not the name colour's",
-                seen.lastChanged ? seen.lastChanged->key : "?");
-        return;
-    }
-    std::string combo, text, staged;
-    if (!MS::WidgetValue(CR::rows::nick_color.row, combo) || !MS::WidgetValue(CR::rows::nick_color.row, text, 1)) {
-        Finish(RV::Outcome::Invalid, "the name colour widgets could not be read after the pick");
-        return;
-    }
-    if (combo != "default" || !text.empty() || !MS::Staged(CR::rows::nick_color.row, staged, 1) || !staged.empty()) {
-        FinishF(RV::Outcome::Fail, "after the pick of Default the combo shows '%s', the exact row shows '%s' and stages '%s'",
-                combo.c_str(), text.c_str(), MS::Staged(CR::rows::nick_color.row, staged, 1) ? staged.c_str() : "nothing");
-        return;
-    }
-    UE_LOGI("%s: profile: the name colour combo changed to Default; the exact row followed", kTag);
-}
-
-// Apply's end: the skin row asked the local body, the name colour row holds the colour, the game's own settings stayed as they were.
-// False while the verdict is decided.
-bool JudgeApply() {
-    if (MS::Seen().skinWrites == g_before.skinWrites) {
-        FinishF(RV::Outcome::Fail, "Apply asked the local body for no skin: the skin row showed %s", g_pick.c_str());
-        return false;
-    }
-    const std::string colour = CF::ResolveString(CR::rows::nick_color);
-    if (!colour.empty()) {
-        FinishF(RV::Outcome::Fail, "after Apply the name colour row holds '%s', wanted the surfaces' own colours ('')", colour.c_str());
-        return false;
-    }
-    std::string where;
-    const Snap snap = game::Compare(MS::Screen(), "apply", where);
-    if (snap == Snap::Unread) {
-        Finish(RV::Outcome::Invalid, "the game's settings could not be read at Apply");
-        return false;
-    }
-    if (snap == Snap::Changed) {
-        FinishF(RV::Outcome::Fail, "the game's settings CHANGED at %s by Apply", where.c_str());
-        return false;
-    }
-    g_skinWritesAtApply = MS::Seen().skinWrites;
-    g_colourSet = colour;
-    return true;
-}
-
-// What a typed text must have left once committed: the row's handler fired, the combo shows the preset the text names (the one it
-// showed when the text is no colour), the exact row shows the text and stages it.
-void JudgeTyped() {
-    const MS::Counts seen = MS::Seen();
-    if (seen.lastChanged != CR::rows::nick_color.row) {
-        FinishF(RV::Outcome::Invalid, "the %s row's handler fired after the exact name colour was typed, not the name colour's",
-                seen.lastChanged ? seen.lastChanged->key : "?");
-        return;
-    }
-    std::string combo, text, staged;
-    if (!MS::WidgetValue(CR::rows::nick_color.row, combo) || !MS::WidgetValue(CR::rows::nick_color.row, text, 1)) {
-        Finish(RV::Outcome::Invalid, "the name colour widgets could not be read after the typing");
-        return;
-    }
-    const std::string typed = calls::Narrow(TypedFor(g_press));
-    const char* wantCombo = g_press == Press::TypeStage ? kStagePreset : kGoodPreset;
-    const bool has = MS::Staged(CR::rows::nick_color.row, staged, 1);
-    if (combo != wantCombo || text != typed || !has || staged != typed) {
-        FinishF(RV::Outcome::Fail, "after typing %s the combo shows '%s' (wanted '%s'), the exact row shows '%s' and stages '%s'",
-                typed.c_str(), combo.c_str(), wantCombo, text.c_str(), has ? staged.c_str() : "nothing");
-        return;
-    }
-    UE_LOGI("%s: profile: typed %s: the combo shows %s and the exact row staged the text", kTag, typed.c_str(), combo.c_str());
-}
-
-// What an Apply of a typed colour must have left: the good one is in the config row and the exact row shows it; the invalid one was
-// refused, the row and the exact row hold the colour of the Apply before.
-void JudgeColourApply() {
-    const std::string colour = CF::ResolveString(CR::rows::nick_color);
-    std::string text;
-    if (!MS::WidgetValue(CR::rows::nick_color.row, text, 1)) {
-        Finish(RV::Outcome::Invalid, "the exact name colour widget could not be read after Apply");
-        return;
-    }
-    const std::string good = calls::Narrow(kGoodHex);
-    const bool wrote = g_press == Press::ApplyGood;
-    if ((wrote ? colour.empty() || colour == g_colourSet : colour != g_colourSet) || text != good) {
-        FinishF(RV::Outcome::Fail, "after Apply of the %s colour the config row holds '%s' (it held '%s') and the exact row shows '%s'",
-                wrote ? "typed" : "invalid", colour.c_str(), g_colourSet.c_str(), text.c_str());
-        return;
-    }
-    g_colourSet = colour;
-}
-
-// What Reset must have left: the game's Reset asks nothing of the skin and the colour, which are the player's.
-void JudgeReset() {
-    if (LB::LocalSkinNameCopy() != g_applied || coop::config::ReadPlayerSkin() != g_applied ||
-        CF::ResolveString(CR::rows::nick_color) != g_colourSet) {
-        FinishF(RV::Outcome::Fail, "Reset changed what the player chose: the local body wears '%s' (Apply set %s), the colour row holds '%s' "
-                "(Apply set '%s')", LB::LocalSkinNameCopy().c_str(), g_applied.c_str(), CF::ResolveString(CR::rows::nick_color).c_str(),
-                g_colourSet.c_str());
-    }
-}
-
-// Back's end, decided at the Back event: nothing was asked of the local body, the ini holds the skin and the colour Apply wrote.
-void JudgeBack() {
-    if (MS::Seen().skinWrites != g_skinWritesAtApply || LB::LocalSkinNameCopy() != g_applied || coop::config::ReadPlayerSkin() != g_applied ||
-        CF::ResolveString(CR::rows::nick_color) != g_colourSet) {
-        FinishF(RV::Outcome::Fail,
-                "Back left a change: the local body wears '%s' and the ini holds '%s', Apply had set %s; the colour row holds '%s', Apply had "
-                "set '%s'", LB::LocalSkinNameCopy().c_str(), coop::config::ReadPlayerSkin().c_str(), g_applied.c_str(),
-                CF::ResolveString(CR::rows::nick_color).c_str(), g_colourSet.c_str());
-        return;
-    }
-    Finish(RV::Outcome::Pass,
-           "the Profile area folded and opened again by its header and the section followed by the area's event; "
-           "the skin pictures of every usable skin were baked and kept; the skin list opened under the row with a posted click and a "
-           "pick staged; a name colour preset staged its exact row; Apply made the local body wear the skin and the ini hold it, set "
-           "the name colour and left the game's settings as they were; a typed preset selected its combo row and Apply wrote it; an "
-           "invalid colour was refused at Apply; Reset kept the skin and the colour; Back after another pick and a typed colour "
-           "wrote nothing");
 }
 
 // The press landed: what it must have led to.

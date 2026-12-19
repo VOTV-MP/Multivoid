@@ -192,6 +192,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/mod_settings_drill_game.cpp
     src/coop/dev/mod_settings_drill_combo.cpp
     src/coop/dev/mod_settings_drill_profile.cpp
+    src/coop/dev/mod_settings_drill_profile_judge.cpp
     src/coop/dev/mod_settings_drill_scroll.cpp
     src/coop/dev/game_window.cpp
     src/coop/dev/desk_verb_drill.cpp
