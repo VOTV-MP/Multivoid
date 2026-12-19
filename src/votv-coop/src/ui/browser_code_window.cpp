@@ -21,17 +21,26 @@ namespace MS = coop::net::master_slots;
 
 }  // namespace
 
-View ViewFor(const std::string& refusal, int selectedSlot) {
-    if (!refusal.empty()) return {refusal, false};
+View ViewFor(bool servicesOff, int selectedSlot) {
+    if (servicesOff) return {kLabelServicesOff, false};
     return {selectedSlot == MS::kCustomIndex ? kLabelCustom : kLabelPublic, true};
 }
 
-View CurrentView() { return ViewFor(LC::CodeJoinRefusal(), MS::SelectedIndex()); }
+// The one thing that holds a join by code back is the switch (lobby_code::RefusalFor), so the refusal's reason is the view's.
+View CurrentView() {
+    return ViewFor(LC::CodeJoinRefusalReason() == coop::net::EndReason::OnlineServicesOff, MS::SelectedIndex());
+}
 
 bool LooksLikeCode(const std::string& text) { return LC::NormaliseForSend(text).has_value(); }
 
-// What is typed is classified first (lobby_code), and a text that is no code is answered here and sent nowhere.
+// The refusal is asked again before anything else: the window is only set up at its showing, and with the switch off no code
+// helps, so the answer is the services-off view, never a text about the list's address. Then what is typed is classified
+// (lobby_code), and a text that is no code is answered here and sent nowhere.
 Verdict Confirm(const std::string& typedCode, const std::string& typedPassword) {
+    if (!CurrentView().boxes) {
+        UE_LOGI("browser_code_window: confirm declined -- Online services went off under the open window");
+        return {false, std::string(), true};
+    }
     const std::optional<std::string> sendable = LC::NormaliseForSend(typedCode);
     if (!sendable) return {false, l10n::T(LC::kNotACode)};
     const std::string problem = LC::MasterProblem(MS::Selected().url, MS::SelectedIndex());
@@ -67,13 +76,14 @@ bool RunSelftest() {
         UE_LOGE("browser_code_window selftest: FAIL %s", what);
     };
     // The code window's label names the selected list, and a refusal takes the boxes' place.
-    const View pub = ViewFor(std::string(), MS::kOfficialIndex);
-    const View cust = ViewFor(std::string(), MS::kCustomIndex);
+    const View pub = ViewFor(false, MS::kOfficialIndex);
+    const View cust = ViewFor(false, MS::kCustomIndex);
     check(pub.boxes && pub.label == kLabelPublic, "the public list's label");
     check(cust.boxes && cust.label == kLabelCustom, "the custom list's label");
     check(pub.label != cust.label, "the two lists read differently");
-    const View held = ViewFor("held back for a reason", MS::kOfficialIndex);
-    check(!held.boxes && held.label == "held back for a reason", "a refusal replaces the label and takes the boxes away");
+    const View off = ViewFor(true, MS::kOfficialIndex);
+    check(!off.boxes && off.label == kLabelServicesOff, "Online services off replaces the label and takes the boxes away");
+    check(off.label != pub.label && off.label != cust.label, "the services-off text is neither list's label");
     // The IP window refuses a text shaped like a code and takes every address.
     check(LooksLikeCode("ABCD-2345") && LooksLikeCode("abcd2345"), "a game code is taken for one");
     check(!LooksLikeCode("192.168.1.5") && !LooksLikeCode("host:7777") && !LooksLikeCode("example.com") &&

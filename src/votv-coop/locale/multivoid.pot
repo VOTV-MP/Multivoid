@@ -550,6 +550,10 @@ msgstr ""
 msgid "A second hello arrived on one connection."
 msgstr ""
 
+#: src/ui/browser_input_screens.cpp
+msgid "ABCD-2345"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "ATV boobytrap (car.trap = true)"
 msgstr ""
@@ -906,7 +910,7 @@ msgstr ""
 msgid "Could not start multiplayer: another host action is still running."
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
 msgstr ""
 
@@ -1147,6 +1151,14 @@ msgstr ""
 msgid "Game"
 msgstr ""
 
+#: include/ui/browser_code_window.h
+msgid "Game code (custom list)"
+msgstr ""
+
+#: include/ui/browser_code_window.h
+msgid "Game code (public list)"
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid "Gamemode:"
 msgstr ""
@@ -1235,7 +1247,11 @@ msgid "Join a game"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
-msgid "Join by address"
+msgid "Join by IP"
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+msgid "Join by code"
 msgstr ""
 
 #: src/coop/session/player_handshake.cpp
@@ -1246,6 +1262,10 @@ msgstr ""
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Joining %s"
+msgstr ""
+
+#: include/ui/browser_code_window.h
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp

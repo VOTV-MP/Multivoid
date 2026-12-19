@@ -9,6 +9,7 @@
 #pragma once
 
 #include "coop/net/end_reason.h"
+#include "coop/net/master_slots.h"
 #include "l10n/mark.h"
 
 #include <optional>
@@ -29,10 +30,13 @@ inline constexpr const char* kInsecureList = L10N_MARK("Codes need a secure serv
 // the letters but I and O). Pure; never logs.
 std::optional<std::string> NormaliseForSend(const std::string& text);
 
-// Why a join by code cannot be made on this machine right now, as the text the player reads (English, to look up), or empty when
-// it can. Today always empty. A later arc that can switch the server list off for a player (Online services) fills this one
-// function, and the window and the session door both ask it before anything is sent.
-std::string CodeJoinRefusal();
+// What holds a join by code back for the selected slot's `why` (master_slots::Reason): OnlineServicesOff for the Public list
+// while the Online services switch is off, None for everything else (the Custom list never reads the switch). Pure.
+EndReason RefusalFor(master_slots::OffReason why);
+
+// Why a join by code cannot be made on this machine right now: the refusal for the SELECTED slot (None when the join can be
+// made). The window and the session door both ask before anything is sent.
+EndReason CodeJoinRefusalReason();
 
 // Why the selected master cannot be sent a code, as the text the player reads, or empty when it can: no address at all
 // (`slotIndex` is master_slots' index of the selected slot), or an address that would carry the code in clear off this machine.

@@ -19,7 +19,7 @@ since that capture is replayed on top. History is never replayed; current state 
 
 The server list is asked only with Online services on (Settings > Multiplayer, off by default): with
 it off the Public tab says so and asks nothing, a join that needs our relay is refused (`MV-J34`), and
-Join by IP still dials the address typed (`coop/net/online_services`).
+Join by IP still dials the address typed (`coop/net/online_services`). Join by code also uses the server list, so it needs Online services.
 
 The browser or a typed address produces a session config (`coop/session/session_manager`) and the
 transport connects. Before a seat is spent, the two ends run the admission exchange: the client
@@ -369,7 +369,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-J31` | The game would not travel to the main menu: from a world a join starts in, or after a session ended (its game mode refused the travel, or it never dispatched or arrived); the player is still in that world |
 | `MV-J32` | The game's script loop could not be hooked at boot, or the prop key watches or the save-replay watch were refused, so a prop's key is never seen written or the world's save replay cannot be seen to return, and props cannot be matched between players by key; no session starts, a join or a host's own, the host's before its world loads, and a join from a world before the world is left |
 | `MV-J33` | The host's Join could not be read by this build: a field of its chain is missing, or a player choice in it has a value this build does not know; the detail says which |
-| `MV-J34` | A session whose config came from our master's answer is started while the online services switch (`net.online_services`) is off, so the relay it names is not used; checked in `Session::Start` beside the ICE policy `[?]` |
+| `MV-J34` | A session whose config came from our master's answer is started while the online services switch (`net.online_services`) is off, so the relay it names is not used; checked in `Session::Start` beside the ICE policy `[?]`; also a join by game code with the Public list selected, refused before any request (`session_manager::JoinByCode`) |
 | `MV-J35` | A join by game code: no game on the selected server list holds this code (the list answered 404 `no such code`, or called its shape `bad code`) |
 | `MV-J36` | A join by game code: the list's budget for codes that match nothing is spent (429 `busy`), for every player for a while |
 | `MV-J37` | A join by game code: this address asked more often than the list allows (429 `rate`); wait a minute |

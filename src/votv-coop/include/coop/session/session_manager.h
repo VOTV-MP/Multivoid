@@ -99,11 +99,11 @@ VersionTier VersionMismatchTier(const std::string& hostGame, int hostProto, cons
 // Join by the game code a host gave, through the selected master (the same master for the code and for everything after it).
 // `code` is what lobby_code::NormaliseForSend accepts; `password` is the one the host's window asked for, empty when it did
 // not. The request runs on a worker and the answer takes the dial a lobby join takes. True when accepted (the window closes);
-// false when the code is not a code, the lobby_code::CodeJoinRefusal seam is up, the selected master has no address, this build
-// starts no session or another action is in flight. `refused` (reset on entry) then says why: a build that starts no session
-// gets the end reason's `code`; a refusal with no end reason gets `detail`, the English text to look up, and another action in
-// flight leaves both empty. The code is never logged and never stored; it lives in the worker's request only. The attempt is
-// recorded as JoinRoute::CodeScreen.
+// false when the code is not a code, Online services are off for the selected Public list (refused as MV-J34, no request made),
+// the selected master has no address, this build starts no session or another action is in flight. `refused` (reset on entry)
+// then says why: a refusal with an end reason (a build that starts no session, Online services off) gets that `code`; one with
+// none gets `detail`, the English text to look up, and another action in flight leaves both empty. The code is never logged and
+// never stored; it lives in the worker's request only. The attempt is recorded as JoinRoute::CodeScreen.
 bool JoinByCode(const std::string& code, const std::string& password, coop::net::Refusal* refused = nullptr);
 
 // How a join by code ended, told once per join, on whatever thread ended it, for every way it can: the join completed, the player

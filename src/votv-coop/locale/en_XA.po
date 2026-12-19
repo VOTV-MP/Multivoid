@@ -442,6 +442,9 @@ msgstr "[[A proof arrived before a hello.]]"
 msgid "A second hello arrived on one connection."
 msgstr "[[A second hello arrived on one connection.]]"
 
+msgid "ABCD-2345"
+msgstr "[[ABCD-2345]]"
+
 msgid "ATV boobytrap (car.trap = true)"
 msgstr "[[ATV boobytrap (car.trap = true)]]"
 
@@ -893,6 +896,12 @@ msgstr "[[From servers]]"
 msgid "Game"
 msgstr "[[Game]]"
 
+msgid "Game code (custom list)"
+msgstr "[[Game code (custom list)]]"
+
+msgid "Game code (public list)"
+msgstr "[[Game code (public list)]]"
+
 msgid "Gamemode:"
 msgstr "[[Gamemode:]]"
 
@@ -961,8 +970,11 @@ msgstr "[[Items]]"
 msgid "Join a game"
 msgstr "[[Join a game]]"
 
-msgid "Join by address"
-msgstr "[[Join by address]]"
+msgid "Join by IP"
+msgstr "[[Join by IP]]"
+
+msgid "Join by code"
+msgstr "[[Join by code]]"
 
 #, c-format
 msgid "Joined %1$s's game"
@@ -971,6 +983,9 @@ msgstr "[[Joined %1$s's game]]"
 #, c-format
 msgid "Joining %s"
 msgstr "[[Joining %s]]"
+
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
+msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP.]]"
 
 #, c-format
 msgid "Keep line %1$d: %2$s"

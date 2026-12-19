@@ -16,6 +16,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <mutex>
@@ -152,6 +153,16 @@ Judgement JudgeEnd(const sm::CodeJoinEnd& end) {
     }
 }
 
+// What a session door's refusal BEFORE the join started means to the rig. Online services off is the feature's own refusal, so it
+// is a FAIL named by its row id; any other refusal measured nothing.
+Judgement JudgeRefusal(const coop::net::Refusal& refused) {
+    if (refused.code == EndReason::OnlineServicesOff) return {V::Outcome::Fail, coop::net::Describe(refused.code).id};
+    char text[160];
+    std::snprintf(text, sizeof(text), "the session door refused before it started (code %d%s%s)", static_cast<int>(refused.code),
+                  refused.detail.empty() ? "" : ": ", refused.detail.c_str());
+    return {V::Outcome::Invalid, text};
+}
+
 // session_manager's observer of a code join's end: every way it ends says the verdict, on the client only.
 void OnCodeJoinEnd(const sm::CodeJoinEnd& end) {
     if (!IsClient()) return;
@@ -180,9 +191,10 @@ bool DialFromFile() {
         return true;
     }
     coop::net::Refusal refused;
-    if (!sm::JoinByCode(*sendable, std::string(), &refused))
-        V::Say(kTag, V::Outcome::Invalid, "the session door refused before it started (code %d%s%s)",
-               static_cast<int>(refused.code), refused.detail.empty() ? "" : ": ", refused.detail.c_str());
+    if (!sm::JoinByCode(*sendable, std::string(), &refused)) {
+        const Judgement j = JudgeRefusal(refused);
+        V::Say(kTag, j.outcome, "%s", j.why.c_str());
+    }
     return true;
 }
 
@@ -237,6 +249,12 @@ bool RunSelftest() {
         if (r.text) check(j.why == r.text, r.name);
         else check(r.outcome == Out::Pass || j.why.find(coop::net::Describe(r.why).id) != std::string::npos, r.name);
     }
+    // A refusal before the start: Online services off is the feature's FAIL by its id, a declined text or a busy door measured nothing.
+    const Judgement off = JudgeRefusal(coop::net::Refusal{EndReason::OnlineServicesOff, "x"});
+    check(off.outcome == Out::Fail && off.why == "MV-J34", "a code join refused for Online services is a FAIL named MV-J34");
+    check(JudgeRefusal(coop::net::Refusal{EndReason::None, "not a game code"}).outcome == Out::Invalid &&
+              JudgeRefusal(coop::net::Refusal{}).outcome == Out::Invalid,
+          "a declined text or a busy door is INVALID");
     // The same reason says the lost link's close and the refused dial's, so an arm of the rig can tell them apart.
     check(JudgeEnd({E::LinkEnded, EndReason::LinkLost}).why != JudgeEnd({E::Refused, EndReason::LinkLost}).why,
           "a lost link and a refusal read differently");

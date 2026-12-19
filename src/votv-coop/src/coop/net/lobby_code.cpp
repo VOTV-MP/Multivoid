@@ -45,7 +45,11 @@ std::optional<std::string> NormaliseForSend(const std::string& text) {
     return s;
 }
 
-std::string CodeJoinRefusal() { return std::string(); }
+EndReason RefusalFor(master_slots::OffReason why) {
+    return why == master_slots::OffReason::OnlineServicesOff ? EndReason::OnlineServicesOff : EndReason::None;
+}
+
+EndReason CodeJoinRefusalReason() { return RefusalFor(master_slots::Reason(master_slots::SelectedIndex())); }
 
 std::string MasterProblem(const std::string& masterUrl, int slotIndex) {
     if (masterUrl.empty())
@@ -140,7 +144,13 @@ bool RunSelftest() {
     check(MasterProblem("master.example:10443", master_slots::kCustomIndex).empty() &&
               MasterProblem("http://127.0.0.1:5555", master_slots::kCustomIndex).empty(),
           "a TLS or loopback address is fine");
-    check(CodeJoinRefusal().empty(), "nothing holds a join by code back today");
+    // What holds a join by code back: the Public list with Online services off, and nothing else.
+    using OR = master_slots::OffReason;
+    check(RefusalFor(OR::OnlineServicesOff) == EndReason::OnlineServicesOff,
+          "an off Public list ends a join by code as OnlineServicesOff");
+    check(RefusalFor(OR::None) == EndReason::None, "an on list holds nothing back");
+    check(RefusalFor(OR::Empty) == EndReason::None && RefusalFor(OR::Rejected) == EndReason::None,
+          "a custom list with no or a bad address is the address check's, not the switch's");
 
     // The old master's body, told by its exact shape (a proxy's 400 or a longer body is not it).
     auto answer = [](int status, const char* body) {

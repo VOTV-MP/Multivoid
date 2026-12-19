@@ -18,26 +18,34 @@ namespace ui::browser_code_window {
 inline constexpr const char* kLabelPublic = L10N_MARK("Game code (public list)");
 inline constexpr const char* kLabelCustom = L10N_MARK("Game code (custom list)");
 
-// What the window shows for the selected list and for what holds a join by code back (lobby_code::CodeJoinRefusal): the label's
-// msgid or the refusal's own text, and whether the boxes and the confirm are there.
+// What the window says in place of its boxes while Online services are off: the Public list is the server list a code is asked of.
+// The window then offers Join by IP and no code box; it names Settings > Multiplayer rather than opening it.
+inline constexpr const char* kLabelServicesOff = L10N_MARK(
+    "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP.");
+
+// What the window shows for the selected list and for what holds a join by code back (lobby_code::CodeJoinRefusalReason): the
+// label's msgid, and whether the boxes and the confirm are there. Without the boxes the window offers Join by IP instead.
 struct View {
     std::string label;      // the msgid to look up
     bool        boxes = true;
 };
-// The view for `refusal` (empty when nothing holds the join back) and the selected list's index (master_slots'). Pure.
-View ViewFor(const std::string& refusal, int selectedSlot);
+// The view when Online services hold the join back (`servicesOff`) or not, for the selected list's index (master_slots'). Pure.
+View ViewFor(bool servicesOff, int selectedSlot);
 // The view right now: lobby_code's refusal and the selected list.
 View CurrentView();
 
 // What a confirm did: `joined` when the session door took the join (the window hides and keeps the code until it ends), else
 // `says`, the English text the window shows under the boxes (empty when the refusal is on screen already as the connect-failed
-// notice). Neither the code nor any piece of it is in either.
+// notice). `servicesOff` is set when Online services went off under the open window: nothing was sent or shown, and the caller
+// puts the window's services-off view up (CurrentView). Neither the code nor any piece of it is in either.
 struct Verdict {
     bool        joined = false;
     std::string says;
+    bool        servicesOff = false;
 };
-// Classifies `typedCode`, checks the selected server list can be sent one, and calls session_manager::JoinByCode with it and the
-// typed `password` (empty when the host has none). Game thread.
+// Asks the refusal again first (the switch can flip while the window is open), then classifies `typedCode`, checks the selected
+// server list can be sent one, and calls session_manager::JoinByCode with it and the typed `password` (empty when the host has
+// none). Game thread.
 Verdict Confirm(const std::string& typedCode, const std::string& typedPassword);
 
 // Whether `text` has the shape of a game code: what lobby_code::NormaliseForSend takes (8 characters of the codes' alphabet, a dash

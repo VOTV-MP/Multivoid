@@ -295,6 +295,17 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
 
 bool JoinByCode(const std::string& code, const std::string& password, net::Refusal* refused) {
     if (refused) *refused = net::Refusal{};
+    // The Public list with Online services off, first of all since no code helps then: refused as a join from a listed row is
+    // (JoinLobby), so the notice and the caller's `refused` say MV-J34, no request is made, and the code-join gate is never
+    // armed (its end observers are not told).
+    const net::EndReason held = lobby_code::CodeJoinRefusalReason();
+    if (held != net::EndReason::None) {
+        const std::string text = net::Describe(held).text;
+        UE_LOGI("online: join by code not started: [%s] online services off", net::Describe(held).id);
+        coop::join_progress::RefuseJoin(held, text);
+        if (refused) *refused = net::Refusal{held, text};
+        return false;
+    }
     if (RefusedBySubstrate("JOIN by code", refused)) return false;
     // The classifier is the one gate on what leaves this machine: a window has already said why it would not send, and a
     // caller that is no window gets the same answer.
@@ -302,11 +313,6 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
     if (!sendable) {
         UE_LOGW("session_manager: JoinByCode ignored -- that is not a game code");
         return DeclineCode(refused, lobby_code::kNotACode);
-    }
-    const std::string held = lobby_code::CodeJoinRefusal();
-    if (!held.empty()) {
-        UE_LOGW("session_manager: JoinByCode refused -- %s", held.c_str());
-        return DeclineCode(refused, held);
     }
     const slots::Slot master = slots::Selected();
     const std::string problem = lobby_code::MasterProblem(master.url, slots::SelectedIndex());

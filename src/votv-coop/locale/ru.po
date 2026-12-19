@@ -582,6 +582,10 @@ msgstr "Подтверждение пришло раньше приветств�
 msgid "A second hello arrived on one connection."
 msgstr "По одному подключению пришло второе приветствие."
 
+#: src/ui/browser_input_screens.cpp
+msgid "ABCD-2345"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "ATV boobytrap (car.trap = true)"
@@ -1016,7 +1020,7 @@ msgstr "Не удалось запустить мультиплеер: [%1$s] %2
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "Не удалось запустить мультиплеер: другое действие хоста ещё выполняется."
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "Не удалось начать это подключение -- уже выполняется другое действие."
@@ -1314,6 +1318,14 @@ msgstr "С серверов"
 msgid "Game"
 msgstr "Игра"
 
+#: include/ui/browser_code_window.h
+msgid "Game code (custom list)"
+msgstr ""
+
+#: include/ui/browser_code_window.h
+msgid "Game code (public list)"
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Gamemode:"
@@ -1425,8 +1437,13 @@ msgstr "Присоединиться к игре"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
-msgid "Join by address"
+msgid "Join by IP"
 msgstr "Подключиться по IP"
+
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
+msgid "Join by code"
+msgstr "Подключиться по коду"
 
 #: src/coop/session/player_handshake.cpp
 #, fuzzy, c-format
@@ -1437,6 +1454,10 @@ msgstr "Вы присоединились к игре игрока %1$s"
 #, fuzzy, c-format
 msgid "Joining %s"
 msgstr "Подключение к %s"
+
+#: include/ui/browser_code_window.h
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
+msgstr ""
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format

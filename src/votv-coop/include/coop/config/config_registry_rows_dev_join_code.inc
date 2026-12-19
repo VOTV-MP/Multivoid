@@ -11,7 +11,7 @@ CFG_ENUM(join_code_handoff_red, "join_code_handoff_red", "dev", "off", "off|wron
 CFG_STRING(join_code_file, "join_code_file", "dev", "", "VOTVCOOP_TEST_JOIN_CODE_FILE", false,
     "Rig hand-off, on the env CLIENT: a file path. When set, the client reads it once at its dial and joins through the "
     "session door JoinByCode instead of a direct or P2P dial, then says 'rig: VERDICT join-code PASS' at 'rig: READY "
-    "joined', 'FAIL -- MV-J35' to 'MV-J38' when the server list refuses the code, 'FAIL -- own-game' for the host's own "
-    "code, 'FAIL -- password-asked' when the host wants a password, and 'INVALID -- <why>' when the file is missing or "
-    "holds no code, the server list does not answer, the dial is refused, the link ends or the join is cancelled before "
-    "it joined. Empty: the client dials as before.")
+    "joined', 'FAIL -- MV-J35' to 'MV-J38' when the server list refuses the code, 'FAIL -- MV-J34' when Online services "
+    "are off, 'FAIL -- own-game' for the host's own code, 'FAIL -- password-asked' when the host wants a password, and "
+    "'INVALID -- <why>' when the file is missing or holds no code, the server list does not answer, the dial is "
+    "refused, the link ends or the join is cancelled before it joined. Empty: the client dials as before.")

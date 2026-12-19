@@ -573,6 +573,10 @@ msgstr "收到了证明，但之前没有收到问候。"
 msgid "A second hello arrived on one connection."
 msgstr "同一个连接上收到了第二次问候。"
 
+#: src/ui/browser_input_screens.cpp
+msgid "ABCD-2345"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "ATV boobytrap (car.trap = true)"
@@ -851,6 +855,10 @@ msgstr "关闭"
 msgid "Code %s -- include it in a bug report"
 msgstr "代码 %s —— 请在 bug 报告中附上"
 
+#: include/coop/net/lobby_code.h
+msgid "Codes need a secure server list address"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
@@ -998,7 +1006,7 @@ msgstr "开房失败 [%1$s]：%2$s（%3$s）"
 msgid "Could not start multiplayer: another host action is still running."
 msgstr "无法启动多人游戏：另一个房主操作仍在进行中。"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_code_window.cpp src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "无法开始那个连接 —— 已有另一个操作正在进行。"
@@ -1294,6 +1302,14 @@ msgstr "来自服务器"
 msgid "Game"
 msgstr "游戏"
 
+#: include/ui/browser_code_window.h
+msgid "Game code (custom list)"
+msgstr ""
+
+#: include/ui/browser_code_window.h
+msgid "Game code (public list)"
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid "Gamemode:"
 msgstr "游戏模式："
@@ -1404,8 +1420,13 @@ msgstr "加入游戏"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
-msgid "Join by address"
-msgstr "通过地址加入"
+msgid "Join by IP"
+msgstr "通过 IP 加入"
+
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
+msgid "Join by code"
+msgstr "通过加入码加入"
 
 #: src/coop/session/player_handshake.cpp
 #, fuzzy, c-format
@@ -1416,6 +1437,10 @@ msgstr "已加入 %1$s 的游戏"
 #, fuzzy, c-format
 msgid "Joining %s"
 msgstr "正在加入 %s"
+
+#: include/ui/browser_code_window.h
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
+msgstr ""
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -1744,10 +1769,18 @@ msgstr "房主没有回应。"
 msgid "No banned players."
 msgstr "暂无被封禁的玩家。"
 
+#: include/coop/net/lobby_code.h
+msgid "No custom server list is set"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "No custom server list set. Set its address in %s."
 msgstr "尚未设置自定义服务器列表。请在 %s 中设置它的地址。"
+
+#: src/coop/net/end_reason.cpp
+msgid "No game with this code on the selected server list."
+msgstr ""
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -1796,6 +1829,10 @@ msgstr "无法穿过房主的防火墙或路由器连到房主。"
 #, fuzzy
 msgid "No safe place to land there."
 msgstr "那里没有安全的落脚点。"
+
+#: include/coop/net/lobby_code.h
+msgid "No server list address is set"
+msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -2724,6 +2761,10 @@ msgstr "那个东西正被人拿着"
 msgid "That is busy right now."
 msgstr "那个现在正忙。"
 
+#: include/coop/net/lobby_code.h
+msgid "That is not a game code: 8 letters and digits, like ABCD-2345"
+msgstr ""
+
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
 msgid "That is not a model the host can print."
@@ -3242,6 +3283,10 @@ msgstr "服务器列表无法联系到房主。"
 msgid "The server list gave a bad address for this host."
 msgstr "服务器列表给出了这位房主的错误地址。"
 
+#: src/coop/net/end_reason.cpp
+msgid "The server list is busy, try again shortly."
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
 msgid "The server list is out of reach. Refresh to try again"
@@ -3401,6 +3446,10 @@ msgid "This server is full."
 msgstr "这个服务器已满。"
 
 #: src/coop/net/end_reason.cpp
+msgid "This server list does not support game codes."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr "这个服务器需要密码，而没有任何信息告诉这台电脑它在连接哪位房主。"
@@ -3489,6 +3538,10 @@ msgstr "请求太多；请一分钟后再试"
 #, fuzzy
 msgid "Too many searches; wait a minute and press Enter again"
 msgstr "搜索次数太多；请等一分钟再按 Enter"
+
+#: src/coop/net/end_reason.cpp
+msgid "Too many tries. Wait a minute, then try again."
+msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
