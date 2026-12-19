@@ -5,8 +5,8 @@
 // ProcessEvent, when Slate raises the event. BindDelegate appends one entry that names the widget itself and a function
 // the game never dispatches (no caller in our source, no call anywhere in the game's Blueprint corpus, and the probe runs
 // counted foreign calls of each at 0), a different one per delegate of a widget so the catcher knows which fired:
-// OnClicked and OnTextCommitted name `Widget.ForceLayoutPrepass`, OnTextChanged, OnHovered and OnPressed name
-// `Widget.InvalidateLayoutAndVolatility`, OnUnhovered and OnReleased name `Widget.ResetCursor`. One game_thread interceptor
+// OnClicked, OnTextCommitted and an area's OnExpansionChanged name `Widget.ForceLayoutPrepass`, OnTextChanged, OnHovered and
+// OnPressed name `Widget.InvalidateLayoutAndVolatility`, OnUnhovered and OnReleased name `Widget.ResetCursor`. One game_thread interceptor
 // per such function finds (`self`, that function) in the table of our bound delegates, calls the handler with the delegate's
 // own parameter buffer and cancels the dispatch; any other widget's call passes untouched. The table is a hash map with no
 // cap, so a foreign call costs one probe however many delegates are bound, and a rebuilt list of rows binds as many as it has.
@@ -21,12 +21,14 @@ namespace ue_wrap::widget_click {
 
 // Called on the game thread inside the delegate's dispatch. `params` is the delegate's own parameter buffer, untouched
 // (OnClicked, OnHovered, OnUnhovered, OnPressed and OnReleased have none; OnTextChanged carries an FText at +0;
-// OnTextCommitted an FText at +0 and the commit method byte at +ftext_utils::kFTextSize), and may be null: a handler that
-// reads it checks.
+// OnTextCommitted an FText at +0 and the commit method byte at +ftext_utils::kFTextSize; OnExpansionChanged the area at +0 and
+// the new state at +8), and may be null: a handler that reads it checks.
 using Handler = void (*)(void* widget, void* params);
 
 // Binds `widget`'s delegate named `property` (L"OnClicked", L"OnHovered", L"OnUnhovered", L"OnPressed", L"OnReleased",
-// L"OnTextChanged" or L"OnTextCommitted") to the catcher and records `handler` for it. Registers the target's interceptor on its first
+// L"OnTextChanged", L"OnTextCommitted" or an ExpandableArea's L"OnExpansionChanged") to the catcher and records `handler` for it.
+// An area's expansion shares OnClicked's function (an area has no click) and carries the area at +0 and the new state's bool at
+// +8; the live signature is checked against that layout before the first bind. Registers the target's interceptor on its first
 // bind. A delegate already bound is left as it is (true). False, with the reason logged, when the property is not one of
 // these, the widget holds or once held the other delegate that shares this one's function, the class, the offset, the function
 // or its name did not resolve, or the engine array could not be grown; nothing is bound then.

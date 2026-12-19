@@ -193,21 +193,28 @@ void FeedList() {
 
 // ---- the tick ----
 
-// "On screen" comes from the screen's own events: the Settings press (OnScreenUp), its Back (OnScreenGone) and the pause menu
-// closing (read here from its tick stamp, one atomic load). Only the Profile area's open flag is read, every 8th frame and only
-// while the screen is up: nothing announces a header's expansion.
+// "On screen" comes from the screen's own events: the Settings press (OnScreenUp), every way out of the screen (OnScreenGone: its
+// Back, and the game's Escape, which calls the screen's resume) and the pause menu closing (read here from its tick stamp, one
+// atomic load); the Profile area's expansion comes from the area's own OnExpansionChanged. The area's state is read once, when
+// the screen comes up: no event announces what it was built as.
 bool g_shown = false;                     // the Profile section's pictures are on screen
 bool g_screenUp = false;                  // the settings screen is the page of the menu the player pressed Settings in
 bool g_pauseScreen = false;               // ... and that menu is the pause menu
-bool g_expanded = false;                  // the Profile area's open flag, as last read
-uint32_t g_ticks = 0;
+bool g_expanded = false;                  // the Profile area is open
 size_t g_requested = 0;                   // how many usable skins the last request carried
+
+// Where OnExpansionChanged carries the area's new state (the area is at +0): the layout widget_click checks before it binds.
+constexpr size_t kExpansionStateAt = 8;
 
 bool AreaExpanded(void* area) {
     static R::BoolOffset expanded{L"bIsExpanded"};
     int32_t off = 0;
     uint8_t mask = 0;
     return area && expanded.Of(area, off, mask) && (*(static_cast<const uint8_t*>(area) + off) & mask) != 0;
+}
+
+void OnExpansion(void* area, void* params) {
+    g_expanded = params ? *(static_cast<const uint8_t*>(params) + kExpansionStateAt) != 0 : AreaExpanded(area);
 }
 
 // The surface that shows the pictures is on screen: the settings screen is up and the Profile area is open.
@@ -219,7 +226,6 @@ bool EvaluateShown() {
         g_expanded = false;
         return false;
     }
-    if ((g_ticks++ & 7u) == 0) g_expanded = AreaExpanded(sec.area[kProfile].Get());
     return g_expanded;
 }
 
@@ -383,11 +389,15 @@ void OnOpened() { g_wrote.clear(); }
 void OnScreenUp(void* menu) {
     g_screenUp = true;
     g_pauseScreen = ue_wrap::ui_menu::IsPauseInstance(menu);
-    g_expanded = false;
-    g_ticks = 0;   // the Profile area's flag is read at the next tick
+    void* const area = Sec().area[kProfile].Get();
+    // The expansion arrives as the area's own event from here on; what it was built as is read once.
+    if (!WC::BindDelegate(area, L"OnExpansionChanged", &OnExpansion))
+        UE_LOGE("%s: the Profile area's expansion could not be bound: the section's pictures are not baked", kTag);
+    g_expanded = AreaExpanded(area);
 }
 
-void OnScreenGone() {
+void OnScreenGone(void* screen) {
+    if (!Sec().settings.Is(screen)) return;
     g_screenUp = false;
     g_expanded = false;
 }

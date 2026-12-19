@@ -55,9 +55,8 @@ void Tick();
 void OnOpened();
 // The Settings button of `menu` was pressed and the sections stand in the screen it shows: the Profile section can be on screen.
 void OnScreenUp(void* menu);
-// The settings screen's Back was pressed: it is not on screen.
-void OnScreenGone();
-// The sections were dropped: the open list and the held widgets are given up.
+// The settings screen `screen` was left: when it is the one holding the sections, it is not on screen.
+void OnScreenGone(void* screen);// The sections were dropped: the open list and the held widgets are given up.
 void OnUnmade();
 
 }  // namespace ui::mod_settings::detail::profile

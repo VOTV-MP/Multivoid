@@ -122,10 +122,9 @@ void OnApplyPost(void* self, void* /*function*/, void* /*params*/) {
 void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
     binds::OnSettingsMoved("the settings screen's Back was pressed");
     if (!Sec().settings.Is(self)) return;
-    profile::OnScreenGone();
+    profile::OnScreenGone(self);
     OnBack();
-}
-// The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
+}// The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
 void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(BindsObserverMissing()); }
 void OnBindsExitPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsExit(); }
 void OnBindsResetPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnGameReset(); }
