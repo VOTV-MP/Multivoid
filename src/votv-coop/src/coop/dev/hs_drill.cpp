@@ -448,8 +448,11 @@ void Tick() {
     D::NoteFrame(g_frame);
     const uint64_t now = ::GetTickCount64();
 
-    if (std::string said; g_watchSay && g_step == Step::Press && D::HostStartFailed(said)) {
-        FinishFail("the host start said: %s", said.c_str());   // the window's Host was pressed and its start was refused
+    // The window's Host was pressed and its start was refused before anything armed. A drop after the arm (the forced early
+    // return, the version panel's Back) says "Could not start" too; that one is the drop's own line, judged by the world step.
+    if (std::string said; g_watchSay && g_step == Step::Press && coop::host_intent::Tallies().dropped == 0 &&
+                          D::HostStartFailed(said)) {
+        FinishFail("the host start said: %s", said.c_str());
         return;
     }
 
