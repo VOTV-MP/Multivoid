@@ -26,6 +26,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/session/player_prefs_wire.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 
@@ -77,7 +78,9 @@ std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint
     std::vector<uint8_t> nickUtf8(nickStr.begin(), nickStr.end());
     out.push_back(static_cast<uint8_t>(nickUtf8.size()));
     out.insert(out.end(), nickUtf8.begin(), nickUtf8.end());
-    const uint8_t skinLen = static_cast<uint8_t>(skin.size() > 48 ? 48 : skin.size());
+    const uint8_t skinLen = static_cast<uint8_t>(
+        skin.size() > coop::player_prefs_wire::kMaxSkinNameBytes ? coop::player_prefs_wire::kMaxSkinNameBytes
+                                                                 : skin.size());
     out.push_back(skinLen);
     out.insert(out.end(), skin.begin(), skin.begin() + skinLen);
     out.push_back(prefsFlags);
@@ -241,6 +244,14 @@ namespace {
 bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloadLen) {
     if (payloadLen < kRosterRowMinLen) {
         UE_LOGW("roster: row payload %zu B too short -- dropping", payloadLen);
+        return true;
+    }
+    // The row's tail is a fixed layout its one builder writes in full, so a row whose lengths lie, whose end is not its
+    // payload's end or whose prefs byte has an unknown bit is refused whole here, before any field is applied (a
+    // second pass over the nick and skin lengths, which the apply below reads again).
+    const size_t tailLen = payloadLen - kRosterRowPrefixLen;
+    if (const char* why = coop::player_prefs_wire::CheckRosterTail(payload + kRosterRowPrefixLen, tailLen)) {
+        RefuseRosterRow(why);
         return true;
     }
     const uint8_t describedSlot = payload[0];

@@ -21,6 +21,7 @@
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/join_progress.h"
+#include "coop/session/player_prefs_wire.h"
 #include "coop/version.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
@@ -38,7 +39,7 @@ namespace {
 // verdict is also the wire reason, the dedup key and the log line, so the host's feed line is
 // composed from this in the player's language and never from translating the verdict.
 // GameMismatch: arg1 the server's game, arg2 the client's. The build kinds: arg1 the hash prefix.
-enum class RefuseKind : uint8_t { Malformed, GameMismatch, UnofficialBuild, OfficialBuild };
+enum class RefuseKind : uint8_t { Malformed, MalformedPrefs, GameMismatch, UnofficialBuild, OfficialBuild };
 struct RefuseLine {
     RefuseKind  kind = RefuseKind::Malformed;
     std::string arg1;
@@ -109,6 +110,10 @@ int FormatRefuseLine(char* buf, size_t size, const std::string& nickUtf8, const 
     case RefuseKind::OfficialBuild:
         return l10n::Fmt(buf, size, l10n::T("%1$s was turned away: official build %2$s [%3$s]"),
                          nickUtf8.c_str(), r.arg1.c_str(), code);
+    case RefuseKind::MalformedPrefs:
+        return l10n::Fmt(buf, size,
+                         l10n::T("%1$s was turned away: malformed join (unknown preference bits) [%2$s]"),
+                         nickUtf8.c_str(), code);
     case RefuseKind::Malformed:
         break;
     }
@@ -149,15 +154,22 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     // fields. A fail-closed refusal also covers a key that has not a key's shape, before anything compares
     // or shows it.
     std::string joinNickBytes;
+    uint8_t peerPrefs = 0;
     const bool walked = coop::net::ExtractJoinVersionFields(payload, payloadLen, &peerGame, &joinNickBytes,
                                                             &nickGiven, &peerSha, &peerOfficial,
-                                                            &peerGameBuild);
+                                                            &peerGameBuild, &peerPrefs);
     if (nickGiven) refuseNick = FromUtf8(reinterpret_cast<const uint8_t*>(joinNickBytes.data()),
                                          static_cast<int>(joinNickBytes.size()));
     if (!walked || !coop::game_build::KeyShapeOk(peerGameBuild)) {
         peerGameBuild.clear();
         verdict = "malformed join (version field missing)";
         feedLine.kind = RefuseKind::Malformed;
+    } else if (coop::player_prefs_wire::CheckPrefsByte(peerPrefs) != nullptr) {
+        // A flags byte with a bit this build does not know is a malformed Join, refused with the chain's other malformed
+        // cases (the same close code), not read with its unknown bits ignored. A Join from another build never gets here:
+        // the header's protocol version already cut it.
+        verdict = "malformed join (unknown preference bits)";
+        feedLine.kind = RefuseKind::MalformedPrefs;
     } else {
         verdict = WireVersionVerdict(peerGame, peerGameBuild,
                                      session.role() == net::Role::Host, &feedLine);

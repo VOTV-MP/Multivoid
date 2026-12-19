@@ -161,6 +161,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/player_handshake_nick.cpp
     src/coop/session/player_handshake_roster.cpp
     src/coop/session/player_handshake_version.cpp
+    src/coop/session/player_prefs_wire.cpp
     src/coop/player/item_activate.cpp
     src/coop/player/player_damage.cpp
     src/coop/player/puppet_cremation.cpp

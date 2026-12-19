@@ -271,6 +271,10 @@ msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, clie
 msgstr "[[%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]]]"
 
 #, c-format
+msgid "%1$s was turned away: malformed join (unknown preference bits) [%2$s]"
+msgstr "[[%1$s was turned away: malformed join (unknown preference bits) [%2$s]]]"
+
+#, c-format
 msgid "%1$s was turned away: malformed join (version field missing) [%2$s]"
 msgstr "[[%1$s was turned away: malformed join (version field missing) [%2$s]]]"
 

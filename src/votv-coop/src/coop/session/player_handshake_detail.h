@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/session/player_prefs_wire.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -39,6 +41,9 @@ size_t ParseSkinField(const uint8_t* p, size_t remaining, std::string* out);
 // The display prefs' refusal log closed at a session's reset, its open window's sum said (defined in
 // player_handshake_prefs.cpp).
 void ClearPrefRefusals();
+
+// A roster row refused whole at the receive check, said through the family's refusal log (the sender is the host).
+void RefuseRosterRow(const char* why);
 
 // A slot's Join carries its newest prefs: any change owed from before it is withdrawn, not applied after it
 // (defined in player_handshake_prefs.cpp).

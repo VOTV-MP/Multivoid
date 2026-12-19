@@ -18,6 +18,7 @@
 #include "coop/comms/chat_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/intent_bucket.h"
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/refusal_tally.h"
@@ -27,6 +28,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/player/skin_registry.h"
+#include "coop/session/player_prefs_wire.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -38,13 +40,15 @@
 
 namespace coop::player_handshake {
 
+namespace pw = coop::player_prefs_wire;
+
 namespace {
 
 // [u8 slot][u8 len][name ASCII] -- the SkinChange wire form; the host re-emits the same form
 // after its forgery guard.
 std::vector<uint8_t> BuildSkinChangePayload(uint8_t slot, const std::string& name) {
     std::vector<uint8_t> out;
-    const uint8_t len = static_cast<uint8_t>(name.size() > 48 ? 48 : name.size());
+    const uint8_t len = static_cast<uint8_t>(name.size() > pw::kMaxSkinNameBytes ? pw::kMaxSkinNameBytes : name.size());
     out.reserve(2 + len);
     out.push_back(slot);
     out.push_back(len);
@@ -90,8 +94,16 @@ void PushSkinChangedLine(uint8_t describedSlot, const std::string& skin) {
         coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::History);
 }
 
-// Host: the changes of each kind applied for a slot's occupant (PrefApplies); [0] skin, [1] plate, [2] colour.
+// The family's three kinds, in the order of every per-kind column below: [0] skin, [1] plate, [2] colour. The fourth
+// refusal log is the roster row's (RefuseRosterRow).
+enum Fam { kSkin = 0, kPlate = 1, kColor = 2, kRow = 3 };
+constexpr net::ReliableKind kFamKind[3] = {net::ReliableKind::SkinChange, net::ReliableKind::NameplateChange,
+                                           net::ReliableKind::NickColorChange};
+
+// Host: the changes of each kind applied for a slot's occupant (PrefApplies).
 coop::roster_ledger::PerSlotState<std::array<uint32_t, 3>> g_prefApplies;
+// Host: the pace of the answers, per sender and kind (AnswerSender).
+coop::roster_ledger::PerSlotState<std::array<net::IntentBucket, 3>> g_answerBucket;
 
 // Host: re-send a slot's change to every other ready client, the originator excluded.
 void ResendToOthers(net::Session& session, uint8_t slot, net::ReliableKind kind,
@@ -141,18 +153,51 @@ coop::roster_ledger::PerSlotState<PendingSkin>  g_pendingSkin;
 coop::roster_ledger::PerSlotState<PendingPlate> g_pendingPlate;
 coop::roster_ledger::PerSlotState<PendingColor> g_pendingColor;
 
-// The family's refusals, said at the first after a quiet spell and summed per window (coop/net/refusal_tally.h), so a
-// sender at the edge's rate cannot make the log the cost.
-net::RefusalTally g_refusals{"player_handshake prefs"};
+// The family's refusals, one log per kind and one for the roster row, each said at the first after a quiet spell and
+// summed per window (coop/net/refusal_tally.h), so a sender at the edge's rate cannot make the log the cost.
+net::RefusalTally g_refusals[4] = {net::RefusalTally{"player_handshake skin"}, net::RefusalTally{"player_handshake plate"},
+                                   net::RefusalTally{"player_handshake colour"}, net::RefusalTally{"player_handshake roster row"}};
 
-void Refuse(int sender, const char* why) {
-    g_refusals.Note(static_cast<uint8_t>(sender), why, net::RefusalTally::Clock::now());
+void Refuse(Fam fam, int sender, const char* why) {
+    g_refusals[fam].Note(static_cast<uint8_t>(sender), why, net::RefusalTally::Clock::now());
+}
+
+// A refused change is answered to its sender with the host's value (CONTRIBUTING rule 1: a refused request is answered
+// with the host's state): one packet of the same kind for the SENDER's own slot, so a client whose request was refused
+// learns what the host holds. The client drops a packet about its own slot as an echo today; making it read this
+// answer is the player-choice rows' later step, and until then the packet is the host's side of the contract.
+// Paced by the lane's own budget per sender and kind, so a flood of malformed packets cannot make the host answer
+// with a flood. Host only, and only to a client; a refusal on a client is a log line.
+void AnswerSender(net::Session& session, Fam fam, int sender) {
+    if (session.role() != net::Role::Host || sender < 1 || sender >= net::kMaxPeers) return;
+    if (!g_answerBucket[sender][fam].Take(kPrefBudget, net::NowMs())) return;
+    const uint8_t slot = static_cast<uint8_t>(sender);
+    std::vector<uint8_t> p;
+    if (fam == kSkin) {
+        const std::string& held = coop::roster_ledger::Get(sender).skin;
+        if (held.empty()) return;  // the native body has no name to say; a SkinChange names a skin
+        p = BuildSkinChangePayload(slot, held);
+    } else if (fam == kPlate) {
+        p = BuildNameplateChangePayload(slot, coop::nameplate::VisibleForSlot(sender));
+    } else {
+        p = BuildNickColorChangePayload(slot, coop::nick_color::PackedForSlot(sender));
+    }
+    session.SendReliableToSlot(sender, kFamKind[fam], p.data(), static_cast<int>(p.size()));
+}
+
+void RefuseAndAnswer(net::Session& session, Fam fam, int sender, const char* why) {
+    Refuse(fam, sender, why);
+    AnswerSender(session, fam, sender);
 }
 
 }  // namespace
 
+void RefuseRosterRow(const char* why) {
+    Refuse(kRow, 0, why);  // rows come from the host, slot 0
+}
+
 void TickPrefs(net::Session& session) {
-    g_refusals.Flush(net::RefusalTally::Clock::now());
+    for (net::RefusalTally& log : g_refusals) log.Flush(net::RefusalTally::Clock::now());
     if (session.role() != net::Role::Host) return;
     uint64_t now = 0;  // read once, and only when a value is owed
     for (int slot = 1; slot < net::kMaxPeers; ++slot) {
@@ -168,7 +213,9 @@ void TickPrefs(net::Session& session) {
     }
 }
 
-void ClearPrefRefusals() { g_refusals.Clear(); }
+void ClearPrefRefusals() {
+    for (net::RefusalTally& log : g_refusals) log.Clear();
+}
 
 void WithdrawOwedPrefs(int slot) {
     if (slot < 1 || slot >= net::kMaxPeers) return;
@@ -212,23 +259,22 @@ void AnnounceLocalSkin(net::Session& session, const std::string& name) {
 bool HandleSkinChange(net::Session& session,
                       const net::Session::ReliableMessage& msg) {
     UE_ASSERT_GAME_THREAD("ledger row skin (HandleSkinChange)");
-    if (msg.payloadLen < 2) {
-        Refuse(msg.senderPeerSlot, "a SkinChange too short");
+    if (const char* why = pw::CheckSkin(msg.payload, msg.payloadLen)) {
+        RefuseAndAnswer(session, kSkin, msg.senderPeerSlot, why);
         return true;
     }
     const uint8_t describedSlot = msg.payload[0];
     std::string name;
     if (ParseSkinField(msg.payload + 1, static_cast<size_t>(msg.payloadLen) - 1, &name) == 0 ||
         name.empty()) {
-        Refuse(msg.senderPeerSlot, "a SkinChange whose name is malformed or not a skin name");
+        RefuseAndAnswer(session, kSkin, msg.senderPeerSlot, "name malformed or not a skin name");
         return true;
     }
-    if (describedSlot >= net::kMaxPeers) return true;
 
     if (session.role() == net::Role::Host) {
         // Forgery guard: a client may only change ITS OWN skin.
         if (msg.senderPeerSlot != describedSlot || describedSlot == 0) {
-            Refuse(msg.senderPeerSlot, "a SkinChange for a slot not its own");
+            RefuseAndAnswer(session, kSkin, msg.senderPeerSlot, "a slot not its own");
             return true;
         }
         // The newest value kept, applied at the budget's pace (coop/net/latest_wins.h); an unchanged one costs a compare.
@@ -276,18 +322,17 @@ void AnnounceLocalNameplate(net::Session& session, bool visible) {
 bool HandleNameplateChange(net::Session& session,
                            const net::Session::ReliableMessage& msg) {
     UE_ASSERT_GAME_THREAD("HandleNameplateChange");
-    if (msg.payloadLen < 2) {
-        Refuse(msg.senderPeerSlot, "a NameplateChange too short");
+    if (const char* why = pw::CheckNameplate(msg.payload, msg.payloadLen)) {
+        RefuseAndAnswer(session, kPlate, msg.senderPeerSlot, why);
         return true;
     }
     const uint8_t describedSlot = msg.payload[0];
     const bool visible = msg.payload[1] != 0;
-    if (describedSlot >= net::kMaxPeers) return true;
 
     if (session.role() == net::Role::Host) {
         // Forgery guard: a client may only toggle ITS OWN plate.
         if (msg.senderPeerSlot != describedSlot || describedSlot == 0) {
-            Refuse(msg.senderPeerSlot, "a NameplateChange for a slot not its own");
+            RefuseAndAnswer(session, kPlate, msg.senderPeerSlot, "a slot not its own");
             return true;
         }
         PendingPlate& pend = g_pendingPlate[describedSlot];
@@ -334,20 +379,19 @@ void AnnounceLocalNickColor(net::Session& session, uint32_t packed) {
 bool HandleNickColorChange(net::Session& session,
                            const net::Session::ReliableMessage& msg) {
     UE_ASSERT_GAME_THREAD("HandleNickColorChange");
-    if (msg.payloadLen < 5) {
-        Refuse(msg.senderPeerSlot, "a NickColorChange too short");
+    if (const char* why = pw::CheckNickColor(msg.payload, msg.payloadLen)) {
+        RefuseAndAnswer(session, kColor, msg.senderPeerSlot, why);
         return true;
     }
     const uint8_t describedSlot = msg.payload[0];
     const uint32_t packed = msg.payload[1] != 0
         ? coop::nick_color::Pack(msg.payload[2], msg.payload[3], msg.payload[4])
         : 0u;
-    if (describedSlot >= net::kMaxPeers) return true;
 
     if (session.role() == net::Role::Host) {
         // Forgery guard: a client may only color ITS OWN nick.
         if (msg.senderPeerSlot != describedSlot || describedSlot == 0) {
-            Refuse(msg.senderPeerSlot, "a NickColorChange for a slot not its own");
+            RefuseAndAnswer(session, kColor, msg.senderPeerSlot, "a slot not its own");
             return true;
         }
         PendingColor& pend = g_pendingColor[describedSlot];

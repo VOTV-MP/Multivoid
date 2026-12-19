@@ -131,13 +131,11 @@ size_t ParseSkinField(const uint8_t* p, size_t remaining, std::string* out) {
 
 namespace {
 
-// The display-prefs flags byte (after the skin field in Join and PlayerJoined): the bit layout is
-// the wire contract, extended with new bits, never re-ordered.
-constexpr uint8_t kPrefNameplateVisible = 0x01;
-// Bit 1: the Join's sender keeps its name out of the server list and its search (net.show_my_name off). Set means HIDE, so
-// a client from before the bit, whose flags carry none, reads as showing its name. It rides the Join alone: the host's
-// roster rows never carry it (PrefsFlagsForSlot), and only the host reads it (HandleJoinMessage).
-constexpr uint8_t kPrefHideName = 0x02;
+// The display-prefs flags byte (after the skin field in Join and PlayerJoined): its bits are
+// coop::player_prefs_wire's. Bit 1 rides the Join alone: the host's roster rows never carry it (PrefsFlagsForSlot), and
+// only the host reads it (HandleJoinMessage).
+using coop::player_prefs_wire::kPrefHideName;
+using coop::player_prefs_wire::kPrefNameplateVisible;
 
 uint8_t BuildLocalPrefsFlags() {
     uint8_t f = 0;

@@ -329,6 +329,11 @@ msgstr ""
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
+msgid "%1$s was turned away: malformed join (unknown preference bits) [%2$s]"
+msgstr ""
+
+#: src/coop/session/player_handshake_version.cpp
+#, c-format
 msgid "%1$s was turned away: malformed join (version field missing) [%2$s]"
 msgstr ""
 
