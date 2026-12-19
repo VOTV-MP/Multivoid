@@ -104,8 +104,10 @@ void Tick() {
         if (g_mannequin) HideMannequin();
         return;
     }
+    // A mannequin the world took with it (a level load) is forgotten here and stood up again on the next tick.
+    if (g_mannequin && !R::IsLiveByIndex(g_mannequin, g_mannequinIdx)) { HideMannequin(); return; }
     if (!g_mannequin) SpawnMannequin();
-    if (!g_mannequin || !R::IsLiveByIndex(g_mannequin, g_mannequinIdx)) return;
+    if (!g_mannequin) return;
 
     // Apply the pending skin (hovered / current) if it changed.
     std::string want;
