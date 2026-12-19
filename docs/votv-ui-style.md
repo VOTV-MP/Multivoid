@@ -161,7 +161,7 @@ line height 1.2, in a ScrollBox with the 16 px scrollbar.
 
 **Prompt** (the Attention pop-up): 800x500, a framed title band 60 high with the title 32 white,
 a button 200x100 with its label 20. This shape is no longer ours: no window of ours is built on it.
-Join by address and the password prompt are small windows (620 wide, one label and one field, a
+Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
 second pair for the password box) under the one Footer below, and the dialogs that leave Dear
 ImGui take the same small window `[?]`. A window that takes text uses the Settings search box
 (40 high, font 16, left padding 7).

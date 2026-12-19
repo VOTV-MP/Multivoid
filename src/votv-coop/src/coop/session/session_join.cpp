@@ -1,5 +1,5 @@
 // coop/session/session_join.cpp -- the session manager's join lane: a lobby join through its master, a join by game code,
-// a Join by address to an address and a P2P connect to an identity, the join password the prompt lends
+// a Join by IP to an address and a P2P connect to an identity, the join password the prompt lends
 // them, and the version pre-flight a lobby join makes first. The host lane is session_manager.cpp.
 
 #include "coop/session/session_manager.h"
@@ -138,7 +138,7 @@ void DialFromJoinInfo(const lobby::JoinInfo& info, const std::string& password, 
     cfg.role = net::Role::Client;
     if (info.direct) {
         // A direct lobby: the master handed us the host's forwarded ip:port, a plain
-        // LanDirect dial, the browser's manual Join by address shape.
+        // LanDirect dial, the browser's manual Join by IP shape.
         std::string host;
         uint16_t port = 0;
         if (!ParseHostPort(info.addr, host, port)) {
@@ -340,7 +340,7 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
 
 bool ConnectDirect(const std::string& hostPort, net::Refusal* refused, JoinRoute route) {
     if (refused) *refused = net::Refusal{};
-    if (RefusedBySubstrate("Join by address", refused)) return false;
+    if (RefusedBySubstrate("Join by IP", refused)) return false;
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- Direct ignored"); return false; }
     std::string host;
     uint16_t port = 0;

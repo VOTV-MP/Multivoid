@@ -16,7 +16,7 @@
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
 #include "ui/native_screen_footer.h"   // Back, the one footer's button
 #include "ui/native_screen_page.h"     // the page latch the screens share
-#include "ui/server_browser_actions.h"   // Join / Join by address / Refresh, its own TU
+#include "ui/server_browser_actions.h"   // Join / Join by IP / Refresh, its own TU
 #include "ui/server_browser_filter.h"    // the checkboxes of the include row
 #include "ui/server_browser_panels.h"    // the status lines + the empty-list sentence
 #include "ui/server_browser_rows.h"      // the list model -- order, search, includes, sort, the pick

@@ -1,6 +1,6 @@
 // coop/dev/direct_password_drill.h -- [dev] DOES A REFUSED DIRECT JOIN BRING THE PLAYER BACK TO THE JOIN BY ADDRESS WINDOW?
 // Run on the CLIENT at the main menu, with the `drill_cursor` row on, no net.role and the browser not auto-opened, against a
-// host locked with a password. The drill opens the Join by address window the way a player does, empties the address box
+// host locked with a password. The drill opens the Join by IP window the way a player does, empties the address box
 // (it holds the remembered address), types net.peer:net.port, Tabs to the password box, empties it, types nothing (`missing`)
 // or a password the host does not hold (`wrong`), clicks the confirm button and watches the end state. Every menu tick it logs,
 // on a change only, whether the end-reason modal is pending, a direct-window attempt is in flight and the direct window is open.
@@ -19,7 +19,7 @@ namespace coop::dev::direct_password_drill {
 // Once per main-menu tick with the ui_menu_C. A no-op unless `direct_password_drill` names an arm. Game thread.
 void Tick(void* menu);
 
-// True when the red arm asks the Join by address window not to register its refusal listener. Latched on first call.
+// True when the red arm asks the Join by IP window not to register its refusal listener. Latched on first call.
 bool CatcherOff();
 
 }  // namespace coop::dev::direct_password_drill

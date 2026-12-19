@@ -117,11 +117,11 @@ struct JoinAttempt {
 };
 JoinAttempt CurrentJoinAttempt();
 
-// Join by address, which works with the master down: "host" or "host:port". Builds a direct
+// Join by IP, which works with the master down: "host" or "host:port". Builds a direct
 // client Config and queues a session start; raises the loading state on a good address. True
 // when accepted; false on a bad address, a busy action, or a build that starts no session
 // (`refused`, reset on entry, gets the code; the connect-failed notice is then up). `route` is how the attempt is recorded
-// (CurrentJoinAttempt): the Join by address window passes DirectScreen, every other caller leaves Other.
+// (CurrentJoinAttempt): the Join by IP window passes DirectScreen, every other caller leaves Other.
 bool ConnectDirect(const std::string& hostPort, coop::net::Refusal* refused = nullptr,
                    JoinRoute route = JoinRoute::Other);
 

@@ -6,7 +6,7 @@
 //
 //   BROWSER_OPEN=1           the Join a game button: the update check and the thanks list go to the
 //                            chosen master, as a click's do
-//   TEST_CONNECT_DIRECT=h:p  the browser's Join by address
+//   TEST_CONNECT_DIRECT=h:p  the browser's Join by IP
 //   TEST_JOIN_LOBBY=<id>     a row's Connect through the chosen master, without the row's version check
 
 #pragma once

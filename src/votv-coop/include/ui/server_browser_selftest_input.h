@@ -1,5 +1,5 @@
 // ui/server_browser_selftest_input.h -- the input-window phases of the browser's driven self-check (INPUT DIRECT, INPUT
-// TYPE: the Join by address window, typed into with real window messages), split out of
+// TYPE: the Join by IP window, typed into with real window messages), split out of
 // server_browser_selftest.cpp, which owns the phase counter, the clock and the cursor. Game thread only.
 
 #pragma once

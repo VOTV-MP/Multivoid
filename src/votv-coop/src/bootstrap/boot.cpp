@@ -15,6 +15,7 @@
 #    define VOTVCOOP_HAS_LOCAL_BOOT_HOOK 1
 #  endif
 #endif
+#include "ui/browser_input_screens.h"  // the input windows' table check
 #include "ui/game_build_dialog.h"    // the popup naming a game this Multivoid was not made for
 #include "coop/build_trust/build_trust.h"  // ComputeSelf -- this DLL's hash and type
 #include "coop/game_build/game_build.h"    // which game build runs, and what it means for us
@@ -229,6 +230,8 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     // The call and jump targets of a stretch of code (the byte decoder a native resolve walks), on a byte array of its own.
     ue_wrap::call_decode::RunSelftest();
     ui::game_build_dialog::RunSelftest();  // every variant of the popup's text formats
+    // The input windows' table: each confirm's door, what prefills, what masks, the code window's label per list.
+    ui::browser_input_screens::RunSelftest();
 
     // THE VERDICT IS A DECISION, NOT A LOG LINE.
     //

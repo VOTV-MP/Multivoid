@@ -1,6 +1,6 @@
-// ui/browser_input_screens.cpp -- the two small native windows reached from the browser:
-// Join by address (address and password) and the lobby password prompt. See
-// ui/browser_input_screens.h.
+// ui/browser_input_screens.cpp -- the small native windows reached from the browser:
+// Join by IP (address and password), Join by code (a masked code and the password the host's
+// ask uses) and the lobby password prompt. See ui/browser_input_screens.h.
 
 #include "ui/browser_input_screens.h"
 
@@ -9,6 +9,8 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
+#include "coop/net/lobby_code.h"
+#include "coop/net/master_slots.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/direct_password_drill.h"
@@ -33,6 +35,7 @@
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace ui::browser_input_screens {
@@ -46,6 +49,8 @@ namespace sm = coop::session_manager;
 namespace TF = ui::native_text_field;
 namespace NK = ui::native_keys;
 namespace SB = ui::server_browser_page;
+namespace LC = coop::net::lobby_code;
+namespace MS = coop::net::master_slots;
 
 using ue_wrap::FLinearColor;
 
@@ -70,13 +75,17 @@ struct Screen {
     void*      backBtn = nullptr;
     void*      okBtn   = nullptr;
     void*      status  = nullptr;
+    void*      label   = nullptr;   // the first box's label, which the code window rewrites at every showing
+    void*      label2  = nullptr;   // the second box's label, nullptr unless the Spec asks for one
     TF::Field* field   = nullptr;
     TF::Field* field2  = nullptr;   // nullptr unless the Spec asks for one
     int32_t    index   = -1;
     std::string lastStatus;
 };
 
-Screen  g_screen[2];                 // indexed by Kind
+// How many windows there are: the Spec table's size, which every loop over the windows takes.
+constexpr int kScreens = 3;
+Screen  g_screen[kScreens];          // indexed by Kind
 
 // Which lobby the password prompt is for, captured when Connect was pressed rather than read
 // back from the selection at OK: the list re-fetches every 5 s and a refresh re-sorts it, so
@@ -98,9 +107,16 @@ NS::PageOwner g_page("browser_input_screens");
 // Which input window is up, or -1: the one whose page the owner holds.
 int OpenIdx() {
     if (!g_page.Shown()) return -1;
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < kScreens; ++i)
         if (g_screen[i].index == g_page.OurIndex()) return i;
     return -1;
+}
+
+// Whether every window of the table is built in this menu instance.
+bool AllBuilt() {
+    for (const Screen& s : g_screen)
+        if (!s.root) return false;
+    return true;
 }
 
 int     g_buildAttempts = 0;
@@ -113,43 +129,72 @@ std::atomic<bool>     g_wantClose{false};
 std::atomic<uint64_t> g_wantAtMs{0};
 constexpr uint64_t kIntentTtlMs = 20000;
 
-// The inverse of Idx. Two call sites open-coded the ternary, and a third screen would
-// have made both confirm the wrong one.
-Kind KindOf(int idx) {
-    return idx == 0 ? Kind::DirectConnect : Kind::LobbyPassword;
-}
-
-int Idx(Kind k) {
-    return k == Kind::DirectConnect ? 0 : 1;
-}
+// The door a window's confirm goes to: what it hands the typed text to.
+enum class Door { Address, Lobby, Code };
 
 // What each screen says, in one table so the screens cannot drift into different idioms.
 // The texts are marked English (msgids), looked up where they are drawn; the confirm word is a
-// button's lone word and takes the surface's context.
+// button's lone word and takes the surface's context. A row's place is its Kind's value.
 struct Spec {
+    Door        door;
     const char* title;
     const char* label;
     const char* hint;
     const char* confirm;
     int32_t     maxLen;
-    // An optional second field; a null label means one box, which is every window but Direct
-    // connect. A Spec row rather than a Kind branch in the builder, so the two shapes differ in
-    // data, not in construction.
+    // An optional second field; a null label means one box, which is the lobby password prompt. A
+    // Spec row rather than a Kind branch in the builder, so the shapes differ in data, not in
+    // construction.
     const char* label2  = nullptr;
     const char* hint2   = nullptr;
     int32_t     maxLen2 = 0;
+    // Whether the first box masks what is typed: a password, and a game code (a capability on a stream).
+    bool        maskFirst = false;
 };
-const Spec kSpec[2] = {
+// The two names the code box's label takes. The custom list has no name of its own to show.
+constexpr const char* kCodeLabelPublic = L10N_MARK("Game code (public list)");
+constexpr const char* kCodeLabelCustom = L10N_MARK("Game code (custom list)");
+
+const Spec kSpec[kScreens] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
     // matches the LobbyPassword window's.
-    {L10N_MARK("Join by address"), L10N_MARK("Server address"),
+    {Door::Address, L10N_MARK("Join by IP"), L10N_MARK("Server address"),
      L10N_MARK("For Open port games: the host's address, or address:port."), L10N_MARK_C("server_browser", "Connect"), 64,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64},
     // The cap is 64 codepoints, not the generated length: a host may replace the generated password
     // with anything they can say out loud.
-    {L10N_MARK("Password"), L10N_MARK("Server password"), L10N_MARK("password"),
-     L10N_MARK_C("server_browser", "Join"), 64},
+    {Door::Lobby, L10N_MARK("Password"), L10N_MARK("Server password"), L10N_MARK("password"),
+     L10N_MARK_C("server_browser", "Join"), 64, nullptr, nullptr, 0, true},
+    // The code box is masked and holds a typed code with its dash and any blanks (16 is room, not the code's 9); its label is
+    // set at every showing from the selected list (kCodeLabelPublic / kCodeLabelCustom), and the second box is the password the
+    // host's ask uses, shown and empty as the IP window's is.
+    {Door::Code, L10N_MARK("Join by code"), kCodeLabelPublic, L10N_MARK("ABCD-2345"),
+     L10N_MARK_C("server_browser", "Join"), 16,
+     L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64, true},
 };
+static_assert(sizeof(kSpec) / sizeof(kSpec[0]) == kScreens, "one Spec row per window");
+
+// The inverse of Idx. Two call sites open-coded the ternary, and a third screen would
+// have made both confirm the wrong one: the table's order is the Kind's value, and a selftest holds it.
+Kind KindOf(int idx) { return static_cast<Kind>(idx); }
+int  Idx(Kind k) { return static_cast<int>(k); }
+
+Door DoorOf(Kind k) { return kSpec[Idx(k)].door; }
+
+// Only the IP window opens with the last address that was accepted. A game code is never written anywhere and so is never read
+// back, and the password prompt opens empty like every password box.
+bool PrefillsFromIni(Kind k) { return DoorOf(k) == Door::Address; }
+
+// What the code window shows for the selected list and for what holds a join by code back (lobby_code::CodeJoinRefusal): the
+// label's msgid or the refusal's own text, and whether the boxes and the confirm are there.
+struct CodeView {
+    std::string label;      // the msgid to look up
+    bool        boxes = true;
+};
+CodeView CodeViewFor(const std::string& refusal, int selectedSlot) {
+    if (!refusal.empty()) return {refusal, false};
+    return {selectedSlot == MS::kCustomIndex ? kCodeLabelCustom : kCodeLabelPublic, true};
+}
 
 // Everything this screen has bound, released together: the fields, whose Release drops their delegate entries and
 // registry rows, and the two buttons' click rows. A leaked row would keep answering for a widget that died with the
@@ -206,13 +251,16 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
         return false;
     void* col = shell.column;
 
-    NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-    // The password prompt's box and the Join by address window's second box mask what is typed.
+    s.label = NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
+    // A refusal's text can replace the code window's label (CodeViewFor), and it wraps in the column.
+    if (s.label && spec.door == Door::Code) U::SetAutoWrapText(s.label, true);
+    // The password prompt's box, the code box and the second box of the two join windows mask what is typed.
     s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, kFieldW,
-                         kind == Kind::LobbyPassword);
+                         spec.maskFirst);
     if (!s.field) return false;
     if (spec.label2) {
-        NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label2)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
+        s.label2 = NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label2)).c_str(), 16, kAccent,
+                               NS::kJustLeft, 0.f);
         s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, kFieldW,
                               true);
         // The first field is released on the way out: this builder is retried from the menu tick,
@@ -272,40 +320,71 @@ void Declined(Screen& s, const char* why, const FLinearColor& col) {
     SetStatus(s, why, col);
 }
 
-// The confirm, each screen's one action. The address is written to the ini so the answer
-// survives the session.
-void Confirm(Kind kind) {
-    Screen& s = g_screen[Idx(kind)];
+// The lobby password prompt's confirm: the typed password joins the row the prompt was opened for.
+void ConfirmLobbyPassword(Screen& s) {
     const std::string value = TF::Text(s.field);
-    if (kind == Kind::LobbyPassword) {
-        if (value.empty()) {
-            Declined(s, l10n::T("Type the password this server was locked with."), kBad);
-            return;
-        }
-        // Handed over, never stored: SetJoinPassword holds it for one join attempt and nothing
-        // writes it to the ini, the file people paste into bug reports.
-        sm::SetJoinPassword(value);
-        coop::net::Refusal refused;
-        if (!sm::JoinLobby(g_pendingJoin.masterUrl, g_pendingJoin.lobbyId,
-                           g_pendingJoin.displayName, g_pendingJoin.hostProto,
-                           g_pendingJoin.hostGame, g_pendingJoin.hostGameBuild, &refused)) {
-            // Dropped on a refusal, so it cannot ride into the next connection the player makes.
-            sm::SetJoinPassword("");
-            // A refusal before the start is on screen as the connect-failed notice already.
-            if (refused.code == coop::net::EndReason::None)
-                Declined(s, l10n::T("Could not start that connection -- another action is already "
-                                    "in flight."), kBad);
-            else
-                UE_LOGI("browser_input_screens: confirm declined -- the join was refused before it started (code %d), "
-                        "the connect-failed notice says why", static_cast<int>(refused.code));
-            return;
-        }
-        UE_LOGI("browser_input_screens: join with a password accepted -- join_progress "
-                "owns the player from here");
-        Hide("joining");
+    if (value.empty()) {
+        Declined(s, l10n::T("Type the password this server was locked with."), kBad);
         return;
     }
+    // Handed over, never stored: SetJoinPassword holds it for one join attempt and nothing
+    // writes it to the ini, the file people paste into bug reports.
+    sm::SetJoinPassword(value);
+    coop::net::Refusal refused;
+    if (!sm::JoinLobby(g_pendingJoin.masterUrl, g_pendingJoin.lobbyId,
+                       g_pendingJoin.displayName, g_pendingJoin.hostProto,
+                       g_pendingJoin.hostGame, g_pendingJoin.hostGameBuild, &refused)) {
+        // Dropped on a refusal, so it cannot ride into the next connection the player makes.
+        sm::SetJoinPassword("");
+        // A refusal before the start is on screen as the connect-failed notice already.
+        if (refused.code == coop::net::EndReason::None)
+            Declined(s, l10n::T("Could not start that connection -- another action is already "
+                                "in flight."), kBad);
+        else
+            UE_LOGI("browser_input_screens: confirm declined -- the join was refused before it started (code %d), "
+                    "the connect-failed notice says why", static_cast<int>(refused.code));
+        return;
+    }
+    UE_LOGI("browser_input_screens: join with a password accepted -- join_progress "
+            "owns the player from here");
+    Hide("joining");
+}
 
+// The Join by code window's confirm. What is typed is classified first (lobby_code), and a text that is no code is answered here
+// and sent nowhere. Neither the code nor any piece of it is logged, stored in the ini or kept in a variable: it lives in this
+// window's masked box, which Hide empties on every close but the join's own (a password refusal brings the window back with the
+// code still in it, and the box is cleared once the join ends any other way).
+void ConfirmCode(Screen& s) {
+    const std::optional<std::string> sendable = LC::NormaliseForSend(TF::Text(s.field));
+    if (!sendable) {
+        Declined(s, l10n::T(LC::kNotACode), kBad);
+        return;
+    }
+    const std::string problem = LC::MasterProblem(MS::Selected().url, MS::SelectedIndex());
+    if (!problem.empty()) {
+        Declined(s, l10n::T(problem.c_str()), kBad);
+        return;
+    }
+    // The password is this window's second box, set unconditionally as the IP window's is: an empty box is both "this server
+    // has none" and the clear that stops a value typed for a previous server riding along.
+    coop::net::Refusal refused;
+    if (!sm::JoinByCode(*sendable, s.field2 ? TF::Text(s.field2) : std::string(), &refused)) {
+        sm::SetJoinPassword("");
+        // A refusal before the start is on screen as the connect-failed notice already.
+        if (refused.code == coop::net::EndReason::None)
+            Declined(s, l10n::T("Could not start that connection -- another action is already in flight."), kBad);
+        else
+            UE_LOGI("browser_input_screens: confirm declined -- the join was refused before it started (code %d), "
+                    "the connect-failed notice says why", static_cast<int>(refused.code));
+        return;
+    }
+    UE_LOGI("browser_input_screens: join by code accepted -- join_progress owns the player from here");
+    Hide("joining");
+}
+
+// The Join by IP window's confirm. The address is written to the ini so the answer survives the session.
+void ConfirmAddress(Screen& s) {
+    const std::string value = TF::Text(s.field);
     if (value.empty()) {
         Declined(s, l10n::T("Type an address first -- host or host:port."), kBad);
         return;
@@ -342,6 +421,37 @@ void Confirm(Kind kind) {
     Hide("connecting");
 }
 
+// Each window's confirm goes to the door its table row names.
+void Confirm(Kind kind) {
+    Screen& s = g_screen[Idx(kind)];
+    switch (DoorOf(kind)) {
+    case Door::Lobby:   ConfirmLobbyPassword(s); return;
+    case Door::Code:    ConfirmCode(s); return;
+    case Door::Address: ConfirmAddress(s); return;
+    }
+}
+
+// The code window's label, boxes and confirm for the moment it shows: the selected list's name over the code box, or what holds
+// a join by code back in its place with the boxes gone and nothing to confirm. Set at every showing, since the selected list
+// can change between two.
+void ApplyCodeView(Screen& s) {
+    const CodeView view = CodeViewFor(LC::CodeJoinRefusal(), MS::SelectedIndex());
+    if (s.label)
+        E::SetWidgetText(s.label, coop::text::FromUtf8Lossy(l10n::T(view.label.c_str())).c_str());
+    const uint8_t vis = view.boxes ? 0 : 1;   // Visible, or Collapsed
+    if (s.field)  E::SetWidgetVisibility(TF::Box(s.field), vis);
+    if (s.label2) E::SetWidgetVisibility(s.label2, vis);
+    if (s.field2) E::SetWidgetVisibility(TF::Box(s.field2), vis);
+    if (s.okBtn)  NS::SetFooterButtonEnabled(s.okBtn, view.boxes);
+}
+
+// A window that held a code lets it go: both boxes empty. A caller with no such window (not built yet) does nothing.
+void ClearCodeBoxes() {
+    Screen& s = g_screen[Idx(Kind::JoinCode)];
+    if (s.field) TF::SetText(s.field, std::string());
+    if (s.field2) TF::SetText(s.field2, std::string());
+}
+
 // Wait: the switcher's index could not be read and no page is known to return to, so nothing was
 // written; the caller keeps its open intent and asks again next tick.
 NS::PageOwner::ShowResult Show(Kind kind) {
@@ -357,26 +467,28 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     s.lastStatus.clear();
     SetStatus(s, "", kText);
 
-    // Prefilled from the row it writes, except the password, which opens empty: the address is the
-    // player's own, while a box carrying the last server's secret is a leak between two lobbies.
-    if (kind == Kind::LobbyPassword)      TF::SetText(s.field, std::string());
-    else
-        TF::SetText(s.field,
-                    coop::config::ResolveString(::coop::config_registry::rows::browser_lastdirect));
-    // The second box opens empty for the same reason.
+    // A refused password sends the player back to the window that started the join (ui/password_catcher): the IP window gets its
+    // address filled, the code window keeps the code it holds, the password box is cleared and focused, and the reason shows
+    // under the boxes. An ask for the other window is left for it.
+    const bool codeWindow = DoorOf(kind) == Door::Code;
+    ui::password_catcher::Ask ask;
+    const bool asked = DoorOf(kind) != Door::Lobby && ui::password_catcher::AskIsForCode() == codeWindow &&
+                       ui::password_catcher::TakeAsk(ask);
+    // The IP window opens with the last address accepted, the player's own; a game code is never read from anywhere, and the
+    // code window opens empty unless it is the one a password ask returns to. The password box opens empty for the same
+    // reason as every box that holds a secret: one carrying the last server's is a leak between two lobbies.
+    if (PrefillsFromIni(kind))
+        TF::SetText(s.field, coop::config::ResolveString(::coop::config_registry::rows::browser_lastdirect));
+    else if (!(codeWindow && asked))
+        TF::SetText(s.field, std::string());
     if (s.field2) TF::SetText(s.field2, std::string());
+    if (codeWindow) ApplyCodeView(s);
     // Focused on open, on the box the player always fills in. The engine's own Tab navigation moves to
     // the other; so does a click, which focuses the box it lands on.
     TF::Focus(s.field);
-    // A refused password sends the player back here (ui/password_catcher): the address filled, the password box cleared and
-    // focused, and the reason under the boxes.
-    ui::password_catcher::Ask ask;
-    if (kind == Kind::DirectConnect && ui::password_catcher::TakeAsk(ask)) {
-        TF::SetText(s.field, ask.address);
-        if (s.field2) {
-            TF::SetText(s.field2, std::string());
-            TF::Focus(s.field2);
-        }
+    if (asked) {
+        if (!codeWindow) TF::SetText(s.field, ask.address);
+        if (s.field2) TF::Focus(s.field2);
         SetStatus(s, ask.line, kBad);
     }
     UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
@@ -389,6 +501,9 @@ void Hide(const char* why) {
         Screen& s = g_screen[open];
         TF::Blur(s.field);
         if (s.field2) TF::Blur(s.field2);
+        // The code window keeps its box only while its own join runs (the confirm hides it as "joining"); any other close,
+        // Back and Escape included, lets the code go.
+        if (open == Idx(Kind::JoinCode) && std::strcmp(why, "joining") != 0) ClearCodeBoxes();
     }
     g_page.Hide(g_switcher, why);
 }
@@ -506,7 +621,8 @@ void OnMenuTick(void* menu, void* switcher) {
     g_switcher = switcher;
     // A password refusal of a direct join is consumed before any notice is stashed (the catcher); its ask opens the window.
     ui::password_catcher::Install();
-    if (ui::password_catcher::Tick()) RequestOpen(Kind::DirectConnect);
+    if (ui::password_catcher::Tick())
+        RequestOpen(ui::password_catcher::AskIsForCode() ? Kind::JoinCode : Kind::DirectConnect);
     coop::dev::text_field_drill::Tick(menu);
     coop::dev::direct_password_drill::Tick(menu);
 
@@ -522,8 +638,11 @@ void OnMenuTick(void* menu, void* switcher) {
         g_page.ForgetMenu();
         g_buildAttempts = 0;
     }
+    // A code join that ended some way the dialog answers: the code the window kept for a password ask is not wanted now.
+    // After the menu check above, so the box it empties belongs to the live menu.
+    if (ui::password_catcher::TakeCodeSpent()) ClearCodeBoxes();
 
-    if (!g_screen[0].root || !g_screen[1].root) {
+    if (!AllBuilt()) {
         // Backed off, since the retry is not free: each attempt walks the switcher's children with
         // an engine call and a string per child, plus a donor lookup, every menu tick, on exactly
         // the path a version migration lands on.
@@ -547,16 +666,14 @@ void OnMenuTick(void* menu, void* switcher) {
         }
         // A failed build counts, so a build that fails for another reason also backs off instead of
         // re-spawning widgets every tick.
-        if (!g_screen[0].root && !BuildOne(switcher, Kind::DirectConnect, backDonor)) {
+        for (int i = 0; i < kScreens; ++i) {
+            if (g_screen[i].root || BuildOne(switcher, KindOf(i), backDonor)) continue;
             if (++g_buildAttempts >= 15) g_toldTheUser = true;
             return;
         }
-        if (!g_screen[1].root && !BuildOne(switcher, Kind::LobbyPassword, backDonor)) {
-            if (++g_buildAttempts >= 15) g_toldTheUser = true;
-            return;
-        }
-        UE_LOGI("browser_input_screens: input windows built (direct=%d password=%d)",
-                g_screen[0].index, g_screen[1].index);
+        UE_LOGI("browser_input_screens: input windows built (direct=%d password=%d code=%d)",
+                g_screen[Idx(Kind::DirectConnect)].index, g_screen[Idx(Kind::LobbyPassword)].index,
+                g_screen[Idx(Kind::JoinCode)].index);
     }
 
     if (g_wantClose.exchange(false, std::memory_order_relaxed)) Hide("requested");
@@ -583,7 +700,7 @@ void OnMenuTick(void* menu, void* switcher) {
     if (open < 0) {
         const std::optional<int32_t> live = NS::ActiveIndex();
         if (!live || *live < 0) return;   // no reading: nothing to revive on
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < kScreens; ++i) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
             g_esc.Reset();
@@ -600,6 +717,7 @@ void OnMenuTick(void* menu, void* switcher) {
             // close the browser.
             TF::Blur(g_screen[open].field);
             TF::Blur(g_screen[open].field2);
+            if (open == Idx(Kind::JoinCode)) ClearCodeBoxes();   // left by something other than its own join
             return;
         case NS::PageOwner::Step::Idle:
         case NS::PageOwner::Step::Held:
@@ -611,6 +729,47 @@ void OnMenuTick(void* menu, void* switcher) {
     }
 
     PollChrome();
+}
+
+bool RunSelftest() {
+    static bool ran = false;
+    static bool passed = false;
+    if (ran) return passed;
+    ran = true;
+    int total = 0, pass = 0;
+    auto check = [&](bool ok, const char* what) {
+        ++total;
+        if (ok) { ++pass; return; }
+        UE_LOGE("browser_input_screens selftest: FAIL %s", what);
+    };
+    const Kind kinds[] = {Kind::DirectConnect, Kind::LobbyPassword, Kind::JoinCode};
+    for (const Kind k : kinds) check(KindOf(Idx(k)) == k, "a kind reads back from its index");
+    check(sizeof(kinds) / sizeof(kinds[0]) == static_cast<size_t>(kScreens), "every kind has a window");
+    // Each confirm reaches the door its window is for: a code typed in the code window must never reach the address door.
+    check(DoorOf(Kind::DirectConnect) == Door::Address, "the IP window's confirm goes to the address door");
+    check(DoorOf(Kind::JoinCode) == Door::Code, "the code window's confirm goes to the code door");
+    check(DoorOf(Kind::LobbyPassword) == Door::Lobby, "the password prompt's confirm goes to the lobby door");
+    // Nothing but the IP window opens with a remembered text; the code and the passwords are never read back.
+    check(PrefillsFromIni(Kind::DirectConnect), "the IP window prefills the last address");
+    check(!PrefillsFromIni(Kind::JoinCode) && !PrefillsFromIni(Kind::LobbyPassword), "no secret is prefilled");
+    check(kSpec[Idx(Kind::JoinCode)].maskFirst && kSpec[Idx(Kind::LobbyPassword)].maskFirst &&
+              !kSpec[Idx(Kind::DirectConnect)].maskFirst,
+          "the code box and the password prompt mask, the address box shows");
+    check(kSpec[Idx(Kind::JoinCode)].label2 != nullptr && kSpec[Idx(Kind::DirectConnect)].label2 != nullptr &&
+              kSpec[Idx(Kind::LobbyPassword)].label2 == nullptr,
+          "the two join windows carry the host's password box");
+    // The code window's label names the selected list, and a refusal takes the boxes' place.
+    const CodeView pub = CodeViewFor(std::string(), MS::kOfficialIndex);
+    const CodeView cust = CodeViewFor(std::string(), MS::kCustomIndex);
+    check(pub.boxes && pub.label == kCodeLabelPublic, "the public list's label");
+    check(cust.boxes && cust.label == kCodeLabelCustom, "the custom list's label");
+    check(pub.label != cust.label, "the two lists read differently");
+    const CodeView held = CodeViewFor("held back for a reason", MS::kOfficialIndex);
+    check(!held.boxes && held.label == "held back for a reason", "a refusal replaces the label and takes the boxes away");
+    passed = pass == total;
+    if (passed) UE_LOGI("browser_input_screens selftest: ALL PASS (%d checks)", total);
+    else UE_LOGE("browser_input_screens selftest: %d/%d checks passed", pass, total);
+    return passed;
 }
 
 }  // namespace ui::browser_input_screens

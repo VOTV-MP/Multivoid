@@ -34,7 +34,7 @@ and the order moves only on a header click or Refresh), a 292 px pane at the rig
 About with the name, the day, the version and the host's description, then the folding Players and More info
 sections, one open at a time; the players and the description come from the master's detail of the picked row,
 asked for when it is picked), an include row and a
-footer (Back, Join by address, the status line, Join). A row shows a lock mark, the name,
+footer (Back, Join by IP, Join by code, the status line, Join). A row shows a lock mark, the name,
 the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
 table's 64-row cut. Typing in the search box narrows the list by server name; Enter on 3 to 20 characters

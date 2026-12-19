@@ -43,6 +43,7 @@ constexpr float kRefreshW = 110.f, kRefreshH = 32.f, kGapPx = 8.f;
 void* g_join    = nullptr;
 void* g_refresh = nullptr;
 void* g_direct  = nullptr;
+void* g_code    = nullptr;
 // What Join was last set to (1 enabled, 0 not), -1 for not yet: the screen is built enabled, and a rebuilt one starts over.
 int g_enabledFor = -1;
 
@@ -67,8 +68,12 @@ void DoDirect() {
     g_lastOutcome = "direct";
     ui::browser_input_screens::Open(ui::browser_input_screens::Kind::DirectConnect);
 }
+void DoCode() {
+    g_lastOutcome = "code";
+    ui::browser_input_screens::Open(ui::browser_input_screens::Kind::JoinCode);
+}
 
-// The three buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the window
+// The four buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the window
 // it happened in, so no foreground test is needed, and a button the chosen slot disables raises none. The browser acts only
 // while it is the screen on show, since a click delivered as it closed is stale.
 void OnClicked(void* button, void* /*params*/) {
@@ -76,6 +81,7 @@ void OnClicked(void* button, void* /*params*/) {
     if (button == g_join)         Join();
     else if (button == g_refresh) DoRefresh();
     else if (button == g_direct)  DoDirect();
+    else if (button == g_code)    DoCode();
 }
 
 }  // namespace
@@ -92,8 +98,10 @@ bool BuildRefresh(void* strip, void* donorBtn) {
 
 bool BuildFooter(void* footer, void* donorBtn) {
     if (!footer) return false;
-    g_direct = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by address")).c_str());
+    g_direct = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by IP")).c_str());
     if (!g_direct) return false;
+    g_code = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by code")).c_str());
+    if (!g_code) return false;
     void* status = NS::BuildFooterStatus(footer);
     if (!status || !ui::server_browser_panels::BuildStatus(status)) return false;
     g_join = NS::BuildFooterPrimary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Join")).c_str());
@@ -166,8 +174,9 @@ bool BindEvents() {
         UE_LOGW("server_browser_actions: the buttons' click bind is switched off by browser_actions_bind_off");
         return true;
     }
-    return g_join && g_refresh && g_direct && WC::BindClicked(g_join, &OnClicked) &&
-           WC::BindClicked(g_refresh, &OnClicked) && WC::BindClicked(g_direct, &OnClicked);
+    return g_join && g_refresh && g_direct && g_code && WC::BindClicked(g_join, &OnClicked) &&
+           WC::BindClicked(g_refresh, &OnClicked) && WC::BindClicked(g_direct, &OnClicked) &&
+           WC::BindClicked(g_code, &OnClicked);
 }
 
 void SyncEnabled() {
@@ -187,7 +196,8 @@ void Forget() {
     WC::Unbind(g_join);
     WC::Unbind(g_refresh);
     WC::Unbind(g_direct);
-    g_join = g_refresh = g_direct = nullptr;
+    WC::Unbind(g_code);
+    g_join = g_refresh = g_direct = g_code = nullptr;
     g_enabledFor = -1;
 }
 

@@ -61,7 +61,7 @@ const char* StepWaits(Step s) {
     switch (s) {
     case Step::WaitReady:    return "the Join a game button to be injected";
     case Step::WaitBrowser:  return "the browser to open";
-    case Step::WaitInput:    return "the Join by address window and its address box";
+    case Step::WaitInput:    return "the Join by IP window and its address box";
     case Step::Aim:          return "the posted pointer to be on the address box or the confirm button";
     case Step::Down:         return "the button-down message to be posted";
     case Step::Up:           return "the button-up message to be posted";
@@ -145,7 +145,7 @@ bool Judge() {
     if (ui::end_reason_dialog::IsOpen()) {
         JP::Notice notice;
         const char* id = JP::PeekNotice(notice) ? coop::net::Describe(notice.code).id : "?";
-        std::snprintf(what, sizeof(what), "the end-reason modal opened for %s and the Join by address window is %s", id,
+        std::snprintf(what, sizeof(what), "the end-reason modal opened for %s and the Join by IP window is %s", id,
                       open ? "open" : "not open");
         Finish(RV::Outcome::Fail, what);
         return true;
@@ -164,7 +164,7 @@ bool Judge() {
     // The click was read and the window never closed for a join: the confirm started nothing.
     if (!g_closed) {
         if (sm::CurrentJoinAttempt().route != sm::JoinRoute::DirectScreen && PC::ClickHandled(g_aim)) {
-            Finish(RV::Outcome::Fail, "the confirm click was read and the Join by address window armed no join");
+            Finish(RV::Outcome::Fail, "the confirm click was read and the Join by IP window armed no join");
             return true;
         }
         return false;

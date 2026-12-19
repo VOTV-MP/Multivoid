@@ -30,6 +30,7 @@ std::mutex g_mu;
 Recorded   g_recorded;
 Ask        g_ask;
 bool       g_askPending = false;
+bool       g_codeSpent = false;
 
 // join_progress::SetRefusalListener: called from inside Fail and RefuseJoin before the notice is stashed. True consumes the
 // refusal. It records and returns; the window opens on the menu tick, since the engine is the game thread's.
@@ -39,6 +40,12 @@ bool OnRefusal(coop::net::EndReason code) {
     const bool password = wrong || code == EndReason::PasswordMissing || code == EndReason::PasswordRequired;
     const sm::JoinAttempt attempt = sm::CurrentJoinAttempt();
     const bool fromCode = attempt.route == sm::JoinRoute::CodeScreen;
+    if (fromCode && !password) {
+        // The code join ended some other way, which the dialog answers; the code the window kept is no longer wanted.
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_codeSpent = true;
+        return false;
+    }
     if (!password) return false;
     if (attempt.route != sm::JoinRoute::DirectScreen && !fromCode) return false;
     std::lock_guard<std::mutex> lk(g_mu);
@@ -73,6 +80,18 @@ bool Tick() {
         UE_LOGI("password-catcher: %s refusal consumed before the stash -- the direct window reopens for %s",
                 in.wrong ? "wrong password" : "password needed", in.address.c_str());
     return true;
+}
+
+bool AskIsForCode() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_askPending && g_ask.code;
+}
+
+bool TakeCodeSpent() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    const bool spent = g_codeSpent;
+    g_codeSpent = false;
+    return spent;
 }
 
 bool TakeAsk(Ask& out) {

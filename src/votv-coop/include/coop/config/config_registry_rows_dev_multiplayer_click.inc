@@ -12,7 +12,7 @@ CFG_ENUM(multiplayer_click_drill, "multiplayer_click_drill", "dev", "off", "off|
     "effect is missing.")
 CFG_FLAG(browser_actions_bind_off, "browser_actions_bind_off", "dev", false, "VOTVCOOP_BROWSER_ACTIONS_BIND_OFF",
     "The multiplayer_click_drill's red arm for 'actions': the server browser's Back and its action bar (Join, "
-    "Update list, Join by address) are built without catching their clicks, so the posted click "
+    "Update list, Join by IP) are built without catching their clicks, so the posted click "
     "on Update list asks for no refresh and the drill says FAIL.")
 CFG_FLAG(multiplayer_click_bind_off, "multiplayer_click_bind_off", "dev", false,
     "VOTVCOOP_MULTIPLAYER_CLICK_BIND_OFF",
