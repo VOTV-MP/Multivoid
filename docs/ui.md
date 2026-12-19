@@ -44,8 +44,8 @@ servers join the name matches. Four include boxes (No guests yet, Full, Locked, 
 that class; the summary row between the table and the include row says how many are left out (one dim line:
 the count and its age, or "Showing N of M" when the table cut), and the footer's status line shows a box's
 explanation while the pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
-`browser.include.locked` and `browser.include.other_versions` (`ui/server_browser_filter`; Other
-versions starts unchecked, the rest checked), and "Other versions" stands for the Join gate's own test,
+`browser.include.locked` and `browser.include.other_versions` (`ui/server_browser_filter`; all four
+start checked), and "Other versions" stands for the Join gate's own test,
 `session_manager::VersionMismatchTier`. A double click or Enter on a row joins it, Up and Down move the
 pick, Esc goes back. Two tabs
 at the left of the top strip, Public and Custom, pick which master's list it is, the chosen one

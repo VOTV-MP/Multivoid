@@ -242,7 +242,7 @@ CFG_FLAG(browser_include_full, "browser.include.full", "ui", true, nullptr,
 CFG_FLAG(browser_include_locked, "browser.include.locked", "ui", true, nullptr,
     "Show servers that ask for a password in the server browser (remembered automatically from the checkbox on that "
     "screen).")
-CFG_FLAG(browser_include_other_versions, "browser.include.other_versions", "ui", false, nullptr,
+CFG_FLAG(browser_include_other_versions, "browser.include.other_versions", "ui", true, nullptr,
     "Show servers you could not join, a different game version or mod build, in the server browser (remembered "
     "automatically from the checkbox on that screen).")
 CFG_FLAG(multiplayer_menu_off, "multiplayer_menu_off", "ui", false, nullptr,
