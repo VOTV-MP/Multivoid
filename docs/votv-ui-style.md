@@ -292,3 +292,52 @@ full resolution, and the small ones cannot resolve a four-pixel band; any sub-fo
 this page inherits that doubt and is re-sampled against the full-resolution capture before it is
 relied on. Sample a repeated pattern in two places before attributing it to an object: a single
 scanline is the sum of a widget stack and says nothing about which widget owns which pixel.
+
+## Native notice modal and notification feed
+
+Two native pieces the game already has, recorded so a coop surface reuses them and never builds a lookalike
+(augment the game's own screen, principle 6). Classes are the game's Blueprints, read from their decompiled form.
+
+### The "Attention" modal on the Start game slot screen `[V]`
+
+- **Look.** A bordered charcoal frame (the `inst_uiBorder` material) centred over the slot list, with a black title
+  bar holding "Attention" in large white monospace, centred. Under it a black scroll area with white body text and a
+  thin light scrollbar thumb at the right edge. At the bottom a checkbox row: an empty dark box and the label
+  "Do not show this message again" in amber (the interactive-label orange of the Text table). Below the frame, flush
+  to its bottom edge, a separate grey button "Proceed" with an orange label (`#FF8900`, the standalone-button label).
+- **Class.** It is NOT its own widget: it is the child canvas `canvas_saveMessage` inside `ui_saveSlots_C`
+  (`ui_saveSlots_C`, checkbox `checkbox_dontShow`). Title and body are baked
+  into the widget tree, not set by a function: single-purpose, no title/body/button inputs. The other native confirm,
+  `ui_mess_C` (`ui_mess.cpp:68`, `upd(int action, saveSlot)`), only switches between two fixed texts ("Delete save
+  slot?" / "Reset save slot?") and is not generic either.
+- **Who shows it.** Visible by default; the slot screen's setup hides it when the profile holds the flag:
+  `ui_saveSlots.cpp:164-173` reads `save_main.dontShopSaveDisclaimer` and collapses `canvas_saveMessage`
+  (`SetVisibility(0x1)` = Collapsed) when it is true.
+- **Flag.** `dontShopSaveDisclaimer` (the typo is the game's), a bool in `save_main`
+  (`save_main_C`): the profile save, not the settings struct.
+- **Dismiss.** The checkbox only latches a local bool (`ui_saveSlots.cpp:810-815`, bound event `:844`). Proceed
+  (`:821-827`, bound event `:836`) writes the bool into `save_main`, calls `save_main->save()` and collapses the
+  canvas. Proceed closes it whether the box is ticked or not.
+- **For us.** A coop notice that must block until acknowledged cannot call this one. [?] Build our own from the game's
+  brushes (this page's frame, title bar and orange button); never reuse `canvas_saveMessage` for other text. A
+  "do not show again" flag of ours lives in our own config, never in `save_main`.
+
+### The right-side notification feed `[V]`
+
+- **Look.** Small rows stacked at the right edge over the menu. Each row is a round blue "i" icon on the left and one
+  line of white bold pixel text, right-aligned in the stack, no frame and no fill. Rows in the capture: "Image icons
+  imported", "Signals images imported", "Render finished", "Cleanup".
+- **Class.** `ui_hint_C` (`umg/interfaces/ui_hint`, `ui_hint.cpp:1`): icon `Image_102`, text `Tex_infoTex`, a spring
+  slide-in (`springState_X`, `Targ_X`), a `Delay(10f)` life (`ui_hint.cpp:80`) then `RemoveFromParent` (`:110`). Each
+  row is its own widget in the vertical box `gamemode->hints->verT_hinTs`.
+- **How to add a row.** The generic entry is the static `lib_C::addHint(FText InText, enum_notifyType type, bool
+  debug, WorldContext)` (`lib.cpp:1616`). It returns at once if `settings.M_enablePopups` is off (`:1629`) or if
+  `debug` is set outside the editor; else it creates `ui_hint_C`, sets `type`, adds it to `verT_hinTs` and calls
+  `begin(InText)` (`ui_hint.cpp:172`). Text is the only free input: no lifetime or icon parameter; the 10 s life is
+  fixed and icon and sound come from `type`.
+- **Types** (`ui_hint.cpp:172-250`): `0` info (`ui/info3`, `notif_n3` sound), `1` warning, `2` error, `3` thought,
+  `4` debug (`debug_alert` sound).
+- **Generic.** Yes: the game's one popup path, about forty call sites (`propProcessor.cpp:587` "Cleanup", `:1012`
+  "Render finished"). The mod already watches and replays it (`kOpHint`, `protocol.h:2429`). A short coop event line
+  calls `addHint`; it does not build a row.
+- **HINTFEED.** This feed is the candidate base for the HINTFEED board row (player event popups).
