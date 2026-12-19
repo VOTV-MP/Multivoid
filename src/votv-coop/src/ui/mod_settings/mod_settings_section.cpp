@@ -350,11 +350,11 @@ bool Built() { return detail::Sec().built && detail::Sec().settings.Get(); }
 void* Screen() { return Built() ? detail::Sec().settings.Get() : nullptr; }
 void* Scroll() { return Built() ? detail::Sec().scroll.Get() : nullptr; }
 
-void* Control(const coop::config_registry::Row* row) {
+void* Control(const coop::config_registry::Row* row, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row) return detail::Sec().ctl[i].Get();
+        if (entries[i].row == row && nth-- == 0) return detail::Sec().ctl[i].Get();
     return nullptr;
 }
 

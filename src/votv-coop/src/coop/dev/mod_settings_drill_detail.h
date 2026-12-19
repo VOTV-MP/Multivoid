@@ -85,8 +85,9 @@ void End();
 }
 
 // The profile arm: the drill that presses Settings at the main menu, waits for the Profile section's skin pictures, picks a skin from
-// its list and a name colour, presses Apply and judges what the local body, the ini and the colour row hold, then picks again and
-// presses Back. Once per frame tail while the arm is on. Game thread.
+// its list and a name colour, presses Apply and judges what the local body, the ini and the colour row hold, types a preset's hex and
+// an invalid colour into the exact row, presses Reset, then picks again, types again and presses Back. Once per frame tail while the
+// arm is on. Game thread.
 namespace profile {
 void OnFrameTail();
 }

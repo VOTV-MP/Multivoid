@@ -45,7 +45,8 @@ bool        Built();
 const char* BuildFailure();                 // null while none
 void*       Screen();                       // the ui_settings_C the sections were added to, or null
 void*       Scroll();                       // its scroll box, or null
-void*       Control(const coop::config_registry::Row* row);   // the widget a player presses for this row, or null
+// The widget a player presses for this row, or null; `nth` picks among the entries of one row, as WidgetValue's does.
+void*       Control(const coop::config_registry::Row* row, size_t nth = 0);
 
 // What the row's widget holds as the row's token, and what is staged for it. False when unread / nothing staged. `nth` picks among
 // the entries of one row: the name colour has two, the preset combo (0) and the exact text (1).
