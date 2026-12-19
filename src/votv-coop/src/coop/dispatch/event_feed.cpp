@@ -275,7 +275,8 @@ void Update(net::Session& session, void* localPlayer) {
             break;
         }
         case net::ReliableKind::TeleportClient: {
-            // The host's teleport-to-me dev action: its pose, applied to the client's local player.
+            // A host-ordered teleport (/tp, /tphere, the /cremate trip, the dev menu): its pose,
+            // applied to the client's local player.
             if (msg.payloadLen < sizeof(net::TeleportClientPayload)) {
                 UE_LOGW("event_feed: TeleportClient payload too short (%zu < %zu)",
                         static_cast<size_t>(msg.payloadLen), sizeof(net::TeleportClientPayload));

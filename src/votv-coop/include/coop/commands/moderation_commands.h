@@ -32,7 +32,7 @@ struct Ports {
     mod::ModResult (*ban)(const mod::PlayerToken& token, const char* reason, bool byAddress) = nullptr;
     mod::ModResult (*banOffline)(const char* id, const char* reason, bool byAddress) = nullptr;
     mod::ModResult (*unban)(const char* playerId) = nullptr;
-    mod::ModResult (*teleport)(const mod::PlayerToken& token) = nullptr;
+    mod::ModResult (*teleport)(const mod::TeleportEnd& subject, const mod::TeleportEnd& dest) = nullptr;
     // Starts the trip to the crematorium; the later lines of the trip reach the order's seats through the port's own
     // reply function.
     mod::cremate::Result (*cremate)(const mod::cremate::Order& order) = nullptr;

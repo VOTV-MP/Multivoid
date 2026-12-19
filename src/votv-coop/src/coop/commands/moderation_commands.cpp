@@ -19,6 +19,7 @@ namespace {
 
 using coop::moderation::ModResult;
 using coop::moderation::PlayerToken;
+using coop::moderation::TeleportEnd;
 using coop::moderation::TokenFor;
 
 std::string ShortId(const std::string& id) { return id.substr(0, 8); }
@@ -31,6 +32,8 @@ const char* ResultName(ModResult r) {
         case ModResult::NoId: return "NoId";
         case ModResult::NotBanned: return "NotBanned";
         case ModResult::Failed: return "Failed";
+        case ModResult::Same: return "Same";
+        case ModResult::NoPosition: return "NoPosition";
     }
     return "?";
 }
@@ -47,6 +50,10 @@ const PlayerView* ViewOf(const std::vector<PlayerView>& players, int slot) {
 
 PlayerToken TokenOf(const PlayerView& v) {
     return TokenFor(v.slot, static_cast<uint16_t>(v.playerNo), v.generation);
+}
+
+TeleportEnd EndOf(const PlayerView& v) {
+    return {v.slot, static_cast<uint16_t>(v.playerNo), v.generation};
 }
 
 // The player the argument at `arg` resolved to (the dispatcher resolved it against the same
@@ -222,8 +229,11 @@ Handler TeleportHandler(const Ports& p) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
         const PlayerView* v = TargetView(ctx, 0);
         if (v == nullptr) { ctx.Reply("Could not find that player."); return; }
+        const PlayerView* caller = ViewOf(ctx.players, ctx.caller.slot);
+        if (caller == nullptr) { ctx.Reply("Could not find you."); return; }
+        if (!caller->worldReady) { ctx.Reply("You are still joining."); return; }
         if (!v->worldReady) { ctx.Reply(v->nick + " is still joining."); return; }
-        const ModResult r = p.teleport(TokenOf(*v));
+        const ModResult r = p.teleport(EndOf(*v), EndOf(*caller));
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Teleported " + v->nick + " to you.");
@@ -317,8 +327,7 @@ CommandSpec UnbanSpec(const Ports& p) {
     return c;
 }
 
-// The teleport carries no destination and always brings the target to the host, so for a client
-// caller "here" would be a lie: the dispatcher refuses any caller but the console.
+// The destination is the caller's end; the dispatcher still refuses any caller but the console.
 CommandSpec TeleportSpec(const Ports& p) {
     CommandSpec c;
     c.name = "tphere";

@@ -169,7 +169,7 @@ coop::commands::moderation::Ports RealModerationPorts() {
     p.ban = &coop::moderation::BanPlayer;
     p.banOffline = &coop::moderation::BanOffline;
     p.unban = &coop::moderation::Unban;
-    p.teleport = &coop::moderation::TeleportPlayerToMe;
+    p.teleport = &coop::moderation::TeleportPlayerTo;
     p.cremate = &StartCremate;
     p.hosted = &coop::moderation::HostedSessionRunning;
     p.idsWithPrefix = &coop::ban_list::IdsWithPrefix;

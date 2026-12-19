@@ -1,4 +1,4 @@
-// coop/moderation/moderation.h -- host-side player-admin actions: kick, ban, unban, teleport-to-me.
+// coop/moderation/moderation.h -- host-side player-admin actions: kick, ban, unban, teleport.
 //
 // The command handlers (coop/commands/moderation_commands) are the callers, and the dispatcher
 // decides who may run them, on an offline id, and on an id no record names (the console alone):
@@ -60,8 +60,9 @@ inline PlayerToken TokenFor(int slot, uint16_t playerNo, uint32_t generation) {
 // What a verb did. Done: it acted. NoSession: no running hosted session. Gone: the token's player
 // is no longer in that seat. NoId: the target has no (valid) player id to key a ban on. NotBanned:
 // an unban of an id that was not banned. Failed: the verb was refused by the engine side (a
-// teleport whose host pose could not be read).
-enum class ModResult : uint8_t { Done, NoSession, Gone, NoId, NotBanned, Failed };
+// teleport the host's own body could not take). Same: a teleport whose two ends are one player.
+// NoPosition: a teleport whose destination has no readable position.
+enum class ModResult : uint8_t { Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition };
 
 // The reason a kick or a ban carries when none was typed: it rides the close and a ban's record
 // stores it.
@@ -121,11 +122,23 @@ ModResult BanOffline(const char* id, const char* reason, bool byAddress);
 // Remove a ban. NotBanned for an id that was not banned.
 ModResult Unban(const char* playerId);
 
-// Teleport the captured player to the host's current pose. Token-taking like the others:
-// teleporting the wrong person is not destructive, but a consistent rule is what keeps the check
-// from being forgotten where it matters. The token's generation rides the queued send too, so a
-// successor admitted after the call is never moved. Gone for a seat that changed hands; Failed
-// when the host's own pose could not be read.
-ModResult TeleportPlayerToMe(const PlayerToken& token);
+// One end of a teleport: slot 0 is the host (playerNo and generation unused); a slot from 1 is a
+// client, captured the way a PlayerToken is, from one ledger row.
+struct TeleportEnd {
+    int      slot = -1;
+    uint16_t playerNo = 0;
+    uint32_t generation = 0;
+};
+
+// Whether two ends are one player: the slot names the seat, and a client end that went stale is
+// refused as Gone before this is asked. PURE and thread-free.
+inline bool SameEnd(const TeleportEnd& a, const TeleportEnd& b) { return a.slot == b.slot; }
+
+// Move `subject` to where `dest` stands now. Each client end is validated like a token, against
+// the session's generation and the ledger's playerNo, and the generation rides the queued send
+// too, so a successor admitted after the call is never moved. In order: NoSession, Gone for a
+// stale end, Same for one player, NoPosition when the destination's pose cannot be read, Failed
+// when the host's own body cannot take the move (the subject is the host), Done otherwise.
+ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest);
 
 }  // namespace coop::moderation

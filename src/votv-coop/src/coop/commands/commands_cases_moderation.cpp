@@ -23,6 +23,7 @@ namespace {
 
 using coop::moderation::ModResult;
 using coop::moderation::PlayerToken;
+using coop::moderation::TeleportEnd;
 using Ports = moderation::Ports;
 using Told = std::pair<int, std::string>;
 
@@ -39,6 +40,7 @@ struct Rec {
     int calls = 0;
     std::string verb;
     PlayerToken token;
+    TeleportEnd subject, dest;  // what the teleport port received
     std::string id;
     std::string reason;
     bool byAddress = false;
@@ -76,8 +78,8 @@ struct Fakes {
         R().calls++; R().verb = "unban"; R().id = id;
         return R().result;
     }
-    static ModResult Teleport(const PlayerToken& t) {
-        R().calls++; R().verb = "teleport"; R().token = t;
+    static ModResult Teleport(const TeleportEnd& subject, const TeleportEnd& dest) {
+        R().calls++; R().verb = "teleport"; R().subject = subject; R().dest = dest;
         return R().result;
     }
     static coop::moderation::cremate::Result Cremate(const coop::moderation::cremate::Order& o) {
@@ -162,6 +164,10 @@ bool Refused(const DispatchResult& r, const char* line) {
 
 bool TokenIs(const PlayerToken& t, int slot, unsigned no, uint32_t generation) {
     return t.slot == slot && t.playerNo == no && t.generation == generation;
+}
+
+bool EndIs(const TeleportEnd& e, int slot, unsigned no, uint32_t generation) {
+    return e.slot == slot && e.playerNo == no && e.generation == generation;
 }
 
 // Run `line` with the fake answering `result`.
@@ -342,8 +348,8 @@ void TeleportCases(Checker& check, const Registry& reg, const Caller& console, c
     check(Said(Run<1>(reg, console, "tphere Cy"), "Cy is still joining.") && F::R().calls == 0,
           "moderation: /tphere of a player still joining does nothing");
     check(Said(Run<1>(reg, console, "tphere Dee"), "Teleported Dee to you.") && F::R().verb == "teleport" &&
-              TokenIs(F::R().token, 3, 6, 4),
-          "moderation: /tphere brings the target with its token");
+              EndIs(F::R().subject, 3, 6, 4) && EndIs(F::R().dest, 0, 1, 0),
+          "moderation: /tphere moves the target, by its token, to the caller's end");
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Gone), "Dee already left."),
           "moderation: /tphere of a player who left says so");
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Failed), "Could not teleport Dee (Failed)."),

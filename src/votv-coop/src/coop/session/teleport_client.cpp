@@ -3,6 +3,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/call.h"
@@ -129,30 +130,45 @@ bool ApplyHostOrder(const ApplyArgs& args) {
     return ApplyLocally(args);
 }
 
-namespace {
-
-// Snapshot the host's own mainPlayer pose into a TeleportClientPayload. Game
-// thread only (reads the live actor). Returns false if there's no local player.
-bool SnapshotHostPose(coop::net::TeleportClientPayload& p) {
-    void* local = coop::players::Registry::Get().Local();
-    if (!local) {
-        UE_LOGW("teleport_client: no local mainPlayer_C to snapshot");
-        return false;
-    }
+bool PoseOfSlot(int slot, coop::net::TeleportClientPayload& out) {
+    UE_ASSERT_GAME_THREAD("teleport_client::PoseOfSlot");
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
-    if (!E::TryGetActorLocation(local, loc) || !E::TryGetActorRotation(local, rot)) {
-        UE_LOGW("teleport_client: the host's location or rotation could not be read -- nothing to send");
-        return false;
+    if (slot == 0) {
+        void* local = coop::players::Registry::Get().Local();
+        if (!local) {
+            UE_LOGW("teleport_client: no local mainPlayer_C to snapshot");
+            return false;
+        }
+        if (!E::TryGetActorLocation(local, loc) || !E::TryGetActorRotation(local, rot)) {
+            UE_LOGW("teleport_client: the host's location or rotation could not be read -- nothing to send");
+            return false;
+        }
+    } else {
+        // A client's pose is its puppet's, which the client streamed: the movement ledger only
+        // measures it, so a /tphere grant lets its holder place a player at a pose that player
+        // claimed. The moved client also owes the ledger the distance. MTA's server clears that
+        // with SetTeleported (CStaticFunctionDefinitions.cpp:1303-1311, consumed in
+        // CPlayerPuresyncPacket.cpp:150-165, both under reference/mtasa-blue/Server/mods/
+        // deathmatch/logic); nothing consumes the debt while the ledger is measure-only, and the
+        // first consumer that refuses on it must exempt this move.
+        if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
+        coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+        // Before its first pose a puppet stands at its spawn placeholder, which says nothing of where the peer is.
+        if (!rp || !rp->valid() || !rp->HasPose() || !rp->TryGetLocation(loc) ||
+            !E::TryGetActorRotation(rp->GetActor(), rot))
+            return false;
     }
-    p.locX = loc.X; p.locY = loc.Y; p.locZ = loc.Z;
-    p.rotPitch = rot.Pitch; p.rotYaw = rot.Yaw; p.rotRoll = rot.Roll;
+    out.locX = loc.X; out.locY = loc.Y; out.locZ = loc.Z;
+    out.rotPitch = rot.Pitch; out.rotYaw = rot.Yaw; out.rotRoll = rot.Roll;
     return true;
 }
 
+namespace {
+
 void SnapshotAndSend(coop::net::Session* s) {
     coop::net::TeleportClientPayload p{};
-    if (!SnapshotHostPose(p)) return;
+    if (!PoseOfSlot(0, p)) return;
     const bool sent = s->SendReliable(coop::net::ReliableKind::TeleportClient, &p, sizeof(p));
     if (!sent) UE_LOGW("teleport_client: broadcast failed (channel busy or not connected)");
     else       UE_LOGI("teleport_client: sent host pose to all clients (loc=(%.0f,%.0f,%.0f))",
@@ -169,10 +185,10 @@ void SendPoseToSlotIfStillHeld(coop::net::Session* s, int slot, uint32_t generat
     }
     // Single-target reliable from the host; a client's copy is refused at the host's receive
     // edge (client_authorship.h). Only this peer moves.
-    const bool sent = s->SendReliableToSlot(slot, coop::net::ReliableKind::TeleportClient,
-                                            &p, sizeof(p));
+    const bool sent = OrderToPose(*s, slot, ue_wrap::FVector{p.locX, p.locY, p.locZ},
+                                  ue_wrap::FRotator{p.rotPitch, p.rotYaw, p.rotRoll});
     if (!sent) UE_LOGW("teleport_client: per-slot send to slot %d failed (not connected?)", slot);
-    else       UE_LOGI("teleport_client: sent host pose to slot %d (loc=(%.0f,%.0f,%.0f))",
+    else       UE_LOGI("teleport_client: sent pose to slot %d (loc=(%.0f,%.0f,%.0f))",
                        slot, p.locX, p.locY, p.locZ);
 }
 
@@ -197,27 +213,25 @@ void TeleportClientsToHost() {
     GT::Post([s] { SnapshotAndSend(s); });
 }
 
-bool TeleportSlotToHostWithToken(int peerSlot, uint32_t generation) {
-    UE_ASSERT_GAME_THREAD("teleport_client::TeleportSlotToHostWithToken");
+bool MoveSlotTo(int slot, uint32_t generation, const coop::net::TeleportClientPayload& p) {
+    UE_ASSERT_GAME_THREAD("teleport_client::MoveSlotTo");
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) {
-        UE_LOGI("teleport_client: per-slot ignored -- host-only (local role is not Host)");
+        UE_LOGI("teleport_client: move ignored -- host-only (local role is not Host)");
         return false;
     }
-    if (peerSlot < 1 || peerSlot >= static_cast<int>(coop::players::kMaxPeers)) {
-        UE_LOGW("teleport_client: per-slot TP rejected -- slot %d out of range", peerSlot);
+    if (slot == 0) {
+        return ApplyLocally({p.locX, p.locY, p.locZ, p.rotPitch, p.rotYaw, p.rotRoll});
+    }
+    if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) {
+        UE_LOGW("teleport_client: move rejected -- slot %d out of range", slot);
         return false;
     }
-    if (generation == 0 || s->peerGenerationForSlot(peerSlot) != generation) {
-        UE_LOGW("teleport_client: per-slot TP refused -- slot %d no longer holds that player",
-                peerSlot);
+    if (generation == 0 || s->peerGenerationForSlot(slot) != generation) {
+        UE_LOGW("teleport_client: move refused -- slot %d no longer holds that player", slot);
         return false;
     }
-    coop::net::TeleportClientPayload p{};
-    if (!SnapshotHostPose(p)) return false;
-    GT::Post([s, peerSlot, generation, p] {
-        SendPoseToSlotIfStillHeld(s, peerSlot, generation, p);
-    });
+    GT::Post([s, slot, generation, p] { SendPoseToSlotIfStillHeld(s, slot, generation, p); });
     return true;
 }
 

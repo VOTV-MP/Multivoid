@@ -1,14 +1,15 @@
-// coop/session/teleport_client.h -- teleport connected clients to the host's pose.
+// coop/session/teleport_client.h -- move a connected client, or the host, to a pose.
 //
-// A shipped moderation verb, not a dev toy: /tphere (the scoreboard's Teleport runs it) brings one
-// client to the host through TeleportSlotToHostWithToken (moderation.cpp), event_feed applies the wire packet on the receiving
-// side, and the F1 dev-menu button broadcasts to everyone. A JOIN does not use the wire verb -- a
-// joiner places itself (net_pump, through ApplyLocally below), and a host teleport at world-ready
-// overwrote that placement, since world-ready arrives after the client has already spawned.
+// A shipped moderation primitive, not a dev toy: /tp and /tphere (moderation.cpp) read the
+// destination player's pose with PoseOfSlot and move the subject with MoveSlotTo, event_feed
+// applies the wire packet on the receiving side, and the F1 dev-menu button broadcasts the host's
+// pose to everyone. A JOIN does not use the wire verb -- a joiner places itself (net_pump, through
+// ApplyLocally below), and a host teleport at world-ready overwrote that placement, since
+// world-ready arrives after the client has already spawned.
 //
-// Direction: HOST -> CLIENT only. The action self-gates on Session::Role::Host and no-ops on a
-// client. It mirrors MTA's `!tphere` chat command: /tphere is the command, and the scoreboard's
-// Teleport button submits that line.
+// Direction: the wire packet is HOST -> CLIENT only; the host moves its own body through
+// ApplyLocally. The senders self-gate on Session::Role::Host and no-op on a client. It mirrors
+// MTA's `!tphere` chat command; the scoreboard's Teleport button submits that line.
 
 #pragma once
 
@@ -16,7 +17,10 @@
 
 #include <cstdint>
 
-namespace coop::net { class Session; }
+namespace coop::net {
+class Session;
+struct TeleportClientPayload;
+}  // namespace coop::net
 
 namespace coop::teleport_client {
 
@@ -30,18 +34,24 @@ void SetSession(coop::net::Session* session);
 // posted to it).
 void TeleportClientsToHost();
 
-// The /tphere command: teleport ONE specific client (the peer at `peerSlot`,
-// 1..kMaxPeers-1) to the host's pose, only while `generation` is still that slot's
-// occupancy generation, so a successor admitted into the seat is never moved. GAME
-// THREAD. The pose is read now and sent by a queued task that checks the generation
-// again. Returns false, sending nothing, when this is not the host, the slot is out
-// of range, the generation is not the slot's, or the host's pose cannot be read; the
-// caller tells a changed seat from the rest by reading the slot's generation again.
-bool TeleportSlotToHostWithToken(int peerSlot, uint32_t generation);
+// The pose a teleport to `slot` lands on, into `out`: slot 0 is the host's own body, a slot from
+// 1 the client's puppet (a puppet that lives and reads a position and a rotation). False, `out`
+// untouched, when the slot is out of range or its body cannot be read, or the puppet has had no pose yet (it stands at
+// its spawn placeholder). GAME THREAD. The
+// puppet's rotation is its body yaw with no pitch.
+bool PoseOfSlot(int slot, coop::net::TeleportClientPayload& out);
+
+// The /tp and /tphere move: put `slot` at the pose `p`. Slot 0 is the host's own body, moved now
+// through ApplyLocally (the result is its report). A slot from 1 is a client: the pose is sent
+// (through OrderToPose) by a queued task that checks `generation` again, so a successor admitted
+// into the seat is never moved; true once posted, false, sending nothing, when this is not the
+// host, the slot is out of range or the generation is not the slot's. The caller tells a changed
+// seat from the rest by reading the slot's generation again. GAME THREAD.
+bool MoveSlotTo(int slot, uint32_t generation, const coop::net::TeleportClientPayload& p);
 
 // Sends the TeleportClient order that moves the peer at `slot` to `at`, facing `rot`, reliably and to that peer only.
-// The one place a pose order is built, for the callers that name a place other than the host's own (the /cremate
-// verb and its drill and probe). False when the send was refused (not connected, channel closed). The caller owns the
+// The one place a pose order is built: MoveSlotTo's queued send, and the callers that name a place of their own (the
+// /cremate verb and its drill and probe). False when the send was refused (not connected, channel closed). The caller owns the
 // seat's occupancy check. Game thread.
 bool OrderToPose(coop::net::Session& session, int slot, const ue_wrap::FVector& at, const ue_wrap::FRotator& rot);
 

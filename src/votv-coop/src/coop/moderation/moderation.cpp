@@ -6,6 +6,7 @@
 #include "coop/moderation/seen_players.h"
 #include "coop/session/teleport_client.h"
 #include "coop/net/link_kind.h"
+#include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/player/players_registry.h"
@@ -48,6 +49,15 @@ std::string LowerAscii(const char* s) {
     for (char& c : out)
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
     return out;
+}
+
+// Whether a teleport end still names the player it was captured as: the host always; a client
+// while the net layer's generation and the ledger's player number both still match its seat.
+bool EndHeld(const coop::net::Session& s, const TeleportEnd& e) {
+    if (e.slot == 0) return true;
+    return TokenFor(e.slot, e.playerNo, e.generation).valid() &&
+           s.peerGenerationForSlot(e.slot) == e.generation &&
+           coop::roster_ledger::Get(e.slot).playerNo == e.playerNo;
 }
 
 }  // namespace
@@ -191,22 +201,28 @@ ModResult Unban(const char* playerId) {
     return coop::ban_list::Remove(playerId) ? ModResult::Done : ModResult::NotBanned;
 }
 
-ModResult TeleportPlayerToMe(const PlayerToken& token) {
-    UE_ASSERT_GAME_THREAD("moderation::TeleportPlayerToMe");
+ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest) {
+    UE_ASSERT_GAME_THREAD("moderation::TeleportPlayerTo");
     auto* s = HostSession("teleport");
     if (!s) return ModResult::NoSession;
-    if (!token.valid() || s->peerGenerationForSlot(token.slot) != token.generation ||
-        coop::roster_ledger::Get(token.slot).playerNo != token.playerNo) {
-        UE_LOGW("moderation: teleport of #%u skipped -- slot %d changed hands",
-                static_cast<unsigned>(token.playerNo), token.slot);
-        return ModResult::Gone;
+    for (const TeleportEnd* end : {&subject, &dest}) {
+        if (!EndHeld(*s, *end)) {
+            UE_LOGW("moderation: teleport skipped -- slot %d changed hands", end->slot);
+            return ModResult::Gone;
+        }
     }
-    if (!coop::teleport_client::TeleportSlotToHostWithToken(token.slot, token.generation)) {
-        // A seat that changed hands since the check above is Gone; otherwise the host's own pose
-        // could not be read, and nothing was sent.
-        if (s->peerGenerationForSlot(token.slot) != token.generation) return ModResult::Gone;
-        UE_LOGW("moderation: teleport of #%u failed -- the host's pose could not be read",
-                static_cast<unsigned>(token.playerNo));
+    if (SameEnd(subject, dest)) return ModResult::Same;
+    coop::net::TeleportClientPayload pose{};
+    if (!coop::teleport_client::PoseOfSlot(dest.slot, pose)) {
+        UE_LOGW("moderation: teleport to slot %d failed -- its pose could not be read", dest.slot);
+        return ModResult::NoPosition;
+    }
+    if (!coop::teleport_client::MoveSlotTo(subject.slot, subject.generation, pose)) {
+        // A seat that changed hands since the check above is Gone; otherwise the host's own body
+        // could not take the move, or nothing could be sent.
+        if (subject.slot >= 1 && s->peerGenerationForSlot(subject.slot) != subject.generation)
+            return ModResult::Gone;
+        UE_LOGW("moderation: teleport of slot %d failed -- the move was not made", subject.slot);
         return ModResult::Failed;
     }
     return ModResult::Done;
