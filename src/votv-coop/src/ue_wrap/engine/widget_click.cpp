@@ -55,11 +55,15 @@ struct Signature {
 };
 // ExpandableArea's OnExpansionChanged: (UExpandableArea* Area, bool bIsExpanded).
 constexpr Signature kExpansionSig{L"ExpandableArea", 2, L"bIsExpanded", 8, 1};
+// Slider's OnValueChanged: (float Value).
+constexpr Signature kSliderSig{L"Slider", 1, L"Value", 0, 4};
+// ScrollBox's OnUserScrolled: (float CurrentOffset).
+constexpr Signature kScrollSig{L"ScrollBox", 1, L"CurrentOffset", 0, 4};
 
 // One delegate property and the silent function its entry names. A widget holds one delegate of each function's set (a
-// button's click or a text box's commit or an area's expansion; a text box's change, a button's hover or its press; a button's
-// unhover or its release), so (widget, function) says which fired. The press and the release take the functions the click probe
-// measured them on (5 of 5 each, no foreign call).
+// button's click or a text box's commit or an area's expansion or a slider's value or a scroll box's scroll; a text box's
+// change, a button's hover or its press; a button's unhover or its release), so (widget, function) says which fired. The press
+// and the release take the functions the click probe measured them on (5 of 5 each, no foreign call).
 struct Target {
     const wchar_t*   property;
     int              fn;
@@ -68,11 +72,13 @@ struct Target {
     const Signature* sig = nullptr;   // checked before the first bind, when the handler reads the buffer
     int              sigState = -1;   // -1 not checked, 0 the live signature differs, 1 it matches
 };
-constexpr int kTargets = 8;
+constexpr int kTargets = 10;
 Target g_target[kTargets] = {{L"OnClicked", 0, nullptr, -1},      {L"OnTextCommitted", 0, nullptr, -1},
                              {L"OnTextChanged", 1, nullptr, -1},  {L"OnHovered", 1, nullptr, -1},
                              {L"OnUnhovered", 2, nullptr, -1},    {L"OnPressed", 1, nullptr, -1},
-                             {L"OnReleased", 2, nullptr, -1},     {L"OnExpansionChanged", 0, nullptr, -1, &kExpansionSig}};
+                             {L"OnReleased", 2, nullptr, -1},     {L"OnExpansionChanged", 0, nullptr, -1, &kExpansionSig},
+                             {L"OnValueChanged", 0, nullptr, -1, &kSliderSig},
+                             {L"OnUserScrolled", 0, nullptr, -1, &kScrollSig}};
 
 // True when the live signature function of `tg` (the delegate property's own SignatureFunction) has the layout a handler reads.
 // A signature that does not resolve yet (the class is not loaded) is no answer and is asked again at the next bind, and says
