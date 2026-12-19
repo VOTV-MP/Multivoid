@@ -299,7 +299,8 @@ void Embedded(Checks& c) {
             if (_wcsicmp(x.c_str(), n) == 0) return true;
         return false;
     };
-    c.Ok(has(L"L10N_ZH_CN") && has(L"L10N_EN_XA"), "the build embeds the zh_CN pack and the en_XA pseudo-locale");
+    c.Ok(has(L"L10N_ZH_CN") && has(L"L10N_RU") && has(L"L10N_EN_XA"),
+         "the build embeds the zh_CN and ru packs and the en_XA pseudo-locale");
     for (const std::wstring& name : names) {
         HRSRC res = ::FindResourceW(self, name.c_str(), reinterpret_cast<LPCWSTR>(RT_RCDATA));
         HGLOBAL glob = res ? ::LoadResource(self, res) : nullptr;
