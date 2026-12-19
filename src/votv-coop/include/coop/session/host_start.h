@@ -9,6 +9,7 @@
 #pragma once
 
 #include "coop/net/lobby_announcer.h"
+#include "coop/net/online_services.h"
 #include "coop/net/session.h"
 #include "coop/session/host_state.h"
 
@@ -25,7 +26,8 @@ uint16_t PlayerListenPort();
 // precedent: the server runs regardless of the master list), so all three ways start a session: DIRECT hosts a plain LanDirect
 // UDP listen on `port`; AUTO with the announce ok takes the master's P2P Config; AUTO with no answer falls back to a LanDirect
 // listen on `port`.
-net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port);
+net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port,
+                              net::online_services::Origin masterOrigin);
 
 // What a host action is refused for before anything is armed, so the host window can say so with Back still there, or None: this
 // build's substrate (host_state::SubstrateRefusal) and an ICE policy that cannot be read, which refuses whatever the policy

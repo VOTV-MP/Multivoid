@@ -48,6 +48,17 @@ std::string WithoutPath(const std::string& url) {
     return slash == std::string::npos ? url : url.substr(0, slash);
 }
 
+// Which slot produced `url`: the Custom slot's address wins when it is set and equal (case aside, a path
+// dropped), then the Public slot's stored one, else the player typed it. Pure.
+online_services::Origin OriginFor(const std::string& url, const std::string& publicUrl,
+                                  const std::string& customUrl) {
+    const std::string u = WithoutPath(Trim(url));
+    if (u.empty()) return online_services::Origin::Typed;
+    if (!customUrl.empty() && EqualsNoCase(u, WithoutPath(customUrl))) return online_services::Origin::Custom;
+    if (!publicUrl.empty() && EqualsNoCase(u, WithoutPath(publicUrl))) return online_services::Origin::Public;
+    return online_services::Origin::Typed;
+}
+
 // A master address's host: the scheme and any path dropped, then everything before the port.
 std::string HostOf(const std::string& url) {
     std::string s = WithoutPath(url);
@@ -145,12 +156,36 @@ void RunSelftest() {
             ++bad;
         }
     }
+    using online_services::Origin;
+    struct OriginCase { const char* url; const char* pub; const char* custom; Origin want; const char* what; };
+    static const OriginCase kOrigin[] = {
+        {"master.multivoid.dev:10443", "master.multivoid.dev:10443", "", Origin::Public, "our address"},
+        {"master.multivoid.dev:10443", "master.multivoid.dev:10443", "master.multivoid.dev:10443", Origin::Custom,
+         "a Custom address equal to ours stays the player's"},
+        {"my.host:1", "master.multivoid.dev:10443", "my.host:1", Origin::Custom, "the Custom address"},
+        {"other.host:1", "master.multivoid.dev:10443", "my.host:1", Origin::Typed, "an address neither slot made"},
+        {"", "master.multivoid.dev:10443", "my.host:1", Origin::Typed, "an empty address"},
+        {"", "", "", Origin::Typed, "nothing set anywhere"},
+        {"MASTER.Multivoid.DEV:10443", "master.multivoid.dev:10443", "", Origin::Public, "case differs"},
+        {"master.multivoid.dev:10443/v1/x", "master.multivoid.dev:10443", "", Origin::Public, "a path differs"},
+        {"http://my.host:1/p", "master.multivoid.dev:10443", "http://my.host:1", Origin::Custom, "scheme and path"},
+        {"my.host:1", "", "my.host:1", Origin::Custom, "a Public slot with no address"},
+    };
+    for (const OriginCase& c : kOrigin) {
+        if (OriginFor(c.url, c.pub, c.custom) != c.want) {
+            UE_LOGE("master_slots selftest FAIL: %s -- '%s' gave origin %d", c.what, c.url,
+                    static_cast<int>(OriginFor(c.url, c.pub, c.custom)));
+            ++bad;
+        }
+    }
     if (bad == 0)
         UE_LOGI("master_slots selftest: ALL PASS (%zu cases)",
-                sizeof(kCases) / sizeof(kCases[0]) + sizeof(kOld) / sizeof(kOld[0]));
+                sizeof(kCases) / sizeof(kCases[0]) + sizeof(kOld) / sizeof(kOld[0]) +
+                sizeof(kOrigin) / sizeof(kOrigin[0]));
 }
 
 void InitOnce() {
+    online_services::Init();
     RunSelftest();
     const auto& customRow = ::coop::config_registry::rows::net_master_custom;
     const bool fromEnv = !::coop::config::ReadEnv(customRow.row->envVar).empty();
@@ -231,8 +266,8 @@ void EnsureInit() { std::call_once(g_once, InitOnce); }
 
 std::vector<Slot> Compose(const std::string& customText, std::string* rejected) {
     std::vector<Slot> out;
-    out.push_back(Slot{kOfficialLabel, kOfficialMaster});
-    Slot custom{kCustomLabel, std::string()};
+    out.push_back(Slot{kOfficialLabel, kOfficialMaster, online_services::Origin::Public});
+    Slot custom{kCustomLabel, std::string(), online_services::Origin::Custom};
     const std::string text = Trim(customText);
     if (!text.empty()) {
         const std::string url = WithoutPath(text);
@@ -265,10 +300,22 @@ std::string FirstCustomOfOldList(const std::string& oldList, std::string* label)
 
 void Init() { EnsureInit(); }
 
+namespace {
+// The slot as a contact sees it: a Public slot has no address while the switch is off. The switch is read
+// per call, outside g_mu, so the slots the player set stay untouched.
+Slot Visible(Slot s, bool servicesOn) {
+    if (s.origin == online_services::Origin::Public && !servicesOn) s.url.clear();
+    return s;
+}
+}  // namespace
+
 std::vector<Slot> List() {
     EnsureInit();
+    const bool on = online_services::On();
     std::lock_guard<std::mutex> lk(g_mu);
-    return g_state.slots;
+    std::vector<Slot> out = g_state.slots;
+    for (Slot& s : out) s = Visible(std::move(s), on);
+    return out;
 }
 
 int SelectedIndex() {
@@ -279,8 +326,9 @@ int SelectedIndex() {
 
 Slot Selected() {
     EnsureInit();
+    const bool on = online_services::On();
     std::lock_guard<std::mutex> lk(g_mu);
-    return g_state.slots[static_cast<size_t>(g_state.selected)];
+    return Visible(g_state.slots[static_cast<size_t>(g_state.selected)], on);
 }
 
 bool Select(int index) {
@@ -312,10 +360,20 @@ bool Select(int index) {
     return true;
 }
 
-bool AddressRejected(int index) {
+OffReason Reason(int index) {
+    EnsureInit();
+    if (index == kOfficialIndex && !online_services::On()) return OffReason::OnlineServicesOff;
+    std::lock_guard<std::mutex> lk(g_mu);
+    if (index < 0 || index >= 2) return OffReason::None;
+    if (g_state.rejected[index]) return OffReason::Rejected;
+    if (index == kCustomIndex && g_state.slots[kCustomIndex].url.empty()) return OffReason::Empty;
+    return OffReason::None;
+}
+
+online_services::Origin OriginOf(const std::string& url) {
     EnsureInit();
     std::lock_guard<std::mutex> lk(g_mu);
-    return index >= 0 && index < 2 && g_state.rejected[index];
+    return OriginFor(url, g_state.slots[kOfficialIndex].url, g_state.slots[kCustomIndex].url);
 }
 
 bool ChoiceIsRemembered() {

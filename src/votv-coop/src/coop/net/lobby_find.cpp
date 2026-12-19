@@ -110,7 +110,7 @@ void Land(uint64_t seq, State st, Result* got) {
 void Work(std::string master, std::string body, uint64_t seq) {
     try {
         Result r;
-        const http::Response resp = http::Request(master, "/v1/find", "POST", body, kTimeoutMs, kBodyCap);
+        const http::Response resp = http::Request({"find"}, master, "/v1/find", "POST", body, kTimeoutMs, kBodyCap);
         const State st = Interpret(resp, r);
         Land(seq, st, &r);
         UE_LOGI("lobby: find answer %s", StateName(st));

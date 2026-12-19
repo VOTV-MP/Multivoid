@@ -2,7 +2,6 @@
 
 #include "coop/net/endpoint_log.h"
 
-#include "coop/config/config_registry.h"
 #include "ue_wrap/core/log.h"
 
 namespace coop::net::endpoint_log {
@@ -50,15 +49,6 @@ bool IsNameChar(char c) {
            c == '-' || c == '.';
 }
 
-// The host of the net.stun row's compiled default, read once.
-const std::string& StunDefaultHost() {
-    static const std::string host = [] {
-        const ::coop::config_registry::Row* row = ::coop::config_registry::FindRow("net.stun");
-        return (row && row->defS) ? HostPart(row->defS) : std::string();
-    }();
-    return host;
-}
-
 }  // namespace
 
 std::string HostPart(std::string_view value) {
@@ -90,8 +80,7 @@ bool IsOfficialHost(std::string_view host) {
         host[host.size() - kOfficialDomain.size() - 1] == '.' &&
         EqualsNoCase(host.substr(host.size() - kOfficialDomain.size()), kOfficialDomain))
         return true;
-    const std::string& stun = StunDefaultHost();
-    return !stun.empty() && EqualsNoCase(host, stun);
+    return false;
 }
 
 std::string LogEndpoint(std::string_view endpoint) {

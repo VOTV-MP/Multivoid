@@ -12,8 +12,10 @@
 
 #pragma once
 
+#include "coop/net/online_services.h"
 #include "l10n/mark.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -23,6 +25,7 @@ struct Slot {
     std::string label;   // what the browser's tab says: kOfficialLabel or kCustomLabel
     std::string url;     // the master's address in the HTTP client's grammar ("host:port" is TLS);
                          // empty for a Custom slot with no usable address
+    online_services::Origin origin = online_services::Origin::Typed;   // Public for the official slot, Custom for the other
 };
 
 // A label is also the `net.master` row's value, an answer's key and a log word, so the stored text stays English;
@@ -55,6 +58,8 @@ std::string FirstCustomOfOldList(const std::string& oldList, std::string* label 
 // unusable one leaves the slot with no address), so a lab run reaches production on neither tab.
 void Init();
 
+// While the online-services switch is off the Public slot comes back with an empty url, read live on each call
+// (the stored slots keep the real one); the Custom slot is never touched by the switch.
 std::vector<Slot> List();
 int  SelectedIndex();
 Slot Selected();
@@ -64,9 +69,16 @@ Slot Selected();
 // tick's. False for an index out of range.
 bool Select(int index);
 
-// Whether slot `index`'s address was set but is not one the client can dial: the Custom text, or
-// a lab's Public override. The browser's notice says so instead of "none set".
-bool AddressRejected(int index);
+// Why slot `index` has no address to contact, for the browser's notice; None when it has one. Public: the
+// switch is off (OnlineServicesOff, read live), else its dev override was set but cannot be dialled (Rejected).
+// Custom, which never reads the switch: Rejected (its text was set but is not an address the client can dial)
+// or Empty (none set).
+enum class OffReason : uint8_t { None, Empty, Rejected, OnlineServicesOff };
+OffReason Reason(int index);
+
+// Which slot's address `url` is, by the slot that produced it: the Custom slot's address wins (so a Custom
+// address equal to ours stays the player's own), then the Public slot's stored address, else Typed.
+online_services::Origin OriginOf(const std::string& url);
 
 // Whether Select writes the choice to the ini: false while the Custom address is the environment's.
 bool ChoiceIsRemembered();

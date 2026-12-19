@@ -701,6 +701,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/announce_body.cpp
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp
+    src/coop/net/online_services.cpp
     src/coop/net/blob_chunks.cpp
     src/coop/net/crc32.cpp
     src/coop/net/sha256.cpp

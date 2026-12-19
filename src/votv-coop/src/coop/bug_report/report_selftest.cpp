@@ -189,17 +189,17 @@ void ConfigCases(Checker& check) {
 
 void EndpointCases(Checker& check) {
     check(EL::IsOfficialHost("master.multivoid.dev") && EL::IsOfficialHost("MASTER.multivoid.dev") &&
-              EL::IsOfficialHost("multivoid.dev") && EL::IsOfficialHost("stun.l.google.com"),
+              EL::IsOfficialHost("multivoid.dev"),
           "the project's own hosts");
     check(!EL::IsOfficialHost("evilmultivoid.dev") && !EL::IsOfficialHost("multivoid.dev.example.com") &&
-              !EL::IsOfficialHost("203.0.113.9"),
+              !EL::IsOfficialHost("203.0.113.9") && !EL::IsOfficialHost("stun.l.google.com"),
           "hosts that are not the project's");
     check(EL::LogEndpoint("https://master.multivoid.dev:10443/x") == "https://master.multivoid.dev:10443/x",
           "an official endpoint prints plain");
     check(EL::LogEndpoint("home.example.org:10443") == A("home.example.org:10443"),
           "another endpoint is marked");
-    check(EL::LogEndpointList("stun.l.google.com:19302,turn:203.0.113.9:3478") ==
-              "stun.l.google.com:19302," + A("turn:203.0.113.9:3478"),
+    check(EL::LogEndpointList("master.multivoid.dev:3478,turn:203.0.113.9:3478") ==
+              "master.multivoid.dev:3478," + A("turn:203.0.113.9:3478"),
           "an endpoint list");
     check(EL::JoinHostPort("::1", "5") == "[::1]:5" && EL::JoinHostPort("[::1]", "5") == "[::1]:5" &&
               EL::JoinHostPort("h", "5") == "h:5",

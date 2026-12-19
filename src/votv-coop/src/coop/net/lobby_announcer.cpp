@@ -149,7 +149,7 @@ bool Is64LowerHex(const std::string& s) {
 // return as the create's when this is Failed (unreachable, another status, another 404). A 200
 // whose nonce is not 64 hex is a master that does not speak this exchange: the old-master case.
 Challenge FetchChallenge(const AnnounceRequest& r, std::string& nonce, http::Response& failure) {
-    const http::Response resp = http::Post(r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
+    const http::Response resp = http::Post({"host challenge"}, r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
     if (resp.ok && J::IsOldMasterNotFound(resp)) return Challenge::OldMaster;
     if (!resp.ok || resp.status != 200) { failure = resp; return Challenge::Failed; }
     J::Json j;
@@ -226,7 +226,7 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
             static std::atomic<bool> said{false};
             if (!said.exchange(true))
                 UE_LOGW("lobby: this master predates the lobby proof -- announcing unproved");
-            return http::Post(r.masterUrl, "/v1/host", HostBody(r, listed, claim, {}, {}, facts), r.timeoutMs);
+            return http::Post({"host"}, r.masterUrl, "/v1/host", HostBody(r, listed, claim, {}, {}, facts), r.timeoutMs);
         }
         // The name signed is the host part of the URL that was dialled, taken by the same code that
         // dials it, so a proof made for a master that was not asked verifies nowhere else.
@@ -236,7 +236,7 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
             UE_LOGW("lobby: host announce -- no proof could be made");
             return http::Response{};
         }
-        resp = http::Post(r.masterUrl, "/v1/host", HostBody(r, listed, claim, nonce, proof, facts),
+        resp = http::Post({"host"}, r.masterUrl, "/v1/host", HostBody(r, listed, claim, nonce, proof, facts),
                           r.timeoutMs);
         if (!resp.ok) return resp;
         const std::string why = ErrorWord(resp);
@@ -267,7 +267,7 @@ void SendLeave(const std::string& url, const std::string& sessionId, const std::
     J::Json b;
     b["sessionId"] = sessionId;
     b["token"] = token;
-    const http::Response resp = http::Post(url, "/v1/leave", J::Dump(b), 5000);
+    const http::Response resp = http::Post({"leave", true}, url, "/v1/leave", J::Dump(b), 5000);
     UE_LOGI("lobby: left lobby -> %s (%d)", resp.ok ? "ok" : "unreachable", resp.status);
 }
 
@@ -497,7 +497,7 @@ void LobbyAnnouncer::HeartbeatLoop() {
         BodyCuts cuts;
         const std::string beatBody = DumpWithFacts(b, facts, SteadyNowMs(), cuts);
         NoteCuts(cuts);
-        const http::Response resp = http::Post(url, "/v1/heartbeat", beatBody, 8000);
+        const http::Response resp = http::Post({"heartbeat", true}, url, "/v1/heartbeat", beatBody, 8000);
         // The master's own answer to a session it does not hold (h_heartbeat, server/src/lobby.rs)
         // is "unknown session or bad token"; the match is on "unknown session", and the local fake
         // master (fake_master.py) answers the same words. A 403 from anything else, a proxy, is a
@@ -581,7 +581,7 @@ void LobbyAnnouncer::SetListed(bool listed) {
     const std::string body = J::Dump(b);
     std::thread([url, body, listed] {
         if (coop::shutdown::IsShuttingDown()) return;
-        const http::Response resp = http::Post(url, "/v1/visibility", body, 8000);
+        const http::Response resp = http::Post({"visibility", true}, url, "/v1/visibility", body, 8000);
         UE_LOGI("lobby: visibility listed=%d -> %s (%d)", listed ? 1 : 0,
                 resp.ok ? "ok" : "unreachable", resp.status);
     }).detach();

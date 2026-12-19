@@ -35,6 +35,11 @@ MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists and
                    "join, so a change applies from your next join."))
 
 MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer"))
+MS_CHECK(net_online_services, kMultiplayer, L10N_MARK("Online services"),
+         L10N_MARK("When on, Multivoid contacts its server list for public games, listing your hosted game and update and "
+                   "credits checks, and its relay for joining across the internet without port forwarding. When off, no new "
+                   "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game "
+                   "already in progress keeps its connections until it ends."))
 MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions in chat"),
          L10N_MARK("Shows a chat line when another player does a shared action, such as deleting an email."))
 MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes in chat"),

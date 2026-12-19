@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/net/online_services.h"
+
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -64,10 +66,14 @@ class SignalingClient : public std::enable_shared_from_this<SignalingClient> {
 public:
     // Resolve and begin connecting to `serverAddr` ("host:port", port 10000 by default); `sockets`'
     // identity becomes the greeting and the ReceivedP2PCustomSignal target. nullptr on a bad
-    // address or null sockets. Session holds the returned shared_ptr.
+    // address or null sockets. Session holds the returned shared_ptr. `origin` is the slot that
+    // produced `serverAddr`, and `sessionOwned` marks a session that began with the online services
+    // on: the backstop refuses a Public address, while the switch is off, unless a session owns it.
     static std::shared_ptr<SignalingClient> Create(const std::string& serverAddr,
                                                     const std::string& token,
-                                                    ISteamNetworkingSockets* sockets);
+                                                    ISteamNetworkingSockets* sockets,
+                                                    online_services::Origin origin,
+                                                    bool sessionOwned);
     ~SignalingClient();
 
     SignalingClient(const SignalingClient&) = delete;
@@ -101,7 +107,8 @@ private:
     friend struct ConnectionSignaling;
 
     SignalingClient(std::string host, std::string service, std::string token,
-                    ISteamNetworkingSockets* sockets);
+                    ISteamNetworkingSockets* sockets, online_services::Origin origin,
+                    bool sessionOwned);
 
     void ResolveServerAddr();   // ctor-time, on the constructing thread (may block on DNS)
     void CloseSocketLocked();   // caller holds sockMutex_
@@ -133,6 +140,8 @@ private:
     const std::string host_;
     const std::string service_;     // port, as a string for getaddrinfo
     const std::string token_;       // shared bearer token sent in the greeting
+    const online_services::Origin origin_;  // the slot that produced the server address
+    const bool sessionOwned_;               // the session began with the online services on
     ISteamNetworkingSockets* const sockets_;
     std::string selfIdentity_;      // rendered local identity (no newline)
     std::string greeting_;          // "<token> <identity>\n"

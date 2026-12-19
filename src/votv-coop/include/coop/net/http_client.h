@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/net/online_services.h"
+
 #include <cstddef>
 #include <string>
 
@@ -31,14 +33,16 @@ struct Response {
     std::string body;    // response body (the JSON)
 };
 
-// One request. `hostPort` is "host:port" (an optional "http://" prefix is stripped);
+// One request. `contact` names the caller and says whether a running session owns the request: the
+// backstop refuses a contact whose address is the Public slot's while the online-services switch is
+// off (coop/net/online_services.h). `hostPort` is "host:port" (an optional "http://" prefix is stripped);
 // `path` begins with '/'. `method` is "GET" or "POST". For POST, `body` is the JSON
 // payload (Content-Type: application/json); for GET pass an empty body. `timeoutMs`
 // bounds resolve+connect+send+receive each. `bodyCap` bounds the response body read (bytes past it
 // are dropped and the answer is still ok); a caller whose answer can be larger than a master's
 // usual one names its own. Never throws; on any failure returns {ok=false}.
-Response Request(const std::string& hostPort, const std::string& path,
-                 const char* method, const std::string& body, int timeoutMs,
+Response Request(const online_services::Contact& contact, const std::string& hostPort,
+                 const std::string& path, const char* method, const std::string& body, int timeoutMs,
                  size_t bodyCap = kDefaultBodyCap);
 
 // The host part of `hostPort` as Request extracts it (the same extractor), in the form the master
@@ -48,13 +52,13 @@ Response Request(const std::string& hostPort, const std::string& path,
 std::string HostName(const std::string& hostPort);
 
 // Convenience wrappers.
-inline Response Get(const std::string& hostPort, const std::string& path, int timeoutMs,
-                    size_t bodyCap = kDefaultBodyCap) {
-    return Request(hostPort, path, "GET", std::string(), timeoutMs, bodyCap);
+inline Response Get(const online_services::Contact& contact, const std::string& hostPort,
+                    const std::string& path, int timeoutMs, size_t bodyCap = kDefaultBodyCap) {
+    return Request(contact, hostPort, path, "GET", std::string(), timeoutMs, bodyCap);
 }
-inline Response Post(const std::string& hostPort, const std::string& path,
-                     const std::string& body, int timeoutMs) {
-    return Request(hostPort, path, "POST", body, timeoutMs);
+inline Response Post(const online_services::Contact& contact, const std::string& hostPort,
+                     const std::string& path, const std::string& body, int timeoutMs) {
+    return Request(contact, hostPort, path, "POST", body, timeoutMs);
 }
 
 }  // namespace coop::net::http

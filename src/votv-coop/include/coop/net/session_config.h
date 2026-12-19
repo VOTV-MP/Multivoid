@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "coop/net/online_services.h"  // Origin
 #include "coop/net/protocol.h"  // kDefaultPort
 
 #include <cstdint>
@@ -35,6 +36,12 @@ struct Config {
     // The bearer token the signaling server requires in the greeting; a client gets it with the
     // lobby's master entry, the host from its config.
     std::string signalingToken;
+    // The slot that produced signalingUrl: the master that answered, the slot an empty url was filled
+    // from, or Typed for net.signaling.
+    online_services::Origin signalingOrigin = online_services::Origin::Typed;
+    // The session latch: set only where the Public slot's answer becomes a config, so the session's own
+    // signaling link stays allowed after the online services are turned off.
+    bool usesOnlineServices = false;
     // The host identity the client dials (`gen:<64 hex>`), as the host published it to the master;
     // it must equal the host's peer_identity::LocalIdentityString(). Client-only. This peer's own
     // identity is not a config field: peer_identity::InstallInto sets it process-wide before any

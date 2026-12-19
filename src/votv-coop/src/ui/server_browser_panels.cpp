@@ -169,12 +169,15 @@ void Sync(bool force) {
     // cell has neither a count nor a wait to state.
     const bool noMaster = slots::Selected().url.empty();
     if (noMaster) {
-        // A set address the client cannot dial is not "none set": the notice says which.
+        // A set address the client cannot dial is not "none set": the notice says which. The Public slot with its
+        // online services off has no sentence yet, and never Custom's.
         char none[320];
-        if (slots::AddressRejected(slots::SelectedIndex()))
+        none[0] = '\0';
+        const slots::OffReason why = slots::Reason(slots::SelectedIndex());
+        if (why == slots::OffReason::Rejected)
             l10n::Fmt(none, sizeof(none), l10n::T("%s server list address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));
-        else
+        else if (why == slots::OffReason::Empty)
             l10n::Fmt(none, sizeof(none), l10n::T("No custom server list set. Set its address in %s."),
                       l10n::T(slots::kCustomMasterPlace));
         g_listNotice.Set(none);

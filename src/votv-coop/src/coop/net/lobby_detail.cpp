@@ -125,7 +125,7 @@ void Land(const std::string& master, const std::string& id, uint64_t epoch, Stat
 void Work(std::string master, std::string id, uint64_t epoch) {
     try {
         Detail d;
-        const http::Response resp = http::Request(master, "/v1/lobby", "POST", [&] {
+        const http::Response resp = http::Request({"lobby detail"}, master, "/v1/lobby", "POST", [&] {
             J::Json b;
             b["id"] = id;
             return J::Dump(b);

@@ -15,6 +15,8 @@ namespace coop::net {
 
 // getaddrinfo once, on the constructing thread; the result is cached for reconnects.
 void SignalingClient::ResolveServerAddr() {
+    // The backstop, before the one DNS call: resolved_ stays false and Create returns null.
+    if (!online_services::MayContact(origin_, {"signaling", sessionOwned_})) return;
     addrinfo hints{};
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;

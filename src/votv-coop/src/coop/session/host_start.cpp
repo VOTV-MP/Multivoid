@@ -132,7 +132,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 return;
             }
 
-            net::Config cfg = HostSessionConfig(info, direct, port);
+            net::Config cfg = HostSessionConfig(info, direct, port, slots::OriginOf(masterUrl));
             cfg.lobbyPassword = lobbyPw;
             if (info.ok && !listed) {
                 // The lobby is CREATED hidden: the master holds it, the browser never lists it, and its id is never joined.
@@ -222,8 +222,8 @@ uint16_t PlayerListenPort() {
 // LanDirect UDP listen on `port` (announced with that port: the master records conn="direct" and the announce's source
 // address, and /v1/join hands joiners "ip:port"); AUTO with the announce ok takes the master's P2P Config; AUTO with no answer
 // falls back to a LanDirect listen on `port`.
-net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port) {
-    if (!direct && info.ok) return hs::LobbyP2PConfig(net::Role::Host, info);
+net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port, net::online_services::Origin masterOrigin) {
+    if (!direct && info.ok) return hs::LobbyP2PConfig(net::Role::Host, info, masterOrigin);
     // AUTO with no answer from the master falls back to a LanDirect listen, unconditionally: a joiner needs the host's `gen:`
     // identity to dial a P2P host, that identity is published by /v1/join alone, and nothing else writes net.host_identity, so
     // an unlisted P2P host is unreachable even with a healthy signaling server. LanDirect stays reachable with no master

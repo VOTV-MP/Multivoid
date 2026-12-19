@@ -14,6 +14,14 @@
 // CFG_SCOPE(ident, Scope) and CFG_BOUND(ident, Kind, "text") declare whose say a row's value is and what limits a Player row (RowScope, BoundKind).
 
 // The [net] section.
+CFG_FLAG(net_online_services, "net.online_services", "net", false, "VOTVCOOP_NET_ONLINE_SERVICES",
+    L10N_MARK("When on, Multivoid contacts its server list for public games, listing your hosted game and update "
+    "and credits checks, and its relay for joining across the internet without port forwarding. When off, no new "
+    "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already "
+    "in progress keeps its connections until it ends."))
+CFG_ROWFLAGS(net_online_services, kRowLive)
+CFG_LABEL(net_online_services, L10N_MARK("Online services: server list, hosting list, relay"))
+CFG_SCOPE(net_online_services, Machine)
 CFG_STRING(net_nick, "net.nick", "net", kMyNameDefault, "VOTVCOOP_NET_NICK", true,
     "Your display name, shown to other players (nameplates, chat, the scoreboard).")
 CFG_SCOPE(net_nick, Player)
@@ -120,8 +128,9 @@ CFG_STRING(net_host_identity, "net.host_identity", "net", "", "VOTVCOOP_NET_HOST
     "leftover value makes every direct connection refuse, because the host that answers is "
     "not the one it names. Joining from the server browser never needs it.")
 CFG_SCOPE(net_host_identity, Machine)
-CFG_STRING(net_stun, "net.stun", "net", "stun.l.google.com:19302", "VOTVCOOP_NET_STUN", false,
-    "STUN server list for NAT discovery (host:port, comma-separated).")
+CFG_STRING(net_stun, "net.stun", "net", "", "VOTVCOOP_NET_STUN", false,
+    "STUN server list for NAT discovery (host:port, comma-separated). Empty = none; the master hands out "
+    "its own when a session needs one.")
 CFG_SCOPE(net_stun, Machine)
 CFG_ROWFLAGS(net_stun, kRowAddress)
 CFG_STRING(net_turn, "net.turn", "net", "", "VOTVCOOP_NET_TURN", false,

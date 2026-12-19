@@ -54,6 +54,10 @@ ALLOWED_HTTP = {
     # `/v1/thanks` is the thanks list the main menu rolls. It rides the browser's open beside
     # `/v1/latest`, and the build carries a fallback copy, so the title screen never asks for it.
     "coop/net/lobby_client.cpp": {"<computed>", "/v1/latest", "/v1/join", "/v1/thanks"},
+    # `/v1/lobby` is the detail pane's fetch, fired when the player picks a row; `/v1/find` is the
+    # search box's request. Both go through http::Request, which the pattern below now reads too.
+    "coop/net/lobby_detail.cpp": {"/v1/lobby"},
+    "coop/net/lobby_find.cpp": {"/v1/find"},
 }
 
 # --- class 2: the lanes that must stay player-triggered ----------------------
@@ -80,8 +84,10 @@ ALLOWED_ICE_CONFIG = {"coop/net/ice_config.cpp"}
 # where there are seven -- an endpoint assembled at runtime is exactly the one a
 # name-shaped census misses. A computed path is recorded as `<computed>` and must be
 # declared like any other, so it cannot pass by being unreadable.
-HTTP_CALL = re.compile(r"http::(?:Post|Get)\s*\(\s*[^,]+,\s*\"([^\"]+)\"")
-HTTP_CALL_ANY = re.compile(r"http::(?:Post|Get)\s*\(")
+# The first argument is the call's `{"tag"}` or `{"tag", true}` contact (coop/net/online_services.h): a call
+# without one is not read as a literal endpoint, so it is reported as a computed one and must be admitted.
+HTTP_CALL = re.compile(r"http::(?:Post|Get|Request)\s*\(\s*\{[^}]*\}\s*,\s*[^,]+,\s*\"([^\"]+)\"")
+HTTP_CALL_ANY = re.compile(r"http::(?:Post|Get|Request)\s*\(")
 # `connect(` also matches ConnectByIPAddress and friends, so reject an identifier
 # character before it. NO whitespace before the paren: the first version allowed
 # `\s*` and promptly flagged five files whose only sin was English -- a comment

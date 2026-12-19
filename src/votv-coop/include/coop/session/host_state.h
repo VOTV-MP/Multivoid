@@ -9,6 +9,7 @@
 
 #include "coop/net/end_reason.h"
 #include "coop/net/lobby_announcer.h"
+#include "coop/net/online_services.h"
 #include "coop/net/session.h"
 
 #include <atomic>
@@ -49,14 +50,16 @@ bool TakePendingStart(net::Config& out, uint32_t* worldGeneration = nullptr);
 // A master lobby's P2P session Config, for the host and the joiner alike: the master's answer names the rendezvous (its signaling
 // relay and token) and the ICE servers (STUN, the TURN credential it minted for this peer). lobby::HostInfo and lobby::JoinInfo
 // carry the three fields and the credential this reads alike. The candidate policy is the player's, read at every session start
-// (coop/net/ice_policy.h).
+// (coop/net/ice_policy.h). `masterOrigin` is the slot of the master that answered; the Public one latches the session.
 template <typename MasterAnswer>
-net::Config LobbyP2PConfig(net::Role role, const MasterAnswer& info) {
+net::Config LobbyP2PConfig(net::Role role, const MasterAnswer& info, net::online_services::Origin masterOrigin) {
     net::Config cfg;
     cfg.role = role;
     cfg.topology = net::Topology::P2P;
     cfg.signalingUrl = info.signalingUrl;
     cfg.signalingToken = info.signalingToken;
+    cfg.signalingOrigin = masterOrigin;
+    cfg.usesOnlineServices = (masterOrigin == net::online_services::Origin::Public);
     cfg.stunList = info.stun;
     cfg.turnList = info.turn.uri;
     cfg.turnUser = info.turn.user;

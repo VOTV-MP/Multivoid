@@ -47,7 +47,7 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     // 2 MiB for this call alone: a full table of 1000 rows is about 1.1 MB, and a list cut short
     // would parse as malformed and read as a broken master.
     constexpr size_t kListBodyCap = 2u << 20;
-    const http::Response resp = http::Get(masterUrl, path, 8000, kListBodyCap);
+    const http::Response resp = http::Get({"lobbies"}, masterUrl, path, 8000, kListBodyCap);
 
     // A failed fetch does not mean there are no servers: publishing the empty parse on every path
     // once emptied the browser on one unanswered request, and the player watched every server
@@ -283,7 +283,7 @@ int LobbyClient::ConsecutiveFailures() const {
 
 LatestInfo LobbyClient::FetchLatest(const std::string& masterUrl, int timeoutMs) {
     LatestInfo info;
-    const http::Response resp = http::Get(masterUrl, "/v1/latest", timeoutMs);
+    const http::Response resp = http::Get({"latest"}, masterUrl, "/v1/latest", timeoutMs);
     if (!resp.ok) { UE_LOGI("lobby: /v1/latest -- master unreachable (no toast)"); return info; }
     if (resp.status != 200) {  // an older master answers 404; silent, not an error
         UE_LOGI("lobby: /v1/latest -- master returned %d (no toast)", resp.status);
@@ -314,7 +314,7 @@ LatestInfo LobbyClient::FetchLatest(const std::string& masterUrl, int timeoutMs)
 
 ThanksFetch LobbyClient::FetchThanks(const std::string& masterUrl, int timeoutMs,
                                      std::string& outText) {
-    const http::Response resp = http::Get(masterUrl, "/v1/thanks", timeoutMs);
+    const http::Response resp = http::Get({"thanks"}, masterUrl, "/v1/thanks", timeoutMs);
     // 404 is the ONE answer that means this master has no list, and the only one a caller may
     // act on destructively. Everything else -- no answer, a 503 for a list the master holds but
     // could not serve this moment, a body that does not parse -- is "no word from the master".
@@ -348,7 +348,7 @@ JoinInfo LobbyClient::Join(const std::string& masterUrl, const std::string& lobb
     JoinInfo info;
     J::Json b;
     b["lobbyId"] = lobbyId;  // nlohmann escapes -> safe even if a caller passes oddities
-    const http::Response resp = http::Post(masterUrl, "/v1/join", J::Dump(b), timeoutMs);
+    const http::Response resp = http::Post({"join"}, masterUrl, "/v1/join", J::Dump(b), timeoutMs);
     if (!resp.ok) {
         UE_LOGW("lobby: join '%s' -- master unreachable", lobbyId.c_str());
         return info;

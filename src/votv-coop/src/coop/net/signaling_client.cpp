@@ -195,7 +195,9 @@ struct SignalingClient::ConnectionSignaling : ISteamNetworkingConnectionSignalin
 // Construction and teardown.
 std::shared_ptr<SignalingClient> SignalingClient::Create(const std::string& serverAddr,
                                                          const std::string& token,
-                                                         ISteamNetworkingSockets* sockets) {
+                                                         ISteamNetworkingSockets* sockets,
+                                                         online_services::Origin origin,
+                                                         bool sessionOwned) {
     if (!sockets) {
         UE_LOGE("signaling: Create() with null sockets");
         return nullptr;
@@ -218,7 +220,7 @@ std::shared_ptr<SignalingClient> SignalingClient::Create(const std::string& serv
     }
     // The private constructor is reachable here; the shared_ptr wires enable_shared_from_this.
     auto client = std::shared_ptr<SignalingClient>(
-        new SignalingClient(std::move(host), std::move(service), token, sockets));
+        new SignalingClient(std::move(host), std::move(service), token, sockets, origin, sessionOwned));
     // A partially initialised transport is rejected: without Winsock or a resolved address it can
     // never connect, so Start fails cleanly instead of looping on a dead socket.
     if (!client->wsaStarted_) {
@@ -238,9 +240,10 @@ std::shared_ptr<SignalingClient> SignalingClient::Create(const std::string& serv
 }
 
 SignalingClient::SignalingClient(std::string host, std::string service, std::string token,
-                                 ISteamNetworkingSockets* sockets)
+                                 ISteamNetworkingSockets* sockets, online_services::Origin origin,
+                                 bool sessionOwned)
     : host_(std::move(host)), service_(std::move(service)), token_(std::move(token)),
-      sockets_(sockets) {
+      origin_(origin), sessionOwned_(sessionOwned), sockets_(sockets) {
     WSADATA wsa{};
     wsaStarted_ = (WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
     if (!wsaStarted_) {

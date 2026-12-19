@@ -233,7 +233,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
                     QueueStart(cfg, 0);   // a client start: no world to check
                     UE_LOGI("session_manager: JOIN ready -- DIRECT lobby (LanDirect dial; session boot = harness Tier 2)");
                 } else {
-                    cfg = LobbyP2PConfig(net::Role::Client, info);
+                    cfg = LobbyP2PConfig(net::Role::Client, info, slots::OriginOf(masterUrl));
                     cfg.hostIdentity = info.hostIdentity;
                     cfg.lobbyPassword = TakeJoinPassword();
                     QueueStart(cfg, 0);   // a client start: no world to check
