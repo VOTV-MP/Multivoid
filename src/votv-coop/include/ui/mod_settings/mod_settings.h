@@ -75,6 +75,8 @@ void Restore(const std::vector<SavedValue>& saved);
 void DevWriteThrough(bool on);
 // Dev red arm: the skin row's writer takes the pick and asks the local body for nothing.
 void DevSkipSkinWrite(bool on);
+// Dev red arm: the Profile area's OnExpansionChanged is not bound when the screen comes up, so the section never follows a fold.
+void DevSkipExpansionBind(bool on);
 
 // ---- the Profile section's skin list, for the drill ----
 

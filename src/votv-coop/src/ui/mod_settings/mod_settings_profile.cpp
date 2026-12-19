@@ -132,6 +132,7 @@ std::vector<std::string> g_names;         // the open list's rows, by skin name
 std::vector<bool> g_rowHasPicture;        // which of them show their picture
 uint32_t g_skinWrites = 0;                // the requests the writer made of the local body
 bool g_skipSkinWrite = false;             // the dev red arm: the writer takes the pick and asks for nothing
+bool g_skipExpansionBind = false;         // the dev red arm: the area's expansion is left unbound
 
 // What the image was last given: the skin and its texture (none: the dark tile). Drawn again only when either moves.
 bool g_drawnValid = false;
@@ -421,8 +422,8 @@ void OnScreenUp(void* menu) {
     g_pauseScreen = ue_wrap::ui_menu::IsPauseInstance(menu);
     void* const area = Sec().area[kProfile].Get();
     // The expansion arrives as the area's own event from here on; what it was built as is read once.
-    g_expansionBound = WC::BindDelegate(area, L"OnExpansionChanged", &OnExpansion);
-    if (!g_expansionBound)
+    g_expansionBound = !g_skipExpansionBind && WC::BindDelegate(area, L"OnExpansionChanged", &OnExpansion);
+    if (!g_expansionBound && !g_skipExpansionBind)
         UE_LOGE("%s: the Profile area's expansion could not be bound: the section's pictures are not baked", kTag);
     g_expanded = AreaExpanded(area);
 }
@@ -495,6 +496,8 @@ void* AreaHeader() { return NS::DonorField(Sec().area[kProfile].Get(), L"HeaderC
 void TickProfile() { detail::profile::Tick(); }
 
 void DevSkipSkinWrite(bool on) { detail::profile::g_skipSkinWrite = on; }
+
+void DevSkipExpansionBind(bool on) { detail::profile::g_skipExpansionBind = on; }
 
 bool ProfileShown() { return detail::profile::g_shown; }
 

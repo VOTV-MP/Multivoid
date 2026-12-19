@@ -11,8 +11,8 @@
 // mod-settings-binds`; the reds end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
 // profile (mod_settings_drill_profile.cpp): the Profile section at the main menu; waits for every usable skin's picture file, picks
 // a skin from the list and a name colour by posted clicks, presses Apply and judges the local body, the ini and the colour row, then
-// picks again and presses Back; `rig: VERDICT mod-settings-profile`. Its red, the flag mod_settings_profile_red, makes the skin row
-// ask the local body for nothing and must end FAIL at Apply.
+// picks again and presses Back; `rig: VERDICT mod-settings-profile`. Its red, the row mod_settings_profile_red, is 1 to make the skin row
+// ask the local body for nothing (FAIL at Apply) or 2 to leave the Profile area's expansion unbound (FAIL at its header fold).
 #pragma once
 
 namespace coop::dev::mod_settings_drill {

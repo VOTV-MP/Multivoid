@@ -6,8 +6,8 @@
 // applies it, types an invalid colour and judges Apply refused it, presses Reset and judges the skin and colour stayed; then picks
 // a skin and types another colour, presses Back and judges that nothing was written.
 // Run line (mp.py): `menudrill --config mod_settings_drill=profile --config drill_cursor=1 --verdict-tag mod-settings-profile`;
-// its red adds mod_settings_profile_red=1 (the skin row's writer asks the local body for nothing) and must end FAIL "Apply asked the
-// local body for no skin". Says `rig: SHOT settings-profile` and `rig: SHOT settings-skin-list`. See coop/dev/mod_settings_drill.h and
+// its reds add mod_settings_profile_red=1 (the skin row's writer asks the local body for nothing: FAIL "Apply asked the local body
+// for no skin") or =2 (the area's OnExpansionChanged is left unbound: FAIL "its OnExpansionChanged was not bound"). Says `rig: SHOT settings-profile` and `rig: SHOT settings-skin-list`. See coop/dev/mod_settings_drill.h and
 // mod_settings_drill_profile.h (the judges are in mod_settings_drill_profile_judge.cpp).
 
 #include "mod_settings_drill_detail.h"
@@ -170,6 +170,7 @@ void Go(Step s) {
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     MS::DevSkipSkinWrite(false);
+    MS::DevSkipExpansionBind(false);
     if (!g_saved.empty()) {
         MS::Restore(g_saved);
         g_saved.clear();
@@ -364,7 +365,7 @@ void Effect() {
         if (MS::ProfileShown() != open) {
             FinishF(RV::Outcome::Fail, "the Profile area %s but the section still reads as %son screen: its OnExpansionChanged was %s",
                     open ? "opened again" : "folded", open ? "NOT " : "",
-                    MS::ProfileExpansionBound() ? "bound and never reached the section" : "not bound (the bind was refused)");
+                    MS::ProfileExpansionBound() ? "bound and never reached the section" : "not bound");
             return;
         }
         if (!open) {
@@ -506,7 +507,9 @@ void Tick() {
             return;
         }
         g_menu.Set(menu);
-        MS::DevSkipSkinWrite(CF::ResolveFlag(CR::rows::mod_settings_profile_red));
+        const long red = CF::ResolveInt(CR::rows::mod_settings_profile_red);
+        MS::DevSkipSkinWrite(red == 1);
+        MS::DevSkipExpansionBind(red == 2);
         g_before = MS::Seen();
         Next(Press::Settings);
         return;
