@@ -38,10 +38,9 @@ void AddDivider(void* section) {
 // The flat frame's width when the game's border brush is not there (the kit's fallback, as the other windows' sections).
 constexpr float kFlatBorderPx = 2.f;
 
-// The dropdown's box: the light grey of the game's combo (the scrollbar thumb's #D4D4D4, the palette's one light grey) with
-// dark text, and the arrow after the answer.
+// The value button's box: the light grey of the game's combo (the scrollbar thumb's #D4D4D4, the palette's one light grey)
+// with the answer centred in dark text.
 constexpr int32_t kComboTextPx = 14;
-constexpr wchar_t kComboArrow[] = L"\u25BE";
 
 constexpr const wchar_t* kCheckedPath   = L"/Game/textures/ui/ui_checkbox_check.ui_checkbox_check";
 constexpr const wchar_t* kUncheckedPath = L"/Game/textures/ui/ui_checkbox_uncheck.ui_checkbox_uncheck";
@@ -77,9 +76,9 @@ void* BuildValueButton(const Row& row, const wchar_t* text) {
     void* const btn = box ? NS::Spawn(P::name::ButtonClass, box) : nullptr;
     void* const face = btn ? NS::AddFramedBox(btn, NS::Srgb(0xD4, 0xD4, 0xD4), kFlatBorderPx) : nullptr;
     void* const line = face ? NS::Spawn(L"HorizontalBox", face) : nullptr;
-    void* const answer = line ? NS::AddText(line, text, kComboTextPx, NS::Black(), NS::kJustLeft, 1.f) : nullptr;
-    void* const arrow = answer ? NS::AddText(line, kComboArrow, kComboTextPx, NS::Black(), NS::kJustRight, 0.f) : nullptr;
-    if (!arrow) return nullptr;
+    // No arrow: a click flips to the next answer, and an arrow would promise a list. The menu font has no U+25BE either (rig hsB5).
+    void* const answer = line ? NS::AddText(line, text, kComboTextPx, NS::Black(), NS::kJustCenter, 1.f) : nullptr;
+    if (!answer) return nullptr;
     if (void* s = U::AddChild(face, line)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 6.f, 0.f, 6.f, 0.f);
@@ -93,7 +92,7 @@ void* BuildValueButton(const Row& row, const wchar_t* text) {
 }
 
 void SetValueText(void* valueButton, const wchar_t* text) {
-    // The button's one child is the framed box, whose content is the line: the answer first, the arrow after it.
+    // The button's one child is the framed box, whose content is the line holding the answer.
     NS::FramedParts parts;
     if (!NS::FramedBoxParts(U::ChildAt(valueButton, 0), parts) || !parts.content) return;
     if (void* const answer = U::ChildAt(parts.content, 0)) ue_wrap::engine::SetWidgetText(answer, text);
