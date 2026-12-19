@@ -46,7 +46,7 @@ struct Stand {
 // CLIENT: leaves the mark for the host. Game thread.
 void MarkStand(const Stand& st);
 
-// HOST: the client's mark, when it has left one since this peer's drill began. False when none is there or it does not parse.
+// HOST: the client's mark, when it has left one since this run began. False when none is there or it does not parse.
 bool ReadStand(Stand& out);
 
 // HOST: a hole of the game's own spawn beside the client's mound, at the first point of two rings (150 and 250 cm, eight bearings each) where

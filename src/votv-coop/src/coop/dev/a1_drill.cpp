@@ -273,7 +273,9 @@ void RunSkinHost(const std::string& tag, int lives) {
             return;
         lastReady = ready;
         if (!ClientWorldReady()) return;
-        PS::Mark("go", std::to_string(life));
+        // Named by the client life's own token: a rejoined client reads this run's marks since its first life, and the
+        // life-1 go must not answer it.
+        PS::Mark(("go_" + ready).c_str(), std::to_string(life));
         if (!HostPhase("armed1", "p1", life)) return;            // the host's switch is off: the line is held back
         if (life == 1) {
             if (!SetHostSwitch("1")) return;                           // switched on live, the client's own switch off
@@ -311,9 +313,10 @@ bool ClientDecide(const std::string& tag, PH::SkinLineCounts& base, bool wantSho
 
 void RunSkinClient(const std::string& tag) {
     if (!ClientJoined()) return;
-    PS::Mark("client_ready", std::to_string(::GetTickCount64()));
+    const std::string token = std::to_string(::GetTickCount64());
+    PS::Mark("client_ready", token);
     std::string goText;
-    if (!PS::AwaitText("go", goText, kJoinSec)) return;
+    if (!PS::AwaitText(("go_" + token).c_str(), goText, kJoinSec)) return;
     const int life = std::atoi(goText.c_str());
     PH::SkinLineCounts base{};
     OnGT([&] { base = PH::DevSkinLines(); });

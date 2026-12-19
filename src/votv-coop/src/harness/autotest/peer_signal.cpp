@@ -9,7 +9,9 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdint>
+#include <cstdlib>
 #include <cwchar>
 #include <mutex>
 #include <string>
@@ -24,7 +26,7 @@ constexpr size_t kStampDigits = 16;  // a mark's file is `<name>.<stamp as 16 he
 
 std::string g_dir;
 std::string g_tag;
-uint64_t g_start = 0;  // FILETIME of this peer's drill start
+uint64_t g_start = 0;  // FILETIME from which a mark counts: the run's epoch, or this peer's own start
 
 struct OwnFile {
     std::wstring path;
@@ -47,6 +49,22 @@ std::wstring Widen(const std::string& path) {
 }
 
 uint64_t Ticks(const FILETIME& t) { return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; }
+
+constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;  // FILETIME ticks (100 ns) at 1970-01-01
+constexpr uint64_t kTicksPerMs = 10000;
+
+// The run's epoch, VOTVCOOP_CAN_EPOCH (unix milliseconds, set once by the rig's launcher for every peer of one run), as
+// FILETIME ticks. False when the variable is unset or is not a number that fits, so a peer launched by hand is its own run.
+bool RunEpochTicks(uint64_t& ticks) {
+    const std::string text = coop::config::ReadEnv("VOTVCOOP_CAN_EPOCH");
+    if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos) return false;
+    char* end = nullptr;
+    errno = 0;
+    const unsigned long long ms = std::strtoull(text.c_str(), &end, 10);
+    if (errno != 0 || end == text.c_str() || *end != '\0' || ms > (UINT64_MAX - kUnixEpochTicks) / kTicksPerMs) return false;
+    ticks = ms * kTicksPerMs + kUnixEpochTicks;
+    return true;
+}
 
 // The first line of the signal file at `path`, read through a handle that shares delete as well as read and write, so a
 // writer cleaning up its older marks is never refused by this read. A file counts only when it is COMPLETE: a writer
@@ -113,7 +131,7 @@ bool ParseStamp(const wchar_t* file, const std::wstring& prefix, uint64_t& stamp
     return true;
 }
 
-// The first line of the newest COMPLETE mark of `name` written since this peer's drill began: the `<name>.<stamp>` files
+// The first line of the newest COMPLETE mark of `name` written since this RUN began: the `<name>.<stamp>` files
 // whose last write is not before the start, highest stamp first, until one reads complete. A newer one still being
 // created is skipped this poll.
 bool ReadNewest(const char* name, std::string& out) {
@@ -176,7 +194,9 @@ bool Begin(const char* logTag) {
     g_tag = logTag;
     FILETIME now{};
     ::GetSystemTimeAsFileTime(&now);
-    g_start = Ticks(now);
+    // A mark counts from the run's epoch when the launcher gave one: a peer launched after another had written its mark
+    // (a menu client booted after the host's stamp) must still see it. With no epoch it counts from this peer's start.
+    if (!RunEpochTicks(g_start)) g_start = Ticks(now);
     g_dir = coop::config::ReadEnv("VOTVCOOP_CAN_DIR");
     if (g_dir.empty()) {
         coop::rig_verdict::Say(g_tag.c_str(), coop::rig_verdict::Outcome::Invalid, "VOTVCOOP_CAN_DIR is unset");

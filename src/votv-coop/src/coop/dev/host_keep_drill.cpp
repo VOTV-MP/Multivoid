@@ -99,6 +99,10 @@ int LifeOf() {
     return life;
 }
 
+// The number the host kept, one mark per client life: the rejoined client reads this run's marks since its first life, and
+// the life-1 number must not stand for the number the second connect snapshot sent.
+std::string KeptIdName(int life) { return std::string(kKeptIdSignal) + "_" + std::to_string(life); }
+
 // The host's FAIL or INVALID: said to the rig, and left for the client to read.
 template <class... Args>
 void HostSays(Outcome o, const char* fmt, Args... args) {
@@ -173,7 +177,7 @@ void TickHost(coop::net::Session& s) {
     if (g_host == HostPhase::Spawned && CurrentArm() == Arm::Fixture && g_idA && g_idB) {
         // Both numbers are given: the first arrow ends, so the second's number is one a count begun again could not give it.
         AC::Destroy(g_arrowA);
-        PS::Mark(kKeptIdSignal, std::to_string(g_idB));
+        PS::Mark(KeptIdName(1).c_str(), std::to_string(g_idB));
         UE_LOGI("host-keep: [H] arm %s: arrow A (fixture %u) ended, arrow B keeps fixture %u; the last client's leaving is awaited",
                 ArmName().c_str(), g_idA, g_idB);
         g_host = HostPhase::Fired;
@@ -191,7 +195,7 @@ void TickHost(coop::net::Session& s) {
 // The fixture arm's client: a copy of the host's kept arrow, found by the number the host said.
 void ClientFixtureStep() {
     std::string kept;
-    if (!PS::Peek(kKeptIdSignal, kept) || g_copyIds.empty()) return;
+    if (!PS::Peek(KeptIdName(LifeOf()).c_str(), kept) || g_copyIds.empty()) return;
     const uint32_t id = static_cast<uint32_t>(std::strtoul(kept.c_str(), nullptr, 10));
     const bool has = std::find(g_copyIds.begin(), g_copyIds.end(), id) != g_copyIds.end();
     if (LifeOf() == 1) {
@@ -287,7 +291,7 @@ void NoteFixtureSent(void* actor, uint32_t id, uint8_t family) {
         return;
     }
     if (g_host != HostPhase::Alone || actor != g_arrowB) return;
-    PS::Mark(kKeptIdSignal, std::to_string(id));  // the rejoiner reads it beside its copy
+    PS::Mark(KeptIdName(2).c_str(), std::to_string(id));  // the rejoiner (life 2) reads it beside its copy
     if (id != g_idB) {
         HostSays(Outcome::Fail, "arm %s: the connect snapshot sent the host's warp arrow as fixture %u, which was fixture %u "
                  "before the last client left (the number was given again)", ArmName().c_str(), id, g_idB);
