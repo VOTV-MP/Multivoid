@@ -206,8 +206,8 @@ bool WidgetScreenRect(void* widget, FVector2D& outTopLeft, FVector2D& outSize,
 bool WidgetLocalSize(void* widget, FVector2D& outSize);
 
 
-// The OS cursor converted into the space WidgetScreenRect reports in (desktop space, the window's position included), by
-// Slate's own inverse transform rather than arithmetic here. `screenPos` is client pixels. False when unavailable, `out`
+// The OS cursor converted into the space WidgetScreenRect reports in (desktop pixels: client pixels plus the client origin),
+// by Slate's own inverse transform rather than arithmetic here. `screenPos` is client pixels. False when unavailable, `out`
 // untouched.
 bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out);
 

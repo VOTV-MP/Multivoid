@@ -66,6 +66,14 @@ bool TargetHovered(void* widget) {
     return true;
 }
 
+// Posts the pointer at a point of widget space, which is desktop pixels: the client origin comes off, and what is left is
+// client pixels, exact at UI scale 1. The walk corrects the rest.
+bool MoveToWidgetPoint(Aim& aim, long cx, long cy) {
+    long ox = 0, oy = 0;
+    ClientOrigin(ox, oy);
+    return Move(aim, cx - ox, cy - oy);
+}
+
 // Walks the pointer to (cx, cy) in widget space; on target when `widget` contains it (and, with `exact`, the pointer is
 // within two pixels of that point), or, with no widget, when it is within two pixels.
 Aimed Walk(Aim& aim, long cx, long cy, void* widget, bool exact = false) {
@@ -73,13 +81,7 @@ Aimed Walk(Aim& aim, long cx, long cy, void* widget, bool exact = false) {
         coop::dev::drill_cursor::EnsureInstalled();   // the row decides; Slate's hover then follows the held point
         ui::native_pointer::Hold();
     }
-    if (!aim.posted) {
-        // The first guess: widget space is desktop space, so the window's client origin comes off, and what is left is client
-        // pixels, exact at UI scale 1. The walk below corrects the rest.
-        long ox = 0, oy = 0;
-        ClientOrigin(ox, oy);
-        return Move(aim, cx - ox, cy - oy) ? Aimed::Wait : Aimed::NoWindow;
-    }
+    if (!aim.posted) return MoveToWidgetPoint(aim, cx, cy) ? Aimed::Wait : Aimed::NoWindow;
     long px = 0, py = 0, hx = 0, hy = 0;
     if (!ui::native_pointer::Client(px, py) || px != aim.x || py != aim.y) return Aimed::Wait;   // not delivered yet
     if (!NS::CursorInWidgetSpace(hx, hy)) return Aimed::Wait;
@@ -162,7 +164,7 @@ Aimed AimAtWidget(Aim& aim, void* widget) {
         if (++aim.hoverTicks < kHoverTicks) return Aimed::Wait;
         aim.hoverTicks = 0;
         if (++aim.grid >= kGridPoints) return Aimed::Covered;
-        return Move(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz)) ? Aimed::Wait : Aimed::NoWindow;
+        return MoveToWidgetPoint(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz)) ? Aimed::Wait : Aimed::NoWindow;
     }
     if (!aim.loggedOn) {
         aim.loggedOn = true;

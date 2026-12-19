@@ -259,8 +259,8 @@ void LogVisibilityChain(const char* tag, void* widget) {
 // the window's client origin and the viewport's UI scale, which this file must not assume; the
 // screen-to-absolute call is Slate's own inverse of the transform that produced the rects, so
 // both sides of the comparison come from one source. The position is viewport pixels
-// (screen-to-client first); the window position is excluded because the rects compared
-// against are the plain local-to-absolute ones. False if the function or the context is
+// (screen-to-client first); the answer is desktop pixels (client origin included), the space
+// of the plain local-to-absolute rects. False if the function or the context is
 // unavailable, leaving `out` untouched, so the caller decides what a missing conversion means.
 bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out) {
     void* fn = Resolve(g_screenToAbs);
@@ -285,10 +285,10 @@ bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out) {
     }
     f.Set<void*>(L"WorldContextObject", ctx);
     f.Set<FVector2D>(L"ScreenPosition", screenPos);
-    // The rects WidgetScreenRect reports are LocalToAbsolute's: desktop space, the window's own position included. The inverse
-    // is taken in that same space, or a window anywhere but the desktop's origin maps its own pixels by its position twice.
+    // False, measured: the answer is already desktop space, client pixels plus the client origin, the space of the rects. With
+    // true it is not (the scrim self-check and every posted aim miss), so the flag is never asked for.
     if (f.ParamOffset(L"bIncludeWindowPosition") >= 0)
-        f.Set<bool>(L"bIncludeWindowPosition", true);
+        f.Set<bool>(L"bIncludeWindowPosition", false);
     if (!Call(sLib, f)) return false;
     out = f.Get<FVector2D>(L"AbsoluteCoordinate");
     return true;
