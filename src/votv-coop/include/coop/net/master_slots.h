@@ -71,10 +71,8 @@ bool AddressRejected(int index);
 // Whether Select writes the choice to the ini: false while the Custom address is the environment's.
 bool ChoiceIsRemembered();
 
-// How a line that names a master or an endpoint on a master's host prints it: the slot's label, so
-// such a line does not spell out an address the player did not type; anything else as written.
-// LogName is DisplayName's log twin: the matching slot's label, else endpoint_log::LogEndpoint.
-std::string DisplayName(const std::string& endpoint);
+// How a log line that names a master or an endpoint on a master's host prints it: the matching slot's label, so such a line
+// does not spell out an address the player did not type; else endpoint_log::LogEndpoint.
 std::string LogName(const std::string& endpoint);
 
 // The signaling relay on the chosen master's host, for a P2P session dialled with no master in

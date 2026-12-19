@@ -173,14 +173,10 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
             consecutiveFailures_ = 0;
             hasData_ = false;
             ++generation_;
-            status_ = "Refreshing...";
         }
         // No master to ask (the Custom slot with no address): the view is the empty list and
         // nothing is dialled, so no failure is counted for a fetch nobody made.
-        if (masterUrl.empty()) {
-            status_ = "No master server set";
-            return;
-        }
+        if (masterUrl.empty()) return;
         // Coalesced per master: a fetch already out to THIS master answers this request too. One
         // still out to a master the player has left does not hold this one up; its answer is
         // dropped when it lands. MTA refreshes per source for the same reason
@@ -188,7 +184,6 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
         for (const std::string& u : inFlight_)
             if (u == masterUrl) return;
         inFlight_.push_back(masterUrl);
-        status_ = "Refreshing...";
     }
     // A detached worker per master asked. The client is a process-lifetime singleton (the session
     // manager owns it as a never-destroyed static), so `this` outlives the thread.
@@ -200,7 +195,6 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
         std::lock_guard<std::mutex> lk(mu_);
         EraseUrl(inFlight_, masterUrl);
         if (masterUrl == viewUrl_) {
-            status_ = "refresh error";
             ++generation_;
         }
     }
@@ -246,7 +240,6 @@ void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter
         // counter meant a failed fetch re-stamped last-fetched, which pinned every row's age and
         // made the stale dimming unreachable.
         ++generation_;
-        status_ = st;
         done = std::move(st);
     } catch (...) {
         std::lock_guard<std::mutex> lk(mu_);
@@ -272,11 +265,6 @@ uint64_t LobbyClient::Generation() const {
     return generation_;
 }
 
-std::string LobbyClient::Status(std::string* viewUrl) const {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (viewUrl) *viewUrl = viewUrl_;
-    return status_;
-}
 
 uint64_t LobbyClient::DataGeneration() const {
     std::lock_guard<std::mutex> lk(mu_);

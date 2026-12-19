@@ -387,11 +387,6 @@ uint64_t CopyRows(std::vector<lobby::LobbyRow>& out) {
     return Client().CopyRows(out);
 }
 uint64_t RowsGeneration() { return Client().Generation(); }
-std::string Status() {
-    std::string view;
-    const std::string st = Client().Status(&view);
-    return view.empty() ? st : slots::DisplayName(view) + ": " + st;
-}
 
 int FetchFailures() { return Client().ConsecutiveFailures(); }
 

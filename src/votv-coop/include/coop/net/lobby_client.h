@@ -148,11 +148,6 @@ public:
     // awaited instead of dating one nothing fetched.
     bool HasData() const;
 
-    // A short human status for the browser footer ("Refreshing...", "4 servers", "master
-    // unreachable"), and in `viewUrl`, when asked, the master whose list it describes: one lock for
-    // both, so the pair cannot straddle a switch.
-    std::string Status(std::string* viewUrl = nullptr) const;
-
     // How many fetches in a row have failed; 0 the moment one succeeds. The browser's
     // cannot-reach alarm keys on this and never on elapsed time since the last success, because
     // those are different claims: a player who alt-tabbed for a minute has an old list and a
@@ -174,7 +169,6 @@ private:
     std::vector<LobbyRow> rows_;
     uint64_t generation_ = 0;      // completed attempts -- "repaint"
     uint64_t dataGeneration_ = 0;  // successful attempts -- "the rows changed"
-    std::string status_ = "Not refreshed yet.";
     int consecutiveFailures_ = 0;
     std::string viewUrl_;          // the master whose list rows_ holds, or is being fetched
     bool hasData_ = false;         // viewUrl_'s list has answered since it became the view

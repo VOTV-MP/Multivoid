@@ -324,17 +324,6 @@ bool ChoiceIsRemembered() {
     return !g_state.fromEnv;
 }
 
-std::string DisplayName(const std::string& endpoint) {
-    EnsureInit();
-    const std::string host = HostOf(endpoint);
-    std::lock_guard<std::mutex> lk(g_mu);
-    for (const Slot& s : g_state.slots) {
-        if (s.url.empty()) continue;
-        if (EqualsNoCase(endpoint, s.url) || (!host.empty() && EqualsNoCase(host, HostOf(s.url))))
-            return s.label;
-    }
-    return endpoint;
-}
 
 std::string LogName(const std::string& endpoint) {
     EnsureInit();

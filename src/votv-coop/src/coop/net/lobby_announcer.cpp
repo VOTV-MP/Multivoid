@@ -265,7 +265,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     const uint64_t gen = entryGen + 1;
     const http::Response resp = CreateLobby(req, true, claim, CreateStop{nullptr, &gen_, gen});
     // No master address in these lines: they reach the console, and which master was asked is the
-    // caller's to name (master_slots::DisplayName).
+    // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
     if (resp.status != 200) { UE_LOGW("lobby: host announce -- master returned %d", resp.status); return info; }
 

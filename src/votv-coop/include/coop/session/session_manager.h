@@ -26,7 +26,7 @@ namespace coop::session_manager {
 const char* GameTarget();
 std::string DisplayVersion();
 
-// The last host-action status for the browser and the picker to surface, empty until a Host
+// The last host-action status for the browser and the host window to surface, empty until a Host
 // action runs: success, unlisted (master unreachable) or failure. Thread-safe.
 std::string HostStatus();
 // What the status says about the host, set with the text and read by whoever colours or judges it: the text is in the
@@ -79,10 +79,6 @@ bool RowsHaveData();
 // client's 512 cap cut the list.
 size_t RowsListed();
 
-// The list's status line, led by the label of the master it describes ("Public: 3 servers"): the
-// fallback browser has no tabs, so its footer is where the player learns whose list it shows.
-std::string Status();
-
 // How many list fetches in a row failed, 0 once one succeeds; the browser's cannot-reach-the-
 // master alarm keys on this, never on the time since a success.
 int FetchFailures();
@@ -93,7 +89,7 @@ int FetchFailures();
 // VOTVCOOP_TEST_HOST_LOBBY probe.
 void HostLobby(const std::string& name, const std::string& world, bool locked);
 
-// A save selection for the Host-Game picker: an existing slot to load, or a New Game to
+// A save selection for the host window: an existing slot to load, or a New Game to
 // create; `mode` is the gamemode ordinal (story is 0) for a new save.
 struct SaveChoice {
     bool        newGame = false;
@@ -118,15 +114,15 @@ struct SaveChoice {
 
 // Host on a chosen save: the harness loads the world or creates the new save before starting the host session. The
 // announce runs on a worker and queues a pending host-with-save the harness drains via TakePendingHostWithSave. True
-// when accepted (raise the host-boot cover, close the picker); false when this build refuses every session
-// (`refused`, reset on entry, gets the code; None when busy) or another action is in flight: the picker stays open,
+// when accepted (raise the host-boot cover, close the host window); false when this build refuses every session
+// (`refused`, reset on entry, gets the code; None when busy) or another action is in flight: the host window stays open,
 // no cover is raised. `mode` says how the session is reachable: Brokered is master-brokered P2P, direct when NAT
 // allows and the TURN relay as the automatic fallback, always listed since the master is a relay game's only
 // rendezvous (`listed` is forced true rather than trusted); Direct is our own UDP listen on net.port on every
 // interface, reached as-is on the same network or through a forwarded port, and when unlisted nothing leaves the
 // machine (IsMasterFree). There is no LAN-only choice: an accept filter refusing non-private remotes did the
 // router's job, and the password and the admission challenge are the controls on every lane. `password` is the
-// secret the caller holds (the native window its field, the fallback picker the stored row), dropped unless `locked`
+// secret the caller holds (the host window's field), dropped unless `locked`
 // and passed because a re-read is ini file I/O the net thread must not do. The announce goes to the chosen
 // master (coop/net/master_slots), which is then the lobby's relay.
 bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked,
