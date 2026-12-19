@@ -181,6 +181,8 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/engine_cvar.cpp
     src/ue_wrap/engine/engine_widget.cpp
     src/ue_wrap/engine/widget_click.cpp
+    src/ue_wrap/engine/bound_event.cpp
+    src/ue_wrap/engine/level_name.cpp
     src/ue_wrap/engine/umg_build.cpp
     src/ue_wrap/engine/widget_values.cpp
     src/ue_wrap/engine/widget_pixels.cpp

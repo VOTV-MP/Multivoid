@@ -1,0 +1,48 @@
+// coop/dev/hs_probe_detail.h -- what hs_probe.cpp (the walk and the verdict) shares with hs_probe_read.cpp (the reads, the
+// callbacks and the log lines). Private to the probe.
+
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace coop::dev::hs_probe::detail {
+
+// Registers, once the script gate is installed: the POST callback on lib_C::loadLevel, the class_ready group that puts a
+// post-observer on ui_saveSlots_C::Construct as soon as the class is loaded, and the world-change listener. False when the gate
+// refused the loadLevel watch (logged); true again on later calls.
+bool InstallWatches();
+
+// One line of the game's own state around a Play: GameInstance.save_gameInst (pointer), slotName and loadObjects, and the
+// visibility of the slot screen's CanvasPanel_48 (the Launch-anyways panel). `when` names the moment.
+void LogState(const char* when, void* saveScreen);
+
+// The slot screen's widgets by their real geometry (M2): the parent chain of `playButton` and of the save list, then the named
+// canvases, each with its slot's offsets and anchors when it is a canvas slot, and the Construct count.
+void LogSlotScreen(void* saveScreen, void* playButton);
+
+// The game's own main-menu test, read where the probe stands: the level name, the world kind, the generation.
+void LogLevel(const char* when);
+
+// The script gate's call counter (M7): Begin takes the baseline when the hold is taken; Log says the calls, game-thread calls
+// and matched bodies since then and since the Play call, with the milliseconds.
+void GateBegin(uint64_t nowMs);
+void GateLog(const char* when, uint64_t nowMs);
+
+// The probe's frame count, told at every tick, so a world change the identity reports from inside its refresh is dated by it.
+void NoteFrame(uint64_t frame);
+
+// The Play call was made at `frame`, `nowMs`: the world watch starts from here.
+void NotePlay(uint64_t frame, uint64_t nowMs);
+
+// Asked once per frame after the Play call: logs each kind the world reads as it changes and a heartbeat each 2 s; true, with
+// a summary, once the kind reads Gameplay in a world that changed after the Play.
+bool WatchWorld(uint64_t frame, uint64_t nowMs, std::string& summary);
+
+unsigned Constructs();
+unsigned LoadLevels();
+
+// A widget pointer in the log's shape and a visibility byte as its word.
+const char* VisWord(int vis);
+
+}  // namespace coop::dev::hs_probe::detail

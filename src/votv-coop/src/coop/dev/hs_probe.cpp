@@ -1,0 +1,368 @@
+// coop/dev/hs_probe.cpp -- see coop/dev/hs_probe.h.
+
+#include "coop/dev/hs_probe.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_cursor.h"
+#include "hs_probe_detail.h"
+#include "coop/dev/posted_click.h"
+#include "coop/session/rig_verdict.h"
+#include "ui/native_pointer.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/bound_event.h"
+#include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <optional>
+#include <string>
+
+namespace coop::dev::hs_probe {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace sg = ue_wrap::script_gate;
+namespace NS = ui::native_screen;
+namespace PC = coop::dev::posted_click;
+namespace RV = coop::rig_verdict;
+namespace D  = detail;
+
+constexpr const char* kTag = "hs-probe";
+// A wait on the window procedure or on a screen (the pointer reaching a button, a press read, a page shown) is bounded by
+// ticks; the menu's boot and the world's load by milliseconds. Past a bound the probe ends and says why; it never decides a
+// verdict on the product.
+constexpr int      kBoundTicks = 600;
+constexpr uint64_t kMenuBoundMs = 180000;
+constexpr uint64_t kWorldBoundMs = 300000;
+constexpr int      kStartPage = 9, kSlotPage = 4;   // ui_menu_C::switcher_widgets: the mode choice and the slot screen
+
+enum class Step { Boot, WaitMenu, Press, Measure, WaitWorld, Done };
+enum class PStep { Aim, Down, Up, Released };
+
+// What is pressed, in order.
+enum Target { kStart = 0, kStory = 1, kRow = 2, kTargets = 3 };
+
+Step    g_step = Step::Boot;
+PStep   g_pstep = PStep::Aim;
+int     g_target = kStart;
+int     g_ticks = 0;            // ticks in the current step
+uint64_t g_frame = 0;
+uint64_t g_stepMs = 0;          // when the current wait began
+bool    g_rowScrolled = false;
+void*   g_row = nullptr;
+std::wstring g_slot;
+PC::Aim g_aim;
+std::optional<sg::Hold> g_hold;
+
+bool RowOn() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_probe);
+    return s;
+}
+
+const char* NameOf(int t) {
+    return t == kStart ? "Start game" : t == kStory ? "Story" : "the slot's row";
+}
+
+void Go(Step s) {
+    g_step = s;
+    g_ticks = 0;
+    g_stepMs = ::GetTickCount64();
+}
+
+void GoP(PStep s) {
+    g_pstep = s;
+    g_ticks = 0;
+}
+
+// The end: the pointer back to the OS, the hold released, the two lines said once.
+void Finish(bool reached, const char* fmt, ...) {
+    char reason[300];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(reason, sizeof(reason), fmt, args);
+    va_end(args);
+    ui::native_pointer::Release();
+    UE_LOGI("rig: VERDICT %s DONE -- %s", kTag, reason);
+    // The menu-drill wait ends on PASS|FAIL|INVALID only: the same end, in the contract's words.
+    RV::Say(kTag, reached ? RV::Outcome::Pass : RV::Outcome::Invalid, "%s", reason);
+    g_hold.reset();
+    sg::SetPerfCounting(false);
+    Go(Step::Done);
+}
+
+int ActiveIndex(void* menu) {
+    void* const sw = NS::DonorField(menu, L"switcher_widgets");
+    void* const cls = R::FindClass(L"WidgetSwitcher");
+    void* const fn = cls ? R::FindFunction(cls, L"GetActiveWidgetIndex") : nullptr;
+    if (!sw || !fn) return -1;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || !ue_wrap::Call(sw, f)) return -1;
+    return f.Get<int32_t>(L"ReturnValue");
+}
+
+// The slot screen's row for `slot`, from its allSaveSlots; `listed` collects the names the list holds.
+void* FindRow(void* screen, const std::wstring& slot, std::wstring& listed) {
+    const int32_t off = screen ? R::FindPropertyOffset(R::ClassOf(screen), L"allSaveSlots") : -1;
+    if (off < 0) return nullptr;
+    ue_wrap::field_io::TArrayView arr{};
+    std::memcpy(&arr, static_cast<const uint8_t*>(screen) + off, sizeof(arr));
+    listed.clear();
+    for (int32_t i = 0; i < arr.num && i < 256 && arr.data; ++i) {
+        void* const row = reinterpret_cast<void* const*>(arr.data)[i];
+        if (!row || !R::IsLive(row)) continue;
+        const int32_t nameOff = R::FindPropertyOffset(R::ClassOf(row), L"slotName");
+        const std::wstring name = nameOff >= 0 ? ue_wrap::field_io::ReadFStringAt(row, nameOff) : std::wstring();
+        listed += L"'" + name + L"' ";
+        if (name == slot) return row;
+    }
+    return nullptr;
+}
+
+void* WidgetFor(int target, void* menu) {
+    switch (target) {
+        case kStart: return NS::DonorField(menu, L"button_start");
+        case kStory: return NS::DonorField(NS::DonorField(menu, L"umg_gamemode"), L"button_g_storyMode");
+        default:     return g_row ? NS::DonorField(g_row, L"button_select") : nullptr;
+    }
+}
+
+bool Effect(int target, void* menu) {
+    switch (target) {
+        case kStart: return ActiveIndex(menu) == kStartPage;
+        case kStory: return ActiveIndex(menu) == kSlotPage;
+        default:     return g_row && NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"selected") == g_row;
+    }
+}
+
+// The one UFunction of the slot screen's class that the Play button is bound to (the bound event numbered 9), found by its name
+// among the class's own functions.
+bool FindPlayStub(void* screen, std::wstring& out, std::wstring& why) {
+    void* const cls = R::ClassOf(screen);
+    const int32_t n = R::NumObjects();
+    int found = 0, bound = 0;
+    for (int32_t i = 0; i < n; ++i) {
+        void* const o = R::ObjectAt(i);
+        if (!o || R::OuterOf(o) != cls || !R::IsLiveByIndex(o, i)) continue;
+        const std::wstring name = R::ToString(R::NameOf(o));
+        if (name.rfind(L"BndEvt__", 0) != 0) continue;
+        ++bound;
+        if (name.find(L"ComponentBoundEvent_9_OnButtonClickedEvent") == std::wstring::npos) continue;
+        ++found;
+        out = name;
+    }
+    UE_LOGI("hs_probe: M1 the slot screen class declares %d BndEvt stubs; %d of them is bound event 9: '%ls'", bound, found,
+            out.c_str());
+    if (found == 1) return true;
+    why = found == 0 ? L"no BndEvt stub numbered 9 on the slot screen class" : L"more than one BndEvt stub numbered 9";
+    return false;
+}
+
+void DoPlay(void* screen) {
+    std::wstring stub, why;
+    if (!FindPlayStub(screen, stub, why)) {
+        Finish(false, "%ls", why.c_str());
+        return;
+    }
+    UE_LOGI("hs_probe: M1 the Play stub is %s the dump's BndEvt__button_apply_K2Node_ComponentBoundEvent_9_...",
+            stub == L"BndEvt__button_apply_K2Node_ComponentBoundEvent_9_OnButtonClickedEvent__DelegateSignature" ? "equal to" : "NOT equal to");
+    D::LogLevel("at the slot screen, before the Play");
+    D::LogState("before the Play call", screen);
+    D::NotePlay(g_frame, ::GetTickCount64());
+    const bool called = ue_wrap::engine::CallBoundEvent(screen, stub.c_str());
+    UE_LOGI("hs_probe: M1 CallBoundEvent('%ls') returned %s", stub.c_str(), called ? "true" : "FALSE");
+    D::LogState("after the Play call returned (same frame)", screen);
+    D::GateLog("after the Play call returned", ::GetTickCount64());
+    if (!called) {
+        Finish(false, "the Play stub could not be called");
+        return;
+    }
+    Go(Step::WaitWorld);
+}
+
+// One tick of one press: aim, down, up (once Slate took the press), then the effect or, when the click has been handled with
+// none, the end.
+void PressTick(void* menu) {
+    void* const w = WidgetFor(g_target, menu);
+    if (!w) {
+        if (++g_ticks >= kBoundTicks) Finish(false, "the widget for %s never resolved", NameOf(g_target));
+        return;
+    }
+    switch (g_pstep) {
+        case PStep::Aim:
+            switch (PC::AimAtWidget(g_aim, w)) {
+                case PC::Aimed::NoWindow: Finish(false, "the game window was not found to post to"); return;
+                case PC::Aimed::Covered:  Finish(false, "%s: %s", NameOf(g_target), PC::kCoveredText); return;
+                case PC::Aimed::Wait:
+                    if (++g_ticks >= kBoundTicks) Finish(false, "the pointer never reached %s", NameOf(g_target));
+                    return;
+                case PC::Aimed::On:
+                    UE_LOGI("hs_probe: the pointer is on %s (%p) at client (%ld,%ld) -- pressing", NameOf(g_target), w, g_aim.x, g_aim.y);
+                    GoP(PStep::Down);
+                    return;
+            }
+            return;
+        case PStep::Down:
+            switch (PC::PostDown(g_aim, w)) {
+                case PC::Pressed::Sent:     GoP(PStep::Up); return;
+                case PC::Pressed::Moved:    GoP(PStep::Aim); return;
+                case PC::Pressed::NoWindow: Finish(false, "the game window was not found to post to"); return;
+            }
+            return;
+        case PStep::Up:
+            switch (PC::AwaitPress(g_aim, w, NameOf(g_target))) {
+                case PC::Landing::Wait:   return;
+                case PC::Landing::Lost:   GoP(PStep::Aim); return;
+                case PC::Landing::GaveUp: Finish(false, "%s", PC::kNeverPressedText); return;
+                case PC::Landing::Landed: break;
+            }
+            if (!PC::PostUp(g_aim)) {
+                Finish(false, "the game window was not found to post to");
+                return;
+            }
+            GoP(PStep::Released);
+            return;
+        case PStep::Released:
+            if (Effect(g_target, menu)) {
+                UE_LOGI("hs_probe: %s took its effect", NameOf(g_target));
+                PC::Forget(g_aim);
+                GoP(PStep::Aim);
+                if (++g_target >= kTargets) Go(Step::Measure);
+                return;
+            }
+            if (PC::ClickHandled(g_aim)) {
+                Finish(false, "the click on %s was handled and its page or selection did not follow", NameOf(g_target));
+                return;
+            }
+            if (++g_ticks >= kBoundTicks) Finish(false, "the posted release on %s was never handled", NameOf(g_target));
+            return;
+    }
+}
+
+}  // namespace
+
+void Tick() {
+    if (!RowOn() || g_step == Step::Done) return;
+    ++g_frame;
+    D::NoteFrame(g_frame);
+    const uint64_t now = ::GetTickCount64();
+
+    switch (g_step) {
+        case Step::Boot: {
+            const std::string slot = coop::config::ResolveString(::coop::config_registry::rows::hs_probe_slot);
+            g_slot.assign(slot.begin(), slot.end());   // a slot name is ASCII
+            if (g_slot.empty()) {
+                Finish(false, "hs_probe_slot is empty");
+                return;
+            }
+            coop::dev::drill_cursor::EnsureInstalled();
+            if (!coop::dev::drill_cursor::Installed()) {
+                Finish(false, "the drill cursor is not installed: run with drill_cursor=1");
+                return;
+            }
+            if (!sg::IsInstalled()) return;
+            g_hold.emplace("hs_probe");
+            D::GateBegin(now);
+            if (!D::InstallWatches()) {
+                Finish(false, "the gate refused the watch on lib_C::loadLevel");
+                return;
+            }
+            UE_LOGI("hs_probe: start, slot '%ls'", g_slot.c_str());
+            Go(Step::WaitMenu);
+            return;
+        }
+
+        case Step::WaitMenu: {
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu) || !NS::DonorField(menu, L"button_start") ||
+                !NS::DonorField(menu, L"umg_saveSlots")) {
+                if (now - g_stepMs >= kMenuBoundMs) Finish(false, "the main menu never came up");
+                return;
+            }
+            D::LogLevel("at the main menu");
+            UE_LOGI("hs_probe: main menu %p, switcher page %d, ui_saveSlots_C::Construct fired %u time(s)", menu, ActiveIndex(menu),
+                    D::Constructs());
+            g_target = kStart;
+            GoP(PStep::Aim);
+            Go(Step::Press);
+            return;
+        }
+
+        case Step::Press: {
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) {
+                Finish(false, "the main menu went away during the walk");
+                return;
+            }
+            if (g_target == kRow && !g_row) {
+                std::wstring listed;
+                void* const screen = NS::DonorField(menu, L"umg_saveSlots");
+                g_row = FindRow(screen, g_slot, listed);
+                if (!g_row) {
+                    if (++g_ticks >= kBoundTicks) Finish(false, "the slot '%ls' is not in the slot list (it holds: %ls)", g_slot.c_str(), listed.c_str());
+                    return;
+                }
+                g_ticks = 0;
+                UE_LOGI("hs_probe: the slot's row is %p", g_row);
+            }
+            if (g_target == kRow && !g_rowScrolled) {
+                g_rowScrolled = true;
+                ue_wrap::umg::ScrollWidgetIntoView(NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"scrollbox_list"), g_row);
+                return;
+            }
+            PressTick(menu);
+            return;
+        }
+
+        case Step::Measure: {
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            void* const screen = NS::DonorField(menu, L"umg_saveSlots");
+            void* const play = NS::DonorField(screen, L"button_play");
+            if (!screen || !play) {
+                Finish(false, "the slot screen or its Play button is gone");
+                return;
+            }
+            // The layout has settled when the pointer can be aimed on the button (the rect is the same on two calls).
+            const PC::Aimed a = PC::AimAtWidget(g_aim, play);
+            if (a == PC::Aimed::Wait) {
+                if (++g_ticks >= kBoundTicks) Finish(false, "the slot screen's layout never settled");
+                return;
+            }
+            UE_LOGI("hs_probe: M2 the game window's client is %ldx%ld; button_play rect (%.1f,%.1f %.1fx%.1f) in client pixels (aim %d)",
+                    g_aim.clientW, g_aim.clientH, g_aim.rectX, g_aim.rectY, g_aim.rectW, g_aim.rectH, static_cast<int>(a));
+            ui::native_pointer::Release();
+            D::LogSlotScreen(screen, play);
+            DoPlay(screen);
+            return;
+        }
+
+        case Step::WaitWorld: {
+            std::string summary;
+            if (D::WatchWorld(g_frame, now, summary)) {
+                D::GateLog("at Gameplay", now);
+                D::LogLevel("at Gameplay");
+                Finish(true, "%s; ui_saveSlots_C::Construct fired %u time(s), lib_C::loadLevel POST %u time(s)", summary.c_str(),
+                       D::Constructs(), D::LoadLevels());
+                return;
+            }
+            if (now - g_stepMs >= kWorldBoundMs) Finish(false, "the world never read Gameplay within the bound after the Play call");
+            return;
+        }
+
+        case Step::Done:
+            return;
+    }
+}
+
+}  // namespace coop::dev::hs_probe

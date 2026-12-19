@@ -81,6 +81,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/host_window_mode_judge.cpp
     src/coop/dev/host_window_drill_modes.cpp
     src/coop/dev/world_kind_probe.cpp
+    src/coop/dev/hs_probe.cpp
+    src/coop/dev/hs_probe_read.cpp
     src/coop/dev/drill_cursor.cpp
     src/coop/dev/posted_click.cpp
     src/coop/dev/multiplayer_click_drill.cpp
