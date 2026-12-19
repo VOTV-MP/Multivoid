@@ -23,6 +23,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/bound_event.h"
 #include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -55,12 +56,13 @@ constexpr uint64_t kCoverBoundMs = 10000;   // a target read covered at every po
 constexpr uint64_t kEffectBoundMs = 3000;   // a handled release is given this long for its page or selection to follow
 constexpr int      kStartPage = 9, kSlotPage = 4;   // ui_menu_C::switcher_widgets: the mode choice and the slot screen
 
-enum class Step { Boot, WaitMenu, Press, Measure, WaitWorld, Done };
+enum class Step { Boot, WaitMenu, Press, Notice, Measure, WaitWorld, Done };
 enum class PStep { Aim, Down, Up, Released };
 
 // What is pressed, in order.
 // The last two are the host mode's (hs_probe_host): the product's own bar and the session window's Host, pressed as a player does.
-enum Target { kStart = 0, kStory = 1, kRow = 2, kBar = 3, kHostBtn = 4 };
+// kNotice is pressed between the row and the bar, only while the game's own save notice stands open: its Proceed button.
+enum Target { kStart = 0, kStory = 1, kRow = 2, kBar = 3, kHostBtn = 4, kNotice = 5 };
 
 Step    g_step = Step::Boot;
 PStep   g_pstep = PStep::Aim;
@@ -73,6 +75,7 @@ uint64_t g_lockMs = 0;          // when Story was first read disabled with tutor
 uint64_t g_coverMs = 0;         // when the current target was first read covered (0 = not covered)
 uint64_t g_lastCoverLog = 0;
 uint64_t g_handledMs = 0;       // when the release was first read handled, or the bound event called, with its effect still missing
+bool    g_noticeBound = false;  // Proceed is pressed by its bound event: its posted click found it covered at every point
 void*   g_row = nullptr;
 std::wstring g_slot;
 PC::Aim g_aim;
@@ -84,8 +87,12 @@ bool RowOn() {
 }
 
 const char* NameOf(int t) {
-    return t == kStart ? "Start game" : t == kStory ? "Story" : t == kRow ? "the slot's row" : t == kBar ? "the host bar"
-                                                                                                         : "the window's Host";
+    return t == kStart  ? "Start game"
+           : t == kStory ? "Story"
+           : t == kRow   ? "the slot's row"
+           : t == kBar   ? "the host bar"
+           : t == kNotice ? "the save notice's Proceed"
+                          : "the window's Host";
 }
 
 void Go(Step s) {
@@ -179,8 +186,21 @@ void* FindRow(void* screen, const std::wstring& slot, std::wstring& listed) {
     return nullptr;
 }
 
+// Whether the game's save notice (canvas_saveMessage of the slot screen: "Attention", the Proceed button) stands: its own
+// visibility reads Visible or SelfHitTestInvisible. nullopt when the canvas or its visibility cannot be read.
+std::optional<bool> NoticeOpen(void* menu) {
+    void* const canvas = NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"canvas_saveMessage");
+    const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(canvas);
+    if (!vis) return std::nullopt;
+    return *vis == 0 || *vis == 4;
+}
+
 bool Effect(int target, void* menu) {
     switch (target) {
+        case kNotice: {
+            const std::optional<bool> open = NoticeOpen(menu);
+            return open && !*open;
+        }
         case kStart: return ActiveIndex(menu) == kStartPage;
         case kStory: return ActiveIndex(menu) == kSlotPage;
         case kBar:   return ui::host_session_settings::IsOpen();
@@ -195,6 +215,7 @@ void* PostedTarget(void* menu) {
     switch (g_target) {
         case kStart:   return NS::DonorField(menu, L"button_start");
         case kBar:     return ui::host_bar::Button();
+        case kNotice:  return NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"Button_button");
         case kHostBtn: return ui::host_session_settings::HostButton();
         default:       return nullptr;
     }
@@ -257,9 +278,18 @@ void Advance() {
     GoP(PStep::Aim);
     g_coverMs = 0;
     g_handledMs = 0;
+    if (g_target == kNotice) {
+        UE_LOGI("hs_probe: the save notice closed");
+        g_noticeBound = false;
+        g_target = kBar;
+        Go(Step::Measure);
+        return;
+    }
     ++g_target;
     if (g_target == kBar) {
-        Go(Step::Measure);   // the slot row is selected: the slot screen is measured, then (host mode) the bar is pressed
+        // The slot row is selected: the slot screen is measured, then (host mode) the bar is pressed, after the game's own save
+        // notice is answered when it stands open over the screen.
+        Go(HostMode() ? Step::Notice : Step::Measure);
     } else if (g_target == kHostBtn) {
         coop::rig_ready::milestones.Add(&OnMilestone);
         D::NotePlay(g_frame, ::GetTickCount64());
@@ -304,6 +334,9 @@ void BoundPress(void* menu) {
         if (!StoryUnlocked(menu)) return;
         owner = NS::DonorField(menu, L"umg_gamemode");
         prefix = L"BndEvt__button_g_storyMode_K2Node_ComponentBoundEvent_";
+    } else if (g_target == kNotice) {
+        owner = NS::DonorField(menu, L"umg_saveSlots");
+        prefix = L"BndEvt__ui_saveSlots_Button_button_K2Node_ComponentBoundEvent_";
     } else {
         owner = g_row;
         prefix = L"BndEvt__button_select_K2Node_ComponentBoundEvent_";
@@ -349,7 +382,7 @@ bool Shooting(const char* name, bool& said, uint64_t now) {
 // One tick of one press. Start game is a posted click: aim, down, up (once Slate took the press), then the effect or, when the
 // click has been handled with none, the end. The others are a bound event and then the effect.
 void PressTick(void* menu) {
-    if (g_target == kStory || g_target == kRow) {
+    if (g_target == kStory || g_target == kRow || (g_target == kNotice && g_noticeBound)) {
         if (g_pstep == PStep::Aim) {
             BoundPress(menu);
             return;
@@ -380,6 +413,15 @@ void PressTick(void* menu) {
             switch (PC::AimAtWidget(g_aim, w)) {
                 case PC::Aimed::NoWindow: Finish(false, "the game window was not found to post to"); return;
                 case PC::Aimed::Covered: {
+                    if (g_target == kNotice) {
+                        // The notice's own button reads covered at every point: pressed by its bound event, as Story is.
+                        UE_LOGI("hs_probe: %s is covered at every point tried; pressing it by its bound event", NameOf(g_target));
+                        D::LogCover(NameOf(g_target), w);
+                        g_noticeBound = true;
+                        PC::Forget(g_aim);
+                        g_ticks = 0;
+                        return;
+                    }
                     // A page still coming in covers its buttons for a moment: a wait, bounded, and each second says what covers.
                     const uint64_t now = ::GetTickCount64();
                     if (g_coverMs == 0) g_coverMs = now;
@@ -519,6 +561,32 @@ void Tick() {
                 UE_LOGI("hs_probe: the slot's row is %p", g_row);
             }
             PressTick(menu);
+            return;
+        }
+
+        case Step::Notice: {
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) {
+                Finish(false, "the main menu went away during the walk");
+                return;
+            }
+            // The game's save notice is answered as a player answers it: its Proceed pressed, the check never ticked and the
+            // profile's flag never written by this probe.
+            const std::optional<bool> open = NoticeOpen(menu);
+            if (!open) {
+                if (++g_ticks >= kBoundTicks) Finish(false, "the slot screen's save notice (canvas_saveMessage) could not be read");
+                return;
+            }
+            if (!*open) {
+                Go(Step::Measure);
+                return;
+            }
+            UE_LOGI("hs_probe: the save notice is open; pressing Proceed");
+            g_target = kNotice;
+            g_noticeBound = false;
+            PC::Forget(g_aim);
+            GoP(PStep::Aim);
+            Go(Step::Press);
             return;
         }
 
