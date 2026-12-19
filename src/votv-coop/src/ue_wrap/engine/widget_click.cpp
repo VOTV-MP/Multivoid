@@ -71,6 +71,7 @@ struct Target {
     int32_t          off;
     const Signature* sig = nullptr;   // checked before the first bind, when the handler reads the buffer
     int              sigState = -1;   // -1 not checked, 0 the live signature differs, 1 it matches
+    int32_t          sizeOverride = -1;   // a red arm's wrong last-parameter size, -1 for the one in `sig`
 };
 constexpr int kTargets = 10;
 Target g_target[kTargets] = {{L"OnClicked", 0, nullptr, -1},      {L"OnTextCommitted", 0, nullptr, -1},
@@ -99,7 +100,8 @@ bool SignatureOk(Target& tg) {
     }
     const std::vector<R::ParamInfo> params = R::FunctionParams(fn);
     const bool ok = !params.empty() && params.size() == tg.sig->count && params.back().name == tg.sig->lastName &&
-                    params.back().offset == tg.sig->lastOffset && params.back().size == tg.sig->lastSize;
+                    params.back().offset == tg.sig->lastOffset &&
+                    params.back().size == (tg.sizeOverride >= 0 ? tg.sizeOverride : tg.sig->lastSize);
     tg.sigState = ok ? 1 : 0;
     const std::wstring name = R::ToString(R::NameOf(fn));
     if (ok)
@@ -247,6 +249,13 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler) {
 }
 
 bool BindClicked(void* button, Handler onClicked) { return BindDelegate(button, L"OnClicked", onClicked); }
+
+void DevExpectLastSize(const wchar_t* property, int32_t size) {
+    const int t = TargetOf(property);
+    if (t < 0 || !g_target[t].sig) return;
+    g_target[t].sizeOverride = size;
+    g_target[t].sigState = -1;
+}
 
 void UnbindDelegate(void* widget, const wchar_t* property) {
     if (!GT::IsGameThread()) {

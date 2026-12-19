@@ -163,3 +163,5 @@
 #include "coop/config/config_registry_rows_dev_skin_thumb_probe.inc"
 // The mod-settings drill's profile arm red: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_mod_settings_profile.inc"
+// The widget event probe's row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_widget_event_probe.inc"

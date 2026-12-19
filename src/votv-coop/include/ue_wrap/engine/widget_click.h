@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ue_wrap::widget_click {
 
 // Called on the game thread inside the delegate's dispatch. `params` is the delegate's own parameter buffer, untouched
@@ -38,6 +40,11 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler);
 
 // BindDelegate for a button's OnClicked.
 bool BindClicked(void* button, Handler onClicked);
+
+// [dev] A red arm's seam: the size `property`'s signature check expects of its last parameter becomes `size` (wrong on
+// purpose), and the check is made again at the next bind, so a bind of that property must be refused. A property with no
+// signature check is left as it is. Game thread, before the bind.
+void DevExpectLastSize(const wchar_t* property, int32_t size);
 
 // Stops catching `widget`'s `property`. The engine's array keeps its entry, so the table keeps the widget's row, handler
 // cleared, to remember that the function belongs to this property for the widget's life: a later bind of another property of

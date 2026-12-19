@@ -25,6 +25,7 @@
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/mod_settings_drill.h"
+#include "coop/dev/widget_event_probe.h"
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
@@ -184,6 +185,9 @@ void TickFrameTail() {
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
     coop::dev::mod_settings_drill::OnFrameTail();
+    // [dev] The widget event probe: a page with a slider and a scroll box, driven by posted input; a latched read when the row
+    // is off.
+    coop::dev::widget_event_probe::OnFrameTail();
     // The one subclass of the game window (close signals, hotkeys, native text fields): found and
     // followed here, in session or out of one, with no present needed.
     coop::input::game_window_proc::Tick();
