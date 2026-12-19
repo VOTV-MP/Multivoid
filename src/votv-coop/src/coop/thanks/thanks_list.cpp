@@ -426,7 +426,9 @@ void Init() {
                 "download lands");
     }
     coop::legacy_note::Once(coop::legacy_note::LegacyFile::Thanks, kCacheFileName);
-    const std::string masterUrl = coop::net::master_slots::Selected().url;
+    // The Public master's word, by its stored address: reading a file contacts nobody, and the chosen slot's address is
+    // empty while online services are off. A fetch from the Public master writes under the same address.
+    const std::string masterUrl = coop::net::master_slots::PublicStoredUrl();
     std::string cached;
     if (ReadCacheFor(masterUrl, cached)) {
         std::lock_guard<std::mutex> lk(g_mu);

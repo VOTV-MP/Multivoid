@@ -145,6 +145,7 @@ void Forget() {
     g_hint.clear();
     g_noticeUntilMs = 0;
     g_lastPaintMs = 0;
+    OnHidden();
 }
 
 void SetNotice(const char* utf8) {
@@ -159,6 +160,21 @@ void SetHint(const char* utf8) {
     Sync(true);
 }
 
+// Whether the online-services-off notice is on the list now, so its log line comes on the edge it appears and not per paint.
+namespace {
+bool g_servicesOffShown = false;
+
+void NoteServicesOffNotice(bool shown) {
+    if (shown == g_servicesOffShown) return;
+    g_servicesOffShown = shown;
+    if (shown)
+        UE_LOGI("server_browser: online services off, notice shown (%s)",
+                coop::net::master_slots::Selected().label.c_str());
+}
+}  // namespace
+
+void OnHidden() { g_servicesOffShown = false; }
+
 void Sync(bool force) {
     const uint64_t now = ::GetTickCount64();
     if (!force && now - g_lastPaintMs < kPaintEveryMs) return;
@@ -170,19 +186,25 @@ void Sync(bool force) {
     const bool noMaster = slots::Selected().url.empty();
     if (noMaster) {
         // A set address the client cannot dial is not "none set": the notice says which. The Public slot with its
-        // online services off has no sentence yet, and never Custom's.
+        // online services off says so, and never in Custom's words.
         char none[320];
         none[0] = '\0';
         const slots::OffReason why = slots::Reason(slots::SelectedIndex());
-        if (why == slots::OffReason::Rejected)
+        NoteServicesOffNotice(why == slots::OffReason::OnlineServicesOff);
+        std::string off;
+        if (why == slots::OffReason::OnlineServicesOff)
+            off = l10n::T("Online services are off. Multivoid contacts no server unless you turn them on: "
+                          "Settings > Multiplayer > Online services.");
+        else if (why == slots::OffReason::Rejected)
             l10n::Fmt(none, sizeof(none), l10n::T("%s server list address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));
         else if (why == slots::OffReason::Empty)
             l10n::Fmt(none, sizeof(none), l10n::T("No custom server list set. Set its address in %s."),
                       l10n::T(slots::kCustomMasterPlace));
-        g_listNotice.Set(none);
+        g_listNotice.Set(off.empty() ? std::string(none) : off);
         g_sCount.Set(std::string());
     } else {
+        NoteServicesOffNotice(false);
         // The list's own sentence for a table with no rows: a master out of reach, nothing listed, a search that matches
         // nothing, or every server left out by the include boxes. Empty when the table has rows.
         std::string empty;

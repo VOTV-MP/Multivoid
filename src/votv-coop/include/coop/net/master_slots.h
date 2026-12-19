@@ -90,6 +90,10 @@ bool ServicesOffFor(const std::string& url);
 // Any thread.
 bool SayIfOff(const char* tag);
 
+// The Public slot's own address, whether the switch is on or off (Selected() and List() hide it while off): the key a
+// cache of the Public master's word is kept under. Never a contact.
+std::string PublicStoredUrl();
+
 // Whether Select writes the choice to the ini: false while the Custom address is the environment's.
 bool ChoiceIsRemembered();
 

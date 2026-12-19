@@ -24,6 +24,7 @@
 #include "ui/server_browser_table.h"     // the header and the rows the list draws
 #include "ui/server_browser_pane.h"      // the right pane: About, Players, More info
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
+#include "coop/net/online_services.h"    // OnChange: the list follows the switch while on show
 #include "coop/net/lobby_detail.h"       // the picked row's detail answers on a worker: its generation
 #include "coop/net/lobby_find.h"         // Enter in the search box asks the master for a player's name
 #include "ui/native_keys.h"              // Escape as window messages
@@ -429,6 +430,17 @@ NS::PageOwner::ShowResult Show() {
 
 void Hide(const char* why) {
     g_page.Hide(g_switcher, why);
+    panels::OnHidden();   // a notice said once per showing says itself again at the next
+}
+
+// The online-services switch changed, delivered on the game thread through the config notifier. While the browser is on
+// show, the list follows now: switched on, the chosen master is fetched at once; switched off, the list clears and the
+// notice shows. Registered once, at the first menu tick.
+void OnServicesChanged() {
+    if (!g_page.Shown()) return;
+    g_lastRefreshMs = ::GetTickCount64();
+    sm::Refresh();
+    SyncRows();
 }
 
 // Back's own click, caught as Slate completes it (ue_wrap/widget_click): delivered only to the window it happened in, so no
@@ -563,6 +575,7 @@ void OnMenuTick(void* menu, void* switcher) {
     g_switcher = switcher;
     static const bool installed = [] {
         ui::server_browser_page::Install({&Open, &Close, &CloseNow, &IsOpen});
+        coop::net::online_services::OnChange(&OnServicesChanged);
         return true;
     }();
     (void)installed;
@@ -641,6 +654,7 @@ void OnMenuTick(void* menu, void* switcher) {
     // move (see the page owner), and a hide waiting on one takes the whole tick.
     switch (g_page.Tick(switcher, g_root != nullptr)) {
     case NS::PageOwner::Step::Closed:
+        panels::OnHidden();   // a sibling screen closed it
         return;
     case NS::PageOwner::Step::Idle:
     case NS::PageOwner::Step::Held:

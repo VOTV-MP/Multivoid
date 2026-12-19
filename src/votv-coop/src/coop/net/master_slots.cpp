@@ -427,6 +427,12 @@ bool SayIfOff(const char* tag) {
     return true;
 }
 
+std::string PublicStoredUrl() {
+    EnsureInit();
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_state.slots[kOfficialIndex].url;
+}
+
 bool ChoiceIsRemembered() {
     EnsureInit();
     std::lock_guard<std::mutex> lk(g_mu);

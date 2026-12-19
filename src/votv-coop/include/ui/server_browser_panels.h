@@ -39,6 +39,9 @@ inline constexpr int kUnreachableAlarmFailures = 2;
 // The menu instance died and took the widgets with it.
 void Forget();
 
+// The browser was hidden: the notices it says once per showing (the online-services-off one) say themselves again at the next.
+void OnHidden();
+
 // ---- painting -------------------------------------------------------------------------
 
 // Repaint the lines from current state. Safe to call every tick: it is rate-limited internally to once a second (the fastest
