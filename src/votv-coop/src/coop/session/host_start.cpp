@@ -118,7 +118,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         const auto failed = [&announced](const char* what) {
             UE_LOGW("host_start: worker exception -- host NOT started: %s", what);
             host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
-            if (announced && !coop::shutdown::IsShuttingDown()) hs::EndHostedLobby();
+            if (announced) hs::EndHostedLobby();
         };
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }

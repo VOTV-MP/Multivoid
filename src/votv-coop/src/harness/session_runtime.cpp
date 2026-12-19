@@ -552,7 +552,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                                 // player is told why, the lobby it announced is withdrawn so no phantom listing stays, and the
                                 // world stays single player.
                                 coop::host_notice::SayCouldNotStart(why);
-                                if (!coop::shutdown::IsShuttingDown()) coop::host_state::EndHostedLobby();
+                                coop::host_state::EndHostedLobby();
                             } else {
                                 // A client standing in its own booted world gets the notice,
                                 // and the abort drain clears the cover: never a browser over
