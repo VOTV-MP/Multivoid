@@ -191,7 +191,7 @@ CFG_ENUM(command_drill, "command_drill", "dev", "off", "off|on|red|grant|grantre
     "the tp nodes with /mv and revokes them at the end, gotodeny grants nothing): players "
     "are moved to players by /tp and /tphere and the peer that ran the command judges it; gotored "
     "expects the host's pose and must fail; gotodeny expects both refused; gotostate logs what /tp does "
-    "to a standing, ragdolled, dead and seated caller.")
+    "to a standing, ragdolled and dead caller, and that a seated caller is refused and stays.")
 CFG_ENUM(mv_drill, "mv_drill", "dev", "off", "off|on|red", "VOTVCOOP_MV_DRILL",
     "Drill (BOTH peers): /mv end to end -- on runs the script, red expects a wrong reply at step 5.1.")
 CFG_ENUM(stats_probe, "stats_probe", "dev", "off", "off|on|red", "VOTVCOOP_STATS_PROBE",

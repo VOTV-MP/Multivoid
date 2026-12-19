@@ -50,12 +50,10 @@ constexpr const char* kGoLine = "[CMD-DRILL] go";
 constexpr const char* kHostWalkLine = "[CMD-DRILL] H walk";
 constexpr const char* kHostDoneLine = "[CMD-DRILL] H done";
 constexpr const char* kClientDoneLine = "[CMD-DRILL] A done";
-constexpr const char* kHostFailLine = "[CMD-DRILL] H failed";
-constexpr const char* kClientFailLine = "[CMD-DRILL] A failed";
-constexpr const char* kRefusedPrefix = "You do not have permission for /";
-constexpr const char* kMovedPrefix = "Teleported ";
-constexpr const char* kDonePrefix = "Done: ";          // /mv's reply to a change it made
-constexpr const char* kNoChangeReply = "No change.";   // /mv's reply when the store already held it
+constexpr const char *kHostFailLine = "[CMD-DRILL] H failed", *kClientFailLine = "[CMD-DRILL] A failed";
+constexpr const char *kRefusedPrefix = "You do not have permission for /", *kMovedPrefix = "Teleported ";
+constexpr const char *kDonePrefix = "Done: ", *kNoChangeReply = "No change.";   // /mv: a change made, none needed
+constexpr const char* kSeatedReply = "You are seated: get out first.";
 constexpr const char *kTpNode = "multivoid.tp", *kTphereNode = "multivoid.tphere";
 
 enum class Kind : uint8_t { WaitPeers, WaitGo, Say, WaitCue, Grant, Revoke, Leg, Deny, Hold, State, Finish, End };
@@ -242,10 +240,13 @@ void OnReply(std::string_view line) {
         return Advance();
     }
     if (op.kind == Kind::State) {
-        if (moved) return OpenJudge(g_self, 0);
-        if (StartsWith(line, kRefusedPrefix)) return Fail("the command was refused: ", g_reply);
-        UE_LOGI("[CMD-DRILL] gotostate %s: no move, reply '%s'", op.text, g_reply.c_str());
-        return Advance();
+        if (op.state != GS::Subject::Seated) return moved ? OpenJudge(g_self, 0) : Fail("the command was refused: ", g_reply);
+        // A seated subject is refused and stays: a move would leave the player flagged seated and the ATV behind.
+        if (moved) return Fail("a seated player was teleported: ", g_reply);
+        if (g_reply != kSeatedReply) return Fail("the reply was not the seated refusal: ", g_reply);
+        g_rows = 0;
+        g_phase = Phase::Hold;   // g_start was read at the send
+        return;
     }
     if (!moved) return Fail("the command was refused: ", g_reply);
     const bool bring = std::string_view(op.verb) == "tphere";
@@ -374,8 +375,6 @@ void StateMeasure(const Op& op, void* me) {
     Advance();
 }
 
-// ---- the script ----
-
 void Finish() {
     UE_LOGI("[CMD-DRILL] %s PASS", ArmName());
     Cleanup();
@@ -465,6 +464,7 @@ void Step(coop::net::Session* s) {
             if (!PosOf(g_self, g_start) || !PosOf(0, g_dest)) return;
             return Send("tp", 0);
         case Phase::Measure: return StateMeasure(op, me);
+        case Phase::Hold: return Hold();
         default: return;
         }
     case Kind::Finish: return Finish();

@@ -358,6 +358,8 @@ void TeleportCases(Checker& check, const Registry& reg, const Caller& console, c
           "moderation: /tphere names a failed teleport through the generic line");
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::NoSession), "There is no hosted session."),
           "moderation: /tphere answers NoSession");
+    check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Seated), "Dee is seated: they get out first."),
+          "moderation: /tphere of a seated player says they get out first");
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::NoId), "Could not teleport Dee (NoId)."),
           "moderation: /tphere names a result it does not map");
     {
@@ -482,6 +484,8 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
           "moderation: /tp to a player who left says so");
     check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::NoSession), "There is no hosted session."),
           "moderation: /tp answers NoSession");
+    check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::Seated), "You are seated: get out first."),
+          "moderation: /tp by a seated player says to get out first");
     check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::NoId), "Could not teleport Dee (NoId)."),
           "moderation: /tp names a result it does not map");
 
@@ -630,7 +634,8 @@ void LogCases(Checker& check, const Registry& reg, const Caller& console, const 
     Run<1>(reg, bob, "tp Dee");
     check(OneRecord(F::R().logged, b, "Bob", d, "Dee", "/tp " + d),
           "moderation action log: /tp records the caller as the source and the destination player as the target");
-    for (const ModResult r : {ModResult::Gone, ModResult::Same, ModResult::NoPosition, ModResult::NoSession}) {
+    for (const ModResult r :
+         {ModResult::Gone, ModResult::Same, ModResult::NoPosition, ModResult::Seated, ModResult::NoSession}) {
         RunAs<1>(reg, bob, "tp Dee", r);
         check(F::R().logged.empty(), "moderation action log: /tp records nothing for a result that did not act");
     }
@@ -649,7 +654,8 @@ void LogCases(Checker& check, const Registry& reg, const Caller& console, const 
     }
     Run<1>(reg, console, "tphere Cy");
     check(F::R().logged.empty(), "moderation action log: /tphere of a player still joining records nothing");
-    for (const ModResult r : {ModResult::Gone, ModResult::Failed, ModResult::NoSession, ModResult::NoId}) {
+    for (const ModResult r :
+         {ModResult::Gone, ModResult::Failed, ModResult::Seated, ModResult::NoSession, ModResult::NoId}) {
         RunAs<1>(reg, console, "tphere Dee", r);
         check(F::R().logged.empty(),
               "moderation action log: /tphere records nothing for a result that did not act");

@@ -34,6 +34,7 @@ const char* ResultName(ModResult r) {
         case ModResult::Failed: return "Failed";
         case ModResult::Same: return "Same";
         case ModResult::NoPosition: return "NoPosition";
+        case ModResult::Seated: return "Seated";
     }
     return "?";
 }
@@ -249,6 +250,7 @@ Handler TpHandler(const Ports& p) {
                 Record(p, ctx, v->playerId, v->nick, "/tp " + IdOrUnproved(v->playerId));
                 break;
             case ModResult::Same: ctx.Reply("You are already there."); break;
+            case ModResult::Seated: ctx.Reply("You are seated: get out first."); break;
             case ModResult::NoPosition: ctx.Reply(v->nick + " has no position yet."); break;
             case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
@@ -275,6 +277,7 @@ Handler TphereHandler(const Ports& p) {
                 break;
             }
             case ModResult::Same: ctx.Reply(v->nick + " is already here."); break;
+            case ModResult::Seated: ctx.Reply(v->nick + " is seated: they get out first."); break;
             case ModResult::NoPosition: ctx.Reply(v->nick + " has no position yet."); break;
             case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;

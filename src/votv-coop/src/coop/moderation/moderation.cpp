@@ -212,20 +212,24 @@ ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest) 
         }
     }
     if (SameEnd(subject, dest)) return ModResult::Same;
+    // The host's own seat table, never a client's claim. Checked here for its place in the order of refusals (before the
+    // pose read); MoveSlotTo reads it again as the guard of the send itself.
+    if (coop::teleport_client::SubjectSeated(subject.slot)) return ModResult::Seated;
     coop::net::TeleportClientPayload pose{};
     if (!coop::teleport_client::PoseOfSlot(dest.slot, pose)) {
         UE_LOGW("moderation: teleport to slot %d failed -- its pose could not be read", dest.slot);
         return ModResult::NoPosition;
     }
-    if (!coop::teleport_client::MoveSlotTo(subject.slot, subject.generation, pose)) {
-        // A seat that changed hands since the check above is Gone; otherwise the host's own body
-        // could not take the move, or nothing could be sent.
-        if (subject.slot >= 1 && s->peerGenerationForSlot(subject.slot) != subject.generation)
-            return ModResult::Gone;
-        UE_LOGW("moderation: teleport of slot %d failed -- the move was not made", subject.slot);
-        return ModResult::Failed;
+    using MR = coop::teleport_client::MoveResult;
+    switch (coop::teleport_client::MoveSlotTo(subject.slot, subject.generation, pose)) {
+    case MR::Moved: return ModResult::Done;
+    case MR::Gone: return ModResult::Gone;
+    case MR::Seated: return ModResult::Seated;
+    case MR::Refused:
+    case MR::SendFailed: break;
     }
-    return ModResult::Done;
+    UE_LOGW("moderation: teleport of slot %d failed -- the move was not made", subject.slot);
+    return ModResult::Failed;
 }
 
 }  // namespace coop::moderation

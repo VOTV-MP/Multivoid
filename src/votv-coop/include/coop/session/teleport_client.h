@@ -41,16 +41,20 @@ void TeleportClientsToHost();
 // puppet's rotation is its body yaw with no pitch.
 bool PoseOfSlot(int slot, coop::net::TeleportClientPayload& out);
 
-// The /tp and /tphere move: put `slot` at the pose `p`. Slot 0 is the host's own body, moved now
-// through ApplyLocally (the result is its report). A slot from 1 is a client: the pose is sent
-// (through OrderToPose) by a queued task that checks `generation` again, so a successor admitted
-// into the seat is never moved; true once posted, false, sending nothing, when this is not the
-// host, the slot is out of range or the generation is not the slot's. The caller tells a changed
-// seat from the rest by reading the slot's generation again. GAME THREAD.
-bool MoveSlotTo(int slot, uint32_t generation, const coop::net::TeleportClientPayload& p);
+// What MoveSlotTo did. Moved: the move was made (slot 0) or the order was handed to the transport (a client).
+// Gone: the slot no longer holds the player the caller named. Seated: the subject holds a seat, so nothing was done.
+// Refused: not the host, the slot out of range, the pose refused, or the host's own move not made. SendFailed: the
+// transport refused the order (not connected, channel closed).
+enum class MoveResult : uint8_t { Moved, Gone, Seated, Refused, SendFailed };
+
+// The /tp and /tphere move: put `slot` at the pose `p`. Slot 0 is the host's own body, moved now through
+// ApplyLocally. A slot from 1 is a client: the order is sent at once through OrderToPose, after the slot's generation
+// and the subject's seat are read again on this call, so a successor admitted into the seat is never moved and a seated
+// player is never sent out of the ATV. GAME THREAD.
+MoveResult MoveSlotTo(int slot, uint32_t generation, const coop::net::TeleportClientPayload& p);
 
 // Sends the TeleportClient order that moves the peer at `slot` to `at`, facing `rot`, reliably and to that peer only.
-// The one place a pose order is built: MoveSlotTo's queued send, and the callers that name a place of their own (the
+// The one place a pose order is built: MoveSlotTo's send, and the callers that name a place of their own (the
 // /cremate verb and its drill and probe). False when the send was refused (not connected, channel closed). The caller owns the
 // seat's occupancy check. Game thread.
 bool OrderToPose(coop::net::Session& session, int slot, const ue_wrap::FVector& at, const ue_wrap::FRotator& rot);
@@ -73,6 +77,10 @@ bool ApplyLocally(const ApplyArgs& args);
 // Otherwise a short reason, "non-finite" or "out of bounds". The one check the receive path and the host's own
 // move both make before the engine call.
 const char* PoseRefusal(const ApplyArgs& args);
+
+// True when `slot` occupies a seat in the host's own seat table (the ATV lane's, which also holds the witch car): the
+// answer /tp and /tphere refuse on, asked again when the order is sent. Slot 0 is the host. Game thread.
+bool SubjectSeated(int slot);
 
 // The host's TeleportClient order, as event_feed receives it: ApplyLocally behind the /cremate drill's two default-off
 // client knobs (an order that never applies; a player who dies as it does). Game thread.

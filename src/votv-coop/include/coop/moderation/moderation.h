@@ -61,8 +61,9 @@ inline PlayerToken TokenFor(int slot, uint16_t playerNo, uint32_t generation) {
 // is no longer in that seat. NoId: the target has no (valid) player id to key a ban on. NotBanned:
 // an unban of an id that was not banned. Failed: the verb was refused by the engine side (a
 // teleport the host's own body could not take). Same: a teleport whose two ends are one player.
-// NoPosition: a teleport whose destination has no readable position.
-enum class ModResult : uint8_t { Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition };
+// NoPosition: a teleport whose destination has no readable position. Seated: a teleport whose subject occupies a
+// seat in the host's own table (a seat is left by the player, never by a move).
+enum class ModResult : uint8_t { Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated };
 
 // The reason a kick or a ban carries when none was typed: it rides the close and a ban's record
 // stores it.
@@ -134,11 +135,11 @@ struct TeleportEnd {
 // refused as Gone before this is asked. PURE and thread-free.
 inline bool SameEnd(const TeleportEnd& a, const TeleportEnd& b) { return a.slot == b.slot; }
 
-// Move `subject` to where `dest` stands now. Each client end is validated like a token, against
-// the session's generation and the ledger's playerNo, and the generation rides the queued send
-// too, so a successor admitted after the call is never moved. In order: NoSession, Gone for a
-// stale end, Same for one player, NoPosition when the destination's pose cannot be read, Failed
-// when the host's own body cannot take the move (the subject is the host), Done otherwise.
+// Move `subject` to where `dest` stands now. Each client end is validated like a token, against the session's
+// generation and the ledger's playerNo, and the generation is read again where the order is sent, so a successor
+// admitted after the call is never moved. In order: NoSession, Gone for a stale end, Same for one player, Seated for a
+// subject in a seat, NoPosition when the destination's pose cannot be read, Failed when the move was not made (the
+// host's own body cannot take it, or the order was not sent), Done once the move is made or the order is sent.
 ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest);
 
 }  // namespace coop::moderation

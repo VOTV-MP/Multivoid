@@ -453,7 +453,7 @@ which the player list and the Administration panel now run for the host. A frien
 (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g.
 `{"permissions": ["multivoid.kick"]}`; a player's id shows when you hover their name in the player list or the
 Administration panel). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
-works on a player still joining, and each trusts the position the other game reports. The host can allow everyone
+works on a player still joining or sitting in a seat, and each trusts the position the other game reports. The host can allow everyone
 `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in a file named by its own
 id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`) is safe from a friend.
 
