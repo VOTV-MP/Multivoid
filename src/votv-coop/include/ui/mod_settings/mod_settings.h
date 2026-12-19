@@ -28,10 +28,10 @@ namespace ui::mod_settings {
 void OnFrameTail();
 
 // Once per pump frame tail: what the Profile section needs each frame. The settings screen is up from the Settings press to its
-// Back or the pause menu closing (events), and only then is the Profile area's open flag read (every 8th frame: nothing announces
-// an area's expansion). While the screen is up and the area is open, the engine's skin verdicts are settled, the skin pictures
-// are baked (one a tick) and the open skin list is served. Every frame, in every world, the preview mannequin runs and the
-// thumbnails take a world change; the rest is a few flag reads while no screen is up.
+// Back, to a key that left it (the game's Escape, read from the menu's key event) or to the pause menu closing, and the Profile
+// area is open from its own OnExpansionChanged. While the screen is up and the area is open, the engine's skin verdicts are
+// settled, the skin pictures are baked (one a tick) and the open skin list is served. Every frame, in every world, the preview
+// mannequin runs and the thumbnails take a world change; the rest is a few flag reads while no screen is up.
 void TickProfile();
 
 // ---- for the drill ----

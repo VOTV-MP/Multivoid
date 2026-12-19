@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <cwctype>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -400,6 +401,18 @@ void OnScreenGone(void* screen) {
     if (!Sec().settings.Is(screen)) return;
     g_screenUp = false;
     g_expanded = false;
+}
+
+void OnMenuKey(void* menu) {
+    if (!g_screenUp) return;
+    void* const settings = Sec().settings.Get();
+    if (!settings || NS::DonorField(menu, L"umg_settings") != settings) return;
+    void* const switcher = NS::DonorField(menu, kMenuSwitcher);
+    const std::optional<int32_t> page = U::SwitcherIndex(switcher);
+    if (!page) return;   // not readable says nothing of the screen
+    // The settings screen, or the Binds screen over it (its Back returns to the settings screen), is the page.
+    if (*page == U::IndexOfChild(switcher, settings) || *page == U::IndexOfChild(switcher, NS::DonorField(menu, L"umg_keybinds"))) return;
+    OnScreenGone(settings);
 }
 
 void OnUnmade() {

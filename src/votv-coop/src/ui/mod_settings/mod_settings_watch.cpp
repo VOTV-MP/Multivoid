@@ -33,6 +33,7 @@ namespace NS = ui::native_screen;
 
 UE_FACT_FN(kMsOpen, "mod_settings", L"ui_menu_C",
            L"BndEvt__button_Settings_K2Node_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature", Declared);
+UE_FACT_FN(kMsKey, "mod_settings", L"ui_menu_C", L"OnKeyDown", Declared);
 UE_FACT_FN(kMsApply, "mod_settings", L"ui_settings_C",
            L"BndEvt__button_apply_K2Node_ComponentBoundEvent_2_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsExit, "mod_settings", L"ui_settings_C",
@@ -124,7 +125,11 @@ void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
     if (!Sec().settings.Is(self)) return;
     profile::OnScreenGone(self);
     OnBack();
-}// The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
+}
+// A key reached a menu: the game's Escape leaves the settings screen with no Back handler (ui_settings_C.resume ends in the same
+// body as the Back button but is called by name inside Blueprint, which no observer sees).
+void OnKeyPost(void* self, void* /*function*/, void* /*params*/) { profile::OnMenuKey(self); }
+// The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
 void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(BindsObserverMissing()); }
 void OnBindsExitPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsExit(); }
 void OnBindsResetPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnGameReset(); }
@@ -143,6 +148,7 @@ struct W {
 
 W g_w[] = {
     {kMsOpen,        "ui_menu_C.button_Settings",           &OnOpenPost},
+    {kMsKey,         "ui_menu_C.OnKeyDown",                 &OnKeyPost},
     {kMsApply,       "ui_settings_C.button_apply",          &OnApplyPost},
     {kMsExit,        "ui_settings_C.button_exit",           &OnExitPost},
     {kMsReset,       "ui_settings_C.button_reset",          &OnResetPost},
