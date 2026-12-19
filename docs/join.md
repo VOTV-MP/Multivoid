@@ -17,6 +17,10 @@ since that capture is replayed on top. History is never replayed; current state 
 
 ### 1. Connect and admission
 
+The server list is asked only with Online services on (Settings > Multiplayer, off by default): with
+it off the Public tab says so and asks nothing, a join that needs our relay is refused (`MV-J34`), and
+Join by IP still dials the address typed (`coop/net/online_services`).
+
 The browser or a typed address produces a session config (`coop/session/session_manager`) and the
 transport connects. Before a seat is spent, the two ends run the admission exchange: the client
 sends a nonce, the host answers with its own nonce and a signature over both, the client signs
