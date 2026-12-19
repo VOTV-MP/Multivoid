@@ -67,32 +67,19 @@ Mode ModeNow() {
 }
 
 enum class Step {
-    WaitReady, Build, Show, Settle, SlideAim, SlideDown, SlideDrag, SlideUp, SlideJudge, SetValue, SetValueJudge, ScrollAim, Wheel,
-    WheelJudge, SetOffset, SetOffsetJudge, Done
+    WaitReady, Build, Settle, SlideAim, SlideDown, SlideDrag, SlideJudge, SetValue, SetValueJudge, ScrollAim, Wheel, WheelJudge,
+    SetOffset, SetOffsetJudge, Done
 };
 
-const char* StepWaits(Step s) {
-    switch (s) {
-    case Step::WaitReady:      return "the main menu and the drill cursor to be up";
-    case Step::Build:          return "the page to be built";
-    case Step::Show:           return "the switcher to take the page";
-    case Step::Settle:         return "the slider and the scroll box to be laid out";
-    case Step::SlideAim:       return "the posted pointer to be on the slider";
-    case Step::SlideDown:      return "the button-down message to be posted";
-    case Step::SlideDrag:      return "the posted pointer to be dragged along the slider";
-    case Step::SlideUp:        return "the button-up message to be posted";
-    case Step::SlideJudge:     return "the slider's press to be handled";
-    case Step::SetValue:       return "the slider's SetValue call";
-    case Step::SetValueJudge:  return "the tick after SetValue";
-    case Step::ScrollAim:      return "the posted pointer to be on the scroll box";
-    case Step::Wheel:          return "the wheel message to be posted";
-    case Step::WheelJudge:     return "the scroll box to move under the wheel";
-    case Step::SetOffset:      return "the scroll box's SetScrollOffset call";
-    case Step::SetOffsetJudge: return "the scroll box to move under SetScrollOffset";
-    case Step::Done:           return "nothing";
-    }
-    return "?";
-}
+// What each step waits for, in the order of the enum, for the INVALID that a bound ends.
+constexpr const char* kStepWaits[] = {
+    "the main menu and the drill cursor to be up", "the page to be built and shown", "the slider and the scroll box to be laid out",
+    "the posted pointer to be on the slider", "the button-down to be posted", "the pointer to be dragged along the slider",
+    "the slider's press to be handled", "the slider's SetValue call", "the tick after SetValue",
+    "the posted pointer to be on the scroll box", "the wheel message to be posted", "the scroll box to move under the wheel",
+    "the scroll box's SetScrollOffset call", "the scroll box to move under SetScrollOffset", "nothing"};
+static_assert(sizeof(kStepWaits) / sizeof(kStepWaits[0]) == static_cast<size_t>(Step::Done) + 1, "one wait per step");
+const char* StepWaits(Step s) { return kStepWaits[static_cast<size_t>(s)]; }
 
 // Game thread only: OnFrameTail is the pump's.
 Step     g_step = Step::WaitReady;
@@ -184,33 +171,30 @@ bool Rect(void* w, ue_wrap::FVector2D& tl, ue_wrap::FVector2D& sz) {
     return w && U::WidgetScreenRect(w, tl, sz) && sz.X >= 1.f && sz.Y >= 1.f;
 }
 
-// A float call on a widget: SetValue(InValue) and GetValue() of the slider.
-void* SliderFn(const wchar_t* name) {
-    void* const c = R::FindClass(L"Slider");
-    return c ? R::FindFunction(c, name) : nullptr;
-}
-
-bool SliderSet(float v) {
-    static void* fn = nullptr;
-    if (!fn) fn = SliderFn(L"SetValue");
+// The slider's own SetValue(InValue) and GetValue(): the engine's calls, which a drag does not go through.
+bool SliderCall(const wchar_t* name, const float* in, float* out) {
+    void* const cls = R::FindClass(L"Slider");
+    void* const fn = cls ? R::FindFunction(cls, name) : nullptr;
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
-    return f.valid() && f.Set<float>(L"InValue", v) && ue_wrap::Call(g_slider.Get(), f);
-}
-
-bool SliderGet(float& out) {
-    static void* fn = nullptr;
-    if (!fn) fn = SliderFn(L"GetValue");
-    if (!fn) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || !ue_wrap::Call(g_slider.Get(), f)) return false;
-    out = f.Get<float>(L"ReturnValue");
+    if (!f.valid() || (in && !f.Set<float>(L"InValue", *in)) || !ue_wrap::Call(g_slider.Get(), f)) return false;
+    if (out) *out = f.Get<float>(L"ReturnValue");
     return true;
 }
+
+bool SliderSet(float v) { return SliderCall(L"SetValue", &v, nullptr); }
+bool SliderGet(float& out) { return SliderCall(L"GetValue", nullptr, &out); }
 
 float FloatField(void* w, const wchar_t* name, float otherwise) {
     const int32_t off = R::FindPropertyOffset(R::ClassOf(w), name);
     return off >= 0 ? *reinterpret_cast<const float*>(static_cast<const uint8_t*>(w) + off) : otherwise;
+}
+
+// The scroll box's view offset (a share of its content), or INVALID when it cannot be read.
+bool Fraction(float& out) {
+    if (U::ViewOffsetFraction(g_scroll.Get(), out)) return true;
+    Finish(RV::Outcome::Invalid, "the scroll box's view offset could not be read");
+    return false;
 }
 
 // One wheel notch down at the held pointer. WM_MOUSEWHEEL carries the cursor in SCREEN pixels, unlike the other mouse messages.
@@ -218,24 +202,18 @@ bool PostWheelDown() {
     HWND win = GW::GameWindow();
     POINT p{g_aim.x, g_aim.y};
     if (!win || !::ClientToScreen(win, &p)) return false;
-    const short delta = -WHEEL_DELTA;
-    return ::PostMessageW(win, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(delta)), MAKELPARAM(p.x, p.y)) != 0;
+    return ::PostMessageW(win, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(-WHEEL_DELTA)), MAKELPARAM(p.x, p.y)) != 0;
 }
 
 // A point outside the window's client area is a geometry that is not the visible layout.
 bool InsideClient(const char* what) {
     RECT client{};
     HWND win = GW::GameWindow();
-    if (!win || !::GetClientRect(win, &client)) {
-        Finish(RV::Outcome::Invalid, "the game window's client area could not be read");
-        return false;
-    }
-    if (g_aim.x < 0 || g_aim.y < 0 || g_aim.x >= client.right || g_aim.y >= client.bottom) {
-        FinishF(RV::Outcome::Invalid, "the %s point, client pixel (%ld,%ld), lies outside the game window's %ldx%ld client area", what,
-                g_aim.x, g_aim.y, client.right, client.bottom);
-        return false;
-    }
-    return true;
+    const bool read = win && ::GetClientRect(win, &client);
+    if (read && g_aim.x >= 0 && g_aim.y >= 0 && g_aim.x < client.right && g_aim.y < client.bottom) return true;
+    FinishF(RV::Outcome::Invalid, "the %s point (client pixel %ld,%ld) is outside the game window's client area, or it could not be read",
+            what, g_aim.x, g_aim.y);
+    return false;
 }
 
 // Reads the aim's answer; true once the pointer is on.
@@ -264,14 +242,14 @@ bool BuildPage(void* switcher) {
         Finish(RV::Outcome::Invalid, "the slider or the scroll box could not be made");
         return false;
     }
-    U::SetSizeBoxWidth(sliderBox, 480.f);
-    U::SetSizeBoxHeight(sliderBox, 40.f);
-    U::SetContent(sliderBox, slider);
-    NS::AddVFill(col, sliderBox, 0.f, NS::kLeft, NS::kTop);
-    U::SetSizeBoxWidth(scrollBox, 480.f);
-    U::SetSizeBoxHeight(scrollBox, 300.f);
-    U::SetContent(scrollBox, scroll);
-    NS::AddVFill(col, scrollBox, 0.f, NS::kLeft, NS::kTop);
+    const auto place = [col](void* box, void* child, float height) {
+        U::SetSizeBoxWidth(box, 480.f);
+        U::SetSizeBoxHeight(box, height);
+        U::SetContent(box, child);
+        NS::AddVFill(col, box, 0.f, NS::kLeft, NS::kTop);
+    };
+    place(sliderBox, slider, 40.f);
+    place(scrollBox, scroll, 300.f);
     wchar_t text[24];
     for (int i = 0; i < kRows; ++i) {
         std::swprintf(text, sizeof(text) / sizeof(text[0]), L"row %d", i + 1);
@@ -334,18 +312,11 @@ void Tick() {
         return;
     }
 
-    case Step::Build:
-        if (!BuildPage(NS::DonorField(g_menu.Get(), L"switcher_widgets"))) return;
-        Go(Step::Show);
-        return;
-
-    case Step::Show: {
+    case Step::Build: {
         void* const switcher = NS::DonorField(g_menu.Get(), L"switcher_widgets");
-        if (!NS::SetPage(switcher, g_index)) {
-            Finish(RV::Outcome::Invalid, "the switcher refused the page");
-            return;
-        }
-        Go(Step::Settle);
+        if (!BuildPage(switcher)) return;
+        if (!NS::SetPage(switcher, g_index)) Finish(RV::Outcome::Invalid, "the switcher refused the page");
+        else Go(Step::Settle);
         return;
     }
 
@@ -384,15 +355,8 @@ void Tick() {
     case Step::SlideDrag:
         if (!Rect(g_slider.Get(), tl, sz)) return;
         if (!AimDone(PC::AimAtPoint(g_aim, tl.X + sz.X * kSliderDragTo, tl.Y + sz.Y * 0.5f))) return;
-        Go(Step::SlideUp);
-        return;
-
-    case Step::SlideUp:
-        if (!PC::PostUp(g_aim)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
-        }
-        Go(Step::SlideJudge);
+        if (PC::PostUp(g_aim)) Go(Step::SlideJudge);
+        else Finish(RV::Outcome::Invalid, "the game window was not found to post to");
         return;
 
     // Decided once the button-up has been handled: every event the drag had is in by then.
@@ -430,9 +394,8 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the slider's SetValue was refused");
             return;
         }
-        const uint32_t inCall = g_slide.count - g_countBefore;
-        g_setValueBroadcast = inCall > 0;
-        UE_LOGI("%s: 2. SetValue(%.2f): %u OnValueChanged event(s) during the call", kTag, double(kSliderSet), inCall);
+        UE_LOGI("%s: 2. SetValue(%.2f): %u OnValueChanged event(s) during the call", kTag, double(kSliderSet),
+                g_slide.count - g_countBefore);
         Go(Step::SetValueJudge);
         return;
     }
@@ -461,10 +424,7 @@ void Tick() {
             Go(Step::ScrollAim);
             return;
         }
-        if (!U::ViewOffsetFraction(g_scroll.Get(), g_fractionBefore)) {
-            Finish(RV::Outcome::Invalid, "the scroll box's view offset could not be read");
-            return;
-        }
+        if (!Fraction(g_fractionBefore)) return;
         g_countBefore = g_scrollCount;
         if (!PostWheelDown()) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
@@ -477,11 +437,7 @@ void Tick() {
     // no call counted never will be called.
     case Step::WheelJudge: {
         float now = 0.f;
-        if (!U::ViewOffsetFraction(g_scroll.Get(), now)) {
-            Finish(RV::Outcome::Invalid, "the scroll box's view offset could not be read");
-            return;
-        }
-        if (now <= g_fractionBefore + 0.0005f) return;
+        if (!Fraction(now) || now <= g_fractionBefore + 0.0005f) return;
         const uint32_t events = g_scrollCount - g_countBefore;
         if (events == 0) {
             FinishF(RV::Outcome::Fail, "wheel step %d moved the scroll box (view %.4f -> %.4f) and OnUserScrolled was never caught",
@@ -497,8 +453,9 @@ void Tick() {
 
     case Step::SetOffset: {
         float end = 0.f;
-        if (!U::ViewOffsetFraction(g_scroll.Get(), g_fractionBefore) || !U::ScrollOffsetOfEnd(g_scroll.Get(), end)) {
-            Finish(RV::Outcome::Invalid, "the scroll box's view offset could not be read");
+        if (!Fraction(g_fractionBefore)) return;
+        if (!U::ScrollOffsetOfEnd(g_scroll.Get(), end)) {
+            Finish(RV::Outcome::Invalid, "the scroll box's end offset could not be read");
             return;
         }
         g_countBefore = g_scrollCount;
@@ -514,11 +471,7 @@ void Tick() {
 
     case Step::SetOffsetJudge: {
         float now = 0.f;
-        if (!U::ViewOffsetFraction(g_scroll.Get(), now)) {
-            Finish(RV::Outcome::Invalid, "the scroll box's view offset could not be read");
-            return;
-        }
-        if (now <= g_fractionBefore + 0.0005f) return;
+        if (!Fraction(now) || now <= g_fractionBefore + 0.0005f) return;
         const uint32_t after = g_scrollCount - g_countBefore;
         g_setOffsetBroadcast = after > 0;
         UE_LOGI("%s: 4. SetScrollOffset: the box moved (view %.4f -> %.4f); %u event(s) -- SetScrollOffset %s OnUserScrolled", kTag,
@@ -532,8 +485,7 @@ void Tick() {
         return;
     }
 
-    case Step::Done:
-        return;
+    case Step::Done: return;
     }
 }
 
