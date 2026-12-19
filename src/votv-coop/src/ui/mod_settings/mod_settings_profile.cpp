@@ -370,8 +370,8 @@ bool BuildPicture(size_t index, void* /*slot*/, void* button, ChangedFn changed,
         *why = "the skin row's picture could not be put into the game's button, or its click bound";
         return false;
     }
-    // The game's button page is a canvas slot 32 high and 150 wide, right-aligned. The row is as tall as its tallest canvas child, so
-    // the button takes the picture's height and a width for the label, and the button stays against the right edge.
+    // The game's button page is a canvas slot 32 high and 150 wide, right-aligned. The row's height is
+    // AttachPicture's box; the button takes that height and a width for the label, and stays against the right edge.
     void* const slot = NS::ReadPtr(button, P::off::UWidget_Slot);
     const ue_wrap::FVector2D position{-kButtonPx, 0.f}, size{kButtonPx, kRowPx};
     if (!U::CallOneValue(slot, L"CanvasPanelSlot", L"SetPosition", &position, sizeof(position)) ||
