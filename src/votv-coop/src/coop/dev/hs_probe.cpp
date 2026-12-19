@@ -328,6 +328,24 @@ void BoundPress(void* menu) {
     GoP(PStep::Released);
 }
 
+// The host mode's two looks for the rig (`mp.py menudrill --shot-dir` captures the window on each `rig: SHOT <name>` line): the slot
+// screen with the bar, and the session window. The line is said once, the walk waits out the capture, then goes on.
+constexpr uint64_t kShotHoldMs = 2500;
+constexpr uint64_t kWindowSettleFrames = 30;   // the window's layout is given this many frames after it opens
+bool     g_shotSlot = false, g_shotWin = false;
+uint64_t g_shotHoldUntil = 0, g_windowFrame = 0;
+
+// True while the walk waits for the capture named `name`; says the line the first time it is asked.
+bool Shooting(const char* name, bool& said, uint64_t now) {
+    if (!said) {
+        said = true;
+        UE_LOGI("rig: SHOT %s", name);
+        g_shotHoldUntil = now + kShotHoldMs;
+        return true;
+    }
+    return now < g_shotHoldUntil;
+}
+
 // One tick of one press. Start game is a posted click: aim, down, up (once Slate took the press), then the effect or, when the
 // click has been handled with none, the end. The others are a bound event and then the effect.
 void PressTick(void* menu) {
@@ -348,6 +366,11 @@ void PressTick(void* menu) {
         return;
     }
     void* const w = PostedTarget(menu);
+    if (g_target == kHostBtn && w) {
+        if (g_windowFrame == 0) g_windowFrame = g_frame;
+        if (g_frame - g_windowFrame < kWindowSettleFrames) return;
+        if (Shooting("hs-window", g_shotWin, ::GetTickCount64())) return;
+    }
     if (!w) {
         if (++g_ticks >= kBoundTicks) Finish(false, "the widget for %s never resolved", NameOf(g_target));
         return;
@@ -513,11 +536,14 @@ void Tick() {
                 if (++g_ticks >= kBoundTicks) Finish(false, "the slot screen's layout never settled");
                 return;
             }
-            UE_LOGI("hs_probe: M2 the game window's client is %ldx%ld; button_play rect (%.1f,%.1f %.1fx%.1f) in client pixels (aim %d)",
-                    g_aim.clientW, g_aim.clientH, g_aim.rectX, g_aim.rectY, g_aim.rectW, g_aim.rectH, static_cast<int>(a));
-            ui::native_pointer::Release();
-            D::LogSlotScreen(screen, play);
+            if (!g_shotSlot) {
+                UE_LOGI("hs_probe: M2 the game window's client is %ldx%ld; button_play rect (%.1f,%.1f %.1fx%.1f) in client pixels (aim %d)",
+                        g_aim.clientW, g_aim.clientH, g_aim.rectX, g_aim.rectY, g_aim.rectW, g_aim.rectH, static_cast<int>(a));
+                ui::native_pointer::Release();
+                D::LogSlotScreen(screen, play);
+            }
             if (HostMode()) {
+                if (Shooting("hs-slot-bar", g_shotSlot, now)) return;
                 // The host mode goes on through the product's own controls: the bar, then the window's Host.
                 PC::Forget(g_aim);
                 GoP(PStep::Aim);
