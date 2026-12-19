@@ -441,7 +441,10 @@ void RefreshFromMaster() {
     const uint64_t last = g_fetchStartMs.load(std::memory_order_relaxed);
     if (last != 0 && now - last < kFetchFloorMs) return;
     const std::string masterUrl = coop::net::master_slots::Selected().url;
-    if (masterUrl.empty()) return;   // the Custom slot with no address: no master to ask, no latch taken
+    if (masterUrl.empty()) {   // the Custom slot with no address, or the Public one with online services off: no latch taken
+        coop::net::master_slots::SayIfOff("thanks");
+        return;
+    }
     if (g_fetchInFlight.exchange(true)) return;
     g_fetchStartMs.store(now, std::memory_order_relaxed);
     std::thread([masterUrl] {

@@ -235,7 +235,7 @@ void DoHost() {
     cfg::SetValue(::coop::config_registry::rows::net_lobby_hosting, g_direct ? "direct" : "auto");
 
     // Step 1: what is refused before anything is armed is said here, with Back still there.
-    if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct); r.code != coop::net::EndReason::None) {
+    if (const coop::net::Refusal r = coop::host_start::PreArmRefusal(g_direct, g_direct ? g_listed : true); r.code != coop::net::EndReason::None) {
         UE_LOGW("host_session_settings: HOST refused before the arm -- [%s]", coop::net::Describe(r.code).id);
         SetStatus(Widen(coop::host_notice::CouldNotStartText(r)), kBad);
         return;

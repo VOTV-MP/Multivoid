@@ -6,6 +6,7 @@
 #include "coop/build_trust/build_trust.h"
 #include "coop/net/http_client.h"
 #include "coop/net/lobby_proof.h"
+#include "coop/net/master_slots.h"  // ServicesOffFor -- no new listing while online services are off
 #include "coop/net/peer_identity.h"  // LocalIdentityString -- the identity joiners dial
 #include "coop/net/player_limit.h"  // Max -- the lobby's players_max
 #include "coop/net/protocol.h"  // kProtocolVersion -- announced for the browser's join gate
@@ -283,6 +284,13 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
                               const std::string& world,
                               bool locked, bool listed, int timeoutMs, int directPort) {
     HostInfo info;
+    // First, before the prior lobby is retired: a new listing on our servers while online services are off. Every
+    // way to host and the deferred announce come through here.
+    if (master_slots::ServicesOffFor(masterUrl)) {
+        UE_LOGI("online: host not started: online services off");
+        info.servicesOff = true;
+        return info;
+    }
     // The generation is read BEFORE our own Stop(), so a Stop() that finishes while that one is
     // still joining and leaving is counted (see `gen` below).
     const uint64_t entryGen = gen_.load();

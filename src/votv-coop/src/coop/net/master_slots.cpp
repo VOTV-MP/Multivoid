@@ -10,6 +10,7 @@
 
 #include <cstdlib>
 #include <mutex>
+#include <set>
 #include <string_view>
 
 namespace coop::net::master_slots {
@@ -57,6 +58,13 @@ online_services::Origin OriginFor(const std::string& url, const std::string& pub
     if (!customUrl.empty() && EqualsNoCase(u, WithoutPath(customUrl))) return online_services::Origin::Custom;
     if (!publicUrl.empty() && EqualsNoCase(u, WithoutPath(publicUrl))) return online_services::Origin::Public;
     return online_services::Origin::Typed;
+}
+
+// Whether a contact to `url` is a Public one while the switch is off, from the facts alone. Pure.
+bool ServicesOffDecide(bool on, const std::string& url, OffReason chosenReason, online_services::Origin origin) {
+    if (on) return false;
+    if (url.empty()) return chosenReason == OffReason::OnlineServicesOff;
+    return origin == online_services::Origin::Public;
 }
 
 // A master address's host: the scheme and any path dropped, then everything before the port.
@@ -178,14 +186,38 @@ void RunSelftest() {
             ++bad;
         }
     }
+    struct OffCase { bool on; const char* url; OffReason chosen; Origin origin; bool want; const char* what; };
+    static const OffCase kOff[] = {
+        {false, "", OffReason::OnlineServicesOff, Origin::Typed, true, "no address, the chosen slot is Public and off"},
+        {false, "", OffReason::Empty, Origin::Typed, false, "no address, the chosen slot is a Custom one with none set"},
+        {false, "master.multivoid.dev:10443", OffReason::None, Origin::Public, true, "a Public address, off"},
+        {true, "master.multivoid.dev:10443", OffReason::None, Origin::Public, false, "a Public address, on"},
+        {false, "my.host:1", OffReason::None, Origin::Custom, false, "a Custom address, off"},
+        {false, "other.host:1", OffReason::None, Origin::Typed, false, "a typed address, off"},
+    };
+    for (const OffCase& c : kOff) {
+        if (ServicesOffDecide(c.on, c.url, c.chosen, c.origin) != c.want) {
+            UE_LOGE("master_slots selftest FAIL: %s -- gave %d", c.what, c.want ? 0 : 1);
+            ++bad;
+        }
+    }
     if (bad == 0)
         UE_LOGI("master_slots selftest: ALL PASS (%zu cases)",
                 sizeof(kCases) / sizeof(kCases[0]) + sizeof(kOld) / sizeof(kOld[0]) +
-                sizeof(kOrigin) / sizeof(kOrigin[0]));
+                sizeof(kOrigin) / sizeof(kOrigin[0]) + sizeof(kOff) / sizeof(kOff[0]));
+}
+
+std::mutex g_sayMu;
+std::set<std::string> g_said;   // the tags said since the switch last changed
+
+void ClearSaid() {
+    std::lock_guard<std::mutex> lk(g_sayMu);
+    g_said.clear();
 }
 
 void InitOnce() {
     online_services::Init();
+    online_services::OnChange(&ClearSaid);   // a tag says its line again after the switch next changes
     RunSelftest();
     const auto& customRow = ::coop::config_registry::rows::net_master_custom;
     const bool fromEnv = !::coop::config::ReadEnv(customRow.row->envVar).empty();
@@ -374,6 +406,25 @@ online_services::Origin OriginOf(const std::string& url) {
     EnsureInit();
     std::lock_guard<std::mutex> lk(g_mu);
     return OriginFor(url, g_state.slots[kOfficialIndex].url, g_state.slots[kCustomIndex].url);
+}
+
+bool ServicesOffFor(const std::string& url) {
+    EnsureInit();
+    const bool on = online_services::On();
+    if (on) return false;
+    const OffReason chosen = Reason(SelectedIndex());
+    return ServicesOffDecide(on, url, chosen, OriginOf(url));
+}
+
+bool SayIfOff(const char* tag) {
+    if (Reason(SelectedIndex()) != OffReason::OnlineServicesOff) return false;
+    bool first = false;
+    {
+        std::lock_guard<std::mutex> lk(g_sayMu);
+        first = g_said.insert(tag ? tag : "(untagged)").second;
+    }
+    if (first) UE_LOGI("online: %s not started: online services off", tag ? tag : "(untagged)");
+    return true;
 }
 
 bool ChoiceIsRemembered() {

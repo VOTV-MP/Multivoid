@@ -171,6 +171,14 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
         coop::host_notice::Say(l10n::T("That's your own server -- you're already hosting it."));
         return false;
     }
+    // A row listed before the online-services switch went off: its master is ours and the switch says no new contact.
+    if (slots::ServicesOffFor(masterUrl)) {
+        UE_LOGI("online: join not started: online services off");
+        const std::string text = net::Describe(net::EndReason::OnlineServicesOff).text;
+        coop::join_progress::RefuseJoin(net::EndReason::OnlineServicesOff, text);
+        if (refused) *refused = net::Refusal{net::EndReason::OnlineServicesOff, text};
+        return false;
+    }
     if (RefusedBySubstrate("JOIN", refused)) return false;
     // The version gate, pre-flight from the browser row ("show normally, reject on Join"); the Join
     // wire gate re-validates live and the header close is the final backstop. Rejected through the

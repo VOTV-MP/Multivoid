@@ -80,6 +80,16 @@ OffReason Reason(int index);
 // address equal to ours stays the player's own), then the Public slot's stored address, else Typed.
 online_services::Origin OriginOf(const std::string& url);
 
+// True when a contact to master address `url` is the Public slot's and the online-services switch is off. An EMPTY
+// url is the Public slot's too when the chosen slot is Public with the switch off (Selected() hands out no address
+// then), and not when the chosen slot is a Custom one with none set. Any thread; no contact.
+bool ServicesOffFor(const std::string& url);
+
+// The first time per tag since the switch last changed, when the chosen slot is the Public one with the switch off:
+// logs `online: <tag> not started: online services off`. Returns whether it is off, so a caller says it and stops.
+// Any thread.
+bool SayIfOff(const char* tag);
+
 // Whether Select writes the choice to the ini: false while the Custom address is the environment's.
 bool ChoiceIsRemembered();
 

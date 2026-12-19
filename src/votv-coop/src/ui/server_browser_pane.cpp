@@ -504,6 +504,7 @@ void Sync() {
     // What the picked lobby's master holds of it: the description and the players. Asked for here; one in flight, or a held
     // answer under 30 s old, sends nothing more. The answer lands on a worker, and the menu tick calls Sync again when it does.
     const std::string master = coop::net::master_slots::Selected().url;
+    if (master.empty()) coop::net::master_slots::SayIfOff("lobby detail");   // RequestDetail stops on it
     LD::RequestDetail(master, r.lobbyId);
     const LD::Detail detail = LD::CopyDetail(master, r.lobbyId);
     ShowPlayers(detail, r.name);

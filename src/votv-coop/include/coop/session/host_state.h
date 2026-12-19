@@ -74,14 +74,13 @@ net::Config LobbyP2PConfig(net::Role role, const MasterAnswer& info, net::online
 // rendezvous, so hiding stays a flag.
 struct DeferredAnnounce {
     bool armed = false;       // a DIRECT lobby is live that the master has not been told of
-    std::string masterUrl;
     std::string name;
     std::string world;
     bool locked = false;
     int directPort = 0;
 };
-void ArmDeferredAnnounce(const std::string& masterUrl, const std::string& name, const std::string& world, bool locked,
-                         int directPort);
+// The master is not kept: the announce asks master_slots for the chosen slot at that moment.
+void ArmDeferredAnnounce(const std::string& name, const std::string& world, bool locked, int directPort);
 void DisarmDeferredAnnounce();
 bool PeekDeferredAnnounce(DeferredAnnounce& out);
 

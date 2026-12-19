@@ -104,6 +104,7 @@ void Join() {
     // The chosen slot has no master (the Custom tab with no address): the button is disabled and the list area says why, so
     // this is the click that reached it anyway (a pointer a drill holds tests geometry, not the enabled bit).
     if (coop::net::master_slots::Selected().url.empty()) {
+        coop::net::master_slots::SayIfOff("join");
         g_lastOutcome = "connect:nomaster";
         return;
     }

@@ -107,6 +107,7 @@ std::string DisplayVersion() {
 }
 
 void Refresh() {
+    slots::SayIfOff("lobbies");   // the client below stops on the empty address
     Client().RefreshAsync(slots::Selected().url, /*versionFilter=*/std::string());  // show all
 }
 

@@ -35,6 +35,7 @@ namespace coop::net::lobby {
 // direct host), so its ok needs only the session, the token and the identity.
 struct HostInfo {
     bool ok = false;
+    bool servicesOff = false;    // not announced: the online services switch is off (ok is false too)
     std::string sessionId;
     std::string lobbyId;         // opaque public id (browser key)
     std::string token;           // host bearer (heartbeat/leave/visibility auth)

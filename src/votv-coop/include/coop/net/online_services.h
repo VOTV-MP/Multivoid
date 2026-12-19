@@ -16,6 +16,10 @@ void Init();
 // The switch, from an atomic mirror the row's subscriber keeps. Any thread.
 bool On();
 
+// `fn` is called each time the switch changes, from the row's subscriber (the game thread, through the config
+// notifier) after the mirror holds the new value. A listener registered twice is called once.
+void OnChange(void (*fn)());
+
 // Which slot produced an address: Public = our master, our relay, the STUN/TURN our master handed
 // out; Custom = the player's Custom master; Typed = an address typed into net.signaling, net.stun or
 // net.turn*.

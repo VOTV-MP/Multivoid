@@ -10,6 +10,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace coop::net::online_services {
 namespace {
@@ -22,10 +23,20 @@ std::atomic<bool> g_on{false};
 std::mutex g_leakMu;
 std::set<std::string> g_leakSaid;  // the tags already reported; touched only on a refusal
 
+std::mutex g_listenMu;
+std::vector<void (*)()> g_listeners;
+
 void OnRowChanged() {
     const bool now = ::coop::config::ResolveFlag(::coop::config_registry::rows::net_online_services);
-    if (g_on.exchange(now, std::memory_order_relaxed) != now)
-        UE_LOGI("online: services %s", now ? "on" : "off");
+    if (g_on.exchange(now, std::memory_order_relaxed) == now) return;
+    UE_LOGI("online: services %s", now ? "on" : "off");
+    // A copy, so a listener may register another without holding the lock it is called under.
+    std::vector<void (*)()> copy;
+    {
+        std::lock_guard<std::mutex> lk(g_listenMu);
+        copy = g_listeners;
+    }
+    for (void (*fn)() : copy) fn();
 }
 
 // The whole decision, pure: a Public contact needs the switch on unless a running session owns it.
@@ -66,6 +77,14 @@ void Init() {
         UE_LOGI("online: services %s at start", on ? "on" : "off");
         RunSelftest();
     });
+}
+
+void OnChange(void (*fn)()) {
+    if (!fn) return;
+    std::lock_guard<std::mutex> lk(g_listenMu);
+    for (void (*have)() : g_listeners)
+        if (have == fn) return;
+    g_listeners.push_back(fn);
 }
 
 bool On() {

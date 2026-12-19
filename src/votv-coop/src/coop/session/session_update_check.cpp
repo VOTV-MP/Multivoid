@@ -115,7 +115,10 @@ void RefreshLatestVersion() {
     const uint64_t last = g_latestFetchMs.load(std::memory_order_relaxed);
     if (last != 0 && now - last < kLatestMinIntervalMs) return;
     const std::string masterUrl = slots::Selected().url;
-    if (masterUrl.empty()) return;  // the Custom slot with no address: no master to ask
+    if (masterUrl.empty()) {   // the Custom slot with no address, or the Public one with online services off
+        slots::SayIfOff("latest");
+        return;
+    }
     if (g_latestInFlight.exchange(true)) return;  // one worker at a time
     g_latestFetchMs.store(now, std::memory_order_relaxed);
     std::thread([masterUrl] {

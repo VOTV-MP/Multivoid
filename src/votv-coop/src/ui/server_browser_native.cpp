@@ -218,6 +218,7 @@ void OnSearchSubmit(void* /*ctx*/) {
         if (held == LF::State::Ready || held == LF::State::Searching) return;
     }
     g_findText = text;
+    coop::net::master_slots::SayIfOff("find");   // the search below fails on the empty address
     LF::Search(coop::net::master_slots::Selected().url, text);
     SyncFind();
 }

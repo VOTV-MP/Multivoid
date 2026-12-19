@@ -3,6 +3,8 @@
 #include "coop/session/host_state.h"
 
 #include "coop/net/announce_facts.h"
+#include "coop/net/end_reason.h"
+#include "coop/net/master_slots.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/session/shutdown.h"
@@ -74,10 +76,9 @@ bool TakePendingStart(net::Config& out, uint32_t* worldGeneration) {
     return true;
 }
 
-void ArmDeferredAnnounce(const std::string& masterUrl, const std::string& name, const std::string& world, bool locked,
-                         int directPort) {
+void ArmDeferredAnnounce(const std::string& name, const std::string& world, bool locked, int directPort) {
     std::lock_guard<std::mutex> lk(g_deferredMu);
-    g_deferred = DeferredAnnounce{true, masterUrl, name, world, locked, directPort};
+    g_deferred = DeferredAnnounce{true, name, world, locked, directPort};
 }
 
 void DisarmDeferredAnnounce() {
@@ -108,7 +109,16 @@ void SetListed(bool listed) {
                     UE_LOGW("host_state: Show ticked but nothing is armed to announce -- no lobby is being hosted");
                     return;
                 }
-                const lobby::HostInfo info = Announcer().Host(d.masterUrl, d.name, d.world, d.locked, /*listed=*/true, 8000, d.directPort);
+                // The master chosen now, never the one armed with: the switch or the tab may have changed since.
+                const lobby::HostInfo info =
+                    Announcer().Host(coop::net::master_slots::Selected().url, d.name, d.world, d.locked, /*listed=*/true, 8000, d.directPort);
+                if (!info.ok && info.servicesOff) {
+                    UE_LOGW("host_state: deferred announce not made -- online services are off -- the lobby stays hidden and "
+                            "joinable by IP");
+                    g_listedState.store(false, std::memory_order_relaxed);
+                    coop::host_notice::Say(l10n::T(coop::net::Describe(coop::net::EndReason::OnlineServicesOff).text));
+                    return;
+                }
                 if (!info.ok) {
                     UE_LOGW("host_state: deferred announce FAILED (master unreachable) -- the lobby stays hidden and joinable by IP");
                     g_listedState.store(false, std::memory_order_relaxed);
@@ -128,7 +138,7 @@ void SetListed(bool listed) {
                 DeferredAnnounce d;
                 const bool rearm = PeekDeferredAnnounce(d);
                 Announcer().Stop();       // POST /v1/leave + stop the heartbeat: record GOES
-                if (rearm) ArmDeferredAnnounce(d.masterUrl, d.name, d.world, d.locked, d.directPort);
+                if (rearm) ArmDeferredAnnounce(d.name, d.world, d.locked, d.directPort);
                 UE_LOGI("host_state: DIRECT lobby retracted (/v1/leave) -- the master no longer holds a record for it%s",
                         rearm ? "; re-armed for a later Show" : "");
                 return;
