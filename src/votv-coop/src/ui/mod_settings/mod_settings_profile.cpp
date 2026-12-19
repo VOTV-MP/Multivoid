@@ -54,6 +54,7 @@ namespace WC = ue_wrap::widget_click;
 constexpr float kPicturePx = NS::PictureList::kPicturePx;   // the skin row's picture, square: the list's rows draw the same size
 constexpr float kRowPx = kPicturePx + 8.f;   // the skin row: the picture and a margin of 4 above and below
 constexpr float kButtonPx = 300.f;           // the skin row's button, wide enough for a skin's label uncut
+constexpr float kButtonHeightPx = kRowPx;    // and as tall as the row: the picture with its margin
 constexpr const char* kDefaultToken = "default";
 constexpr const char* kCustomToken = "custom";
 
@@ -344,7 +345,7 @@ bool AttachPicture(void* body, void* row) {
     return U::SetContent(box, row) && U::AddChild(body, box);
 }
 
-bool BuildPicture(size_t index, void* /*slot*/, void* button, ChangedFn changed, const char** why) {
+bool BuildPicture(size_t index, void* row, void* button, ChangedFn changed, const char** why) {
     void* const text = NS::DonorField(Sec().row[index].Get(), L"text_button");
     if (!ExpectClass(text, L"TextBlock", L"text_button", why)) return false;
     void* const box = NS::Spawn(L"HorizontalBox", button);
@@ -370,13 +371,30 @@ bool BuildPicture(size_t index, void* /*slot*/, void* button, ChangedFn changed,
         *why = "the skin row's picture could not be put into the game's button, or its click bound";
         return false;
     }
-    // The game's button page is a canvas slot 32 high and 150 wide, right-aligned. The row's height is
-    // AttachPicture's box; the button takes that height and a width for the label, and stays against the right edge.
+    // The button's content fills the button: the picture is kPicturePx, not what a padded content slot leaves of it.
+    U::SetSlotPaddingLive(NS::ReadPtr(box, P::off::UWidget_Slot), 0.f, 0.f, 0.f, 0.f);
+    // The game's row is a canvas (canvas_v_res) 32 high holding the label, the hover button, the underline and the page
+    // switcher, with the button on its page 32 high and 150 wide, right-aligned. The canvas takes the row's height, which
+    // centres the label (its content slot centres vertically) and lays the underline at the row's foot; the button takes a
+    // width for the label and its own height, centred in the row. The canvas is not a variable of the Blueprint (a field read
+    // finds nothing), so it is taken from the slot's widget tree.
+    const float whole[4] = {0.f, 0.f, 0.f, kRowPx};   // FMargin: left, top, right, and the canvas's height (anchored to the top)
+    void* const canvas = NS::DonorChild(row, L"canvas_v_res");
+    void* const canvasSlot = NS::ReadPtr(canvas, P::off::UWidget_Slot);
     void* const slot = NS::ReadPtr(button, P::off::UWidget_Slot);
-    const ue_wrap::FVector2D position{-kButtonPx, 0.f}, size{kButtonPx, kRowPx};
-    if (!U::CallOneValue(slot, L"CanvasPanelSlot", L"SetPosition", &position, sizeof(position)) ||
+    const ue_wrap::FVector2D size{kButtonPx, kButtonHeightPx};
+    const ue_wrap::FVector2D position{-kButtonPx, (kRowPx - kButtonHeightPx) * 0.5f};
+    if (!canvasSlot) {
+        *why = "the skin row's canvas_v_res or its slot was not found in the slot's widget tree";
+        return false;
+    }
+    if (!U::CallOneValue(canvasSlot, L"CanvasPanelSlot", L"SetOffsets", &whole, sizeof(whole))) {
+        *why = "the skin row's canvas_v_res refused CanvasPanelSlot::SetOffsets";
+        return false;
+    }
+    if (!slot || !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetPosition", &position, sizeof(position)) ||
         !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetSize", &size, sizeof(size))) {
-        *why = "the skin row's button could not be given the picture's height";
+        *why = "the skin row's button refused CanvasPanelSlot::SetPosition or SetSize";
         return false;
     }
     g_row = index;
