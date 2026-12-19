@@ -94,6 +94,8 @@ bool BuildFooter(void* footer, void* donorBtn) {
     if (!footer) return false;
     g_direct = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by address")).c_str());
     if (!g_direct) return false;
+    void* status = NS::BuildFooterStatus(footer);
+    if (!status || !ui::server_browser_panels::BuildStatus(status)) return false;
     g_join = NS::BuildFooterPrimary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Join")).c_str());
     return g_join != nullptr;
 }

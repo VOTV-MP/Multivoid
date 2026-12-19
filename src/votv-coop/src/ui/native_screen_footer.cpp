@@ -34,11 +34,21 @@ void* BuildFooterSecondary(void* footer, void* donorBtn, const wchar_t* label) {
     return BuildFooterBack(footer, donorBtn, label);
 }
 
+void* BuildFooterStatus(void* footer) {
+    // A box of its own that takes the rest of the row and centres its lines, so they never share space with a button; text
+    // in it wraps at its edge, and what still overflows is clipped there.
+    void* col = Spawn(L"VerticalBox", footer);
+    if (!col) {
+        UE_LOGE("native_screen_footer: could not build the footer's status slot");
+        return nullptr;
+    }
+    if (void* slot = AddHFill(footer, col, 1.f, kFill, kCenter))
+        SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kFooterGapPx, 0.f);
+    U::SetClipping(col, 1);   // EWidgetClipping::ClipToBounds
+    return col;
+}
+
 void* BuildFooterPrimary(void* footer, void* donorBtn, const wchar_t* label) {
-    // The spacer takes the rest of the row, so the button sits at the right edge.
-    void* spacer = Spawn(L"SizeBox", footer);
-    if (!spacer) return nullptr;
-    AddHFill(footer, spacer, 1.f, kFill, kFill);
     void* box = nullptr;
     void* btn = Button(footer, donorBtn, label, kFooterPrimaryPx, kFooterPrimaryW, &box);
     if (btn) SetHSlot(SlotOf(box), 0.f, kRight, kCenter);

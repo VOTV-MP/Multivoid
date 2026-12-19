@@ -1,8 +1,9 @@
 // ui/native_screen_footer.h -- the one footer of our native windows (docs/votv-ui-style.md, Footer). A band 64 high whose
 // buttons are 44 high: Back at the bottom left, a secondary action after it if the window has one, and the primary action at
 // the bottom right, 200 wide with its label at 16. Back and a secondary are 150 wide with the label at 12, and 8 px lies
-// between neighbours. The server browser's footer and every window of `ui/browser_input_screens` are built from these three
-// calls, in that order, into a HorizontalBox; the host windows keep their own until they are moved onto it. Game thread only.
+// between neighbours. Between the secondary and the primary sits the status slot, which takes the rest of the row. The server
+// browser's footer and every window of `ui/browser_input_screens` are built from these four calls, in that order, into a
+// HorizontalBox; the host windows keep their own until they are moved onto it. Game thread only.
 
 #pragma once
 
@@ -24,7 +25,12 @@ void* BuildFooterBack(void* footer, void* donorBtn, const wchar_t* label);
 // A secondary action, after Back.
 void* BuildFooterSecondary(void* footer, void* donorBtn, const wchar_t* label);
 
-// The primary action: a spacer that takes the rest of the row, then the button at the right edge.
+// The status slot: a VerticalBox that takes the rest of the row between the secondary and the primary, its lines centred
+// vertically and clipped at its edge, so a status line never reaches a button. A window with no status in its footer builds it
+// anyway and leaves it empty: it is the slack that puts the primary at the right edge. Returns the box, or null (logged).
+void* BuildFooterStatus(void* footer);
+
+// The primary action, at the right edge; it needs the status slot built before it.
 void* BuildFooterPrimary(void* footer, void* donorBtn, const wchar_t* label);
 
 // Enables or disables a footer button. The button has ONE label, and its colour is written here from the state: the label

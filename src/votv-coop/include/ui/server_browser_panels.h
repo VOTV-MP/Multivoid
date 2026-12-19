@@ -13,8 +13,8 @@ namespace ui::server_browser_panels {
 
 // ---- construction -------------------------------------------------------------------
 
-// Build the STATUS cell into `parent`, a UVerticalBox at the right of the include row: small right-aligned text, two lines that
-// wrap. False if a widget could not be spawned.
+// Build the STATUS cell into `parent`, the footer's status slot (ui/native_screen_footer): small left-aligned text, two lines
+// that wrap inside the slot. False if a widget could not be spawned.
 bool BuildStatus(void* parent);
 
 // Build the list-area notice into `listOverlay`, the list's overlay: the sentence an empty list shows. Collapsed otherwise;

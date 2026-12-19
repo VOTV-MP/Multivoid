@@ -311,7 +311,7 @@ bool BuildScreen(void* switcher) {
                                         PaneRed() ? nullptr : &OnPaneHeaderClicked))
         return false;
 
-    // The include row: what the boxes leave out of the list, and the status cell at the right.
+    // The include row: what the boxes leave out of the list. The status cell is in the footer.
     void* includeRow = nullptr;
     if (!band(kIncludeH, includeRow)) return false;
     void* includeLabel = NS::AddText(includeRow, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Include:")).c_str(), 14,
@@ -319,12 +319,8 @@ bool BuildScreen(void* switcher) {
     if (!includeLabel) return false;
     NS::SetHSlot(NS::SlotOf(includeLabel), 0.f, NS::kLeft, NS::kCenter);
     if (!ui::server_browser_filter::Build(includeRow)) return false;
-    void* statusCol = Spawn(L"VerticalBox", includeRow);
-    if (!statusCol) return false;
-    NS::AddHFill(includeRow, statusCol, 1.f, NS::kRight, NS::kCenter);
-    if (!panels::BuildStatus(statusCol)) return false;
 
-    // The footer: Back at the left, then the actions, Join at the right edge.
+    // The footer: Back at the left, the secondary action, the status slot, Join at the right edge.
     void* footer = nullptr;
     if (!band(kFooterH, footer)) return false;
     g_backBtn = NS::BuildFooterBack(footer, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str());

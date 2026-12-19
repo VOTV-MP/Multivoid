@@ -95,8 +95,8 @@ void* WrapLine(void* col, int32_t size, const FLinearColor& c, uint8_t justify =
 }  // namespace
 
 bool BuildStatus(void* parent) {
-    g_sCount = Line{WrapLine(parent, kStatusPx, kStatusText, NS::kJustRight), {}};
-    g_sNote  = Line{WrapLine(parent, kStatusPx, kAmber, NS::kJustRight), {}};
+    g_sCount = Line{WrapLine(parent, kStatusPx, kStatusText, NS::kJustLeft), {}};
+    g_sNote  = Line{WrapLine(parent, kStatusPx, kAmber, NS::kJustLeft), {}};
     if (!g_sCount.w || !g_sNote.w) {
         UE_LOGE("server_browser_panels: the status lines could not be built");
         return false;

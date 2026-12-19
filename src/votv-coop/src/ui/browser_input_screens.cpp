@@ -223,6 +223,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
 
     // The status line under the field starts empty: it says why a confirm did not take.
     s.status = NS::AddText(col, L"", 16, kText, NS::kJustLeft, 0.f);
+    if (s.status) U::SetAutoWrapText(s.status, true);   // a long reason wraps in the column, above the footer
 
     // A spacer with all the slack, so the footer sits at the bottom of the window. One weighted
     // empty widget; a Fill slot on the footer would make the footer's own height the window's
@@ -234,7 +235,9 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
         const std::wstring backLabel = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back"));
         const std::wstring okLabel = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", spec.confirm));
         s.backBtn = NS::BuildFooterBack(footRow, backDonor, backLabel.c_str());
-        s.okBtn = s.backBtn ? NS::BuildFooterPrimary(footRow, backDonor, okLabel.c_str()) : nullptr;
+        // The footer's status slot stays empty here: this window's status line is above the footer, wrapping.
+        s.okBtn = s.backBtn && NS::BuildFooterStatus(footRow)
+                      ? NS::BuildFooterPrimary(footRow, backDonor, okLabel.c_str()) : nullptr;
         // Released here too: the next tick rebuilds and mints a second Field, stranding this one in
         // the module's live list.
         if (!s.backBtn || !s.okBtn || !BindButtons(s)) { ReleaseScreen(s); return false; }
