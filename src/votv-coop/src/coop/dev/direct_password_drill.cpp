@@ -52,8 +52,8 @@ Arm WhichArm() {
 
 const char* ArmName() { return WhichArm() == Arm::Wrong ? "wrong" : "missing"; }
 
-enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Up, WaitFocus, WaitAddress, WaitSecond, WaitPassword,
-                  WaitRefusal, Observe, Done };
+enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Up, WaitFocus, WaitClearAddress, WaitAddress, WaitSecond,
+                  WaitClearPassword, WaitPassword, WaitRefusal, Observe, Done };
 
 const char* StepWaits(Step s) {
     switch (s) {
@@ -64,6 +64,8 @@ const char* StepWaits(Step s) {
     case Step::Down:         return "the button-down message to be posted";
     case Step::Up:           return "the button-up message to be posted";
     case Step::WaitFocus:    return "the address box to hold the keyboard";
+    case Step::WaitClearAddress:  return "the address box to empty";
+    case Step::WaitClearPassword: return "the password box to empty";
     case Step::WaitAddress:  return "the address box to read back the typed address";
     case Step::WaitSecond:   return "the password box to hold the keyboard after the posted Tab";
     case Step::WaitPassword: return "the password box to read back the typed password";
@@ -89,11 +91,19 @@ void Go(Step s) {
     g_stepMs = ::GetTickCount64();
 }
 
-// Whether a message of `msg` is still waiting in the game window'"'"'s queue: what was posted has been read once none is.
+// Whether a message of `msg` is still waiting in the game window's queue: what was posted has been read once none is.
 bool Pending(unsigned msg) {
     MSG m;
     HWND w = GW::GameWindow();
     return w && ::PeekMessageW(&m, w, msg, msg, PM_NOREMOVE) != 0;
+}
+
+// Posts `text` as window characters, or one Backspace per byte of it when `erase` is set (the way a player empties a box
+// that holds a remembered value). False when the game window is not there to post to.
+bool Post(const std::string& text, bool erase) {
+    for (char c : text)
+        if (erase ? !GW::PostKeyPress(VK_BACK) : !GW::PostChar(static_cast<wchar_t>(c))) return false;
+    return true;
 }
 
 void* Target() { return g_onConfirm ? BIS::ConfirmButton(kKind) : BIS::FieldBox(kKind); }
@@ -241,10 +251,18 @@ void Tick(void* menu) {
 
     case Step::WaitFocus:
         if (!BIS::FieldFocused(kKind)) return;
-        // A click that focuses a box selects its text (SelectAllTextWhenFocused), so the typing replaces any remembered
-        // address and the box reads back the address alone.
-        for (char c : g_address)
-            if (!GW::PostChar(static_cast<wchar_t>(c))) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
+        // The box holds the remembered address and the click left the caret at its end: empty it with Backspaces, then type.
+        if (!Post(BIS::FieldText(kKind), true)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
+        Go(Step::WaitClearAddress);
+        return;
+
+    case Step::WaitClearAddress:
+        if (!BIS::FieldText(kKind).empty()) {
+            if (!Pending(WM_KEYUP))
+                Finish(RV::Outcome::Invalid, ("the Backspaces left '" + BIS::FieldText(kKind) + "' in the address box").c_str());
+            return;
+        }
+        if (!Post(g_address, false)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
         Go(Step::WaitAddress);
         return;
 
@@ -254,20 +272,25 @@ void Tick(void* menu) {
                 Finish(RV::Outcome::Invalid, ("the typed address did not land: the box reads '" + BIS::FieldText(kKind) + "'").c_str());
             return;
         }
-        if (WhichArm() == Arm::Missing) {
-            g_onConfirm = true;
-            PC::Forget(g_aim);
-            Go(Step::Aim);
-            return;
-        }
+        // Both arms go to the password box: `wrong` types into it, `missing` proves it holds nothing, so a remembered
+        // password never rides along.
         if (!GW::PostKeyPress(VK_TAB)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
         Go(Step::WaitSecond);
         return;
 
     case Step::WaitSecond:
         if (!BIS::SecondFieldFocused(kKind)) return;
-        for (char c : g_password)
-            if (!GW::PostChar(static_cast<wchar_t>(c))) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
+        if (!Post(BIS::SecondFieldText(kKind), true)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
+        Go(Step::WaitClearPassword);
+        return;
+
+    case Step::WaitClearPassword:
+        if (!BIS::SecondFieldText(kKind).empty()) {
+            if (!Pending(WM_KEYUP))
+                Finish(RV::Outcome::Invalid, "the Backspaces left text in the password box");
+            return;
+        }
+        if (!Post(g_password, false)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
         Go(Step::WaitPassword);
         return;
 

@@ -1,9 +1,9 @@
 // coop/dev/direct_password_drill.h -- [dev] WHAT A REFUSED DIRECT JOIN LEAVES BEHIND, THROUGH THE REAL JOIN BY ADDRESS SCREEN.
 // Run on the CLIENT at the main menu, with the `drill_cursor` row on, no net.role and the browser not auto-opened, against
 // a host that is locked (net.lobby_locked=1, net.lobby_password=<any>). The drill opens the browser and the Join by address
-// window the way a player does, clicks the address box with the held pointer, types net.peer:net.port as posted characters, and
-//   missing  types no password;
-//   wrong    posts a Tab and types a password the host does not hold into the second box;
+// window the way a player does, clicks the address box with the held pointer, empties it with Backspaces (it holds the
+// remembered address), types net.peer:net.port as posted characters, then Tabs to the password box, empties it the same way, and
+//   missing  types nothing in it;  wrong  types a password the host does not hold;
 // then walks the pointer onto the window's confirm button and clicks it. The refusal that comes back is the thing measured:
 // each menu tick it logs, on a transition only, whether the end-reason modal is pending, whether the screen's origin is armed
 // and whether the direct window is open (`direct_password_drill: state ...`), from the click until the bound.
