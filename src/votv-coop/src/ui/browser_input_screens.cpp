@@ -18,7 +18,7 @@
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
 #include "ui/password_catcher.h"
-#include "ui/server_browser_native.h"
+#include "ui/server_browser_page.h"    // the browser this one hands over to and returns to
 
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -44,7 +44,7 @@ namespace NS = ui::native_screen;
 namespace sm = coop::session_manager;
 namespace TF = ui::native_text_field;
 namespace NK = ui::native_keys;
-namespace SB = ui::server_browser_native;
+namespace SB = ui::server_browser_page;
 
 using ue_wrap::FLinearColor;
 

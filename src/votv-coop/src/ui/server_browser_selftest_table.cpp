@@ -9,8 +9,6 @@
 #include "ui/server_browser_rows.h"     // the model the verdicts read
 #include "ui/server_browser_table.h"    // the header buttons and their arrows
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/net/lobby_client.h"
 #include "coop/session/session_manager.h"   // CopyRows -- the fetched rows the expectation is counted on
 #include "coop/dev/game_window.h"       // PostChar / PostKeyPress -- the keys the typing sends
@@ -126,16 +124,6 @@ bool PickNeedle() {
 }
 
 }  // namespace
-
-bool Red() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_table_red);
-    return s;
-}
-
-bool SearchRed() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_search_red);
-    return s;
-}
 
 Move Run(int step, const Frame& f) {
     const uint64_t nowMs = f.nowMs;

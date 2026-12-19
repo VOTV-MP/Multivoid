@@ -8,8 +8,6 @@
 #include "ui/server_browser_rows.h"
 #include "ui/server_browser_table.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/net/lobby_client.h"
 #include "coop/session/session_manager.h"
 #include "ue_wrap/core/log.h"
@@ -80,16 +78,6 @@ bool AimAt(void* w, const char* verdict, const char* what) {
 }
 
 }  // namespace
-
-bool RedBoxes() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_include_red);
-    return s;
-}
-
-bool RedRows() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_dblclick_red);
-    return s;
-}
 
 Move Run(int step, const Frame& f) {
     const uint64_t nowMs = f.nowMs;

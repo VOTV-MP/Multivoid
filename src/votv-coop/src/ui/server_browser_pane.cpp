@@ -62,15 +62,23 @@ struct Txt {
     }
 };
 
-// One More info row: its box, and its value.
-struct Fact {
-    void* box   = nullptr;
-    Txt   value;
-    int   shown = -1;
+// One More info row: its box, and its value. Both are the row's own; the rest of the file asks it to show, to say a text, and
+// for the value's widget.
+class Fact {
+public:
+    Fact() = default;
+    Fact(void* box, void* valueWidget) : box_(box) { value_.w = valueWidget; }
     void Show(bool on) {
         const int s = on ? 1 : 0;
-        if (box && s != shown) { shown = s; E::SetWidgetVisibility(box, on ? 0 : 1); }
+        if (box_ && s != shown_) { shown_ = s; E::SetWidgetVisibility(box_, on ? 0 : 1); }
     }
+    void Set(const std::string& utf8) { value_.Set(utf8); }
+    void* ValueWidget() const { return value_.w; }
+
+private:
+    void* box_   = nullptr;
+    Txt   value_;
+    int   shown_ = -1;
 };
 
 struct Header {
@@ -143,9 +151,7 @@ bool BuildFact(void* scroll, const char* label, Fact& f) {
     void* val = WrapText(row, kRowPx, NS::Value());
     if (!name || !val || !U::AddChild(scroll, row)) return false;
     NS::SetHSlot(NS::SlotOf(val), 1.f, kFill, NS::kTop);
-    f = Fact{};
-    f.box = row;
-    f.value.w = val;
+    f = Fact(row, val);
     return true;
 }
 
@@ -205,7 +211,7 @@ void ApplyOpen() {
 void PaintListed(const coop::net::lobby::LobbyRow& r) {
     char seen[64];
     l10n::Fmt(seen, sizeof(seen), l10n::T("%ds ago"), rows::AgeNowSec(r));
-    g_fListed.value.Set(seen);
+    g_fListed.Set(seen);
 }
 
 }  // namespace
@@ -323,23 +329,23 @@ void Sync() {
 
     // The full name, when About cut it.
     g_fName.Show(r.name.size() > kNameCutBytes);
-    g_fName.value.Set(r.name);
+    g_fName.Set(r.name);
     // The connection drill's red arm takes the word from the counts, the contradiction this line once had (an open-port game
     // with nobody in read Automatic).
     const bool openPort = coop::dev::connwords_drill::RedPane() ? r.links.direct > 0 : r.direct;
     g_fConnection.Show(true);
-    g_fConnection.value.Set(openPort ? l10n::T("Open port") : l10n::T("Automatic"));
+    g_fConnection.Set(openPort ? l10n::T("Open port") : l10n::T("Automatic"));
     const std::string in = PlayersInList(r);
     g_fIn.Show(!in.empty());
-    g_fIn.value.Set(in);
+    g_fIn.Set(in);
     g_fGame.Show(true);
-    g_fGame.value.Set(r.gameBuild.empty() ? r.game : coop::game_build::VersionText(r.gameBuild));
+    g_fGame.Set(r.gameBuild.empty() ? r.game : coop::game_build::VersionText(r.gameBuild));
     g_fMultivoid.Show(true);
-    g_fMultivoid.value.Set(r.proto > 0 ? "b" + std::to_string(r.proto) : r.version);
+    g_fMultivoid.Set(r.proto > 0 ? "b" + std::to_string(r.proto) : r.version);
     g_fWorld.Show(true);
-    g_fWorld.value.Set(r.world.empty() ? l10n::T("(unnamed)") : r.world);
+    g_fWorld.Set(r.world.empty() ? l10n::T("(unnamed)") : r.world);
     g_fKey.Show(true);
-    g_fKey.value.Set(r.proved ? l10n::T("verified") : l10n::T("new"));
+    g_fKey.Set(r.proved ? l10n::T("verified") : l10n::T("new"));
     g_fListed.Show(true);
     PaintListed(r);
     ApplyOpen();
@@ -358,7 +364,7 @@ Section Open() { return g_open; }
 void*   MoreInfoHeader() { return g_moreH.btn; }
 void*   PlayersBody() { return g_playersBody; }
 void*   MoreInfoBody() { return g_moreBody; }
-void*   ConnectionLine() { return g_fConnection.value.w; }
-void*   AlreadyInLine() { return g_fIn.value.w; }
+void*   ConnectionLine() { return g_fConnection.ValueWidget(); }
+void*   AlreadyInLine() { return g_fIn.ValueWidget(); }
 
 }  // namespace ui::server_browser_pane

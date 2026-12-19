@@ -12,6 +12,7 @@
 #include "coop/text/utf8_codec.h"       // a looked-up (UTF-8) label, widened for the native widgets
 #include "ui/boot_warning_dialog.h"    // the loud failure surface for a donor that never appears
 #include "ui/browser_input_screens.h"  // IsOpen: the screen whose hide this one waits for
+#include "ui/server_browser_page.h"    // what its parts ask of it, installed on its first tick
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
 #include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // Join / Join by address / Refresh, its own TU
@@ -21,8 +22,6 @@
 #include "ui/server_browser_tabs.h"      // the master tabs above it
 #include "ui/server_browser_table.h"     // the header and the rows the list draws
 #include "ui/server_browser_pane.h"      // the right pane: About, Players, More info
-#include "ui/server_browser_selftest_pane.h"   // its red arm
-#include "ui/server_browser_selftest_include.h"  // the red arms of the include boxes and the row click
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_keys.h"              // Escape as window messages
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
@@ -33,8 +32,6 @@
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "coop/dev/multiplayer_click_drill.h"  // dev drill: the red arm that leaves Back and the actions unbound
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
-#include "ui/server_browser_selftest_table.h"  // its red arm for the table
-#include "ui/server_browser_surface.h"   // the dev autoopen opens the way the button does
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -53,7 +50,6 @@
 namespace ui::server_browser_native {
 namespace {
 
-namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace sm = coop::session_manager;
@@ -99,6 +95,32 @@ using NS::BuildButton;
 const FLinearColor kPanel  = NS::Panel();   // window fill
 const FLinearColor kText   = NS::Text();    // the default: most text is white
 
+// The browser's dev red arms: each a dev row, latched on first read, false with the row off. A red breaks only its own
+// self-check and leaves the production path as it is: `browser_table_red` builds the sortable headers deaf,
+// `browser_search_red` builds the search box without its change callback, `browser_pane_red` builds the pane's section headers
+// deaf, `browser_include_red` leaves the include boxes' click unbound, and `browser_dblclick_red` makes the list drop the
+// double-click join alone.
+bool TableRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_table_red);
+    return s;
+}
+bool SearchRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_search_red);
+    return s;
+}
+bool PaneRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_pane_red);
+    return s;
+}
+bool IncludeRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_include_red);
+    return s;
+}
+bool DblclickRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_dblclick_red);
+    return s;
+}
+
 // State, game thread only unless marked.
 void* g_menu     = nullptr;   // the ui_menu_C we built into (compared, never dereferenced)
 void* g_switcher = nullptr;
@@ -116,16 +138,12 @@ NS::FitProbe g_fit("server_browser_native", kWindowH);
 // ESC as window messages, primed on the first shown tick so a key already held cannot synthesise a
 // close.
 ui::native_keys::EscapeEdge g_esc;
-// How long the dev autoopen waits after building before it shows the screen: long enough for
-// the forced collection to run and for an unreferenced tree to be collected. About 60 menu
-// ticks is half a second at this menu's frame rate; the browser scenario budgets 140.
-constexpr int kAutoOpenDelayTicks = 60;
-int g_autoOpenIn = 0;
 // The browser's page in the menu's switcher: the latch, the page it came from, a held hide.
 NS::PageOwner g_page("server_browser_native");
 
 uint64_t g_lastRefreshMs = 0;
 int      g_buildAttempts = 0;
+int      g_builds        = 0;   // screens built so far, for BuildCount
 bool     g_toldTheUser   = false;
 
 // Cross-thread: the deferred open and close intents.
@@ -272,7 +290,7 @@ bool BuildScreen(void* switcher) {
     if (!ui::server_browser_actions::BuildRefresh(strip, backDonor)) { ui::native_text_field::Release(search); return false; }
     g_search = search;
     // The red arm of the search self-check builds the box without its change callback (browser_search_red).
-    if (!ui::server_browser_selftest::table::SearchRed()) ui::native_text_field::SetOnChange(search, &OnSearchChanged, nullptr);
+    if (!SearchRed()) ui::native_text_field::SetOnChange(search, &OnSearchChanged, nullptr);
 
     // The body: the table. Its header and its list have explicit heights (see the window's comment).
     void* bodyBox = Spawn(L"SizeBox", col);
@@ -285,11 +303,11 @@ bool BuildScreen(void* switcher) {
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
     NS::AddHFill(body, tableCol, 1.f, kFill, kFill);
     if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, &OnRowClicked,
-                                         ui::server_browser_selftest::table::Red() ? nullptr : &OnHeaderClicked))
+                                         TableRed() ? nullptr : &OnHeaderClicked))
         return false;
     if (!panels::BuildListNotice(ui::server_browser_table::ListOverlay())) return false;
     if (!ui::server_browser_pane::Build(body, barDonor, kBodyH,
-                                        ui::server_browser_selftest::pane::Red() ? nullptr : &OnPaneHeaderClicked))
+                                        PaneRed() ? nullptr : &OnPaneHeaderClicked))
         return false;
 
     // The include row: what the boxes leave out of the list, and the status cell at the right.
@@ -403,7 +421,7 @@ void OnRowClicked(void* button, void* /*params*/) {
     ui::server_browser_pane::Sync();
     ui::server_browser_actions::SyncEnabled();   // Join waits for a picked row
     // The dblclick red arm drops the double-click recognition alone: the press still picks the row, and the second press joins nothing.
-    if (c == ui::server_browser_table::Click::Double && !ui::server_browser_selftest::include::RedRows()) ui::server_browser_actions::Join();
+    if (c == ui::server_browser_table::Click::Double && !DblclickRed()) ui::server_browser_actions::Join();
 }
 
 // A sortable header's own click: the list sorts by that column. Acts only while the browser is on show.
@@ -429,7 +447,7 @@ bool BindEvents() {
     }
     if (!ui::server_browser_filter::BindHover()) return false;
     if (!ui::server_browser_tabs::BindClicked(&OnTabClicked)) return false;
-    if (ui::server_browser_selftest::include::RedBoxes())
+    if (IncludeRed())
         UE_LOGW("server_browser_native: the include boxes' click bind is switched off by browser_include_red");
     else if (!ui::server_browser_filter::BindClicked(&OnFilterClicked))
         return false;
@@ -447,12 +465,6 @@ void ReleaseScreen() {
     ui::server_browser_pane::Forget();
     ui::native_text_field::Release(g_search);   // the widget died with its menu: nothing to touch, only the handle to drop
     g_search = nullptr;
-}
-
-bool AutoOpenArmed() {
-    static const bool s =
-        coop::config::ResolveFlag(::coop::config_registry::rows::browser_autoopen);
-    return s;
 }
 
 }  // namespace
@@ -487,14 +499,14 @@ bool IsOpen() { return g_page.Shown(); }
 
 void* BackButton() { return g_backBtn; }
 
+int BuildCount() { return g_builds; }
+
 // The three list questions are the list's; this screen forwards them so a caller holding this
 // header need not learn a second one.
 int HoveredRow() { return ui::server_browser_table::HoveredRow(); }
 native_text_field::Field* SearchField() { return g_search; }
 const char* SelectedRowId() { return rows::SelectedId(); }
 
-// The status pane owns the notice line; this stays as the entry point the actions call.
-void SetNotice(const char* text) { panels::SetNotice(text); }
 
 void LogRowHitDiagnostics(int32_t i) { ui::server_browser_table::LogRowHitDiagnostics(i); }
 
@@ -502,6 +514,11 @@ void LogRowHitDiagnostics(int32_t i) { ui::server_browser_table::LogRowHitDiagno
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
     g_switcher = switcher;
+    static const bool installed = [] {
+        ui::server_browser_page::Install({&Open, &Close, &CloseNow, &IsOpen});
+        return true;
+    }();
+    (void)installed;
 
     // A new menu instance: the old widgets died with it, so rebuild.
     if (menu != g_menu) {
@@ -526,23 +543,7 @@ void OnMenuTick(void* menu, void* switcher) {
         // dialog.
         ++g_buildAttempts;
         if (!BuildScreen(switcher)) return;
-        if (AutoOpenArmed()) {
-            // The autoopen does not open on the build tick: opening in the same tick took a path no
-            // player can take and hid the lazily-attached tree's collection for days, since opening
-            // immediately left no gap for GC. The dev path walks the same shape a person does:
-            // build, force a collection, let ticks pass, then open.
-            UE_LOGW("server_browser_native: [dev] browser_autoopen=1 -- forcing a GC and "
-                    "opening in %d ticks, so the lab walks the same build-then-click gap a "
-                    "player does", kAutoOpenDelayTicks);
-            E::ForceGarbageCollection();
-            g_autoOpenIn = kAutoOpenDelayTicks;
-        }
-    }
-    if (g_autoOpenIn > 0 && --g_autoOpenIn == 0) {
-        // Through the surface, as the Join a game button opens it: the requests that ride an open
-        // (the update check, the thanks list) are then part of the lab's run too.
-        ui::server_browser_surface::Open();
-        selftest::Arm();
+        ++g_builds;
     }
     g_menu = menu;
 

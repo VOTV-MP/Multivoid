@@ -4,7 +4,8 @@
 
 #include "l10n/l10n.h"
 
-#include "ui/server_browser_native.h"   // the notice line, and whether the browser is the screen on show
+#include "ui/server_browser_page.h"     // whether the browser is the screen on show, and how it is closed
+#include "ui/server_browser_panels.h"   // the notice line
 #include "ui/browser_input_screens.h"   // where the two input doors lead
 #include "ui/native_screen.h"
 #include "ui/server_browser_rows.h"     // the pick these act on
@@ -32,7 +33,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace sm = coop::session_manager;
-namespace SB = ui::server_browser_native;
+namespace SB = ui::server_browser_page;
 namespace WC = ue_wrap::widget_click;
 
 // The Settings footer: 64 high, its buttons 44 high, labels 12 (Join 16), 8 between two buttons.
@@ -59,7 +60,7 @@ void DoRefresh() {
     ui::server_browser_rows::Resort();
     ui::server_browser_table::Sync(true);
     ui::server_browser_table::ScrollPickIntoView();   // the re-sort keeps the pick and shows it
-    SB::SetNotice(l10n::T("Refreshing the server list..."));
+    ui::server_browser_panels::SetNotice(l10n::T("Refreshing the server list..."));
 }
 
 // The two input doors. They author nothing themselves: the sibling window owns the value, the validation and the ini write, so a
@@ -133,14 +134,14 @@ void Join() {
     coop::net::lobby::LobbyRow row;
     if (!ui::server_browser_rows::Selected(row)) {
         g_lastOutcome = "connect:none";
-        SB::SetNotice(l10n::T("Pick a server from the list first."));
+        ui::server_browser_panels::SetNotice(l10n::T("Pick a server from the list first."));
         return;
     }
     // A host cannot join itself. The join call refuses this too, so this is the message rather than the guard; the guard lives
     // at the one place that can enforce it.
     if (!row.lobbyId.empty() && row.lobbyId == sm::OwnLobbyId()) {
         g_lastOutcome = "connect:self";
-        SB::SetNotice(l10n::T("That's your own server -- you're already hosting it."));
+        ui::server_browser_panels::SetNotice(l10n::T("That's your own server -- you're already hosting it."));
         return;
     }
     // The master's count says no seat is left: say so before the dial, as a sentence like the other declines. The host's own
@@ -148,7 +149,7 @@ void Join() {
     // with the number.
     if (row.Full()) {
         g_lastOutcome = "connect:full";
-        SB::SetNotice(l10n::T("This server is full."));
+        ui::server_browser_panels::SetNotice(l10n::T("This server is full."));
         return;
     }
     // The rows are the chosen master's, and the lobby id is its.
@@ -178,7 +179,8 @@ void Join() {
         g_lastOutcome = "connect:refused";
     } else {
         g_lastOutcome = "connect:busy";
-        SB::SetNotice(l10n::T("Could not start that connection -- another action is already in flight."));
+        ui::server_browser_panels::SetNotice(
+            l10n::T("Could not start that connection -- another action is already in flight."));
     }
 }
 

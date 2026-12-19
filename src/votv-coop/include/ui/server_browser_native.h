@@ -53,6 +53,10 @@ bool IsOpen();
 // Back, for the multiplayer-click drill to AIM at (coop/dev/multiplayer_click_drill); null before the screen is built.
 void* BackButton();
 
+// How many times the screen has been built: it grows by one each time a new menu instance gets one, so a caller that acts
+// once per build (the dev autoopen) sees a rebuild. Game thread.
+int BuildCount();
+
 // Which row the pointer is on, and which row is chosen; -1 or empty when none. Read-only, and
 // it exists because those two facts had no observer outside the pixels: hover was silently
 // dead for as long as the screen existed (the walk was gated on Slate's hover of the list,
@@ -64,13 +68,6 @@ int HoveredRow();
 // The search field of the top strip, null before the screen is built. The self-check clicks and types into it like a player.
 native_text_field::Field* SearchField();
 const char* SelectedRowId();
-
-// A sentence for the status cell, shown now and held against the next list sync. The cell
-// normally mirrors the session manager's status, which the periodic sync rewrites, so a
-// message produced by a click would either not appear until the next sync or be wiped by it;
-// this writes immediately and suppresses that overwrite while fresh, which is what lets a
-// button answer the player at all.
-void SetNotice(const char* text);
 
 // Why row `i` did not hover: dump its parts with their live visibility and rects. Diagnostic,
 // dev path only.

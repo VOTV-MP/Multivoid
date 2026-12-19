@@ -4,8 +4,6 @@
 
 #include "ui/server_browser_pane.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -29,11 +27,6 @@ bool Visible(void* w) {
 }
 
 }  // namespace
-
-bool Red() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_pane_red);
-    return s;
-}
 
 Move Run(int step, const Frame& f) {
     const uint64_t nowMs = f.nowMs;

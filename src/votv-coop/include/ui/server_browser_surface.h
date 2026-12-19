@@ -15,4 +15,8 @@ void Open();
 // Join a game from re-issuing Open() on an already-visible screen.
 bool IsOpen();
 
+// Driven from the main-menu tick after the browser's own. The dev autoopen (`browser_autoopen`) lives here, since it opens the
+// way the button does; a no-op with the row off.
+void OnMenuTick();
+
 }  // namespace ui::server_browser_surface

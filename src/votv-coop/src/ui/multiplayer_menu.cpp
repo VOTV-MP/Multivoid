@@ -269,6 +269,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // screen is four dispatches and four frame allocations per menu frame for one answer.
     ui::native_screen::BeginMenuTick(ReadPtr(self, g_switcherOff));
     ui::server_browser_native::OnMenuTick(self, ReadPtr(self, g_switcherOff));
+    ui::server_browser_surface::OnMenuTick();   // the dev autoopen, which opens through the door
     // The host window, its sibling in the same switcher; the same observer for the same reason.
     ui::host_window_native::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     // The session settings, step two of hosting, immediately after step one; the order is

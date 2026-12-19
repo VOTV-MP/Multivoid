@@ -32,10 +32,4 @@ inline bool Owns(int step) { return step >= kReopen && step <= kDblVerify; }
 // One tick of the phase `step`.
 Move Run(int step, const Frame& f);
 
-// The red arms, each latched on first call and false with its row off: `browser_include_red` builds the include boxes deaf to the
-// pointer's press, so the INCLUDE click changes nothing; `browser_dblclick_red` makes the list drop the double-click
-// join alone, so a row still picks and only DOUBLE CLICK JOIN says FAIL.
-bool RedBoxes();
-bool RedRows();
-
 }  // namespace ui::server_browser_selftest::include

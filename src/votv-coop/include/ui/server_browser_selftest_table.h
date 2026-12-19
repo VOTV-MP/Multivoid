@@ -34,10 +34,4 @@ inline bool Owns(int step) { return step >= kSortRead && step <= kTableDone; }
 // One tick of the phase `step`.
 Move Run(int step, const Frame& f);
 
-// The red arms, each latched on first call and false with its row off. `Red` (`browser_table_red`) builds the sortable headers
-// deaf, so the TABLE SORT phases say FAIL; `SearchRed` (`browser_search_red`) builds the search box without its change callback,
-// so the SEARCH phases say FAIL. Each breaks only its own check.
-bool Red();
-bool SearchRed();
-
 }  // namespace ui::server_browser_selftest::table
