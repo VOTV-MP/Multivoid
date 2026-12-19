@@ -79,6 +79,9 @@ void DevSkipSkinWrite(bool on);
 // ---- the Profile section's skin list, for the drill ----
 
 bool        ProfileShown();                  // the tick reads the Profile section as on screen (it bakes the pictures only then)
+bool        ProfileExpansionBound();         // the Profile area's OnExpansionChanged is bound for this screen
+bool        ProfileAreaExpanded();           // the area's own bIsExpanded, read live (what a player sees, not what the tick believes)
+void*       ProfileHeader();                 // the area's header widget, the part a player presses to fold or open it; null when absent
 bool        SkinListOpen();                  // the kit's picture list is open under the skin row
 size_t      SkinListRows();                  // how many rows it lists (0 when it is not open)
 std::string SkinListName(size_t row);        // the skin a row picks, empty out of range

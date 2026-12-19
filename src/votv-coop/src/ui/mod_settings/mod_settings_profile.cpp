@@ -203,6 +203,7 @@ bool g_shown = false;                     // the Profile section's pictures are 
 bool g_screenUp = false;                  // the settings screen is the page of the menu the player pressed Settings in
 bool g_pauseScreen = false;               // ... and that menu is the pause menu
 bool g_expanded = false;                  // the Profile area is open
+bool g_expansionBound = false;            // the area's OnExpansionChanged is bound for this screen (the drill reads it)
 size_t g_requested = 0;                   // how many usable skins the last request carried
 
 // Where OnExpansionChanged carries the area's new state (the area is at +0): the layout widget_click checks before it binds.
@@ -420,7 +421,8 @@ void OnScreenUp(void* menu) {
     g_pauseScreen = ue_wrap::ui_menu::IsPauseInstance(menu);
     void* const area = Sec().area[kProfile].Get();
     // The expansion arrives as the area's own event from here on; what it was built as is read once.
-    if (!WC::BindDelegate(area, L"OnExpansionChanged", &OnExpansion))
+    g_expansionBound = WC::BindDelegate(area, L"OnExpansionChanged", &OnExpansion);
+    if (!g_expansionBound)
         UE_LOGE("%s: the Profile area's expansion could not be bound: the section's pictures are not baked", kTag);
     g_expanded = AreaExpanded(area);
 }
@@ -447,6 +449,7 @@ void OnUnmade() {
     g_screenUp = false;
     g_pauseScreen = false;
     g_expanded = false;
+    g_expansionBound = false;
     g_drawnValid = false;
     g_list.Close();
     g_button.Reset();
@@ -483,6 +486,10 @@ void Tick() {
     g_list.Tick();
 }
 
+bool AreaIsOpen() { return AreaExpanded(Sec().area[kProfile].Get()); }
+
+void* AreaHeader() { return NS::DonorField(Sec().area[kProfile].Get(), L"HeaderContent"); }
+
 }  // namespace detail::profile
 
 void TickProfile() { detail::profile::Tick(); }
@@ -490,6 +497,12 @@ void TickProfile() { detail::profile::Tick(); }
 void DevSkipSkinWrite(bool on) { detail::profile::g_skipSkinWrite = on; }
 
 bool ProfileShown() { return detail::profile::g_shown; }
+
+bool ProfileExpansionBound() { return detail::profile::g_expansionBound; }
+
+bool ProfileAreaExpanded() { return detail::profile::AreaIsOpen(); }
+
+void* ProfileHeader() { return detail::profile::AreaHeader(); }
 
 bool SkinListOpen() { return detail::profile::g_list.IsOpen(); }
 

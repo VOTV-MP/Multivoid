@@ -1,5 +1,6 @@
-// coop/dev/mod_settings_drill_profile.cpp -- the mod-settings drill's profile arm: at the main menu the drill presses Settings, waits
-// for the skin pictures of the Profile section to be baked and checks each one's file, opens the skin list with a posted click
+// coop/dev/mod_settings_drill_profile.cpp -- the mod-settings drill's profile arm: at the main menu the drill presses Settings, folds
+// and opens the Profile area again with posted clicks on its header (the section must follow the area's own event; FAIL when it does
+// not), waits for the skin pictures of the section to be baked and checks each one's file, opens the skin list with a posted click
 // and picks another skin, picks a name colour from the combo, presses Apply and judges that the local body wears the pick, the ini
 // holds it and the name colour row reads the colour; types a preset's hex into the exact row (the combo selects the preset) and
 // applies it, types an invalid colour and judges Apply refused it, presses Reset and judges the skin and colour stayed; then picks
@@ -82,7 +83,7 @@ constexpr const char* kGoodPreset = "3FE0FF";
 constexpr const char* kStagePreset = "FF4A4A";
 
 enum class Press {
-    Settings, SkinOpen, SkinRow, ColourOpen, ColourRow, Apply, TypeGood, ApplyGood, TypeBad, ApplyBad, Reset, SkinOpenAgain,
+    Settings, Collapse, Expand, SkinOpen, SkinRow, ColourOpen, ColourRow, Apply, TypeGood, ApplyGood, TypeBad, ApplyBad, Reset, SkinOpenAgain,
     SkinRowAgain, TypeStage, Back
 };
 enum class Step { WaitReady, WaitBake, Shot, Aim, Down, Up, Effect, Typing, Committed, WaitSkin, Done };
@@ -94,6 +95,8 @@ const wchar_t* TypedFor(Press p) { return p == Press::TypeGood ? kGoodHex : p ==
 const char* PressName(Press p) {
     switch (p) {
     case Press::Settings:      return "the main menu's Settings button";
+    case Press::Collapse:
+    case Press::Expand:        return "the Profile section's header";
     case Press::SkinOpen:
     case Press::SkinOpenAgain: return "the skin row's button";
     case Press::SkinRow:
@@ -123,6 +126,8 @@ const char* StepWaits(Step s, Press p) {
     case Step::Effect:
         switch (p) {
         case Press::Settings:      return "the settings screen to be shown and given the sections";
+        case Press::Collapse:      return "the Profile area to fold under the press on its header";
+        case Press::Expand:        return "the Profile area to open again under the press on its header";
         case Press::SkinOpen:
         case Press::SkinOpenAgain: return "the skin list to open under the skin row";
         case Press::SkinRow:
@@ -149,6 +154,7 @@ size_t      g_lastUnknown = SIZE_MAX;
 PC::Aim     g_aim;
 bool        g_scrolled = false;
 bool        g_classChecked = false;
+bool        g_foldSeen = false;        // the area was seen to change under a header press: the tick reads it one frame later
 bool        g_shotScrolled = false;
 bool        g_sawBuilt = false;        // the sections stood in a screen: from then on their going is INVALID
 void*       g_target = nullptr;        // the widget of this press, null for a press on the combo's open list
@@ -199,6 +205,8 @@ void FinishF(RV::Outcome o, const char* fmt, ...) {
 void* TargetOf(Press p) {
     switch (p) {
     case Press::Settings:      return NS::DonorField(g_menu.Get(), kSettingsButton);
+    case Press::Collapse:
+    case Press::Expand:        return MS::ProfileHeader();
     case Press::SkinOpen:
     case Press::SkinOpenAgain: return MS::Control(CR::rows::player_skin.row);
     case Press::SkinRow:
@@ -214,11 +222,13 @@ void* TargetOf(Press p) {
 }
 
 bool NeedsScroll(Press p) {
-    return p == Press::SkinOpen || p == Press::SkinOpenAgain || p == Press::ColourOpen || IsTyping(p);
+    return p == Press::Collapse || p == Press::Expand || p == Press::SkinOpen || p == Press::SkinOpenAgain || p == Press::ColourOpen ||
+           IsTyping(p);
 }
 
 void Next(Press p) {
     g_press = p;
+    g_foldSeen = false;
     g_scrolled = false;
     g_classChecked = false;
     g_target = nullptr;
@@ -481,6 +491,7 @@ void JudgeBack() {
         return;
     }
     Finish(RV::Outcome::Pass,
+           "the Profile area folded and opened again by its header and the section followed by the area's event; "
            "the skin pictures of every usable skin were baked and kept; the skin list opened under the row with a posted click and a "
            "pick staged; a name colour preset staged its exact row; Apply made the local body wear the skin and the ini hold it, set "
            "the name colour and left the game's settings as they were; a typed preset selected its combo row and Apply wrote it; an "
@@ -499,6 +510,34 @@ void Effect() {
         g_origColour = CF::ResolveString(CR::rows::nick_color);
         MS::Restore({{CR::rows::nick_color.row, kSeedColour}});
         game::Baseline(MS::Screen());
+        if (!MS::ProfileAreaExpanded()) {
+            Finish(RV::Outcome::Invalid, "the Profile area was built folded: its header press would open it, not fold it");
+            return;
+        }
+        Next(Press::Collapse);
+        return;
+    }
+    case Press::Collapse:
+    case Press::Expand: {
+        // A player's press on the header: the area changes its own state, and the section must follow by the area's event alone.
+        const bool open = g_press == Press::Expand;
+        if (MS::ProfileAreaExpanded() != open) return;
+        if (!g_foldSeen) {
+            g_foldSeen = true;
+            return;
+        }
+        if (MS::ProfileShown() != open) {
+            FinishF(RV::Outcome::Fail, "the Profile area %s but the section still reads as %son screen: its OnExpansionChanged was %s",
+                    open ? "opened again" : "folded", open ? "NOT " : "",
+                    MS::ProfileExpansionBound() ? "bound and never reached the section" : "not bound (the bind was refused)");
+            return;
+        }
+        if (!open) {
+            Next(Press::Expand);
+            return;
+        }
+        // The pictures are baked from here, with the section on screen again: the bake step waits for them and judges them.
+        UE_LOGI("%s: profile: the area folded and opened again by its header; the section followed by the event", kTag);
         g_progressMs = ::GetTickCount64();
         Go(Step::WaitBake);
         return;
@@ -674,7 +713,8 @@ void Tick() {
         void* w = TargetOf(g_press);
         if (!w) return;
         if (!g_classChecked) {
-            const bool button = g_press != Press::ColourOpen && g_press != Press::ColourRow && !IsTyping(g_press);
+            const bool button = g_press != Press::ColourOpen && g_press != Press::ColourRow && !IsTyping(g_press) &&
+                                g_press != Press::Collapse && g_press != Press::Expand;
             if (button && R::ClassNameOf(w) != L"Button") {
                 FinishF(RV::Outcome::Invalid, "%s is a %ls, not a Button: the screen changed shape", PressName(g_press),
                         R::ClassNameOf(w).c_str());

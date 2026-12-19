@@ -53,6 +53,10 @@ std::string PictureToken();
 // Once per frame tail (ui::mod_settings::TickProfile): see its comment in mod_settings.h.
 void Tick();
 
+// The Profile area, for the drill: its own bIsExpanded read live, and its header widget (null when absent).
+bool AreaIsOpen();
+void* AreaHeader();
+
 // The screen started again: what the writer remembered of the last write is let go.
 void OnOpened();
 // The Settings button of `menu` was pressed and the sections stand in the screen it shows: the Profile section can be on screen.
