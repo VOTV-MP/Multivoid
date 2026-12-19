@@ -128,7 +128,8 @@ rig is the host's: a client refuses its tick and its fire (`fireDamage`, which s
 the host's burning rig is the one that throws them). A client's use runs on its own copy, which spends the item from its
 hand, and is asked of the host (`MinerIntent` op 2); its claim is cancelled and asked (op 3), since a claim run on a copy
 pays only that copy's view of the balance. The host judges each ask as it arrives: the sender's budget (4 uses at once and
-2 a second, 2 claims at once and 1 a second), its hand (the hand lane's last announce and the one use a hold has), its
+2 a second, 2 claims at once and 1 a second), its hand (the hand lane's last announce, read by the hold name the rig's own use reads: a GPU bought or spawned is a
+plain `prop_C` named `miner_gpu`, spent from the class the hand holds; and the one use a hold has), its
 world, its body and the rig within its reach (6 m); it runs its own rig's `upgrade` or claim, the rig's hints going to the
 asker, and answers with the reason (`MinerState` op 1; an ask past the budget is not answered). A claim of a rig that is
 unpowered or holds no points pays nothing and is answered as the game's refusal. A use it refuses after the item was paid
