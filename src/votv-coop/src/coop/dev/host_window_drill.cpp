@@ -269,10 +269,6 @@ void JudgeSettings() {
 
 }  // namespace
 
-bool SettingsBindOff() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::host_settings_bind_off);
-    return s;
-}
 
 bool BindOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::host_window_bind_off);

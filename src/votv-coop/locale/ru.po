@@ -721,25 +721,9 @@ msgstr "Событие с зоной-триггером на уровне тол
 msgid "Another player is using that item."
 msgstr "Другой игрок использует этот предмет."
 
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Anyone can find your game in the list."
-msgstr "Любой может найти вашу игру в списке."
-
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Anyone can join"
-msgstr "Любой может подключиться"
-
 #: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Anyone with this can join. Give it out the way you would give out an invite link."
-msgstr "Любой, у кого это есть, может подключиться. Передавайте это так же, как ссылку-приглашение."
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address."
-msgstr "Любой, у кого это есть, может подключиться. При этом типе подключения дайте друзьям свой адрес и этот пароль -- они вводят оба в окне «Подключиться по IP»."
+msgid "Anyone"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -770,11 +754,6 @@ msgstr "Запрос отправлен хосту..."
 #, fuzzy
 msgid "Automatic"
 msgstr "Автоматически"
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
-msgstr "Игры в режиме «Автоматически» всегда видны в списке -- так друзья находят вас. Задайте пароль ниже, чтобы не пускать посторонних."
 
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
@@ -845,11 +824,6 @@ msgstr "Назначено: %s. Щёлкните, чтобы переназна�
 #, fuzzy
 msgid "Building is done by the host for now."
 msgstr "Пока строит только хост."
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Busy -- another host or join is already starting."
-msgstr "Занято -- уже идёт запуск другой игры или подключения."
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy
@@ -1066,7 +1040,7 @@ msgstr "Не удалось отправить команду."
 msgid "Could not send the identity proof to the host."
 msgstr "Не удалось отправить хосту подтверждение личности."
 
-#: src/coop/session/host_start.cpp
+#: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
 #, c-format
 msgid "Could not start multiplayer: %s"
 msgstr ""
@@ -1434,11 +1408,6 @@ msgstr "ХОСТ"
 msgid "HOW FRIENDS REACH YOU"
 msgstr "КАК ДРУЗЬЯ ПОДКЛЮЧАЮТСЯ К ВАМ"
 
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Hidden"
-msgstr "Скрыта"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Hide the Multiplayer menu button"
@@ -1453,7 +1422,7 @@ msgstr ""
 "Удерживайте клавишу, чтобы говорить со всеми игроками сразу, на любом расстоянии, через помехи.\n"
 "Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
 
-#: src/ui/host_window_native.cpp src/ui/multiplayer_menu.cpp
+#: src/ui/host_window_native.cpp
 #, fuzzy
 msgid "Host a game"
 msgstr "Открыть игру"
@@ -1463,7 +1432,7 @@ msgstr "Открыть игру"
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr "Администрирование хоста. Баны следуют за игроком и сохраняются после перезапуска; реестр помнит каждого игрока, когда-либо подключавшегося к этому хосту."
 
-#: src/coop/session/session_manager.cpp src/harness/world_boot.cpp src/ui/host_session_settings.cpp
+#: src/coop/session/session_manager.cpp src/harness/world_boot.cpp
 #, fuzzy, c-format
 msgid "Host failed [%1$s]: %2$s"
 msgstr "Не удалось открыть игру [%1$s]: %2$s"
@@ -1498,15 +1467,22 @@ msgstr "Не удалось открыть игру: мир не загрузи�
 msgid "Host key"
 msgstr "Ключ хоста"
 
+#: src/ui/host_session_settings_build.cpp
+msgid "Host this game"
+msgstr ""
+
+#: src/ui/host_bar.cpp
+msgid "Host this game (multiplayer)"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "Host tools"
 msgstr "Инструменты хоста"
 
-#: src/ui/host_session_settings.cpp
-#, fuzzy, c-format
-msgid "Hosted with: %s"
-msgstr "Игра открыта через: %s"
+#: src/ui/host_session_settings_build.cpp
+msgid "Hosted with"
+msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, fuzzy, c-format
@@ -2146,16 +2122,6 @@ msgstr "По радио"
 msgid "Online"
 msgstr "В сети"
 
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Only friends you give your address to."
-msgstr "Только друзья, которым вы дадите свой адрес."
-
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Only players you give the password to."
-msgstr "Только игроки, которым вы дадите пароль."
-
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "Only the host can do this."
@@ -2181,7 +2147,7 @@ msgstr "Открытый микрофон"
 msgid "Open or join a world, then press Refresh."
 msgstr "Откройте мир или подключитесь к нему, затем нажмите «Обновить»."
 
-#: src/ui/server_browser_pane.cpp
+#: src/ui/host_session_settings.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Open port"
 msgstr "Открытый порт"
@@ -2190,16 +2156,6 @@ msgstr "Открытый порт"
 #, c-format
 msgid "Open port %u for friends outside your network."
 msgstr ""
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Open port (you forward the port)"
-msgstr "Открытый порт (вы пробрасываете порт)"
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Open port shows your address to the players who join, even with Always use the relay."
-msgstr "Открытый порт показывает ваш адрес подключающимся игрокам, даже при включённом «Всегда использовать ретранслятор»."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -2221,7 +2177,7 @@ msgstr "Обзор"
 msgid "PLAYERS"
 msgstr "ИГРОКИ"
 
-#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Password"
 msgstr "Пароль"
@@ -2230,11 +2186,6 @@ msgstr "Пароль"
 #, fuzzy
 msgid "Password  (leave empty if the server has none)"
 msgstr "Пароль  (оставьте пустым, если на сервере его нет)"
-
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Password required"
-msgstr "Нужен пароль"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
@@ -2255,6 +2206,10 @@ msgstr "Забанить %s навсегда?"
 #, fuzzy
 msgid "Physics"
 msgstr "Физика"
+
+#: src/ui/host_bar.cpp
+msgid "Pick a save first"
+msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 #, fuzzy
@@ -2566,11 +2521,6 @@ msgstr "Правила"
 msgid "SAVE DETAILS"
 msgstr "СВЕДЕНИЯ О СОХРАНЕНИИ"
 
-#: src/ui/host_session_settings_build.cpp
-#, fuzzy
-msgid "SERVER LIST"
-msgstr "СПИСОК СЕРВЕРОВ"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Sandbox"
@@ -2585,6 +2535,11 @@ msgstr "Песочница: меню спавна, полёт и читы вкл
 #, fuzzy
 msgid "Save report"
 msgstr "Сохранить отчёт"
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Save: %s. Friends join from Multiplayer > Join a game."
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -2665,11 +2620,6 @@ msgstr "Описание сервера"
 msgid "Server list unreachable: hosting by address."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
-#, fuzzy, c-format
-msgid "Server list: %s"
-msgstr "Список серверов: %s"
-
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Server password"
@@ -2690,15 +2640,14 @@ msgstr "Настройки сервера"
 msgid "Server:"
 msgstr "Сервер:"
 
-#: src/ui/net_stats_panel.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/net_stats_panel.cpp
 #, fuzzy
 msgid "Session"
 msgstr "Сессия"
 
 #: src/ui/host_session_settings_build.cpp
-#, fuzzy
-msgid "Session settings"
-msgstr "Настройки сессии"
+msgid "Session name"
+msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -2725,10 +2674,14 @@ msgstr "Показывать всем игрокам строку в чате, �
 msgid "Show in folder"
 msgstr "Показать в папке"
 
-#: src/ui/host_session_settings_state.h src/ui/scoreboard.cpp
+#: src/ui/scoreboard.cpp
 #, fuzzy
 msgid "Show in server browser"
 msgstr "Показывать в списке серверов"
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Show in the server browser"
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2914,7 +2867,7 @@ msgstr "Запуск вашего сервера"
 msgid "Starting your server -- loading %s"
 msgstr "Запуск вашего сервера -- загрузка: %s"
 
-#: src/coop/session/session_manager.cpp src/ui/host_session_settings.cpp
+#: src/coop/session/session_manager.cpp
 #, fuzzy
 msgid "Starting..."
 msgstr "Запуск..."
@@ -3823,9 +3776,8 @@ msgid "Type /help for the commands."
 msgstr "Введите /help, чтобы увидеть команды."
 
 #: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "Type a password, or choose \"Anyone can join\"."
-msgstr "Введите пароль или выберите «Любой может подключиться»."
+msgid "Type a password, or set Who may join to Anyone."
+msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
@@ -3989,11 +3941,6 @@ msgstr "Громкость голоса"
 msgid "Volume unknown"
 msgstr "Громкость неизвестна"
 
-#: src/ui/host_session_settings_build.cpp
-#, fuzzy
-msgid "WHO MAY JOIN"
-msgstr "КТО МОЖЕТ ПОДКЛЮЧИТЬСЯ"
-
 #: src/ui/host_window_native.cpp
 #, fuzzy
 msgid "WORLD"
@@ -4089,6 +4036,10 @@ msgstr "Шепчет"
 msgid "White"
 msgstr "Белый"
 
+#: src/ui/host_session_settings_build.cpp
+msgid "Who may join"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
@@ -4108,11 +4059,6 @@ msgstr "Название мира (оставьте пустым для Coop):"
 #, fuzzy
 msgid "World rules"
 msgstr "Правила мира"
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy, c-format
-msgid "World: %s"
-msgstr "Мир: %s"
 
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 #, fuzzy
@@ -4294,16 +4240,6 @@ msgstr "Ваш ID игрока %s"
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "Ваши сохранённые назначения клавиш сбиты: не удалось прочитать список клавиш самой игры."
 
-#: src/ui/host_session_settings_state.h
-#, fuzzy
-msgid "Your session is open to everyone who finds it."
-msgstr "Ваша сессия открыта для всех, кто её найдёт."
-
-#: src/ui/host_session_settings_build.cpp
-#, fuzzy
-msgid "Your session:"
-msgstr "Ваша сессия:"
-
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy
 msgid "Your turn on this board has ended."
@@ -4318,11 +4254,6 @@ msgstr "Сохранение вашего мира слишком велико, 
 #, fuzzy
 msgid "[Main] Current save"
 msgstr "[ОСНОВНОЕ] Текущее сохранение"
-
-#: src/ui/host_session_settings.cpp
-#, fuzzy
-msgid "a new game"
-msgstr "новая игра"
 
 #: src/coop/commands/command_complete.cpp
 #, fuzzy

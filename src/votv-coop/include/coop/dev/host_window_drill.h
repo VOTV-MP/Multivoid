@@ -49,12 +49,9 @@ bool Disabled(Fix fix);
 // The settings_click arm hosts a New game on the default mode and, on the session settings window (step two), presses the row
 // that hides the session from the server browser and then Host, with posted clicks (run with drill_cursor=1). A click that has
 // been handled with its effect missing says FAIL at once (posted_click::ClickHandled); `rig: READY hosting` says PASS when the
-// session is not listed. Its line is `host-window-mode`. host_settings_bind_off is its red arm.
-// True when the red arm asks the session settings window to build its buttons and selector rows without catching their
-// clicks and hovers. Latched on first call; false in every other arm and with the row off. Game thread.
-bool SettingsBindOff();
+// session is not listed. Its line is `host-window-mode`.
 
-// The same for the hosting window's own controls (host_window_bind_off): true when the red arm asks step one's Back and Next,
+// True (host_window_bind_off) when the red arm asks step one's Back and Next,
 // world and backup rows, connection cards, mode pills, map row, rules tabs, reset button and rules rows to be built without
 // catching their clicks and hovers, so `green` says FAIL at its first handled click. Latched on first call; false in every
 // other arm and with the row off. Every arm of this drill needs drill_cursor=1 (its clicks are events). Game thread.

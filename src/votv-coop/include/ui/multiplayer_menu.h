@@ -1,7 +1,8 @@
 // ui/multiplayer_menu.h -- the entry points of Multivoid in VOTV's main menu.
 //
-// Injects two native UButtons into ui_menu_C, positioned just ABOVE button_start (NEW GAME): "Join a game", which asks
-// ui::server_browser_surface to open the server browser, and "Host a game", which opens the host window. Gameplay layer
+// Injects one native UButton into ui_menu_C, positioned just ABOVE button_start (NEW GAME): "Join a game", which asks
+// ui::server_browser_surface to open the server browser. Hosting is not a button of this menu: it is the host bar on the game's own
+// Start game screen (ui/host_bar), which the menu tick installs. Gameplay layer
 // (principle 7): it owns the FEATURE and reaches the engine only through ue_wrap (InjectCanvasButton, widget_click, and
 // reflection for ui_menu_C's fields).
 // A click is the button's own OnClicked: its entry names the button and a widget function the game never dispatches, and an
@@ -18,12 +19,12 @@ namespace coop::multiplayer_menu {
 // it resolves. Gated off by [coop] multiplayer_menu=0 in multivoid.ini.
 void Init();
 
-// TEST hook: inject the two buttons onto the live ui_menu_C right now,
+// TEST hook: inject the button and the host bar onto the live ui_menu_C right now,
 // deterministically (used by coop::dev::menu_proceed to avoid the observer-timing
 // race in the brief screenshot window). Game thread only.
 void ForceInjectNow();
 
-// Whether both of our buttons are present on `menu`, the ui_menu_C instance (compared, never
+// Whether the Join a game button is present on `menu`, the ui_menu_C instance (compared, never
 // dereferenced). What a test waits on after ForceInjectNow. Game thread only.
 bool IsInjectedInto(void* menu);
 

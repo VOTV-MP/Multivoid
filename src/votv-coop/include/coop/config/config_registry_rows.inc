@@ -59,6 +59,21 @@ CFG_FLAG(net_lobby_locked, "net.lobby_locked", "net", false, "VOTVCOOP_NET_LOBBY
     "Whether the sessions you host require the password above. Set from the hosting window; "
     "remembered so your next session starts the way your last one did.")
 CFG_SCOPE(net_lobby_locked, Host)
+// The host window's other answers, remembered like the lock: the name friends see, whether an Open port game shows in the
+// server browser, and how the game is hosted. Read where the window opens and where a host starts, so a set is followed.
+CFG_STRING(net_lobby_name, "net.lobby_name", "net", "", "VOTVCOOP_NET_LOBBY_NAME", false,
+    "The name of the sessions you host, as the server browser lists it. Empty means your display name plus 's game.")
+CFG_SCOPE(net_lobby_name, Host)
+CFG_ROWFLAGS(net_lobby_name, kRowLive)
+CFG_FLAG(net_lobby_listed, "net.lobby_listed", "net", true, "VOTVCOOP_NET_LOBBY_LISTED",
+    "Whether a game you host with an open port shows in the server browser. An automatic game is always listed: the server "
+    "list is how friends find it.")
+CFG_SCOPE(net_lobby_listed, Host)
+CFG_ROWFLAGS(net_lobby_listed, kRowLive)
+CFG_ENUM(net_lobby_hosting, "net.lobby_hosting", "net", "auto", "auto|direct", "VOTVCOOP_NET_LOBBY_HOSTING",
+    "How the games you host are reached: auto = the server list introduces your friends to you (no setup), direct = an open "
+    "port friends connect to straight (you forward the port).")
+CFG_SCOPE(net_lobby_hosting, Host)
 CFG_STRING(net_server, "net.server", "net", "", "VOTVCOOP_NET_SERVER", false,
     "The server this install hosts: the name of its folder under multivoid_servers in the mod's folder. "
     "Set from your nickname the first time you host; empty means you have not hosted yet.")

@@ -530,17 +530,8 @@ msgstr "[[An event with a level volume only arms it: walk in, or press Complete 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
 
-msgid "Anyone can find your game in the list."
-msgstr "[[Anyone can find your game in the list.]]"
-
-msgid "Anyone can join"
-msgstr "[[Anyone can join]]"
-
-msgid "Anyone with this can join. Give it out the way you would give out an invite link."
-msgstr "[[Anyone with this can join. Give it out the way you would give out an invite link.]]"
-
-msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address."
-msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address.]]"
+msgid "Anyone"
+msgstr "[[Anyone]]"
 
 msgid "Ariral"
 msgstr "[[Ariral]]"
@@ -559,9 +550,6 @@ msgstr "[[Asked the host...]]"
 
 msgid "Automatic"
 msgstr "[[Automatic]]"
-
-msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
-msgstr "[[Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out.]]"
 
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
@@ -606,9 +594,6 @@ msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
-
-msgid "Busy -- another host or join is already starting."
-msgstr "[[Busy -- another host or join is already starting.]]"
 
 msgid "COULD NOT CONNECT"
 msgstr "[[COULD NOT CONNECT]]"
@@ -972,9 +957,6 @@ msgstr "[[HOST]]"
 msgid "HOW FRIENDS REACH YOU"
 msgstr "[[HOW FRIENDS REACH YOU]]"
 
-msgid "Hidden"
-msgstr "[[Hidden]]"
-
 msgid "Hide the Multiplayer menu button"
 msgstr "[[Hide the Multiplayer menu button]]"
 
@@ -1015,12 +997,17 @@ msgstr "[[Host failed: the world did not load in time]]"
 msgid "Host key"
 msgstr "[[Host key]]"
 
+msgid "Host this game"
+msgstr "[[Host this game]]"
+
+msgid "Host this game (multiplayer)"
+msgstr "[[Host this game (multiplayer)]]"
+
 msgid "Host tools"
 msgstr "[[Host tools]]"
 
-#, c-format
-msgid "Hosted with: %s"
-msgstr "[[Hosted with: %s]]"
+msgid "Hosted with"
+msgstr "[[Hosted with]]"
 
 #, c-format
 msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
@@ -1427,12 +1414,6 @@ msgstr "[[On the radio]]"
 msgid "Online"
 msgstr "[[Online]]"
 
-msgid "Only friends you give your address to."
-msgstr "[[Only friends you give your address to.]]"
-
-msgid "Only players you give the password to."
-msgstr "[[Only players you give the password to.]]"
-
 msgid "Only the host can do this."
 msgstr "[[Only the host can do this.]]"
 
@@ -1455,12 +1436,6 @@ msgstr "[[Open port]]"
 msgid "Open port %u for friends outside your network."
 msgstr "[[Open port %u for friends outside your network.]]"
 
-msgid "Open port (you forward the port)"
-msgstr "[[Open port (you forward the port)]]"
-
-msgid "Open port shows your address to the players who join, even with Always use the relay."
-msgstr "[[Open port shows your address to the players who join, even with Always use the relay.]]"
-
 msgid "Orange"
 msgstr "[[Orange]]"
 
@@ -1479,9 +1454,6 @@ msgstr "[[Password]]"
 msgid "Password  (leave empty if the server has none)"
 msgstr "[[Password  (leave empty if the server has none)]]"
 
-msgid "Password required"
-msgstr "[[Password required]]"
-
 #, c-format
 msgid "Peers: %1$d,  worst ping %2$d ms"
 msgstr "[[Peers: %1$d,  worst ping %2$d ms]]"
@@ -1496,6 +1468,9 @@ msgstr "[[Permanently ban %s?]]"
 
 msgid "Physics"
 msgstr "[[Physics]]"
+
+msgid "Pick a save first"
+msgstr "[[Pick a save first]]"
 
 msgid "Pick a server from the list first."
 msgstr "[[Pick a server from the list first.]]"
@@ -1697,9 +1672,6 @@ msgstr "[[Rules]]"
 msgid "SAVE DETAILS"
 msgstr "[[SAVE DETAILS]]"
 
-msgid "SERVER LIST"
-msgstr "[[SERVER LIST]]"
-
 msgid "Sandbox"
 msgstr "[[Sandbox]]"
 
@@ -1708,6 +1680,10 @@ msgstr "[[Sandbox: spawn menu, flight and cheats enabled (contains spoilers).]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"
+
+#, c-format
+msgid "Save: %s. Friends join from Multiplayer > Join a game."
+msgstr "[[Save: %s. Friends join from Multiplayer > Join a game.]]"
 
 #, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
@@ -1761,10 +1737,6 @@ msgstr "[[Server description]]"
 msgid "Server list unreachable: hosting by address."
 msgstr "[[Server list unreachable: hosting by address.]]"
 
-#, c-format
-msgid "Server list: %s"
-msgstr "[[Server list: %s]]"
-
 msgid "Server password"
 msgstr "[[Server password]]"
 
@@ -1781,8 +1753,8 @@ msgstr "[[Server:]]"
 msgid "Session"
 msgstr "[[Session]]"
 
-msgid "Session settings"
-msgstr "[[Session settings]]"
+msgid "Session name"
+msgstr "[[Session name]]"
 
 msgid "Set clock"
 msgstr "[[Set clock]]"
@@ -1801,6 +1773,9 @@ msgstr "[[Show in folder]]"
 
 msgid "Show in server browser"
 msgstr "[[Show in server browser]]"
+
+msgid "Show in the server browser"
+msgstr "[[Show in the server browser]]"
 
 msgid "Show my name above my head"
 msgstr "[[Show my name above my head]]"
@@ -2477,8 +2452,8 @@ msgstr "[[Turns voice chat on or off. It applies the next time you start the gam
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
-msgid "Type a password, or choose \"Anyone can join\"."
-msgstr "[[Type a password, or choose \"Anyone can join\".]]"
+msgid "Type a password, or set Who may join to Anyone."
+msgstr "[[Type a password, or set Who may join to Anyone.]]"
 
 msgid "Type an address first -- host or host:port."
 msgstr "[[Type an address first -- host or host:port.]]"
@@ -2587,9 +2562,6 @@ msgstr "[[Voice volume]]"
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
 
-msgid "WHO MAY JOIN"
-msgstr "[[WHO MAY JOIN]]"
-
 msgid "WORLD"
 msgstr "[[WORLD]]"
 
@@ -2648,6 +2620,9 @@ msgstr "[[Whispering]]"
 msgid "White"
 msgstr "[[White]]"
 
+msgid "Who may join"
+msgstr "[[Who may join]]"
+
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed.]]"
 
@@ -2659,10 +2634,6 @@ msgstr "[[World name (leave empty for Coop):]]"
 
 msgid "World rules"
 msgstr "[[World rules]]"
-
-#, c-format
-msgid "World: %s"
-msgstr "[[World: %s]]"
 
 msgid "Wrong password."
 msgstr "[[Wrong password.]]"
@@ -2774,12 +2745,6 @@ msgstr "[[Your player id %s]]"
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"
 
-msgid "Your session is open to everyone who finds it."
-msgstr "[[Your session is open to everyone who finds it.]]"
-
-msgid "Your session:"
-msgstr "[[Your session:]]"
-
 msgid "Your turn on this board has ended."
 msgstr "[[Your turn on this board has ended.]]"
 
@@ -2789,9 +2754,6 @@ msgstr "[[Your world's save is too large for a friend to download (%1$u MB; the 
 
 msgid "[Main] Current save"
 msgstr "[[[Main] Current save]]"
-
-msgid "a new game"
-msgstr "[[a new game]]"
 
 msgid "all players"
 msgstr "[[all players]]"

@@ -24,7 +24,7 @@
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
-#include "ui/server_browser_native.h"   // CloseNow, the sibling hand-over
+#include "ui/server_browser_native.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -502,7 +502,7 @@ void DoNext() {
     if (c.newGame)
         UE_LOGI("host_window_native: NEXT -- new world '%s' (%s) mode=%s", c.newName.c_str(),
                 c.nameIsDerived ? "derived" : "typed", ue_wrap::game_mode::NameOrOrdinal(c.mode).c_str());
-    ui::host_session_settings::Open(c, name, HC::Mode());
+    ui::host_session_settings::Open();
 }
 
 NS::PageOwner::ShowResult Show();
@@ -602,20 +602,6 @@ void Open()   { g_wantOpenMs.store(::GetTickCount64(), std::memory_order_relaxed
 void Close()  { g_wantOpenMs.store(0, std::memory_order_relaxed);
                 g_wantClose.store(true, std::memory_order_relaxed); }
 
-bool CloseNow() {
-    // Enforced: this reaches ProcessEvent through SwitcherSetIndex, so off the game thread it
-    // degrades to the deferred close rather than touching the engine.
-    if (!ue_wrap::game_thread::IsGameThread()) {
-        UE_LOGW("host_window_native: CloseNow off the game thread -- deferring instead "
-                "(it drives the switcher through ProcessEvent)");
-        Close();
-        return false;
-    }
-    g_wantOpenMs.store(0, std::memory_order_relaxed);
-    g_wantClose.store(false, std::memory_order_relaxed);   // performed here, not deferred
-    Hide("replaced by a sibling screen");
-    return g_page.Holding();
-}
 
 bool IsOpen() { return g_page.Shown(); }
 

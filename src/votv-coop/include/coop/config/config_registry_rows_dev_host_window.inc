@@ -37,10 +37,6 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "the row that hides the session from the server browser and then Host with posted clicks: FAIL the moment a click "
     "has been handled and its effect is missing, PASS at 'rig: READY hosting' when the session is not listed (needs "
     "drill_cursor=1). The arms host DIRECT and unlisted: nothing leaves the machine.")
-CFG_FLAG(host_settings_bind_off, "host_settings_bind_off", "dev", false, "VOTVCOOP_HOST_SETTINGS_BIND_OFF",
-    "The host_window_drill's red arm for 'settings_click': the session settings window's Back and Host buttons and its "
-    "selector rows are built without catching their clicks and hovers, so the posted click on the hiding row changes "
-    "nothing and the drill says FAIL.")
 CFG_FLAG(host_window_bind_off, "host_window_bind_off", "dev", false, "VOTVCOOP_HOST_WINDOW_BIND_OFF",
     "The host_window_drill's red arm for every arm that clicks the hosting window (step one): its Back and Next buttons, "
     "world rows, backup rows, connection cards, mode pills, map row, rules tabs, reset button and rules rows are built "

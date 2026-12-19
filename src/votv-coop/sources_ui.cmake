@@ -33,6 +33,8 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/link_format.cpp
     src/ui/native_screen.cpp
     src/ui/native_screen_footer.cpp
+    src/ui/native_screen_rows.cpp
+    src/ui/host_bar.cpp
     src/ui/native_screen_page.cpp
     src/ui/skin_thumbs.cpp
     src/ui/native_screen_picture_list.cpp
@@ -54,7 +56,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/host_window_newgame.cpp
     src/ui/game_text.cpp
     src/ui/host_window_rules.cpp
-    src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp
     src/ui/host_session_settings_build.cpp
     src/ui/browser_input_screens.cpp

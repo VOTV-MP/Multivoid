@@ -1,9 +1,9 @@
-// ui/multiplayer_menu.cpp -- see ui/multiplayer_menu.h. Injects the Join a game and Host a game buttons above NEW
-// GAME in the game's main menu: Join opens the server browser, Host opens the host window (widget_click catches the
-// clicks). It runs from a POST observer on the menu's Tick (self is the menu), with property offsets for the field reads
-// and the pause flag to target the main menu. Each button is built by the engine wrapper's canvas inject; this file owns
-// the feature: which menu, where, and what a click does. The menu tick also drives the native sub-screens, the version
-// label and the thanks roll.
+// ui/multiplayer_menu.cpp -- see ui/multiplayer_menu.h. Injects the Join a game button above NEW GAME in the game's main menu
+// (widget_click catches its click and opens the server browser), and adopts the main menu's Start game screen for the host
+// bar (ui/host_bar). It runs from a POST observer on the menu's Tick (self is the menu), with property offsets for the field
+// reads and the pause flag to target the main menu. The button is built by the engine wrapper's canvas inject; this file owns
+// the feature: which menu, where, and what a click does. The menu tick also drives the native sub-screens, the version label
+// and the thanks roll.
 
 #include "ui/multiplayer_menu.h"
 
@@ -19,8 +19,8 @@
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
 #include "ui/native_screen.h"   // Begin/EndMenuTick -- one index read per menu tick
 #include "ui/browser_input_screens.h"
+#include "ui/host_bar.h"
 #include "ui/host_session_settings.h"
-#include "ui/host_window_native.h"
 #include "ui/server_browser_native.h"
 #include "ui/thanks_roll.h"
 #include "ue_wrap/engine/engine.h"
@@ -71,7 +71,6 @@ struct MenuButton {
     void Forget() { ref.Reset(); builtIn = boundIn = nullptr; inputBlocked = false; }
 };
 MenuButton g_join;                  // "Join a game": opens the browser
-MenuButton g_host;                  // "Host a game": opens the host window
 uint64_t g_lastInjectMs = 0;            // throttle inject attempts on failure / self-heal
 // The render-thread-readable pause-menu signal: stamped on the game thread on every pause-menu
 // tick, reported open while the stamp is fresh, and auto-clearing about 250 ms after the
@@ -111,14 +110,6 @@ void OnJoinClicked(void* /*button*/, void* /*params*/) {
     ui::server_browser_surface::Open();
 }
 
-// Host a game opens the host window, where the world and the connection type are chosen; it hosts nothing itself. The window
-// records the menu screen it replaces, so its Back returns here.
-void OnHostClicked(void* /*button*/, void* /*params*/) {
-    if (ui::server_browser_surface::IsOpen() || ui::host_window_native::IsOpen() || coop::join_progress::Active()) return;
-    UE_LOGI("multiplayer_menu: Host a game clicked -> opening the host window");
-    ui::host_window_native::Open();
-}
-
 // Inject one button into the menu's NEW GAME list at `index` (0 is above NEW GAME). Idempotent per instance; true if it is in
 // place and bound afterwards. `unbound` is the drill's red arm: the click is left unbound, a dev probe's switch on the
 // production path, as the browser-state drill's red arms are. Game thread only.
@@ -149,17 +140,12 @@ bool InjectOne(void* menu, void* buttonStart, int index, MenuButton& b, const ch
     return true;
 }
 
-// Inject the pair above NEW GAME, Join on top and Host under it. Each button goes to its own index, so a button healed alone
-// lands where it belongs: Join at the top, Host at the top only while Join is absent (the pair's first injection puts Host
-// there and Join over it) and under Join otherwise. Each button heals alone. Game thread only.
+// Inject Join a game at the top, above NEW GAME; it heals alone. Game thread only.
 bool DoInject(void* menu) {
     void* buttonStart = ReadPtr(menu, g_buttonStartOff);
     if (!buttonStart) return false;  // menu not fully constructed yet
-    const bool hostOk = InjectOne(menu, buttonStart, g_join.Placed(menu) ? 1 : 0, g_host, l10n::T("Host a game"),
-                                  &OnHostClicked, false);
-    const bool joinOk = hostOk && InjectOne(menu, buttonStart, 0, g_join, l10n::T("Join a game"), &OnJoinClicked,
-                                            coop::dev::multiplayer_click_drill::BindOff());
-    return joinOk;
+    return InjectOne(menu, buttonStart, 0, g_join, l10n::T("Join a game"), &OnJoinClicked,
+                     coop::dev::multiplayer_click_drill::BindOff());
 }
 
 // The current version line: the verdict if the check landed, else the plain identity, so the
@@ -270,12 +256,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     ui::native_screen::BeginMenuTick(ReadPtr(self, g_switcherOff));
     ui::server_browser_native::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     ui::server_browser_surface::OnMenuTick();   // the dev autoopen, which opens through the door
-    // The host window, its sibling in the same switcher; the same observer for the same reason.
-    ui::host_window_native::OnMenuTick(self, ReadPtr(self, g_switcherOff));
-    // The session settings, step two of hosting, immediately after step one; the order is
-    // load-bearing: pressing Next raises this window's intent from inside the hosting window's
-    // own click handler, and ticking step two next consumes it in the same tick, where the reverse
-    // order would leave the player looking at the window they just left for a tick.
+    // The host session window, a sibling in the same switcher, opened from the host bar; the same observer for the same reason.
     ui::host_session_settings::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     // The two small input windows (the address and the name typed in their own sub-windows, the
     // game's Language-window shape); the same observer. They build unconditionally and are only
@@ -284,10 +265,15 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     ui::native_screen::EndMenuTick();
 
     // Inject once per menu instance, self-healing if the game tore a button out, throttled to
-    // one attempt a second so a persistent failure never hammers the spawn.
-    if (!g_join.Placed(self) || !g_host.Placed(self)) {
+    // one attempt a second so a persistent failure never hammers the spawn. The menu's Start game screen is adopted here
+    // too: it is built with the menu, before any hook, so no event of its own announces it (the host bar's install).
+    if (!g_join.Placed(self) || !ui::host_bar::Placed(self)) {
         const uint64_t now = ::GetTickCount64();
-        if (now - g_lastInjectMs >= 1000) { g_lastInjectMs = now; DoInject(self); }
+        if (now - g_lastInjectMs >= 1000) {
+            g_lastInjectMs = now;
+            DoInject(self);
+            ui::host_bar::Install(self);
+        }
     }
 
     // While the server browser is open, our buttons are made hit-test-invisible, and restored to visible the moment it
@@ -300,12 +286,10 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
         // went unblocked before the fix.
         const bool block = !coop::dev::browser_state_drill::Disabled(coop::dev::browser_state_drill::Fix::Block) &&
                            ui::server_browser_surface::IsOpen();
-        for (MenuButton* b : {&g_join, &g_host}) {
-            void* btn = (self == b->boundIn) ? b->ref.Get() : nullptr;   // a collapsed unbound button is left alone
-            if (btn && block != b->inputBlocked) {
-                E::SetWidgetVisibility(btn, block ? 3 : 0);  // 3=HitTestInvisible, 0=Visible
-                b->inputBlocked = block;
-            }
+        void* btn = (self == g_join.boundIn) ? g_join.ref.Get() : nullptr;   // a collapsed unbound button is left alone
+        if (btn && block != g_join.inputBlocked) {
+            E::SetWidgetVisibility(btn, block ? 3 : 0);  // 3=HitTestInvisible, 0=Visible
+            g_join.inputBlocked = block;
         }
     }
 
@@ -363,7 +347,7 @@ void OnMenuGone(void*) {
     g_tickFn = nullptr;
     g_buttonStartOff = g_txtVersionOff = g_switcherOff = -1;
     g_join.Forget();
-    g_host.Forget();
+    ui::host_bar::Forget();
 }
 
 }  // namespace
@@ -404,10 +388,11 @@ void ForceInjectNow() {
     void* menu = ue_wrap::ui_menu::GamemodeMenu();  // in the menu level the gamemode's field holds the main menu
     if (!menu) { UE_LOGW("multiplayer_menu: ForceInjectNow -- no live ui_menu_C"); return; }
     UE_LOGW("multiplayer_menu: ForceInjectNow on menu=%p -> %s", menu, DoInject(menu) ? "injected" : "FAILED");
+    ui::host_bar::Install(menu);
 }
 
 bool IsInjectedInto(void* menu) {
-    return menu && g_join.Placed(menu) && g_host.Placed(menu);
+    return menu && g_join.Placed(menu);
 }
 
 bool IsButtonInputBlocked() { return g_join.inputBlocked; }

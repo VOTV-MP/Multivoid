@@ -29,16 +29,6 @@ void Open();
 // intent. Safe from any thread.
 void Close();
 
-// The same close, performed now, for a sibling screen about to take our place in the
-// switcher. Game thread only; off-thread it degrades to the deferred close. A sibling must
-// call this before showing itself, and the ordering is the whole correctness of the
-// hand-over: both screens are children of one switcher, and each records the index it
-// replaces so its own Back can restore it. Open a sibling on top of a live one and the
-// sibling records our index, so its Back returns the player to a window that has already
-// reconciled itself closed and is no longer listening.
-// Returns true when the hide is HELD (the switcher index could not be read, so this window is still up and
-// asks again next tick): a caller about to show a sibling keeps its open intent and waits.
-bool CloseNow();
 
 // True while our screen is the switcher's active child, reconciled against the live index
 // every tick rather than assumed.

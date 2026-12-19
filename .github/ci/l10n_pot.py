@@ -131,6 +131,7 @@ ALLOWLIST = [
     "src/ui/fonts.cpp",
     "src/ui/game_build_dialog.cpp",
     "src/ui/game_text_msgids.inc",
+    "src/ui/host_bar.cpp",
     "src/ui/host_session_settings.cpp",
     "src/ui/host_session_settings_build.cpp",
     "src/ui/host_session_settings_state.h",
