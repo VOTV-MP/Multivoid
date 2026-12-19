@@ -40,6 +40,8 @@ struct LinkAction {
 };
 LinkAction ColourLink(Link changed, const std::string& token);
 
+// The skin row's slot `row` attached to the section's `body` inside a box as tall as its picture, so the rows below move down.
+bool AttachPicture(void* body, void* row);
 // The skin row's widgets: the picture and the skin's label put into the slot's button, and its click bound to the list. `changed`
 // is called with the row's index when a pick in the list changes the row.
 bool BuildPicture(size_t index, void* slot, void* button, ChangedFn changed, const char** why);

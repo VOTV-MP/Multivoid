@@ -334,6 +334,16 @@ LinkAction ColourLink(Link changed, const std::string& token) {
 
 // ---- the skin row ----
 
+// The skin row's slot, set in a SizeBox of the picture's row height in the section's body. The slot's height is the game's own
+// (its Blueprint root is a canvas whose page switcher is stretched to fill it, so no child of a page makes the row any taller than
+// the 32 its fixed children measure); the box is what lays the row out at kRowPx and moves the rows below down.
+bool AttachPicture(void* body, void* row) {
+    void* const box = NS::Spawn(L"SizeBox", body);
+    if (!box) return false;
+    U::SetSizeBoxHeight(box, kRowPx);
+    return U::SetContent(box, row) && U::AddChild(body, box);
+}
+
 bool BuildPicture(size_t index, void* /*slot*/, void* button, ChangedFn changed, const char** why) {
     void* const text = NS::DonorField(Sec().row[index].Get(), L"text_button");
     if (!ExpectClass(text, L"TextBlock", L"text_button", why)) return false;

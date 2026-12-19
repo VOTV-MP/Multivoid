@@ -137,7 +137,8 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
-    if (!ok || !calls::Void(row, nullptr, L"beginCalc") || !U::AddChild(body, row)) {
+    if (!ok || !calls::Void(row, nullptr, L"beginCalc") ||
+        !(e.kind == Kind::Picture ? profile::AttachPicture(body, row) : U::AddChild(body, row) != nullptr)) {
         *why = "a row's fields could not be set or the row could not be attached";
         return false;
     }
