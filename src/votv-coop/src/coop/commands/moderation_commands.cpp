@@ -274,6 +274,8 @@ Handler TphereHandler(const Ports& p) {
                 Record(p, ctx, v->playerId, v->nick, "/tphere " + IdOrUnproved(v->playerId));
                 break;
             }
+            case ModResult::Same: ctx.Reply(v->nick + " is already here."); break;
+            case ModResult::NoPosition: ctx.Reply(v->nick + " has no position yet."); break;
             case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
             default: ctx.Reply(Unmapped("teleport", v->nick, r)); break;
@@ -369,6 +371,7 @@ CommandSpec TpSpec(const Ports& p) {
     c.name = "tp";
     c.aliases = {{"goto", ""}, {"tele", ""}, {"teleport", ""}, {"tp2p", ""}};
     c.description = "Takes you to a player.";
+    c.nodeDescription = "Teleport to any player (a trust grant: you arrive where they claim to be).";
     c.pastTense = "teleported";
     c.args = {{"who", ArgKind::Player, false}};
     c.handler = TpHandler(p);
@@ -381,6 +384,7 @@ CommandSpec TphereSpec(const Ports& p) {
     CommandSpec c;
     c.name = "tphere";
     c.description = "Brings a player to you.";
+    c.nodeDescription = "Bring any player to you (an admin grant: you move them to where you claim to be).";
     c.pastTense = "teleported";
     c.args = {{"who", ArgKind::Player, false, true}};
     c.qualifiers = {{"exempt", QualKind::Exempt}};

@@ -111,6 +111,20 @@ bool ApplyLocally(const ApplyArgs& args) {
     return moved;
 }
 
+const char* PoseRefusal(const ApplyArgs& args) {
+    // NaN and Inf are rejected before the engine call: K2_TeleportTo with a NaN location asserts inside
+    // FSweepData::ClampSweepParameters. An extreme finite coordinate still asserts inside the teleport math, so the
+    // location is held to kMaxCoord like every other world-position payload. Rotations are angles, normalised
+    // inside K2_TeleportTo.
+    const float vals[6] = {args.locX, args.locY, args.locZ, args.rotPitch, args.rotYaw, args.rotRoll};
+    for (const float v : vals)
+        if (!std::isfinite(v)) return "non-finite";
+    if (std::fabs(args.locX) > coop::net::kMaxCoord || std::fabs(args.locY) > coop::net::kMaxCoord ||
+        std::fabs(args.locZ) > coop::net::kMaxCoord)
+        return "out of bounds";
+    return nullptr;
+}
+
 bool ApplyHostOrder(const ApplyArgs& args) {
     // The /cremate drill's two client arms. They sit here and not in ApplyLocally, which a join's placement and the
     // death revive also call: a knob there would drop or kill those too.
@@ -146,12 +160,14 @@ bool PoseOfSlot(int slot, coop::net::TeleportClientPayload& out) {
         }
     } else {
         // A client's pose is its puppet's, which the client streamed: the movement ledger only
-        // measures it, so a /tphere grant lets its holder place a player at a pose that player
-        // claimed. The moved client also owes the ledger the distance. MTA's server clears that
-        // with SetTeleported (CStaticFunctionDefinitions.cpp:1303-1311, consumed in
-        // CPlayerPuresyncPacket.cpp:150-165, both under reference/mtasa-blue/Server/mods/
-        // deathmatch/logic); nothing consumes the debt while the ledger is measure-only, and the
-        // first consumer that refuses on it must exempt this move.
+        // measures it, and no zone is checked. So both verbs are trust grants: /tphere places a
+        // player at a pose that player claimed, and /tp lands its caller on a pose the other
+        // player claimed (a client's, or the host's own, wherever the host stands). The moved
+        // player owes the ledger the distance. MTA's server clears that with SetTeleported
+        // (CStaticFunctionDefinitions.cpp:1303-1311, consumed in CPlayerPuresyncPacket.cpp:150-165,
+        // both under reference/mtasa-blue/Server/mods/deathmatch/logic); nothing consumes the
+        // debt while the ledger is measure-only, and the first consumer that refuses on it must
+        // exempt this move.
         if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
         coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
         // Before its first pose a puppet stands at its spawn placeholder, which says nothing of where the peer is.
@@ -221,7 +237,12 @@ bool MoveSlotTo(int slot, uint32_t generation, const coop::net::TeleportClientPa
         return false;
     }
     if (slot == 0) {
-        return ApplyLocally({p.locX, p.locY, p.locZ, p.rotPitch, p.rotYaw, p.rotRoll});
+        const ApplyArgs args{p.locX, p.locY, p.locZ, p.rotPitch, p.rotYaw, p.rotRoll};
+        if (const char* why = PoseRefusal(args)) {
+            UE_LOGW("teleport_client: the host's own move refused -- the pose is %s", why);
+            return false;
+        }
+        return ApplyLocally(args);
     }
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) {
         UE_LOGW("teleport_client: move rejected -- slot %d out of range", slot);

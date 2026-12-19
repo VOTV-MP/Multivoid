@@ -277,7 +277,8 @@ void Registry::Record(const CommandSpec& c, const std::string& parentPath,
     } else {
         info.node = (parentNode.empty() ? std::string("multivoid") : parentNode) + "." + c.name;
         if (c.handler != nullptr)
-            nodes_.emplace(info.node, NodeDecl{info.node, c.defaultGranted, c.description});
+            nodes_.emplace(info.node, NodeDecl{info.node, c.defaultGranted,
+                                               c.nodeDescription != nullptr ? c.nodeDescription : c.description});
     }
     for (const Qualifier& q : c.qualifiers) {
         if (!q.node.empty()) continue;

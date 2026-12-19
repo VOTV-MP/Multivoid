@@ -370,6 +370,17 @@ void RegistryCases(Checker& check) {
     check(reg.FindNode("multivoid.admin") == nullptr && reg.FindNode("multivoid.probe") == nullptr &&
               reg.FindNode("multivoid.clock") == nullptr,
           "registry: nothing of a refused tree was declared");
+    {
+        Registry described, plain;
+        CommandSpec grant = KickSpec();
+        grant.nodeDescription = "A grant with its own node text.";
+        check(described.Register(grant, nullptr) && described.FindNode("multivoid.kick") != nullptr &&
+                  described.FindNode("multivoid.kick")->description == "A grant with its own node text.",
+              "registry: a spec's nodeDescription is what its node is declared with");
+        check(plain.Register(KickSpec(), nullptr) && plain.FindNode("multivoid.kick") != nullptr &&
+                  plain.FindNode("multivoid.kick")->description == KickSpec().description,
+              "registry: a spec with no nodeDescription declares its node with the help line");
+    }
 
     const CommandSpec* timeRoot = reg.FindRoot("time", nullptr);
     const CommandSpec* kickRoot = reg.FindRoot("kick", nullptr);

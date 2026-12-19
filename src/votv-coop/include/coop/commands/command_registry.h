@@ -86,6 +86,9 @@ struct CommandSpec {
     std::vector<Alias> aliases;      // root specs only
     bool defaultGranted = false;
     std::string description;
+    // What the spec's own node is declared with in the permission editor, when it must say more than the /help line
+    // does (a trust grant). Null: the node takes `description`. A string literal; the qualifier nodes keep `description`.
+    const char* nodeDescription = nullptr;
     // Names a node already declared (not a qualifier node; before this tree, or by an earlier spec
     // of this tree in depth-first order) instead of the derived one; then that node is the spec's, none is
     // declared for it, and defaultGranted is unused (the declared node's default is what a check

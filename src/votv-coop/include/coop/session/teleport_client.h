@@ -69,6 +69,11 @@ struct ApplyArgs {
 // must read the position back (coop::death_revive's revive conjunction does exactly that).
 bool ApplyLocally(const ApplyArgs& args);
 
+// Null when `args` is a pose a teleport can take: every component finite and the location within net::kMaxCoord.
+// Otherwise a short reason, "non-finite" or "out of bounds". The one check the receive path and the host's own
+// move both make before the engine call.
+const char* PoseRefusal(const ApplyArgs& args);
+
 // The host's TeleportClient order, as event_feed receives it: ApplyLocally behind the /cremate drill's two default-off
 // client knobs (an order that never applies; a player who dies as it does). Game thread.
 bool ApplyHostOrder(const ApplyArgs& args);

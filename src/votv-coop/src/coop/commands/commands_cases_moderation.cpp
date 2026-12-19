@@ -442,8 +442,22 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
     for (const char* line : {"goto Dee", "tele Dee", "teleport Dee", "tp2p Dee"})
         check(Said(Run<1>(reg, bob, line), "Teleported you to Dee.") && F::R().calls == 1,
               "moderation: /tp answers to goto, tele, teleport and tp2p");
-    check(Said(RunAs<1>(reg, bob, "tp Bob", ModResult::Same), "You are already there."),
-          "moderation: /tp onto oneself says so");
+    check(Said(RunAs<1>(reg, bob, "tp Bob", ModResult::Same), "You are already there.") &&
+              EndIs(F::R().subject, 1, 2, 7) && EndIs(F::R().dest, 1, 2, 7) &&
+              SameEnd(F::R().subject, F::R().dest),
+          "moderation: /tp onto oneself hands the verb one end twice and says so");
+    check(Said(Run<1>(reg, bob, "tp Host"), "Teleported you to Host.") &&
+              EndIs(F::R().subject, 1, 2, 7) && EndIs(F::R().dest, 0, 1, 0),
+          "moderation: a client's /tp may name the host");
+    {
+        Policy deny = MakePolicy();
+        deny.check = &DenyAll;
+        F::R() = Rec{};
+        check(Refused(Dispatch(reg, bob, "tp Dee", Seated(), deny),
+                      "You do not have permission for /tp (multivoid.tp).") &&
+                  F::R().calls == 0,
+              "moderation: /tp is refused to a client without the node, before the verb");
+    }
     check(Said(Run<1>(reg, bob, "tp Cy"), "Cy is still joining.") && F::R().calls == 0,
           "moderation: /tp to a player still joining does nothing");
     {
@@ -482,8 +496,10 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Gone), "Dee already left.") &&
               F::R().told.empty(),
           "moderation: /tphere tells nobody when the verb did not act");
-    check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Same), "Could not teleport Dee (Same)."),
-          "moderation: /tphere names a Same it does not map");
+    check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Same), "Dee is already here."),
+          "moderation: /tphere says a player is already here");
+    check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::NoPosition), "Dee has no position yet."),
+          "moderation: /tphere to a caller without a position says so");
     {
         std::vector<PlayerView> players = Seated();
         players[1].worldReady = false;
@@ -509,6 +525,11 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
     check(tp != nullptr && here != nullptr && spare != nullptr && !tp->defaultGranted &&
               !here->defaultGranted && !spare->defaultGranted,
           "moderation: the tp, tphere and tphere.exempt nodes exist and default to false");
+    check(tp != nullptr && here != nullptr &&
+              tp->description == "Teleport to any player (a trust grant: you arrive where they claim to be)." &&
+              here->description ==
+                  "Bring any player to you (an admin grant: you move them to where you claim to be).",
+          "moderation: the tp and tphere nodes say what they trust");
 }
 
 // One record, every field: who acted, the target, the command line.

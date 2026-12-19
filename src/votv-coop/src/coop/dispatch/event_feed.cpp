@@ -285,29 +285,15 @@ void Update(net::Session& session, void* localPlayer) {
             // Host-only: the host's receive edge refuses a client's copy (client_authorship.h).
             net::TeleportClientPayload p{};
             std::memcpy(&p, msg.payload, sizeof(p));
-            // NaN and Inf rejected before the engine call: K2_TeleportTo with a NaN location
-            // asserts inside FSweepData::ClampSweepParameters.
-            const float vals[6] = {p.locX, p.locY, p.locZ, p.rotPitch, p.rotYaw, p.rotRoll};
-            bool finite = true;
-            for (float v : vals) { if (!std::isfinite(v)) { finite = false; break; } }
-            if (!finite) {
-                UE_LOGW("event_feed: TeleportClient payload non-finite -- dropping");
-                break;
-            }
-            // The magnitude bound: an extreme finite coordinate still asserts inside the teleport
-            // math, so the location is held to kMaxCoord like every other world-position payload.
-            // Rotations are angles, normalised inside K2_TeleportTo.
-            if (std::fabs(p.locX) > net::kMaxCoord ||
-                std::fabs(p.locY) > net::kMaxCoord ||
-                std::fabs(p.locZ) > net::kMaxCoord) {
-                UE_LOGW("event_feed: TeleportClient location out of bounds (%.1f,%.1f,%.1f) -- dropping",
-                        p.locX, p.locY, p.locZ);
-                break;
-            }
             ::coop::teleport_client::ApplyArgs args{
                 p.locX, p.locY, p.locZ,
                 p.rotPitch, p.rotYaw, p.rotRoll,
             };
+            if (const char* why = ::coop::teleport_client::PoseRefusal(args)) {
+                UE_LOGW("event_feed: TeleportClient pose %s (%.1f,%.1f,%.1f) -- dropping", why, p.locX, p.locY,
+                        p.locZ);
+                break;
+            }
             ue_wrap::game_thread::Post([args] { ::coop::teleport_client::ApplyHostOrder(args); });
             break;
         }
