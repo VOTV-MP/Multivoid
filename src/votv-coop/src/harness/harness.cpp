@@ -59,6 +59,7 @@
 #include "coop/net/session.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/host_intent.h"
 #include "coop/session/server_settings_sync.h"
 #include "coop/session/shutdown.h"
 #include "l10n/l10n.h"
@@ -565,6 +566,8 @@ void Start() {
     // The player-list scoreboard (a second overlay surface, on tilde); the roster reads this
     // session.
     coop::roster::SetSession(&session_runtime::Session());
+    // The host intent asks whether a session runs when its world is ready.
+    coop::host_intent::SetSession(&session_runtime::Session());
     // And the per-tick pump, for the same reason and in the same place: it is handed the session
     // rather than reaching back into the lifecycle driver that drives it.
     pump::SetSession(&session_runtime::Session());

@@ -11,3 +11,12 @@ CFG_FLAG(hs_probe, "hs_probe", "dev", false, "VOTVCOOP_HS_PROBE",
 CFG_STRING(hs_probe_slot, "hs_probe_slot", "dev", "", "VOTVCOOP_HS_PROBE_SLOT", false,
     "The hs_probe's slot: the full slot name as the game's slot list holds it (the rig's RIG_SLOT, e.g. s_test_screens2). "
     "Empty ends the probe at once.")
+CFG_FLAG(hs_bind_red, "hs_bind_red", "dev", false, "VOTVCOOP_HS_BIND_RED",
+    "RED of the host intent (coop/session/host_intent): the bind of an armed intent to the game's lib_C::loadLevel refuses, as if "
+    "the game's load had not come from the armed Play, so the load drops the intent (`hs: intent dropped (loadLevel did not "
+    "bind)`) and no session starts. Read once per process. A run with it on must end on that line; it changes no setting.")
+CFG_FLAG(hs_arm_from_env, "hs_arm_from_env", "dev", false, "VOTVCOOP_HS_ARM_FROM_ENV",
+    "With hs_probe: the Play on the slot screen is the host intent's (coop/session/host_intent), armed on hs_probe_slot with the "
+    "net.topology, net.lobby_locked and net.lobby_password values, not the plain Play. The probe then ends on the intent: PASS when "
+    "it is consumed and `rig: READY hosting` follows, FAIL the moment it is dropped. Off, the Play is plain and the probe ends PASS "
+    "on `hs: world ready, no intent`, FAIL if any intent is consumed.")

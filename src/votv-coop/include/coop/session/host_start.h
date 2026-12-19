@@ -29,6 +29,9 @@ void Say(const std::string& text, session_manager::HostStatusKind kind = session
 // code for a report to quote, as a failure. Any thread.
 void SayCouldNotStart(const net::Refusal& refusal);
 
+// A host start discarded because its world is gone: "Multiplayer cancelled: you left the world." as a failure. Any thread.
+void SayCancelled();
+
 }  // namespace coop::host_notice
 
 namespace coop::host_start {

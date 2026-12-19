@@ -36,6 +36,7 @@
 #include "coop/player/leave_in_event.h"
 #include "coop/player/run_end_travel.h"
 #include "coop/player/vidcam_hint.h"
+#include "coop/session/host_intent.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/shutdown.h"
@@ -137,6 +138,9 @@ void TickFrameTail() {
     // The prop key index's watches' names, driven to resolve (the install itself is harness::Start's first
     // game-thread task); a latched read after that.
     coop::prop_key_index::Install();
+    // The host intent's watches (lib_C::loadLevel, the slot screen's version panel) and its world edges, once the script gate is
+    // installed: before any Play, since a hosted Play is armed at the menu with no session; a latched read after that.
+    coop::host_intent::Install();
     // The constraint ties' two patches: tried each second until both are on (the class and the script gate's table
     // may not be ready at the first try), a latched read after that.
     coop::constraint_ties::Install();

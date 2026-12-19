@@ -52,6 +52,10 @@ void SayCouldNotStart(const net::Refusal& r) {
     Say(text, session_manager::HostStatusKind::Failed);
 }
 
+void SayCancelled() {
+    Say(l10n::T("Multiplayer cancelled: you left the world."), session_manager::HostStatusKind::Failed);
+}
+
 }  // namespace coop::host_notice
 
 namespace coop::host_start {

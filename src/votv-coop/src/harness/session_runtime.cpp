@@ -64,7 +64,6 @@
 #include "coop/world/spawn_authority.h"
 #include "coop/net/end_reason.h"  // the named reason a join that reached the world load ends on
 #include "ui/server_browser_surface.h"  // the browser's one door
-#include "l10n/l10n.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/core/game_thread.h"
@@ -525,8 +524,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                         UE_LOGI("harness: discarding stale host start -- the world it was made for is gone (gen %u, now %u)",
                                 pendingGeneration, ue_wrap::world_identity::Generation());
                         coop::session_manager::EndHostedLobby();
-                        coop::host_notice::Say(l10n::T("Multiplayer cancelled: you left the world."),
-                                               coop::session_manager::HostStatusKind::Failed);
+                        coop::host_notice::SayCancelled();
                     } else {
                         started = true;
                         // A queued host start is the browser's host or the env host after its announce answered.
