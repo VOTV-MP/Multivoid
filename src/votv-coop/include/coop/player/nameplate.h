@@ -75,12 +75,12 @@ bool HasAny();
 // into RemotePlayer::ApplySkin. The whole store is ATOMIC and any-thread: writers span the game
 // thread (the wire handlers and the `nameplate` row's subscriber) and the bringup thread (the
 // session-start reset through player_handshake::Reset on the TimelineThread); the render thread
-// (the F1 checkbox) only reads.
+// (the Settings row) only reads.
 
 // Boot-time init from multivoid.ini nameplate= (harness, before the pump ticks).
 void SetInitialLocalVisible(bool visible);
 
-// The local pref. Any thread (atomic) -- the F1 checkbox reads it.
+// The local pref. Any thread (atomic) -- the Settings row reads it.
 bool LocalVisible();
 
 // Follow the `nameplate` row: once, at boot.

@@ -332,7 +332,7 @@ void Install(coop::net::Session& session) {
     coop::stat_orders::Install(&session);  // an admin's orders and queries of a player's stats: the session they are sent through
     coop::local_body::Install(&session);  // skins: local first-person body + SkinChange announce
     coop::local_body::Tick();  // applies the persisted skin to the local pawn + 1 Hz convergence
-    coop::nameplate::Install(&session);  // plate-pref announce path (F1 checkbox -> NameplateChange)
+    coop::nameplate::Install(&session);  // plate-pref announce path (the `nameplate` row -> NameplateChange)
     coop::nick_color::Install(&session);  // nick-color announce path + local-slot mirror refresh
     coop::turbine_sync::Install(&session);  // wind-turbine facing/spin mirror (host-auth ~1 Hz)
     coop::woodchipper_sync::Install(&session);  // the host's woodchippers

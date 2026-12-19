@@ -208,7 +208,8 @@ CFG_IDENTITY(player_skin, "player_skin", "player",
     "Persisted body-skin choice, rolled from the starter list on first launch. Change it "
     "in-game (the game's Settings screen, under Profile).")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
-    "Show nameplates over other players (also a row in the game's Settings screen, under Profile).")
+    "Show my name above my head. Off: other players no longer see the floating name and health bar over your "
+    "head, including players who join later (also a row in the game's Settings screen, under Profile).")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
     "Your nickname color as RRGGBB hex, or unset. Pick it in-game (the game's Settings screen, under Profile).")
 
