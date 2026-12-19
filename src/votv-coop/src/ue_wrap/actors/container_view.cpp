@@ -328,6 +328,17 @@ bool RunPut(void* screen) {
     return f.valid() && Call(screen, f);
 }
 
+bool SelectRecord(void* screen, int32_t index) {
+    if (!screen || !R::IsLive(screen) || index < 0) return false;
+    void* const cls = R::ClassOf(screen);
+    const int32_t off = R::FindPropertyOffset(cls, L"selected");
+    void* const upd = R::FindDispatchFunctionCached(cls, L"updSelect");
+    if (off < 0 || !upd) return false;
+    std::memcpy(static_cast<uint8_t*>(screen) + off, &index, sizeof(index));
+    CallNoArgs(screen, upd);
+    return true;
+}
+
 void* PlayerContainer() {
     void* const c = PointerAt(Gamemode(), g.playerContainer);
     return c && R::IsLive(c) ? c : nullptr;

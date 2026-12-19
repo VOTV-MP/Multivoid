@@ -77,6 +77,7 @@ const char* RouteName(uint8_t route) { return route == kRouteR2 ? "R2" : "R3"; }
 
 // The put drill's knobs (dev:: below): inert unless a drill calls them, all reset at the session's end.
 bool g_noHoverGuard = false;   // R2's replay does not require that no slot is hovered
+bool g_noReselect = false;    // R2's replay does not select the asked record again when the list moved (the red)
 bool g_noHandTable = false;    // the hand hash leaves out no class's ticking fields
 bool g_doubleDone = false;     // a put's done commit is queued twice
 bool g_noOverlapCancel = false;  // the client does not cancel an overlap put on a shared mirror, from any caller (the red)
@@ -286,12 +287,35 @@ internal::PutCheck CheckR2(const Pending& p, void* container, bool containerLive
     void* const screen = p.screen.Get();
     const bool read = screen && cv::ReadPutState(screen, st);
     bool hashMatches = false;
+    constexpr uint32_t kNoIndex = 0xFFFFFFFFu;
+    uint32_t reselected = kNoIndex;
     if (read) {
         void* const pane = cv::PlayerContainer();
         void* const inv = pane ? ci::InventoryOf(pane) : nullptr;
         std::vector<SR::SaveRecord> mine;
-        const bool readMine = inv && cio::ReadRecords(inv, mine, /*neuterNested=*/false) && p.index < mine.size();
-        if (readMine) g_replayHash = csw::RecordHash(mine[p.index]);
+        bool readMine = inv && cio::ReadRecords(inv, mine, /*neuterNested=*/false);
+        // The list moves while the host answers (a put, a pickup, a sort): the record asked about may sit at another index
+        // now. It is found by its hash and selected again, so the em_take presses the record the host reserved room for.
+        // A record that no longer exists, or a hover, still aborts below.
+        if (readMine && !g_noReselect && !st.hovered && st.takeEnabled) {
+            const bool atAsked = p.index < mine.size() && csw::RecordHash(mine[p.index]) == p.hash;
+            const bool selectedAsked = atAsked && st.index >= 0 && static_cast<uint32_t>(st.index) == p.index;
+            if (!selectedAsked) {
+                for (uint32_t i = 0; i < mine.size() && !selectedAsked; ++i) {
+                    if (csw::RecordHash(mine[i]) != p.hash) continue;
+                    if (cv::SelectRecord(screen, static_cast<int32_t>(i))) {
+                        UE_LOGI("container_act: put id=%u selection was on %d, the asked record is at %u: selected again",
+                                static_cast<unsigned>(p.id), static_cast<int>(st.index), i);
+                        cv::ReadPutState(screen, st);
+                        reselected = i;
+                    }
+                    break;
+                }
+            }
+        }
+        const uint32_t at = reselected != kNoIndex ? reselected : p.index;
+        readMine = readMine && at < mine.size();
+        if (readMine) g_replayHash = csw::RecordHash(mine[at]);
         hashMatches = readMine && g_replayHash == p.hash;
     }
     hashMatches = hashMatches || g_noHoverGuard;
@@ -300,7 +324,8 @@ internal::PutCheck CheckR2(const Pending& p, void* container, bool containerLive
     // record is not the one the em_take presses, so the hover, the index and the hash go together.
     const bool notHovered = g_noHoverGuard || (read && !st.hovered);
     const bool enabled = read && st.takeEnabled;
-    const bool sameIndex = g_noHoverGuard || (read && st.index >= 0 && static_cast<uint32_t>(st.index) == p.index);
+    const uint32_t wantIndex = reselected != kNoIndex ? reselected : p.index;
+    const bool sameIndex = g_noHoverGuard || (read && st.index >= 0 && static_cast<uint32_t>(st.index) == wantIndex);
     why = !containerLive ? "the container is gone" : !shows ? "the screen changed" : !notHovered ? dev::kPutWhyHovered
           : !enabled ? "the take button is off" : !sameIndex ? "the selected record changed"
           : !hashMatches ? "the record changed" : "";
@@ -376,7 +401,7 @@ void ResetPutLines() {
     g_dingusCancelled = 0;
     g_overlapCancelled = g_overlapNoFrame = 0;
     for (bool& said : g_said) said = false;
-    g_noHoverGuard = g_noHandTable = g_doubleDone = g_noOverlapCancel = false;
+    g_noHoverGuard = g_noReselect = g_noHandTable = g_doubleDone = g_noOverlapCancel = false;
     g_lastWhy = "";
 }
 
@@ -591,6 +616,7 @@ std::optional<size_t> StoredIndex(const std::vector<uint64_t>& before, const std
 namespace coop::props::container_act_request::dev {
 
 void NoHoverGuard(bool on) { detail::g_noHoverGuard = on; }
+void NoReselect(bool on) { detail::g_noReselect = on; }
 void NoHandTable(bool on) { detail::g_noHandTable = on; }
 void DoubleDone(bool on) { detail::g_doubleDone = on; }
 void NoOverlapCancel(bool on) { detail::g_noOverlapCancel = on; }

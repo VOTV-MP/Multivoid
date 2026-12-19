@@ -8,6 +8,8 @@
 #include "container_route_drill_detail.h"
 #include "drive_drill_verbs.h"  // Pocket: the host player's own verb (co-located private header)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -27,6 +29,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -103,14 +106,31 @@ bool EidBound(uint32_t eid) { return eid != static_cast<uint32_t>(coop::element:
 
 // The host's fixture beside the client's puppet: the target 600 cm ahead, then what the arm needs the client to take.
 // False, with the FAIL printed, when a class does not load or an actor does not spawn.
+// The world's drone container, the putshift drill's target when container_intent_target_drone is on: the save's own
+// prop_inventoryContainer_drone_C, so the put is judged against the container a player really stocks. Null when none lives.
+void* LiveDroneContainer() {
+    void* const cls = ue_wrap::object_index::ClassByName(L"prop_inventoryContainer_drone_C");
+    void* found = nullptr;
+    if (cls)
+        ue_wrap::object_index::ForEachInstance(
+            cls, [](void* ctx, void* obj, int32_t) { if (!*static_cast<void**>(ctx)) *static_cast<void**>(ctx) = obj; }, &found);
+    return found;
+}
+
 bool SpawnFixture(const FVector& at, const FVector& fwd) {
     const Arm arm = ArmOf();
+    static const bool droneTarget = coop::config::ResolveFlag(::coop::config_registry::rows::container_intent_target_drone);
+    void* const drone = arm == Arm::PutShift && droneTarget ? LiveDroneContainer() : nullptr;
+    if (arm == Arm::PutShift && droneTarget && !drone) {
+        Fail("container_intent_target_drone is on and the world holds no prop_inventoryContainer_drone_C");
+        return false;
+    }
     void* targetCls = ue_wrap::asset_load::LoadObjectByPath(arm == Arm::PutFood ? kFridgePath : RD::kPackPath);
     if (!targetCls) {
         Fail("the target's class does not load (%ls)", arm == Arm::PutFood ? kFridgePath : RD::kPackPath);
         return false;
     }
-    void* target = E::SpawnActor(targetCls, Place(at, fwd, kTargetAheadCm, 0.f));
+    void* target = drone ? drone : E::SpawnActor(targetCls, Place(at, fwd, kTargetAheadCm, 0.f));
     if (!target || !ci::IsContainer(target)) {
         Fail("the target did not spawn as a container");
         return false;
@@ -137,7 +157,7 @@ bool SpawnFixture(const FVector& at, const FVector& fwd) {
         return false;
     }
     g_hItem.Set(item);
-    if (arm == Arm::PutDeadline || arm == Arm::PutJoin) {   // the next put of the lapsed sender, the joiner's put: a second item
+    if (arm == Arm::PutDeadline || arm == Arm::PutJoin || arm == Arm::PutShift) {   // the next put of the lapsed sender, the joiner's put: a second item
         void* item2 = E::SpawnActor(itemCls, Place(at, fwd, kItemAheadCm, -kItemSideCm));
         if (!item2) {
             Fail("the second item the client takes did not spawn");
@@ -283,7 +303,7 @@ void StepHostBind() {
     void* item = g_hItem.Get();
     void* item2 = g_hItem2.Get();
     void* item3 = g_hItem3.Get();
-    if (!target || (PutHasItem(ArmOf()) && !item) || ((ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutJoin) && !item2) ||
+    if (!target || (PutHasItem(ArmOf()) && !item) || ((ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutJoin || ArmOf() == Arm::PutShift) && !item2) ||
         (ArmOf() == Arm::PutJoin && !item3)) {
         Fail("a fixture actor died before the client took it");
         return;
