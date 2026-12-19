@@ -10,7 +10,7 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/link_format.h"
-#include "ui/multiplayer_menu.h"
+#include "ui/pause_menu_state.h"
 #include "ui/nameplate_bubble.h"
 #include "ui/native_screen.h"
 
@@ -386,7 +386,7 @@ void Tick() {
     }
 
     // Nothing shows while the pause menu is up (the overlay's own rule). A slot hidden by its own pref is not in the snapshot.
-    const bool suppressed = coop::multiplayer_menu::IsPauseMenuOpen();
+    const bool suppressed = ui::pause_menu_state::IsPauseMenuOpen();
     FVector2D viewport{};
     bool haveViewport = false;
     for (int s = 0; s < kMaxSlots; ++s) {

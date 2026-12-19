@@ -285,12 +285,12 @@ bool BuildScreen(void* switcher) {
                     "(ui_saveSlots_C.Image_0=%p ui_settings_C.scrollboxRoot=%p "
                     "ui_saveSlots_C.button_back=%p) -- NOT building",
                     g_buildAttempts, fillDonor, barDonor, backDonor);
-            ui::boot_warning_dialog::Arm(
-                "Multivoid: the multiplayer screen could not be built.\n"
-                "A required menu element was not found in this game build "
-                "(ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / "
-                "ui_saveSlots.button_back).\n"
-                "This usually means the game updated and the mod needs a new release.");
+            ui::boot_warning_dialog::Arm({
+                L10N_MARK("Multivoid: the multiplayer screen could not be built."),
+                L10N_MARK("A required menu element was not found in this game build "
+                          "(ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / "
+                          "ui_saveSlots.button_back)."),
+                L10N_MARK("This usually means the game updated and the mod needs a new release.")});
         }
         return false;
     }

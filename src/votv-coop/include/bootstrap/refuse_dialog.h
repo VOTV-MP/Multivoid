@@ -1,7 +1,7 @@
 // bootstrap/refuse_dialog.h -- the modal we show when the mod will NOT run.
 //
-// Deliberately NOT `ui::boot_warning_dialog`. That one renders from our ImGui overlay, and every
-// caller here is a case where the overlay must never be installed: a duplicate instance standing
+// Deliberately NOT `ui::boot_warning_dialog`. That one is a native dialog on the game's own viewport, and every
+// caller here is a case where nothing of ours may draw: a duplicate instance standing
 // down, or a boot whose SDK health check failed, where wrong offsets make our own drawing hooks
 // suspect. A plain Win32 modal is the only surface guaranteed to exist at that point.
 //

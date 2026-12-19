@@ -7,10 +7,10 @@
 // Tick observer), and no state in common but the arming flag.
 //
 // WHY THE NUMBER MATTERS. A UMG surface needs a world to draw into; an ImGui
-// Present hook does not. So the question of whether UMG could serve join_curtain,
-// loading_screen and boot_warning_dialog -- that is, whether the ~3,700 LOC of
-// overlay substrate is retirable -- reduces to whether the game ever presents a
-// frame with no world.
+// Present hook does not. So whether UMG could serve the ImGui surfaces that remain,
+// join_curtain and loading_screen (the boot warning is already a native dialog) --
+// that is, whether the ~3,700 LOC of overlay substrate is retirable -- reduces to
+// whether the game ever presents a frame with no world.
 //
 // Armed by the SAME row as the census: `[dev] native_ui_probe=1`.
 

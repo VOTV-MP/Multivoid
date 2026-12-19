@@ -242,7 +242,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     // into a live game corrupts the save. The patches made at the loader's call stay unarmed: each
     // guard forwards to the function it covers and runs nothing of ours. So we stand down and SAY
     // SO on a surface that exists -- the Win32 modal shared with the loader, never
-    // `ui::boot_warning_dialog`, which renders from an overlay this path must not install.
+    // `ui::boot_warning_dialog`, which draws on the game's own viewport, where this path installs nothing.
     int healthFails = ue_wrap::reflection::RunHealthCheck();
     {
         // DRILL ARM. A refusal path that never executes is a claim, not a behaviour, and this one

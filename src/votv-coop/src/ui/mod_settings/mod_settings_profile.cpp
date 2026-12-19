@@ -14,7 +14,7 @@
 #include "coop/player/skin_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/multiplayer_menu.h"
+#include "ui/pause_menu_state.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_picture_list.h"
 #include "ui/skin_thumbs.h"
@@ -225,7 +225,7 @@ void OnExpansion(void* area, void* params) {
 bool EvaluateShown() {
     if (!g_screenUp) return false;
     Section& sec = Sec();
-    if (!sec.built || !sec.settings.Get() || (g_pauseScreen && !coop::multiplayer_menu::IsPauseMenuOpen())) {
+    if (!sec.built || !sec.settings.Get() || (g_pauseScreen && !ui::pause_menu_state::IsPauseMenuOpen())) {
         g_screenUp = false;
         g_expanded = false;
         return false;

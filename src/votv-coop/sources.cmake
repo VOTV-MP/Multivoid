@@ -47,6 +47,7 @@ set(VOTVCOOP_SOURCES
     src/coop/save/save_notice.cpp
     src/coop/save/new_save_forget.cpp
     src/ui/multiplayer_menu.cpp
+    src/ui/pause_menu_state.cpp
     src/coop/player/nameplate.cpp
     src/coop/player/nick_color.cpp
     src/coop/player/nickname_arbiter.cpp

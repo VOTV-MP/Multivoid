@@ -5,7 +5,7 @@
 
 #include "coop/input/input_owner.h"
 #include "coop/net/net_stats.h"
-#include "ui/multiplayer_menu.h"  // IsPauseMenuOpen
+#include "ui/pause_menu_state.h"  // IsPauseMenuOpen
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -33,7 +33,7 @@ Window g_w;
 // capture, the pause menu NOT open, the input owner's yes for the key and a chat session; F1 (:360) needs the
 // overlay menu open or the input owner's yes.
 void LogHotkeys(const char* who) {
-    const bool menu = coop::multiplayer_menu::IsPauseMenuOpen();
+    const bool menu = ui::pause_menu_state::IsPauseMenuOpen();
     const bool f1 = coop::input::input_owner::MayTakeKey(VK_F1);
     const bool t = coop::input::input_owner::MayTakeKey('T');
     UE_LOGI("pmprobe m2 %s hotkeys: pause_menu_open=%d may_take_F1=%d may_take_T=%d overlay_capturing_text=%d "

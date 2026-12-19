@@ -586,6 +586,11 @@ msgstr "一名玩家"
 msgid "A proof arrived before a hello."
 msgstr "收到了证明，但之前没有收到问候。"
 
+#: src/ui/server_browser_native.cpp
+#, fuzzy
+msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
+msgstr "在此游戏版本中找不到所需的菜单元素(ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "A second hello arrived on one connection."
@@ -1602,6 +1607,11 @@ msgstr "已锁定"
 msgid "Looking up %s"
 msgstr "正在查找 %s"
 
+#: src/ui/boot_warning_dialog.cpp
+#, fuzzy
+msgid "MOD INSTALL PROBLEM"
+msgstr "模组安装问题"
+
 #: src/ui/loading_screen.cpp
 #, fuzzy
 msgid "MULTIPLAYER"
@@ -1715,6 +1725,11 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 #, fuzzy
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法在这个游戏版本中挂接脚本运行的位置，因此无法在玩家之间匹配物体，也无法开始任何会话。请检查是否有适配你游戏版本的 Multivoid 更新。"
+
+#: src/ui/server_browser_native.cpp
+#, fuzzy
+msgid "Multivoid: the multiplayer screen could not be built."
+msgstr "Multivoid:无法构建多人游戏界面。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
@@ -3554,6 +3569,11 @@ msgstr "这个服务器运行的是修改过的（非官方）Multivoid 版本�
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr "不知道这个服务器的身份，所以无法记住答复。"
 
+#: src/ui/server_browser_native.cpp
+#, fuzzy
+msgid "This usually means the game updated and the mod needs a new release."
+msgstr "这通常意味着游戏已更新,模组需要新版本。"
+
 #: src/ui/config_review_panel.cpp
 #, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
@@ -4915,7 +4935,7 @@ msgctxt "hud"
 msgid "Dismiss"
 msgstr "忽略"
 
-#: src/ui/end_reason_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy
 msgctxt "hud"
 msgid "OK"

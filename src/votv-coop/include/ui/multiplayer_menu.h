@@ -43,11 +43,4 @@ std::optional<uint8_t> ButtonVisibility();
 // the Players page's picture bake; a tick before it is not replayed.
 extern subscription::SubscriberList<void*> pauseFrame;
 
-// True while VOTV's native pause/ESC menu (ui_menu_C with isPause) is currently up.
-// Backed by a freshness-stamped atomic the game-thread Tick observer updates, so this
-// is RENDER-THREAD / WndProc safe. The ImGui overlay reads it to NOT draw the passive
-// coop HUD (chat feed / nameplates) or open the chat input over the modal pause menu.
-// Auto-clears ~250 ms after the pause menu stops ticking (closed or back in gameplay).
-bool IsPauseMenuOpen();
-
 }  // namespace coop::multiplayer_menu

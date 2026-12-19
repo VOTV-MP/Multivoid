@@ -22,6 +22,7 @@
 #include "ui/browser_input_screens.h"
 #include "ui/host_bar.h"
 #include "ui/host_session_settings.h"
+#include "ui/pause_menu_state.h"
 #include "ui/server_browser_native.h"
 #include "ui/thanks_roll.h"
 #include "ue_wrap/engine/engine.h"
@@ -75,11 +76,6 @@ struct MenuButton {
 };
 MenuButton g_join;                  // "Join a game": opens the browser
 uint64_t g_lastInjectMs = 0;            // throttle inject attempts on failure / self-heal
-// The render-thread-readable pause-menu signal: stamped on the game thread on every pause-menu
-// tick, reported open while the stamp is fresh, and auto-clearing about 250 ms after the
-// pause menu stops ticking. Atomic, so the overlay reads it lock-free to keep the passive HUD
-// off the native modal menu.
-std::atomic<uint64_t> g_pauseTickMs{0};
 
 // The native version label, game thread only: a text block injected as a sibling of the game's
 // own version label, so the coop line sits among the game's build labels and shows and hides
@@ -266,7 +262,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // published, so the passive overlay is not drawn on top of the modal menu, and nothing below
     // applies.
     if (ue_wrap::ui_menu::IsPauseInstance(self)) {
-        g_pauseTickMs.store(::GetTickCount64(), std::memory_order_relaxed);
+        ui::pause_menu_state::NotePauseMenuTick();
         pauseFrame.Call(self);
         return;
     }
@@ -422,14 +418,6 @@ void Init() {
         if (!g_group)
             UE_LOGE("multiplayer_menu: class_ready refused the ui_menu_C watch -- no menu buttons this process");
     });
-}
-
-bool IsPauseMenuOpen() {
-    // The pause menu's Tick fires every frame while it is up, so a stamp within the last 250 ms
-    // means open; once it closes the stamping stops and this falls back to false. Lock-free, so it
-    // is safe from the render thread and the window-procedure thread.
-    const uint64_t t = g_pauseTickMs.load(std::memory_order_relaxed);
-    return t != 0 && (::GetTickCount64() - t) < 250;
 }
 
 void ForceInjectNow() {

@@ -13,7 +13,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/player/players_registry.h"
-#include "ui/multiplayer_menu.h"
+#include "ui/pause_menu_state.h"
 #include "ui/native_pointer.h"
 #include "ui/pause_players/pause_players.h"
 #include "ui/pause_players/pause_players_dev.h"
@@ -213,7 +213,7 @@ Res Escape() {
 }
 
 Res WaitMenu() {
-    if (!coop::multiplayer_menu::IsPauseMenuOpen() || Dev::Seen().enter == g_enter0 || !Dev::PlayersButton()) return Res::Wait;
+    if (!ui::pause_menu_state::IsPauseMenuOpen() || Dev::Seen().enter == g_enter0 || !Dev::PlayersButton()) return Res::Wait;
     return Res::Done;
 }
 

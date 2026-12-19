@@ -12,7 +12,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "ue_wrap/engine/ui_menu.h"
-#include "ui/multiplayer_menu.h"    // IsPauseMenuOpen
+#include "ui/pause_menu_state.h"    // IsPauseMenuOpen
 #include "ui/native_screen.h"
 
 #include "ue_wrap/core/call.h"
@@ -201,7 +201,7 @@ void Finish() {
     bind::Release();  // the delegates it bound are written back before the widgets they sit on can be freed
     rows::Teardown();
     // The game's own state, not our flag: a Fail between enterPause and the open edge leaves the menu opening.
-    if (coop::multiplayer_menu::IsPauseMenuOpen() && g_menu && g_resumeFn && R::IsLiveByIndex(g_menu, g_menuIdx))
+    if (ui::pause_menu_state::IsPauseMenuOpen() && g_menu && g_resumeFn && R::IsLiveByIndex(g_menu, g_menuIdx))
         Call0(g_resumeFn);
     g_menuOpen = false;
     Release();
@@ -404,13 +404,13 @@ void Run() {
         return OpenMenu();
     case Ph::WaitOpen:
         if (Overdue(kStepBound)) return Fail("the pause menu did not open");
-        if (!coop::multiplayer_menu::IsPauseMenuOpen()) return;
+        if (!ui::pause_menu_state::IsPauseMenuOpen()) return;
         g_menuOpen = true;
         return AtOpen();
     case Ph::M2Window:    return M2Window();
     case Ph::WaitClosed:
         if (Overdue(kStepBound)) return Fail("the pause menu did not close");
-        if (coop::multiplayer_menu::IsPauseMenuOpen()) return;
+        if (ui::pause_menu_state::IsPauseMenuOpen()) return;
         return AfterClosed();
     case Ph::OpenFrames:  return OpenFrames();
     case Ph::Rows:        return Rows();

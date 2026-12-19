@@ -457,6 +457,9 @@ msgstr "[[A player]]"
 msgid "A proof arrived before a hello."
 msgstr "[[A proof arrived before a hello.]]"
 
+msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
+msgstr "[[A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back).]]"
+
 msgid "A second hello arrived on one connection."
 msgstr "[[A second hello arrived on one connection.]]"
 
@@ -1088,6 +1091,9 @@ msgstr "[[Locked]]"
 msgid "Looking up %s"
 msgstr "[[Looking up %s]]"
 
+msgid "MOD INSTALL PROBLEM"
+msgstr "[[MOD INSTALL PROBLEM]]"
+
 msgid "MULTIPLAYER"
 msgstr "[[MULTIPLAYER]]"
 
@@ -1158,6 +1164,9 @@ msgstr "[[Multivoid %1$s b%2$d%3$s%4$s]]"
 
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "[[Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.]]"
+
+msgid "Multivoid: the multiplayer screen could not be built."
+msgstr "[[Multivoid: the multiplayer screen could not be built.]]"
 
 msgid "Mute for me"
 msgstr "[[Mute for me]]"
@@ -2320,6 +2329,9 @@ msgstr "[[This server runs a modified (unofficial) Multivoid build and admits on
 
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr "[[This server's identity is not known, so an answer cannot be remembered.]]"
+
+msgid "This usually means the game updated and the mod needs a new release."
+msgstr "[[This usually means the game updated and the mod needs a new release.]]"
 
 #, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."

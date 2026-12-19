@@ -20,7 +20,7 @@
 #include "coop/session/rig_verdict.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
-#include "ui/multiplayer_menu.h"
+#include "ui/pause_menu_state.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -500,7 +500,7 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the pause menu was destroyed while waiting for it to open");
             return;
         }
-        if (!coop::multiplayer_menu::IsPauseMenuOpen()) return;
+        if (!ui::pause_menu_state::IsPauseMenuOpen()) return;
         UE_LOGI("%s: binds: the pause menu is open", kTag);
         Next(Press::Settings);
         return;
@@ -614,7 +614,7 @@ void Tick() {
     case Step::WaitEscape:
         // The page leaving the Binds screen (the pause menu closing, in the pause flavour: its page stays) is the Escape's own handler
         // having run, seen with no help of ours; a few frames settle it.
-        if ((g_pause ? coop::multiplayer_menu::IsPauseMenuOpen() : MS::BindsShown()) || ++g_settleTicks < kSettleTicks) return;
+        if ((g_pause ? ui::pause_menu_state::IsPauseMenuOpen() : MS::BindsShown()) || ++g_settleTicks < kSettleTicks) return;
         JudgeEscape();
         return;
 

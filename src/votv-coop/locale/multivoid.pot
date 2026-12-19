@@ -567,6 +567,10 @@ msgstr ""
 msgid "A proof arrived before a hello."
 msgstr ""
 
+#: src/ui/server_browser_native.cpp
+msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "A second hello arrived on one connection."
 msgstr ""
@@ -1399,6 +1403,10 @@ msgstr ""
 msgid "Looking up %s"
 msgstr ""
 
+#: src/ui/boot_warning_dialog.cpp
+msgid "MOD INSTALL PROBLEM"
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 msgid "MULTIPLAYER"
 msgstr ""
@@ -1491,6 +1499,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
+msgstr ""
+
+#: src/ui/server_browser_native.cpp
+msgid "Multivoid: the multiplayer screen could not be built."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -3006,6 +3018,10 @@ msgstr ""
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr ""
 
+#: src/ui/server_browser_native.cpp
+msgid "This usually means the game updated and the mod needs a new release."
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 #, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
@@ -4123,7 +4139,7 @@ msgctxt "hud"
 msgid "Dismiss"
 msgstr ""
 
-#: src/ui/end_reason_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr ""

@@ -9,7 +9,7 @@
 #include "coop/session/rig_verdict.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
-#include "ui/multiplayer_menu.h"
+#include "ui/pause_menu_state.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/call.h"
@@ -173,7 +173,7 @@ void Tick() {
     }
 
     case Step::WaitMenu:
-        if (!coop::multiplayer_menu::IsPauseMenuOpen()) return;
+        if (!ui::pause_menu_state::IsPauseMenuOpen()) return;
         UE_LOGI("%s: pause: the pause menu is open", kTag);
         Go(Step::Settle);
         return;

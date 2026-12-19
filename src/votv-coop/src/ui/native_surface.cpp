@@ -2,7 +2,7 @@
 
 #include "ui/native_surface.h"
 
-#include "ui/multiplayer_menu.h"       // IsPauseMenuOpen: the pause menu owns the player's input
+#include "ui/pause_menu_state.h"        // IsPauseMenuOpen: the pause menu owns the player's input
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/gc_pin.h"
@@ -58,7 +58,7 @@ bool AnyModalShown() {
 // A menu owns the player's input in the menu world and while the pause menu is up; only the world in play, with no pause menu,
 // leaves a modal to take the mode itself. Unknown (a travel in flight) is the menu's: nothing is set that cannot be given back.
 bool MenuOwnsInput() {
-    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || coop::multiplayer_menu::IsPauseMenuOpen();
+    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || ui::pause_menu_state::IsPauseMenuOpen();
 }
 
 void Deliver(Key key) {

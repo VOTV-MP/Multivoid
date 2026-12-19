@@ -18,7 +18,6 @@
 #include "ui/cheat_event_binds.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
-#include "ui/boot_warning_dialog.h"
 #include "ui/config_review_panel.h"
 #include "coop/content_policy/offer_prompt.h"
 #include "coop/input/game_window_proc.h"
@@ -40,7 +39,7 @@
 #include "ui/style.h"
 #include "ui/voice_panel.h"
 #include "coop/comms/chat_sync.h"
-#include "ui/multiplayer_menu.h"
+#include "ui/pause_menu_state.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/join_curtain.h"  // instant-world: the short curtain (full-viewport alpha-fade cover)
 #include "coop/dev/frame_gaps.h"
@@ -93,14 +92,13 @@ inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
 inline bool ConsoleOpen() { return ui::console::IsOpen(); }
 inline bool ChatOpen()    { return ui::chat_input::IsOpen(); }
 inline bool VoiceOpen()   { return ui::voice_panel::IsOpen(); }
-inline bool BootWarningOpen()   { return ui::boot_warning_dialog::IsOpen(); }
 inline bool ConfigReviewOpen()  { return ui::config_review_panel::IsOpen(); }
 inline bool ContentOfferOpen()  { return coop::content_policy::offer_prompt::IsOpen(); }
-// VOTV's native pause menu is up (a render-thread-safe atomic in multiplayer_menu); the passive HUD
+// VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
 // and the chat never draw over it.
-inline bool PauseMenuOpen() { return coop::multiplayer_menu::IsPauseMenuOpen(); }
+inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
 inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
-                                   BootWarningOpen() || ConfigReviewOpen() ||
+                                   ConfigReviewOpen() ||
                                    ContentOfferOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
@@ -108,7 +106,7 @@ inline bool CaptureActive() {
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input.
     return MenuOpen() || LoadingOpen() || ConsoleOpen() ||
-           ChatOpen() || VoiceOpen() || BootWarningOpen() ||
+           ChatOpen() || VoiceOpen() ||
            ConfigReviewOpen() || ContentOfferOpen();
 }
 
@@ -213,14 +211,11 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
 
         if (MenuOpen())    ui::dev_menu::Render();
         if (VoiceOpen())   ui::voice_panel::Render();
-        // The config review (the settings check): persistent until dismissed, under the
-        // boot-warning modal and over the regular surfaces.
+        // The config review (the settings check): persistent until dismissed, over the
+        // regular surfaces.
         if (ConfigReviewOpen()) ui::config_review_panel::Render();
-        // The custom-content window of a joined client: over the regular surfaces, under the install-problem modals.
+        // The custom-content window of a joined client: over the regular surfaces.
         if (ContentOfferOpen()) ui::content_offer_dialog::Render();
-        // The boot-warning modal (an install problem found at boot) layers over whatever is up
-        // until acknowledged.
-        if (ui::boot_warning_dialog::IsOpen()) ui::boot_warning_dialog::Render();
         if (ChatOpen() && !PauseMenuOpen()) ui::chat_input::Render();
         // The console, then the loading screen, draw last, so the connecting UI sits on top during
         // a join.
@@ -251,8 +246,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
         ui::voice_panel::Close();  // re-fault guard, same as the loading screen below
-        // The boot-warning modal's pending text is its open flag, the same guard.
-        ui::boot_warning_dialog::Clear();
         coop::content_policy::offer_prompt::Clear();
         // The loading screen (which also resets join_progress, so a faulted join does not stay
         // connecting) and the console.
@@ -561,7 +554,6 @@ std::string CaptureOwners() {
     if (ConsoleOpen())       add("console");
     if (ChatOpen())          add("chat");
     if (VoiceOpen())         add("voice");
-    if (BootWarningOpen())   add("bootWarning");
     if (ConfigReviewOpen())  add("configReview");
     if (ContentOfferOpen())  add("contentOffer");
     return buf.empty() ? std::string("none") : buf;

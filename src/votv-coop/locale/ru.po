@@ -599,6 +599,11 @@ msgstr "Игрок"
 msgid "A proof arrived before a hello."
 msgstr "Подтверждение пришло раньше приветствия."
 
+#: src/ui/server_browser_native.cpp
+#, fuzzy
+msgid "A required menu element was not found in this game build (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
+msgstr "В этой сборке игры не найден нужный элемент меню (ui_saveSlots.Image_0 / ui_settings.scrollboxRoot / ui_saveSlots.button_back)."
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "A second hello arrived on one connection."
@@ -1622,6 +1627,11 @@ msgstr "Заблокировано"
 msgid "Looking up %s"
 msgstr "Поиск %s"
 
+#: src/ui/boot_warning_dialog.cpp
+#, fuzzy
+msgid "MOD INSTALL PROBLEM"
+msgstr "ПРОБЛЕМА С УСТАНОВКОЙ МОДА"
+
 #: src/ui/loading_screen.cpp
 #, fuzzy
 msgid "MULTIPLAYER"
@@ -1736,6 +1746,11 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 #, fuzzy
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог перехватить эту версию игры там, где работают её скрипты, поэтому не может сопоставлять объекты между игроками, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
+
+#: src/ui/server_browser_native.cpp
+#, fuzzy
+msgid "Multivoid: the multiplayer screen could not be built."
+msgstr "Multivoid: не удалось построить экран мультиплеера."
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -3599,6 +3614,11 @@ msgstr "Этот сервер использует изменённую (нео�
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr "Личность этого сервера неизвестна, поэтому ответ нельзя запомнить."
 
+#: src/ui/server_browser_native.cpp
+#, fuzzy
+msgid "This usually means the game updated and the mod needs a new release."
+msgstr "Обычно это значит, что игра обновилась и моду нужна новая версия."
+
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
@@ -4977,7 +4997,7 @@ msgctxt "hud"
 msgid "Dismiss"
 msgstr "Скрыть"
 
-#: src/ui/end_reason_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy
 msgctxt "hud"
 msgid "OK"
