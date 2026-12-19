@@ -413,6 +413,26 @@ bool HostRefusedBySubstrate(net::Refusal* out = nullptr) {
     SetHostStatus(status, HostStatusKind::Failed);
     return true;
 }
+
+// The Config a host starts with, chosen from the master's answer to its announce. Hosting never
+// depends on a reachable master (MTA precedent: the server runs regardless of the master list), so
+// all three ways start a session: DIRECT hosts a plain LanDirect UDP listen on `port` (announced
+// with that port: the master records conn="direct" and the announce's source address, and /v1/join
+// hands joiners "ip:port"); AUTO with the announce ok takes the master's P2P Config; AUTO with no
+// answer falls back to a LanDirect listen on `port`.
+net::Config HostSessionConfig(const lobby::HostInfo& info, bool direct, uint16_t port) {
+    if (!direct && info.ok) return LobbyP2PConfig(net::Role::Host, info);
+    // AUTO with no answer from the master falls back to a LanDirect listen, unconditionally: a
+    // joiner needs the host's `gen:` identity to dial a P2P host, that identity is published by
+    // /v1/join alone, and nothing else writes net.host_identity, so an unlisted P2P host is
+    // unreachable even with a healthy signaling server. LanDirect stays reachable with no master
+    // alive, through the Join by IP box that ships.
+    net::Config cfg;
+    cfg.role = net::Role::Host;
+    cfg.topology = net::Topology::LanDirect;
+    cfg.port = port;
+    return cfg;
+}
 }  // namespace
 
 void HostLobby(const std::string& name, const std::string& world, bool locked) {
@@ -444,17 +464,40 @@ void HostLobby(const std::string& name, const std::string& world, bool locked) {
 
 extern std::atomic<bool> g_listedState;  // defined below at SetListed (UI mirror)
 
-void AnnounceEnvHostHidden(const std::string& name, const std::string& world) {
-    if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- env announce skipped"); return; }
+void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env) {
+    if (HostRefusedBySubstrate()) return;
+    if (g_actionBusy.exchange(true)) {
+        UE_LOGW("session_manager: action busy -- env host NOT started");
+        return;
+    }
     const std::string masterUrl = slots::Selected().url;
-    std::thread([masterUrl, name, world] {
+    std::thread([masterUrl, name, world, env] {
         // An exception escaping a detached thread is std::terminate; the store(false) is outside
         // the try so g_actionBusy clears on every path.
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
+            // The menu host's order: announce, then start from the answer. The env host announces
+            // HIDDEN (a script or test lobby never shows in the browser; joiners connect by address
+            // or through the row), and a P2P Config needs the signaling token only the answer brings.
+            const bool direct = env.topology == net::Topology::LanDirect;
+            const uint16_t port = env.port;
             const lobby::HostInfo info =
                 Announcer().Host(masterUrl, name, world,
-                                 /*locked=*/false, 8000);
+                                 /*locked=*/!env.lobbyPassword.empty(), 8000,
+                                 direct ? static_cast<int>(port) : 0);
+            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
+            // The env's own fields stay; the transport fields are the chosen Config's.
+            const net::Config chosen = HostSessionConfig(info, direct, port);
+            net::Config cfg = env;
+            cfg.topology = chosen.topology;
+            cfg.port = chosen.port;
+            cfg.signalingUrl = chosen.signalingUrl;
+            cfg.signalingToken = chosen.signalingToken;
+            cfg.stunList = chosen.stunList;
+            cfg.turnList = chosen.turnList;
+            cfg.turnUser = chosen.turnUser;
+            cfg.turnPass = chosen.turnPass;
+            cfg.turnTtlS = chosen.turnTtlS;
             if (info.ok) {
                 Announcer().SetListed(false); // the hide-from-list flag, immediately
                 // Seed the UI mirror too, or the scoreboard's "Show in server browser" tick reads
@@ -470,8 +513,13 @@ void AnnounceEnvHostHidden(const std::string& name, const std::string& world) {
                 UE_LOGW("session_manager: env hidden announce failed (master unreachable) -- "
                         "hosting direct-only");
             }
+            // Published LAST, as HostWithSave does: the harness drains it on its next play-loop pass.
+            QueueStart(cfg);
         } catch (const std::exception& e) {
-            UE_LOGW("session_manager: env announce worker exception: %s", e.what());
+            UE_LOGW("session_manager: env host worker exception -- host NOT started: %s", e.what());
+            char status[384];
+            l10n::Fmt(status, sizeof(status), l10n::T("Host failed: %s"), e.what());
+            SetHostStatus(status, HostStatusKind::Failed);
         }
         g_actionBusy.store(false);
     }).detach();
@@ -557,41 +605,22 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
             // master list.
             // The harness loads the world, then starts.
             const std::string world = choice.newGame ? choice.newName : choice.slot;
-            // DIRECT hosts a plain LanDirect UDP listen and announces it with the listen port (the
-            // master records conn="direct" and the announce's source address, and /v1/join hands
-            // joiners "ip:port"); AUTO announces the P2P lobby. An unreachable master blocks
-            // neither.
+            // DIRECT announces its listen port, AUTO the P2P lobby; an unreachable master blocks
+            // neither (HostSessionConfig chooses the Config from the answer).
             const uint16_t directPort = PlayerListenPort();
             const lobby::HostInfo info =
                 Announcer().Host(masterUrl, name, world, locked,
                                  8000, directConnection ? static_cast<int>(directPort) : 0);
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
 
-            net::Config cfg;
+            net::Config cfg = HostSessionConfig(info, directConnection, directPort);
             const bool listed = info.ok;
-            if (directConnection) {
-                cfg.role = net::Role::Host;
-                cfg.topology = net::Topology::LanDirect;
-                cfg.port = directPort;
-            } else if (listed) {
-                cfg = LobbyP2PConfig(net::Role::Host, info);
-            } else {
-                // AUTO with no answer from the master falls back to a LanDirect listen,
-                // unconditionally: a joiner needs the host's `gen:` identity to dial a P2P host,
-                // that identity is published by /v1/join alone, and nothing else writes
-                // net.host_identity, so an unlisted P2P host is unreachable even with a healthy
-                // signaling server. LanDirect stays reachable with no master alive, through the
-                // Join by IP box that ships.
-                cfg.role = net::Role::Host;
-                cfg.topology = net::Topology::LanDirect;
-                cfg.port = directPort;
-            }
             // Seed the scoreboard mirror; a hidden DIRECT lobby never reaches this worker.
             g_listedState.store(listed, std::memory_order_relaxed);
             // Derived from the transport actually configured, not from the player's pick: an AUTO
-            // host whose master was unreachable fell back to a DIRECT listen just above, and this
+            // host whose master was unreachable fell back to a DIRECT listen in HostSessionConfig, and this
             // flag chooses the hide semantics (retract via /v1/leave, or clear the visibility
-            // flag). The three assignments to cfg.topology are the only producers.
+            // flag).
             g_hostIsDirect.store(cfg.topology == net::Topology::LanDirect,
                                  std::memory_order_relaxed);
             if (listed) {

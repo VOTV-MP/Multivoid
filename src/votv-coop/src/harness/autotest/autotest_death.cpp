@@ -227,6 +227,10 @@ DWORD WINAPI DeathTestThread(LPVOID) {
     // waited out, because the two are different questions and a run that cannot tell them apart
     // has answered neither.
     const bool isClient = IsClientRole();
+    // The arm is the configuration, never a reading: a configured role is the session arm, and the wait below holds until
+    // that session runs (an env host starts it after its announce answers, after this thread began).
+    const bool sessionArm =
+        !::coop::config::ResolveEnum(::coop::config_registry::rows::net_role).empty();
     DeathSnapshot s;
     bool ready = false, linked = false;
     long long armWindowMs = -1;
@@ -236,7 +240,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
         armWindowMs = coop::death_revive::ArmReadyAfterPawnMs();
         // The sessionless control has no arm to wait for, and requiring one would make the arm
         // that proves single player untouched unrunnable.
-        const bool armReady = !s.sessionRunning || armWindowMs >= 0;
+        const bool armReady = s.sessionRunning == sessionArm && (!sessionArm || armWindowMs >= 0);
         ready = s.havePawn && s.haveState && s.haveCanRagdoll && s.health > 0.f &&
                 s.canRagdoll && !s.dead && !s.startInvinc && !s.immortal && s.inGameplay &&
                 linked && armReady;
@@ -389,7 +393,7 @@ DWORD WINAPI DeathTestThread(LPVOID) {
     const float hpBefore = s.health;
 
     // The coop-session arm revives, so only it has a protection window to grade (the sessionless control has no revive).
-    const bool coopArm = s.sessionRunning;
+    const bool coopArm = sessionArm;
     const uint32_t protEnded0 = coop::revive_protection::EndedCount();
     auto hitDone = std::make_shared<std::atomic<int>>(0);
     auto hitOk = std::make_shared<int>(0);

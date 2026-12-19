@@ -208,12 +208,14 @@ void SetPlayerCountSource(int (*fn)());
 // every heartbeat beside the count, under the same contract: the heartbeat worker thread calls it.
 void SetLinksSource(net::lobby::LobbyLinks (*fn)());
 
-// Announce the current, already-started env-configured host session to the master as a hidden
-// lobby: the heartbeat keeps it alive, but the browser never lists it
-// (script and test lobbies must not pollute the list; joiners connect by IP). Best-effort on a
-// worker: a master that is down is logged and hosting continues. The lobby is briefly listed
-// between the announce and the async visibility flip.
-void AnnounceEnvHostHidden(const std::string& name, const std::string& world);
+// Host the env-configured session (net.role=host) the way the menu host does: announce the lobby
+// HIDDEN (the heartbeat keeps it alive, the browser never lists it: script and test lobbies must
+// not pollute the list), choose the session Config from the master's answer (a P2P host takes its
+// signaling token from it; a LanDirect host announces its listen port; no answer starts a
+// LanDirect listen on `env.port`), and queue the start the harness drains. `env` keeps every field
+// the environment set; only the transport fields come from the answer. On a worker; a master
+// that is down is logged and hosting continues.
+void HostFromEnv(const std::string& name, const std::string& world, const coop::net::Config& env);
 
 // Retire the announced lobby: the leave request, stop the heartbeat thread, and clear the
 // host-side lobby state. The lobby's lifetime is the host session's, and the callers are its

@@ -371,15 +371,13 @@ DWORD WINAPI TimelineThread(LPVOID param) {
             // or the host's position under join_at_host).
             if (!saveTransferClient) {
                 runAutotestTeleport();
-                session_runtime::StartCoopSession(netCfg);
-                if (netCfg.role == coop::net::Role::Host) {
-                    // The env host is a real master-announced game, hidden from the public list
-                    // (the heartbeat live, joiners direct-connect by address, the test lobby never
-                    // in the browser); best effort.
-                    std::string w = cfg::ResolveString(coop::config_registry::rows::save);
-                    coop::session_manager::AnnounceEnvHostHidden(
-                        coop::session_manager::Nickname() + "'s game", w);
-                }
+                // The env host is a real master-announced game, hidden from the public list (the
+                // heartbeat live, the test lobby never in the browser), started the menu host's way:
+                // announce, then start from the answer. The start is queued, and RunPlayLoop below
+                // drains it on its first pass.
+                const std::string w = cfg::ResolveString(coop::config_registry::rows::save);
+                coop::session_manager::HostFromEnv(
+                    coop::session_manager::Nickname() + "'s game", w, netCfg);
             } else {
                 // The env client goes through the same session_manager door as the browser: the
                 // connect raises the join cover and queues the start, and RunPlayLoop (entered with

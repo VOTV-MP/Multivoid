@@ -509,7 +509,9 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                         UE_LOGI("harness: discarding stale browser client start -- join no longer active (cancelled/failed)");
                     } else {
                         started = true;
-                        UE_LOGI("harness: browser-initiated coop session");
+                        // A queued host start is the browser's host or the env host after its announce answered.
+                        UE_LOGI(pending.role == coop::net::Role::Client ? "harness: browser-initiated coop session"
+                                                                        : "harness: queued host session start");
                         coop::net::Refusal why{coop::net::EndReason::CouldNotStart, {}};
                         // The menu-mode client join: connect at the menu, download the host's save,
                         // load that world, then net_pump announces world-ready and the host
