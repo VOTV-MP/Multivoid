@@ -91,14 +91,14 @@ int32_t  g_index = -1, g_prior = -1;
 float    g_lo = 0.f, g_hi = 1.f;
 
 // What the handlers saw.
-struct Slide { uint32_t count = 0; uint32_t noBuffer = 0; uint32_t outOfRange = 0; float first = 0.f, last = 0.f; };
+struct Slide { uint32_t count = 0, noBuffer = 0, outOfRange = 0, dupes = 0; float first = 0.f, last = 0.f; };
 Slide    g_slide;
 uint32_t g_scrollCount = 0, g_scrollNoBuffer = 0;
 float    g_scrollLast = 0.f;
 
 // What each leg started from.
 float    g_valueBefore = 0.f, g_fractionBefore = 0.f;
-uint32_t g_countBefore = 0, g_dragEvents = 0;
+uint32_t g_countBefore = 0, g_dragEvents = 0, g_atUp = 0;
 int      g_wheelAt = 0;
 bool     g_setValueBroadcast = false, g_setOffsetBroadcast = false;
 uint32_t g_wheelEvents[kWheelSteps] = {};
@@ -150,6 +150,7 @@ void OnSlide(void* widget, void* params) {
     }
     const float v = *static_cast<const float*>(params);
     if (g_slide.count == 1) g_slide.first = v;
+    else if (v == g_slide.last) ++g_slide.dupes;
     g_slide.last = v;
     if (v < g_lo || v > g_hi) ++g_slide.outOfRange;
     if (g_slide.count <= 8) UE_LOGI("%s: OnValueChanged #%u value %.3f", kTag, g_slide.count, double(v));
@@ -355,6 +356,7 @@ void Tick() {
     case Step::SlideDrag:
         if (!Rect(g_slider.Get(), tl, sz)) return;
         if (!AimDone(PC::AimAtPoint(g_aim, tl.X + sz.X * kSliderDragTo, tl.Y + sz.Y * 0.5f))) return;
+        g_atUp = g_slide.count;
         if (PC::PostUp(g_aim)) Go(Step::SlideJudge);
         else Finish(RV::Outcome::Invalid, "the game window was not found to post to");
         return;
@@ -382,8 +384,10 @@ void Tick() {
             return;
         }
         g_dragEvents = events;
-        UE_LOGI("%s: 1. drag: %u OnValueChanged event(s), first %.3f last %.3f, value %.3f -> %.3f, all inside range", kTag, events,
-                double(g_slide.first), double(g_slide.last), double(g_valueBefore), double(now));
+        UE_LOGI("%s: 1. drag: %u OnValueChanged event(s) (%u by the press and the drag, %u by the release; %u repeated the value "
+                "before it), first %.3f last %.3f, value %.3f -> %.3f, all inside range", kTag, events, g_atUp - g_countBefore,
+                g_slide.count - g_atUp, g_slide.dupes, double(g_slide.first), double(g_slide.last), double(g_valueBefore),
+                double(now));
         Go(Step::SetValue);
         return;
     }
@@ -394,8 +398,7 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the slider's SetValue was refused");
             return;
         }
-        UE_LOGI("%s: 2. SetValue(%.2f): %u OnValueChanged event(s) during the call", kTag, double(kSliderSet),
-                g_slide.count - g_countBefore);
+        UE_LOGI("%s: 2. SetValue(%.2f): %u event(s) during the call", kTag, double(kSliderSet), g_slide.count - g_countBefore);
         Go(Step::SetValueJudge);
         return;
     }
@@ -414,16 +417,14 @@ void Tick() {
         return;
     }
 
+    // By geometry, not hover: a wheel over a row bubbles up to the box, which reads unhovered under its rows; its moving is the judge.
     case Step::ScrollAim:
-        if (!AimDone(PC::AimAtWidget(g_aim, g_scroll.Get())) || !InsideClient("scroll box")) return;
+        if (!Rect(g_scroll.Get(), tl, sz)) return;
+        if (!AimDone(PC::AimAtPoint(g_aim, tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f)) || !InsideClient("scroll box")) return;
         Go(Step::Wheel);
         return;
 
     case Step::Wheel:
-        if (!PC::StillOn(g_aim, g_scroll.Get())) {
-            Go(Step::ScrollAim);
-            return;
-        }
         if (!Fraction(g_fractionBefore)) return;
         g_countBefore = g_scrollCount;
         if (!PostWheelDown()) {
@@ -433,8 +434,7 @@ void Tick() {
         Go(Step::WheelJudge);
         return;
 
-    // Decided when the box has moved: the delegate is raised in the same call that moves the offset, so a box that moved with
-    // no call counted never will be called.
+    // Decided when the box has moved: the delegate is raised in the call that moves the offset, so a missing event never comes.
     case Step::WheelJudge: {
         float now = 0.f;
         if (!Fraction(now) || now <= g_fractionBefore + 0.0005f) return;
