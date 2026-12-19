@@ -1,4 +1,4 @@
-// coop/session/grants_sync.h -- the local dev grants cross the wire: the host computes its own and
+// coop/session/grants_sync.h -- the projected grants cross the wire: the host computes its own and
 // sends each client its own (ReliableKind::PermissionGrants), at the client's proof, on a change of
 // the host's permission model and past an expiry in it; the client stores what it is sent
 // (coop/session/local_grants). The projected table and its rules are coop/permissions/grants_core.h.

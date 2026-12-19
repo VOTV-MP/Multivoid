@@ -15,6 +15,9 @@ namespace G = coop::permissions::grants;
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<uint64_t> g_packed{0};
 
+// Game thread: set and called there alone, so a plain pointer.
+void (*g_bitsObserver)() = nullptr;
+
 }  // namespace
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
@@ -30,7 +33,7 @@ bool Has(G::Projected n) {
 
 bool AnyDevLocal() {
     for (uint8_t i = 0; i < static_cast<uint8_t>(G::Projected::Count); ++i) {
-        if (i == static_cast<uint8_t>(G::Projected::Cheats)) continue;   // a player's right, not a dev pane's tool
+        if (G::kProjected[i].origin != G::Origin::DevLocal) continue;
         if (Has(static_cast<G::Projected>(i))) return true;
     }
     return false;
@@ -40,6 +43,9 @@ uint32_t AppliedSerial() { return static_cast<uint32_t>(g_packed.load(std::memor
 
 void SetBits(uint32_t serial, uint32_t bits) {
     g_packed.store(G::Pack(serial, bits), std::memory_order_release);
+    if (g_bitsObserver) g_bitsObserver();
 }
+
+void SetBitsObserver(void (*fn)()) { g_bitsObserver = fn; }
 
 }  // namespace coop::session::local_grants

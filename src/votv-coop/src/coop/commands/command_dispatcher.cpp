@@ -393,9 +393,11 @@ DispatchResult Dispatch(const Registry& reg, const Caller& caller, std::string_v
 bool RegisterBuiltins(Registry& reg) {
     if (!reg.DeclareNode({kSelectorNode, false, "Use @a and @r in a command's target."}, nullptr))
         return false;
-    // The nodes a machine shows locally (the dev features): declared from the core's table, the
-    // one place that names them.
+    // The nodes a machine shows locally (the dev features, the cheats right): declared from the core's
+    // table, the one place that names them. A Command entry's node is its command's, declared at the
+    // command's registration, so the table never declares it.
     for (const coop::permissions::grants::Entry& entry : coop::permissions::grants::kProjected) {
+        if (entry.origin == coop::permissions::grants::Origin::Command) continue;
         if (!reg.DeclareNode({entry.node, entry.defaultGranted, entry.description}, nullptr))
             return false;
     }

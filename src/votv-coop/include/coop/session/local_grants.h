@@ -1,7 +1,8 @@
-// coop/session/local_grants.h -- which local dev features this machine may use: the answer the
-// feature gates read, from any thread. In a running session it is the host's grant for this
-// machine (the host computes its own, a client is sent its own: coop/session/grants_sync); solo
-// and the menu keep today's answer, true. One packed word holds the session serial and the bits, so
+// coop/session/local_grants.h -- which of the projected nodes this machine holds: the answer the
+// dev features, the cheat tools and the moderation buttons read, from any thread. In a running
+// session it is the host's grant for this machine (the host computes its own, a client is sent its
+// own: coop/session/grants_sync); solo and the menu keep today's answer, true. A bit is display
+// only: the host's own check judges every act. One packed word holds the session serial and the bits, so
 // a reader never pairs one session's bits with another's; a word written for another serial reads
 // as the role's default (coop/permissions/grants_core.h).
 // The state is stamped by the session serial, not ended at a session-end seam, a divergence from
@@ -25,15 +26,21 @@ void Install(coop::net::Session* session);
 // true. Running: the packed word read FIRST, then the current serial.
 bool Has(coop::permissions::grants::Projected n);
 
-// True when `Has` is true for any of the projected dev features (every one but the cheats right, which the player
-// tools read themselves): the F1 dev panes have something to show. Any thread.
+// True when `Has` is true for any entry of the DevLocal origin (not the cheats right, which the player tools read
+// themselves, and not a moderation action): the F1 dev panes have something to show. Any thread.
 bool AnyDevLocal();
 
 // The serial the stored bits were written for (the packed word's high half; 0 before any write).
 // Any thread.
 uint32_t AppliedSerial();
 
-// Game thread, the writer: one release store of the packed `serial` and `bits`.
+// Game thread, the writer: one release store of the packed `serial` and `bits`, then the observer, if
+// one is set. The observer is called on EVERY call, whether or not the bits differ: a rejoin writes the
+// same bits under a new serial, and a page open across it must read again.
 void SetBits(uint32_t serial, uint32_t bits);
+
+// Game thread: the one function called after each SetBits, set by `ui` so an open page re-reads the
+// bits it shows; nullptr clears.
+void SetBitsObserver(void (*fn)());
 
 }  // namespace coop::session::local_grants

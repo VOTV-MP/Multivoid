@@ -1,6 +1,8 @@
-// coop/permissions/grants_core.h -- the local grants' engine-free core: the table of nodes a machine
-// shows locally (the dev features, and a player's right to the host's cheat tools), their packing into one 64-bit word, the rule that reads a bit,
-// and the rule that says when the host computes them again. Time and the session's serial are
+// coop/permissions/grants_core.h -- the local grants' engine-free core: the table of nodes the host
+// projects to a machine (the dev features it shows locally, a player's right to the host's cheat
+// tools, and the four moderation actions its UI may offer), their packing into one 64-bit word,
+// the rule that reads a bit, and the rule that says when the host computes them again. A bit is
+// display only: the host's own check stays the authority. Time and the session's serial are
 // parameters; nothing here logs, reads a clock or includes the engine layer, so the selftest drives
 // it whole and the future arbiter links it as it is. The session glue is coop/session/local_grants
 // (the lock-free answer) and coop/session/grants_sync (the host's tick and kind 168).
@@ -11,16 +13,22 @@
 
 namespace coop::permissions::grants {
 
-// A node a machine shows locally, in wire order: kind 168 carries one bit per entry, entry 0 the
-// lowest bit.
-enum class Projected : uint8_t { Freecam, Hud, Overlay, Stamina, Cheats, Count };
+// A node the host projects to a machine, in wire order: kind 168 carries one bit per entry, entry 0
+// the lowest bit.
+enum class Projected : uint8_t { Freecam, Hud, Overlay, Stamina, Cheats, Tp, Tphere, Kick, Ban, Count };
 
 static_assert(static_cast<size_t>(Projected::Count) <= 32, "the bits travel in a uint32_t");
 
+// Who declares an entry's node. A dev pane's tool (DevLocal) and a player's right (Right) are declared
+// from this table by RegisterBuiltins. A Command's node is declared by its command, the one owner: the
+// entry carries the node name alone, and the registered node holds its default and description.
+enum class Origin : uint8_t { DevLocal, Right, Command };
+
 struct Entry {
     const char* node;
-    const char* description;
-    bool defaultGranted;
+    const char* description;  // DevLocal and Right; nullptr for a Command
+    bool defaultGranted;      // DevLocal and Right; false and never read for a Command
+    Origin origin;
 };
 
 // A WIRE table (kind 168 carries its bits in this order): adding, removing or reordering an entry

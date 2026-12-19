@@ -2,6 +2,8 @@
 
 #include "coop/session/grants_sync.h"
 
+#include "coop/commands/command_registry.h"
+#include "coop/commands/command_sync.h"
 #include "coop/net/peer_identity.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -39,13 +41,21 @@ coop::roster_ledger::PerSlotState<std::optional<uint32_t>> g_sent;
 // The serial a refusal was last logged for: one warning per session.
 uint32_t g_refusedSerial = 0;
 
+// The default of an entry's node. A Command entry carries none: its node's default is the one the
+// command registered and the dispatcher passes, so the bit and the host's own check read one value.
+bool DefaultOf(const G::Entry& entry) {
+    if (entry.origin != G::Origin::Command) return entry.defaultGranted;
+    const coop::commands::NodeDecl* registered = coop::command_sync::Commands().FindNode(entry.node);
+    return registered != nullptr && registered->defaultGranted;
+}
+
 // The bits `id` holds, one per projected node in table order; `*earliest` takes the earliest expiry
 // of its answers merged in. `owner` is true for the host's own id alone.
 uint32_t ComputeBits(const std::string& id, bool owner, int64_t* earliest) {
     uint32_t bits = 0;
     for (size_t i = 0; i < static_cast<size_t>(G::Projected::Count); ++i) {
         const G::Entry& entry = G::kProjected[i];
-        if (PH::Allows(id, entry.node, entry.defaultGranted, owner)) bits |= 1u << i;
+        if (PH::Allows(id, entry.node, DefaultOf(entry), owner)) bits |= 1u << i;
     }
     *earliest = G::MergeEarliest(*earliest, PH::NextExpiry(id));
     return bits;
