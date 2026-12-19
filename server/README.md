@@ -10,8 +10,8 @@ them.
 
 | bin | default port | env |
 |---|---|---|
-| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_SIGNALING_URL`, `COOP_STUN_URI`, `COOP_TURN_URI` |
-| `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`* |
+| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_URI` |
+| `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`*, `COOP_SIGNALING_QUERY_PORT` (10002, bound to 127.0.0.1 only) |
 
 Both binaries bind `COOP_BIND` (default `0.0.0.0`, every interface). A local test run sets
 `127.0.0.1`: a loopback bind raises no Windows firewall dialog. An unparsable value exits 1.
@@ -70,8 +70,12 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
   row is checked every 10 seconds and expires 2 minutes after its first started beat (10 minutes after its
   create for a build that never says started); a hidden row is checked and never expires unreached. The
   create and beat answers carry `reach`: `checking`, `reached`, `unreachable` or `not_registered`. A Direct
-  create naming an address and port another row holds replaces that row. A Brokered row is not checked yet,
-  so none is shown. `/v1/join` by id answers a hidden row exactly as an id nobody holds
+  create naming an address and port another row holds replaces that row. A PROVED Brokered row is checked by
+  its key: the master asks the relay's query port (`src/signaling_query.rs`, 127.0.0.1 only; one line
+  `present gen:<64 hex>`, answered `yes` or `no`) whether the key is registered, and a relay that does not
+  answer passes the row on its proof (said in the minute's log line); an unproved Brokered row is never
+  checked, so never shown. Start the relay first: the master logs an error at its start when the query
+  port is silent. `/v1/join` by id answers a hidden row exactly as an id nobody holds
   (`404 {"error":"lobby not found"}`), and is otherwise unaffected by the check. [?]
 - **The operator's lever on a name or a description**: the block is asked on every beat as well as at the
   create. To take an abusive lobby off, read its `identity` from `/v1/lobbies`, add it to

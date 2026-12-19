@@ -51,6 +51,10 @@ pub mod captured {
     }
 }
 
+/// The port of the signaling relay's query listener (`signaling_query`), on 127.0.0.1: the relay binds it
+/// (`COOP_SIGNALING_QUERY_PORT`) and the master dials it (`COOP_SIGNALING_QUERY_ADDR`), both defaulting here.
+pub const SIGNALING_QUERY_PORT_DEFAULT: u16 = 10002;
+
 /// Read an env var as a String, falling back to `default` when unset/empty-allowed.
 pub fn env_str(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())

@@ -30,7 +30,8 @@ lobby that misses three heartbeats is reaped, so a killed host disappears from t
 minute and a half (`coop/net/lobby_announcer`). If the master forgets a lobby -- a restart, a
 lapse -- it answers the next heartbeat "unknown session", and the host announces the same game
 again. A lobby is shown in the list only once the master has reached its host: a Direct host's
-address answers a challenge the master sends it (`server/src/lobby/reach.rs`), and a lobby that
+address answers a challenge the master sends it, and an Automatic host's key is registered with
+the signaling relay, which the master asks (`server/src/lobby/reach.rs`); a lobby that
 is not reached is not shown and expires after a few minutes; a join by id to a lobby its host
 hides is answered as an unknown id. [?] A client fetches the list for its
 version and, on a join, asks the master for the way to dial the host: the credentials, both

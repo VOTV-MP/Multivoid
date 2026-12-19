@@ -18,6 +18,7 @@ use coop_server::http_transport::{
     MAX_HEADER,
 };
 use coop_server::lobby::reach::{self, NetReach};
+use coop_server::lobby::reach_signal;
 use coop_server::lobby::{
     dispatch_post, h_browse, latest_answer, lock_state, parse_latest_games, resolve_client_ip, sweeper, LATEST_URL,
     STATE,
@@ -185,6 +186,11 @@ async fn main() {
     if !faults.is_empty() {
         std::process::exit(1);
     }
+    // Where the signaling relay answers whether a Brokered host's key is registered (its query port).
+    let query = reach_signal::query_addr(&env_str("COOP_SIGNALING_QUERY_ADDR", "")).unwrap_or_else(|e| {
+        log(&format!("FATAL: {e}"));
+        std::process::exit(1);
+    });
 
     // Resolve the TLS decision BEFORE binding anything: with COOP_REQUIRE_TLS=1
     // and no cert this exits, and it must do so without having briefly bound a
@@ -214,9 +220,10 @@ async fn main() {
     ));
 
     tokio::spawn(sweeper());
+    tokio::spawn(reach_signal::check_at_start(query));
     // The checker is what shows a row: one that stopped would hide every new lobby while /healthz stayed
     // green, so its end is the master's end and the supervisor restarts both.
-    let checker = tokio::spawn(reach::checker(&STATE, Arc::new(NetReach)));
+    let checker = tokio::spawn(reach::checker(&STATE, Arc::new(NetReach { query })));
     tokio::spawn(async move {
         let ended = checker.await;
         log(&format!("FATAL: the reach checker ended: {ended:?}"));

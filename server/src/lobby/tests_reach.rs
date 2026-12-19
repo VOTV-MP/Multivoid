@@ -4,7 +4,7 @@
 
 use super::host::{h_host, HostCtx};
 use super::reach::{
-    apply, mark_reached, run_job, summary, tick, unreached_deadline, Job, Outcome, Reach, Stats, Target,
+    apply, mark_reached, run_job, summary, tick, unreached_deadline, CheckState, Job, Outcome, Reach, Stats, Target,
     K_FAILS, MAX_IN_FLIGHT, NEVER_STARTED_EXPIRY, REACHED_RECHECK, STARTED_EXPIRY, UNREACHED_GAP,
 };
 use super::{build_rows, h_heartbeat, h_visibility, listed_lobbies, Lobby, MasterState, MAX_LOBBIES_GLOBAL};
@@ -391,7 +391,7 @@ fn an_unproved_or_header_private_row_is_never_probed_and_the_minute_says_so() {
     body["ip"] = json!("10.9.9.9");
     let (_, spoof) = create_at(&mut state, now, PEER, PEER, &body);
     assert_eq!(row(&state, &spoof).ip, PEER);
-    let lines = summary(&state, 0, 0);
+    let lines = summary(&state, 0, 0, 0);
     assert!(lines.iter().any(|l| l.contains("1 rows with a private address from a proxy header are not probed")), "{lines:?}");
     assert!(lines[0].starts_with("reach: 0 checked, 0 reached, 1 in flight"), "{lines:?}");
 }
@@ -399,9 +399,9 @@ fn an_unproved_or_header_private_row_is_never_probed_and_the_minute_says_so() {
 #[test]
 fn the_summary_alerts_when_five_checks_reached_nobody() {
     let state = MasterState::new();
-    assert_eq!(summary(&state, 4, 0).len(), 1);
-    assert!(summary(&state, 5, 0).iter().any(|l| l == "reach: 5 checks, none reached"));
-    assert_eq!(summary(&state, 5, 1).len(), 1);
+    assert_eq!(summary(&state, 4, 0, 0).len(), 1);
+    assert!(summary(&state, 5, 0, 0).iter().any(|l| l == "reach: 5 checks, none reached"));
+    assert_eq!(summary(&state, 5, 1, 0).len(), 1);
 }
 
 #[test]
@@ -568,4 +568,78 @@ async fn a_scripted_probe_runs_through_the_job_and_reaches_the_row() {
     assert!(row(&state, &created).reached);
     assert_eq!((stats.checked.load(Ordering::Relaxed), stats.reached.load(Ordering::Relaxed)), (1, 1));
     assert_eq!(script.calls.lock().unwrap().len(), 1);
+}
+
+/// A Brokered (P2P) row put in the table: `proved` or not, its session started, its first beat in.
+fn p2p_row(state: &mut MasterState, now: Instant, ip: &str, n: usize, proved: bool) -> Value {
+    let mut lo = Lobby::new(ip);
+    lo.host_identity = identity(n);
+    lo.proved = proved;
+    lo.created_at = now;
+    lo.generation = state.next_generation();
+    lo.check = CheckState::at_create(&lo, &json!({"started": true}), now);
+    let created = json!({"sessionId": lo.session_id, "token": lo.token, "lobbyId": lo.lobby_id});
+    state.lobby_by_public.insert(lo.lobby_id.clone(), lo.session_id.clone());
+    state.lobbies.insert(lo.session_id.clone(), lo);
+    beat_at(state, now, &created, json!({"started": true}));
+    created
+}
+
+#[test]
+fn a_proved_brokered_row_is_checked_by_its_key_and_an_unproved_one_never() {
+    let (mut state, now) = (MasterState::new(), clock());
+    let proved = p2p_row(&mut state, now, "198.51.100.1", 1, true);
+    let unproved = p2p_row(&mut state, now, "198.51.100.2", 2, false);
+    let jobs = tick(&mut state, now);
+    assert_eq!(jobs.len(), 1, "an unproved Brokered row was handed out");
+    assert_eq!(jobs[0].target, Target::Brokered(identity(1)));
+    assert_eq!(jobs[0].sid, proved["sessionId"].as_str().unwrap());
+    assert!(row(&state, &unproved).check.target.is_none());
+    // The unproved row is never shown, and leaves at its window like any unreached row.
+    assert_eq!(shown(&state), 0);
+    tick(&mut state, now + NEVER_STARTED_EXPIRY);
+    assert!(!state.lobbies.contains_key(unproved["sessionId"].as_str().unwrap()), "an unproved Brokered row stayed");
+}
+
+#[test]
+fn a_brokered_key_the_relay_does_not_hold_says_not_registered_and_one_it_holds_is_shown() {
+    let (mut state, now) = (MasterState::new(), clock());
+    let created = p2p_row(&mut state, now, "198.51.100.1", 1, true);
+    run_one(&mut state, now, Outcome::Failed);
+    assert_eq!(shown(&state), 0);
+    assert_eq!(beat_at(&mut state, now, &created, json!({})).1["reach"], "not_registered");
+    run_one(&mut state, now + UNREACHED_GAP, Outcome::Reached);
+    assert_eq!(shown(&state), 1);
+}
+
+#[test]
+fn a_silent_relay_passes_a_proved_row_on_its_proof_and_the_minute_says_so() {
+    let (mut state, now) = (MasterState::new(), clock());
+    p2p_row(&mut state, now, "198.51.100.1", 1, true);
+    run_one(&mut state, now, Outcome::PassedOnProof);
+    assert_eq!(shown(&state), 1, "a silent relay emptied the list of a proved Automatic lobby");
+    let lines = summary(&state, 1, 1, 1);
+    assert!(lines.iter().any(|l| l == "reach: signaling query unreachable, Brokered rows pass on proof"), "{lines:?}");
+    assert!(!summary(&state, 1, 1, 0).iter().any(|l| l.contains("signaling")), "said it with no silent check");
+    // Rechecked in five minutes like any reached row; a relay that then says no counts as a failure.
+    assert_eq!(tick(&mut state, now + REACHED_RECHECK).len(), 1);
+}
+
+#[tokio::test]
+async fn the_real_checker_asks_a_live_relay_and_a_dead_one() {
+    use crate::lobby::reach::NetReach;
+    use crate::signaling_query;
+    use std::collections::HashSet;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let query = listener.local_addr().unwrap();
+    let held: HashSet<String> = [identity(1)].into_iter().collect();
+    tokio::spawn(signaling_query::serve(listener, move |id| held.contains(id)));
+    let net = NetReach { query };
+    assert_eq!(net.probe(Target::Brokered(identity(1))).await, Outcome::Reached);
+    assert_eq!(net.probe(Target::Brokered(identity(2))).await, Outcome::Failed);
+    // A relay that is not there passes the row on its proof: no information, never a failure.
+    let gone = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dead = NetReach { query: gone.local_addr().unwrap() };
+    drop(gone);
+    assert_eq!(dead.probe(Target::Brokered(identity(1))).await, Outcome::PassedOnProof);
 }

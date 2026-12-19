@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 pub mod host;
 pub mod reach;
 pub mod reach_probe;
+pub mod reach_signal;
 pub mod roster;
 use host::{h_challenge, h_host, HostCtx};
 use reach::CheckState;

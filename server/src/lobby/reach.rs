@@ -13,6 +13,7 @@
 //! row shown forever. What counts nothing is NO INFORMATION: no socket for the family, no route.
 
 use super::reach_probe::{self, Refusal};
+use super::reach_signal;
 use super::{drop_lobby, Lobby, MasterState};
 use crate::common::{ip_bucket, log};
 use serde_json::Value;
@@ -44,7 +45,10 @@ const SUMMARY: Duration = Duration::from_secs(60);
 /// What a probe is aimed at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
+    /// A Direct host's own address.
     Direct(SocketAddr),
+    /// A Brokered host's key (`gen:<64 hex>`), asked of the signaling relay. Proved rows only.
+    Brokered(String),
 }
 
 /// What one probe found out.
@@ -52,6 +56,9 @@ pub enum Target {
 pub enum Outcome {
     /// The host answered.
     Reached,
+    /// The relay did not answer, so a proved Brokered row passes on its proof (`reach_signal`): counted as
+    /// reached, and named in the minute's line.
+    PassedOnProof,
     /// The host's address stayed silent: a failure, counted.
     Failed,
     /// The probe could not be made (no socket for the family, no route, a probe task that died): the
@@ -64,14 +71,18 @@ pub trait Reach: Send + Sync {
     fn probe(&self, target: Target) -> Pin<Box<dyn Future<Output = Outcome> + Send + '_>>;
 }
 
-/// The real checks: the GNS challenge to a Direct host's own address.
-pub struct NetReach;
+/// The real checks: the GNS challenge to a Direct host's own address, and the relay's answer for a
+/// Brokered host's key. `query` is the relay's query port.
+pub struct NetReach {
+    pub query: SocketAddr,
+}
 
 impl Reach for NetReach {
     fn probe(&self, target: Target) -> Pin<Box<dyn Future<Output = Outcome> + Send + '_>> {
         Box::pin(async move {
             match target {
                 Target::Direct(addr) => reach_probe::probe_direct(addr).await,
+                Target::Brokered(identity) => reach_signal::probe_brokered(self.query, &identity).await,
             }
         })
     }
@@ -127,6 +138,10 @@ impl CheckState {
                 Ok(addr) => check.target = Some(Target::Direct(addr)),
                 Err(why) => check.skipped = Some(why),
             }
+        } else if lo.proved {
+            // An unproved identity names a key nobody has shown they hold: such a row is never checked, so
+            // never shown, and the relay's word about its key would say nothing about its host.
+            check.target = Some(Target::Brokered(lo.host_identity.clone()));
         }
         match started_field(body) {
             Some(started) => {
@@ -324,7 +339,7 @@ pub fn apply(state: &mut MasterState, job: &Job, outcome: Outcome, now: Instant)
     lo.check.last_check = Some(now);
     match outcome {
         Outcome::NoInfo => lo.check.next_check = Some(now + UNREACHED_GAP),
-        Outcome::Reached => {
+        Outcome::Reached | Outcome::PassedOnProof => {
             if !lo.reached {
                 log(&format!("reach {} reached", lo.lobby_id));
             }
@@ -381,6 +396,8 @@ impl Drop for Slot {
 pub struct Stats {
     pub checked: AtomicU64,
     pub reached: AtomicU64,
+    /// Brokered checks the relay did not answer, passed on proof (counted in both of the above).
+    pub passed: AtomicU64,
 }
 
 /// Run one probe in its own task under the timeout and apply what it found. A probe that panics or runs
@@ -402,20 +419,26 @@ pub async fn run_job(shared: Shared, reach: Arc<dyn Reach>, job: Job, stats: Arc
     };
     if outcome != Outcome::NoInfo {
         stats.checked.fetch_add(1, Ordering::Relaxed);
-        if outcome == Outcome::Reached {
+        if matches!(outcome, Outcome::Reached | Outcome::PassedOnProof) {
             stats.reached.fetch_add(1, Ordering::Relaxed);
+        }
+        if outcome == Outcome::PassedOnProof {
+            stats.passed.fetch_add(1, Ordering::Relaxed);
         }
     }
     apply(&mut lock(shared), &job, outcome, Instant::now());
 }
 
-/// The minute's lines: what was checked, what is in flight, and the two situations a human must be told.
-pub fn summary(state: &MasterState, checked: u64, reached: u64) -> Vec<String> {
+/// The minute's lines: what was checked, what is in flight, and the situations a human must be told.
+pub fn summary(state: &MasterState, checked: u64, reached: u64, passed: u64) -> Vec<String> {
     let in_flight = state.lobbies.values().filter(|lo| lo.check.in_flight).count();
     let mut lines = vec![format!("reach: {checked} checked, {reached} reached, {in_flight} in flight")];
     // Five decided checks and not one reached is an encoding that drifted or a network that is down.
     if checked >= 5 && reached == 0 {
         lines.push(format!("reach: {checked} checks, none reached"));
+    }
+    if passed > 0 {
+        lines.push("reach: signaling query unreachable, Brokered rows pass on proof".to_string());
     }
     let private = state.lobbies.values().filter(|lo| lo.check.skipped == Some(Refusal::PrivateFromHeader)).count();
     if private > 0 {
@@ -442,6 +465,7 @@ pub async fn checker(shared: Shared, reach: Arc<dyn Reach>) {
                 &lock(shared),
                 stats.checked.swap(0, Ordering::Relaxed),
                 stats.reached.swap(0, Ordering::Relaxed),
+                stats.passed.swap(0, Ordering::Relaxed),
             );
             for line in lines {
                 log(&line);
