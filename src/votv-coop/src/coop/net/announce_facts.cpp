@@ -147,7 +147,9 @@ void ReadOnGameThread() {
     if (mode < 0) mode = ue_wrap::game_mode::ReadLocal();
     const bool custom = coop::content_policy::host_offer::AnyHostOffer();
     std::lock_guard<std::mutex> lk(g_mu);
-    if (haveDay) g_day = std::clamp<int>(day, 0, kDayMax);
+    // The day the game's own screens show is the save's Z + 1: Z is 0 on the first in-game day (the slot's default is
+    // X:0 Y:0 Z:0, saveSlot.cpp:25), and the lobby sends 0 as "not read". So the facts carry 1 or more.
+    if (haveDay) g_day = std::clamp<int>(day + 1, 1, kDayMax);
     if (mode >= 0) g_mode = mode;
     g_custom = custom;
 }

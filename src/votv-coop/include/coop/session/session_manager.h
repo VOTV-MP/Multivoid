@@ -235,6 +235,10 @@ void RequestLobbyBeat();
 // How many beats asked for by RequestLobbyBeat the master has answered: the event a drill waits on. Any thread.
 uint64_t RequestedBeatsSent();
 
+// The last beat the master answered, with the facts it carried (the announcer logs each one): the event a drill waits on.
+// Any thread.
+net::lobby::AnsweredBeat LastAnsweredBeat();
+
 // Host the env-configured session (net.role=host) the way the menu host does: announce the lobby
 // HIDDEN (the heartbeat keeps it alive, the browser never lists it: script and test lobbies must
 // not pollute the list), choose the session Config from the master's answer (a P2P host takes its

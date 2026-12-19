@@ -128,6 +128,9 @@ public:
     void RequestBeat();
     // How many requested beats the master has answered (a drill's event: "the beat I asked for is in").
     uint64_t RequestedBeatsSent() const { return requestedBeats_.load(std::memory_order_acquire); }
+    // The last beat the master answered, requested or not, with the facts it carried (a drill's event: "the master took a
+    // beat that held this day"). Any thread.
+    AnsweredBeat LastAnsweredBeat() const;
 
     // Hide / show the lobby in the public browser (POST /v1/visibility, async). The
     // session stays live -- this only flips `listed`. (design 5.6)
@@ -172,6 +175,7 @@ private:
     std::atomic<void (*)()> prepareFn_{nullptr};
     std::atomic<bool> beatNow_{false};   // RequestBeat's flag: the heartbeat thread's wait ends at once
     std::atomic<uint64_t> requestedBeats_{0};
+    AnsweredBeat answered_;              // guarded by mu_
 
     LobbyFacts CurrentFacts() const;     // factsFn_'s copy, empty with none
 };

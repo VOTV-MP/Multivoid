@@ -26,6 +26,14 @@ constexpr size_t kIdBytes = 64;
 std::mutex g_mu;
 Result g_result;        // guarded by g_mu
 uint64_t g_seq = 0;     // the search the slot waits on; bumped by every Search and by ClearFind
+// The worker the newest search started, while it is out: the same query asked again while it is out is answered by it
+// (as lobby_detail's in-flight entry), so repeated presses of Enter cost one thread. Guarded by g_mu.
+struct Flight {
+    bool active = false;
+    uint64_t seq = 0;
+    std::string key;    // master and prepared query
+};
+Flight g_flight;
 
 const char* StateName(State s) {
     switch (s) {
@@ -87,6 +95,7 @@ State Interpret(const http::Response& resp, Result& out) {
 
 void Land(uint64_t seq, State st, Result* got) {
     std::lock_guard<std::mutex> lk(g_mu);
+    if (g_flight.seq == seq) g_flight.active = false;   // the newest worker ended, whatever it landed
     if (seq != g_seq) return;   // a newer search, or a cleared one: this answer is for nothing shown
     g_result = (st == State::Ready && got) ? std::move(*got) : Result{};
     g_result.state = st;
@@ -113,14 +122,19 @@ void Search(const std::string& masterUrl, const std::string& query) {
     uint64_t seq;
     {
         std::lock_guard<std::mutex> lk(g_mu);
+        const bool askable = !masterUrl.empty() && chars >= kMinChars;
+        const std::string key = masterUrl + '\n' + q;
+        // The same search already out, and still the one the slot waits on: it answers this press too.
+        if (askable && g_flight.active && g_flight.seq == g_seq && g_flight.key == key) return;
         seq = ++g_seq;
         g_result = Result{};
-        if (masterUrl.empty() || chars < kMinChars) {
+        if (!askable) {
             // No master to ask is a failed search, not a short query.
             g_result.state = masterUrl.empty() ? State::Failed : State::TooShort;
             return;
         }
         g_result.state = State::Searching;
+        g_flight = Flight{true, seq, key};
     }
     J::Json b;
     b["nick"] = q;

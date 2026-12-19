@@ -14,6 +14,15 @@
 
 namespace coop::net::lobby {
 
+// The last beat the master answered, as the host built it: the event a drill waits on ("the master took a beat that carried
+// this"). `count` is how many beats it has answered; the rest is the facts that beat carried (day 0 and mode -1: none).
+struct AnsweredBeat {
+    uint64_t count = 0;
+    int day = 0;
+    int mode = -1;
+    bool custom = false;
+};
+
 // One player the host lists. An empty `nick` is a player whose name has not arrived.
 struct LobbyPlayer {
     std::string nick;       // UTF-8
@@ -22,7 +31,7 @@ struct LobbyPlayer {
 };
 
 struct LobbyFacts {
-    int day = 0;            // saveSlot.savedtime.Z as last read; 0 = not read yet
+    int day = 0;            // the day the game's screens show, saveSlot.savedtime.Z + 1, as last read (1 or more); 0 = not read yet
     int mode = -1;          // the game mode's ordinal; -1 = not read yet
     bool namesOn = false;   // the host's list-names switch: off sends no players and tells the master why
     bool custom = false;    // the host's offer list holds custom content a joiner would be offered (content_policy/host_offer)

@@ -483,10 +483,12 @@ void LobbyAnnouncer::HeartbeatLoop() {
         }
         retryS = 0;
         waitS = 30;
-        if (requested) {
-            UE_LOGI("announce: beat sent (names %s)", facts.namesOn ? "on" : "off");
-            requestedBeats_.fetch_add(1, std::memory_order_release);
+        UE_LOGI("announce: beat sent day=%d", facts.day);
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            answered_ = AnsweredBeat{answered_.count + 1, facts.day, facts.mode, facts.custom};
         }
+        if (requested) requestedBeats_.fetch_add(1, std::memory_order_release);
         // A renewal in the answer goes to the net thread, which writes it where no accept runs.
         if (!ours || stop_.load()) continue;
         J::Json j;
@@ -507,6 +509,11 @@ void LobbyAnnouncer::HeartbeatLoop() {
 LobbyFacts LobbyAnnouncer::CurrentFacts() const {
     LobbyFacts (*const fn)() = factsFn_.load(std::memory_order_acquire);
     return fn ? fn() : LobbyFacts{};
+}
+
+AnsweredBeat LobbyAnnouncer::LastAnsweredBeat() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return answered_;
 }
 
 void LobbyAnnouncer::RequestBeat() {

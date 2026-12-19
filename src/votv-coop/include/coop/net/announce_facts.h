@@ -12,8 +12,8 @@
 // it is READ on the game thread once per beat and the beat sends the last answer. The time sync's read is not reused:
 // it returns before reading while no guest is connected, and a lobby with no guest must still show its day.
 //
-// MTA's master reply carries the player list inline and cuts it to fit its packet (ASE.cpp:491-509); here the cut is
-// the announcer's byte budget (announce_body.h).
+// MTA's game server answers a query with its players inline, cut to fit its packet (ASE.cpp:491-509), and its master
+// list carries none; here the host's beat carries them, cut to the announcer's byte budget (announce_body.h).
 
 #pragma once
 

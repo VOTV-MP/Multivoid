@@ -765,6 +765,8 @@ void RequestLobbyBeat() { Announcer().RequestBeat(); }
 
 uint64_t RequestedBeatsSent() { return Announcer().RequestedBeatsSent(); }
 
+net::lobby::AnsweredBeat LastAnsweredBeat() { return Announcer().LastAnsweredBeat(); }
+
 void EndHostedLobby() {
     // Clear the host-side lobby state before the blocking delist: Stop() blocks up to ~13 s, and a
     // re-host landing inside that window writes fresh pending state a post-Stop clear would wipe.

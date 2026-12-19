@@ -5,13 +5,14 @@
 // is sent only when the player asks (Enter in the browser's search box); nothing is sent per keystroke. The ids are
 // the master's own handles: a caller keeps those that are rows of the list it shows and ignores the rest.
 //
-// MTA's master keeps no index of player names (its list is per server, ASE.cpp:491-509); here the host chooses to
-// list its names and a player chooses to be listed (net.show_my_name), so the master's index holds only names
-// offered to it.
+// MTA's master list carries no player names, and its browser's Players search (CServerBrowser.cpp:226) runs on the
+// client over the servers it queried itself (CServerInfo.cpp:507). An Automatic host has no address to query, so the
+// master, which holds the names a host chooses to list and a player chooses to be listed with (net.show_my_name), is
+// asked instead: this search is ours, and the master's index holds only names offered to it.
 //
 // Threading: Search starts a detached worker and returns at once; the answer lands in a mutex-guarded slot the render
-// thread reads with CopyFind. One search is held; a new one replaces it, and an answer to an older one lands nowhere.
-// The query is a stranger's-eyes text of the player's own typing and is never logged.
+// thread reads with CopyFind. One search is held; a new one replaces it, and an answer to an older one lands nowhere; the
+// same query asked while its worker is out starts nothing. The query is the player's own typing and is never logged.
 
 #pragma once
 
