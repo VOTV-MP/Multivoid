@@ -93,7 +93,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
         return;
     }
     const char* why = "";
-    if (!Make(screen, &why)) {
+    if (!Make(screen, &OnChange, &why)) {
         g_failure = why;
         UE_LOGE("%s: the sections were not built: %s", kTag, why);
         return;

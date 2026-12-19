@@ -31,18 +31,18 @@ std::string ColourTextRead();
 bool        ColourTextWrite(const std::string& token);
 void        OptionsColour(std::vector<Option>& out);
 
-// What the other row of the colour pair must do after a change of one: its widget set to `token` (touch), and the value staged for
-// it (stage), or its stage dropped.
+// What the other row of the colour pair (the caller finds it by its Link) must do after a change of the row `changed` to `token`:
+// its widget set to `token` (touch), and the value staged for it (stage), or its stage dropped.
 struct LinkAction {
     bool        touch = false;
-    size_t      index = 0;
     bool        stage = false;
     std::string token;
 };
-LinkAction ColourLink(const Entry& changed, const std::string& token);
+LinkAction ColourLink(Link changed, const std::string& token);
 
-// The skin row's widgets: the picture and the skin's label put into the slot's button, and its click bound to the list.
-bool BuildPicture(size_t index, void* slot, void* button, const char** why);
+// The skin row's widgets: the picture and the skin's label put into the slot's button, and its click bound to the list. `changed`
+// is called with the row's index when a pick in the list changes the row.
+bool BuildPicture(size_t index, void* slot, void* button, ChangedFn changed, const char** why);
 // The row shows `token`: its label, and its picture when there is one.
 void FillPicture(const std::string& token);
 // What the row holds as its token (the skin shown).

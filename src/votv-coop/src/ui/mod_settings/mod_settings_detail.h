@@ -135,11 +135,12 @@ struct Section {
     ue_wrap::CachedObjRef ctl[kEntryCount];       // the control inside it that a player presses
     bool built = false;
 };
-Section& Sec();
+Section& Sec();   // mod_settings_objects.cpp, the lowest file: it calls none of the rest
+// An object a raw read or write is about to touch is live and of the class the call names; false, with why, when it is not.
+// (mod_settings_objects.cpp.)
+bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why);
 
 // What the section and the Binds screen's rows both build with (mod_settings_section.cpp).
-// An object a raw read or write is about to touch is live and of the class the call names; false, with why, when it is not.
-bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why);
 // A widget of a Blueprint class, made the way the game's own tree makes one; null when it was not.
 void* CreateWidget(void* owner, const wchar_t* className);
 // An expandable area as the game's own sections are: the header text, area and body spawned and styled from the donor section
@@ -153,8 +154,12 @@ bool BeginArea(void* donorOwner, const wchar_t* donorMember, void* scroll, const
 bool EndArea(void* scroll, const Area& a, const char** why);
 
 // The section (mod_settings_section.cpp).
-// Added to the started screen: false, with why, when a widget could not be made.
-bool Make(void* settings, const char** why);
+// What a row that changes by itself (the skin row's list pick) tells its caller: the row's index. The watches hand the stage's
+// OnChange, so the row kind never calls the stage.
+using ChangedFn = void (*)(size_t index);
+// Added to the started screen: false, with why, when a widget could not be made. `changed` is what the rows that change by
+// themselves call when they do.
+bool Make(void* settings, ChangedFn changed, const char** why);
 // Every row's widget set to its row's value, or one row's. No handler runs for a set (the combo's, a Direct selection, is
 // ignored by the watch).
 void FillAll();

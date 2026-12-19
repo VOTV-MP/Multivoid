@@ -119,6 +119,7 @@ bool IsPreset(const std::string& hex) {
 // ---- the skin row's widgets ----
 
 size_t g_row = SIZE_MAX;                  // the skin row's index in the table
+ChangedFn g_changed = nullptr;            // what the watches handed at the build: told when a pick changes the row
 ue_wrap::CachedObjRef g_button, g_text, g_image;
 std::string g_token;                      // the skin the row shows (the staged one, or the worn one)
 std::string g_wrote;                      // the skin Apply asked the local body for, until the body holds it
@@ -146,7 +147,7 @@ void ShowPicture() {
 void OnPick(int row, void*) {
     if (row < 0 || static_cast<size_t>(row) >= g_names.size() || g_row == SIZE_MAX) return;
     FillPicture(g_names[static_cast<size_t>(row)]);
-    OnChange(g_row);
+    if (g_changed) g_changed(g_row);
 }
 
 // The button was pressed: the usable skins, each with its picture or none yet, in the kit's list under the button.
@@ -289,17 +290,9 @@ void OptionsColour(std::vector<Option>& out) {
     out.push_back({kCustomToken, coop::text::FromUtf8Lossy(l10n::T("Custom"))});
 }
 
-LinkAction ColourLink(const Entry& changed, const std::string& token) {
+LinkAction ColourLink(Link changed, const std::string& token) {
     LinkAction a;
-    size_t n = 0;
-    const Entry* entries = Entries(n);
-    const Link want = changed.link == Link::ColourPreset ? Link::ColourText : Link::ColourPreset;
-    for (size_t i = 0; i < n; ++i)
-        if (entries[i].link == want) {
-            a.index = i;
-            break;
-        }
-    if (changed.link == Link::ColourPreset) {
+    if (changed == Link::ColourPreset) {
         // A preset (or Default) is written through the exact row; Custom leaves the exact text as the player has it.
         if (token == kCustomToken) return a;
         a.touch = a.stage = true;
@@ -322,7 +315,7 @@ LinkAction ColourLink(const Entry& changed, const std::string& token) {
 
 // ---- the skin row ----
 
-bool BuildPicture(size_t index, void* /*slot*/, void* button, const char** why) {
+bool BuildPicture(size_t index, void* /*slot*/, void* button, ChangedFn changed, const char** why) {
     void* const text = NS::DonorField(Sec().row[index].Get(), L"text_button");
     if (!ExpectClass(text, L"TextBlock", L"text_button", why)) return false;
     void* const box = NS::Spawn(L"HorizontalBox", button);
@@ -349,6 +342,7 @@ bool BuildPicture(size_t index, void* /*slot*/, void* button, const char** why) 
         return false;
     }
     g_row = index;
+    g_changed = changed;
     g_button.Set(button);
     g_text.Set(text);
     g_image.Set(image);
@@ -371,6 +365,7 @@ void OnUnmade() {
     g_text.Reset();
     g_image.Reset();
     g_row = SIZE_MAX;
+    g_changed = nullptr;
     g_token.clear();
     g_names.clear();
     g_hasPicture = false;

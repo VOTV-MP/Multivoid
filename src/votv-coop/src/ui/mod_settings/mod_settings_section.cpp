@@ -125,7 +125,7 @@ bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, voi
 }
 
 // One row of the table, made, configured, given its range and attached to its section's body.
-bool MakeRow(size_t i, const Entry& e, void* settings, void* body, const char** why) {
+bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn changed, const char** why) {
     Section& sec = Sec();
     const Spec sp = SpecOf(e.kind);
     void* row = CreateWidget(settings, L"uicomp_settingsSlot_C");
@@ -143,11 +143,11 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, const char** 
     }
     sec.row[i].Set(row);
     sec.ctl[i].Set(ctl);
-    return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, why);
+    return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, changed, why);
 }
 
 // One section: the area, its header and body spawned, styled like the game's, filled with its rows and attached to the scroll box.
-bool MakeSection(int s, void* settings, void* scroll, const char** why) {
+bool MakeSection(int s, void* settings, void* scroll, ChangedFn changed, const char** why) {
     Section& sec = Sec();
     size_t n = 0, nSections = 0;
     const Entry* entries = Entries(n);
@@ -155,7 +155,7 @@ bool MakeSection(int s, void* settings, void* scroll, const char** why) {
     Area a;
     if (!BeginArea(settings, L"EA_misc", scroll, Wide(l10n::Tc(kSectionCtx, sections[s].header)), a, why)) return false;
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].section == s && !MakeRow(i, entries[i], settings, a.body, why)) return false;
+        if (entries[i].section == s && !MakeRow(i, entries[i], settings, a.body, changed, why)) return false;
     if (!EndArea(scroll, a, why)) return false;
     sec.area[s].Set(a.area);
     return true;
@@ -199,25 +199,6 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
 
 }  // namespace
 
-Section& Sec() {
-    static Section s;
-    return s;
-}
-
-// An object a raw read or write is about to touch must be of the class the call names: a build whose screen changed shape ends the
-// build, naming the member and what it is, and not a write through a foreign layout.
-bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why) {
-    static char buf[200];
-    if (obj && R::IsLive(obj) && R::ClassNameOf(obj) == cls) return true;
-    if (!obj)
-        std::snprintf(buf, sizeof(buf), "the game's %ls is missing (wanted a %ls): the screen changed shape", what, cls);
-    else
-        std::snprintf(buf, sizeof(buf), "the game's %ls is a %ls, not a %ls: the screen changed shape", what,
-                      R::ClassNameOf(obj).c_str(), cls);
-    *why = buf;
-    return false;
-}
-
 // A widget of a Blueprint class made the way the game's own tree makes one; null when it was not.
 void* CreateWidget(void* owner, const wchar_t* className) {
     void* cls = R::FindClass(className);
@@ -257,12 +238,12 @@ bool EndArea(void* scroll, const Area& a, const char** why) {
     return true;
 }
 
-bool Make(void* settings, const char** why) {
+bool Make(void* settings, ChangedFn changed, const char** why) {
     Section& sec = Sec();
     void* scroll = NS::DonorField(settings, L"scrollboxRoot");
     if (!ExpectClass(scroll, L"ScrollBox", L"scrollboxRoot", why)) return false;
     for (int s = 0; s < kSectionCount; ++s)
-        if (!MakeSection(s, settings, scroll, why)) {
+        if (!MakeSection(s, settings, scroll, changed, why)) {
             Unmake(scroll);
             return false;
         }
