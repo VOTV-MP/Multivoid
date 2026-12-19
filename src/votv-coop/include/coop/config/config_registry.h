@@ -17,6 +17,7 @@
 #include "l10n/mark.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -124,7 +125,8 @@ const char* RetiredKeyNote(const char* key);
 bool IsCredentialKey(const char* key);
 const char* const* CredentialKeys(size_t& count);
 
-// A row's scope, whether its readers follow a set, and whether it names an address, declared with
+// A row's flags (the RowScope below is another thing; it must agree with them): whether it belongs to the server,
+// whether its readers follow a set, and whether it names an address, declared with
 // the row by CFG_ROWFLAGS in the row list: kRowServer = it belongs to the server being hosted;
 // kRowReplicated = its session value is sent to every client (Source's FCVAR_REPLICATED,
 // iconvar.h:55-62); replicated implies server.
@@ -153,13 +155,38 @@ inline constexpr size_t kServerSettingKeyMax = 24;
 inline constexpr size_t kServerSettingTextMax = 174;
 
 // The flags of `row` (a pointer into the row table; null or any other pointer: 0), and the
-// questions asked of them. Reads of one constexpr array, no walk.
+// questions asked of them (IsServerScope asks the kRowServer flag, not the RowScope). Reads of one constexpr array, no walk.
 unsigned RowFlags(const Row* row);
 bool IsServerScope(const Row* row);
 bool IsReplicated(const Row* row);
 bool IsLive(const Row* row);
 bool IsAddressRow(const Row* row);
 bool IsNotify(const Row* row);
+
+// Whose say a row's value is, declared with the row by CFG_SCOPE in the row list and checked against its flags
+// by static_asserts in config_registry.cpp (the flags stay what the readers ask; the scope is what the flags must
+// agree with). Server = the rules every player in a session lives by: kRowServer and kRowReplicated. Host = what
+// the hosting machine decides alone (its admission, its listing, its secrets): never replicated, but for the one row
+// whose value is shown to joiners. Player = a choice that shows in what other players see, hear or are told of me.
+// Machine = my own machine's setting, nobody else sees its effect. Dev = a test or drill knob. A Server, Host or
+// Dev row is bounded by nothing; a Player row names what limits it (CFG_BOUND).
+enum class RowScope : uint8_t { Server, Host, Player, Machine, Dev };
+
+// What limits a Player row: Key = the key of a Server or Host row that bounds it; Node = a permission node;
+// Validated = a check the value passes on receipt; Pending = a bound still to be built, named by its work item;
+// Unbounded = no bound, on purpose, with the reason.
+enum class BoundKind : uint8_t { Key, Node, Validated, Pending, Unbounded };
+
+struct RowBound {
+    BoundKind kind;
+    const char* text;  // never null on a row that has a bound
+};
+
+// The scope of `row`, or false for null and for any pointer outside the row table. One read of a constexpr array.
+bool ScopeOf(const Row* row, RowScope& out);
+
+// The bound of `row`, or null for a row with none (every row but a Player row) and for a pointer outside the table.
+const RowBound* BoundOf(const Row* row);
 
 // THE printed form of a config value, for every log line, ini line and report that quotes one: a
 // null row (an unknown key) is "<not shown>"; an identity or credential row "<set>"; an address
@@ -234,7 +261,15 @@ namespace rows {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) extern const EnumRow ident;
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -277,7 +312,15 @@ inline constexpr int kFontRoleDefaultFamily[] = {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) defFam,
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG

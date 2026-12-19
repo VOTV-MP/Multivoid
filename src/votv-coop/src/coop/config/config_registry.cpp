@@ -1,11 +1,12 @@
 // coop/config/config_registry.cpp -- the declarative per-key row table.
 //
 // See config_registry.h. The row LIST lives in config_registry_rows.inc (ONE
-// list); this TU expands it seven times -- index enum, Row table, font-role row
-// indices, row flags, row labels, typed handle definitions, font-role handle array -- so
-// the artifacts cannot drift. ValidateRows() is the permanent constexpr
+// list); this TU expands it eight times -- index enum, Row table, font-role row
+// indices, row flags, row labels, row scopes and bounds, typed handle definitions, font-role
+// handle array -- so the artifacts cannot drift. ValidateRows() is the permanent constexpr
 // compile gate on the table's own coherence (arc 3); the flag asserts below
-// the credential list are the same gate for the rows' scope marks.
+// the credential list are the same gate for the rows' flags, and the scope asserts
+// beside them check each row's declared scope against those flags.
 
 #include "coop/config/config_registry.h"
 
@@ -49,7 +50,15 @@ enum RowIndex : size_t {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -84,7 +93,15 @@ constexpr Row kRows[] = {
         kFontFamilyTokens[defFam], desc},
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -115,7 +132,15 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
 #define CFG_ROWFLAGS(ident, flags) \
     a[RowIndex_##ident] = (a[RowIndex_##ident] != 0 ? throw "a row is marked twice" : (flags));
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -149,7 +174,15 @@ constexpr RowLabelEntry kRowLabels[] = {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc)
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text) {&kRows[RowIndex_##ident], text},
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -169,6 +202,65 @@ constexpr bool RowsLabelledOnce() {
     return true;
 }
 static_assert(RowsLabelledOnce(), "a row is labelled twice");
+
+// ---- the row scopes and bounds (CFG_SCOPE and CFG_BOUND lines, by row identifier) --------------------------
+// A line naming no row does not compile (RowIndex_<ident>), and a row given two scopes or two bounds throws in
+// constant evaluation, which is a compile error. A row left unset by the product section stays unset, which
+// EveryRowHasAScope refuses; only the rows between CFG_DEV_DEFAULT_SCOPE and CFG_DEV_END are Dev unless they say
+// otherwise, so a row appended after CFG_DEV_END with no scope does not compile. A marker missing leaves the dev
+// rows unset, which EveryRowHasAScope refuses too.
+constexpr uint8_t kScopeUnset = 0xFF;
+struct ScopeTable {
+    std::array<uint8_t, kRowCountIndex> scopes;
+    std::array<RowBound, kRowCountIndex> bounds;  // text null = no bound
+};
+constexpr ScopeTable BuildRowScopes() {
+    ScopeTable t{};
+    for (size_t i = 0; i < kRowCountIndex; ++i) {
+        t.scopes[i] = kScopeUnset;
+        t.bounds[i] = RowBound{BoundKind::Key, nullptr};
+    }
+    size_t seen = 0;
+    size_t devFrom = kRowCountIndex;
+    size_t devTo = 0;
+#define CFG_FLAG(ident, key, section, defB, envVar, desc) ++seen;
+#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc) ++seen;
+#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc) ++seen;
+#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc) ++seen;
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc) ++seen;
+#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) ++seen;
+#define CFG_IDENTITY(ident, key, section, desc) ++seen;
+#define CFG_FONTROLE(ident, key, suffix, defFam, desc) ++seen;
+#define CFG_ROWFLAGS(ident, flags)
+#define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, which) \
+    t.scopes[RowIndex_##ident] = (t.scopes[RowIndex_##ident] != kScopeUnset ? throw "a row has two scopes" \
+                                                                            : static_cast<uint8_t>(RowScope::which));
+#define CFG_BOUND(ident, bkind, btext) \
+    t.bounds[RowIndex_##ident] = (t.bounds[RowIndex_##ident].text != nullptr ? throw "a row has two bounds" \
+                                                                             : RowBound{BoundKind::bkind, btext});
+#define CFG_DEV_DEFAULT_SCOPE devFrom = seen;
+#define CFG_DEV_END devTo = seen;
+#include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
+#undef CFG_LABEL
+#undef CFG_ROWFLAGS
+#undef CFG_FLAG
+#undef CFG_INT
+#undef CFG_FLOAT
+#undef CFG_ENUM
+#undef CFG_ENUM_FAILCLOSED
+#undef CFG_STRING
+#undef CFG_IDENTITY
+#undef CFG_FONTROLE
+    for (size_t i = devFrom; i < devTo; ++i)
+        if (t.scopes[i] == kScopeUnset) t.scopes[i] = static_cast<uint8_t>(RowScope::Dev);
+    return t;
+}
+constexpr ScopeTable kRowScopes = BuildRowScopes();
 
 // ---- the constexpr compile gate (arc 3) -------------------------------------
 constexpr bool CEq(const char* a, const char* b) {
@@ -213,7 +305,15 @@ constexpr size_t kFontRoleRowIndex[] = {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -340,7 +440,15 @@ namespace rows {
     const EnumRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -366,7 +474,15 @@ const EnumRow* const kFontRoleRows[] = {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) &rows::ident,
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_SCOPE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -532,6 +648,47 @@ constexpr bool ReplicatedDefaultsFitTheWire() {
             return false;
     return true;
 }
+
+// The declared scopes against the flags. The flags are what the readers ask (IsServerScope and the rest), so the
+// scope is the claim and the flags are the proof: a row that says it is one thing and carries the flags of another
+// does not build.
+constexpr RowScope ScopeAt(size_t i) { return static_cast<RowScope>(kRowScopes.scopes[i]); }
+constexpr bool EveryRowHasAScope() {
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (kRowScopes.scopes[i] == kScopeUnset) return false;
+    return true;
+}
+constexpr bool ServerScopeIsServerAndReplicated() {
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (ScopeAt(i) == RowScope::Server &&
+            (kRowFlags[i] & (kRowServer | kRowReplicated)) != (kRowServer | kRowReplicated))
+            return false;
+    return true;
+}
+// A Host row is the hosting machine's own call and is never sent to the players, but for one: a joiner is shown
+// whether other builds may join, so the row is replicated for display (R5, the admission rule).
+constexpr bool HostScopeIsNotReplicated() {
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (ScopeAt(i) == RowScope::Host && (kRowFlags[i] & kRowReplicated) &&
+            i != RowIndex_net_allow_other_builds)
+            return false;
+    return true;
+}
+constexpr bool OnlyServerAndHostCarryServerFlags() {
+    for (size_t i = 0; i < kRowCount; ++i) {
+        const RowScope s = ScopeAt(i);
+        if ((s == RowScope::Player || s == RowScope::Machine || s == RowScope::Dev) &&
+            (kRowFlags[i] & (kRowServer | kRowReplicated)))
+            return false;
+    }
+    return true;
+}
+// A Player row has one bound and no other row has any; CFG_BOUND on a row twice does not compile.
+constexpr bool PlayerRowsAreBoundedAlone() {
+    for (size_t i = 0; i < kRowCount; ++i)
+        if ((ScopeAt(i) == RowScope::Player) != (kRowScopes.bounds[i].text != nullptr)) return false;
+    return true;
+}
 }  // namespace
 static_assert(ReplicatedImpliesServer(), "a kRowReplicated row must also be kRowServer");
 static_assert(NoLabelledIdentity(), "a labelled row must not be Kind::Identity: a pane has no drawer for it");
@@ -547,6 +704,13 @@ static_assert(ReplicatedKeysFitTheWire(),
               "a kRowReplicated row's key is longer than kServerSettingKeyMax");
 static_assert(ReplicatedDefaultsFitTheWire(),
               "a kRowReplicated row's default text is longer than kServerSettingTextMax");
+static_assert(EveryRowHasAScope(), "a product row has no CFG_SCOPE line");
+static_assert(ServerScopeIsServerAndReplicated(), "a Server-scope row must carry kRowServer and kRowReplicated");
+static_assert(HostScopeIsNotReplicated(),
+              "a Host-scope row must not be kRowReplicated (net_allow_other_builds is the one exception)");
+static_assert(OnlyServerAndHostCarryServerFlags(),
+              "a Player, Machine or Dev row must carry neither kRowServer nor kRowReplicated");
+static_assert(PlayerRowsAreBoundedAlone(), "every Player-scope row needs one CFG_BOUND, and no other row may have one");
 
 const char* const* CredentialKeys(size_t& count) {
     count = sizeof(kCredentials) / sizeof(kCredentials[0]);
@@ -560,11 +724,33 @@ bool IsCredentialKey(const char* key) {
     return false;
 }
 
-unsigned RowFlags(const Row* row) {
-    // std::less: a total order over pointers, so a pointer outside the table is simply "outside".
+namespace {
+// The table position of `row`; false for null and for any pointer outside the table. std::less: a total
+// order over pointers, so a pointer outside the table is simply "outside".
+bool IndexOfRow(const Row* row, size_t& index) {
     const std::less<const Row*> before;
-    if (!row || before(row, kRows) || !before(row, kRows + kRowCount)) return 0;
-    return kRowFlags[static_cast<size_t>(row - kRows)];
+    if (!row || before(row, kRows) || !before(row, kRows + kRowCount)) return false;
+    index = static_cast<size_t>(row - kRows);
+    return true;
+}
+}  // namespace
+
+unsigned RowFlags(const Row* row) {
+    size_t i = 0;
+    return IndexOfRow(row, i) ? kRowFlags[i] : 0;
+}
+
+bool ScopeOf(const Row* row, RowScope& out) {
+    size_t i = 0;
+    if (!IndexOfRow(row, i)) return false;
+    out = ScopeAt(i);
+    return true;
+}
+
+const RowBound* BoundOf(const Row* row) {
+    size_t i = 0;
+    if (!IndexOfRow(row, i) || !kRowScopes.bounds[i].text) return nullptr;
+    return &kRowScopes.bounds[i];
 }
 
 bool IsServerScope(const Row* row) { return (RowFlags(row) & kRowServer) != 0; }

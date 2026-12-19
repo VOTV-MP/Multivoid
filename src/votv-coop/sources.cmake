@@ -437,6 +437,7 @@ set(VOTVCOOP_SOURCES
     src/coop/commands/action_source.cpp
     src/coop/commands/commands_selftest.cpp
     src/coop/commands/commands_cases_split.cpp
+    src/coop/commands/config_scope_selftest.cpp
     src/coop/commands/commands_cases_moderation.cpp
     src/coop/commands/commands_cases_projected.cpp
     src/coop/commands/commands_cases_settings.cpp

@@ -7,6 +7,7 @@
 #include "coop/bug_report/report_core.h"
 #include "coop/build_trust/build_trust.h"
 #include "coop/commands/commands_selftest.h"
+#include "coop/commands/config_scope_selftest.h"
 #include "coop/comms/chat_rate.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/creatures/kerfur_command_wire.h"
@@ -98,6 +99,10 @@ void RunAll() {
     // And the commands' line splitter, target resolver, registry and dispatcher: a resolver that
     // picks the wrong player kicks the wrong player, and a wrong pick reads as working until then.
     coop::commands::RunSelftest();
+    // And the bounds the config registry's rows name: a Key bound that names a row no host controls, or a Node bound
+    // that names no node, reads as a bound until someone relies on it. It sits in coop/commands, not beside the config
+    // selftest, because a Node bound reads the command registry and coop/config including coop/commands would be a cycle.
+    coop::commands::RunConfigScopeSelftest();
     // And the bug report's redactor, form check and the printed forms it rests on: a redactor that
     // misses a shape leaves a stranger's address in a file a player sends, and nothing else notices.
     coop::bug_report::RunSelftest();
