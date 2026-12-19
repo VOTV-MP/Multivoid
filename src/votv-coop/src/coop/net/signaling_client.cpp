@@ -319,34 +319,6 @@ void SignalingClient::CloseSocketLocked() {
     // the Enqueue cap bounds the queue meanwhile.
 }
 
-// getaddrinfo once, on the constructing thread; the result is cached for reconnects.
-void SignalingClient::ResolveServerAddr() {
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
-    addrinfo* res = nullptr;
-    const int gai = getaddrinfo(host_.c_str(), service_.c_str(), &hints, &res);
-    if (gai != 0 || !res) {
-        UE_LOGW("signaling: getaddrinfo('%s') failed (%d)",
-                endpoint_log::LogEndpoint(endpoint_log::JoinHostPort(host_, service_)).c_str(),
-                gai);
-        if (res) freeaddrinfo(res);
-        resolved_ = false;
-        return;
-    }
-    resolvedFamily_ = res->ai_family;
-    resolvedLen_ = static_cast<int>(res->ai_addrlen);
-    const size_t n = res->ai_addrlen < sizeof(resolvedAddr_) ? res->ai_addrlen
-                                                             : sizeof(resolvedAddr_);
-    std::memcpy(resolvedAddr_, res->ai_addr, n);
-    resolved_ = true;
-    freeaddrinfo(res);
-    UE_LOGI("signaling: resolved %s (family=%d)",
-            endpoint_log::LogEndpoint(endpoint_log::JoinHostPort(host_, service_)).c_str(),
-            resolvedFamily_);
-}
-
 void SignalingClient::ConnectLocked() {
     CloseSocketLocked();
     if (!resolved_) {
