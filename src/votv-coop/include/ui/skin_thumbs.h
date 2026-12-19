@@ -35,6 +35,10 @@ void Request(const std::vector<std::string>& names);
 // false pauses the bake.
 void Tick(bool shown);
 
+// The surface that shows pictures went off screen: a shot timed across the frames it needs is timed again when the surface returns.
+// Called on that edge, not every frame (Tick(false) is called every frame of a world with no surface).
+void Hidden();
+
 // The skin's picture as a UTexture2D built from its file, once per file and kept (rooted against the collector), or null while
 // the skin has none. Game thread.
 void* TextureFor(const std::string& name);

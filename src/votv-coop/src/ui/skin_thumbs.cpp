@@ -209,10 +209,7 @@ void Request(const std::vector<std::string>& names) {
 
 void Tick(bool shown) {
     TakeWorldChange();
-    if (!shown) {
-        g_wornTick = 0;   // a shot half-timed when the section hid is timed again from the next sighting of the worn skin
-        return;
-    }
+    if (!shown) return;
     ++g_tick;
     if (g_active < 0) {
         for (size_t i = 0; i < g_entries.size(); ++i) {
@@ -246,6 +243,10 @@ void Tick(bool shown) {
     const double applyMs = QpcMs() - g_requestAt;
     e.state = Bake(e, applyMs) ? State::Ready : State::Failed;
     g_active = -1;
+}
+
+void Hidden() {
+    g_wornTick = 0;   // a shot half-timed when the surface hid is timed again from the next sighting of the worn skin
 }
 
 void* TextureFor(const std::string& name) {

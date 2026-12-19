@@ -183,8 +183,8 @@ void Pass(const char* shot) {
 
 // The bake runs while the probe says a surface is showing; each skin it finishes is judged by its file.
 void StepBaking(uint64_t now) {
-    // The preview's tick is the Profile section's, which this probe stands in for.
-    SP::Tick();
+    // The preview's tick is TickProfile's, which runs in every world. The bake's own tick is asked for here with `shown` true:
+    // this probe's arms run with no settings screen, and TickProfile bakes only while the Profile section is on screen.
     ST::Tick(true);
     for (const std::string& n : g_queue) {
         if (ST::StateOf(n) == ST::State::Failed) {

@@ -439,6 +439,7 @@ void Tick() {
     SP::Tick();
     const bool shown = EvaluateShown();
     if (shown && !g_shown) OnShown();
+    if (!shown && g_shown) ST::Hidden();
     g_shown = shown;
     if (shown) {
         coop::skins::ResolvePending(2);
