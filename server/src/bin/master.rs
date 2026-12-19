@@ -23,7 +23,7 @@ use coop_server::lobby::{
     dispatch_post, h_browse, latest_answer, lock_state, parse_latest_games, resolve_client_ip, sweeper, LATEST_URL,
     STATE,
 };
-use coop_server::master_config::{blocked_faults, config_faults, CFG};
+use coop_server::master_config::{blocked_faults, code_secret_faults, config_faults, CFG};
 use coop_server::thanks::{thanks_answer, Answer};
 use coop_server::tls;
 use serde_json::{json, Value};
@@ -180,12 +180,15 @@ async fn main() {
     );
     // A block-list entry that is not a key identity would match no host and say nothing.
     faults.extend(blocked_faults(&env_str("COOP_BLOCKED_IDENTITIES", "")));
+    // Without the secret no join code's tag can be signed or checked, and a code could not outlive a restart.
+    faults.extend(code_secret_faults(&env_str("COOP_CODE_SECRET", "")));
     for fault in &faults {
         log(&format!("FATAL: {fault}"));
     }
     if !faults.is_empty() {
         std::process::exit(1);
     }
+    log(&format!("code secret loaded ({} bytes), {} unmatched codes a minute", CFG.code_secret.len(), CFG.join_code_miss_per_min));
     // Where the signaling relay answers whether a Brokered host's key is registered (its query port).
     let query = reach_signal::query_addr(&env_str("COOP_SIGNALING_QUERY_ADDR", "")).unwrap_or_else(|e| {
         log(&format!("FATAL: {e}"));

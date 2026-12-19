@@ -10,7 +10,7 @@ them.
 
 | bin | default port | env |
 |---|---|---|
-| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_URI` |
+| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_CODE_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_JOIN_CODE_MISS_PER_MIN` (600), `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_URI` |
 | `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`*, `COOP_SIGNALING_QUERY_PORT` (10002, bound to 127.0.0.1 only) |
 
 Both binaries bind `COOP_BIND` (default `0.0.0.0`, every interface). A local test run sets
@@ -49,7 +49,7 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
 
 ## The wire
 
-- **Endpoints**: `/v1/host/challenge`, `/v1/host`, `/v1/heartbeat`, `/v1/leave`, `/v1/visibility`, `/v1/join`,
+- **Endpoints**: `/v1/host/challenge`, `/v1/host`, `/v1/heartbeat`, `/v1/leave`, `/v1/visibility`, `/v1/join`, `/v1/code/renew`,
   `/v1/lobbies`, `/v1/lobby`, `/v1/find`, `/v1/latest`, `/v1/thanks`, `/healthz`. The mod's side is
   `coop/net/lobby_client`, `coop/net/lobby_detail`, `coop/net/lobby_find` and `coop/net/lobby_announcer`.
 - **The roster facts** (`src/lobby/roster.rs`): a create and every beat may carry the host's `day` (the
@@ -77,6 +77,22 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
   checked, so never shown. Start the relay first: the master logs an error at its start when the query
   port is silent. `/v1/join` by id answers a hidden row exactly as an id nobody holds
   (`404 {"error":"lobby not found"}`), and is otherwise unaffected by the check. [?]
+- **Join codes** (`src/lobby/join_code.rs`): every create is answered with `code` (8 characters of
+  `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, drawn from the OS CSPRNG, unique among the live rows) and `codeTag`
+  (HMAC-SHA256 under `COOP_CODE_SECRET` over the code and the host's key, 64 hex). Both go to the host alone
+  and appear in no list, detail or find. A same-key create keeps its row's code; after a restart the host
+  sends `{code, codeTag}` back and the master keeps the code when the tag verifies for that proved key and
+  no other row holds it, else it draws a fresh one in the same answer shape. `POST /v1/code/renew`
+  (`{sessionId, token}`) answers a new `code` and `codeTag` and ends the old code at once. `POST /v1/join`
+  `{"code"}` takes the code in any case, with or without one dash after the fourth character, and answers as a
+  join by id does, for a hidden row too (a code is a hidden row's only door). A malformed code, or a body
+  naming both `lobbyId` and `code`, is `400 {"error":"bad code"}`; a code no row holds is
+  `404 {"error":"no such code"}`. Two budgets, apart from `/v1/join`'s: 10 requests a minute per address
+  bucket (`429 rate`), and `COOP_JOIN_CODE_MISS_PER_MIN` (default 600) codes that match nothing for the
+  whole master, spent by misses only (`429 busy`, asked before the lookup). The master logs no character of
+  a code; the sweeper prints a count of misses. `COOP_CODE_SECRET` is hex, at least 64 characters, and the
+  master refuses to start without it; a restart with the same secret keeps every host's code, another
+  secret voids them. [?]
 - **The operator's lever on a name or a description**: the block is asked on every beat as well as at the
   create. To take an abusive lobby off, read its `identity` from `/v1/lobbies`, add it to
   `COOP_BLOCKED_IDENTITIES` and restart the master (the variable is read once, at start): the lobby

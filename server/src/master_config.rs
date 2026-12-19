@@ -18,6 +18,46 @@ pub struct Config {
     pub min_listed_proto: i64,
     /// `COOP_BLOCKED_IDENTITIES`: key identities (`gen:<64 hex>`) the operator keeps off the list.
     pub blocked_identities: Vec<String>,
+    /// `COOP_CODE_SECRET` decoded: the key a join code's tag is signed with. Empty only when the master
+    /// is about to refuse to start (`code_secret_faults`).
+    pub code_secret: Vec<u8>,
+    /// `COOP_JOIN_CODE_MISS_PER_MIN`: how many codes that match no lobby the whole master answers a minute.
+    pub join_code_miss_per_min: usize,
+}
+
+/// The least a code secret is: 32 bytes, 64 hex characters.
+pub const CODE_SECRET_MIN_HEX: usize = 64;
+/// `COOP_JOIN_CODE_MISS_PER_MIN` when it is not set.
+pub const JOIN_CODE_MISS_PER_MIN_DEFAULT: i64 = 600;
+
+/// `COOP_CODE_SECRET` as written, decoded: hex (either case), an even count of at least 64 characters.
+pub fn parse_code_secret(raw: &str) -> Option<Vec<u8>> {
+    let s = raw.trim();
+    if s.len() < CODE_SECRET_MIN_HEX || s.len() % 2 != 0 {
+        return None;
+    }
+    s.as_bytes()
+        .chunks(2)
+        .map(|pair| {
+            let hi = (pair[0] as char).to_digit(16)?;
+            let lo = (pair[1] as char).to_digit(16)?;
+            Some(((hi << 4) | lo) as u8)
+        })
+        .collect()
+}
+
+/// What is wrong with `COOP_CODE_SECRET` as written, one line each; empty when it may start. The value
+/// is never part of a line.
+pub fn code_secret_faults(raw: &str) -> Vec<String> {
+    if raw.trim().is_empty() {
+        return vec!["COOP_CODE_SECRET not set -- a join code's tag has no key to be signed with".to_string()];
+    }
+    if parse_code_secret(raw).is_none() {
+        return vec![format!(
+            "COOP_CODE_SECRET is not hex of an even length, at least {CODE_SECRET_MIN_HEX} characters (32 bytes)"
+        )];
+    }
+    Vec::new()
 }
 
 /// Whether a (canonical) name points back at the machine that dials it: `localhost`, a 0.0.0.0 or
@@ -157,6 +197,9 @@ impl Config {
             public_names,
             min_listed_proto: env_int("COOP_MIN_LISTED_PROTO", 0).max(0),
             blocked_identities: parse_blocked_identities(&env_str("COOP_BLOCKED_IDENTITIES", "")).0,
+            code_secret: parse_code_secret(&env_str("COOP_CODE_SECRET", "")).unwrap_or_default(),
+            join_code_miss_per_min: env_int("COOP_JOIN_CODE_MISS_PER_MIN", JOIN_CODE_MISS_PER_MIN_DEFAULT)
+                .clamp(1, 1_000_000) as usize,
         }
     }
 }
@@ -165,7 +208,24 @@ pub static CFG: LazyLock<Config> = LazyLock::new(Config::from_env);
 
 #[cfg(test)]
 mod tests {
-    use super::{blocked_faults, config_faults, is_loopback_name, parse_blocked_identities, parse_public_names};
+    use super::{
+        blocked_faults, code_secret_faults, config_faults, is_loopback_name, parse_blocked_identities, parse_code_secret,
+        parse_public_names,
+    };
+
+    #[test]
+    fn a_code_secret_is_hex_of_at_least_32_bytes_and_a_fault_never_prints_it() {
+        let good = "ab".repeat(32);
+        assert_eq!(parse_code_secret(&good).map(|k| k.len()), Some(32));
+        assert_eq!(parse_code_secret(&format!(" {} ", "AB".repeat(40))).map(|k| k.len()), Some(40));
+        assert!(code_secret_faults(&good).is_empty());
+        for bad in ["", "  ", &"ab".repeat(31), &format!("{good}a"), &format!("{good}zz"), &"é".repeat(40)] {
+            let faults = code_secret_faults(bad);
+            assert_eq!(faults.len(), 1, "'{bad}' was accepted");
+            assert!(parse_code_secret(bad).is_none());
+            assert!(bad.trim().is_empty() || !faults[0].contains(bad), "the fault printed the secret");
+        }
+    }
 
     #[test]
     fn loopback_names_are_recognised() {

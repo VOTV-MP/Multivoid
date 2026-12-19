@@ -58,6 +58,26 @@ impl RateTable {
     /// Count one event of `key` against `limit` events per `window`: true when it is within the
     /// limit. A request that is refused still counts as the key being seen.
     pub fn hit(&mut self, key: &str, now: Instant, window: Duration, limit: usize) -> bool {
+        self.count(key, now, window, Some(limit))
+    }
+
+    /// Whether one more event of `key` would be within `limit` events per `window`, counting nothing:
+    /// a key the table does not hold is within. For a budget that only some outcomes spend: ask first,
+    /// then `charge` when the outcome is one of them.
+    pub fn would_allow(&self, key: &str, now: Instant, window: Duration, limit: usize) -> bool {
+        self.slots
+            .get(key)
+            .map_or(true, |slot| slot.stamps.iter().filter(|ts| now.duration_since(**ts) < window).count() < limit)
+    }
+
+    /// Count one event of `key` that was already allowed (`would_allow`), with no limit asked.
+    pub fn charge(&mut self, key: &str, now: Instant, window: Duration) {
+        self.count(key, now, window, None);
+    }
+
+    /// The one counting step: the key is seen (recency), its stamps slide, and the event is counted when
+    /// it is within `limit` (always, for none).
+    fn count(&mut self, key: &str, now: Instant, window: Duration, limit: Option<usize>) -> bool {
         if !self.slots.contains_key(key) {
             self.make_room();
             let name: Arc<str> = Arc::from(key);
@@ -69,7 +89,7 @@ impl RateTable {
         slot.seq = seq;
         self.recency.push_back((seq, Arc::clone(&slot.name)));
         slot.stamps.retain(|ts| now.duration_since(*ts) < window);
-        let within = slot.stamps.len() < limit;
+        let within = limit.map_or(true, |limit| slot.stamps.len() < limit);
         if within {
             slot.stamps.push(now);
         }
@@ -186,6 +206,37 @@ mod tests {
         let (mut t, now) = (RateTable::new(50), Instant::now());
         for i in 0..20_000 {
             hit(&mut t, if i % 2 == 0 { "x" } else { "y" }, now);
+        }
+        assert!(t.recency.len() <= 2 * t.len() + SLACK + 1, "the queue held {} entries", t.recency.len());
+    }
+
+    #[test]
+    fn would_allow_counts_nothing_and_charge_spends_one_event() {
+        let (mut t, now) = (RateTable::new(8), Instant::now());
+        assert!(t.would_allow("g", now, W, 3), "a key the table does not hold was refused");
+        assert!(t.is_empty(), "asking created the key");
+        for _ in 0..10 {
+            assert!(t.would_allow("g", now, W, 3), "asking spent the budget");
+        }
+        for i in 0..3 {
+            assert!(t.would_allow("g", now, W, 3), "refused before the budget was spent, at {i}");
+            t.charge("g", now, W);
+        }
+        assert!(!t.would_allow("g", now, W, 3), "the spent budget still allowed");
+        assert!(t.would_allow("g", now + W, W, 3), "the window did not slide");
+    }
+
+    #[test]
+    fn a_charge_keeps_its_key_seen_and_the_queue_bounded() {
+        let (mut t, now) = (RateTable::new(3), Instant::now());
+        for k in ["a", "b", "c"] {
+            t.charge(k, now, W);
+        }
+        t.charge("a", now, W);
+        assert!(hit(&mut t, "d", now));
+        assert!(t.contains("a") && t.contains("c") && t.contains("d") && !t.contains("b"));
+        for _ in 0..5_000 {
+            t.charge("a", now + Duration::from_secs(61), W);
         }
         assert!(t.recency.len() <= 2 * t.len() + SLACK + 1, "the queue held {} entries", t.recency.len());
     }

@@ -1,6 +1,7 @@
 //! The create domain: `/v1/host/challenge` and `/v1/host`, the handlers that list a lobby, and the
 //! row-table helpers they alone use (replace by key, the per-address count, the eviction).
 
+use super::join_code;
 use super::reach::{self, CheckState};
 use super::roster::apply_facts;
 use super::{
@@ -78,8 +79,8 @@ pub fn h_challenge(state: &mut MasterState, now: Instant, ip: &str) -> (u16, Val
     (200, json!({"nonce": state.nonces.issue(&ip_bucket(ip), now)}))
 }
 
-/// What `h_host` reads from outside the request: the clock, this master's names, the floor, the block list,
-/// and the TCP peer the request arrived from.
+/// What the handlers read from outside the request: the clock, this master's names, the floor, the block list,
+/// the TCP peer the request arrived from, and the join codes' secret and miss budget.
 pub struct HostCtx<'a> {
     pub now: Instant,
     pub names: &'a [String],
@@ -88,6 +89,10 @@ pub struct HostCtx<'a> {
     pub blocked: &'a [String],
     /// The socket peer, not the address resolved from a proxy header: the one address a request proves.
     pub peer: IpAddr,
+    /// `COOP_CODE_SECRET`: the key a join code's tag is signed and checked with (`join_code`).
+    pub code_secret: &'a [u8],
+    /// `COOP_JOIN_CODE_MISS_PER_MIN`: the master-wide budget of codes that match no lobby.
+    pub code_miss_per_min: usize,
 }
 
 impl HostCtx<'static> {
@@ -98,16 +103,30 @@ impl HostCtx<'static> {
             min_listed_proto: CFG.min_listed_proto,
             blocked: &CFG.blocked_identities,
             peer,
+            code_secret: &CFG.code_secret,
+            code_miss_per_min: CFG.join_code_miss_per_min,
         }
     }
 }
+
+/// The code secret a test context signs with.
+#[cfg(test)]
+pub const TEST_CODE_SECRET: [u8; 32] = [0x5c; 32];
 
 #[cfg(test)]
 impl<'a> HostCtx<'a> {
     /// A context for a test: the peer is a documentation address, so a test's own `ip` argument reads as
     /// one that came from a header unless it sets `peer` to match.
     pub fn test(now: Instant, names: &'a [String], min_listed_proto: i64, blocked: &'a [String]) -> HostCtx<'a> {
-        HostCtx { now, names, min_listed_proto, blocked, peer: IpAddr::from([192, 0, 2, 1]) }
+        HostCtx {
+            now,
+            names,
+            min_listed_proto,
+            blocked,
+            peer: IpAddr::from([192, 0, 2, 1]),
+            code_secret: &TEST_CODE_SECRET,
+            code_miss_per_min: crate::master_config::JOIN_CODE_MISS_PER_MIN_DEFAULT as usize,
+        }
     }
 }
 
@@ -207,6 +226,8 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     // announcing for its whole hosting. The new row keeps `reached` only when it is the same host at the same
     // place (same key, same address, same port): a different key starts unreached.
     let by_key = if lo.proved { rows_of_key(state, &lo.host_identity) } else { Vec::new() };
+    // The code the key's own row holds now, read before that row goes: it is what a same-key create keeps.
+    let kept_code = by_key.first().and_then(|(sid, _)| state.lobbies.get(sid)).map(|row| row.code.clone());
     let mut replaced = by_key.clone();
     replaced.extend(rows_at_endpoint(state, &lo).into_iter().filter(|row| !by_key.contains(row)));
     let same_host_there = |sid: &String| {
@@ -232,6 +253,8 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     for (sid, public_id) in &replaced {
         drop_lobby(state, sid, public_id);
     }
+    // After the replaced rows' codes are free, so the same key may reclaim its own.
+    lo.code = join_code::choose(state, ctx.code_secret, &lo, kept_code, body);
     lo.generation = state.next_generation();
     lo.reached = inherits_reached;
     lo.check = CheckState::at_create(&lo, body, ctx.now);
@@ -243,6 +266,7 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     let token = lo.token.clone();
     let conn = lo.conn.clone();
     let is_direct = conn == "direct";
+    let (code, code_tag) = join_code::told(ctx.code_secret, &lo.code, &host_identity);
 
     // Room is made only for a create that passed every check above: a refused one must cost
     // nobody else their lobby.
@@ -250,6 +274,7 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     let said = format!("host {lobby_id} '{}' game={} ({}) b{}", lo.name, lo.game, lo.game_build, lo.proto);
     let said = format!("{said} {} from {ip}", if lo.proved { "proved" } else { "unproved" });
     state.lobby_by_public.insert(lobby_id.clone(), session_id.clone());
+    state.code_index.insert(code.clone(), session_id.clone());
     state.lobbies.insert(session_id.clone(), lo);
     log(&format!("{said} ({} live)", state.lobbies.len()));
 
@@ -260,6 +285,8 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     resp.insert("token".into(), json!(token));
     resp.insert("conn".into(), json!(conn));
     resp.insert("reach".into(), json!(told));
+    resp.insert("code".into(), json!(code));
+    resp.insert("codeTag".into(), json!(code_tag));
     // A DIRECT host never touches signaling/ICE -> no creds. P2P hosts get the block.
     // TURN cred is bound to the client's IP bucket (audit M2), not the host identity.
     if !is_direct {

@@ -16,11 +16,13 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub mod host;
+pub mod join_code;
 pub mod reach;
 pub mod reach_probe;
 pub mod reach_signal;
 pub mod roster;
 use host::{h_challenge, h_host, HostCtx};
+use join_code::{h_code_renew, route_join, RL_JOIN_CODE};
 use reach::CheckState;
 use roster::{apply_facts, h_find, h_lobby, Player};
 
@@ -187,6 +189,8 @@ pub struct Lobby {
     pub generation: u64,
     pub created_at: Instant,
     pub check: CheckState, // `reach`: the row's started flag, its target and its check schedule
+    // The join code (`join_code`), given to the host alone; "" for a row no create made (a test's).
+    pub code: String,
     // The host's TURN credential by this record; None for a lobby that holds none (a direct one, or a
     // master with no TURN configured).
     pub turn: Option<HostTurn>,
@@ -294,6 +298,7 @@ impl Lobby {
             generation: 0,
             created_at: now,
             check: CheckState::new(now),
+            code: String::new(),
             turn: None,
             links: LobbyLinks::default(),
             day: 0,
@@ -310,6 +315,8 @@ impl Lobby {
 pub struct MasterState {
     pub lobbies: HashMap<String, Lobby>,      // sessionId -> Lobby
     pub lobby_by_public: HashMap<String, String>, // lobbyId -> sessionId
+    pub code_index: HashMap<String, String>,      // join code -> sessionId (`join_code`)
+    pub code_misses: u64,                         // codes that matched no lobby since the sweeper last said
     pub rate: RateTable, // "ipbucket|class" -> recent timestamps, capped at MAX_RATE_KEYS
     pub cache_t: Option<Instant>,
     // Arc so /v1/lobbies can clone the cached body cheaply under the lock and write the
@@ -332,6 +339,8 @@ impl MasterState {
             generation_seq: 0,
             lobbies: HashMap::new(),
             lobby_by_public: HashMap::new(),
+            code_index: HashMap::new(),
+            code_misses: 0,
             rate: RateTable::new(MAX_RATE_KEYS),
             nonces: Nonces::new(),
             cache_t: None,
@@ -447,8 +456,13 @@ pub fn h_browse(state: &mut MasterState, ip: &str) -> Option<Arc<Vec<u8>>> {
 }
 
 
+/// Remove a row and every index entry that names it, its join code included.
 pub fn drop_lobby(state: &mut MasterState, session_id: &str, lobby_id: &str) {
-    state.lobbies.remove(session_id);
+    if let Some(lo) = state.lobbies.remove(session_id) {
+        if state.code_index.get(&lo.code).is_some_and(|sid| sid == session_id) {
+            state.code_index.remove(&lo.code);
+        }
+    }
     state.lobby_by_public.remove(lobby_id);
 }
 
@@ -584,6 +598,12 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
     let Some(lo) = found else {
         return (404, json!({"error": "lobby not found"}));
     };
+    join_answer(lo, ip)
+}
+
+/// What a join answers for a row it found, by id or by code: a Direct row's address, a Brokered row's
+/// signaling details and credentials. Whether the row may be joined is the caller's to decide.
+pub fn join_answer(lo: &Lobby, ip: &str) -> (u16, Value) {
     // lo.locked is a browser UI hint, and THE GATE BEHIND IT NOW EXISTS (2026-08-31, game
     // proto 149): a joiner proves knowledge of the lobby password inside the peer-admission
     // exchange and a wrong or missing proof is refused before a seat is spent. The master
@@ -711,7 +731,8 @@ pub fn dispatch_post(path: &str, peer: IpAddr, ip: &str, body: &Value) -> Option
         "/v1/heartbeat" => h_heartbeat(&mut state, &HostCtx::live(peer), ip, body),
         "/v1/leave" => h_leave(&mut state, ip, body),
         "/v1/visibility" => h_visibility(&mut state, ip, body),
-        "/v1/join" => h_join(&mut state, ip, body),
+        "/v1/join" => route_join(&mut state, &HostCtx::live(peer), ip, body),
+        "/v1/code/renew" => h_code_renew(&mut state, &HostCtx::live(peer), ip, body),
         "/v1/lobby" => h_lobby(&mut state, Instant::now(), ip, body),
         "/v1/find" => h_find(&mut state, ip, body),
         _ => return None,
@@ -720,10 +741,13 @@ pub fn dispatch_post(path: &str, peer: IpAddr, ip: &str, body: &Value) -> Option
 }
 
 pub async fn sweeper() {
-    let max_window = [RL_CHALLENGE.0, RL_CREATE.0, RL_JOIN.0, RL_MUTATE.0, RL_BROWSE.0, RL_LOBBY.0, RL_FIND.0, RL_FIND_ALL.0]
-        .into_iter()
-        .max()
-        .unwrap();
+    let max_window = [
+        RL_CHALLENGE.0, RL_CREATE.0, RL_JOIN.0, RL_MUTATE.0, RL_BROWSE.0, RL_LOBBY.0, RL_FIND.0, RL_FIND_ALL.0,
+        RL_JOIN_CODE.0, join_code::MISS_WINDOW,
+    ]
+    .into_iter()
+    .max()
+    .unwrap();
     loop {
         tokio::time::sleep(Duration::from_secs(30)).await;
         let now = Instant::now();
@@ -744,6 +768,11 @@ pub async fn sweeper() {
         let forgotten = state.rate.take_forgotten();
         if forgotten > 0 {
             log(&format!("rate table at its cap: forgot {forgotten} least-recently-seen keys to admit new ones"));
+        }
+        // Never a line per miss, and never a character of a code: a count is all the master says of them.
+        let misses = std::mem::take(&mut state.code_misses);
+        if misses > 0 {
+            log(&format!("join code: {misses} codes matched no lobby since the last sweep"));
         }
     }
 }
