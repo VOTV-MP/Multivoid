@@ -273,6 +273,11 @@ void DevExpectLastSize(const wchar_t* property, int32_t size) {
     g_target[t].sigState = -1;
 }
 
+bool SignatureRefused(const wchar_t* property) {
+    const int t = TargetOf(property);
+    return t >= 0 && g_target[t].sig && g_target[t].sigState == 0;
+}
+
 void UnbindDelegate(void* widget, const wchar_t* property) {
     if (!GT::IsGameThread()) {
         UE_LOGE("[widget_click] UnbindDelegate called off the game thread -- refused");

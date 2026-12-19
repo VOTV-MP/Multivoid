@@ -46,6 +46,10 @@ bool BindClicked(void* button, Handler onClicked);
 // signature check is left as it is; -1 restores the layout in the table. Game thread only, before the bind.
 void DevExpectLastSize(const wchar_t* property, int32_t size);
 
+// True when `property`'s live signature was read and differs from the layout its handler reads, so a refused bind of it was
+// refused for that and not for a class that did not load or a property that did not resolve.
+bool SignatureRefused(const wchar_t* property);
+
 // Stops catching `widget`'s `property`. The engine's array keeps its entry, so the table keeps the widget's row, handler
 // cleared, to remember that the function belongs to this property for the widget's life: a later bind of another property of
 // the widget that shares the function is refused (its event would reach the wrong handler), and a bind of the same

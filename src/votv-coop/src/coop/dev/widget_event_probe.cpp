@@ -93,14 +93,14 @@ float    g_lo = 0.f, g_hi = 1.f;
 // What the handlers saw.
 struct Slide { uint32_t count = 0, noBuffer = 0, outOfRange = 0, dupes = 0; float first = 0.f, last = 0.f; };
 Slide    g_slide;
-uint32_t g_scrollCount = 0, g_scrollNoBuffer = 0;
+uint32_t g_scrollCount = 0;
 float    g_scrollLast = 0.f;
 
 // What each leg started from.
 float    g_valueBefore = 0.f, g_fractionBefore = 0.f;
 uint32_t g_countBefore = 0, g_dragEvents = 0, g_atUp = 0;
 int      g_wheelAt = 0;
-bool     g_setValueBroadcast = false, g_setOffsetBroadcast = false;
+bool     g_setValueBroadcast = false, g_setOffsetBroadcast = false, g_held = false;   // g_held: a button-down posted, its up not
 uint32_t g_wheelEvents[kWheelSteps] = {};
 
 void Go(Step s) {
@@ -108,19 +108,23 @@ void Go(Step s) {
     g_stepMs = ::GetTickCount64();
 }
 
-// Gives the page and the pointer back whatever the verdict.
+// Gives the button, the pointer and the page back whatever the verdict. A page that was never added to the switcher (a refused
+// bind) is only let go: its widgets are unreferenced and the engine collects them.
 void Cleanup() {
+    if (g_held) PC::PostUp(g_aim);
+    g_held = false;
     ui::native_pointer::Release();
     if (g_slider.Raw()) WC::Unbind(g_slider.Raw());
     if (g_scroll.Raw()) WC::Unbind(g_scroll.Raw());
     void* const menu = g_menu.Get();
     void* const switcher = menu ? NS::DonorField(menu, L"switcher_widgets") : nullptr;
     void* const root = g_root.Get();
-    if (switcher && root) {
+    if (switcher && root && g_index >= 0) {
         const std::optional<int32_t> now = U::SwitcherIndex(switcher);
         if (now && *now == g_index && g_prior >= 0) NS::SetPage(switcher, g_prior);
         U::RemoveChild(switcher, root);
     }
+    g_slider.Reset(), g_scroll.Reset(), g_root.Reset();
 }
 
 void Finish(RV::Outcome o, const char* what) {
@@ -138,6 +142,12 @@ void FinishF(RV::Outcome o, const char* fmt, ...) {
     std::vsnprintf(buf, sizeof(buf), fmt, args);
     va_end(args);
     Finish(o, buf);
+}
+
+// A verdict said from a function that answers false.
+bool Refuse(RV::Outcome o, const char* what) {
+    Finish(o, what);
+    return false;
 }
 
 // The two handlers: widget_click calls them inside the delegate's dispatch, with the delegate's own buffer (one float at +0).
@@ -159,10 +169,7 @@ void OnSlide(void* widget, void* params) {
 void OnScrolled(void* widget, void* params) {
     if (!g_scroll.Is(widget)) return;
     ++g_scrollCount;
-    if (!params) {
-        ++g_scrollNoBuffer;
-        return;
-    }
+    if (!params) return;
     g_scrollLast = *static_cast<const float*>(params);
     if (g_scrollCount <= 12) UE_LOGI("%s: OnUserScrolled #%u offset %.2f", kTag, g_scrollCount, double(g_scrollLast));
 }
@@ -230,19 +237,14 @@ bool AimDone(PC::Aimed a) {
 
 // The page: a slider and a scroll box of rows in the shell's column, bound, and put on the switcher.
 bool BuildPage(void* switcher) {
-    if (!NS::BuildWindowShell(switcher, 560.f, 520.f, L"widget event probe", g_shell)) {
-        Finish(RV::Outcome::Invalid, "the page's window could not be built");
-        return false;
-    }
+    if (!NS::BuildWindowShell(switcher, 560.f, 520.f, L"widget event probe", g_shell))
+        return Refuse(RV::Outcome::Invalid, "the page's window could not be built");
     void* const col = g_shell.column;
     void* const sliderBox = NS::Spawn(L"SizeBox", col);
     void* const slider = sliderBox ? NS::Spawn(L"Slider", sliderBox) : nullptr;
     void* const scrollBox = NS::Spawn(L"SizeBox", col);
     void* const scroll = scrollBox ? NS::Spawn(L"ScrollBox", scrollBox) : nullptr;
-    if (!slider || !scroll) {
-        Finish(RV::Outcome::Invalid, "the slider or the scroll box could not be made");
-        return false;
-    }
+    if (!slider || !scroll) return Refuse(RV::Outcome::Invalid, "the slider or the scroll box could not be made");
     const auto place = [col](void* box, void* child, float height) {
         U::SetSizeBoxWidth(box, 480.f);
         U::SetSizeBoxHeight(box, height);
@@ -261,26 +263,23 @@ bool BuildPage(void* switcher) {
     g_root.Set(g_shell.root);
     g_lo = FloatField(slider, L"MinValue", 0.f);
     g_hi = FloatField(slider, L"MaxValue", 1.f);
-    if (!SliderSet(kSliderStart)) {
-        Finish(RV::Outcome::Invalid, "the slider's SetValue did not resolve");
-        return false;
-    }
+    if (!SliderSet(kSliderStart)) return Refuse(RV::Outcome::Invalid, "the slider's SetValue did not resolve");
     if (ModeNow() == Mode::Red) WC::DevExpectLastSize(kOnValue, 8);
     if (!WC::BindDelegate(slider, kOnValue, &OnSlide)) {
-        FinishF(RV::Outcome::Fail, "the bind of the slider's %ls was refused (its [ERROR] line says why)", kOnValue);
+        const bool bySignature = WC::SignatureRefused(kOnValue);
+        if (ModeNow() == Mode::Red && !bySignature)
+            return Refuse(RV::Outcome::Invalid, "the red's bind was refused, but not by the signature check: it proves nothing");
+        FinishF(RV::Outcome::Fail, "the bind of the slider's %ls was refused %s", kOnValue,
+                bySignature ? "by its signature check: the live signature is not the layout the handler reads"
+                            : "(not by the signature check; its [ERROR] line says why)");
         return false;
     }
-    if (!WC::BindDelegate(scroll, kOnScroll, &OnScrolled)) {
-        FinishF(RV::Outcome::Fail, "the bind of the scroll box's %ls was refused (its [ERROR] line says why)", kOnScroll);
-        return false;
-    }
+    if (!WC::BindDelegate(scroll, kOnScroll, &OnScrolled))
+        return Refuse(RV::Outcome::Fail, "the bind of the scroll box's OnUserScrolled was refused (its [ERROR] line says why)");
     void* const slot = U::AddChild(switcher, g_shell.root);
     g_index = U::IndexOfChild(switcher, g_shell.root);
     const std::optional<int32_t> prior = U::SwitcherIndex(switcher);
-    if (!slot || g_index < 0 || !prior) {
-        Finish(RV::Outcome::Invalid, "the page could not be placed in the menu's switcher");
-        return false;
-    }
+    if (!slot || g_index < 0 || !prior) return Refuse(RV::Outcome::Invalid, "the page could not be placed in the menu's switcher");
     g_prior = *prior;
     return true;
 }
@@ -347,7 +346,7 @@ void Tick() {
 
     case Step::SlideDown:
         switch (PC::PostDown(g_aim, nullptr)) {
-        case PC::Pressed::Sent:     Go(Step::SlideDrag); return;
+        case PC::Pressed::Sent:     g_held = true; Go(Step::SlideDrag); return;
         case PC::Pressed::Moved:    Go(Step::SlideAim); return;
         case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
@@ -357,6 +356,7 @@ void Tick() {
         if (!Rect(g_slider.Get(), tl, sz)) return;
         if (!AimDone(PC::AimAtPoint(g_aim, tl.X + sz.X * kSliderDragTo, tl.Y + sz.Y * 0.5f))) return;
         g_atUp = g_slide.count;
+        g_held = false;
         if (PC::PostUp(g_aim)) Go(Step::SlideJudge);
         else Finish(RV::Outcome::Invalid, "the game window was not found to post to");
         return;
