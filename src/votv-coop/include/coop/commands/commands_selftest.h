@@ -17,6 +17,10 @@ struct Checker {
     void operator()(bool ok, const char* what);
 };
 
+// The command line's tokenizer over pinned lines (commands_cases_split.cpp), called by RunSelftest;
+// `breakIt` (the selftest_break_commands row) makes the first expectation wrong.
+void SplitCases(Checker& check, bool breakIt);
+
 // The moderation commands over fake ports (commands_cases_moderation.cpp), called by RunSelftest.
 void ModerationCases(Checker& check);
 

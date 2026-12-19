@@ -25,26 +25,8 @@ namespace coop::commands {
 namespace {
 
 // UTF-8 spelled out as bytes: the file's own encoding is not what is under test.
-const char kLQuote[] = "\xE2\x80\x9C";                  // U+201C
-const char kRQuote[] = "\xE2\x80\x9D";                  // U+201D
 const char kIvanUpper[] = "\xD0\x98\xD0\xB2\xD0\xB0\xD0\xBD";  // U+0418 U+0432 U+0430 U+043D
 const char kIvanLower[] = "\xD0\xB8\xD0\xB2\xD0\xB0\xD0\xBD";  // U+0438 U+0432 U+0430 U+043D
-
-bool SameWords(const ParsedLine& p, std::initializer_list<const char*> want) {
-    if (p.words.size() != want.size() || p.begins.size() != want.size()) return false;
-    size_t i = 0;
-    for (const char* w : want)
-        if (p.words[i++] != w) return false;
-    return true;
-}
-
-bool SameBegins(const ParsedLine& p, std::initializer_list<size_t> want) {
-    if (p.begins.size() != want.size()) return false;
-    size_t i = 0;
-    for (size_t b : want)
-        if (p.begins[i++] != b) return false;
-    return true;
-}
 
 PlayerView MakePlayer(int slot, unsigned no, const char* nick, const std::string& id,
                       bool hasPos, float x) {
@@ -90,35 +72,6 @@ bool Matches(const TargetResult& r, std::initializer_list<int> slots) {
     for (int s : slots)
         if (r.matches[i++] != s) return false;
     return true;
-}
-
-void SplitCases(Checker& check, bool breakIt) {
-    {
-        const ParsedLine p = SplitLine("kick Bob");
-        const size_t expectedWords = breakIt ? 3 : 2;
-        check(p.words.size() == expectedWords && SameWords(p, {"kick", "Bob"}) &&
-                  SameBegins(p, {0, 5}),
-              "split: kick Bob is two words at 0 and 5");
-    }
-    check(SameWords(SplitLine("  kick   Bob  "), {"kick", "Bob"}),
-          "split: a run of spaces separates once, the ends make no word");
-    {
-        const ParsedLine p = SplitLine("ban \"Bob Smith\" griefing");
-        check(SameWords(p, {"ban", "Bob Smith", "griefing"}) && SameBegins(p, {0, 4, 16}),
-              "split: a quoted word keeps its spaces; begins is the opening quote");
-    }
-    check(SameWords(SplitLine("say \"unclosed text"), {"say", "unclosed text"}),
-          "split: an unclosed quote runs to the end");
-    check(SameWords(SplitLine("a\"b c"), {"a\"b", "c"}), "split: a quote inside a word is a byte");
-    check(SameWords(SplitLine("x \"\""), {"x", ""}), "split: an empty quoted word is a word");
-    check(SameWords(SplitLine("\"a b\"c"), {"a b", "c"}), "split: a closing quote ends its word");
-    {
-        const std::string curly = std::string("msg Bob ") + kLQuote + "hi there" + kRQuote;
-        check(SameWords(SplitLine(curly), {"msg", "Bob", "hi there"}),
-              "split: U+201C and U+201D quote like \"");
-    }
-    check(SplitLine("").words.empty() && SplitLine("   ").words.empty(),
-          "split: nothing makes no words");
 }
 
 void TargetCases(Checker& check) {
