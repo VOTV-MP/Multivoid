@@ -23,6 +23,7 @@ namespace {
 
 using coop::moderation::ModResult;
 using coop::moderation::PlayerToken;
+using coop::moderation::SameEnd;
 using coop::moderation::TeleportEnd;
 using Ports = moderation::Ports;
 using Told = std::pair<int, std::string>;
@@ -426,6 +427,90 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
     }
 }
 
+void TpCases(Checker& check, const Registry& reg, const Caller& console, const Caller& bob) {
+    using F = Fakes<1>;
+    check(reg.FindRoot("tp", nullptr) != nullptr && reg.FindRoot("tp", nullptr) == reg.FindRoot("goto", nullptr),
+          "moderation: tp is a root and goto is its alias");
+    check(SameEnd({1, 2, 7}, {1, 9, 3}) && !SameEnd({0, 1, 0}, {1, 2, 7}),
+          "moderation: two teleport ends are one player exactly when their slots are");
+    check(Said(Run<1>(reg, bob, "tp Dee"), "Teleported you to Dee.") && F::R().verb == "teleport" &&
+              EndIs(F::R().subject, 1, 2, 7) && EndIs(F::R().dest, 3, 6, 4),
+          "moderation: /tp takes the caller's end to the named player's");
+    check(Said(Run<1>(reg, console, "tp Bob"), "Teleported you to Bob.") &&
+              EndIs(F::R().subject, 0, 1, 0) && EndIs(F::R().dest, 1, 2, 7),
+          "moderation: the operator's /tp builds the host's end as the subject");
+    for (const char* line : {"goto Dee", "tele Dee", "teleport Dee", "tp2p Dee"})
+        check(Said(Run<1>(reg, bob, line), "Teleported you to Dee.") && F::R().calls == 1,
+              "moderation: /tp answers to goto, tele, teleport and tp2p");
+    check(Said(RunAs<1>(reg, bob, "tp Bob", ModResult::Same), "You are already there."),
+          "moderation: /tp onto oneself says so");
+    check(Said(Run<1>(reg, bob, "tp Cy"), "Cy is still joining.") && F::R().calls == 0,
+          "moderation: /tp to a player still joining does nothing");
+    {
+        std::vector<PlayerView> players = Seated();
+        players[1].worldReady = false;
+        F::R() = Rec{};
+        check(Said(Dispatch(reg, bob, "tp Dee", players, MakePolicy()), "You are still joining.") &&
+                  F::R().calls == 0,
+              "moderation: /tp by a caller still joining does nothing");
+    }
+    {
+        Caller stranger;
+        stranger.slot = 9;
+        check(Said(Run<1>(reg, stranger, "tp Dee"), "Could not find you.") && F::R().calls == 0,
+              "moderation: /tp by a caller the players do not list does nothing");
+    }
+    check(Refused(Run<1>(reg, bob, "tp Zed"), "No player matches 'Zed'.") && F::R().calls == 0,
+          "moderation: /tp of an unknown name does nothing");
+    check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::NoPosition), "Dee has no position yet."),
+          "moderation: /tp to a player without a position says so");
+    check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::Gone), "Dee already left."),
+          "moderation: /tp to a player who left says so");
+    check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::NoSession), "There is no hosted session."),
+          "moderation: /tp answers NoSession");
+    check(Said(RunAs<1>(reg, bob, "tp Dee", ModResult::NoId), "Could not teleport Dee (NoId)."),
+          "moderation: /tp names a result it does not map");
+
+    check(Said(Run<1>(reg, console, "tphere Dee"), "Teleported Dee to you.") &&
+              F::R().told == std::vector<Told>{{3, "Host brought you to them."}} &&
+              F::R().toldGeneration == std::vector<uint32_t>{4},
+          "moderation: /tphere tells the moved player who brought them, at their generation");
+    check(Said(Run<1>(reg, bob, "tphere Dee"), "Teleported Dee to you.") &&
+              EndIs(F::R().subject, 3, 6, 4) && EndIs(F::R().dest, 1, 2, 7) &&
+              F::R().told == std::vector<Told>{{3, "Bob brought you to them."}},
+          "moderation: a client's /tphere brings the player to the client's end");
+    check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Gone), "Dee already left.") &&
+              F::R().told.empty(),
+          "moderation: /tphere tells nobody when the verb did not act");
+    check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Same), "Could not teleport Dee (Same)."),
+          "moderation: /tphere names a Same it does not map");
+    {
+        std::vector<PlayerView> players = Seated();
+        players[1].worldReady = false;
+        F::R() = Rec{};
+        check(Said(Dispatch(reg, bob, "tphere Dee", players, MakePolicy()), "You are still joining.") &&
+                  F::R().calls == 0,
+              "moderation: /tphere by a caller still joining does nothing");
+    }
+    {
+        Policy exempt = MakePolicy();
+        exempt.isExplicit = &ExplicitCy;
+        F::R() = Rec{};
+        check(Refused(Dispatch(reg, bob, "tphere Cy", Seated(), exempt), "Cy cannot be teleported.") &&
+                  F::R().calls == 0,
+              "moderation: /tphere of an exempt holder is refused before the verb");
+        F::R() = Rec{};
+        check(Said(Dispatch(reg, console, "tphere Cy", Seated(), exempt), "Cy is still joining."),
+              "moderation: the operator's /tphere passes the exempt qualifier");
+    }
+    const NodeDecl* tp = reg.FindNode("multivoid.tp");
+    const NodeDecl* here = reg.FindNode("multivoid.tphere");
+    const NodeDecl* spare = reg.FindNode("multivoid.tphere.exempt");
+    check(tp != nullptr && here != nullptr && spare != nullptr && !tp->defaultGranted &&
+              !here->defaultGranted && !spare->defaultGranted,
+          "moderation: the tp, tphere and tphere.exempt nodes exist and default to false");
+}
+
 // One record, every field: who acted, the target, the command line.
 bool OneRecord(const std::vector<coop::permissions::Action>& logged, const std::string& sourceId,
                const char* sourceName, const std::string& targetId, const char* targetName,
@@ -520,6 +605,15 @@ void LogCases(Checker& check, const Registry& reg, const Caller& console, const 
         check(F::R().logged.empty(), "moderation action log: /unban with no match records nothing");
     }
 
+    // /tp
+    Run<1>(reg, bob, "tp Dee");
+    check(OneRecord(F::R().logged, b, "Bob", d, "Dee", "/tp " + d),
+          "moderation action log: /tp records the caller as the source and the destination player as the target");
+    for (const ModResult r : {ModResult::Gone, ModResult::Same, ModResult::NoPosition, ModResult::NoSession}) {
+        RunAs<1>(reg, bob, "tp Dee", r);
+        check(F::R().logged.empty(), "moderation action log: /tp records nothing for a result that did not act");
+    }
+
     // /tphere
     Run<1>(reg, console, "tphere Dee");
     check(OneRecord(F::R().logged, "", "Host", d, "Dee", "/tphere " + d),
@@ -548,7 +642,8 @@ void LogCases(Checker& check, const Registry& reg, const Caller& console, const 
     check(F::R().logged.empty(), "moderation action log: /cremate of a player still joining records nothing");
 
     // Outside a hosted session no verb runs, so none records.
-    for (const char* line : {"kick Cy", "ban Cy", "banid Cy", "unban 12345678", "tphere Dee", "cremate Dee"}) {
+    for (const char* line :
+         {"kick Cy", "ban Cy", "banid Cy", "unban 12345678", "tp Dee", "tphere Dee", "cremate Dee"}) {
         F::R() = Rec{};
         F::R().hosted = false;
         Dispatch(reg, console, line, Seated(), MakePolicy());
@@ -596,10 +691,12 @@ void ModerationCases(Checker& check) {
     BanCases(check, reg, console, bob);
     UnbanCases(check, reg, console);
     TeleportCases(check, reg, console, bob);
+    TpCases(check, reg, console, bob);
     CremateCases(check, reg, console, bob);
     LogCases(check, reg, console, bob, breakActionLog);
 
-    for (const char* line : {"kick Cy", "ban Cy", "banid Cy", "unban 12345678", "tphere Dee", "cremate Dee"}) {
+    for (const char* line :
+         {"kick Cy", "ban Cy", "banid Cy", "unban 12345678", "tp Dee", "tphere Dee", "cremate Dee"}) {
         Fakes<1>::R() = Rec{};
         Fakes<1>::R().hosted = false;
         const DispatchResult r = Dispatch(reg, console, line, Seated(), MakePolicy());
