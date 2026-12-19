@@ -56,7 +56,6 @@ FLinearColor Black();    // #000000 text input fill (Surfaces)
 FLinearColor Value();    // #FFBC00 a value: a fact's figure, a name box (Text)
 FLinearColor Plain();    // #FFFFFF the tint that leaves a button's own brushes as authored (Metrics, Everywhere)
 FLinearColor CardPicked(); // #4A2205 a picked pick-list card's body tint, the same dark amber (Metrics, pick list)
-FLinearColor CardFrame();  // #BCBCBC a pick-list card's frame tint (Metrics, pick list)
 
 // A pointer field at a byte offset; null for a null base or a negative offset, so an unresolved
 // offset reads as absent.

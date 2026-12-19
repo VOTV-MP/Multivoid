@@ -33,9 +33,8 @@ using ue_wrap::FLinearColor;
 const FLinearColor kBad    = NS::Bad();
 const FLinearColor kDim    = NS::Dim();
 const FLinearColor kAmber  = NS::Amber();
-const FLinearColor kStatusText = NS::CardFrame();           // #BCBCBC, the count
 
-constexpr int32_t kStatusPx = 12;
+constexpr int32_t kStatusPx = 12;   // the footer's line and the list summary
 
 // One line: the widget, and the string it last rendered. The cache is the whole performance story of this module; a value
 // member rather than a pointer into a table, so the did-this-change question cannot be asked of a different line than the one
@@ -67,8 +66,9 @@ struct Line {
     bool         haveColor = false;
 };
 
-// The status cell holds two lines: what the list is (count, how fresh), and the one thing worth saying beside it (an alarm, a
-// click's answer or hover, the update line, in that order). The list area's own line is shown over the empty list.
+// Two lines, each in its own place. The summary is what the list is (count, how fresh, the cut), one line under the table. The
+// note is what the player can do or is told (an alarm, a click's answer or hover, the pick hint, the update line, in that order),
+// in the footer. The list area's own line is shown over the empty list.
 Line g_sCount, g_sNote;
 Line g_listNotice;
 
@@ -95,12 +95,24 @@ void* WrapLine(void* col, int32_t size, const FLinearColor& c, uint8_t justify =
 }  // namespace
 
 bool BuildStatus(void* parent) {
-    g_sCount = Line{WrapLine(parent, kStatusPx, kStatusText, NS::kJustLeft), {}};
-    g_sNote  = Line{WrapLine(parent, kStatusPx, kAmber, NS::kJustLeft), {}};
-    if (!g_sCount.w || !g_sNote.w) {
-        UE_LOGE("server_browser_panels: the status lines could not be built");
+    g_sNote = Line{WrapLine(parent, kStatusPx, kAmber, NS::kJustLeft), {}};
+    if (!g_sNote.w) {
+        UE_LOGE("server_browser_panels: the status line could not be built");
         return false;
     }
+    return true;
+}
+
+bool BuildSummary(void* includeRow) {
+    // One line, right-aligned in what the include row's boxes leave (a fill slot after them, so they stay where they are),
+    // clipped at its slot: AddText gives a weighted slot its clipping. Born collapsed, as every line here.
+    void* t = NS::AddText(includeRow, L"", kStatusPx, kDim, NS::kJustRight, 1.f);
+    if (!t) {
+        UE_LOGE("server_browser_panels: the list summary could not be built");
+        return false;
+    }
+    E::SetWidgetVisibility(t, 1);   // ESlateVisibility::Collapsed
+    g_sCount = Line{t, {}};
     return true;
 }
 
@@ -125,11 +137,6 @@ bool BuildListNotice(void* listOverlay) {
 
 void* ListNotice() { return g_listNotice.w; }
 const std::string& CountLine() { return g_sCount.last; }
-std::string ClientCutNote(int kept) {
-    char note[256];
-    l10n::Fmt(note, sizeof(note), l10n::T("first %d of the master's list"), kept);
-    return note;
-}
 
 void Forget() {
     g_listNotice = Line{};
@@ -202,8 +209,9 @@ void Sync(bool force) {
                   static_cast<unsigned long long>(count)), static_cast<unsigned long long>(count));
         std::string status = countLine;
         // The table shows at most kMaxRows of what matches: say so, or the player has no way to learn that the server they
-        // want is among the cut ones.
-        if (rows::Matching() > rows::ShownRows()) {
+        // want is among the cut ones. The cut line is the whole summary: one line, and the age adds nothing to it.
+        const bool tableCut = rows::Matching() > rows::ShownRows();
+        if (tableCut) {
             char cut[256];
             l10n::Fmt(cut, sizeof(cut), l10n::T("Showing %1$d of %2$d; refine the search"), rows::ShownRows(), rows::Matching());
             status = cut;
@@ -213,19 +221,27 @@ void Sync(bool force) {
             l10n::Fmt(withHidden, sizeof(withHidden), l10n::T("%1$s, %2$d hidden by your filters"), countLine, rows::HiddenRows());
             status = withHidden;
         }
-        // The client keeps a bounded part of a very long list: say so, or "N servers" reads as the whole of the master's.
-        if (sm::RowsListed() > static_cast<size_t>(count)) {
-            status += ", ";
-            status += ClientCutNote(count);
+        // The client keeps a bounded part of a very long list: the summary stays one line, so the fact goes to the log, once per
+        // change of the two numbers.
+        static size_t sLoggedListed = 0;
+        static int sLoggedKept = -1;
+        const size_t listed = sm::RowsListed();
+        if (listed > static_cast<size_t>(count) && (listed != sLoggedListed || count != sLoggedKept)) {
+            sLoggedListed = listed;
+            sLoggedKept = count;
+            UE_LOGI("server_browser_panels: the master listed %zu servers and the client keeps the first %d", listed, count);
         }
-        // Always say when, and say just now for the sub-second case rather than dropping the clause. The ", " is punctuation.
-        status += ", ";
-        if (sinceMs < 1000) {
-            status += l10n::T("updated just now");
-        } else {
-            char fresh[256];
-            l10n::Fmt(fresh, sizeof(fresh), l10n::T("updated %ds ago"), static_cast<int>(sinceMs / 1000u));
-            status += fresh;
+        // Otherwise always say when, and say just now for the sub-second case rather than dropping the clause. The ", " is
+        // punctuation.
+        if (!tableCut) {
+            status += ", ";
+            if (sinceMs < 1000) {
+                status += l10n::T("updated just now");
+            } else {
+                char fresh[256];
+                l10n::Fmt(fresh, sizeof(fresh), l10n::T("updated %ds ago"), static_cast<int>(sinceMs / 1000u));
+                status += fresh;
+            }
         }
         g_sCount.Set(status);
     }

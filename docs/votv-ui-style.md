@@ -172,9 +172,11 @@ ImGui take the same small window `[?]`. A window that takes text uses the Settin
 - any secondary action after Back at the same height, 150 wide, label 12;
 - the primary action (Join, Connect, the confirm) at the bottom right, 200 wide, label 16;
 - between the secondary and the primary, the status slot: it takes the rest of the row, left-aligned text centred
-  vertically, wrapped inside the slot and clipped at its edge, so a status line never shares space with a button
-  (the browser's count and note live there). A window whose status is long keeps it in the column above the footer,
-  wrapping, and leaves the slot empty `[?]`;
+  vertically, wrapped inside the slot and clipped at its edge, so a status line never shares space with a button.
+  It carries the action state only: why Join is off, progress, a refusal or an error (one line, two for an error;
+  a hover's explanation takes it while the pointer rests on a control). Facts about a list sit under the list, not
+  here: the browser's count, its age and the cut are one dim line at the right of the include row. A window whose
+  status is long keeps it in the column above the footer, wrapping, and leaves the slot empty `[?]`;
 - one label per button, whose colour follows the button's state: `#FF8900` enabled, the dim colour
   disabled, written by `SetFooterButtonEnabled`; a disabled button is never a second label drawn over
   the first `[?]`;

@@ -33,12 +33,13 @@ window: 900x700, a title band, a top strip (the master tabs, a search box, Refre
 rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
 About, then the folding Players and More info sections, one open at a time), an include row and a
-footer (Back, Join by address, the status cell, Join). A row shows a lock mark, the name,
+footer (Back, Join by address, the status line, Join). A row shows a lock mark, the name,
 the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
 table's 64-row cut. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
-that class; the status cell says how many are left out, and shows a box's explanation while the
-pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
+that class; the summary at the right of the include row says how many are left out (one line, under the table:
+the count and its age, or "Showing N of M" when the table cut), and the footer's status line shows a box's
+explanation while the pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
 `browser.include.locked` and `browser.include.other_versions` (`ui/server_browser_filter`; Other
 versions starts unchecked, the rest checked), and "Other versions" stands for the Join gate's own test,
 `session_manager::VersionMismatchTier`. A double click or Enter on a row joins it, Up and Down move the

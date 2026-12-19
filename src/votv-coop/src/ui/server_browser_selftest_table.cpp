@@ -89,16 +89,10 @@ int ExpectedMatching(const std::string& needle) {
     return hits;
 }
 
-// Whether the status line says the cut: both numbers of "Showing N of M" are in its text.
+// Whether the summary says the cut: both numbers of "Showing N of M" are in its text.
 bool StatusSaysCut(int shown, int matching) {
     const std::string& line = ui::server_browser_panels::CountLine();
     return line.find(std::to_string(shown)) != std::string::npos && line.find(std::to_string(matching)) != std::string::npos;
-}
-
-// Whether the master listed more than the client keeps (its 512 cut fired): then the status must say how many it kept.
-bool ClientCutFired() { return coop::session_manager::RowsListed() > static_cast<size_t>(rows::Count()); }
-bool StatusSaysClientCut() {
-    return ui::server_browser_panels::CountLine().find(ui::server_browser_panels::ClientCutNote(rows::Count())) != std::string::npos;
 }
 
 // A needle that narrows: a short prefix of one shown name that some rows hold and some do not. Letters and digits only, so the
@@ -219,16 +213,14 @@ Move Run(int step, const Frame& f) {
             const int want = ExpectedMatching(g_needle);
             const int wantShown = want < rows::kMaxRows ? want : rows::kMaxRows;
             const bool cut = matching > shown;
-            const bool clientCut = ClientCutFired();
             const bool narrowed = typed && matching == want && matching < g_totalMatching && shown == wantShown &&
-                                  Containing(g_needle) == shown && (!cut || StatusSaysCut(shown, matching)) &&
-                                  (!clientCut || StatusSaysClientCut());
+                                  Containing(g_needle) == shown && (!cut || StatusSaysCut(shown, matching));
             if (!narrowed && nowMs < holdUntilMs) return Hold();
             if (!narrowed) {
                 UE_LOGE("server_browser_native: SEARCH FAIL -- after typing '%s' the list's search reads '%s', %d server(s) "
                         "match (expected %d, from %d before) and the table shows %d (expected %d); status line says '%s'. The "
-                        "box does not tell the list about a change, or the list does not narrow by it, or the status does not "
-                        "say the cut, or does not say the client kept only part of the master's list.", g_needle.c_str(), rows::Search().c_str(), matching, want, g_totalMatching, shown,
+                        "box does not tell the list about a change, or the list does not narrow by it, or the summary does not "
+                        "say the cut.", g_needle.c_str(), rows::Search().c_str(), matching, want, g_totalMatching, shown,
                         wantShown, ui::server_browser_panels::CountLine().c_str());
                 return Jump(kTableDone);
             }

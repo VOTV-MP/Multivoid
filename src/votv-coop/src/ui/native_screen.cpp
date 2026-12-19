@@ -57,7 +57,6 @@ FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
 FLinearColor Value()    { return Srgb(0xFF, 0xBC, 0x00); }
 FLinearColor Plain()    { return Srgb(0xFF, 0xFF, 0xFF); }
 FLinearColor CardPicked() { return Srgb(0x4A, 0x22, 0x05); }
-FLinearColor CardFrame()  { return Srgb(0xBC, 0xBC, 0xBC); }
 
 void* ReadPtr(void* base, int32_t off) {
     return (base && off >= 0) ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(base) + off)

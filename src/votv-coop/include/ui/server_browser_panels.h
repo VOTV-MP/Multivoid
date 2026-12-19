@@ -1,6 +1,6 @@
-// ui/server_browser_panels.h -- THE TEXT UNDER THE TABLE: what the SCREEN currently knows (the status cell: how many servers,
-// how fresh, a click's answer, an alarm, an update) and the sentence over an empty list. The picked server's facts are the right
-// pane's (ui/server_browser_pane).
+// ui/server_browser_panels.h -- THE TEXT AROUND THE TABLE: the list summary under it (how many servers, how fresh, the cut), the
+// footer's status line (a click's answer, an alarm, an update) and the sentence over an empty list. The picked server's facts
+// are the right pane's (ui/server_browser_pane).
 //
 // Both are built in one pass, repainted on the same tick, and share the one mechanism that makes repainting them affordable:
 // every line caches what it last wrote, so a repaint costs a dispatch only where the text changed.
@@ -13,9 +13,14 @@ namespace ui::server_browser_panels {
 
 // ---- construction -------------------------------------------------------------------
 
-// Build the STATUS cell into `parent`, the footer's status slot (ui/native_screen_footer): small left-aligned text, two lines
-// that wrap inside the slot. False if a widget could not be spawned.
+// Build the STATUS line into `parent`, the footer's status slot (ui/native_screen_footer): small left-aligned text that wraps
+// inside the slot. It says what the player can do or is told: the pick hint, a click's answer, an alarm, the update line. False
+// if a widget could not be spawned.
 bool BuildStatus(void* parent);
+
+// Build the list SUMMARY at the end of `includeRow`, a HorizontalBox: one dim line, right-aligned after the include boxes in a
+// fill slot of its own: how many servers, how fresh, the cut. False if a widget could not be spawned.
+bool BuildSummary(void* includeRow);
 
 // Build the list-area notice into `listOverlay`, the list's overlay: the sentence an empty list shows. Collapsed otherwise;
 // Sync decides. False if the widget could not be spawned.
@@ -24,12 +29,8 @@ bool BuildListNotice(void* listOverlay);
 // The notice's widget, for the self-check to read; null before BuildListNotice.
 void* ListNotice();
 
-// The text the status cell's first line last wrote (the count, or "Showing N of M" when the table cut), for the self-check to read.
+// The text the list summary last wrote (the count, or "Showing N of M" when the table cut), for the self-check to read.
 const std::string& CountLine();
-
-// The status clause for a list the client kept only the first `kept` rows of ("first 512 of the master's list"), shown when the master listed more
-// than the client holds, and read by the self-check for the same words.
-std::string ClientCutNote(int kept);
 
 // How many fetches in a row must fail before the pane says the list's master cannot be reached: two means the last two tries
 // went unanswered. The self-check's verdict on a list that never comes is decided on the same count.
