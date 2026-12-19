@@ -14,10 +14,13 @@
 #include "coop/net/lobby_announcer.h"
 #include "coop/net/master_slots.h"  // which master a new lobby, the list and the update check use
 #include "coop/net/protocol.h"  // kProtocolVersion (the b<N> build rev), kDefaultPort
+#include "coop/session/host_start.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/shutdown.h"
+#include "coop/text/utf8_codec.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the Paper-pair identity (CMake-generated)
 #include "l10n/l10n.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
@@ -36,6 +39,14 @@ namespace coop::session_manager {
 
 using namespace internal;
 
+// The lobby's listing state lives where the start seeds it (host_start).
+using coop::host_start::ArmDeferredAnnounce;
+using coop::host_start::DeferredAnnounce;
+using coop::host_start::DisarmDeferredAnnounce;
+using coop::host_start::g_hostIsDirect;
+using coop::host_start::g_listedState;
+using coop::host_start::PeekDeferredAnnounce;
+
 namespace {
 
 namespace net = coop::net;
@@ -47,46 +58,6 @@ namespace slots = coop::net::master_slots;
 // (coop/session/shutdown.h forbids join-from-teardown, a loader-lock deadlock), and the detached
 // HTTP workers' captures stay valid for the process life.
 lobby::LobbyClient& Client() { static auto* c = new lobby::LobbyClient(); return *c; }
-lobby::LobbyAnnouncer& Announcer() { static auto* a = new lobby::LobbyAnnouncer(); return *a; }
-
-// ---- the announce a hidden lobby does not make ----
-// A hidden DIRECT lobby is never announced: the announce would hand the master the name, world,
-// lock flag, cap, listen port, identity and source address, and a DIRECT Config is built from
-// the listen port alone, so the round trip bought nothing but an instant un-hide. The announce
-// is deferred here instead, and the scoreboard's "Show in server browser" performs it when the
-// player asks. P2P is not covered: there the master is the rendezvous, so hiding stays a flag.
-struct DeferredAnnounce {
-    bool armed = false;       // a DIRECT lobby is live that the master has not been told of
-    std::string masterUrl;
-    std::string name;
-    std::string world;
-    bool locked = false;
-    int directPort = 0;
-};
-std::mutex g_deferredMu;
-DeferredAnnounce g_deferred;
-
-// True while the live lobby is DIRECT: SetListed can then retract the lobby (/v1/leave) on an
-// un-tick instead of settling for the visibility flag.
-std::atomic<bool> g_hostIsDirect{false};
-
-void ArmDeferredAnnounce(const std::string& masterUrl, const std::string& name,
-                         const std::string& world, bool locked, int directPort) {
-    std::lock_guard<std::mutex> lk(g_deferredMu);
-    g_deferred = DeferredAnnounce{true, masterUrl, name, world, locked, directPort};
-}
-
-void DisarmDeferredAnnounce() {
-    std::lock_guard<std::mutex> lk(g_deferredMu);
-    g_deferred.armed = false;
-}
-
-bool PeekDeferredAnnounce(DeferredAnnounce& out) {
-    std::lock_guard<std::mutex> lk(g_deferredMu);
-    if (!g_deferred.armed) return false;
-    out = g_deferred;
-    return true;
-}
 
 // g_hostStatus is the last host-action result the UI shows; g_hostKind says what kind of result it is (a drill and the
 // browser's colour read it, never the text, which is in the player's language). All under g_cfgMu.
@@ -107,19 +78,6 @@ uint32_t g_pendingGeneration = 0;   // the world a host start was made for; 0 = 
 std::mutex g_pendHostMu;
 bool g_hasPendingHost = false;
 PendingHost g_pendingHost;
-
-
-
-
-// The port a DIRECT host listens on is the player's net.port, read when the host starts, like the
-// password rows above, from the same row the host picker displays; MTA's server reads its listen
-// port from its own config each time it starts the same way (CMainConfig::Load, serverport).
-uint16_t PlayerListenPort() {
-    return static_cast<uint16_t>(
-        ::coop::config::ResolveInt(::coop::config_registry::rows::net_port));
-}
-
-
 
 // What an unlisted DIRECT host can honestly promise: an address is enough, and a password if
 // there is one, which is exactly what the joiner's window asks for. The address includes the port
@@ -175,6 +133,8 @@ namespace internal {
 // Serialises the session-start actions (host, join, direct connect): one in flight at a time.
 // Refresh is not gated.
 std::atomic<bool> g_actionBusy{false};
+
+lobby::LobbyAnnouncer& Announcer() { static auto* a = new lobby::LobbyAnnouncer(); return *a; }
 
 void QueueStart(const net::Config& cfg, uint32_t worldGeneration) {
     std::lock_guard<std::mutex> lk(g_pendMu);
@@ -412,27 +372,8 @@ bool HostRefusedBySubstrate(net::Refusal* out = nullptr) {
     SetHostStatus(status, HostStatusKind::Failed);
     return true;
 }
-
-// The Config a host starts with, chosen from the master's answer to its announce. Hosting never
-// depends on a reachable master (MTA precedent: the server runs regardless of the master list), so
-// all three ways start a session: DIRECT hosts a plain LanDirect UDP listen on `port` (announced
-// with that port: the master records conn="direct" and the announce's source address, and /v1/join
-// hands joiners "ip:port"); AUTO with the announce ok takes the master's P2P Config; AUTO with no
-// answer falls back to a LanDirect listen on `port`.
-net::Config HostSessionConfig(const lobby::HostInfo& info, bool direct, uint16_t port) {
-    if (!direct && info.ok) return LobbyP2PConfig(net::Role::Host, info);
-    // AUTO with no answer from the master falls back to a LanDirect listen, unconditionally: a
-    // joiner needs the host's `gen:` identity to dial a P2P host, that identity is published by
-    // /v1/join alone, and nothing else writes net.host_identity, so an unlisted P2P host is
-    // unreachable even with a healthy signaling server. LanDirect stays reachable with no master
-    // alive, through the Join by address box that ships.
-    net::Config cfg;
-    cfg.role = net::Role::Host;
-    cfg.topology = net::Topology::LanDirect;
-    cfg.port = port;
-    return cfg;
-}
 }  // namespace
+
 
 void HostLobby(const std::string& name, const std::string& world, bool locked) {
     if (HostRefusedBySubstrate()) return;
@@ -461,67 +402,16 @@ void HostLobby(const std::string& name, const std::string& world, bool locked) {
     }).detach();
 }
 
-extern std::atomic<bool> g_listedState;  // defined below at SetListed (UI mirror)
-
 void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env) {
-    if (HostRefusedBySubstrate()) return;
-    if (g_actionBusy.exchange(true)) {
-        UE_LOGW("session_manager: action busy -- env host NOT started");
-        return;
-    }
-    const std::string masterUrl = slots::Selected().url;
-    std::thread([masterUrl, name, world, env] {
-        // An exception escaping a detached thread is std::terminate; the store(false) is outside
-        // the try so g_actionBusy clears on every path.
-        try {
-            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            // The menu host's order: announce, then start from the answer. The env host is CREATED hidden unless the
-            // dev row env_host_listed says otherwise (a script or test lobby never shows in the browser, not even for a
-            // beat), and a P2P Config needs the signaling token only the answer brings.
-            const bool direct = env.topology == net::Topology::LanDirect;
-            const uint16_t port = env.port;
-            const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);
-            const lobby::HostInfo info =
-                Announcer().Host(masterUrl, name, world,
-                                 /*locked=*/!env.lobbyPassword.empty(), listed, 8000,
-                                 direct ? static_cast<int>(port) : 0);
-            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            // The env's own fields stay; the transport fields are the chosen Config's.
-            const net::Config chosen = HostSessionConfig(info, direct, port);
-            net::Config cfg = env;
-            cfg.topology = chosen.topology;
-            cfg.port = chosen.port;
-            cfg.signalingUrl = chosen.signalingUrl;
-            cfg.signalingToken = chosen.signalingToken;
-            cfg.stunList = chosen.stunList;
-            cfg.turnList = chosen.turnList;
-            cfg.turnUser = chosen.turnUser;
-            cfg.turnPass = chosen.turnPass;
-            cfg.turnTtlS = chosen.turnTtlS;
-            if (info.ok) {
-                // Seed the UI mirror, or the scoreboard's "Show in server browser" tick reads the wrong way round.
-                g_listedState.store(listed, std::memory_order_relaxed);
-                char status[256];
-                l10n::Fmt(status, sizeof(status), listed ? l10n::T("Hosting '%s' -- lobby listed")
-                                                          : l10n::T("Hosting '%s' -- announced (hidden from list)"),
-                          name.c_str());
-                SetHostStatus(status);
-                UE_LOGI("session_manager: env host announced %s -- lobby=%s world='%s'", listed ? "LISTED" : "HIDDEN",
-                        lobby::LogId(info.lobbyId, listed).c_str(), world.c_str());
-            } else {
-                UE_LOGW("session_manager: env hidden announce failed (master unreachable) -- "
-                        "hosting direct-only");
-            }
-            // Published LAST, as HostWithSave does: the harness drains it on its next play-loop pass.
-            QueueStart(cfg, 0);
-        } catch (const std::exception& e) {
-            UE_LOGW("session_manager: env host worker exception -- host NOT started: %s", e.what());
-            char status[384];
-            l10n::Fmt(status, sizeof(status), l10n::T("Host failed: %s"), e.what());
-            SetHostStatus(status, HostStatusKind::Failed);
-        }
-        g_actionBusy.store(false);
-    }).detach();
+    // On the game thread: the start names the host slot and reads the world's generation there. The env host's lobby is
+    // created HIDDEN unless the dev row env_host_listed says otherwise (a script or test lobby never shows in the browser,
+    // not even for a beat; joiners connect by address or, with the row, through the browser).
+    const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);
+    ue_wrap::game_thread::Post([name, world, env, listed] {
+        coop::host_start::StartHostingWorld(coop::text::FromUtf8Lossy(world.data(), world.size()), name, listed,
+                                            /*locked=*/!env.lobbyPassword.empty(), env.lobbyPassword,
+                                            /*direct=*/env.topology == net::Topology::LanDirect, /*announceHidden=*/true);
+    });
 }
 
 bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked,
@@ -684,10 +574,6 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
 }
 
 
-// The lobby's listed state, mirrored for the UI (the scoreboard's toggle renders it; HostWithSave
-// seeds it, SetListed flips it). True with no lobby.
-std::atomic<bool> g_listedState{true};
-
 // Serialises listing transitions: every branch either blocks (Announcer::Host is up to four
 // POSTs of 8 s each; Stop joins the heartbeat thread and POSTs /v1/leave) or depends on
 // Announcer().active(). The branch is decided inside the worker under this mutex, so an un-tick followed by a re-tick
@@ -717,8 +603,8 @@ void SetListed(bool listed) {
                     UE_LOGW("session_manager: deferred announce FAILED (master unreachable) "
                             "-- the lobby stays hidden and joinable by IP");
                     g_listedState.store(false, std::memory_order_relaxed);
-                    SetHostStatus(l10n::T("Could not list the game -- the server list is unreachable. "
-                                          "Friends can still use Join by address."));
+                    coop::host_notice::Say(l10n::T("Could not list the game -- the server list is unreachable. "
+                                                   "Friends can still use Join by address."));
                     return;
                 }
                 UE_LOGI("session_manager: deferred announce done -- lobby=%s is now listed "

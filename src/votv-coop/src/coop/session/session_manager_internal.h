@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "coop/net/lobby_announcer.h"  // the announcer and a master answer (lobby::HostInfo)
 #include "coop/net/session.h"  // net::Config
 
 #include <atomic>
@@ -19,6 +20,17 @@ extern std::atomic<bool> g_actionBusy;
 // made for (ue_wrap::world_identity::Generation() when it began): the drain discards the start when that world is gone. A
 // client start passes 0, which is no check.
 void QueueStart(const net::Config& cfg, uint32_t worldGeneration);
+
+// The process's one lobby announcer (leaked: no thread join runs at static destruction). The host start and the listing
+// transitions announce through it.
+net::lobby::LobbyAnnouncer& Announcer();
+
+// The port a DIRECT host listens on: the player's net.port, read when the host starts, as MTA's server reads its listen port
+// from its own config each time it starts (CMainConfig::Load, serverport).
+uint16_t PlayerListenPort();
+
+// The Config a host starts with, chosen from the master's answer to its announce (host_start.cpp).
+net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uint16_t port);
 
 // A master lobby's P2P session Config, for the host and the joiner alike: the master's answer
 // names the rendezvous (its signaling relay and token) and the ICE servers (STUN, the TURN

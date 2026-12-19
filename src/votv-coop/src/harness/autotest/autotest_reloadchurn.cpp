@@ -15,6 +15,7 @@
 
 #include "coop/config/config.h"
 #include "coop/interactables/grime_sync.h"
+#include "coop/session/host_start.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
 #include "harness/session_runtime.h"
@@ -352,6 +353,17 @@ bool WaitGrimeSettled() {
     return false;
 }
 
+// The host arm's start. The cycle that loads the save arms it; the world's own Gameplay edge fires it, so the session starts
+// the moment the world is up, as the game's own Play followed by the host intent does (coop/session/host_intent).
+std::atomic<bool> g_rehostArmed{false};
+std::wstring      g_rehostSlot;   // the game thread, written before the arming
+
+void OnRehostWorld() noexcept {
+    if (!g_rehostArmed.exchange(false)) return;
+    coop::host_start::StartHostingWorld(g_rehostSlot, "Rig Host", /*listed=*/false, /*locked=*/false, /*password=*/"",
+                                        /*direct=*/true);
+}
+
 void RunProbe() {
     const int dwellS = EnvInt("VOTVCOOP_RELOAD_DWELL_S", 15);
     const int menuS  = EnvInt("VOTVCOOP_RELOAD_MENU_S", 12);
@@ -392,6 +404,9 @@ void RunProbe() {
         ue_wrap::log::Flush();
         return;
     }
+    // The rehost's world edge: the listener is added on the game thread, once, before the first cycle arms it.
+    if (rehost) GT::Post([] { ue_wrap::world_identity::AddGameplayListener(&OnRehostWorld); });
+
 
     const std::string arm = rejoin ? ("REJOIN -> " + ue_wrap::log::Addr(addr))
                                    : (slot.empty() ? std::string("SOLO <fresh new game>")
@@ -522,39 +537,24 @@ void RunProbe() {
         } else {
             auto done = std::make_shared<std::atomic<int>>(0);
             auto ok   = std::make_shared<int>(0);
-            // The host arm (VOTVCOOP_RELOAD_HOST=1): the save is hosted again as the Host button does it, the
-            // harness loading the world and starting the session, unlisted and direct so nothing leaves the
-            // machine. A rehost in one process is what this arm measures (Ghezra/Multivoid#36).
-            if (rehost && !slot.empty()) {
-                GT::Post([done, ok, slot] {
-                    coop::session_manager::SaveChoice choice;
-                    choice.slot = slot;
-                    coop::session::HostMode mode;
-                    mode.reach = coop::session::Reachability::Direct;
-                    mode.listed = false;
-                    *ok = coop::session_manager::HostWithSave(choice, "Rig Host", /*locked=*/false, /*password=*/"",
-                                                              mode) ? 1 : 0;
-                    done->store(1);
-                });
-                WaitDone(done, 30000);
-                UE_LOGI("reloadchurn: cycle %d HostWithSave('%s') accepted=%d", c, slot.c_str(), *ok);
-                if (!*ok) {
-                    invalid("HostWithSave refused to host the save again");
-                    break;
-                }
-            } else {
-                GT::Post([done, ok, wslot] {
+            // The host arm (VOTVCOOP_RELOAD_HOST=1): the save is loaded again and hosted at its world's Gameplay edge
+            // (OnRehostWorld), unlisted and direct so nothing leaves the machine. A rehost in one process is what this
+            // arm measures (Ghezra/Multivoid#36).
+            GT::Post([done, ok, wslot, rehost] {
+                if (rehost) {
+                    g_rehostSlot = wslot;
+                    g_rehostArmed.store(true);
+                } else {
                     E::ResetCachedSave();
-                    *ok = wslot.empty() ? (E::StartFreshGame(ue_wrap::game_mode::kStory) ? 1 : 0)
-                                        : (E::LoadStorySave(wslot.c_str()) ? 1 : 0);
-                    done->store(1);
-                });
-                WaitDone(done, 30000);
-                // Not a verdict term: false means deferred, not failed; the world-pointer change below
-                // is the evidence.
-                UE_LOGI("reloadchurn: cycle %d LoadStorySave returned %d (false == deferred, not failed)",
-                        c, *ok);
-            }
+                }
+                *ok = wslot.empty() ? (E::StartFreshGame(ue_wrap::game_mode::kStory) ? 1 : 0)
+                                    : (E::LoadStorySave(wslot.c_str()) ? 1 : 0);
+                done->store(1);
+            });
+            WaitDone(done, 30000);
+            // Not a verdict term: false means deferred, not failed; the world-pointer change below
+            // is the evidence.
+            UE_LOGI("reloadchurn: cycle %d LoadStorySave returned %d (false == deferred, not failed)", c, *ok);
         }
 
         w = WaitForWorldKind(WK::Gameplay, rejoin ? 240 : 120);

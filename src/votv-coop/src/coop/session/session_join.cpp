@@ -12,6 +12,7 @@
 #include "coop/net/endpoint_log.h"
 #include "coop/net/master_slots.h"  // DefaultSignalingUrl -- a P2P connect's relay when none is named
 #include "coop/net/protocol.h"      // kProtocolVersion, kDefaultPort, kReleasesUrl
+#include "coop/session/host_start.h"  // host_notice::Say
 #include "coop/session/join_progress.h"
 #include "coop/props/prop_key_index.h"  // Unavailable -- an install that cannot index starts no session
 #include "coop/session/shutdown.h"
@@ -181,7 +182,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
     // loading state is raised.
     if (!lobbyId.empty() && lobbyId == OwnLobbyId()) {
         UE_LOGW("session_manager: refusing to join our OWN lobby '%s' -- you are the host", lobbyId.c_str());
-        SetHostStatus(l10n::T("That's your own server -- you're already hosting it."));
+        coop::host_notice::Say(l10n::T("That's your own server -- you're already hosting it."));
         return false;
     }
     if (RefusedBySubstrate("JOIN", refused)) return false;

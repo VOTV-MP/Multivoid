@@ -45,6 +45,7 @@
 #include "coop/save/save_guard.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_beacon.h"
+#include "coop/session/host_start.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
@@ -63,6 +64,7 @@
 #include "coop/world/spawn_authority.h"
 #include "coop/net/end_reason.h"  // the named reason a join that reached the world load ends on
 #include "ui/server_browser_surface.h"  // the browser's one door
+#include "l10n/l10n.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/core/game_thread.h"
@@ -523,6 +525,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                         UE_LOGI("harness: discarding stale host start -- the world it was made for is gone (gen %u, now %u)",
                                 pendingGeneration, ue_wrap::world_identity::Generation());
                         coop::session_manager::EndHostedLobby();
+                        coop::host_notice::Say(l10n::T("Multiplayer cancelled: you left the world."),
+                                               coop::session_manager::HostStatusKind::Failed);
                     } else {
                         started = true;
                         // A queued host start is the browser's host or the env host after its announce answered.
@@ -548,10 +552,18 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                             !(bootedIntoGameplay && InGameplayWorld())) {
                             if (!harness::join_leave::Begin(pending)) StartMenuModeJoin_(pending);
                         } else if (!StartCoopSession(pending, &why)) {
-                            // A client standing in its own booted world gets the notice,
-                            // and the abort drain clears the cover: never a browser over
-                            // gameplay. A host start here is only logged, by Start.
-                            coop::join_progress::Fail(why.code, why.detail);
+                            if (pending.role == coop::net::Role::Host) {
+                                // The start was refused or failed (a busy port, this build's substrate, the ICE policy): the
+                                // player is told why, the lobby it announced is withdrawn so no phantom listing stays, and the
+                                // world stays single player.
+                                coop::host_notice::SayCouldNotStart(why);
+                                if (!coop::shutdown::IsShuttingDown()) coop::session_manager::EndHostedLobby();
+                            } else {
+                                // A client standing in its own booted world gets the notice,
+                                // and the abort drain clears the cover: never a browser over
+                                // gameplay.
+                                coop::join_progress::Fail(why.code, why.detail);
+                            }
                         }
                     }
                 }
