@@ -40,6 +40,8 @@ std::atomic<WorldKind> g_worldKind{WorldKind::Unknown};
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
 // next consumer at boot.
 std::vector<WorldChangeFn> g_listeners;
+std::vector<GameplayFn>    g_gameplayListeners;
+uint32_t                   g_gameplayToldGen = 0;   // the generation whose Gameplay edge was told; 0 = none yet
 
 // Resolution, name-driven: the version surface.
 void*   g_levelCls         = nullptr;
@@ -230,6 +232,15 @@ void RefreshOnGameThread_() {
                 g_generation.load(std::memory_order_relaxed), pc);
         for (size_t i = 0; i < g_listeners.size(); ++i) g_listeners[i]();
     }
+    // The Gameplay edge: once per generation, at the refresh that first reads the world's kind as Gameplay. Told after the
+    // world-change listeners, so a world's own listeners have forgotten the old one before a consumer starts on the new.
+    if (kind == WorldKind::Gameplay) {
+        const uint32_t gen = g_generation.load(std::memory_order_relaxed);
+        if (gen != g_gameplayToldGen) {
+            g_gameplayToldGen = gen;
+            for (size_t i = 0; i < g_gameplayListeners.size(); ++i) g_gameplayListeners[i]();
+        }
+    }
 }
 
 }  // namespace
@@ -317,6 +328,15 @@ bool AddWorldChangeListener(WorldChangeFn fn) {
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i] == fn) return true;
     g_listeners.push_back(fn);
+    return true;
+}
+
+bool AddGameplayListener(GameplayFn fn) {
+    UE_ASSERT_GAME_THREAD("world_identity::AddGameplayListener");
+    if (!fn) return false;
+    for (size_t i = 0; i < g_gameplayListeners.size(); ++i)
+        if (g_gameplayListeners[i] == fn) return true;
+    g_gameplayListeners.push_back(fn);
     return true;
 }
 

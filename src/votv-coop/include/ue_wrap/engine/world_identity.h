@@ -79,6 +79,14 @@ uint32_t Generation();
 using WorldChangeFn = void (*)() noexcept;
 bool AddWorldChangeListener(WorldChangeFn fn);
 
+// A function told, on the game thread, once per world: the first refresh that reads this world's kind as Gameplay (a game mode
+// that has begun play, is not the menu and began with a save), after the generation bump that named the world. It never fires
+// for a world that reads Unknown or Other, and not twice for one world however the kind flickers after. It runs inside the
+// refresh under the same brake and rules as the world-change listeners: a plain function, noexcept, any number, none removed,
+// one entry when registered twice. False only for a null function. Game thread.
+using GameplayFn = void (*)() noexcept;
+bool AddGameplayListener(GameplayFn fn);
+
 // True when the reflection lookups this module needs could not be resolved (a recook renamed
 // the owning-world, player-controller or local-players property, or either of the two classes
 // the chain needs, or the game's game mode class is listed while the four classes of the chain are not all ready: a class
