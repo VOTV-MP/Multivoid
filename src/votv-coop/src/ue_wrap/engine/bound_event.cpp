@@ -2,10 +2,16 @@
 
 #include "ue_wrap/engine/bound_event.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/walk_census.h"
+
+#include <intrin.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace ue_wrap::engine {
 
@@ -18,10 +24,30 @@ bool CallBoundEvent(void* obj, const wchar_t* fname) {
     return R::CallFunction(obj, fn, nullptr);
 }
 
+namespace {
+
+// A class's stubs are fixed for the class's life, so each answer is kept with the class it was read from, a failed one too:
+// the walk below covers the whole object array. Game thread only.
+struct StubMemo {
+    CachedObjRef    cls;
+    std::wstring    prefix;
+    std::wstring    needle;
+    BoundEventStub  answer;
+};
+std::vector<StubMemo> g_stubMemo;
+
+}  // namespace
+
 BoundEventStub FindBoundEventStub(void* owner, const wchar_t* prefix, const wchar_t* needle) {
     BoundEventStub out;
     if (!owner || !prefix || !needle || !R::IsLive(owner)) return out;
     void* const cls = R::ClassOf(owner);
+    for (auto it = g_stubMemo.begin(); it != g_stubMemo.end();) {
+        if (!it->cls.Alive()) { it = g_stubMemo.erase(it); continue; }
+        if (it->cls.Raw() == cls && it->prefix == prefix && it->needle == needle) return it->answer;
+        ++it;
+    }
+    walk_census::NoteArrayWalk(_ReturnAddress());
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* const o = R::ObjectAt(i);
@@ -33,6 +59,12 @@ BoundEventStub FindBoundEventStub(void* owner, const wchar_t* prefix, const wcha
         ++out.matches;
         out.name = name;
     }
+    StubMemo memo;
+    memo.cls.Set(cls);
+    memo.prefix = prefix;
+    memo.needle = needle;
+    memo.answer = out;
+    g_stubMemo.push_back(std::move(memo));
     return out;
 }
 

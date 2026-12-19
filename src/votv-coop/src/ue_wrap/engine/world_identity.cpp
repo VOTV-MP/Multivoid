@@ -40,8 +40,23 @@ std::atomic<WorldKind> g_worldKind{WorldKind::Unknown};
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
 // next consumer at boot.
 std::vector<WorldChangeFn> g_listeners;
-std::vector<GameplayFn>    g_gameplayListeners;
-uint32_t                   g_gameplayToldGen = 0;   // the generation whose Gameplay edge was told; 0 = none yet
+
+// A kind edge: told once per world generation, at the first refresh that reads the world's kind as `kind`.
+struct KindEdge {
+    WorldKind               kind;
+    std::vector<GameplayFn> listeners;
+    uint32_t                toldGen = 0;   // the generation whose edge was told; 0 = none yet
+};
+KindEdge g_gameplayEdge{WorldKind::Gameplay};
+KindEdge g_otherEdge{WorldKind::Other};
+
+bool AddToEdge(KindEdge& edge, GameplayFn fn) {
+    if (!fn) return false;
+    for (size_t i = 0; i < edge.listeners.size(); ++i)
+        if (edge.listeners[i] == fn) return true;
+    edge.listeners.push_back(fn);
+    return true;
+}
 
 // Resolution, name-driven: the version surface.
 void*   g_levelCls         = nullptr;
@@ -232,14 +247,14 @@ void RefreshOnGameThread_() {
                 g_generation.load(std::memory_order_relaxed), pc);
         for (size_t i = 0; i < g_listeners.size(); ++i) g_listeners[i]();
     }
-    // The Gameplay edge: once per generation, at the refresh that first reads the world's kind as Gameplay. Told after the
+    // The kind edges: once per generation, at the refresh that first reads the world's kind as the edge's. Told after the
     // world-change listeners, so a world's own listeners have forgotten the old one before a consumer starts on the new.
-    if (kind == WorldKind::Gameplay) {
+    for (KindEdge* edge : {&g_gameplayEdge, &g_otherEdge}) {
+        if (kind != edge->kind) continue;
         const uint32_t gen = g_generation.load(std::memory_order_relaxed);
-        if (gen != g_gameplayToldGen) {
-            g_gameplayToldGen = gen;
-            for (size_t i = 0; i < g_gameplayListeners.size(); ++i) g_gameplayListeners[i]();
-        }
+        if (gen == edge->toldGen) continue;
+        edge->toldGen = gen;
+        for (size_t i = 0; i < edge->listeners.size(); ++i) edge->listeners[i]();
     }
 }
 
@@ -333,11 +348,12 @@ bool AddWorldChangeListener(WorldChangeFn fn) {
 
 bool AddGameplayListener(GameplayFn fn) {
     UE_ASSERT_GAME_THREAD("world_identity::AddGameplayListener");
-    if (!fn) return false;
-    for (size_t i = 0; i < g_gameplayListeners.size(); ++i)
-        if (g_gameplayListeners[i] == fn) return true;
-    g_gameplayListeners.push_back(fn);
-    return true;
+    return AddToEdge(g_gameplayEdge, fn);
+}
+
+bool AddOtherListener(OtherFn fn) {
+    UE_ASSERT_GAME_THREAD("world_identity::AddOtherListener");
+    return AddToEdge(g_otherEdge, fn);
 }
 
 WorldKind CurrentWorldKind() {

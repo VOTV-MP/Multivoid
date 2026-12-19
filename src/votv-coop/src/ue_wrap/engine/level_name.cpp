@@ -2,6 +2,7 @@
 
 #include "ue_wrap/engine/level_name.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/reflection.h"
@@ -14,9 +15,24 @@ namespace R = ue_wrap::reflection;
 namespace P = ue_wrap::profile;
 
 std::wstring CurrentLevelName() {
+    // The default object and the function are a native class's own and outlive every world, so each is found once and asked
+    // again only after the engine replaced it: FindClassDefaultObject walks the whole object array.
+    static CachedObjRef sCdo;
+    static CachedObjRef sFn;
     void* const ctx = GetWorldContext();
-    void* const cdo = ctx ? R::FindClassDefaultObject(P::name::GameplayStaticsClass) : nullptr;
-    void* const fn = cdo ? R::FindFunction(R::ClassOf(cdo), L"GetCurrentLevelName") : nullptr;
+    if (!ctx) return std::wstring();
+    void* cdo = sCdo.Get();
+    if (!cdo) {
+        cdo = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
+        sCdo.Set(cdo);
+        sFn.Reset();
+    }
+    if (!cdo) return std::wstring();
+    void* fn = sFn.Get();
+    if (!fn) {
+        fn = R::FindFunction(R::ClassOf(cdo), L"GetCurrentLevelName");
+        sFn.Set(fn);
+    }
     if (!fn) return std::wstring();
     ParamFrame f(fn);
     if (!f.valid()) return std::wstring();

@@ -21,7 +21,8 @@ bool CallBoundEvent(void* obj, const wchar_t* fname);
 // The bound-event stubs `owner`'s own class declares (functions named `BndEvt__...` outered to the class), and among them the
 // ones whose name starts with `prefix` and holds `needle`; `name` is the last match. A stub's name carries the designer's
 // K2Node number, so a caller that must call one without knowing it asks here, demands exactly one match, and keeps the name it
-// got. A walk of the object array: once per arm, never per frame. Game thread.
+// got. A walk of the object array, made once per class and selection and kept (a failed answer too: a class's stubs do not
+// change), never per frame. Game thread.
 struct BoundEventStub {
     std::wstring name;
     int          declared = 0;   // every BndEvt__ stub the class declares
