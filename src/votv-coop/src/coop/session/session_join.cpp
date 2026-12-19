@@ -243,13 +243,13 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
                     // an old master, deliberately: open direct lobbies join fine, locked ones
                     // refuse with a sentence.
                     cfg.hostIdentity = info.hostIdentity;
-                    QueueStart(cfg);
+                    QueueStart(cfg, 0);   // a client start: no world to check
                     UE_LOGI("session_manager: JOIN ready -- DIRECT lobby (LanDirect dial; session boot = harness Tier 2)");
                 } else {
                     cfg = LobbyP2PConfig(net::Role::Client, info);
                     cfg.hostIdentity = info.hostIdentity;
                     cfg.lobbyPassword = TakeJoinPassword();
-                    QueueStart(cfg);
+                    QueueStart(cfg, 0);   // a client start: no world to check
                     UE_LOGI("session_manager: JOIN ready -- host=%s (session boot = harness Tier 2)",
                             info.hostIdentity.c_str());
                 }
@@ -297,7 +297,7 @@ bool ConnectDirect(const std::string& hostPort, net::Refusal* refused, JoinRoute
         // Connected) and net_pump's connect-fail detector drops the cover.
         NoteAttempt(route, hostPort);
         coop::join_progress::BeginConnect(host, coop::join_progress::Stage::Dialing);
-        QueueStart(cfg);
+        QueueStart(cfg, 0);   // a client start: no world to check
         UE_LOGI("session_manager: DIRECT connect queued -> %s:%u (session boot = harness Tier 2)",
                 ue_wrap::log::Addr(host).c_str(), static_cast<unsigned>(port));
     } else {
@@ -335,7 +335,7 @@ bool ConnectP2PDirect(const std::string& hostIdentity, const net::Config& p2pFie
         cfg.lobbyPassword = TakeJoinPassword();
         NoteAttempt(JoinRoute::Other, std::string());
         coop::join_progress::BeginConnect(hostIdentity, coop::join_progress::Stage::Dialing);
-        QueueStart(cfg);
+        QueueStart(cfg, 0);   // a client start: no world to check
         UE_LOGI("session_manager: P2P connect queued -> host '%s' via signaling %s "
                 "(session boot = harness Tier 2)", hostIdentity.c_str(),
                 cfg.signalingUrl.empty()

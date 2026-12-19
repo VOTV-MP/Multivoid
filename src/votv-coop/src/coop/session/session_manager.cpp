@@ -100,6 +100,7 @@ std::string g_nickname = coop::config_registry::kMyNameDefault;  // local displa
 std::mutex g_pendMu;
 bool g_hasPending = false;
 net::Config g_pending;
+uint32_t g_pendingGeneration = 0;   // the world a host start was made for; 0 = a client start, no check
 
 // One queued host-with-save: a {Config, SaveChoice} the harness drains, loads the world for, then
 // starts. Separate from g_pending, which starts on the already loaded world.
@@ -175,9 +176,10 @@ namespace internal {
 // Refresh is not gated.
 std::atomic<bool> g_actionBusy{false};
 
-void QueueStart(const net::Config& cfg) {
+void QueueStart(const net::Config& cfg, uint32_t worldGeneration) {
     std::lock_guard<std::mutex> lk(g_pendMu);
     g_pending = cfg;
+    g_pendingGeneration = worldGeneration;
     g_hasPending = true;
 }
 
@@ -446,7 +448,7 @@ void HostLobby(const std::string& name, const std::string& world, bool locked) {
                 Announcer().Host(masterUrl, name, world, locked, /*listed=*/true, 8000);
             if (info.ok && !coop::shutdown::IsShuttingDown()) {
                 const net::Config cfg = LobbyP2PConfig(net::Role::Host, info);
-                QueueStart(cfg);
+                QueueStart(cfg, 0);
                 UE_LOGI("session_manager: HOST ready -- lobby=%s identity=%s (session boot = harness Tier 2)",
                         info.lobbyId.c_str(), info.hostIdentity.c_str());
             } else if (!info.ok) {
@@ -511,7 +513,7 @@ void HostFromEnv(const std::string& name, const std::string& world, const net::C
                         "hosting direct-only");
             }
             // Published LAST, as HostWithSave does: the harness drains it on its next play-loop pass.
-            QueueStart(cfg);
+            QueueStart(cfg, 0);
         } catch (const std::exception& e) {
             UE_LOGW("session_manager: env host worker exception -- host NOT started: %s", e.what());
             char status[384];
@@ -783,10 +785,11 @@ void EndHostedLobby() {
     UE_LOGI("session_manager: EndHostedLobby -- lobby retired (/leave + heartbeat stopped)");
 }
 
-bool TakePendingStart(net::Config& out) {
+bool TakePendingStart(net::Config& out, uint32_t* worldGeneration) {
     std::lock_guard<std::mutex> lk(g_pendMu);
     if (!g_hasPending) return false;
     out = g_pending;
+    if (worldGeneration) *worldGeneration = g_pendingGeneration;
     g_hasPending = false;
     return true;
 }

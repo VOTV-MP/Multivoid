@@ -7,6 +7,7 @@
 #include "coop/net/session.h"  // net::Config
 
 #include <atomic>
+#include <cstdint>
 
 namespace coop::session_manager::internal {
 
@@ -14,8 +15,10 @@ namespace coop::session_manager::internal {
 // Refresh is not gated.
 extern std::atomic<bool> g_actionBusy;
 
-// One queued session start (last action wins until the harness consumes it).
-void QueueStart(const net::Config& cfg);
+// One queued session start (last action wins until the harness consumes it). `worldGeneration` is the world a HOST start was
+// made for (ue_wrap::world_identity::Generation() when it began): the drain discards the start when that world is gone. A
+// client start passes 0, which is no check.
+void QueueStart(const net::Config& cfg, uint32_t worldGeneration);
 
 // A master lobby's P2P session Config, for the host and the joiner alike: the master's answer
 // names the rendezvous (its signaling relay and token) and the ICE servers (STUN, the TURN

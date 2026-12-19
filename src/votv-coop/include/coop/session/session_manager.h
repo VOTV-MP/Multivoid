@@ -259,7 +259,9 @@ void EndHostedLobby();
 // The harness seam: if a browser action queued a session start, move the Config into `out` and
 // return true, clearing the pending flag. The harness polls this from its tick loop, then
 // brings up the session, the sync modules and the pump.
-bool TakePendingStart(coop::net::Config& out);
+// `worldGeneration`, when given, receives the world a HOST start was made for (world_identity::Generation() at its queue), 0
+// for a client start: the harness discards a host start whose world is gone.
+bool TakePendingStart(coop::net::Config& out, uint32_t* worldGeneration = nullptr);
 
 // The host-with-save seam: the queued Config and SaveChoice. The harness polls it, loads the
 // chosen world or creates the new save first, then starts the session. Distinct from

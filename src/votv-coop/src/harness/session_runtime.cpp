@@ -507,14 +507,22 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                 // begin a return, and a pending start must not reach join_leave::Begin over it.
                 bool started = false;
                 coop::net::Config pending;
+                uint32_t pendingGeneration = 0;
                 if (!harness::join_leave::Active() && !g_session.running() &&
-                    coop::session_manager::TakePendingStart(pending)) {
+                    coop::session_manager::TakePendingStart(pending, &pendingGeneration)) {
                     // The stale-start guard: a browser client join raises join_progress at the
                     // click, and the master round trip can QueueStart after the player cancelled; a
                     // start whose join is no longer Active is discarded rather than ghost-started.
-                    // A host start carries no join_progress and always proceeds.
                     if (pending.role == coop::net::Role::Client && !coop::join_progress::Active()) {
                         UE_LOGI("harness: discarding stale browser client start -- join no longer active (cancelled/failed)");
+                    } else if (pending.role == coop::net::Role::Host && pendingGeneration != 0 &&
+                               (ue_wrap::world_identity::Generation() != pendingGeneration ||
+                                ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay)) {
+                        // A host start is made for one world and its announce takes seconds: a player who quit or loaded
+                        // elsewhere meanwhile must not have a session started in the world they went to. Its lobby ends.
+                        UE_LOGI("harness: discarding stale host start -- the world it was made for is gone (gen %u, now %u)",
+                                pendingGeneration, ue_wrap::world_identity::Generation());
+                        coop::session_manager::EndHostedLobby();
                     } else {
                         started = true;
                         // A queued host start is the browser's host or the env host after its announce answered.
