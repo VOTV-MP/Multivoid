@@ -14,6 +14,7 @@ is a draft the game loads once a reviewer clears its fuzzy flag:
   - an unnumbered translation of a numbered msgid is read in order, so it must match in that order.
 """
 
+import difflib
 import re
 import sys
 
@@ -153,15 +154,21 @@ def quote(s):
 
 def blank_entry():
     return {"comments": [], "refs": [], "flags": [], "ctx": None, "id": None, "plural": None, "strs": [],
-            "obsolete": False, "has_str": False, "lead": []}
+            "obsolete": False, "has_str": False, "lead": [], "prev": []}
 
 
 def parse_po(text):
     """(header_lines, header_entry, entries): the raw lines of the header block (the comment blocks a blank line
     separates from it in front), its parsed form, and every live entry in file order as a dict of comments
-    (translator and extracted), refs (`#:` payloads), flags, ctx, id, plural, strs (the msgstr forms) and lead (the
-    comment-only blocks a blank line separates from it, each a list of raw lines). An obsolete (`#~`) block and a
-    previous-msgid (`#|`) line are not entries."""
+    (translator and extracted), refs (`#:` payloads), flags, ctx, id, plural, strs (the msgstr forms), prev (its
+    previous-msgid `#|` lines, raw) and lead (the comment-only blocks a blank line separates from it, each a list
+    of raw lines). An obsolete (`#~`) block is not an entry."""
+    return parse_po_tail(text)[:3]
+
+
+def parse_po_tail(text):
+    """parse_po's three, and the comment-only blocks that end the file after the last entry (each a list of raw
+    lines)."""
     state = {"header": None}
     entries, cur, field, raw, lead = [], None, None, [], []
 
@@ -197,7 +204,7 @@ def parse_po(text):
         if s.startswith("#~"):
             cur["obsolete"] = True
         elif s.startswith("#|"):
-            pass
+            cur["prev"].append(line.rstrip())
         elif s.startswith("#:"):
             cur["refs"].append(s[2:].strip())
         elif s.startswith("#,"):
@@ -236,7 +243,7 @@ def parse_po(text):
                 raise ValueError("a line this tool does not know: %r" % s)
     close()
     header = state["header"]
-    return (header[0] if header else []), (header[1] if header else None), entries
+    return (header[0] if header else []), (header[1] if header else None), entries, lead
 
 
 def pack_plurals(header_entry, name):
@@ -257,42 +264,112 @@ def read_text(path):
 
 # ---- merging and counting a pack ----------------------------------------------------------------------------------
 
-def merge_text(pack_text, template_text, name="<pack>"):
-    """The pack rewritten against the template, msgmerge-style: the header kept as it is, every template entry in
-    template order, an entry the pack has keeping its msgstr, flags, translator comments and the comment blocks
-    set apart before it, a new one empty, one the template no longer has dropped, references from the template. An
-    entry that is a plural in one and a singular in the other, with a translation in it, is refused (SystemExit),
-    never guessed."""
-    head_lines, head, have = parse_po(pack_text)
+FUZZY_MIN = 0.6   # gettext's msgmerge threshold: the similarity of two msgids that makes one the other's old text
+
+
+def previous_lines(ctx, msgid, plural):
+    """The `#|` lines gettext writes for an entry's old English: msgctxt, msgid and msgid_plural, when present."""
+    out = []
+    for kw, val in (("msgctxt", ctx), ("msgid", msgid), ("msgid_plural", plural)):
+        if val is None or (kw == "msgctxt" and not val):
+            continue
+        parts = quote(val).split("\n")
+        out.append("#| %s %s" % (kw, parts[0]))
+        out += ["#| " + p for p in parts[1:]]
+    return out
+
+
+def carry_pairs(missing, spare):
+    """{index into `missing`: the entry of `spare` it takes its translation from}: every template entry the pack
+    lacks, matched to the pack's unmatched translated entries of the same context and plural shape by the
+    similarity of their msgids (>= FUZZY_MIN), best pair first, each old entry used once, ties by template order."""
+    cands = []
+    for mi, t in enumerate(missing):
+        sm = difflib.SequenceMatcher(None)
+        sm.set_seq2(t["id"])
+        for si, o in enumerate(spare):
+            if (o["ctx"] or "") != (t["ctx"] or "") or (o["plural"] is None) != (t["plural"] is None):
+                continue
+            sm.set_seq1(o["id"])
+            if sm.real_quick_ratio() < FUZZY_MIN or sm.quick_ratio() < FUZZY_MIN:
+                continue
+            r = sm.ratio()
+            if r >= FUZZY_MIN:
+                cands.append((-r, mi, si))
+    cands.sort()
+    taken, used, pairs = set(), set(), {}
+    for _, mi, si in cands:
+        if mi in taken or si in used:
+            continue
+        taken.add(mi)
+        used.add(si)
+        pairs[mi] = spare[si]
+    return pairs
+
+
+def merge_report(pack_text, template_text, name="<pack>"):
+    """(text, (new, dropped, carried), dropped_ids): the pack rewritten against the template, msgmerge-style: the
+    header kept as it is, every template entry in template order, an entry the pack has keeping its msgstr, flags,
+    translator comments, previous-msgid lines (while it stays fuzzy) and the comment blocks set apart before it,
+    references from the template. An entry the pack lacks takes the translation of the pack's most similar
+    unmatched entry as a fuzzy draft with that entry's English in `#|` lines (carried), else it is empty (new); so
+    does an entry whose msgid_plural changed under the same msgid. An old entry neither exact nor carried is
+    dropped, and dropped_ids lists the msgids of the dropped ones that held a translation. Comment blocks after
+    the last entry stay. An entry that is a plural in one and a singular in the other, with a translation in it,
+    is refused (SystemExit), never guessed."""
+    head_lines, head, have, tail = parse_po_tail(pack_text)
     if head is None:
         sys.exit("l10n_pot: %s has no header block" % name)
     _, _, want = parse_po(template_text)
     nplurals = pack_plurals(head, name)
     old = {(e["ctx"] or "", e["id"]): e for e in have}
+    keys = {(t["ctx"] or "", t["id"]) for t in want}
+    missing = [t for t in want if (t["ctx"] or "", t["id"]) not in old]
+    spare = [e for k, e in old.items() if k not in keys and any(e["strs"])]
+    carried = carry_pairs(missing, spare)
+    carry_of = {id(missing[mi]): o for mi, o in carried.items()}
+    taken = {id(o) for o in carried.values()}
+    dropped_ids = [e["id"] for e in spare if id(e) not in taken]
+    dropped = sum(1 for k in old if k not in keys) - len(carried)
+    for t in want:   # the same msgid whose msgid_plural changed: the reviewed forms stay, as a draft
+        o = old.get((t["ctx"] or "", t["id"]))
+        if (o is not None and o["plural"] is not None and t["plural"] is not None and o["plural"] != t["plural"]
+                and any(o["strs"])):
+            carry_of[id(t)] = o
     out = list(head_lines)
     for t in want:
         o = old.get((t["ctx"] or "", t["id"]))
         same_shape = o is not None and (o["plural"] is None) == (t["plural"] is None)
         if o is not None and not same_shape and any(o["strs"]):
-            sys.exit("l10n_pot: %s: %r is a %s in the pack and a %s in the template -- resolve it by hand"
+            sys.exit("l10n_pot: %s: %r is a %s in the pack and a %s in the template -- in %s make that entry the "
+                     "template's shape (write its forms by hand), or empty its msgstr, then run "
+                     ".github/ci/l10n_pot.py again"
                      % (name, t["id"], "singular" if o["plural"] is None else "plural",
-                        "singular" if t["plural"] is None else "plural"))
+                        "singular" if t["plural"] is None else "plural", name))
+        c = carry_of.get(id(t))
+        src = c if c is not None else o
         forms = nplurals if t["plural"] is not None else 1
-        strs = list(o["strs"]) if same_shape else []
+        strs = list(src["strs"]) if c is not None or same_shape else []
         if len(strs) > forms:
             sys.exit("l10n_pot: %s: %r has %d msgstr forms and the pack's nplurals is %d"
                      % (name, t["id"], len(strs), forms))
         strs += [""] * (forms - len(strs))
-        flags = [f for f in (o["flags"] if o is not None else []) if f != "c-format"]
+        flags = [f for f in (src["flags"] if src is not None else []) if f != "c-format"]
+        if c is not None and "fuzzy" not in flags:
+            flags.append("fuzzy")
         if "c-format" in t["flags"]:
             flags.append("c-format")
         out.append("")
-        for block in (o["lead"] if o is not None else []):
+        for block in (src["lead"] if src is not None else []):
             out += block + [""]
-        out += o["comments"] if o is not None else []
+        out += src["comments"] if src is not None else []
         out += ["#: " + r for r in t["refs"]]
         if flags:
             out.append("#, " + ", ".join(flags))
+        if c is not None:
+            out += previous_lines(c["ctx"], c["id"], c["plural"])
+        elif same_shape and "fuzzy" in flags:
+            out += o["prev"]
         if t["ctx"]:
             out.append("msgctxt " + quote(t["ctx"]))
         out.append("msgid " + quote(t["id"]))
@@ -301,7 +378,48 @@ def merge_text(pack_text, template_text, name="<pack>"):
             out += ["msgstr[%d] %s" % (i, quote(x)) for i, x in enumerate(strs)]
         else:
             out.append("msgstr " + quote(strs[0]))
-    return "\n".join(out) + "\n"
+    for block in tail:
+        out += [""] + block
+    return "\n".join(out) + "\n", (len(missing) - len(carried), dropped, len(carry_of)), dropped_ids
+
+
+def _prev_view(lines):
+    """A previous-msgid block as {keyword: its text}, so a wrapped `#|` string reads as the same block."""
+    out, kw = {}, None
+    try:
+        for line in lines:
+            body = line.strip()[2:].strip()
+            if body.startswith('"'):
+                out[kw] += unquote(body)
+            else:
+                kw, _, rest = body.partition(" ")
+                out[kw] = unquote(rest.strip())
+    except (KeyError, ValueError):
+        return tuple(x.strip() for x in lines)
+    return tuple(sorted(out.items()))
+
+
+def content(text):
+    """What a pack's text says, apart from how it is laid out: the header lines, then per entry its context, msgid,
+    plural, msgstr forms, flag set, translator comments, reference tokens, previous-msgid block and set-apart
+    comment blocks, in file order, then the comment blocks that end the file. A wrapped string, another flag order,
+    a reference split over lines or a missing final newline do not change it."""
+    head_lines, _, entries, tail = parse_po_tail(text)
+    return (tuple(head_lines),
+            tuple((e["ctx"] or "", e["id"], e["plural"], tuple(e["strs"]), frozenset(e["flags"]), tuple(e["comments"]),
+                   tuple(r for x in e["refs"] for r in x.split()), _prev_view(e["prev"]),
+                   tuple(tuple(b) for b in e["lead"])) for e in entries),
+            tuple(tuple(b) for b in tail))
+
+
+def differs(pack_text, merged_text):
+    """True when the merge changed what the pack says (its layout alone does not count)."""
+    return content(pack_text) != content(merged_text)
+
+
+def merge_text(pack_text, template_text, name="<pack>"):
+    """The pack's text merged against the template's (merge_report's first)."""
+    return merge_report(pack_text, template_text, name)[0]
 
 
 def merge_pack(pack, template):

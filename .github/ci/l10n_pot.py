@@ -13,11 +13,15 @@ file-name references and no line numbers, so the template changes only when a st
 (a drawer's `T(entry.name)`) is not extracted: its literal was marked where it is defined.
 
 Usage:
-  l10n_pot.py            writes the template and the pseudo-locale (locale/en_XA.po)
-  l10n_pot.py --check    the gate: exits 1 on a stale template or pseudo-locale, or on any rule below
+  l10n_pot.py            writes the template and the pseudo-locale (locale/en_XA.po), then merges every pack
+                         (locale/*.po but en_XA) against it and says what each gained, lost and carried
+  l10n_pot.py --check    the gate: exits 1 on a stale template or pseudo-locale, a pack the template would change,
+                         or any rule below
   l10n_pot.py --merge <pack.po>
-                         rewrites a pack against the template, as msgmerge does (the drafts a reviewer works from);
-                         refused while the template is stale. The pack tooling is l10n_pack.py.
+                         rewrites one pack against the template, as msgmerge does: a new line empty, a gone one
+                         dropped, a changed English line (msgids >= 60% alike) keeping its translation as a fuzzy
+                         draft with the old English in `#|` lines; refused while the template is stale. The pack
+                         tooling is l10n_pack.py.
   --root <dir>           with any of the above: the repository root to read and write, for the drill's fixture tree
 
 The gate's rules (the translation layer's design, WP-4):
@@ -29,7 +33,9 @@ The gate's rules (the translation layer's design, WP-4):
   4. an l10n::Fmt or l10n::FmtSpan call whose format is an l10n::T family call on literals and whose argument count
      differs from that msgid's conversions;
   5. a shipped pack (locale/*.po) holding a msgid the template does not;
-  6. a non-empty msgstr of a shipped pack, a fuzzy draft included, that the runtime's printf check would refuse.
+  6. a non-empty msgstr of a shipped pack, a fuzzy draft included, that the runtime's printf check would refuse;
+  7. a shipped pack whose content merging it against the template would change (run the plain command); a pack an
+     editor re-wrapped or re-ordered the flags of says the same and passes, and the plain run leaves it as saved.
 The check also prints, for every pack but the pseudo-locale, how much of it a person has reviewed; counts never fail.
 """
 
@@ -38,7 +44,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from l10n_pack import conversions, count_pack, merge_pack, pack_report, quote, signature  # noqa: E402
+from l10n_pack import conversions, count_pack, differs, merge_pack, merge_report, pack_report, quote, signature  # noqa: E402
 # Re-exported: the scripts that read a pack through this module (the lane's drafting tools) keep their names.
 from l10n_pack import holders, merge_text, parse_po, read_text, same_holders  # noqa: E402,F401
 
@@ -438,6 +444,29 @@ def is_stale(path, want):
     return have != want
 
 
+MAX_DROPPED_LINES = 20   # per pack: the regeneration names this many dropped translations, then counts the rest
+
+
+def packs():
+    """The shipped packs, every locale/*.po but the generated pseudo-locale."""
+    return [po for po in sorted((MOD / "locale").glob("*.po")) if po.stem != "en_XA"]
+
+
+def unmerged(po, template_text):
+    """The check's problem lines for a pack whose content merging it against the template would change; how the
+    file is laid out (a translator's editor wraps and orders as it likes) is not content."""
+    pack_text = read_text(po)
+    try:
+        merged, (new, dropped, carried), _ = merge_report(pack_text, template_text, po.name)
+    except SystemExit as err:
+        return ["%s cannot be merged: %s" % (po.relative_to(ROOT).as_posix(), str(err).replace("l10n_pot: ", "", 1))]
+    if not differs(pack_text, merged):
+        return []
+    return ["%s is not merged against the template (a merge would add %d, drop %d, carry %d as fuzzy%s) -- run "
+            ".github/ci/l10n_pot.py" % (po.relative_to(ROOT).as_posix(), new, dropped, carried,
+                                        "" if new or dropped or carried else "; its references, flags or comments differ")]
+
+
 def set_root(root):
     global ROOT, MOD, TEMPLATE, PSEUDO, IMGUI_H
     ROOT = pathlib.Path(root).resolve()
@@ -483,6 +512,7 @@ def main():
                 line, bad = pack_report(po)
                 print(line)
                 problems += bad
+                problems += unmerged(po, text)
         for p in problems:
             print("l10n_pot: " + p)
         print("l10n_pot: %s (%d entries)" % ("FAIL" if problems else "PASS", len(entries)))
@@ -492,11 +522,20 @@ def main():
             print("l10n_pot: " + p)
         print("l10n_pot: not written -- fix the problems above")
         return 1
+    merged = [(po, *merge_report(read_text(po), text, po.name)) for po in packs()]   # all read before any write
     TEMPLATE.parent.mkdir(parents=True, exist_ok=True)
     TEMPLATE.write_text(text, encoding="utf-8", newline="\n")
     PSEUDO.write_text(pseudo, encoding="utf-8", newline="\n")
     print("l10n_pot: wrote %s and %s (%d entries)" % (TEMPLATE.relative_to(ROOT).as_posix(),
                                                       PSEUDO.relative_to(ROOT).as_posix(), len(entries)))
+    for po, merged_text, (new, dropped, carried), dropped_ids in merged:
+        for msgid in dropped_ids[:MAX_DROPPED_LINES]:
+            print('l10n: %s: dropped translation of "%s"' % (po.stem, msgid[:60].replace("\n", "\\n")))
+        if len(dropped_ids) > MAX_DROPPED_LINES:
+            print("l10n: %s: and %d more dropped translations" % (po.stem, len(dropped_ids) - MAX_DROPPED_LINES))
+        if differs(read_text(po), merged_text):
+            po.write_text(merged_text, encoding="utf-8", newline="\n")
+        print("l10n: merged %s: +%d -%d ~%d" % (po.stem, new, dropped, carried))
     return 0
 
 

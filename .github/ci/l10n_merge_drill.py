@@ -6,7 +6,9 @@ Fixture packs, a fixture template and a fixture source tree are written under a 
 ignore_folder/l10n_merge_drill, which git ignores; nothing is ever deleted, a fixture is overwritten in place). Each
 arm states what must hold; the red ones are the placeholder mismatches the runtime refuses, the shape mismatch that
 must be refused and a bad pack that must fail the gate's own exit, and the green ones beside them are the near-misses
-the runtime accepts and the check must leave quiet.
+the runtime accepts and the check must leave quiet. A changed English line must come out of a merge as a fuzzy
+draft with its old English in `#|` lines, the plain regeneration must merge every pack, and --check must fail a pack
+the template would change.
 
     python .github/ci/l10n_merge_drill.py [--work <folder>]
 """
@@ -238,8 +240,11 @@ def main():
         pk.merge_pack(pack, tpl)
         shape_refused = False
     except SystemExit as e:
-        shape_refused = "resolve it by hand" in str(e)
-    arm("a translated singular that is a plural in the template is refused, not guessed", shape_refused)
+        why = str(e)
+        shape_refused = ("ru.po" in why and "'%d thing'" in why and "make that entry the template's shape" in why
+                         and "or empty its msgstr" in why)
+    arm("a translated singular that is a plural in the template is refused, naming the pack, the msgid and the fix",
+        shape_refused)
 
     # ---- the command, on a fixture tree: the template, the merge, the gate's exit ---------------------------
     tree = work / "tree"
@@ -272,10 +277,13 @@ def main():
     write(cli, pack_with('#, c-format, fuzzy\nmsgid "%1$s met %2$d"\nmsgstr "%1$d met %2$s"\n'))
     rc, out = pot_cli("--check")
     arm("the gate's --check exits 1 on swapped argument numbers", rc == 1 and "ru.po: msgid '%1$s met %2$d'" in out, out)
-    write(cli, pack_with('#, c-format, fuzzy\nmsgid "Hello %s"\nmsgstr "x %-5s"\n'))
+    write(cli, pack_with(""))
+    pot_cli("--merge", str(cli))
+    write(cli, cli.read_text(encoding="utf-8").replace('#, c-format\nmsgid "Hello %s"\nmsgstr ""',
+                                                       '#, fuzzy, c-format\nmsgid "Hello %s"\nmsgstr "x %-5s"'))
     rc, out = pot_cli("--check")
     arm("the gate's --check exits 0 and prints the counts on a pack the runtime takes",
-        rc == 0 and "l10n_pot: PASS" in out and "l10n: ru: 0 reviewed / 1 fuzzy / 0 empty (of 1)" in out, out)
+        rc == 0 and "l10n_pot: PASS" in out and "l10n: ru: 0 reviewed / 1 fuzzy / 2 empty (of 3)" in out, out)
 
     # ---- --merge refuses a stale template ---------------------------------------------------------------------
     write(mod / "src" / "ui" / "hud.cpp",
@@ -284,6 +292,172 @@ def main():
     rc, out = pot_cli("--merge", str(cli))
     arm("--merge refuses while the template lacks a source string, and leaves the pack alone",
         rc != 0 and "template is stale" in out and cli.read_bytes() == before, out)
+
+    # ---- a changed English line keeps its translation as a fuzzy draft ---------------------------------------
+    def tpl(*entries):
+        return TEMPLATE.split("#: a.cpp")[0] + "".join("#: x.cpp\n%smsgstr \"\"\n\n" % e for e in entries)
+
+    def merged_of(pack_entries, *entries):
+        text, counts, _ = pk.merge_report(pack_with(pack_entries), tpl(*entries), "t.po")
+        _, _, got_e = pk.parse_po(text)
+        return text, counts, got_e
+
+    text, counts, got_e = merged_of('msgid "Open the garage door"\nmsgstr "old-tr"\n', 'msgid "Open the garage gate"\n')
+    arm("a planted edit of one word is carried as fuzzy with the old English beside it",
+        counts == (0, 0, 1) and got_e[0]["strs"] == ["old-tr"] and "fuzzy" in got_e[0]["flags"]
+        and '#| msgid "Open the garage door"\n' in text, text[-200:])
+    probe = work / "carried.po"
+    write(probe, text)
+    arm("a carried entry passes the check and a second merge changes nothing",
+        pk.placeholder_problems(probe) == [] and pk.merge_report(text, tpl('msgid "Open the garage gate"\n'))[0] == text
+        and pk.count_pack(probe)[:3] == (0, 1, 0))
+    text, counts, got_e = merged_of('msgid "Open the garage door"\nmsgstr "old-tr"\n', 'msgid "Settings"\n')
+    arm("a rewrite below the threshold drops the old entry and leaves the new one empty",
+        counts == (1, 1, 0) and got_e[0]["strs"] == [""] and "old-tr" not in text and "#|" not in text, text[-200:])
+    text, counts, got_e = merged_of('msgid "Open door"\nmsgstr "A-tr"\n\nmsgid "Open the door"\nmsgstr "B-tr"\n',
+                                    'msgid "Open the big door"\n')
+    arm("two old entries competing for one new: the more similar wins, the other is dropped",
+        counts == (0, 1, 1) and got_e[0]["strs"] == ["B-tr"] and "A-tr" not in text
+        and '#| msgid "Open the door"\n' in text, text[-200:])
+    text, counts, got_e = merged_of('msgid "Open the door"\nmsgstr "A-tr"\n',
+                                    'msgid "Open the door!"\n', 'msgid "Open the door?"\n')
+    arm("one old entry is used once: the first of two equally similar pairs in template order takes it",
+        counts == (1, 0, 1) and got_e[0]["strs"] == ["A-tr"] and got_e[1]["strs"] == [""], text[-200:])
+    text, counts, got_e = merged_of(
+        '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "one"\nmsgstr[1] "few"\n',
+        '#, c-format\nmsgid "%d small thing"\nmsgid_plural "%d small things"\nmsgstr[0] ""\nmsgstr[1] ""\n')
+    arm("a plural is carried with its forms, padded to the pack's, and both old msgids are written",
+        counts == (0, 0, 1) and got_e[0]["strs"] == ["one", "few", ""] and "fuzzy" in got_e[0]["flags"]
+        and '#| msgid "%d thing"\n#| msgid_plural "%d things"\n' in text, text[-300:])
+    text, counts, got_e = merged_of('msgid "Open the garage door"\nmsgstr ""\n', 'msgid "Open the garage gate"\n')
+    arm("an old entry with an empty msgstr is not carried", counts == (1, 1, 0) and "#|" not in text)
+    text, counts, got_e = merged_of('msgid "Open the door"\nmsgstr "ctx-less"\n',
+                                    'msgctxt "button"\nmsgid "Open the door"\n')
+    arm("an entry under another context is another entry: nothing is carried across contexts",
+        counts == (1, 1, 0) and got_e[0]["strs"] == [""])
+    text, counts, got_e = merged_of('#, fuzzy\n#| msgid "Open the old door"\nmsgid "Alpha"\nmsgstr "A"\n', 'msgid "Alpha"\n')
+    arm("an exact match keeps its previous-msgid lines", counts == (0, 0, 0) and '#| msgid "Open the old door"\n' in text)
+    text, counts, got_e = merged_of('#| msgid "Open the old door"\nmsgid "Alpha"\nmsgstr "A"\n', 'msgid "Alpha"\n')
+    arm("an entry that is not fuzzy carries no previous-msgid lines: the merge removes them",
+        counts == (0, 0, 0) and "#|" not in text and got_e[0]["strs"] == ["A"], text[-200:])
+    one = '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "one"\nmsgstr[1] "few"\nmsgstr[2] "many"\n'
+    two = '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things in total"\n'
+    text, counts, got_e = merged_of(one, two)
+    arm("a changed msgid_plural under the same msgid keeps the forms as a fuzzy draft with both old msgids",
+        counts == (0, 0, 1) and got_e[0]["strs"] == ["one", "few", "many"] and "fuzzy" in got_e[0]["flags"]
+        and '#| msgid "%d thing"\n#| msgid_plural "%d things"\n' in text
+        and pk.merge_report(text, tpl(two))[0] == text, text[-300:])
+    text, counts, got_e = merged_of(one, '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\n')
+    arm("an unchanged plural stays reviewed, with no flag and no previous-msgid lines",
+        counts == (0, 0, 0) and "fuzzy" not in got_e[0]["flags"] and "#|" not in text)
+    text, counts, got_e = merged_of('msgid "Alpha"\nmsgstr "A"\n\n# the end of the file\n# second line\n', 'msgid "Alpha"\n')
+    arm("a comment block that ends the file survives a merge byte for byte, and a second merge",
+        text.endswith('msgstr "A"\n\n# the end of the file\n# second line\n')
+        and pk.merge_report(text, tpl('msgid "Alpha"\n'))[0] == text, text[-120:])
+
+    # ---- the plain run merges every pack; the check fails an unmerged one ------------------------------------
+    tree2 = work / "tree2"
+    mod2 = tree2 / "src" / "votv-coop"
+    write(mod2 / "third_party" / "imgui" / "imgui.h", "IMGUI_API bool Button(const char* label);\n")
+    hud2 = mod2 / "src" / "ui" / "hud.cpp"
+    write(hud2, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
+
+    def pot2(*args):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "l10n_pot.py"), "--root", str(tree2)] + list(args),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout + r.stderr
+
+    pot2()
+    old_text = ('#, c-format\nmsgid "Hello %s"\nmsgstr "hi %s"\n\nmsgid "Open the garage door"\nmsgstr "old-tr"\n')
+    ru2, de2 = mod2 / "locale" / "ru.po", mod2 / "locale" / "de.po"
+    write(ru2, pack_with(old_text))
+    write(de2, pack_with(old_text))
+    rc, out = pot2("--check")
+    arm("--check fails a pack the template would change, naming it and the counts, with the command",
+        rc == 1 and "ru.po is not merged" in out and "de.po is not merged" in out and "add 1, drop 0, carry 1" in out
+        and "l10n_pot.py" in out, out)
+    rc, out = pot2()
+    arm("the plain run merges every pack, one line each, and the pseudo-locale is not one",
+        rc == 0 and "l10n: merged ru: +1 -0 ~1" in out and "l10n: merged de: +1 -0 ~1" in out
+        and "merged en_XA" not in out, out)
+    arm("both packs carry the edited line fuzzy with its old English",
+        all('#| msgid "Open the garage door"\n' in p.read_text(encoding="utf-8")
+            and 'msgstr "old-tr"' in p.read_text(encoding="utf-8") for p in (ru2, de2)))
+    rc, out = pot2("--check")
+    arm("--check passes after the regeneration, the counts line unchanged in form",
+        rc == 0 and "l10n_pot: PASS" in out and "l10n: ru: 1 reviewed / 1 fuzzy / 1 empty (of 3)" in out, out)
+    before = (ru2.read_bytes(), de2.read_bytes())
+    rc, out = pot2()
+    arm("a second plain run changes no pack and says +0 -0 ~0",
+        (ru2.read_bytes(), de2.read_bytes()) == before and "l10n: merged ru: +0 -0 ~0" in out, out)
+    write(hud2, 'void F() { l10n::T("Hello %d"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
+    rc, out = pot2()
+    rc2, out2 = pot2("--check")
+    arm("a carried msgstr whose placeholders no longer fit fails the check, naming the msgid",
+        rc == 0 and "l10n: merged ru: +0 -0 ~1" in out and rc2 == 1 and "ru.po: msgid 'Hello %d'" in out2, out + out2)
+
+    # ---- all or nothing; the check writes nothing; a layout is not content; dropped translations are named ------
+    tree3 = work / "tree3"
+    mod3 = tree3 / "src" / "votv-coop"
+    write(mod3 / "third_party" / "imgui" / "imgui.h", "IMGUI_API bool Button(const char* label);\n")
+    hud3 = mod3 / "src" / "ui" / "hud.cpp"
+    write(hud3, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
+
+    def pot3(*args):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "l10n_pot.py"), "--root", str(tree3)] + list(args),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout + r.stderr
+
+    pot3()
+    tpl3, pse3 = mod3 / "locale" / "multivoid.pot", mod3 / "locale" / "en_XA.po"
+    ru3, zz3, de3 = mod3 / "locale" / "ru.po", mod3 / "locale" / "zz.po", mod3 / "locale" / "de.po"
+    write(ru3, pack_with('#, fuzzy, c-format\nmsgid "Hello %s"\nmsgstr "hi %s"\n\n'
+                         'msgid "Open the garage door"\nmsgstr "old-tr"\n'))
+    write(zz3, pack_with('msgid "Plain"\nmsgid_plural "Plains"\nmsgstr[0] "a"\nmsgstr[1] "b"\nmsgstr[2] "c"\n'))
+    write(hud3, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); '
+                'l10n::T("Added later"); }\n')
+
+    def snap():
+        return tuple(p.read_bytes() for p in (tpl3, pse3, ru3, zz3))
+
+    before = snap()
+    rc, out = pot3()
+    arm("one pack that cannot be merged stops the regeneration: template, pseudo-locale and every pack unchanged",
+        rc != 0 and snap() == before and b"Added later" not in tpl3.read_bytes(), out)
+    arm("the refusal names the pack, the msgid and the fix",
+        "zz.po" in out and "'Plain'" in out and "make that entry the template's shape" in out, out)
+    rc, out = pot3("--check")
+    arm("--check writes nothing, and a pack it cannot merge is named once, with one prefix",
+        rc == 1 and snap() == before and "zz.po cannot be merged: zz.po: 'Plain'" in out
+        and "l10n_pot: l10n_pot:" not in out, out)
+    write(zz3, pack_with(""))
+    rc, out = pot3()
+    arm("with the bad pack fixed the regeneration merges every pack",
+        rc == 0 and "l10n: merged ru: +2 -0 ~1" in out and "l10n: merged zz: +4 -0 ~0" in out, out)
+    laid = ru3.read_bytes().decode("utf-8")
+    wrapped = (laid.replace('msgstr "old-tr"', 'msgstr ""\n"old-"\n"tr"')
+               .replace('#| msgid "Open the garage door"', '#| msgid ""\n#| "Open the garage door"')
+               .replace("#, fuzzy, c-format", "#, c-format, fuzzy").rstrip("\n"))
+    write(ru3, wrapped)
+    rc, out = pot3("--check")
+    arm("a re-wrapped pack with its flags in another order and no final newline passes --check",
+        wrapped != laid and rc == 0 and "l10n_pot: PASS" in out, out)
+    saved = ru3.read_bytes()
+    rc, out = pot3()
+    arm("the regeneration leaves such a pack as its translator saved it",
+        rc == 0 and ru3.read_bytes() == saved and "l10n: merged ru: +0 -0 ~0" in out, out)
+    write(ru3, wrapped.replace("#, c-format, fuzzy\n", "#, c-format, fuzzy\n#: stale.cpp\n", 1))
+    rc, out = pot3("--check")
+    arm("a pack whose references differ from the template's FAILS --check, and the plain run corrects it",
+        rc == 1 and "ru.po is not merged" in out and pot3()[0] == 0 and "stale.cpp" not in ru3.read_text(encoding="utf-8"),
+        out)
+    gone = "".join('msgid "Gone %02d %s"\nmsgstr "t"\n\n' % (i, "z" * 70) for i in range(22))
+    write(de3, pack_with(gone))
+    rc, out = pot3()
+    named = [ln for ln in out.splitlines() if "l10n: de: dropped translation of" in ln]
+    arm("each dropped translation is named, truncated, at most 20 per pack, then a count",
+        rc == 0 and len(named) == 20 and named[0] == 'l10n: de: dropped translation of "%s"' % ("Gone 00 " + "z" * 70)[:60]
+        and "l10n: de: and 2 more dropped translations" in out and "l10n: merged de: +4 -22 ~0" in out, out)
 
     bad_n = results.count(False)
     if bad_n:
