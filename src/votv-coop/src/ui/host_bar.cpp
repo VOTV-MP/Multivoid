@@ -88,18 +88,26 @@ struct Layout {
     void* list = nullptr;   // kListName
 };
 
+// A widget's containing panel: UWidget has no Parent field; the parent is its slot's `UPanelSlot::Parent`.
+void* PanelOf(void* widget) {
+    void* const slot = NS::ReadPtr(widget, static_cast<int32_t>(P::off::UWidget_Slot));
+    if (!slot || !R::IsLive(slot)) return nullptr;
+    void* const parent = NS::ReadPtr(slot, static_cast<int32_t>(P::off::UPanelSlot_Parent));
+    return parent && R::IsLive(parent) ? parent : nullptr;
+}
+
 // `button_play`'s parent chain up to the band, and the band's sibling the save list sits in.
 bool FindLayout(void* play, Layout& out) {
     out = Layout{};
     int hops = 0;
-    for (void* w = play; w && hops < 12; w = NS::DonorField(w, L"Parent"), ++hops) {
+    for (void* w = play; w && hops < 12; w = PanelOf(w), ++hops) {
         if (R::NameEquals(R::NameOf(w), kGridName)) out.grid = w;
         if (R::NameEquals(R::NameOf(w), kBandName)) {
             out.band = w;
             break;
         }
     }
-    void* const root = out.band ? NS::DonorField(out.band, L"Parent") : nullptr;
+    void* const root = out.band ? PanelOf(out.band) : nullptr;
     for (int32_t i = 0, n = root ? U::ChildCount(root) : 0; i < n; ++i) {
         void* const child = U::ChildAt(root, i);
         if (child && R::NameEquals(R::NameOf(child), kListName)) out.list = child;
@@ -135,8 +143,13 @@ bool Install(void* menu) {
     }
     Layout lay;
     if (!FindLayout(play, lay)) {
-        UE_LOGW("host_bar: the slot screen's layout is not as measured (band=%p grid=%p list=%p) -- no bar", lay.band, lay.grid,
-                lay.list);
+        // Said once per slot screen: the inject retries every second, and the same screen's layout will not change.
+        static void* s_saidFor = nullptr;
+        if (s_saidFor != screen) {
+            s_saidFor = screen;
+            UE_LOGW("host_bar: the slot screen's layout is not as measured (band=%p grid=%p list=%p) -- no bar", lay.band,
+                    lay.grid, lay.list);
+        }
         return false;
     }
     void* bandSlot = nullptr;
