@@ -183,8 +183,8 @@ ImGui take the same small window `[?]`. A window that takes text uses the Settin
   the first `[?]`;
 - built by `ui/native_screen_footer` (`BuildFooterBack`, `BuildFooterSecondary`, `BuildFooterStatus`,
   `BuildFooterPrimary`, in that order), used by the server browser and every window of `ui/browser_input_screens`.
-  The host windows (the hosting window and the session settings) keep their own footers until S3
-  moves them onto this one.
+  The host windows (the hosting window and the session settings) keep their own footers until hosting
+  moves into the game's own Start game screen and they go.
 
 **Everywhere:**
 - a button is the `inst_uiButton` 9-slice; its hover and press are a tint of the brush (the
