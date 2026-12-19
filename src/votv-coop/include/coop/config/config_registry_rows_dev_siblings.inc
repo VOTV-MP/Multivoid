@@ -167,3 +167,5 @@
 #include "coop/config/config_registry_rows_dev_direct_password.inc"
 // The lobby-facts drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_lobby_facts.inc"
+// The solo tilde drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_solo_tilde.inc"

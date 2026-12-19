@@ -83,5 +83,14 @@ std::string CaptureOwners();
 // whether every OTHER gate holds. Any thread.
 std::string ChatOpenBlocker(bool ignoreForeground = false);
 
+// What the window procedure did with the player-list key (tilde): `pressed` the key-downs that reached it, `taken` the
+// ones it kept from the game. Outside a coop session none is taken, so the game and the mods that bind the key see
+// them all. Counters since the process started; any thread.
+struct PlayerListKeyCounts {
+    uint32_t pressed;
+    uint32_t taken;
+};
+PlayerListKeyCounts PlayerListKeyPresses();
+
 
 }  // namespace ui::imgui_overlay

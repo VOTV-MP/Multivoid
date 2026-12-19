@@ -50,6 +50,7 @@
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
+#include "coop/dev/solo_tilde_drill.h"
 #include "coop/dev/worldless_frames.h"
 #include "coop/input/input_owner.h"
 #include "ue_wrap/core/hook.h"
@@ -89,6 +90,9 @@ std::atomic<bool> g_imguiReady{false};  // first-present init done (backend live
 std::atomic<bool> g_visible{false};        // F1 dev menu shown
 std::atomic<bool> g_scoreboard{false};     // player-list scoreboard shown (real tilde key)
 std::atomic<bool> g_scoreboardForced{false};  // VOTVCOOP_SCOREBOARD_OPEN test override (survives focus reset)
+// The player-list key's presses the window procedure met, and the ones it kept from the game.
+std::atomic<uint32_t> g_listKeyPressed{0};
+std::atomic<uint32_t> g_listKeyTaken{0};
 
 // ---- surface state ----
 // The F1 dev menu is always interactive; the tilde player list is interactive for the host (the
@@ -381,7 +385,23 @@ const char* ChatOpenGate(bool ignoreForeground) {
     if (!coop::chat_sync::SessionActive()) return "no coop session is active";
     return nullptr;
 }
+
+// Whether the player-list key is the overlay's this moment: always while the board is up (so it can be closed),
+// otherwise only in a coop session, with the game window in front and no text owner. The solo tilde drill
+// (coop/dev/solo_tilde_drill.h) runs in a window nobody has focused, so while it is armed the foreground test is
+// waived and the session test is what its verdict measures; its red arm drops the session test instead.
+bool TakesPlayerListKey() {
+    if (ScoreOpen()) return true;
+    namespace drill = coop::dev::solo_tilde_drill;
+    if (!coop::chat_sync::SessionActive() && !drill::RedSwallow()) return false;
+    return (drill::Armed() || coop::input::input_owner::IsForeground()) &&
+           coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kPlayerListVk);
+}
 }  // namespace
+
+PlayerListKeyCounts PlayerListKeyPresses() {
+    return {g_listKeyPressed.load(std::memory_order_relaxed), g_listKeyTaken.load(std::memory_order_relaxed)};
+}
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
     const char* gate = ChatOpenGate(ignoreForeground);
@@ -430,9 +450,10 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // binds this key too. In a coop session the key is the player list; outside one (a solo game has
     // no list to show) it is left to the game and to such mods, and is not touched. A board that is
     // already up still takes its key, so it can be closed.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp &&
-        (ScoreOpen() || (coop::chat_sync::SessionActive() &&
-                         coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk)))) {
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk)
+        g_listKeyPressed.fetch_add(1, std::memory_order_relaxed);
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp && TakesPlayerListKey()) {
+        g_listKeyTaken.fetch_add(1, std::memory_order_relaxed);
         if (ui::scoreboard::LocalIsHost()) {
             if ((lParam & (1 << 30)) == 0)  // ignore auto-repeat while held
                 g_scoreboard.store(!g_scoreboard.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -442,9 +463,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         result = 0;
         return true;
     }
-    if (msg == WM_KEYUP && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp &&
-        (ScoreOpen() || (coop::chat_sync::SessionActive() &&
-                         coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk)))) {
+    if (msg == WM_KEYUP && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp && TakesPlayerListKey()) {
         if (!ui::scoreboard::LocalIsHost()) g_scoreboard.store(false, std::memory_order_relaxed);
         result = 0;
         return true;

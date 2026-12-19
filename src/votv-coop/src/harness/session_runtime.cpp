@@ -22,6 +22,7 @@
 #include "coop/dev/load_reroll_watch.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/rehost_rejoin.h"
+#include "coop/dev/solo_tilde_drill.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/dispatch/event_feed.h"
 #include "coop/items/hotbar_icon_edge.h"
@@ -596,6 +597,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                     // boot one: the ordinary player starts at the menu and loads from there, and
                     // that is the launch the bar is broken in.
                     coop::hotbar_icon_edge::Tick();
+                    // [dev] The tilde key reaches the game in a world with no session; a latched flag read when off.
+                    coop::dev::solo_tilde_drill::Tick();
                 }
                 // The readout, OUTSIDE the world gate: it catches a dispatch that happens during
                 // the load, so its watch has to be armed while the menu is still up. A no-op
