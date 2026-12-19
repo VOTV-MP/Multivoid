@@ -18,6 +18,7 @@
 #include "harness/screenshot.h"
 #include "harness/mod_environment.h"
 #include "coop/dev/freecam.h"
+#include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
@@ -384,8 +385,12 @@ DWORD WINAPI TimelineThread(LPVOID param) {
                 // connect raises the join cover and queues the start, and RunPlayLoop (entered with
                 // not booted into gameplay) drains it through the one menu-mode join branch. It dials
                 // the way its topology says: unconditionally direct, a P2P client silently
-                // connected over IP, and the P2P smoke proved only the host half.
-                if (netCfg.topology == coop::net::Topology::P2P) {
+                // connected over IP, and the P2P smoke proved only the host half. A client given a
+                // hand-off file joins by the host's game code instead, through the same door the
+                // Join by code window uses.
+                if (coop::dev::join_code_handoff::DialFromFile()) {
+                    // The code door answers for itself, with its verdict.
+                } else if (netCfg.topology == coop::net::Topology::P2P) {
                     if (!coop::session_manager::ConnectP2PDirect(netCfg.hostIdentity,
                                                                  netCfg)) {
                         UE_LOGW("harness: env P2P connect to '%s' rejected",

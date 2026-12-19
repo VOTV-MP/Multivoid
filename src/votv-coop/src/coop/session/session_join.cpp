@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"           // Resolve* -- the join password and host identity rows
 #include "coop/config/config_registry.h"
+#include "coop/dev/join_code_handoff.h"  // [dev] the rig's verdict for a refused code join
 #include "coop/net/endpoint_log.h"
 #include "coop/net/lobby_code.h"    // the classifier, the answers' meaning and the seam of a join by code
 #include "coop/net/master_slots.h"  // DefaultSignalingUrl -- a P2P connect's relay when none is named
@@ -315,6 +316,7 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
             if (!info.ok) {
                 const net::EndReason why = lobby_code::ReasonOf(info.status, info.error);
                 UE_LOGW("session_manager: JoinByCode failed -- [%s]", net::Describe(why).id);
+                coop::dev::join_code_handoff::OnRefused(net::Describe(why).id);
                 coop::join_progress::Fail(why, "");
             } else if (coop::shutdown::IsShuttingDown()) {
                 coop::join_progress::Fail(net::EndReason::ShuttingDown, "");

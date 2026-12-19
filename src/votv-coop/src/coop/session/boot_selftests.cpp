@@ -3,6 +3,7 @@
 #include "coop/session/boot_selftests.h"
 
 #include "coop/dev/building_nail_selftest.h"
+#include "coop/dev/join_code_handoff.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
@@ -34,6 +35,9 @@ void RunOnce() {
     static const bool kPrefsWireOk = coop::player_prefs_wire::RunSelftest();
     // And the builders' own bytes against those checks: no check may refuse what its builder writes.
     static const bool kBuildersOk = coop::player_handshake::RunBuilderRoundTripSelftest();
+    // And the rig hand-off of a game code: what the host writes (nothing with its rows off, its code, or under the red arm a code
+    // that is not its own), checked from stated inputs because the live rows are the rig's to set.
+    static const bool kJoinCodeHandoffOk = coop::dev::join_code_handoff::RunSelftest();
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
@@ -43,6 +47,7 @@ void RunOnce() {
     (void)kNailLinkOk;
     (void)kPrefsWireOk;
     (void)kBuildersOk;
+    (void)kJoinCodeHandoffOk;
 }
 
 }  // namespace coop::boot_selftests

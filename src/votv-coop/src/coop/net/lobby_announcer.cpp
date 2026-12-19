@@ -4,6 +4,7 @@
 #include "coop/game_build/game_build.h"
 
 #include "coop/build_trust/build_trust.h"
+#include "coop/dev/join_code_handoff.h"  // [dev] the rig hand-off of the held code
 #include "coop/net/http_client.h"
 #include "coop/net/lobby_proof.h"
 #include "coop/net/master_slots.h"  // ServicesOffFor -- no new listing while online services are off
@@ -371,6 +372,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             stop_.store(false);
             active_.store(true);
             hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
+            coop::dev::join_code_handoff::OnHostCode(HeldCode());
             // The master checks a row only from a started beat, and this lobby's session may be running already (a
             // lobby announced late): the first beat goes now and says so.
             RequestBeat();
@@ -434,6 +436,7 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
         request_.heldCodeTag = J::Str(j, "codeTag");
     }
     TakeReach(reach_, ReachOf(j));
+    coop::dev::join_code_handoff::OnHostCode(HeldCode());
     out.ok = true;
     out.lobbyId = std::move(lobbyId);
     return out;
