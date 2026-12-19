@@ -41,6 +41,11 @@ bool VersionPanelOpen(void* screen, bool& read);
 // the stub ran to its first latent step, not that a load follows: the caller reads PlayState and VersionPanelOpen.
 bool PressPlay(void* screen, std::string& why);
 
+// The full slot name the screen's create-confirm writes for the name typed in its `ETB_slotName`: the game's own getSavePrefix of the
+// game instance's `gamemode`, then the typed text, as the Blueprint composes it before DoesSaveGameExist and SaveGameToSlot. Empty
+// when the box, the game instance or the prefix did not read, or nothing is typed. Game thread.
+std::wstring NewSlotFullName(void* screen);
+
 // The `__WorldContext` of a lib_C::loadLevel call the script gate hands over: the object that asked for the load (the slot screen
 // for a Play). Null when the call carries none.
 void* LoadLevelWorldContext(const script_gate::Call& call);

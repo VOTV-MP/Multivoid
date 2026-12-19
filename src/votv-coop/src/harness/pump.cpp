@@ -36,6 +36,7 @@
 #include "coop/player/leave_in_event.h"
 #include "coop/player/run_end_travel.h"
 #include "coop/player/vidcam_hint.h"
+#include "coop/save/new_save_forget.h"
 #include "coop/session/host_intent.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
@@ -141,6 +142,9 @@ void TickFrameTail() {
     // The host intent's watches (lib_C::loadLevel, the slot screen's version panel) and its world edges, once the script gate is
     // installed: before any Play, since a hosted Play is armed at the menu with no session; a latched read after that.
     coop::host_intent::Install();
+    // The save the game's New game creates forgets the profiles a deleted save of its name left: the observers on the slot screen's
+    // create-confirm, once its class is loaded; a latched read after that.
+    coop::new_save_forget::Install();
     // The constraint ties' two patches: tried each second until both are on (the class and the script gate's table
     // may not be ready at the first try), a latched read after that.
     coop::constraint_ties::Install();

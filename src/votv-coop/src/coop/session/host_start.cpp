@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/world_kind_probe.h"   // its census of the world's actors at the host start
 #include "coop/net/end_reason.h"
 #include "coop/net/ice_policy.h"
 #include "coop/net/master_slots.h"
@@ -75,6 +76,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
         UE_LOGW("host_start: action busy -- the host start is ignored");
         return false;
     }
+    coop::dev::world_kind_probe::CensusIfOn("at the host session start");
     coop::save_transfer::SetHostSlot(slot);
     const uint32_t generation = WI::Generation();
     const std::string world = coop::text::ToUtf8(slot);

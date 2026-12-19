@@ -2,11 +2,14 @@
 
 #include "ue_wrap/engine/save_slots_screen.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/bound_event.h"
+#include "ue_wrap/engine/engine_save.h"
 #include "ue_wrap/engine/level_name.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -89,6 +92,22 @@ bool PressPlay(void* screen, std::string& why) {
         return false;
     }
     return true;
+}
+
+std::wstring NewSlotFullName(void* screen) {
+    void* const box = PtrField(screen, L"ETB_slotName");
+    void* const gi = ue_wrap::world_singleton::GameInstance();
+    if (!box || !gi) return {};
+    void* const fn = R::FindFunction(R::ClassOf(box), L"GetText");
+    const int32_t modeOff = R::FindPropertyOffset(R::ClassOf(gi), L"gamemode");
+    if (!fn || modeOff < 0) return {};
+    ue_wrap::ParamFrame f(fn);
+    uint8_t text[ue_wrap::ftext_utils::kFTextSize] = {};
+    if (!f.valid() || !ue_wrap::Call(box, f) || !f.GetRaw(L"ReturnValue", text, static_cast<int32_t>(sizeof(text)))) return {};
+    const std::wstring typed = ue_wrap::ftext_utils::FTextToString(text);
+    std::wstring prefix;
+    if (typed.empty() || !ue_wrap::engine::GetSavePrefix(*(static_cast<const uint8_t*>(gi) + modeOff), prefix)) return {};
+    return prefix + typed;
 }
 
 void* LoadLevelWorldContext(const script_gate::Call& call) {
