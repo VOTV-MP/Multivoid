@@ -18,9 +18,9 @@ namespace ui::server_browser_panels {
 // if a widget could not be spawned.
 bool BuildStatus(void* parent);
 
-// Build the list SUMMARY at the end of `includeRow`, a HorizontalBox: one dim line, right-aligned after the include boxes in a
-// fill slot of its own: how many servers, how fresh, the cut. False if a widget could not be spawned.
-bool BuildSummary(void* includeRow);
+// Build the list SUMMARY into `summaryRow`, a HorizontalBox of its own under the table: one dim line, left-aligned, clipped at
+// the row's right edge: how many servers, how fresh, the cut. False if a widget could not be spawned.
+bool BuildSummary(void* summaryRow);
 
 // Build the list-area notice into `listOverlay`, the list's overlay: the sentence an empty list shows. Collapsed otherwise;
 // Sync decides. False if the widget could not be spawned.

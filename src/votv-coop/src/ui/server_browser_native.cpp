@@ -62,17 +62,18 @@ namespace panels = ui::server_browser_panels;
 using ue_wrap::FLinearColor;
 
 // The window is the Settings shape (docs/votv-ui-style.md, Metrics): 900x700, fixed, measured in 1080p units, and nothing
-// resizes it. From the window's top: the title band (52), the top strip (40), the body of the table, the include row (34) and
-// the footer (64). Each height is explicit, not the VerticalBox's leftover slack: with a Fill slot the box allotted the
+// resizes it. From the window's top: the title band (52), the top strip (40), the body of the table, the list summary row (20),
+// the include row (34) and the footer (64). The summary row is taken from the body, so the window keeps its size. Each height is explicit, not the VerticalBox's leftover slack: with a Fill slot the box allotted the
 // ScrollBox more than the window had left, so the list overflowed upward and its first row drew clipped.
 constexpr float kWindowW = 900.f;
 constexpr float kWindowH = 700.f;
 constexpr float kTitleH  = 52.f;
 constexpr float kStripH  = 40.f;
+constexpr float kSummaryH = 20.f;
 constexpr float kIncludeH = 34.f;
 constexpr float kFooterH = ui::native_screen::kFooterBandH;
 // What is left of the window for the body: the shell's ring takes its width off both ends.
-constexpr float kBodyH   = kWindowH - 2.f * ui::native_screen::kNativeRingPx - kTitleH - kStripH - kIncludeH - kFooterH;
+constexpr float kBodyH   = kWindowH - 2.f * ui::native_screen::kNativeRingPx - kTitleH - kStripH - kSummaryH - kIncludeH - kFooterH;
 // The table's list under its 32 px header.
 constexpr float kListH   = kBodyH - 32.f;
 // The sides' inset, and the width of the search field's gap to the buttons round it.
@@ -311,7 +312,12 @@ bool BuildScreen(void* switcher) {
                                         PaneRed() ? nullptr : &OnPaneHeaderClicked))
         return false;
 
-    // The include row: what the boxes leave out of the list, and the list's summary at the right. The status line is in the footer.
+    // The list summary, a row of its own under the table: the count, its age, the cut. The status line is in the footer.
+    void* summaryRow = nullptr;
+    if (!band(kSummaryH, summaryRow)) return false;
+    if (!panels::BuildSummary(summaryRow)) return false;
+
+    // The include row: what the boxes leave out of the list.
     void* includeRow = nullptr;
     if (!band(kIncludeH, includeRow)) return false;
     void* includeLabel = NS::AddText(includeRow, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Include:")).c_str(), 14,
@@ -319,7 +325,6 @@ bool BuildScreen(void* switcher) {
     if (!includeLabel) return false;
     NS::SetHSlot(NS::SlotOf(includeLabel), 0.f, NS::kLeft, NS::kCenter);
     if (!ui::server_browser_filter::Build(includeRow)) return false;
-    if (!panels::BuildSummary(includeRow)) return false;
 
     // The footer: Back at the left, the secondary action, the status slot, Join at the right edge.
     void* footer = nullptr;

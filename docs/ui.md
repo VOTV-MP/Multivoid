@@ -37,7 +37,7 @@ footer (Back, Join by address, the status line, Join). A row shows a lock mark, 
 the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
 table's 64-row cut. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
-that class; the summary at the right of the include row says how many are left out (one line, under the table:
+that class; the summary row between the table and the include row says how many are left out (one dim line:
 the count and its age, or "Showing N of M" when the table cut), and the footer's status line shows a box's
 explanation while the pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
 `browser.include.locked` and `browser.include.other_versions` (`ui/server_browser_filter`; Other

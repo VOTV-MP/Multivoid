@@ -103,10 +103,10 @@ bool BuildStatus(void* parent) {
     return true;
 }
 
-bool BuildSummary(void* includeRow) {
-    // One line, right-aligned in what the include row's boxes leave (a fill slot after them, so they stay where they are),
-    // clipped at its slot: AddText gives a weighted slot its clipping. Born collapsed, as every line here.
-    void* t = NS::AddText(includeRow, L"", kStatusPx, kDim, NS::kJustRight, 1.f);
+bool BuildSummary(void* summaryRow) {
+    // One line, left-aligned across the whole row, clipped at its right edge: AddText gives a weighted slot its clipping. Born
+    // collapsed, as every line here.
+    void* t = NS::AddText(summaryRow, L"", kStatusPx, kDim, NS::kJustLeft, 1.f);
     if (!t) {
         UE_LOGE("server_browser_panels: the list summary could not be built");
         return false;
