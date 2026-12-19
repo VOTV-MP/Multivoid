@@ -285,8 +285,10 @@ bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out) {
     }
     f.Set<void*>(L"WorldContextObject", ctx);
     f.Set<FVector2D>(L"ScreenPosition", screenPos);
+    // The rects WidgetScreenRect reports are LocalToAbsolute's: desktop space, the window's own position included. The inverse
+    // is taken in that same space, or a window anywhere but the desktop's origin maps its own pixels by its position twice.
     if (f.ParamOffset(L"bIncludeWindowPosition") >= 0)
-        f.Set<bool>(L"bIncludeWindowPosition", false);
+        f.Set<bool>(L"bIncludeWindowPosition", true);
     if (!Call(sLib, f)) return false;
     out = f.Get<FVector2D>(L"AbsoluteCoordinate");
     return true;

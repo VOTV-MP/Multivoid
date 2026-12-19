@@ -42,6 +42,17 @@ constexpr int kHoverTicks = 2;   // ticks Slate gets to update the hover after t
 long GridX(int k, const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz) { return static_cast<long>(tl.X + sz.X * kGrid[k][0]); }
 long GridY(int k, const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz) { return static_cast<long>(tl.Y + sz.Y * kGrid[k][1]); }
 
+// Where the game window's client area starts on the desktop; (0,0) without a window.
+void ClientOrigin(long& x, long& y) {
+    x = 0;
+    y = 0;
+    POINT o{0, 0};
+    if (const HWND win = coop::dev::game_window::GameWindow(); win && ::ClientToScreen(win, &o)) {
+        x = o.x;
+        y = o.y;
+    }
+}
+
 // Whether Slate reads the target under the pointer. A hover that cannot be read is no reading to refuse a press on: the old
 // rule (the rect alone) stands, said once.
 bool TargetHovered(void* widget) {
@@ -63,8 +74,11 @@ Aimed Walk(Aim& aim, long cx, long cy, void* widget, bool exact = false) {
         ui::native_pointer::Hold();
     }
     if (!aim.posted) {
-        // The first guess takes widget space for client pixels, exact at UI scale 1.
-        return Move(aim, cx, cy) ? Aimed::Wait : Aimed::NoWindow;
+        // The first guess: widget space is desktop space, so the window's client origin comes off, and what is left is client
+        // pixels, exact at UI scale 1. The walk below corrects the rest.
+        long ox = 0, oy = 0;
+        ClientOrigin(ox, oy);
+        return Move(aim, cx - ox, cy - oy) ? Aimed::Wait : Aimed::NoWindow;
     }
     long px = 0, py = 0, hx = 0, hy = 0;
     if (!ui::native_pointer::Client(px, py) || px != aim.x || py != aim.y) return Aimed::Wait;   // not delivered yet
