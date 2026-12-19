@@ -1,0 +1,327 @@
+// coop/props/velocity_stick.cpp -- see coop/props/velocity_stick.h.
+
+#include "coop/props/velocity_stick.h"
+
+#include "prop_drive_rows.h"  // FindByEid: whose row drives the prop on the host
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // velocity_stick_off, velocity_stick_judge_off, velocity_stick_join_off
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
+#include "coop/net/intent_bucket.h"
+#include "coop/net/intent_queue.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
+#include "coop/net/refusal_tally.h"
+#include "coop/net/session.h"
+#include "coop/net/wire_key_util.h"
+#include "coop/player/players_registry.h"  // LifeOf: a dead sender's ask is refused
+#include "coop/player/roster_ledger.h"     // PerSlotState
+#include "coop/props/prop_key_index.h"
+#include "coop/props/prop_syncer.h"
+#include "coop/props/remote_prop.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_events.h"
+#include "ue_wrap/actors/prop_flags.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/facts/function_row.h"
+
+#include <cmath>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace coop::velocity_stick {
+namespace {
+
+namespace N  = coop::net;
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace SG = ue_wrap::script_gate;
+
+UE_FACT_FN(kRowHit, "velocity_stick", L"velocityStuck_C", L"Hit", Declared);
+UE_FACT_FN(kRowUber, "velocity_stick", L"velocityStuck_C", L"ExecuteUbergraph_velocityStuck", Declared);
+UE_FACT_FN(kRowAwake, "velocity_stick", L"prop_C", L"awakeUnfreeze", Declared);
+constexpr int kTag = 0x56535431;   // 'VST1'
+
+// A stick a sender asks lies this near the host's copy of the prop: a thrown blade the client runs is ahead of the
+// host's copy by its rows' delay at most (a 15 m/s throw at 200 ms is 300 cm). No reach to the sender's body: a thrown
+// prop sticks where it lands, far from its thrower.
+constexpr float kAskNearCm = 600.f;
+
+// A stick is a throw's end: a few a second is a sender emptying a quiver. Only a flooding client meets the bound.
+constexpr N::IntentBudget kBudget{4.0f, 2.0f};
+constexpr size_t kMaxPending = 8;
+
+enum class Why : uint8_t { NoProp, Dead, NotDriver, Far, Frozen, Unstick, QueueFull };
+const char* WhyName(Why w) {
+    switch (w) {
+    case Why::NoProp:    return "the key names no live prop on the host";
+    case Why::Dead:      return "the sender's player is dead";
+    case Why::NotDriver: return "the sender does not drive the prop";
+    case Why::Far:       return "the stick lies far from the host's copy";
+    case Why::Frozen:    return "the host's copy is frozen already";
+    case Why::Unstick:   return "an unstick is the host's alone";
+    case Why::QueueFull: return "the sender's queue is full";
+    }
+    return "?";
+}
+
+struct Slot {
+    N::IntentQueue<N::VelocityStickPayload> queue;
+};
+coop::roster_ledger::PerSlotState<Slot> g_slots;
+N::RefusalTally g_refusals{"velocity_stick"};
+
+N::Session* g_session = nullptr;
+bool g_installed = false;
+bool g_applying = false;                  // our own apply runs the game's verbs: their watches pass it through
+// Props stuck by velocityStuck, as this peer last saw or made them, each with what it struck (a joiner's attach).
+std::unordered_map<void*, N::WireKey> g_stuck;
+// Components whose Hit ran here and has not committed yet: only their ubergraph's frozen prop is a stick made here. A
+// prop loaded stuck from the save is frozen too (measured: the host told nine sticks at load, a client asked of them).
+std::unordered_set<void*> g_hitRan;
+Counts g_counts{};
+
+bool IsHost() { return g_session && g_session->role() == N::Role::Host; }
+
+// The component's prop (its `prop` field, set by its Init from the owner) and the actor it struck (`oac`).
+void* ObjectField(void* obj, const wchar_t* name) {
+    if (!obj) return nullptr;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
+    if (off < 0) return nullptr;
+    void* const v = *reinterpret_cast<void**>(static_cast<uint8_t*>(obj) + off);
+    return v && R::IsLive(v) ? v : nullptr;
+}
+
+// The component's stick sound, found once by name: a stick is a throw's end, never a timed path.
+void* g_stickCue = nullptr;
+void* StickCue() {
+    if (g_stickCue && R::IsLive(g_stickCue)) return g_stickCue;
+    g_stickCue = nullptr;
+    for (void* o : R::FindObjectsByClass(L"SoundCue"))
+        if (o && R::IsLive(o) && R::ToString(R::NameOf(o)) == L"stick_cue") { g_stickCue = o; break; }
+    return g_stickCue;
+}
+
+N::VelocityStickPayload Build(void* prop, uint8_t stuck, void* struck) {
+    N::VelocityStickPayload p{};
+    N::WireKeyFromString(ue_wrap::prop::GetInteractableKeyString(prop), p.key);
+    const coop::element::ElementId e = coop::element::Registry::Get().EidForActor(prop);
+    p.eid = e == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(e);
+    p.stuck = stuck;
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    E::TryGetActorLocation(prop, at);
+    E::TryGetActorRotation(prop, rot);
+    p.x = at.X; p.y = at.Y; p.z = at.Z;
+    p.pitch = rot.Pitch; p.yaw = rot.Yaw; p.roll = rot.Roll;
+    if (struck && ue_wrap::prop::IsDescendantOfProp(struck)) {
+        const std::wstring k = ue_wrap::prop::GetInteractableKeyString(struck);
+        if (!k.empty() && k != L"None") N::WireKeyFromString(k, p.struckKey);
+    }
+    return p;
+}
+
+void* Resolve(const N::WireKey& key, uint32_t eid) {
+    const std::wstring k = N::StringFromWireKey(key);
+    void* a = k.empty() ? nullptr : coop::prop_key_index::Find(k);
+    if (!a && eid) a = coop::remote_prop::ResolveLiveActorByEid(eid);
+    return a;
+}
+
+// Makes this copy's stick the payload's: frozen at its pose, hung from the struck prop's copy, and with a live stick its
+// cue. An unstick runs the prop's own awakeUnfreeze (frozen and sleep off, detached, init).
+void Apply(void* prop, const N::VelocityStickPayload& p) {
+    g_applying = true;
+    if (p.stuck != N::kVelocityFreed) {
+        E::SetActorLocation(prop, ue_wrap::FVector{p.x, p.y, p.z});
+        E::SetActorRotation(prop, ue_wrap::FRotator{p.pitch, p.yaw, p.roll});
+        if (!ue_wrap::prop::IsFrozen(prop))
+            ue_wrap::prop::CallBaseSetPropProps(prop, ue_wrap::prop::IsStatic(prop), true, ue_wrap::prop::IsSleeping(prop));
+        const std::wstring sk = N::StringFromWireKey(p.struckKey);
+        if (void* const struck = sk.empty() ? nullptr : coop::prop_key_index::Find(sk))
+            E::AttachActorToActorKeepWorld(prop, struck, false);
+        g_stuck[prop] = p.struckKey;
+        if (p.stuck == N::kVelocityStuck)
+            if (void* const cue = StickCue())
+                E::PlaySoundAtLocation(prop, cue, ue_wrap::FVector{p.x, p.y, p.z}, nullptr);
+    } else {
+        if (ue_wrap::prop::IsFrozen(prop)) ue_wrap::prop::CallAwakeUnfreeze(prop);
+        g_stuck.erase(prop);
+    }
+    g_applying = false;
+}
+
+// The client that drives `prop` on the host (its throw's row, its push), 0 if the host does.
+uint8_t ClientDriverOf(void* prop) {
+    const coop::element::ElementId e = coop::element::Registry::Get().EidForActor(prop);
+    if (e == coop::element::kInvalidId) return 0;
+    const coop::prop_drive_host::Driven* const d = coop::prop_drive_host::FindByEid(static_cast<uint32_t>(e));
+    return d ? d->syncer : 0;
+}
+
+// Hit's pre: on a client, a copy this client does not author never sticks itself (the host's stick comes as
+// VelocityStick); on the host, a copy a client's row drives waits for that client's ask.
+SG::Verdict OnHitPre(const SG::Call& c) {
+    if (!g_session || g_applying) return SG::Verdict::Run;
+    void* const prop = ObjectField(c.object, L"prop");
+    if (!prop) return SG::Verdict::Run;
+    const bool runs = IsHost() ? ClientDriverOf(prop) == 0
+                               : coop::prop_syncer::AuthorsActorHere(prop) || coop::remote_prop::IsOwnedHere(prop);
+    if (!runs) return SG::Verdict::Cancel;
+    g_hitRan.insert(c.object);
+    return SG::Verdict::Run;
+}
+
+// The ubergraph's post: the stick commits three latent frames after the Hit, and `dd` frees it, both in this body.
+// A stuck prop not yet known is a stick made here; a known one no longer frozen was freed here.
+void OnUberPost(const SG::Call& c) {
+    if (!g_session || g_applying) return;
+    void* const prop = ObjectField(c.object, L"prop");
+    if (!prop) return;
+    const bool frozen = ue_wrap::prop::IsFrozen(prop);
+    const bool known = g_stuck.count(prop) != 0;
+    if (frozen == known) return;
+    if (frozen && !g_hitRan.erase(c.object)) return;   // frozen, but by no Hit of this peer's: loaded stuck
+    void* const struck = frozen ? ObjectField(c.object, L"oac") : nullptr;
+    const N::VelocityStickPayload p = Build(prop, frozen ? N::kVelocityStuck : N::kVelocityFreed, struck);
+    if (frozen) g_stuck[prop] = p.struckKey;
+    else g_stuck.erase(prop);
+    if (IsHost()) {
+        g_session->SendReliable(N::ReliableKind::VelocityStick, &p, sizeof(p));
+        UE_LOGI("[VSTICK] host: eid=%u %s at (%.0f,%.0f,%.0f)%s", p.eid, frozen ? "stuck" : "freed", p.x, p.y, p.z,
+                p.struckKey.len ? " on a prop" : "");
+    } else if (frozen) {
+        // [dev] velocity_stick_ask_off, the drill's client red: the client's stick stays on its own copy.
+        static const bool askOff = coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_ask_off);
+        if (askOff) return;
+        g_session->SendReliable(N::ReliableKind::VelocityStickAsk, &p, sizeof(p));
+        UE_LOGI("[VSTICK] client: eid=%u stuck here, asked of the host", p.eid);
+    }
+}
+
+// awakeUnfreeze's post on the host: a grab freed a stuck prop; every copy is told.
+void OnAwakePost(const SG::Call& c) {
+    if (!IsHost() || g_applying || !c.object || !g_stuck.count(c.object)) return;
+    g_stuck.erase(c.object);
+    const N::VelocityStickPayload p = Build(c.object, N::kVelocityFreed, nullptr);
+    g_session->SendReliable(N::ReliableKind::VelocityStick, &p, sizeof(p));
+    UE_LOGI("[VSTICK] host: eid=%u freed (awakeUnfreeze)", p.eid);
+}
+
+// HOST: one queued ask. Refused, the asker is answered with the host's own state of the prop.
+void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
+    void* const prop = Resolve(p.key, p.eid);
+    Why why = Why::NoProp;
+    bool ok = false;
+    if (prop) {
+        static const bool judgeOff = coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_judge_off);
+        ue_wrap::FVector at{};
+        E::TryGetActorLocation(prop, at);
+        const float dx = p.x - at.X, dy = p.y - at.Y, dz = p.z - at.Z;
+        if (p.stuck != N::kVelocityStuck) why = Why::Unstick;
+        else if (coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead) why = Why::Dead;
+        else if (!judgeOff && ClientDriverOf(prop) != slot) why = Why::NotDriver;
+        else if (!judgeOff && dx * dx + dy * dy + dz * dz > kAskNearCm * kAskNearCm) why = Why::Far;
+        else if (ue_wrap::prop::IsFrozen(prop)) why = Why::Frozen;
+        else ok = true;
+    }
+    if (ok) {
+        // What the client says its blade struck is taken only when it lies near the stick: the host's copy of a far prop
+        // is no blade's to hang from.
+        N::VelocityStickPayload take = p;
+        const std::wstring sk = N::StringFromWireKey(p.struckKey);
+        ue_wrap::FVector sat{};
+        void* const struck = sk.empty() ? nullptr : coop::prop_key_index::Find(sk);
+        if (sk.size() && (!struck || !E::TryGetActorLocation(struck, sat) ||
+                          (sat.X - p.x) * (sat.X - p.x) + (sat.Y - p.y) * (sat.Y - p.y) + (sat.Z - p.z) * (sat.Z - p.z) >
+                              kAskNearCm * kAskNearCm))
+            take.struckKey = N::WireKey{};
+        Apply(prop, take);
+        ++g_counts.granted;
+        s.SendReliable(N::ReliableKind::VelocityStick, &take, sizeof(take), slot);   // every client but the asker, whose copy stuck
+        UE_LOGI("[VSTICK] host: eid=%u stuck as slot %u asked", p.eid, static_cast<unsigned>(slot));
+        return;
+    }
+    ++g_counts.refused;
+    g_refusals.Note(slot, WhyName(why), N::RefusalTally::Clock::now());
+    if (!prop) return;
+    const N::VelocityStickPayload mine =
+        Build(prop, ue_wrap::prop::IsFrozen(prop) ? N::kVelocityStuckQuiet : N::kVelocityFreed, nullptr);
+    s.SendReliableToSlot(slot, N::ReliableKind::VelocityStick, &mine, sizeof(mine));
+}
+
+}  // namespace
+
+void Install(N::Session* session) {
+    g_session = session;
+    if (g_installed) return;
+    g_installed = true;
+    // [dev] velocity_stick_off, the stick drill's first red: no watch, so each copy sticks on its own as before.
+    if (coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_off)) {
+        UE_LOGI("[VSTICK] off (velocity_stick_off): each copy sticks on its own");
+        return;
+    }
+    if (!SG::WatchName(kRowHit, kTag, &OnHitPre, nullptr) || !SG::WatchName(kRowUber, kTag, nullptr, &OnUberPost) ||
+        !SG::WatchName(kRowAwake, kTag, nullptr, &OnAwakePost))
+        UE_LOGW("velocity_stick: a watch did not register; a blade's stick stays each copy's own");
+}
+
+void OnState(const N::VelocityStickPayload& p) {
+    if (!g_session) return;
+    if (void* const prop = Resolve(p.key, p.eid)) {
+        Apply(prop, p);
+        ++g_counts.applied;
+    }
+}
+
+void OnAsk(const N::VelocityStickPayload& p, uint8_t senderSlot) {
+    if (senderSlot < 1 || senderSlot >= N::kMaxPeers) return;
+    N::VelocityStickPayload copy = p;
+    if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending)) {
+        ++g_counts.refused;
+        g_refusals.Note(senderSlot, WhyName(Why::QueueFull), N::RefusalTally::Clock::now());
+    }
+}
+
+void Tick(N::Session& session) {
+    if (session.role() != N::Role::Host) return;
+    g_refusals.Flush(N::RefusalTally::Clock::now());
+    for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot)
+        g_slots[slot].queue.Serve(kBudget, N::NowMs, [&](const N::VelocityStickPayload& p) {
+            Judge(session, p, slot);
+            return N::Served::Done;
+        });
+}
+
+void OnPeerWorldReady(int slot) {
+    if (!IsHost() || slot < 1 || slot >= N::kMaxPeers || g_stuck.empty()) return;
+    // [dev] velocity_stick_join_off, the drill's join red: the joiner is sent nothing and its copy hangs free.
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_join_off);
+    if (off) return;
+    for (const auto& [prop, struckKey] : g_stuck) {
+        if (!prop || !R::IsLive(prop) || !ue_wrap::prop::IsFrozen(prop)) continue;
+        N::VelocityStickPayload p = Build(prop, N::kVelocityStuckQuiet, nullptr);
+        p.struckKey = struckKey;
+        g_session->SendReliableToSlot(static_cast<uint8_t>(slot), N::ReliableKind::VelocityStick, &p, sizeof(p));
+        ++g_counts.joinSent;
+    }
+}
+
+Counts GetCounts() { return g_counts; }
+
+void OnDisconnect() {
+    g_refusals.Clear();
+    g_stuck.clear();
+    g_hitRan.clear();
+    g_stickCue = nullptr;
+    g_counts = Counts{};
+}
+
+}  // namespace coop::velocity_stick

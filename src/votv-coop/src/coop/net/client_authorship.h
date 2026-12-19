@@ -198,6 +198,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::AtvPartIntent:
     case ReliableKind::AtvSpawnAsk:
     case ReliableKind::PryAsk:
+    case ReliableKind::VelocityStickAsk:
     case ReliableKind::ChipScrapAsk:
     case ReliableKind::OvenProgressState:
     case ReliableKind::ShotReport:
@@ -323,6 +324,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::UfoEvent:
     case ReliableKind::CheatResult:
     case ReliableKind::PryState:
+    case ReliableKind::VelocityStick:
     case ReliableKind::DingusFound:
     case ReliableKind::BucketState:
     case ReliableKind::DoorDentState:

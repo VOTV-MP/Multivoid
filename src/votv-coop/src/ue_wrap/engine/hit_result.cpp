@@ -78,7 +78,7 @@ bool Resolve() {
 // MakeHitResult's value for a blocking hit on `component` of `actor` at `location`, `size` bytes into `hit`. False
 // when the call fails or the hit does not name what it was built on.
 bool Build(void* actor, void* component, const FVector& location, uint8_t* hit, int32_t size,
-           void* physMaterial = nullptr) {
+           void* physMaterial = nullptr, const FVector* normal = nullptr) {
     ParamFrame f(g_makeFn);
     if (!f.valid() || !f.Set<bool>(L"bBlockingHit", true) || !f.Set<void*>(L"HitActor", actor) ||
         !f.Set<void*>(L"HitComponent", component))
@@ -86,6 +86,10 @@ bool Build(void* actor, void* component, const FVector& location, uint8_t* hit, 
     if (physMaterial && !f.Set<void*>(L"PhysMat", physMaterial)) return false;
     f.Set<FVector>(L"Location", location);
     f.Set<FVector>(L"ImpactPoint", location);
+    if (normal) {
+        f.Set<FVector>(L"Normal", *normal);
+        f.Set<FVector>(L"ImpactNormal", *normal);
+    }
     if (!Call(g_cdo, f)) {
         UE_LOGW("hit_result: not built: the MakeHitResult call faulted");
         return false;
@@ -120,6 +124,15 @@ bool Write(ParamFrame& frame, const wchar_t* param, void* actor, void* component
     }
     std::vector<uint8_t> hit(static_cast<size_t>(size));
     return Build(actor, component, location, hit.data(), size, physMaterial) && frame.SetRaw(param, hit.data(), size);
+}
+
+bool WriteNormal(ParamFrame& frame, const wchar_t* param, void* actor, void* component, const FVector& location,
+                 const FVector& normal) {
+    if (!Resolve() || !frame.valid()) return false;
+    const int32_t size = R::FindParamSize(g_makeFn, L"ReturnValue");
+    if (size <= 0 || size != R::FindParamSize(frame.function(), param)) return false;
+    std::vector<uint8_t> hit(static_cast<size_t>(size));
+    return Build(actor, component, location, hit.data(), size, nullptr, &normal) && frame.SetRaw(param, hit.data(), size);
 }
 
 bool WriteField(void* object, const wchar_t* field, void* actor, void* component, const FVector& location) {

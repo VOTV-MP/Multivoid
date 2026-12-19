@@ -1817,6 +1817,15 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // HOST->CLIENTS: a thrown blade's stick or unstick (velocityStuck_C), the host's (coop/props/velocity_stick): the prop,
+    // its pose once stuck and the prop it struck. A refused ask's answer goes to its asker alone; a joiner is sent every
+    // stuck blade at its world-ready, without the cue. Host authored: a client's copy is refused at the host's receive edge;
+    // never relayed; not pre-world. Late join: the joiner's replay. VelocityStickPayload.
+    VelocityStick = 447,
+    // CLIENT->HOST: a blade this client drives stuck on its own copy; the host judges it (the sender alive and driving the
+    // prop, the stick near the host's copy, a per-slot budget), sticks its copy and sends VelocityStick to the others, or
+    // answers the asker with its own state. Never relayed; not pre-world. VelocityStickPayload.
+    VelocityStickAsk = 448,
 };
 
 #pragma pack(push, 1)
@@ -2290,6 +2299,23 @@ struct PryStatePayload {
 };
 static_assert(sizeof(PryStatePayload) == 36, "PryStatePayload must be 36 bytes");
 static_assert(sizeof(PryStatePayload) <= 256 - 20 - 8, "PryStatePayload must fit in one reliable datagram");
+
+// A thrown blade's stick or unstick (VelocityStick, VelocityStickAsk): the prop, its pose once stuck, and what it struck (a
+// prop's key; empty for the world). `stuck` is one of the three below; a receiver drops any other value.
+inline constexpr uint8_t kVelocityFreed = 0;        // freed: the copy runs its own awakeUnfreeze
+inline constexpr uint8_t kVelocityStuck = 1;        // stuck now: frozen, hung, its cue played
+inline constexpr uint8_t kVelocityStuckQuiet = 2;   // stuck before (a joiner's replay, a refused ask's answer): no cue
+struct VelocityStickPayload {
+    WireKey  key;               // 32 -- the stuck prop's key
+    uint32_t eid;               // 4  -- its element id
+    uint8_t  stuck;             // 1  -- kVelocityFreed, kVelocityStuck or kVelocityStuckQuiet
+    uint8_t  pad[3];            // 3  -- 0
+    float    x, y, z;           // 12 -- the prop's world location
+    float    pitch, yaw, roll;  // 12 -- its rotation
+    WireKey  struckKey;         // 32 -- the struck prop's key; empty for the world
+};
+static_assert(sizeof(VelocityStickPayload) == 96, "VelocityStickPayload must be 96 bytes");
+static_assert(sizeof(VelocityStickPayload) <= 256 - 20 - 8, "VelocityStickPayload must fit in one reliable datagram");
 
 // A kerfur conversion request (KerfurConvertRequest): the element id of the form whose verb the
 // client's gate refused (a character when toProp is 1, a prop when 0). The host resolves it,
