@@ -1,6 +1,7 @@
 // coop/commands/commands_selftest.h -- the commands' un-gated boot selftest, run at every session
 // start on both peers: pinned lines through the tokenizer, pinned players through the resolver, a
-// test command tree through the registry and the dispatcher, the moderation, settings and `/mv`
+// test command tree through the registry and the dispatcher, the projected grants table against the
+// builtins and the moderation commands, the moderation, settings and `/mv`
 // commands over fake ports, the grammar over test trees, the chat bar's completion.
 
 #pragma once
@@ -20,6 +21,9 @@ struct Checker {
 // The command line's tokenizer over pinned lines (commands_cases_split.cpp), called by RunSelftest;
 // `breakIt` (the selftest_break_commands row) makes the first expectation wrong.
 void SplitCases(Checker& check, bool breakIt);
+
+// The projected grants table against the registry the host builds (commands_cases_projected.cpp), called by RunSelftest.
+void ProjectedCases(Checker& check);
 
 // The moderation commands over fake ports (commands_cases_moderation.cpp), called by RunSelftest.
 void ModerationCases(Checker& check);

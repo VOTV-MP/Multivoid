@@ -15,6 +15,7 @@
 #include "coop/config/config_registry.h"
 #include "ue_wrap/core/log.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -723,6 +724,7 @@ bool RunSelftest() {
     TargetCases(check);
     RegistryCases(check);
     QualifierCases(check);
+    ProjectedCases(check);
     ModerationCases(check);
     SettingsCases(check);
     GrammarCases(check);
