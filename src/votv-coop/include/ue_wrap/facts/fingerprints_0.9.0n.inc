@@ -887,6 +887,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"ui_playerinventory_c", L"em_take", L"ui_playerinventory_c.em_take", 0x6a2d5d90ab51fa2dull, 0x825e0a4aab1220ceull},
     {L"ui_playerinventory_c", L"gen_player", L"ui_playerinventory_c.gen_player", 0x8b8e64f7575273baull, 0x75c4175911a484d4ull},
     {L"ui_playerinventory_c", L"getind", L"ui_playerinventory_c.getind", 0x4076e18b31459affull, 0xade479fbbcab140dull},
+    {L"ui_saveslots_c", L"bndevt__button_back_k2node_componentboundevent_3_onbuttonclickedevent__delegatesignature", L"ui_saveslots_c.bndevt__button_back_k2node_componentboundevent_3_onbuttonclickedevent__delegatesignature", 0x6a2d5d90ab51fa2dull, 0x2c721f472aa0c429ull},
     {L"ui_saveslots_c", L"construct", L"ui_saveslots_c.construct", 0x6a2d5d90ab51fa2dull, 0x2b5fa8763b247e07ull},
     {L"ui_settings_c", L"bndevt__button_apply_k2node_componentboundevent_2_onbuttonclickedevent__delegatesignature", L"ui_settings_c.bndevt__button_apply_k2node_componentboundevent_2_onbuttonclickedevent__delegatesignature", 0x6a2d5d90ab51fa2dull, 0x134f90e835727d56ull},
     {L"ui_settings_c", L"bndevt__button_binds_k2node_componentboundevent_6_onbuttonclickedevent__delegatesignature", L"ui_settings_c.bndevt__button_binds_k2node_componentboundevent_6_onbuttonclickedevent__delegatesignature", 0x6a2d5d90ab51fa2dull, 0x130e7ce815c21c43ull},
