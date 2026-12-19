@@ -22,6 +22,7 @@ std::atomic<bool> g_on{false};
 
 std::mutex g_leakMu;
 std::set<std::string> g_leakSaid;  // the tags already reported; touched only on a refusal
+std::atomic<uint32_t> g_leakLines{0};  // the LEAK lines said so far, for a drill to read
 
 std::mutex g_listenMu;
 std::vector<void (*)()> g_listeners;
@@ -105,8 +106,13 @@ bool MayContact(Origin origin, const Contact& contact) {
         std::lock_guard<std::mutex> lk(g_leakMu);
         first = g_leakSaid.insert(tag).second;
     }
-    if (first) UE_LOGE("online: LEAK %s", tag.c_str());
+    if (first) {
+        g_leakLines.fetch_add(1, std::memory_order_relaxed);
+        UE_LOGE("online: LEAK %s", tag.c_str());
+    }
     return false;
 }
+
+uint32_t LeakCount() { return g_leakLines.load(std::memory_order_relaxed); }
 
 }  // namespace coop::net::online_services

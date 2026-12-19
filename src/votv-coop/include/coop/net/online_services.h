@@ -37,4 +37,8 @@ struct Contact {
 // earlier: it is a defect detector, never a filter.
 bool MayContact(Origin origin, const Contact& contact);
 
+// How many `online: LEAK` lines MayContact has said since the process began, so a drill sees one in-process the moment it is
+// said. Any thread.
+uint32_t LeakCount();
+
 }  // namespace coop::net::online_services

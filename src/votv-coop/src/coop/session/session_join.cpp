@@ -342,6 +342,26 @@ bool ConnectP2PDirect(const std::string& hostIdentity, const net::Config& p2pFie
     return ok;
 }
 
+bool QueueDrillStart(const net::Config& cfg) {
+    // The dev gate the lab's other overrides use: the master switch with devkeys, plus this drill's own row.
+    const bool devSwitch = ::coop::config::MasterEnabled() &&
+                           ::coop::config::ResolveFlag(::coop::config_registry::rows::devkeys);
+    if (!devSwitch || !::coop::config::ResolveFlag(::coop::config_registry::rows::offline_drill)) {
+        UE_LOGW("session_manager: QueueDrillStart refused -- the dev switch and the offline_drill row are not both on");
+        return false;
+    }
+    if (g_actionBusy.exchange(true)) {
+        UE_LOGW("session_manager: action busy -- drill start ignored");
+        return false;
+    }
+    NoteAttempt(JoinRoute::Other, std::string());
+    coop::join_progress::BeginConnect("offline drill", coop::join_progress::Stage::Dialing);
+    QueueStart(cfg, 0);   // a client start: no world to check
+    UE_LOGI("session_manager: drill start queued (the way a menu join queues)");
+    g_actionBusy.store(false);
+    return true;
+}
+
 JoinAttempt CurrentJoinAttempt() {
     std::lock_guard<std::mutex> lk(g_attemptMu);
     return g_attempt;

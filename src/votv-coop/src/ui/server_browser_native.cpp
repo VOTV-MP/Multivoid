@@ -32,6 +32,7 @@
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
 #include "coop/dev/connwords_drill.h"  // dev drill: the connection words on the rows and the pane
+#include "coop/dev/offline_drill.h"    // dev drill: the offline switch on the browser
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "coop/dev/multiplayer_click_drill.h"  // dev drill: the red arm that leaves Back and the actions unbound
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
@@ -587,6 +588,7 @@ void OnMenuTick(void* menu, void* switcher) {
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
         g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
         coop::dev::connwords_drill::OnMenuGone();
+        coop::dev::offline_drill::OnMenuGone();
         panels::Forget();
         rows::Forget();   // the new search box is empty, and the list must not stay filtered by the old text
         g_findText.clear();   // nor by a find asked in the old box
@@ -646,6 +648,8 @@ void OnMenuTick(void* menu, void* switcher) {
     // The dev drill of the two checkboxes; off unless its row is set.
     // The dev drill of the connection words; off unless its row is set.
     coop::dev::connwords_drill::Tick(menu, g_page.Shown());
+    // The dev drill of the offline switch; off unless its row is set.
+    coop::dev::offline_drill::Tick(menu, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we

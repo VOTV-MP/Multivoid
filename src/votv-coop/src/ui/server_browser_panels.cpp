@@ -175,6 +175,8 @@ void NoteServicesOffNotice(bool shown) {
 
 void OnHidden() { g_servicesOffShown = false; }
 
+bool ServicesOffNoticeShown() { return g_servicesOffShown; }
+
 void Sync(bool force) {
     const uint64_t now = ::GetTickCount64();
     if (!force && now - g_lastPaintMs < kPaintEveryMs) return;

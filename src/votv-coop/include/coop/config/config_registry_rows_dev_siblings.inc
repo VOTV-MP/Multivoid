@@ -171,3 +171,5 @@
 #include "coop/config/config_registry_rows_dev_env_host.inc"
 // The host-start probe and its slot: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_hs_drill.inc"
+// The offline drill's rows: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_offline.inc"

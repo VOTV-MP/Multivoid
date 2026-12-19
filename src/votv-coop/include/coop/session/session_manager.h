@@ -124,6 +124,11 @@ bool ConnectDirect(const std::string& hostPort, coop::net::Refusal* refused = nu
 bool ConnectP2PDirect(const std::string& hostIdentity, const coop::net::Config& p2pFields,
                       coop::net::Refusal* refused = nullptr);
 
+// Dev drills only: queues `cfg` exactly as a menu join does (the loading state raised, the start left to the timeline thread);
+// the action latch applies. Refused, with one warn line, unless the dev switch is on and the offline_drill row is armed, so no
+// product caller reaches it. False when refused or when an action is in flight.
+bool QueueDrillStart(const coop::net::Config& cfg);
+
 // Kick an async fetch of the latest version, triggered from the browser surface. Self-debounced:
 // one worker in flight and a minimum interval between fetch starts. LatestVersionLine is empty
 // until a check completes; an unreachable master keeps the last known line.

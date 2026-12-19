@@ -74,6 +74,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/text_field_drill.cpp
     src/coop/dev/direct_password_drill.cpp
     src/coop/dev/connwords_drill.cpp
+    src/coop/dev/offline_drill.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/hs_drill.cpp
     src/coop/dev/hs_drill_read.cpp

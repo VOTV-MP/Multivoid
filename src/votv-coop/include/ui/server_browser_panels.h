@@ -42,6 +42,10 @@ void Forget();
 // The browser was hidden: the notices it says once per showing (the online-services-off one) say themselves again at the next.
 void OnHidden();
 
+// Whether the online-services-off notice is on the list now (its log line said on the edge that raised it, cleared by OnHidden).
+// A read for a drill. Game thread.
+bool ServicesOffNoticeShown();
+
 // ---- painting -------------------------------------------------------------------------
 
 // Repaint the lines from current state. Safe to call every tick: it is rate-limited internally to once a second (the fastest
