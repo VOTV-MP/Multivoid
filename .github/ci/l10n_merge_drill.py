@@ -297,9 +297,13 @@ def main():
     def tpl(*entries):
         return TEMPLATE.split("#: a.cpp")[0] + "".join("#: x.cpp\n%smsgstr \"\"\n\n" % e for e in entries)
 
+    merged_texts, noted_log = [], []
+
     def merged_of(pack_entries, *entries):
-        text, counts, _ = pk.merge_report(pack_with(pack_entries), tpl(*entries), "t.po")
+        text, counts, _, noted = pk.merge_report(pack_with(pack_entries), tpl(*entries), "t.po")
         _, _, got_e = pk.parse_po(text)
+        merged_texts.append(text)
+        noted_log.append(noted)
         return text, counts, got_e
 
     text, counts, got_e = merged_of('msgid "Open the garage door"\nmsgstr "old-tr"\n', 'msgid "Open the garage gate"\n')
@@ -324,10 +328,10 @@ def main():
     arm("one old entry is used once: the first of two equally similar pairs in template order takes it",
         counts == (1, 0, 1) and got_e[0]["strs"] == ["A-tr"] and got_e[1]["strs"] == [""], text[-200:])
     text, counts, got_e = merged_of(
-        '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "one"\nmsgstr[1] "few"\n',
+        '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "%d one"\nmsgstr[1] "%d few"\n',
         '#, c-format\nmsgid "%d small thing"\nmsgid_plural "%d small things"\nmsgstr[0] ""\nmsgstr[1] ""\n')
     arm("a plural is carried with its forms, padded to the pack's, and both old msgids are written",
-        counts == (0, 0, 1) and got_e[0]["strs"] == ["one", "few", ""] and "fuzzy" in got_e[0]["flags"]
+        counts == (0, 0, 1) and got_e[0]["strs"] == ["%d one", "%d few", ""] and "fuzzy" in got_e[0]["flags"]
         and '#| msgid "%d thing"\n#| msgid_plural "%d things"\n' in text, text[-300:])
     text, counts, got_e = merged_of('msgid "Open the garage door"\nmsgstr ""\n', 'msgid "Open the garage gate"\n')
     arm("an old entry with an empty msgstr is not carried", counts == (1, 1, 0) and "#|" not in text)
@@ -340,11 +344,11 @@ def main():
     text, counts, got_e = merged_of('#| msgid "Open the old door"\nmsgid "Alpha"\nmsgstr "A"\n', 'msgid "Alpha"\n')
     arm("an entry that is not fuzzy carries no previous-msgid lines: the merge removes them",
         counts == (0, 0, 0) and "#|" not in text and got_e[0]["strs"] == ["A"], text[-200:])
-    one = '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "one"\nmsgstr[1] "few"\nmsgstr[2] "many"\n'
+    one = '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "%d one"\nmsgstr[1] "%d few"\nmsgstr[2] "%d many"\n'
     two = '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things in total"\n'
     text, counts, got_e = merged_of(one, two)
     arm("a changed msgid_plural under the same msgid keeps the forms as a fuzzy draft with both old msgids",
-        counts == (0, 0, 1) and got_e[0]["strs"] == ["one", "few", "many"] and "fuzzy" in got_e[0]["flags"]
+        counts == (0, 0, 1) and got_e[0]["strs"] == ["%d one", "%d few", "%d many"] and "fuzzy" in got_e[0]["flags"]
         and '#| msgid "%d thing"\n#| msgid_plural "%d things"\n' in text
         and pk.merge_report(text, tpl(two))[0] == text, text[-300:])
     text, counts, got_e = merged_of(one, '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\n')
@@ -354,6 +358,48 @@ def main():
     arm("a comment block that ends the file survives a merge byte for byte, and a second merge",
         text.endswith('msgstr "A"\n\n# the end of the file\n# second line\n')
         and pk.merge_report(text, tpl('msgid "Alpha"\n'))[0] == text, text[-120:])
+
+    # ---- a draft whose placeholders no longer fit is kept as a note, never carried -----------------------------
+    zh = "\u5f00\u623f\u65b9\u5f0f\uff1a%s"
+    hosted = '#, c-format, fuzzy\nmsgid "Hosted with: %s"\nmsgstr "' + zh + '"\n'
+    text, counts, got_e = merged_of(hosted, 'msgid "Hosted with"\n')
+    note = '# draft before the English changed: "Hosted with: %s" -> "' + zh + '"\n'
+    probe = work / "noted.po"
+    write(probe, text)
+    arm("a draft whose placeholders no longer fit is not carried: the entry is empty, unflagged, with no old English",
+        counts == (0, 0, 0) and noted_log[-1] == ["Hosted with"] and got_e[0]["strs"] == [""]
+        and "fuzzy" not in got_e[0]["flags"] and "#|" not in text and "msgstr \"\"\n" in text, text[-300:])
+    arm("the old draft is kept as a translator comment, and the merged pack passes the check",
+        note in text and got_e[0]["comments"] == [note.rstrip("\n")] and pk.placeholder_problems(probe) == []
+        and pk.count_pack(probe)[:3] == (0, 0, 1), text[-300:])
+    again = pk.merge_report(text, tpl('msgid "Hosted with"\n'))
+    arm("the note survives a second merge byte for byte, and the second merge notes nothing",
+        again[0] == text and again[1] == (0, 0, 0) and again[3] == [], again[0][-300:])
+    text, counts, got_e = merged_of('#, c-format\nmsgid "Hello %s"\nmsgstr "hi %s"\n', '#, c-format\nmsgid "Hello there %s"\n')
+    arm("a draft that still fits is carried as fuzzy, as before",
+        counts == (0, 0, 1) and noted_log[-1] == [] and got_e[0]["strs"] == ["hi %s"] and "fuzzy" in got_e[0]["flags"]
+        and "draft before" not in text, text[-300:])
+    text, counts, got_e = merged_of(
+        '#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "%d one"\nmsgstr[1] "few"\n',
+        '#, c-format\nmsgid "%d small thing"\nmsgid_plural "%d small things"\n')
+    arm("a plural with one form that breaks is kept whole as notes, one line per form with its number",
+        counts == (0, 0, 0) and noted_log[-1] == ["%d small thing"] and got_e[0]["strs"] == ["", "", ""]
+        and "fuzzy" not in got_e[0]["flags"] and "#|" not in text
+        and got_e[0]["comments"] == ['# draft before the English changed: "%d thing" -> [0] "%d one"',
+                                     '# draft before the English changed: "%d thing" -> [1] "few"'], text[-400:])
+    bad_plural = ('#, c-format\nmsgid "%d thing"\nmsgid_plural "%d things"\nmsgstr[0] "one"\nmsgstr[1] "few"\n'
+                  'msgstr[2] "many"\n')
+    text, counts, got_e = merged_of(bad_plural, two)
+    arm("a changed msgid_plural whose old forms break is noted the same way, and a second merge changes nothing",
+        counts == (0, 0, 0) and noted_log[-1] == ["%d thing"] and got_e[0]["strs"] == ["", "", ""]
+        and len(got_e[0]["comments"]) == 3 and pk.merge_report(text, tpl(two))[0] == text, text[-400:])
+    text, counts, got_e = merged_of('msgid "Quote \\"x\\"\\n"\nmsgstr "a \\"b\\"\\nc %d"\n', 'msgid "Quote \\"y\\"\\n"\n')
+    arm("quotes and newlines in a noted draft are written escaped on one comment line",
+        noted_log[-1] == ['Quote "y"\n'] and got_e[0]["comments"]
+        == ['# draft before the English changed: "Quote \\"x\\"\\n" -> "a \\"b\\"\\nc %d"'], text[-300:])
+    broken = [i for i, t in enumerate(merged_texts) if (write(probe, t), pk.placeholder_problems(probe))[1]]
+    arm("every merge above writes a pack that passes the placeholder check", not broken and len(merged_texts) >= 15,
+        (broken, len(merged_texts)))
 
     # ---- the plain run merges every pack; the check fails an unmerged one ------------------------------------
     tree2 = work / "tree2"
@@ -393,8 +439,13 @@ def main():
     write(hud2, 'void F() { l10n::T("Hello %d"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
     rc, out = pot2()
     rc2, out2 = pot2("--check")
-    arm("a carried msgstr whose placeholders no longer fit fails the check, naming the msgid",
-        rc == 0 and "l10n: merged ru: +0 -0 ~1" in out and rc2 == 1 and "ru.po: msgid 'Hello %d'" in out2, out + out2)
+    arm("a draft whose placeholders no longer fit is noted by the plain run, which names it, and --check passes",
+        rc == 0 and "l10n: merged ru: +0 -0 ~0 !1" in out and 'l10n: ru: kept a draft as a note for "Hello %d"' in out
+        and rc2 == 0 and "l10n_pot: PASS" in out2 and "l10n: ru: 0 reviewed / 1 fuzzy / 2 empty (of 3)" in out2, out + out2)
+    ru_text = ru2.read_text(encoding="utf-8")
+    arm("the noted pack keeps the old draft as a comment, and a second plain run changes no pack",
+        '# draft before the English changed: "Hello %s" -> "hi %s"\n' in ru_text
+        and pot2()[0] == 0 and ru2.read_text(encoding="utf-8") == ru_text, ru_text[-300:])
 
     # ---- all or nothing; the check writes nothing; a layout is not content; dropped translations are named ------
     tree3 = work / "tree3"

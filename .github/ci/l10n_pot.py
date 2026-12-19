@@ -14,14 +14,15 @@ file-name references and no line numbers, so the template changes only when a st
 
 Usage:
   l10n_pot.py            writes the template and the pseudo-locale (locale/en_XA.po), then merges every pack
-                         (locale/*.po but en_XA) against it and says what each gained, lost and carried
+                         (locale/*.po but en_XA) against it and says what each gained, lost, carried (~) and kept as a note (!)
   l10n_pot.py --check    the gate: exits 1 on a stale template or pseudo-locale, a pack the template would change,
                          or any rule below
   l10n_pot.py --merge <pack.po>
                          rewrites one pack against the template, as msgmerge does: a new line empty, a gone one
                          dropped, a changed English line (msgids >= 60% alike) keeping its translation as a fuzzy
-                         draft with the old English in `#|` lines; refused while the template is stale. The pack
-                         tooling is l10n_pack.py.
+                         draft with the old English in `#|` lines (a draft whose placeholders no longer fit the new
+                         English stays as translator comments on an empty entry); refused while the template is
+                         stale. The pack tooling is l10n_pack.py.
   --root <dir>           with any of the above: the repository root to read and write, for the drill's fixture tree
 
 The gate's rules (the translation layer's design, WP-4):
@@ -457,14 +458,15 @@ def unmerged(po, template_text):
     file is laid out (a translator's editor wraps and orders as it likes) is not content."""
     pack_text = read_text(po)
     try:
-        merged, (new, dropped, carried), _ = merge_report(pack_text, template_text, po.name)
+        merged, (new, dropped, carried), _, noted = merge_report(pack_text, template_text, po.name)
     except SystemExit as err:
         return ["%s cannot be merged: %s" % (po.relative_to(ROOT).as_posix(), str(err).replace("l10n_pot: ", "", 1))]
     if not differs(pack_text, merged):
         return []
-    return ["%s is not merged against the template (a merge would add %d, drop %d, carry %d as fuzzy%s) -- run "
-            ".github/ci/l10n_pot.py" % (po.relative_to(ROOT).as_posix(), new, dropped, carried,
-                                        "" if new or dropped or carried else "; its references, flags or comments differ")]
+    return ["%s is not merged against the template (a merge would add %d, drop %d, carry %d as fuzzy, keep %d as a "
+            "note%s) -- run .github/ci/l10n_pot.py"
+            % (po.relative_to(ROOT).as_posix(), new, dropped, carried, len(noted),
+               "" if new or dropped or carried or noted else "; its references, flags or comments differ")]
 
 
 def set_root(root):
@@ -528,14 +530,18 @@ def main():
     PSEUDO.write_text(pseudo, encoding="utf-8", newline="\n")
     print("l10n_pot: wrote %s and %s (%d entries)" % (TEMPLATE.relative_to(ROOT).as_posix(),
                                                       PSEUDO.relative_to(ROOT).as_posix(), len(entries)))
-    for po, merged_text, (new, dropped, carried), dropped_ids in merged:
+    for po, merged_text, (new, dropped, carried), dropped_ids, noted_ids in merged:
         for msgid in dropped_ids[:MAX_DROPPED_LINES]:
             print('l10n: %s: dropped translation of "%s"' % (po.stem, msgid[:60].replace("\n", "\\n")))
         if len(dropped_ids) > MAX_DROPPED_LINES:
             print("l10n: %s: and %d more dropped translations" % (po.stem, len(dropped_ids) - MAX_DROPPED_LINES))
+        for msgid in noted_ids[:MAX_DROPPED_LINES]:
+            print('l10n: %s: kept a draft as a note for "%s"' % (po.stem, msgid[:60].replace("\n", "\\n")))
+        if len(noted_ids) > MAX_DROPPED_LINES:
+            print("l10n: %s: and %d more drafts kept as notes" % (po.stem, len(noted_ids) - MAX_DROPPED_LINES))
         if differs(read_text(po), merged_text):
             po.write_text(merged_text, encoding="utf-8", newline="\n")
-        print("l10n: merged %s: +%d -%d ~%d" % (po.stem, new, dropped, carried))
+        print("l10n: merged %s: +%d -%d ~%d !%d" % (po.stem, new, dropped, carried, len(noted_ids)))
     return 0
 
 

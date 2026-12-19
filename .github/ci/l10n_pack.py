@@ -307,8 +307,39 @@ def carry_pairs(missing, spare):
     return pairs
 
 
+NOTE_HEAD = "# draft before the English changed: "
+
+
+def draft_problem(t, strs):
+    """Why the runtime would refuse a draft's forms as the translation of template entry `t`, or None: the very
+    judge --check applies to every non-empty form."""
+    for s in strs:
+        if s != "":
+            why = conversion_problem(t["id"], t["plural"], s)
+            if why:
+                return why
+    return None
+
+
+def _escaped(text):
+    """The text on one line: a newline as \\n, a quote as \\", as a PO string writes them."""
+    return "\\n".join(_written(part) for part in text.split("\n"))
+
+
+def draft_notes(old):
+    """The translator-comment lines that keep an old entry's draft as text: one per non-empty form, `[n]` marking a
+    plural's forms, escapes as a PO string writes them."""
+    lines = []
+    for i, s in enumerate(old["strs"]):
+        if s == "":
+            continue
+        form = "" if old["plural"] is None else "[%d] " % i
+        lines.append('%s"%s" -> %s"%s"' % (NOTE_HEAD, _escaped(old["id"]), form, _escaped(s)))
+    return lines
+
+
 def merge_report(pack_text, template_text, name="<pack>"):
-    """(text, (new, dropped, carried), dropped_ids): the pack rewritten against the template, msgmerge-style: the
+    """(text, (new, dropped, carried), dropped_ids, noted_ids): the pack rewritten against the template, msgmerge-style: the
     header kept as it is, every template entry in template order, an entry the pack has keeping its msgstr, flags,
     translator comments, previous-msgid lines (while it stays fuzzy) and the comment blocks set apart before it,
     references from the template. An entry the pack lacks takes the translation of the pack's most similar
@@ -316,7 +347,10 @@ def merge_report(pack_text, template_text, name="<pack>"):
     does an entry whose msgid_plural changed under the same msgid. An old entry neither exact nor carried is
     dropped, and dropped_ids lists the msgids of the dropped ones that held a translation. Comment blocks after
     the last entry stay. An entry that is a plural in one and a singular in the other, with a translation in it,
-    is refused (SystemExit), never guessed."""
+    is refused (SystemExit), never guessed. A carry whose forms the placeholder check would refuse against the new
+    msgid is never written: the entry stays empty, unflagged, with the old forms as translator comments (the old
+    entry is consumed, not dropped), and its new msgid is listed in noted_ids -- so a merged pack passes its own
+    check."""
     head_lines, head, have, tail = parse_po_tail(pack_text)
     if head is None:
         sys.exit("l10n_pot: %s has no header block" % name)
@@ -336,6 +370,12 @@ def merge_report(pack_text, template_text, name="<pack>"):
         if (o is not None and o["plural"] is not None and t["plural"] is not None and o["plural"] != t["plural"]
                 and any(o["strs"])):
             carry_of[id(t)] = o
+    noted_of, noted_ids = {}, []
+    for t in want:
+        o = carry_of.get(id(t))
+        if o is not None and draft_problem(t, o["strs"]):
+            noted_of[id(t)] = carry_of.pop(id(t))
+            noted_ids.append(t["id"])
     out = list(head_lines)
     for t in want:
         o = old.get((t["ctx"] or "", t["id"]))
@@ -347,9 +387,10 @@ def merge_report(pack_text, template_text, name="<pack>"):
                      % (name, t["id"], "singular" if o["plural"] is None else "plural",
                         "singular" if t["plural"] is None else "plural", name))
         c = carry_of.get(id(t))
-        src = c if c is not None else o
+        nt = noted_of.get(id(t))
+        src = c if c is not None else nt if nt is not None else o
         forms = nplurals if t["plural"] is not None else 1
-        strs = list(src["strs"]) if c is not None or same_shape else []
+        strs = list(src["strs"]) if c is not None or (nt is None and same_shape) else []
         if len(strs) > forms:
             sys.exit("l10n_pot: %s: %r has %d msgstr forms and the pack's nplurals is %d"
                      % (name, t["id"], len(strs), forms))
@@ -357,12 +398,16 @@ def merge_report(pack_text, template_text, name="<pack>"):
         flags = [f for f in (src["flags"] if src is not None else []) if f != "c-format"]
         if c is not None and "fuzzy" not in flags:
             flags.append("fuzzy")
+        if nt is not None:
+            flags = [f for f in flags if f != "fuzzy"]
         if "c-format" in t["flags"]:
             flags.append("c-format")
         out.append("")
         for block in (src["lead"] if src is not None else []):
             out += block + [""]
         out += src["comments"] if src is not None else []
+        if nt is not None:
+            out += draft_notes(nt)
         out += ["#: " + r for r in t["refs"]]
         if flags:
             out.append("#, " + ", ".join(flags))
@@ -380,7 +425,7 @@ def merge_report(pack_text, template_text, name="<pack>"):
             out.append("msgstr " + quote(strs[0]))
     for block in tail:
         out += [""] + block
-    return "\n".join(out) + "\n", (len(missing) - len(carried), dropped, len(carry_of)), dropped_ids
+    return "\n".join(out) + "\n", (len(missing) - len(carried), dropped, len(carry_of)), dropped_ids, noted_ids
 
 
 def _prev_view(lines):
