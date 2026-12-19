@@ -143,10 +143,16 @@ pub fn h_join_code(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
         // An index entry with no row behind it is dropped as it is found, and answers as a miss.
         state.code_index.remove(&code);
         state.rate.charge(MISS_KEY, ctx.now, MISS_WINDOW);
-        state.code_misses += 1;
-        return (404, json!({"error": "no such code"}));
+        state.code_misses += 1;        return (404, json!({"error": "no such code"}));
     };
     join_answer(&state.lobbies[&sid], ip)
+}
+
+/// The sweeper's line about the codes that matched no lobby since it last spoke, and the count starts again.
+/// None when there were none. A count is all the master says of them: never a line each, never a character.
+pub fn miss_line(state: &mut MasterState) -> Option<String> {
+    let misses = std::mem::take(&mut state.code_misses);
+    (misses > 0).then(|| format!("join code: {misses} codes matched no lobby since the last sweep"))
 }
 
 /// `POST /v1/code/renew` `{sessionId, token}`: the host's new code, the old one answering `no such code` at

@@ -769,16 +769,16 @@ pub async fn sweeper() {
         if forgotten > 0 {
             log(&format!("rate table at its cap: forgot {forgotten} least-recently-seen keys to admit new ones"));
         }
-        // Never a line per miss, and never a character of a code: a count is all the master says of them.
-        let misses = std::mem::take(&mut state.code_misses);
-        if misses > 0 {
-            log(&format!("join code: {misses} codes matched no lobby since the last sweep"));
+        if let Some(line) = join_code::miss_line(&mut state) {
+            log(&line);
         }
     }
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_codes;
 #[cfg(test)]
 mod tests_reach;
 #[cfg(test)]
