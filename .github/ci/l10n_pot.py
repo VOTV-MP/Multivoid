@@ -99,6 +99,7 @@ ALLOWLIST = [
     "src/coop/save/save_transfer.cpp",
     "src/coop/session/player_handshake.cpp",
     "src/coop/session/player_handshake_prefs.cpp",
+    "src/coop/session/host_start.cpp",
     "src/coop/session/player_handshake_version.cpp",
     "src/coop/session/server_settings_sync.cpp",
     "src/coop/session/session_join.cpp",

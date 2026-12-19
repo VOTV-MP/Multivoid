@@ -744,6 +744,18 @@ msgstr "[[Could not send the command.]]"
 msgid "Could not send the identity proof to the host."
 msgstr "[[Could not send the identity proof to the host.]]"
 
+#, c-format
+msgid "Could not start multiplayer: %s"
+msgstr "[[Could not start multiplayer: %s]]"
+
+#, c-format
+msgid "Could not start multiplayer: [%1$s] %2$s"
+msgstr "[[Could not start multiplayer: [%1$s] %2$s]]"
+
+#, c-format
+msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
+msgstr "[[Could not start multiplayer: [%1$s] %2$s (%3$s)]]"
+
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "[[Could not start that connection -- another action is already in flight.]]"
 
@@ -1023,10 +1035,6 @@ msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
 msgstr "[[Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC]]"
 
 #, c-format
-msgid "Hosting '%s' -- announced (hidden from list)"
-msgstr "[[Hosting '%s' -- announced (hidden from list)]]"
-
-#, c-format
 msgid "Hosting '%s' -- lobby listed"
 msgstr "[[Hosting '%s' -- lobby listed]]"
 
@@ -1122,6 +1130,9 @@ msgstr "[[Lime]]"
 msgid "Listed"
 msgstr "[[Listed]]"
 
+msgid "Listed: friends find you in Join a game."
+msgstr "[[Listed: friends find you in Join a game.]]"
+
 msgid "Loading players..."
 msgstr "[[Loading players...]]"
 
@@ -1194,6 +1205,9 @@ msgstr "[[More custom content is offered -- F1 > Custom content > From servers]]
 
 msgid "Move"
 msgstr "[[Move]]"
+
+msgid "Multiplayer cancelled: you left the world."
+msgstr "[[Multiplayer cancelled: you left the world.]]"
 
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version."
 msgstr "[[Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version.]]"
@@ -1308,6 +1322,9 @@ msgstr "[[No output device -- you can't hear voice.]]"
 
 msgid "No password"
 msgstr "[[No password]]"
+
+msgid "No password is set, so this game is open to anyone."
+msgstr "[[No password is set, so this game is open to anyone.]]"
 
 msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
 msgstr "[[No password is set, so this session is OPEN -- set one in the hosting window's session settings.]]"
@@ -1433,6 +1450,10 @@ msgstr "[[Open or join a world, then press Refresh.]]"
 
 msgid "Open port"
 msgstr "[[Open port]]"
+
+#, c-format
+msgid "Open port %u for friends outside your network."
+msgstr "[[Open port %u for friends outside your network.]]"
 
 msgid "Open port (you forward the port)"
 msgstr "[[Open port (you forward the port)]]"
@@ -1737,6 +1758,9 @@ msgstr "[[Server address]]"
 msgid "Server description"
 msgstr "[[Server description]]"
 
+msgid "Server list unreachable: hosting by address."
+msgstr "[[Server list unreachable: hosting by address.]]"
+
 #, c-format
 msgid "Server list: %s"
 msgstr "[[Server list: %s]]"
@@ -1885,6 +1909,9 @@ msgstr "[[Speakers]]"
 
 msgid "Started."
 msgstr "[[Started.]]"
+
+msgid "Starting multiplayer..."
+msgstr "[[Starting multiplayer...]]"
 
 msgid "Starting your server"
 msgstr "[[Starting your server]]"

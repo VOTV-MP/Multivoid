@@ -946,6 +946,21 @@ msgstr ""
 msgid "Could not send the identity proof to the host."
 msgstr ""
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Could not start multiplayer: %s"
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Could not start multiplayer: [%1$s] %2$s"
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Could not start that connection -- another action is already in flight."
 msgstr ""
@@ -1311,11 +1326,6 @@ msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting '%s' -- announced (hidden from list)"
-msgstr ""
-
-#: src/coop/session/session_manager.cpp
-#, c-format
 msgid "Hosting '%s' -- lobby listed"
 msgstr ""
 
@@ -1439,6 +1449,10 @@ msgstr ""
 msgid "Listed"
 msgstr ""
 
+#: src/coop/session/host_start.cpp
+msgid "Listed: friends find you in Join a game."
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgid "Loading players..."
 msgstr ""
@@ -1534,6 +1548,10 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Move"
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+msgid "Multiplayer cancelled: you left the world."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -1683,6 +1701,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "No password"
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+msgid "No password is set, so this game is open to anyone."
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -1849,6 +1871,11 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Open port"
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Open port %u for friends outside your network."
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -2234,6 +2261,10 @@ msgstr ""
 msgid "Server description"
 msgstr ""
 
+#: src/coop/session/host_start.cpp
+msgid "Server list unreachable: hosting by address."
+msgstr ""
+
 #: src/ui/host_session_settings.cpp
 #, c-format
 msgid "Server list: %s"
@@ -2428,6 +2459,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "Started."
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+msgid "Starting multiplayer..."
 msgstr ""
 
 #: src/ui/loading_screen.cpp
