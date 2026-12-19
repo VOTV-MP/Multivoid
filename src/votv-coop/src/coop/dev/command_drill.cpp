@@ -5,6 +5,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/command_drill_goto.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/join_progress.h"
@@ -22,22 +23,37 @@ namespace {
 
 namespace CS = coop::command_sync;
 
-enum class Mode : uint8_t { Off, On, Red, Grant, GrantRed, HostDeny };
+enum class Mode : uint8_t { Off, On, Red, Grant, GrantRed, HostDeny, Goto, GotoRed, GotoDeny, GotoState };
 
 Mode ModeNow() {
     static const Mode mode = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::command_drill);
-        return v == "on"         ? Mode::On
-               : v == "red"      ? Mode::Red
-               : v == "grant"    ? Mode::Grant
-               : v == "grantred" ? Mode::GrantRed
-               : v == "hostdeny" ? Mode::HostDeny
-                                 : Mode::Off;
+        return v == "on"          ? Mode::On
+               : v == "red"       ? Mode::Red
+               : v == "grant"     ? Mode::Grant
+               : v == "grantred"  ? Mode::GrantRed
+               : v == "hostdeny"  ? Mode::HostDeny
+               : v == "goto"      ? Mode::Goto
+               : v == "gotored"   ? Mode::GotoRed
+               : v == "gotodeny"  ? Mode::GotoDeny
+               : v == "gotostate" ? Mode::GotoState
+                                  : Mode::Off;
     }();
     return mode;
 }
 
 bool IsGrantMode() { return ModeNow() == Mode::Grant || ModeNow() == Mode::GrantRed; }
+
+// The goto arms run their own script (command_drill_goto.cpp); false for every other mode.
+bool GotoArmOf(command_drill_goto::Arm& arm) {
+    switch (ModeNow()) {
+    case Mode::Goto: arm = command_drill_goto::Arm::Goto; return true;
+    case Mode::GotoRed: arm = command_drill_goto::Arm::GotoRed; return true;
+    case Mode::GotoDeny: arm = command_drill_goto::Arm::GotoDeny; return true;
+    case Mode::GotoState: arm = command_drill_goto::Arm::GotoState; return true;
+    default: return false;
+    }
+}
 
 enum class Phase : uint8_t {
     Ready, WaitA, SendLong, WaitLong, SendControl, WaitControl, SendB, WaitB, WaitFirst, Done
@@ -205,6 +221,8 @@ bool ClientReady(coop::net::Session* s) {
 
 void Tick(coop::net::Session* session) {
     if (ModeNow() == Mode::Off || !session || !session->running()) return;
+    command_drill_goto::Arm gotoArm = command_drill_goto::Arm::Goto;
+    if (GotoArmOf(gotoArm)) return command_drill_goto::Tick(session, gotoArm);
     switch (g_phase) {
     case Phase::Ready:
         g_isHost = session->role() == coop::net::Role::Host;
@@ -254,6 +272,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
+    command_drill_goto::OnDisconnect();
     CS::SetReplyObserver(nullptr);
     g_phase = Phase::Ready;
     g_replies = 0;

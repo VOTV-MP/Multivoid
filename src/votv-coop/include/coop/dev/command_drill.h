@@ -11,8 +11,8 @@
 // client once; the client counts the accepted answers. `red` expects a wrong first reply line, so it
 // must fail. grant / grantred (a client) send `unban` / `banid`, one the host's permission files
 // grant and one they do not, the first reply the verdict; hostdeny (the host) an `unban` its own file
-// denies it; those skip the phases above. [CMD-DRILL]: 'host DONE', 'client DONE', 'grant PASS' and
-// 'hostdeny PASS' end it; FAIL names the differing reply, or an answered count outside 1..5.
+// denies it; those skip the phases above. goto / gotored / gotodeny / gotostate: command_drill_goto.h.
+// [CMD-DRILL]: 'host DONE', 'client DONE', 'grant PASS', 'hostdeny PASS' end it; FAIL names the reply or count.
 
 #pragma once
 

@@ -179,13 +179,19 @@ CFG_FLAG(egg_drill, "egg_drill", "dev", false, "VOTVCOOP_EGG_DRILL",
     "npc lane's largest population); the client says how many NPC mirrors it holds every 5 s and "
     "DONE 30 s after more than 100 exist, so the run's [perf] lines show what the eggs cost it. "
     "MUTATES the world (an event), so it is armed per run.")
-CFG_ENUM(command_drill, "command_drill", "dev", "off", "off|on|red|grant|grantred|hostdeny", "VOTVCOOP_COMMAND_DRILL",
+CFG_ENUM(command_drill, "command_drill", "dev", "off", "off|on|red|grant|grantred|hostdeny|goto|gotored|gotodeny|gotostate",
+    "VOTVCOOP_COMMAND_DRILL",
     "Commands drill: once its world is ready, this peer submits /help and an unknown command, then a "
     "line one byte too long for a request (and, on the host, one of exactly the limit), then (a "
     "client) six unknown commands at once, and checks the replies in order. red expects a wrong first "
     "line, so it must fail. grant / grantred: a client runs a command and reports whether the host's "
     "permissions allowed it (grant: one the rig's fixture grants; grantred: one it does not); hostdeny: "
-    "the host runs a command its own permission file denies it and reports the refusal.")
+    "the host runs a command its own permission file denies it and reports the refusal. goto / gotored "
+    "/ gotodeny / gotostate (the host, a client and a second client that stands; the host grants the client "
+    "the tp nodes with /mv and revokes them at the end, gotodeny grants nothing): players "
+    "are moved to players by /tp and /tphere and the peer that ran the command judges it; gotored "
+    "expects the host's pose and must fail; gotodeny expects both refused; gotostate logs what /tp does "
+    "to a standing, ragdolled, dead and seated caller.")
 CFG_ENUM(mv_drill, "mv_drill", "dev", "off", "off|on|red", "VOTVCOOP_MV_DRILL",
     "Drill (BOTH peers): /mv end to end -- on runs the script, red expects a wrong reply at step 5.1.")
 CFG_ENUM(stats_probe, "stats_probe", "dev", "off", "off|on|red", "VOTVCOOP_STATS_PROBE",
