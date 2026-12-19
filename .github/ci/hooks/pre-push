@@ -42,6 +42,25 @@ if "$python" "$runner" --fast; then
     echo "[pre-push] the structure check (layer cycles, about 70 s, longer after a header change)..."
     rc=0
     "$python" "$checker" || rc=$?
+    # A skip (exit 4) names a tool the first python lacks (its clang bindings). Another interpreter on this
+    # machine may have it: on 2026-12-18 python 3.12 skipped while 3.15 had clang, and a layer cycle reached
+    # origin. Each one `py -0p` lists is tried; the skip stands only when none can run the check.
+    if [ "$rc" = 4 ] && command -v py >/dev/null 2>&1; then
+        list=$(py -0p 2>/dev/null | sed -E 's/^ *-V:[^ ]+( \*)? +//')
+        old_ifs=$IFS
+        IFS='
+'
+        for p in $list; do
+            prc=0
+            "$p" "$checker" || prc=$?
+            if [ "$prc" != 4 ]; then
+                echo "[pre-push] the structure check ran on $p"
+                rc=$prc
+                break
+            fi
+        done
+        IFS=$old_ifs
+    fi
     case "$rc" in
         0) exit 0 ;;
         4) echo "[pre-push] the structure check SKIPPED: one of its tools is missing (see above)."; exit 0 ;;
