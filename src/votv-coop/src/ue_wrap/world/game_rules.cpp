@@ -341,15 +341,6 @@ int ReadDifficulty() {
     return sOff >= 0 ? static_cast<int>(reinterpret_cast<const uint8_t*>(gi)[sOff]) : -1;
 }
 
-int ReadLatchedDifficulty() {
-    void* gm = world_singleton::Gamemode();
-    void* cls = gm ? R::ClassOf(gm) : nullptr;
-    const int32_t off = cls ? R::FindPropertyOffset(cls, L"difficulty") : -1;
-    if (off < 0) return -1;
-    // enum_difficulty is a one-byte enum, as the rules struct's member it is copied from.
-    return static_cast<int>(reinterpret_cast<const uint8_t*>(gm)[off]);
-}
-
 const RuleField* NthOfKind(const std::vector<RuleField>& rules, Kind kind, int n) {
     for (const RuleField& f : rules) {
         if (f.kind != kind) continue;

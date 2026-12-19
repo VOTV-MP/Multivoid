@@ -22,7 +22,6 @@
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/dev/function_lookup_parity.h"
-#include "coop/dev/host_window_drill.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/mod_settings_drill.h"
@@ -187,9 +186,6 @@ void TickFrameTail() {
     // [dev] The minimized-window join proof minimizes the window at boot, judges at the first tick after the join
     // completed and restores it; a single flag read when off.
     coop::dev::join_minimized_drill::OnFrameTail();
-    // [dev] The hosting window drill's wait for the world it hosts, which the menu tick does not outlive; one enum read
-    // when it is not waiting.
-    coop::dev::host_window_drill::OnFrameTail();
     // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
     ui::mod_settings::OnFrameTail();
     // The Profile section's skin pictures and list, while that section is on screen; a few flag reads when no screen is up.

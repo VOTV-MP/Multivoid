@@ -1,7 +1,6 @@
-// coop/session/session_manager.cpp -- the session actions behind the menus: host (listed, direct,
-// hidden), the update check and the old host-with-save hand-off to the harness (the status line, the listing and the pending
-// start are coop/session/host_state);
-// the join lane is session_join.cpp. Master-server HTTP runs on detached workers.
+// coop/session/session_manager.cpp -- the session actions behind the menus: the update check, the version gate, the nickname, the
+// lobby list and the env host's hand-off to host_start (the status line, the listing and the pending start are
+// coop/session/host_state). The join lane is session_join.cpp. Master-server HTTP runs on detached workers.
 
 #include "coop/session/session_manager.h"
 #include "coop/game_build/game_build.h"
@@ -9,13 +8,11 @@
 #include "coop/session/host_state.h"  // the status line, the action latch, the announcer, the start hand-off
 
 #include "coop/build_trust/build_trust.h"  // StatusSuffix -- "(unofficial build)" on the label
-#include "coop/config/config.h"           // Resolve* -- the password and net.port rows
 #include "coop/config/config_registry.h"  // T7: the my-name default constant
 #include "coop/net/lobby_announcer.h"
 #include "coop/net/master_slots.h"  // which master a new lobby, the list and the update check use
 #include "coop/net/protocol.h"  // kProtocolVersion (the b<N> build rev), kDefaultPort
 #include "coop/session/host_start.h"
-#include "coop/session/join_progress.h"
 #include "coop/session/shutdown.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the Paper-pair identity (CMake-generated)
@@ -30,7 +27,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -39,18 +35,6 @@ namespace coop::session_manager {
 
 // What the host lane shares with the host start and the join lane lives in host_state.
 using coop::host_state::Announcer;
-using coop::host_state::ArmDeferredAnnounce;
-using coop::host_state::DeferredAnnounce;
-using coop::host_state::g_actionBusy;
-using coop::host_state::g_hostIsDirect;
-using coop::host_state::g_listedState;
-using coop::host_state::HostStatusKind;
-using coop::host_state::LobbyP2PConfig;
-using coop::host_state::QueueStart;
-using coop::host_state::SetHostStatus;
-using coop::host_state::SubstrateRefusal;
-using coop::host_start::HostSessionConfig;
-using coop::host_start::PlayerListenPort;
 
 namespace {
 
@@ -68,59 +52,6 @@ lobby::LobbyClient& Client() { static auto* c = new lobby::LobbyClient(); return
 std::mutex g_cfgMu;
 // The nickname default comes from the shared registry constant.
 std::string g_nickname = coop::config_registry::kMyNameDefault;  // local display nickname (seeded from config; browser overwrites)
-
-// One queued host-with-save: a {Config, SaveChoice} the harness drains, loads the world for, then
-// starts. Separate from host_state's pending start, which starts on the already loaded world.
-std::mutex g_pendHostMu;
-bool g_hasPendingHost = false;
-PendingHost g_pendingHost;
-
-// What an unlisted DIRECT host can honestly promise: an address is enough, and a password if
-// there is one, which is exactly what the joiner's window asks for. The address includes the port
-// whenever it is not the default, since a bare IP in the Join by address box dials kDefaultPort.
-// `why` is a parameter because the three callers are unlisted for two different reasons (the
-// master could not be reached, or the host chose it), and a builder that hardcoded one told the
-// other something false about its own network. Each wording is one whole sentence per case (the lock
-// changes the words after the address), so a translator orders it; the name and the ":port" are data.
-enum class UnlistedWhy { HiddenByChoice, MasterUnreachableDirect, MasterUnreachableListen };
-
-std::string UnlistedDirectStatus(UnlistedWhy why, const std::string& name, bool locked, uint16_t port) {
-    const std::string at = port != net::kDefaultPort ? ":" + std::to_string(port) : std::string();
-    char buf[512];
-    switch (why) {
-        case UnlistedWhy::HiddenByChoice:
-            if (locked)
-                l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use "
-                                  "Join by address with your address%2$s and the password"), name.c_str(), at.c_str());
-            else
-                l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use "
-                                  "Join by address with your address%2$s"), name.c_str(), at.c_str());
-            break;
-        case UnlistedWhy::MasterUnreachableDirect:
-            if (locked)
-                l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting (open port) -- the server list is unreachable, not listed; friends use "
-                                  "Join by address with your address%s and the password"), at.c_str());
-            else
-                l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting (open port) -- the server list is unreachable, not listed; friends use "
-                                  "Join by address with your address%s"), at.c_str());
-            break;
-        case UnlistedWhy::MasterUnreachableListen:
-            if (locked)
-                l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting (open port, the server list was unreachable) -- not listed; friends use "
-                                  "Join by address with your address%s and the password"), at.c_str());
-            else
-                l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting (open port, the server list was unreachable) -- not listed; friends use "
-                                  "Join by address with your address%s"), at.c_str());
-            break;
-    }
-    return buf;
-}
 
 }  // namespace
 
@@ -321,50 +252,6 @@ uint64_t RowsDataGeneration() { return Client().DataGeneration(); }
 bool RowsHaveData() { return Client().HasData(); }
 size_t RowsListed() { return Client().Listed(); }
 
-namespace {
-// A host this build cannot start, refused before its lobby is announced or its world loads, with the code and
-// the sentence on the host's status line (the hosting window paints it); `out` gets the refusal when given.
-bool HostRefusedBySubstrate(net::Refusal* out = nullptr) {
-    const net::Refusal r = SubstrateRefusal();
-    if (r.code == net::EndReason::None) return false;
-    if (out) *out = r;
-    const auto& info = net::Describe(r.code);
-    UE_LOGW("session_manager: HOST refused -- [%s] %s (%s)", info.id, info.text, r.detail.c_str());
-    char status[384];
-    l10n::Fmt(status, sizeof(status), l10n::T("Host failed [%1$s]: %2$s"), info.id, l10n::T(info.text));
-    SetHostStatus(status, HostStatusKind::Failed);
-    return true;
-}
-}  // namespace
-
-
-void HostLobby(const std::string& name, const std::string& world, bool locked) {
-    if (HostRefusedBySubstrate()) return;
-    if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- Host ignored"); return; }
-    SetHostStatus(l10n::T("Starting..."));   // an accepted retry: the last attempt's failure is not this one's
-    const std::string masterUrl = slots::Selected().url;
-    std::thread([masterUrl, name, world, locked] {
-        // An exception escaping a detached thread is std::terminate; the store(false) is outside
-        // the try so g_actionBusy clears on every path.
-        try {
-            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            const lobby::HostInfo info =
-                Announcer().Host(masterUrl, name, world, locked, /*listed=*/true, 8000);
-            if (info.ok && !coop::shutdown::IsShuttingDown()) {
-                const net::Config cfg = LobbyP2PConfig(net::Role::Host, info);
-                QueueStart(cfg, 0);
-                UE_LOGI("session_manager: HOST ready -- lobby=%s identity=%s (session boot = harness Tier 2)",
-                        info.lobbyId.c_str(), info.hostIdentity.c_str());
-            } else if (!info.ok) {
-                UE_LOGW("session_manager: HostLobby failed (master announce)");
-            }
-        } catch (const std::exception& e) {
-            UE_LOGW("session_manager: HostLobby worker exception: %s", e.what());
-        }
-        g_actionBusy.store(false);
-    }).detach();
-}
-
 void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env) {
     // On the game thread: the start names the host slot and reads the world's generation there. The env host's lobby is
     // created HIDDEN unless the dev row env_host_listed says otherwise (a script or test lobby never shows in the browser,
@@ -375,165 +262,6 @@ void HostFromEnv(const std::string& name, const std::string& world, const net::C
                                             /*locked=*/!env.lobbyPassword.empty(), env.lobbyPassword,
                                             /*direct=*/env.topology == net::Topology::LanDirect, /*announceHidden=*/true);
     });
-}
-
-bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked,
-                  const std::string& password,
-                  coop::session::HostMode mode, net::Refusal* refused) {
-    if (refused) *refused = net::Refusal{};
-    if (HostRefusedBySubstrate(refused)) return false;
-    if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- HostWithSave ignored"); return false; }
-    SetHostStatus(l10n::T("Starting..."));   // an accepted retry: the last attempt's failure is not this one's
-    const std::string masterUrl = slots::Selected().url;
-    // The secret this session will require, resolved once and carried into whichever host path
-    // runs: empty unless `locked`, so the caller's bool alone decides whether the lock has teeth.
-    // The caller's string, not a re-read of the row it wrote (the config layer line-scans the ini
-    // under a global mutex, file I/O the net thread must not do).
-    std::string lobbyPw = locked ? password : std::string();
-    // A lock with no secret is downgraded, not announced: the padlock in the browser is a promise,
-    // so with nothing to check the session is honestly open and the player is told. The native flow
-    // cannot reach this (its lock refuses to turn on without a password); the ImGui fallback's
-    // checkbox and a hand-edited ini can.
-    if (locked && lobbyPw.empty()) {
-        UE_LOGW("session_manager: asked to host LOCKED with an EMPTY password -- hosting "
-                "OPEN instead. A padlock nothing enforces is worse than no padlock: it "
-                "tells the host they are protected.");
-        SetHostStatus(l10n::T("No password is set, so this session is OPEN -- set one in the "
-                              "hosting window's session settings."));
-        locked = false;
-    }
-    using coop::session::Reachability;
-    // Forced, not trusted: an unlisted brokered lobby is unreachable by anyone, so it is enforced
-    // here rather than assumed of every caller.
-    if (mode.reach == Reachability::Brokered) mode.listed = true;
-    const bool directConnection = (mode.reach == Reachability::Direct);
-    const bool hideFromBrowser  = !mode.listed;
-
-    // A DIRECT session the master is never told about: nothing leaves the machine. This is also
-    // what "LAN only" was, minus an accept filter that did the router's job (an unforwarded port is
-    // local-only already), so there is no third connection type (coop/session/host_mode.h). The
-    // announce is stashed; the scoreboard's "Show in server browser" performs it if the host asks.
-    // No worker and no HTTP: a DIRECT Config is built from the listen port alone.
-    if (directConnection && hideFromBrowser) {
-        const uint16_t directPort = PlayerListenPort();
-        net::Config cfg;
-        cfg.role = net::Role::Host;
-        cfg.topology = net::Topology::LanDirect;
-        cfg.port = directPort;
-        {
-            std::lock_guard<std::mutex> lk(g_pendHostMu);
-            cfg.lobbyPassword = lobbyPw;
-            g_pendingHost.cfg = cfg;
-            g_pendingHost.save = choice;
-            g_pendingHost.listed = false;
-            g_hasPendingHost = true;
-        }
-        g_listedState.store(false, std::memory_order_relaxed);
-        g_hostIsDirect.store(true, std::memory_order_relaxed);
-        ArmDeferredAnnounce(masterUrl, name, choice.newGame ? choice.newName : choice.slot,
-                            locked, static_cast<int>(directPort));
-        // Through the same builder as the two fallback lines, so the deliberately unlisted
-        // configuration gets the same password wording.
-        SetHostStatus(UnlistedDirectStatus(UnlistedWhy::HiddenByChoice, name, locked, directPort),
-                      HostStatusKind::Unlisted);
-        UE_LOGI("session_manager: hosting DIRECT/HIDDEN '%s' port=%u -- NOT announced (the "
-                "master is never told; the scoreboard's Show-in-browser tick announces it "
-                "later if the host asks)", name.c_str(), directPort);
-        g_actionBusy.store(false);
-        return true;
-    }
-    // `hideFromBrowser` is not captured: the only branch that reads it returned above, before this
-    // worker exists.
-    std::thread([masterUrl, choice, name, locked, directConnection, lobbyPw] {
-        // An exception escaping a detached thread is std::terminate; the store(false) is outside
-        // the try so g_actionBusy clears on every path.
-        try {
-            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            // Hosting never depends on a reachable master: the announce lists the lobby and
-            // collects the master-issued signaling and TURN (a P2P lobby's; a DIRECT one gets none),
-            // but the boot is queued either way (a DIRECT pick: a DIRECT listen, listed when the announce
-            // is ok; AUTO with the announce ok: the master's P2P Config, listed; AUTO with it failed: a
-            // DIRECT listen, unlisted but in-game). MTA precedent: the server runs regardless of the
-            // master list.
-            // The harness loads the world, then starts.
-            const std::string world = choice.newGame ? choice.newName : choice.slot;
-            // DIRECT announces its listen port, AUTO the P2P lobby; an unreachable master blocks
-            // neither (HostSessionConfig chooses the Config from the answer).
-            const uint16_t directPort = PlayerListenPort();
-            const lobby::HostInfo info =
-                Announcer().Host(masterUrl, name, world, locked, /*listed=*/true,
-                                 8000, directConnection ? static_cast<int>(directPort) : 0);
-            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-
-            net::Config cfg = HostSessionConfig(info, directConnection, directPort);
-            const bool listed = info.ok;
-            // Seed the scoreboard mirror; a hidden DIRECT lobby never reaches this worker.
-            g_listedState.store(listed, std::memory_order_relaxed);
-            // Derived from the transport actually configured, not from the player's pick: an AUTO
-            // host whose master was unreachable fell back to a DIRECT listen in HostSessionConfig, and this
-            // flag chooses the hide semantics (retract via /v1/leave, or clear the visibility
-            // flag).
-            g_hostIsDirect.store(cfg.topology == net::Topology::LanDirect,
-                                 std::memory_order_relaxed);
-            if (listed) {
-                // Arm the deferral even though we just announced: hiding a DIRECT lobby retracts it
-                // (/v1/leave), so a Hide then Show cycle needs something to re-announce from. AUTO
-                // stays un-hideable at host time: the master is a relay game's only rendezvous.
-                if (directConnection)
-                    ArmDeferredAnnounce(masterUrl, name, world, locked,
-                                        static_cast<int>(directPort));
-                char status[256];
-                if (directConnection)
-                    l10n::Fmt(status, sizeof(status),
-                              l10n::T("Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"),
-                              name.c_str(), static_cast<unsigned>(directPort));
-                else
-                    l10n::Fmt(status, sizeof(status), l10n::T("Hosting '%s' -- lobby listed"), name.c_str());
-                SetHostStatus(status);
-                UE_LOGI("session_manager: HOST-WITH-SAVE ready (LISTED, %s) -- lobby=%s %s='%s'",
-                        directConnection ? "DIRECT" : "P2P",
-                        info.lobbyId.c_str(), choice.newGame ? "newGame" : "slot", world.c_str());
-            } else if (directConnection) {
-                SetHostStatus(UnlistedDirectStatus(UnlistedWhy::MasterUnreachableDirect, name, locked, directPort),
-                              HostStatusKind::Unlisted);
-                UE_LOGW("session_manager: HOST-WITH-SAVE ready (DIRECT, UNLISTED -- master '%s' unreachable, port %u)",
-                        slots::LogName(masterUrl).c_str(), static_cast<unsigned>(directPort));
-            } else {
-                // The line describes what happened: a DIRECT listen, joinable by address.
-                SetHostStatus(UnlistedDirectStatus(UnlistedWhy::MasterUnreachableListen, name, locked, directPort),
-                              HostStatusKind::Unlisted);
-                UE_LOGW("session_manager: HOST-WITH-SAVE ready (UNLISTED -- master '%s' unreachable) "
-                        "-- fell back to a DIRECT listen on port %u so the session stays joinable",
-                        slots::LogName(masterUrl).c_str(), static_cast<unsigned>(directPort));
-            }
-            // Published LAST: the harness takes the pending host on its next tick and may refuse
-            // it before the world loads (harness/world_boot.cpp), withdrawing the lobby and
-            // everything written above; a write after the publish could land after that and
-            // outlive it (a refused host told it is hosting, a withdrawn lobby kept as ours).
-            {
-                std::lock_guard<std::mutex> lk(g_pendHostMu);
-                cfg.lobbyPassword = lobbyPw;
-                g_pendingHost.cfg = cfg;
-                g_pendingHost.save = choice;
-                g_pendingHost.listed = listed;
-                g_hasPendingHost = true;
-            }
-        } catch (const std::exception& e) {
-            UE_LOGW("session_manager: HostWithSave worker exception: %s", e.what());
-            char status[384];
-            l10n::Fmt(status, sizeof(status), l10n::T("Host failed: %s"), e.what());
-            SetHostStatus(status, HostStatusKind::Failed);
-            // Drop the host-boot cover the picker raised, or the spinner hangs until the harness's
-            // world-load timeout (~30 s), the wrong message for an HTTP throw; Reset() re-shows the
-            // menu and the harness re-surfaces the browser.
-            if (!coop::shutdown::IsShuttingDown()) {
-                EndHostedLobby();            // /leave + stop heartbeat (worker-safe)
-                coop::join_progress::Reset();
-            }
-        }
-        g_actionBusy.store(false);
-    }).detach();
-    return true;  // accepted -- the picker raises the host-boot cover + closes
 }
 
 
@@ -553,22 +281,5 @@ uint64_t RequestedBeatsSent() { return Announcer().RequestedBeatsSent(); }
 
 net::lobby::AnsweredBeat LastAnsweredBeat() { return Announcer().LastAnsweredBeat(); }
 
-void EndHostedLobby() {
-    // Clear the host-with-save record before the blocking delist: Stop() blocks up to ~13 s, and a re-host landing inside that
-    // window writes a fresh record a post-Stop clear would wipe.
-    {
-        std::lock_guard<std::mutex> lk(g_pendHostMu);
-        g_hasPendingHost = false;
-    }
-    coop::host_state::EndHostedLobby();
-}
-
-bool TakePendingHostWithSave(PendingHost& out) {
-    std::lock_guard<std::mutex> lk(g_pendHostMu);
-    if (!g_hasPendingHost) return false;
-    out = g_pendingHost;
-    g_hasPendingHost = false;
-    return true;
-}
 
 }  // namespace coop::session_manager

@@ -21,17 +21,12 @@
 namespace coop::host_state {
 
 namespace lobby = coop::net::lobby;
-
 std::atomic<bool> g_actionBusy{false};
 std::atomic<bool> g_listedState{true};
 std::atomic<bool> g_hostIsDirect{false};
 
 namespace {
 
-// g_status is the last host-action result the UI shows; g_kind says what kind of result it is.
-std::mutex g_statusMu;
-std::string g_status;
-HostStatusKind g_kind = HostStatusKind::Info;
 
 // One queued session start (last action wins until the harness consumes it).
 std::mutex g_pendMu;
@@ -48,22 +43,6 @@ DeferredAnnounce g_deferred;
 std::mutex g_listingMu;
 
 }  // namespace
-
-void SetHostStatus(const std::string& status, HostStatusKind kind) {
-    std::lock_guard<std::mutex> lk(g_statusMu);
-    g_status = status;
-    g_kind = kind;
-}
-
-HostStatusKind HostStatusKindNow() {
-    std::lock_guard<std::mutex> lk(g_statusMu);
-    return g_kind;
-}
-
-std::string HostStatus() {
-    std::lock_guard<std::mutex> lk(g_statusMu);
-    return g_status;
-}
 
 // Leaked process-lifetime singleton: no thread join runs at static destruction or DLL unload (coop/session/shutdown.h forbids
 // join-from-teardown, a loader-lock deadlock), and the detached HTTP workers' captures stay valid for the process life.
@@ -179,7 +158,6 @@ namespace coop::host_notice {
 
 void Say(const std::string& text, host_state::HostStatusKind kind) {
     UE_LOGI("host_notice: %s", text.c_str());
-    host_state::SetHostStatus(text, kind);
     // The hint is the game's own widget on the machine's own HUD: the game thread's, whichever thread said the outcome.
     const bool failed = kind == host_state::HostStatusKind::Failed;
     ue_wrap::game_thread::Post([text, failed] {

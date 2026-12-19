@@ -20,22 +20,8 @@ void Open();
 
 bool IsOpen();
 
-// An Open request is recorded and the window is not up yet: the menu tick has not consumed it, or it was kept for want of a page
-// to return to or a built screen. False once the window shows or the request expired and was dropped.
-bool OpenPending();
-
-// ---- read-only seams, for a drill to aim at and assert on ----
-// `Back` is here because with no X on any of these screens, Back and ESC are the only ways out, so the one a pointer can reach
-// owes a driven measurement rather than an assumption.
-void* BackButton();
-
-// The Host button, the check button that lists an Open port game in the server browser, whether that game is hidden from it,
-// whether Host was pressed since the window opened, and how it is hosted (0 Automatic, 1 Open port).
+// The Host button, for a drill to aim at.
 void* HostButton();
-void* HiddenRow();
-bool  Hidden();
-bool  HostAttempted();
-int   ConnMode();
 
 // Driven from the main-menu tick observer, beside the browser's.
 void OnMenuTick(void* menu, void* switcher);

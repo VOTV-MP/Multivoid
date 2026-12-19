@@ -49,13 +49,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_stage.cpp
     src/ui/mod_settings/mod_settings_watch.cpp
     src/ui/native_text_field.cpp
-    src/ui/host_window_native.cpp
-    src/ui/host_window_details.cpp
-    src/ui/host_window_rows.cpp
-    src/ui/host_window_conn.cpp
-    src/ui/host_window_newgame.cpp
-    src/ui/game_text.cpp
-    src/ui/host_window_rules.cpp
     src/ui/host_session_settings.cpp
     src/ui/host_session_settings_build.cpp
     src/ui/browser_input_screens.cpp

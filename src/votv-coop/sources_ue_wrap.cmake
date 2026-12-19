@@ -23,7 +23,6 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/reflection_props.cpp
     src/ue_wrap/core/asset_load.cpp
     src/ue_wrap/core/object_path.cpp
-    src/ue_wrap/core/loaded_object.cpp
     src/ue_wrap/core/class_resolve.cpp
     src/ue_wrap/core/world_provider.cpp
     src/ue_wrap/core/engine_heap.cpp
@@ -243,7 +242,6 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/vitals.cpp
     src/ue_wrap/actors/effects.cpp
     src/ue_wrap/world/game_mode.cpp
-    src/ue_wrap/world/sandbox_maps.cpp
     src/ue_wrap/world/map_assets.cpp
     src/ue_wrap/world/world_singleton.cpp
     src/ue_wrap/world/world_instances.cpp

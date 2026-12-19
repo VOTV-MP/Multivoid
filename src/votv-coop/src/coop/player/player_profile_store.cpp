@@ -265,7 +265,7 @@ bool WriteFile(const std::string& guid, const std::vector<uint8_t>& blob, const 
 // answer: a directory that cannot be asked about is not an absent one, and a listing cut short is
 // not the set. With no slot known for this world (a process never told which file it came from)
 // the lineage is unknown too, so the directory beside the written file is taken as it stands; a
-// save the host picker creates is cleared where it is created (ForgetSlot).
+// save the game's New game creates is cleared where it is created (coop/save/new_save_forget).
 bool FollowWrittenSlot(const std::wstring& written) {
     if (written == g_setSlot) return true;
     const fs::path to = SlotDir(written);

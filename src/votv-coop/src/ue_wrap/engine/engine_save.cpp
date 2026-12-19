@@ -20,7 +20,6 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -58,9 +57,6 @@ int32_t g_campaignWorldIdx = -1;
 std::wstring g_openLevel;
 bool g_openResolved = false;
 std::atomic<bool> g_loadRefused{false};
-// The refusal's reason, written under the mutex before the flag is set, read under it by any thread.
-std::mutex g_refusalMutex;
-std::wstring g_loadRefusal;
 bool g_openRetrySaid = false;   // the one line about an answer that is not there yet, per campaign
 
 // StartFreshGame's pseudo-slot: the blank save is registered under this name, which doubles as
@@ -194,10 +190,6 @@ bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& level) {
         }
         if (found == ue_wrap::save_level::Result::Refused) {
             UE_LOGE("engine_save: REFUSING to open slot '%ls': %ls", slot, refusal.c_str());
-            {
-                std::lock_guard<std::mutex> lock(g_refusalMutex);
-                g_loadRefusal = refusal;
-            }
             g_loadRefused.store(true);
             return false;
         }
@@ -484,17 +476,9 @@ void ResetCachedSave() {
     g_openResolved = false;
     g_openLevel.clear();
     g_loadRefused.store(false);
-    g_openRetrySaid = false;
-    std::lock_guard<std::mutex> lock(g_refusalMutex);
-    g_loadRefusal.clear();
 }
 
 bool LoadRefused() { return g_loadRefused.load(); }
-
-std::wstring LoadRefusal() {
-    std::lock_guard<std::mutex> lock(g_refusalMutex);
-    return g_loadRefusal;
-}
 
 void SetSaveObjectReadyHook(SaveObjectReadyHook hook) {
     // Idempotent: the inventory layer re-calls this every pump tick, so it acts and logs only when

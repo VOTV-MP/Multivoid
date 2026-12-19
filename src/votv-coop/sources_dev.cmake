@@ -74,12 +74,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/text_field_drill.cpp
     src/coop/dev/direct_password_drill.cpp
     src/coop/dev/connwords_drill.cpp
-    src/coop/dev/host_window_drill.cpp
-    src/coop/dev/host_window_drill_read.cpp
-    src/coop/dev/host_window_drill_steps.cpp
-    src/coop/dev/host_window_rules_judge.cpp
-    src/coop/dev/host_window_mode_judge.cpp
-    src/coop/dev/host_window_drill_modes.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/hs_probe.cpp
     src/coop/dev/hs_probe_read.cpp

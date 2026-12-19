@@ -1,6 +1,6 @@
 // coop/config/config_registry_rows_dev_world_kind.inc -- the [dev] row of the world-kind probe
 // (coop/dev/world_kind_probe.h). Included by config_registry_rows_dev_siblings.inc at its end, as
-// _dev_host_window.inc is, so the row keeps its place in every expansion of the list. The entry forms are
+// _dev_save_backups.inc is, so the row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
 CFG_FLAG(world_kind_probe, "world_kind_probe", "dev", false, "VOTVCOOP_WORLD_KIND_PROBE",

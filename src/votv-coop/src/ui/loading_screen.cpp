@@ -90,13 +90,7 @@ void Render() {
         char d[4] = {0};
         for (int i = 0; i < dots; ++i) d[i] = '.';
         const char* host = v.host.empty() ? l10n::T("the host") : v.host.c_str();
-        if (v.mode == jp::Mode::Host) {
-            // HOST boot (the Host-Game flow): loading our OWN world before we host.
-            if (!v.host.empty())
-                l10n::Fmt(body, sizeof(body), l10n::T("Starting your server -- loading %s"), v.host.c_str());
-            else
-                text = l10n::T("Starting your server");
-        } else if (v.phase == jp::Phase::Connecting) {
+        if (v.phase == jp::Phase::Connecting) {
             switch (v.stage) {
             case jp::Stage::FindingHost:
                 l10n::Fmt(body, sizeof(body), l10n::T("Looking up %s"), host);
@@ -185,22 +179,13 @@ void Render() {
         }
         ImGui::Dummy(ImVec2(0.0f, S(12.0f)));
 
-        if (v.mode == jp::Mode::Host) {
-            // HOST boot: NO Cancel button. The user is loading their OWN world to host;
-            // a cancel here used to (via the client abort path) Stop the host session the
-            // instant it started. The host just waits -- a new game can take a moment.
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.60f, 0.64f, 0.72f, 1.0f));
-            CenteredText(l10n::T("A new game can take a moment to load"));
-            ImGui::PopStyleColor();
-        } else {
-            // Cancel: abort the CLIENT join (the harness drains the request ->
-            // EndClientSession: the session stops, its coop state is torn down, and the player is
-            // put at the menu, leaving the host's world first if they stand in it, with the browser).
-            const float btnW = S(120.0f);
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ImGui::GetContentRegionAvail().x - btnW) * 0.5f);
-            if (ImGui::Button(l10n::Label(l10n::Tc("hud", "Cancel"), "cancel"), ImVec2(btnW, 0.0f)))
-                jp::RequestCancel();
-        }
+        // Cancel: abort the CLIENT join (the harness drains the request ->
+        // EndClientSession: the session stops, its coop state is torn down, and the player is
+        // put at the menu, leaving the host's world first if they stand in it, with the browser).
+        const float btnW = S(120.0f);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ImGui::GetContentRegionAvail().x - btnW) * 0.5f);
+        if (ImGui::Button(l10n::Label(l10n::Tc("hud", "Cancel"), "cancel"), ImVec2(btnW, 0.0f)))
+            jp::RequestCancel();
     }
     ImGui::End();
 

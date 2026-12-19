@@ -1,9 +1,9 @@
 // harness/world_boot.h -- WHICH gameplay world this process brings up, by whichever route, and
-// what happens when one will not come up. Three routes, one concept: the story save this peer
-// boots into, the world a joiner downloads from its host, and the world the host picker chose.
-// All three block the TimelineThread on a level load and pump the game thread while they wait
-// (harness/pump.h). Starting a SESSION is not this module's business; the picker's route ends in
-// the lifecycle's own entry point (harness/session_runtime.h), so one place owns load-then-host.
+// what happens when one will not come up. Two routes, one concept: the story save this peer
+// boots into, and the world a joiner downloads from its host. Both block the TimelineThread on a
+// level load and pump the game thread while they wait (harness/pump.h). A hosted Play is not
+// here: the game's own Start game loads that world, and coop/session/host_intent follows it.
+// Starting a SESSION is not this module's business (harness/session_runtime.h).
 
 #pragma once
 
@@ -24,12 +24,5 @@ bool BootStorySaveBlocking(bool forceFresh = false, const wchar_t* slotOverride 
 // its own. It blocks the TimelineThread, so the play loop's abort branch cannot run meanwhile and
 // the Cancel, the phase watchdog's abort and a dead session are drained here.
 void DriveMenuModeJoinWorldBoot();
-
-// The host-with-save orchestration: if one was queued (the picker's "Host selected save" or
-// "New Game & Host"), load the chosen world or create the new save first, polling like
-// BootStorySaveBlocking, then start the session. A host the player's ICE policy refuses
-// (coop/net/ice_policy.h) is refused before the load, its lobby withdrawn. A no-op when nothing
-// is queued; on the TimelineThread, where the blocking load and the start belong.
-void DriveHostBootIfPending();
 
 }  // namespace harness::world_boot

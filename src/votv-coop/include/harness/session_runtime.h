@@ -52,7 +52,7 @@ bool EndClientSession(const char* why);
 // ([dev] static_2nd_player solo visual aid; the play scenario's non-net arm).
 void SpawnSecondPlayerWhenReady();
 
-// The main loop (TimelineThread): browser-start drain + host-boot picker +
+// The main loop (TimelineThread): browser-start drain +
 // the coalesced 60 Hz pump composite + the client-abort / host-death edges.
 // Install the sources of the lobby heartbeat's player count and its players' links (this module
 // owns the session object they read). Call ONCE at boot, ABOVE the scenario branch and so before

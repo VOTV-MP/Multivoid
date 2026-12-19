@@ -100,8 +100,7 @@ bool g_listed = true;    // Show in the server browser, which only an Open port 
 // Whether the window is writing a field itself: the password field's change event is then not the player's.
 bool g_writing = false;
 
-// Whether the player pressed Host since the window opened (a drill's read), and the line the window opened with.
-bool g_sawHostAttempt = false;
+// The line the window opened with.
 std::string g_infoLine;
 
 NS::FitProbe g_fit("host_session_settings", kWindowH);
@@ -178,7 +177,6 @@ void Hide(const char* why);
 // The one host action in the tree: check what can be refused, arm the intent, close the window, and run the game's own Play. No
 // hosting rule is authored here (host_start and host_intent own them).
 void DoHost() {
-    g_sawHostAttempt = true;
     const std::string pw = g_locked ? TF::Text(g_pwField) : std::string();
     if (g_locked && pw.empty()) {
         // A lock with no secret is refused, not announced: the player emptied the box, so they type one or choose Anyone.
@@ -313,7 +311,6 @@ ShowResult Show() {
     E::SetWidgetVisibility(g_root, 0);   // ESlateVisibility::Visible
     UE_LOGI("host_session_settings: shown over switcher page %d", g_openPage);
     g_esc.Reset();   // a window opening under a held Escape never closes on its release
-    g_sawHostAttempt = false;
     g_lastStatus.clear();
 
     // The answers come back the way the host left them.
@@ -370,14 +367,7 @@ void Open() {
 
 bool IsOpen() { return g_shown; }
 
-bool OpenPending() { return g_wantOpen; }
-
-void* BackButton() { return g_backBtn; }
 void* HostButton() { return g_hostBtn; }
-void* HiddenRow()  { return g_listedBtn; }
-bool  Hidden()     { return g_direct && !g_listed; }
-bool  HostAttempted() { return g_sawHostAttempt; }
-int   ConnMode()   { return g_direct ? 1 : 0; }
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;

@@ -31,7 +31,6 @@
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
 #include "coop/dev/connwords_drill.h"  // dev drill: the connection words on the rows and the pane
-#include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "coop/dev/multiplayer_click_drill.h"  // dev drill: the red arm that leaves Back and the actions unbound
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
@@ -573,7 +572,6 @@ void OnMenuTick(void* menu, void* switcher) {
         g_root = nullptr;
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
         g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
-        coop::dev::host_window_drill::OnMenuGone();
         coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
         rows::Forget();   // the new search box is empty, and the list must not stay filtered by the old text
@@ -632,8 +630,6 @@ void OnMenuTick(void* menu, void* switcher) {
     // The dev drill of the failed-read hold and the button block; off unless its row is set.
     bsd::Tick(menu, switcher, g_page.Shown());
     // The dev drill of the two checkboxes; off unless its row is set.
-    // The dev drill of the hosting window; off unless its row is set.
-    coop::dev::host_window_drill::Tick(menu, g_page.Shown());
     // The dev drill of the connection words; off unless its row is set.
     coop::dev::connwords_drill::Tick(menu, g_page.Shown());
 

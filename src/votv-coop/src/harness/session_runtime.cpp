@@ -265,7 +265,7 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     return ok;
 }
 
-// The main loop on the TimelineThread. Each tick: with no session running, poll session_manager
+// The main loop on the TimelineThread. Each tick: with no session running, poll host_state
 // for a browser-initiated start and boot it here (Start and the save backup must not run on the
 // game thread); post the per-tick pump; ~2 s stats while running. One loop for the env "play"
 // path and the native menu path.
@@ -274,7 +274,7 @@ namespace {
 // The lobby's live player count for the heartbeat, on the announcer's worker thread, so atomics
 // only: running() and connectedPeerCount() (the peerConns_ and ready arrays); g_session is
 // process-lifetime. Not role(), a plain field, and only a host announces. +1 is the host itself;
-// before the session starts (the lobby is announced while the world loads) 1 is the honest
+// before the session starts (the lobby is announced first) 1 is the honest
 // answer. A joiner is undercounted for its admission round trip (the pending band holds no seat),
 // invisible at a 30 s cadence.
 int LobbyPlayerCount() {
@@ -479,9 +479,6 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                     UE_LOGE("harness: the owed-end teardown FAULTED before a new start -- coop state "
                             "left half-cleared; the faulting module's dump names it");
             }
-            // The save picker: load the chosen world (or create the save), then host; blocks until
-            // done, a no-op if nothing is queued. It waits while a client join leaves this world.
-            if (!harness::join_leave::Active()) harness::world_boot::DriveHostBootIfPending();
             // Browser Join / Direct connect: start immediately on the current world, or, for a client join
             // that starts inside a world, once join_leave has left it for the menu. A return to the menu
             // after a client session's end is stepped here too, and a start waits for it.
@@ -523,7 +520,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                         // elsewhere meanwhile must not have a session started in the world they went to. Its lobby ends.
                         UE_LOGI("harness: discarding stale host start -- the world it was made for is gone (gen %u, now %u)",
                                 pendingGeneration, ue_wrap::world_identity::Generation());
-                        coop::session_manager::EndHostedLobby();
+                        coop::host_state::EndHostedLobby();
                         coop::host_notice::SayCancelled();
                     } else {
                         started = true;
@@ -555,7 +552,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                                 // player is told why, the lobby it announced is withdrawn so no phantom listing stays, and the
                                 // world stays single player.
                                 coop::host_notice::SayCouldNotStart(why);
-                                if (!coop::shutdown::IsShuttingDown()) coop::session_manager::EndHostedLobby();
+                                if (!coop::shutdown::IsShuttingDown()) coop::host_state::EndHostedLobby();
                             } else {
                                 // A client standing in its own booted world gets the notice,
                                 // and the abort drain clears the cover: never a browser over
@@ -580,7 +577,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
         // on the TimelineThread.
         if (wasRunning && wasHostSession && !running && !coop::shutdown::IsShuttingDown()) {
             UE_LOGI("harness: host session ended -- delisting the lobby");
-            coop::session_manager::EndHostedLobby();
+            coop::host_state::EndHostedLobby();
         }
         wasRunning = running;
         if (running) wasHostSession = (g_session.role() == coop::net::Role::Host);

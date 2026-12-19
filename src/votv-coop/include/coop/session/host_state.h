@@ -17,13 +17,9 @@
 
 namespace coop::host_state {
 
-// The last host-action result the UI shows, empty until a host action runs, and what kind of result it is: a drill and the
-// browser's colour read the kind, never the text, which is in the player's language. Info is a progress or success line, Unlisted a
-// host nobody can find on the list, Failed a host that did not come up. Thread-safe.
+// What kind of outcome a host notice reports: Info is a progress or success line, Unlisted a host nobody can find on the list,
+// Failed a host that did not come up (the hint is raised as an error).
 enum class HostStatusKind { Info, Unlisted, Failed };
-void SetHostStatus(const std::string& status, HostStatusKind kind = HostStatusKind::Info);
-std::string HostStatus();
-HostStatusKind HostStatusKindNow();
 
 // Serialises the session-start actions (host, join, direct connect): one in flight at a time. Refresh is not gated.
 extern std::atomic<bool> g_actionBusy;
@@ -108,13 +104,13 @@ void EndHostedLobby();
 
 namespace coop::host_notice {
 
-// One outcome of hosting, said in one place: the log, the host status line (host_state::HostStatus) and the game's own hint feed,
+// One outcome of hosting, said in one place: the log and the game's own hint feed,
 // which reads at the main menu as well as in a world (the hint's context is the local player, or the Start game screen where no
 // player exists). Any thread; the hint is raised on the game thread. `text` is in the player's language already.
 void Say(const std::string& text, host_state::HostStatusKind kind = host_state::HostStatusKind::Info);
 
 // "Could not start multiplayer: [<code>] <sentence>" with the refusal's code for a report to quote, in the player's language: the
-// words a refusal is shown in, for a window that paints them itself. Any thread.
+// words a refusal is shown in, for the settings window that paints them itself. Any thread.
 std::string CouldNotStartText(const net::Refusal& refusal);
 
 // A start the session layer refused or failed, said as CouldNotStartText, as a failure. Any thread.

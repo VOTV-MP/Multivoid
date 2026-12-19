@@ -619,9 +619,9 @@ void Start() {
     // it auto-shows during a client join.
     ui::console::Init();
 
-    // The Join and Host entry points: the native buttons injected above NEW GAME in VOTV's main menu,
-    // Join opens the server browser, Host the host window. ui_menu_C resolves lazily with a bounded retry. On by
-    // default; [coop] multiplayer_menu_off=1 disables it.
+    // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,
+    // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a
+    // bounded retry. On by default; [coop] multiplayer_menu_off=1 disables it.
     coop::multiplayer_menu::Init();
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an

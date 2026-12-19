@@ -95,11 +95,6 @@ const RuleField* NthOfKind(const std::vector<RuleField>& rules, Kind kind, int n
 // struct: no snapshot, no allocation. -1 while the GameInstance or its rules struct is not resolvable. Game thread.
 int ReadDifficulty();
 
-// The difficulty the gamemode latched on its BeginPlay (mainGamemode.difficulty, copied once from the process copy
-// above): a world that came up under other rules than the ones put in force reads differently here. -1 while the
-// gamemode or the member is not resolvable. Game thread.
-int ReadLatchedDifficulty();
-
 // Put the save's rules in force: copy `save.localGameRules` over `gameInstance.gameRules`. The
 // game does this in its slot menu on the way into a world (ui_saveSlots, the one blueprint that
 // writes the process copy), so a load that does not pass that menu has to do it itself, and BEFORE

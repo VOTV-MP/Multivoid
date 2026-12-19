@@ -55,7 +55,7 @@ enum class Outcome {
 // `out` holds the join's config; every other outcome leaves it alone.
 Outcome Step(coop::net::Config& out);
 
-// Whether a leave or a return is under way: the play loop's host boot and pending start wait for it, and its cancel
+// Whether a leave or a return is under way: the play loop's pending start waits for it, and its cancel
 // drain names it.
 bool Active();
 

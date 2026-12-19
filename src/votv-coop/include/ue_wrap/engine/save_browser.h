@@ -16,8 +16,6 @@
 
 #pragma once
 
-#include "ue_wrap/world/game_rules.h"
-
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -62,65 +60,19 @@ bool EnumerateSaves(std::vector<SaveInfo>& out);
 // name ("<prefix><name>") in `outSlot`. `mode` is an enum_gamemode ordinal (story=0).
 // Returns false on name collision (slot already exists) or if the save system isn't
 // resolvable. Game thread only. The caller enters gameplay via the SAME path as any
-// existing save: engine::LoadStorySave(outSlot). `rules` (game_rules keys and value texts, as
-// game_rules::WriteSavedRule takes them) are written into the fresh save object before it is saved,
-// the way the game's slot menu does for a new game; empty leaves the game's defaults. `mainMap` is the map a SANDBOX
-// world opens on (saveSlot_C::mainMap, written as ui_saveSlots does for a new game, ui_saveSlots.cpp:395); empty leaves
-// the class default, and a map named for a mode other than Sandbox is refused.
-bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot,
-                     const std::vector<std::pair<std::string, std::string>>& rules = {},
-                     const std::wstring& mainMap = {});
+// existing save: engine::LoadStorySave(outSlot).
+bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot);
 
 // The same creation, from a BASE name the caller does not need to have checked: probes
-// "<base>", "<base> 2", "<base> 3" ... and creates the first one free.
-//
-// WHY IT EXISTS. `CreateNamedSave` refusing a taken name is correct -- a caller naming
-// an exact slot deserves the truth rather than a silent rename. But the native hosting
-// lane has no name field, so its base name is a CONSTANT, and a constant can be created
-// exactly once: the second New Game a player ever hosted died on "already exists",
-// aborted the boot and dropped them back on the server browser with no world made.
-//
-// Uniqueness is resolved HERE, against LIVE slots at the moment of creation, rather
-// than by a picker filtering its save list: an enumeration a menu is holding can be
-// minutes old, and a name that was free when it was CHOSEN is exactly the failure this
-// closes. Game thread.
-bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot,
-                           const std::vector<std::pair<std::string, std::string>>& rules = {},
-                           const std::wstring& mainMap = {});
-
-// Change the world rules of an EXISTING save the way the game's own rules editor does at menu time
-// (ui_saveSlots.rulesSaved): LoadGameFromSlot, each rule into the loaded object's localGameRules,
-// SaveGameToSlot. True when `rules` is empty or the file was rewritten; false when the slot could not
-// be loaded or saved (nothing is then known to have changed). Run before the world loads from the
-// slot. Game thread.
-bool ApplyRulesToSlot(const std::wstring& slot,
-                      const std::vector<std::pair<std::string, std::string>>& rules);
-
-// A dev observer of the rules write (the hosting window's drill): `after` is told the slot and whether
-// SaveGameToSlot took, on the game thread, right after the save was written by ApplyRulesToSlot or by
-// CreateNamedSave with rules; `pointsDelta` is added to the save object's Points just before it is saved, a
-// non-rule change the drill's red arm uses to prove its file check can fail. Null and 0 disarm. Game thread.
-using RulesWrittenFn = void (*)(const std::wstring& slot, bool saved);
-void SetRulesWriteProbe(RulesWrittenFn after, int pointsDelta);
-
-// A save file keeps only the properties that differ from the class default (delta serialization), and the game's own
-// load and save drops a tag whose value is the default. CompareToSlotDefault says whether the saveSlot_C class default
-// object holds, for the top-level property `name`, the value whose file form is `payload` (gvas_meta::TopProperty's `type`
-// and `bytes`): Int, Float, Bool, a plain one-byte Byte, Str and Name only; any other type, or a name the class does not
-// have, is Unjudged. Game thread.
-enum class DefaultCmp { Equal, Differs, Unjudged };
-DefaultCmp CompareToSlotDefault(const std::wstring& name, const std::wstring& type, const std::vector<uint8_t>& payload);
+// "<base>", "<base> 2", "<base> 3" ... against LIVE slots at the moment of creation and creates the
+// first one free; a name taken since an enumeration was read cannot fail it. Game thread.
+bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot);
 
 // Delete a save slot's file (UGameplayStatics::DeleteGameInSlot, the engine's delete). True when the file was there and is
 // gone. The game's slot menu does not use it: its delete MOVES the main save's file to "<SaveGames>_bin\"
 // (uicomp_saveSlot::deleteSlot) and touches no backup, so a player's delete leaves the backups orphaned exactly as this one
 // does. Said in the log. Game thread.
 bool DeleteSlot(const std::wstring& slot);
-
-// The rules a save holds (`localGameRules` of LoadGameFromSlot's object), for showing them before a
-// host: one full deserialize of the slot, so ask on a player's action and keep the answer. `out` is
-// cleared; false when the slot could not be loaded or holds no readable rules. Game thread.
-bool ReadSlotRules(const std::wstring& slot, std::vector<ue_wrap::game_rules::RuleField>& out);
 
 // <ProjectSavedDir>/SaveGames/ with its trailing slash, as the ENGINE names it (the native GetProjectSavedDirectory, which
 // honours -saveddirsuffix). The engine is asked once, on the GAME thread, and the answer kept: any thread reads the kept
@@ -129,7 +81,7 @@ bool ReadSlotRules(const std::wstring& slot, std::vector<ue_wrap::game_rules::Ru
 std::wstring SaveGamesDir();
 
 // True iff a save slot already exists on disk (UGameplayStatics::DoesSaveGameExist).
-// Game thread only. Used by the picker to validate a typed New-Game name live.
+// Game thread only. Read by the new-save observers (coop/save/new_save_forget).
 bool SlotExists(const std::wstring& slot);
 
 // --- async cache for the render-thread picker (mirrors lobby_client) -------------

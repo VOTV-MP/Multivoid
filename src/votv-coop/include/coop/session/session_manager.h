@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <string>
 
-#include "coop/session/host_mode.h"
 #include <utility>
 #include <vector>
 
@@ -73,52 +72,6 @@ size_t RowsListed();
 // How many list fetches in a row failed, 0 once one succeeds; the browser's cannot-reach-the-
 // master alarm keys on this, never on the time since a success.
 int FetchFailures();
-
-// Host a lobby on the already-loaded world: the announce on a worker, then an immediate session
-// start and the heartbeat. Distinct from HostWithSave, which loads a chosen save first; the
-// Host a game button goes through the host window, and this primitive's one caller is the
-// VOTVCOOP_TEST_HOST_LOBBY probe.
-void HostLobby(const std::string& name, const std::string& world, bool locked);
-
-// A save selection for the host window: an existing slot to load, or a New Game to
-// create; `mode` is the gamemode ordinal (story is 0) for a new save.
-struct SaveChoice {
-    bool        newGame = false;
-    std::string slot;       // existing slot to load          (newGame=false)
-    std::string newName;    // base name for the new save      (newGame=true)
-    uint8_t     mode = 0;   // enum_gamemode for the new save  (newGame=true)
-    // The map a new SANDBOX world opens on: a name lib_getFunc_C::getSandboxMaps lists. Empty for every other mode,
-    // and for a Sandbox world left on the game's default map.
-    std::string mainMap;
-    // Who authored `newName`, which decides whether a taken name may be silently disambiguated: a
-    // name a person typed is a request for that exact name, and the create primitive refuses to
-    // rename it; a name this mod derived (the native lane has no name field) carries no such
-    // intent, and refusing it made the second New Game a player ever hosted impossible. On the
-    // choice rather than in the consumer, because only the surface knows which it produced.
-    bool        nameIsDerived = false;   // true only when no human typed `newName`
-    // The world rules the player changed, (game_rules key, value text) as game_rules::WriteSavedRule takes
-    // them. A new game's go into its fresh save; an existing save's are written into that save at menu
-    // time, before the world loads from it, the way the game's own rules editor does. Only the rules that
-    // differ from what the save (or the new-game default) holds; empty leaves every rule as it is.
-    std::vector<std::pair<std::string, std::string>> gameRules;
-};
-
-// Host on a chosen save: the harness loads the world or creates the new save before starting the host session. The
-// announce runs on a worker and queues a pending host-with-save the harness drains via TakePendingHostWithSave. True
-// when accepted (raise the host-boot cover, close the host window); false when this build refuses every session
-// (`refused`, reset on entry, gets the code; None when busy) or another action is in flight: the host window stays open,
-// no cover is raised. `mode` says how the session is reachable: Brokered is master-brokered P2P, direct when NAT
-// allows and the TURN relay as the automatic fallback, always listed since the master is a relay game's only
-// rendezvous (`listed` is forced true rather than trusted); Direct is our own UDP listen on net.port on every
-// interface, reached as-is on the same network or through a forwarded port, and when unlisted nothing leaves the
-// machine (IsMasterFree). There is no LAN-only choice: an accept filter refusing non-private remotes did the
-// router's job, and the password and the admission challenge are the controls on every lane. `password` is the
-// secret the caller holds (the host window's field), dropped unless `locked`
-// and passed because a re-read is ini file I/O the net thread must not do. The announce goes to the chosen
-// master (coop/net/master_slots), which is then the lobby's relay.
-bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked,
-                  const std::string& password,
-                  coop::session::HostMode mode = {}, coop::net::Refusal* refused = nullptr);
 
 // Join a master lobby by its opaque id (the join request on a worker), building a client
 // Config and queuing a session start. `masterUrl` is the master the lobby was listed on, the
@@ -215,7 +168,7 @@ uint64_t RequestedBeatsSent();
 // Any thread.
 net::lobby::AnsweredBeat LastAnsweredBeat();
 
-// Host the env-configured session (net.role=host) the way the menu host does: announce the lobby
+// Host the env-configured session (net.role=host) the way a hosted Play does at its world's start: announce the lobby
 // HIDDEN (the heartbeat keeps it alive, the browser never lists it: script and test lobbies must
 // not pollute the list), choose the session Config from the master's answer (a P2P host takes its
 // signaling token from it; a LanDirect host announces its listen port; no answer starts a
@@ -224,21 +177,5 @@ net::lobby::AnsweredBeat LastAnsweredBeat();
 // host_start::StartHostingWorld runs; a master
 // that is down is logged and hosting continues.
 void HostFromEnv(const std::string& name, const std::string& world, const coop::net::Config& env);
-
-// Retire the announced lobby and the host-with-save record: host_state::EndHostedLobby (the leave request, the heartbeat, the
-// listing state) after the record is cleared. The callers are the lobby's two end-of-life edges: an announced host whose world
-// load or create failed (HostWithSave announces before the load), and the harness's host-session stopped edge (death, quit to
-// menu). A safe no-op if nothing was announced. Blocking (HTTP plus a thread join): call from a worker, never the game thread.
-void EndHostedLobby();
-
-// The host-with-save seam: the queued Config and SaveChoice. The harness polls it, loads the
-// chosen world or creates the new save first, then starts the session. Distinct from
-// host_state::TakePendingStart, which starts on the loaded world.
-struct PendingHost {
-    coop::net::Config cfg;
-    SaveChoice        save;
-    bool              listed = true;  // false = master unreachable, hosting unlisted
-};
-bool TakePendingHostWithSave(PendingHost& out);
 
 }  // namespace coop::session_manager

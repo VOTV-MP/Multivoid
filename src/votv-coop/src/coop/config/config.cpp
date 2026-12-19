@@ -318,7 +318,7 @@ coop::net::Config ReadNetConfig(bool& enabled) {
     if (c.role == coop::net::Role::Host) {
         if (ResolveFlag(config_registry::rows::net_lobby_locked)) {
             c.lobbyPassword = ResolveString(config_registry::rows::net_lobby_password);
-            // The same downgrade HostWithSave does: a lock with no secret cannot be enforced, and
+            // The same downgrade StartHostingWorld does: a lock with no secret cannot be enforced, and
             // locked=1 with an empty password produced a host that required a password while
             // announcing itself open, on the lane where nobody is at a screen to notice.
             if (c.lobbyPassword.empty())

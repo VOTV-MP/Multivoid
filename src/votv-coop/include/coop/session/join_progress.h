@@ -65,19 +65,11 @@ enum class Stage : int {
     WaitingForWorld,  // the host is capturing its live world for the transfer
 };
 
-// Whether the cover represents a client join or a host boot. The two share the loading-screen
-// and menu-hide machinery but render different text and abort differently: a client join has
-// a cancel button (end the session and put the player at the menu with the browser); a host
-// boot has no cancel (the player waits for their own world) and never drives the session-stop
-// abort path.
-enum class Mode : int { Client = 0, Host = 1 };
-
 // An immutable copy for the renderer: one cheap struct, no locks held by the caller.
 struct View {
     Phase    phase = Phase::Idle;
     Stage    stage = Stage::None;  // meaningful in Connecting only
-    Mode     mode = Mode::Client;
-    std::string host;       // label: "Connecting to <host>" (Client) / world name (Host)
+    std::string host;       // label: "Connecting to <host>"
     uint32_t applied = 0;   // props applied so far (<= total)
     uint32_t total = 0;     // prop candidate total from SnapshotBegin (0 until Receiving)
     uint32_t doneBytes = 0;  // world blob received so far (0 outside Downloading)
@@ -96,7 +88,7 @@ struct Notice {
 
 // Driven by the network layer, client only. `first` is the stage the action starts in: a
 // browser join asks the server list first, a direct or identity dial goes straight to the transport.
-void BeginConnect(const std::string& hostLabel, Stage first);  // -> Connecting (mode=Client)
+void BeginConnect(const std::string& hostLabel, Stage first);  // -> Connecting
 void BeginSnapshot(uint32_t propTotal);            // -> Receiving (determinate)
 
 // The stage inside Connecting moved. Forwarded by the pump each tick from the session's link
@@ -164,12 +156,6 @@ void NoteHostBeacon(uint8_t phase, uint32_t done, uint32_t total);
 // strictly rose. Its own function so a selftest can run the rule without a join in flight.
 bool BeaconRenews(uint8_t wasPhase, uint32_t wasDone, uint8_t phase, uint32_t done);
 
-// Driven by the harness, host only. Raise the cover for a host boot: hides the menu (so the
-// player cannot wander into the browser and self-join while the world loads) and shows the
-// starting-your-server text with the world name. No cancel button and no abort path; the
-// harness's host-boot driver owns the lifecycle and resets this on session start or failure.
-// `worldLabel` is the save or world name shown.
-void BeginHostBoot(const std::string& worldLabel);  // -> Connecting (mode=Host)
 void NotePropApplied();                            // ++applied (clamped); no-op unless Receiving
 void Complete();                                   // -> Idle (cover lifts)
 void Reset();                                       // -> Idle (force hide: disconnect/shutdown/abort)
