@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
+#include "coop/net/lobby_announcer.h"
 #include "coop/net/lobby_code.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
@@ -13,10 +14,11 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <fstream>
-#include <iterator>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -33,6 +35,8 @@ constexpr size_t kMaxFileBytes = 64;
 
 namespace V = coop::rig_verdict;
 namespace LC = coop::net::lobby_code;
+namespace sm = coop::session_manager;
+using coop::net::EndReason;
 
 // A code in the right shape that differs from `code` at every place, or empty when `code` is not in the alphabet.
 std::string WrongCodeOf(const std::string& code) {
@@ -56,23 +60,34 @@ std::optional<std::string> ContentFor(const std::string& path, bool redWrong, co
     return wrong;
 }
 
-// A temp file beside the target, then a rename over it: a reader sees the old file or the new one, never half of one.
+// A temp file beside the target, named for this process and this write, then a rename over the target: a reader sees the old
+// file or the new one, never half of one, and a failed write leaves no temp holding the code.
 bool WriteAtomically(const std::string& path, const std::string& content) {
+    static std::atomic<unsigned> sWrites{0};
     const std::wstring target = coop::text::FromUtf8Lossy(path.c_str());
-    const std::wstring temp = target + L".tmp";
+    const std::wstring temp = target + L"." + std::to_wstring(::GetCurrentProcessId()) + L"." +
+                              std::to_wstring(++sWrites) + L".tmp";
+    bool written = false;
     {
         std::ofstream f(temp, std::ios::binary | std::ios::trunc);
-        if (!f) return false;
-        f.write(content.data(), static_cast<std::streamsize>(content.size()));
-        if (!f) return false;
+        if (f) {
+            f.write(content.data(), static_cast<std::streamsize>(content.size()));
+            written = static_cast<bool>(f);
+        }
     }
-    return ::MoveFileExW(temp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (written && ::MoveFileExW(temp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
+        return true;
+    ::DeleteFileW(temp.c_str());
+    return false;
 }
 
+// At most one byte more than the cap is read, so a file that is not a code costs no more than one that is.
 std::optional<std::string> ReadSmallFile(const std::string& path) {
     std::ifstream f(coop::text::FromUtf8Lossy(path.c_str()), std::ios::binary);
     if (!f) return std::nullopt;
-    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string text(kMaxFileBytes + 1, '\0');
+    f.read(&text[0], static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<size_t>(f.gcount()));
     if (text.size() > kMaxFileBytes) return std::nullopt;
     return text;
 }
@@ -81,9 +96,10 @@ bool IsClient() {
     return !coop::config::ResolveString(::coop::config_registry::rows::join_code_file).empty();
 }
 
-}  // namespace
-
+// The announcer's held-code observer: one writer at a time, whichever thread read the master's answer.
 void OnHostCode(const std::string& code) {
+    static std::mutex sWriter;
+    std::lock_guard<std::mutex> one(sWriter);
     const std::string path = coop::config::ResolveString(::coop::config_registry::rows::join_code_handoff);
     if (path.empty()) return;
     const bool red = coop::config::ResolveEnum(::coop::config_registry::rows::join_code_handoff_red) == "wrong";
@@ -97,6 +113,57 @@ void OnHostCode(const std::string& code) {
         return;
     }
     UE_LOGI("join-code handoff: wrote the %s code to the hand-off file", red ? "WRONG (red arm)" : "held");
+}
+
+// What a code join's end means to the rig: the outcome and the reason text after the dash.
+struct Judgement {
+    V::Outcome  outcome = V::Outcome::Invalid;
+    std::string why;
+};
+
+Judgement JudgeEnd(const sm::CodeJoinEnd& end) {
+    const std::string id = coop::net::Describe(end.reason).id;
+    switch (end.how) {
+    case sm::CodeJoinEnding::Joined:
+        return {V::Outcome::Pass, "joined by code"};
+    case sm::CodeJoinEnding::OwnGame:
+        return {V::Outcome::Fail, "own-game"};
+    case sm::CodeJoinEnding::Cancelled:
+        return {V::Outcome::Invalid, "the join was cancelled before it completed"};
+    case sm::CodeJoinEnding::LinkEnded:
+        return {V::Outcome::Invalid, "the link ended before the join completed (" + id + ")"};
+    case sm::CodeJoinEnding::Refused:
+        break;
+    }
+    switch (end.reason) {
+    case EndReason::CodeUnknown:
+    case EndReason::CodeBusy:
+    case EndReason::CodeTooMany:
+    case EndReason::CodeUnsupported:
+        return {V::Outcome::Fail, id};
+    case EndReason::WrongPassword:
+    case EndReason::PasswordMissing:
+    case EndReason::PasswordRequired:
+        return {V::Outcome::Fail, "password-asked"};
+    case EndReason::MasterUnreachable:
+        return {V::Outcome::Invalid, "the server list did not answer (" + id + ")"};
+    default:
+        return {V::Outcome::Invalid, "the join was refused before it completed (" + id + ")"};
+    }
+}
+
+// session_manager's observer of a code join's end: every way it ends says the verdict, on the client only.
+void OnCodeJoinEnd(const sm::CodeJoinEnd& end) {
+    if (!IsClient()) return;
+    const Judgement j = JudgeEnd(end);
+    V::Say(kTag, j.outcome, "%s", j.why.c_str());
+}
+
+}  // namespace
+
+void Install() {
+    coop::net::lobby::LobbyAnnouncer::SetHeldCodeObserver(&OnHostCode);
+    sm::AddCodeJoinEndObserver(&OnCodeJoinEnd);
 }
 
 bool DialFromFile() {
@@ -113,20 +180,10 @@ bool DialFromFile() {
         return true;
     }
     coop::net::Refusal refused;
-    if (!coop::session_manager::JoinByCode(*sendable, std::string(), &refused))
-        V::Say(kTag, V::Outcome::Invalid, "the session door refused before it started (code %d)", static_cast<int>(refused.code));
+    if (!sm::JoinByCode(*sendable, std::string(), &refused))
+        V::Say(kTag, V::Outcome::Invalid, "the session door refused before it started (code %d%s%s)",
+               static_cast<int>(refused.code), refused.detail.empty() ? "" : ": ", refused.detail.c_str());
     return true;
-}
-
-void OnMilestone(const char* milestone) {
-    if (!milestone || std::strcmp(milestone, "joined") != 0 || !IsClient()) return;
-    if (coop::session_manager::CurrentJoinAttempt().route != coop::session_manager::JoinRoute::CodeScreen) return;
-    V::Say(kTag, V::Outcome::Pass, "joined by code");
-}
-
-void OnRefused(const char* reasonId) {
-    if (!IsClient()) return;
-    V::Say(kTag, V::Outcome::Fail, "%s", reasonId ? reasonId : "refused");
 }
 
 bool RunSelftest() {
@@ -154,6 +211,19 @@ bool RunSelftest() {
     check(everyPlace, "the wrong code differs at every place");
     check(WrongCodeOf("ZZ99ZZ99") == "22AA22AA", "the alphabet wraps from its last character to its first");
     check(WrongCodeOf("KQ0MX2WD").empty(), "a text off the alphabet has no wrong twin");
+    // Every ending of a code join has a verdict: the feature's PASS, the red arm's FAIL, and INVALID for what measured nothing.
+    using Out = V::Outcome;
+    auto judge = [](sm::CodeJoinEnding how, EndReason why) { return JudgeEnd(sm::CodeJoinEnd{how, why}); };
+    check(judge(sm::CodeJoinEnding::Joined, EndReason::None).outcome == Out::Pass, "joined is PASS");
+    const Judgement unknown = judge(sm::CodeJoinEnding::Refused, EndReason::CodeUnknown);
+    check(unknown.outcome == Out::Fail && unknown.why == "MV-J35", "a code the list does not hold is FAIL with its row id");
+    check(judge(sm::CodeJoinEnding::Refused, EndReason::CodeUnsupported).outcome == Out::Fail, "J38 is FAIL");
+    check(judge(sm::CodeJoinEnding::OwnGame, EndReason::None).why == "own-game", "the host's own code is FAIL own-game");
+    check(judge(sm::CodeJoinEnding::Refused, EndReason::WrongPassword).why == "password-asked", "a password ask is FAIL");
+    check(judge(sm::CodeJoinEnding::Refused, EndReason::MasterUnreachable).outcome == Out::Invalid, "a list fault is INVALID");
+    check(judge(sm::CodeJoinEnding::Refused, EndReason::Timeout).outcome == Out::Invalid, "a refused dial is INVALID");
+    check(judge(sm::CodeJoinEnding::LinkEnded, EndReason::LinkLost).outcome == Out::Invalid, "a lost link is INVALID");
+    check(judge(sm::CodeJoinEnding::Cancelled, EndReason::None).outcome == Out::Invalid, "a cancel is INVALID");
     passed = pass == total;
     if (passed) UE_LOGI("join_code_handoff selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("join_code_handoff selftest: %d/%d checks passed", pass, total);

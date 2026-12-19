@@ -607,6 +607,7 @@ void Start() {
     coop::voice_chat::SubscribeRows();
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
+    coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
     // The interface language, chosen before the overlay's first frame and fixed for the process: the
