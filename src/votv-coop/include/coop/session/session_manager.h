@@ -159,11 +159,25 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
 enum class VersionTier { Compatible, GameTarget, GameBuild, HostOlder, HostNewer };
 VersionTier VersionMismatchTier(const std::string& hostGame, int hostProto, const std::string& hostGameBuild);
 
+// How a join attempt was started, which decides who answers its refusal: the Join by address window (it asks the player
+// again for what the host wanted), a browser row (the end-reason dialog), or any other door (a drill, a scripted start).
+enum class JoinRoute { Other, BrowserRow, DirectScreen };
+
+// The route of the attempt last begun, and for a direct one the address as typed. Set where the attempt's loading state
+// begins, so it always describes the attempt a refusal belongs to. Safe from any thread.
+struct JoinAttempt {
+    JoinRoute   route = JoinRoute::Other;
+    std::string address;
+};
+JoinAttempt CurrentJoinAttempt();
+
 // Join by address, which works with the master down: "host" or "host:port". Builds a direct
 // client Config and queues a session start; raises the loading state on a good address. True
 // when accepted; false on a bad address, a busy action, or a build that starts no session
-// (`refused`, reset on entry, gets the code; the connect-failed notice is then up).
-bool ConnectDirect(const std::string& hostPort, coop::net::Refusal* refused = nullptr);
+// (`refused`, reset on entry, gets the code; the connect-failed notice is then up). `route` is how the attempt is recorded
+// (CurrentJoinAttempt): the Join by address window passes DirectScreen, every other caller leaves Other.
+bool ConnectDirect(const std::string& hostPort, coop::net::Refusal* refused = nullptr,
+                   JoinRoute route = JoinRoute::Other);
 
 // Dial a host by identity over signaling with no master in the loop, the P2P twin of
 // ConnectDirect. `hostIdentity` is the host's rendered identity (gen: and 64 hex, the dial line

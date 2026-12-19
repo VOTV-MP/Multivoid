@@ -8,8 +8,8 @@ CFG_ENUM(direct_password_drill, "direct_password_drill", "dev", "off", "off|miss
     "against a host locked with a password: opens the browser and its Join by address window, clicks the address box with "
     "a posted pointer, types net.peer:net.port as posted characters ('wrong' also Tabs to the password box and types a "
     "password the host does not hold), clicks the window's confirm button and watches the refusal come back. Logs the "
-    "end-reason modal, the screen's origin and the direct window on every change, and says `rig: VERDICT direct-password "
-    "PASS` when a password refusal arrived with the origin armed, FAIL when the host admitted the join, refused for another "
+    "end-reason modal, whether a direct-window attempt is in flight and the direct window on every change, and says `rig: VERDICT direct-password "
+    "PASS` when the window came back with the reason, FAIL when the host admitted the join, refused for another "
     "reason, or the click started nothing. Writes nothing to the ini.")
 CFG_FLAG(password_catcher_off, "password_catcher_off", "dev", false, "VOTVCOOP_PASSWORD_CATCHER_OFF",
     "The direct_password_drill's red arm: the refusal listener of the Join by address window is not registered, so a refused "

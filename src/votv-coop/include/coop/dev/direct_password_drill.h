@@ -3,7 +3,7 @@
 // host locked with a password. The drill opens the Join by address window the way a player does, empties the address box
 // (it holds the remembered address), types net.peer:net.port, Tabs to the password box, empties it, types nothing (`missing`)
 // or a password the host does not hold (`wrong`), clicks the confirm button and watches the end state. Every menu tick it logs,
-// on a change only, whether the end-reason modal is pending, the origin is armed and the direct window is open.
+// on a change only, whether the end-reason modal is pending, a direct-window attempt is in flight and the direct window is open.
 //   PASS     the window was closed by the join and is open again for 2 ticks with the modal never pending, its status line the
 //            catcher's for the arm, and its address box holding the address.
 //   FAIL     the end-reason modal opened (red: `password_catcher_off`, the listener unregistered), the reopened window reads

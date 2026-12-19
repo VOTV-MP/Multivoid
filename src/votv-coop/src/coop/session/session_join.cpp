@@ -40,6 +40,16 @@ namespace slots = coop::net::master_slots;
 // and consumed by whichever lane starts. Not a config row: writing someone else's lobby password
 // into our ini would persist a secret the player was lent, and the ini is what people paste into
 // bug reports.
+// How the join attempt last begun was started (see JoinAttempt). Written where an attempt begins, with its loading state, and
+// read from whatever thread raises a refusal, so it is guarded.
+std::mutex  g_attemptMu;
+JoinAttempt g_attempt;
+
+void NoteAttempt(JoinRoute route, const std::string& address) {
+    std::lock_guard<std::mutex> lk(g_attemptMu);
+    g_attempt = JoinAttempt{route, address};
+}
+
 std::mutex  g_joinPwMu;
 std::string g_joinPassword;
 
@@ -197,6 +207,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
     const std::string label = displayName.empty() ? std::string("the server") : displayName;
     UE_LOGI("session_manager: JoinLobby '%s' -- connecting to lobby '%s'", lobbyId.c_str(),
             label.c_str());
+    NoteAttempt(JoinRoute::BrowserRow, std::string());
     coop::join_progress::BeginConnect(label, coop::join_progress::Stage::FindingHost);
     std::thread([masterUrl, lobbyId] {
         try {
@@ -259,7 +270,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
     return true;
 }
 
-bool ConnectDirect(const std::string& hostPort, net::Refusal* refused) {
+bool ConnectDirect(const std::string& hostPort, net::Refusal* refused, JoinRoute route) {
     if (refused) *refused = net::Refusal{};
     if (RefusedBySubstrate("Join by address", refused)) return false;
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- Direct ignored"); return false; }
@@ -284,6 +295,7 @@ bool ConnectDirect(const std::string& hostPort, net::Refusal* refused) {
         cfg.selfAddressed = true;
         // The browser-only loading state; a dead address fails asynchronously (GNS never reaches
         // Connected) and net_pump's connect-fail detector drops the cover.
+        NoteAttempt(route, hostPort);
         coop::join_progress::BeginConnect(host, coop::join_progress::Stage::Dialing);
         QueueStart(cfg);
         UE_LOGI("session_manager: DIRECT connect queued -> %s:%u (session boot = harness Tier 2)",
@@ -321,6 +333,7 @@ bool ConnectP2PDirect(const std::string& hostIdentity, const net::Config& p2pFie
         cfg.topology = net::Topology::P2P;
         cfg.hostIdentity = hostIdentity;
         cfg.lobbyPassword = TakeJoinPassword();
+        NoteAttempt(JoinRoute::Other, std::string());
         coop::join_progress::BeginConnect(hostIdentity, coop::join_progress::Stage::Dialing);
         QueueStart(cfg);
         UE_LOGI("session_manager: P2P connect queued -> host '%s' via signaling %s "
@@ -334,5 +347,9 @@ bool ConnectP2PDirect(const std::string& hostIdentity, const net::Config& p2pFie
     return ok;
 }
 
+JoinAttempt CurrentJoinAttempt() {
+    std::lock_guard<std::mutex> lk(g_attemptMu);
+    return g_attempt;
+}
 
 }  // namespace coop::session_manager

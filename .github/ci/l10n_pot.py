@@ -90,6 +90,7 @@ ALLOWLIST = [
     "src/harness/world_boot.cpp",
     "src/ui/admin_panel.cpp",
     "src/ui/browser_input_screens.cpp",
+    "src/ui/password_catcher.cpp",
     "src/ui/bug_report_pane.cpp",
     "src/ui/cheat_access_pane.cpp",
     "src/ui/cheat_economy_pane.cpp",

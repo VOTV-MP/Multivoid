@@ -13,20 +13,13 @@
 
 namespace ui::browser_input_screens {
 
-// WHICH of the two screens. They share every line of their construction and differ only in
-// their title, their label, the row they read and write, and what their confirm button
-// does -- so they are one screen with a `Kind`, not two modules.
-enum class Kind { DirectConnect, LobbyPassword };
+// WHICH of the three screens. They share every line of their construction and differ only in their title, their label, the
+// row they read and write, and what their confirm button does -- so they are one screen with a `Kind`, not three modules.
+enum class Kind { DirectConnect, ChangeName, LobbyPassword };
 
-// THE PASSWORD PROMPT IS OPENED WITH THE ROW IT IS FOR, because by the time the player finishes
-// typing, the browser's selection may have moved. The prompt appears when Connect is pressed on
-// a locked row whose version matches, and it carries that row with it.
-//
-// It also closes parity divergences the browser declares against the ImGui
-// fallback: direct-IP connect and the address being remembered.
-// `session_manager::ConnectDirect` has worked the whole time -- it was homeless, not missing --
-// and a LAN-only host is reachable by no other route, so this is a functional hole rather than
-// a convenience.
+// THE PASSWORD PROMPT IS OPENED WITH THE ROW IT IS FOR, because by the time the player finishes typing, the browser's
+// selection may have moved. The prompt appears when Join is pressed on a locked row whose version matches, and it carries
+// that row with it.
 void OpenPasswordPrompt(const std::string& masterUrl, const std::string& lobbyId,
                         const std::string& displayName, int hostProto,
                         const std::string& hostGame, const std::string& hostGameBuild);
@@ -35,14 +28,6 @@ void OpenPasswordPrompt(const std::string& masterUrl, const std::string& lobbyId
 // tick performs it, the same deferral the browser and the hosting window use (the switcher
 // is driven through ProcessEvent, which is game-thread only).
 void Open(Kind kind);
-
-// Opens the direct window for a join the host refused for its password: `address` filled, the password box cleared and focused,
-// `line` (UTF-8) under the boxes as the reason. Safe from any thread, deferred as Open is. The refusal catcher calls it on the
-// main-menu tick after a password refusal the listener consumed, having closed the join's origin.
-void OpenDirectForPassword(const std::string& address, const std::string& line);
-
-// The line the catcher puts under the boxes: "Wrong password." when `wrong`, else "This server needs a password.".
-std::string PasswordLine(bool wrong);
 
 // The status line `kind`'s screen shows under its boxes right now, empty before it is built. Game thread.
 std::string StatusText(Kind kind);
@@ -65,10 +50,6 @@ void* ConfirmButton(Kind kind);
 // it holds the keyboard focus. Empty / false when the screen has no second box or is not built. Game thread.
 std::string SecondFieldText(Kind kind);
 bool SecondFieldFocused(Kind kind);
-
-// Whether a direct join the window confirmed still waits on its refusal: set at the confirm, cleared when the player leaves the
-// screen or chooses another route. The password drill reads it as the refusal arrives. Safe from any thread.
-bool OriginArmed();
 
 // Driven from the main-menu tick observer, beside the browser's own.
 void OnMenuTick(void* menu, void* switcher);

@@ -9,7 +9,6 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
-#include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/direct_password_drill.h"
@@ -18,6 +17,7 @@
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
+#include "ui/password_catcher.h"
 #include "ui/server_browser_native.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -96,80 +96,6 @@ void*   g_menu     = nullptr;
 void*   g_switcher = nullptr;
 // The page latch of whichever input window is up (one owner for the three: they replace one another).
 NS::PageOwner g_page("browser_input_screens");
-
-// The ORIGIN of a direct join: the address the Join by address window confirmed, armed until a refusal consumes it or the
-// player starts another route. The refusal listener runs on whatever thread raised the refusal, so it is guarded.
-struct Origin {
-    std::string address;
-    bool        armed = false;
-};
-std::mutex g_originMu;
-Origin     g_origin;
-
-void SetOrigin(const std::string& address) {
-    std::lock_guard<std::mutex> lk(g_originMu);
-    g_origin.address = address;
-    g_origin.armed = true;
-}
-
-void ClearOrigin() {
-    std::lock_guard<std::mutex> lk(g_originMu);
-    g_origin = Origin{};
-}
-
-// What OpenDirectForPassword asks the next showing of the direct window to do: fill the address, clear and focus the
-// password box, and say why on the status line.
-struct PasswordAsk {
-    std::string address;
-    std::string line;
-    bool        pending = false;
-};
-PasswordAsk g_passwordAsk;
-std::mutex  g_askMu;
-
-// What the refusal listener recorded: the refusal it consumed and the address it answers. The next main-menu tick acts on it.
-struct RefusalIntent {
-    bool        wrong = false;
-    std::string address;
-    bool        pending = false;
-};
-RefusalIntent g_refusalIntent;
-std::mutex    g_intentMu;
-
-// The refusal listener (join_progress::SetRefusalListener). Called from inside Fail and RefuseJoin, on whatever thread raised
-// the refusal, BEFORE the notice is stashed. A password refusal of the join this window started is CONSUMED (true): it records
-// the intent and no notice is stashed, so the end-reason dialog never shows. Any other code returns false and is the dialog's,
-// as it was.
-bool OnRefusal(coop::net::EndReason code) {
-    using coop::net::EndReason;
-    const bool wrong = code == EndReason::WrongPassword;
-    if (!wrong && code != EndReason::PasswordMissing && code != EndReason::PasswordRequired) return false;
-    std::string address;
-    {
-        std::lock_guard<std::mutex> lk(g_originMu);
-        if (!g_origin.armed) return false;
-        address = g_origin.address;
-    }
-    std::lock_guard<std::mutex> lk(g_intentMu);
-    g_refusalIntent = RefusalIntent{wrong, address, true};
-    return true;
-}
-
-// The main-menu tick after a consumed refusal: closes the join's origin and asks for the direct window again with the
-// address filled and the reason under the boxes. There is no notice to acknowledge, since none was stashed.
-void TakeRefusalIntent() {
-    RefusalIntent in;
-    {
-        std::lock_guard<std::mutex> lk(g_intentMu);
-        if (!g_refusalIntent.pending) return;
-        in = g_refusalIntent;
-        g_refusalIntent = RefusalIntent{};
-    }
-    ClearOrigin();
-    OpenDirectForPassword(in.address, PasswordLine(in.wrong));
-    UE_LOGI("password-catcher: %s refusal consumed before the stash -- the direct window reopens for %s",
-            in.wrong ? "wrong password" : "password needed", in.address.c_str());
-}
 
 // Which input window is up, or -1: the one whose page the owner holds.
 int OpenIdx() {
@@ -403,9 +329,8 @@ void Confirm(Kind kind) {
     // ignores whatever is typed: the host sets the password-required flag only when its own lobby
     // password is non-empty, and its check sits inside that branch.
     sm::SetJoinPassword(s.field2 ? TF::Text(s.field2) : std::string());
-    SetOrigin(value);   // armed before the call: a pre-flight refusal is raised from inside it
     coop::net::Refusal refused;
-    if (!sm::ConnectDirect(value, &refused)) {
+    if (!sm::ConnectDirect(value, &refused, sm::JoinRoute::DirectScreen)) {
         // A refusal before the start is on screen as the connect-failed notice already.
         if (refused.code == coop::net::EndReason::None)
             SetStatus(s, l10n::T("Could not connect to that address -- check it, or another action is "
@@ -446,23 +371,16 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     // Focused on open, on the box the player always fills in. The engine's own Tab navigation moves to
     // the other; so does a click, which focuses the box it lands on.
     TF::Focus(s.field);
-    // A refused password sends the player back here: the address filled, the password box cleared and focused, and the
-    // reason under the boxes (OpenDirectForPassword).
-    if (kind == Kind::DirectConnect) {
-        PasswordAsk ask;
-        {
-            std::lock_guard<std::mutex> lk(g_askMu);
-            ask = g_passwordAsk;
-            g_passwordAsk = PasswordAsk{};
+    // A refused password sends the player back here (ui/password_catcher): the address filled, the password box cleared and
+    // focused, and the reason under the boxes.
+    ui::password_catcher::Ask ask;
+    if (kind == Kind::DirectConnect && ui::password_catcher::TakeAsk(ask)) {
+        TF::SetText(s.field, ask.address);
+        if (s.field2) {
+            TF::SetText(s.field2, std::string());
+            TF::Focus(s.field2);
         }
-        if (ask.pending) {
-            TF::SetText(s.field, ask.address);
-            if (s.field2) {
-                TF::SetText(s.field2, std::string());
-                TF::Focus(s.field2);
-            }
-            SetStatus(s, ask.line, kBad);
-        }
+        SetStatus(s, ask.line, kBad);
     }
     UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
     return shown;
@@ -482,7 +400,6 @@ void Hide(const char* why) {
 // Restoring the index alone is not enough, since the browser tracks its own shown flag; Open
 // puts both back in agreement.
 void BackToBrowser() {
-    ClearOrigin();   // the player left the screen: a later refusal is not this join's
     Hide("BACK");
     SB::Open();
 }
@@ -520,20 +437,17 @@ void PollChrome() {
     }
 }
 
-}  // namespace
-
-void Open(Kind kind) {
-    ClearOrigin();   // a route the player chose: no earlier direct join is waiting on a refusal
+// The intent to show `kind`, performed on the next main-menu tick. Safe from any thread.
+void RequestOpen(Kind kind) {
     g_wantOpen.store(Idx(kind), std::memory_order_relaxed);
     g_wantAtMs.store(::GetTickCount64(), std::memory_order_relaxed);
 }
 
-void OpenDirectForPassword(const std::string& address, const std::string& line) {
-    {
-        std::lock_guard<std::mutex> lk(g_askMu);
-        g_passwordAsk = PasswordAsk{address, line, true};
-    }
-    Open(Kind::DirectConnect);
+}  // namespace
+
+void Open(Kind kind) {
+    ui::password_catcher::ForgetAsk();   // a route the player chose: an ask left from an earlier refusal is not theirs
+    RequestOpen(kind);
 }
 
 void OpenPasswordPrompt(const std::string& masterUrl, const std::string& lobbyId,
@@ -584,29 +498,18 @@ bool SecondFieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field2);
 }
 
-std::string PasswordLine(bool wrong) {
-    return wrong ? l10n::T("Wrong password.") : l10n::T("This server needs a password.");
-}
 
 std::string StatusText(Kind kind) {
     return g_screen[Idx(kind)].lastStatus;
 }
 
-bool OriginArmed() {
-    std::lock_guard<std::mutex> lk(g_originMu);
-    return g_origin.armed;
-}
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
     g_switcher = switcher;
-    // The catcher's red leaves the listener unregistered, so a refused password reaches the end-reason dialog as it did.
-    static const bool listening = [] {
-        if (!coop::dev::direct_password_drill::CatcherOff()) coop::join_progress::SetRefusalListener(&OnRefusal);
-        return true;
-    }();
-    (void)listening;
-    TakeRefusalIntent();
+    // A password refusal of a direct join is consumed before any notice is stashed (the catcher); its ask opens the window.
+    ui::password_catcher::Install();
+    if (ui::password_catcher::Tick()) RequestOpen(Kind::DirectConnect);
     coop::dev::text_field_drill::Tick(menu);
     coop::dev::direct_password_drill::Tick(menu);
 
@@ -673,6 +576,7 @@ void OnMenuTick(void* menu, void* switcher) {
         } else {
             UE_LOGW("browser_input_screens: an open request expired unconsumed after %llu ms",
                     static_cast<unsigned long long>(age));
+            ui::password_catcher::ForgetAsk();   // the window the ask was for never opened
         }
     }
 

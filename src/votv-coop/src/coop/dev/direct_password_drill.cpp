@@ -9,10 +9,12 @@
 #include "coop/net/end_reason.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/session/session_manager.h"
 #include "ui/browser_input_screens.h"
 #include "ui/end_reason_dialog.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
+#include "ui/password_catcher.h"
 #include "ui/server_browser_surface.h"
 #include "ue_wrap/core/log.h"
 
@@ -30,6 +32,7 @@ namespace PC  = coop::dev::posted_click;
 namespace GW  = coop::dev::game_window;
 namespace BIS = ui::browser_input_screens;
 namespace JP  = coop::join_progress;
+namespace sm  = coop::session_manager;
 
 constexpr const char* kTag = "direct-password";
 constexpr BIS::Kind   kKind = BIS::Kind::DirectConnect;
@@ -113,14 +116,14 @@ void* Target() { return g_onConfirm ? BIS::ConfirmButton(kKind) : BIS::FieldBox(
 // The three facts the catcher will decide on, said when any of them changes.
 void LogStates() {
     const bool dialog = ui::end_reason_dialog::IsOpen();
-    const bool armed = BIS::OriginArmed();
+    const bool armed = sm::CurrentJoinAttempt().route == sm::JoinRoute::DirectScreen;
     const bool direct = BIS::IsOpen();
     if (g_logged && dialog == g_lastDialog && armed == g_lastArmed && direct == g_lastDirect) return;
     g_logged = true;
     g_lastDialog = dialog;
     g_lastArmed = armed;
     g_lastDirect = direct;
-    UE_LOGI("direct_password_drill: state -- end-reason modal pending=%d, origin armed=%d, direct window open=%d",
+    UE_LOGI("direct_password_drill: state -- end-reason modal pending=%d, direct-window attempt=%d, direct window open=%d",
             dialog ? 1 : 0, armed ? 1 : 0, direct ? 1 : 0);
 }
 
@@ -160,7 +163,7 @@ bool Judge() {
     }
     // The click was read and the window never closed for a join: the confirm started nothing.
     if (!g_closed) {
-        if (!BIS::OriginArmed() && PC::ClickHandled(g_aim)) {
+        if (sm::CurrentJoinAttempt().route != sm::JoinRoute::DirectScreen && PC::ClickHandled(g_aim)) {
             Finish(RV::Outcome::Fail, "the confirm click was read and the Join by address window armed no join");
             return true;
         }
@@ -168,7 +171,7 @@ bool Judge() {
     }
     // Open again after the join closed it: drawn for 2 ticks with the modal closed, then its contents are judged.
     if (++g_reopenTicks < 2) return false;
-    const std::string want = BIS::PasswordLine(WhichArm() == Arm::Wrong);
+    const std::string want = ui::password_catcher::Line(WhichArm() == Arm::Wrong);
     const std::string line = BIS::StatusText(kKind);
     const std::string address = BIS::FieldText(kKind);
     if (line != want || address != g_address) {

@@ -2997,7 +2997,7 @@ msgstr ""
 msgid "This server needs a password, and nothing told this machine which host it was dialling."
 msgstr ""
 
-#: src/coop/net/end_reason.cpp src/ui/browser_input_screens.cpp
+#: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 msgid "This server needs a password."
 msgstr ""
 
@@ -3316,7 +3316,7 @@ msgstr ""
 msgid "World: %s"
 msgstr ""
 
-#: src/coop/net/end_reason.cpp src/ui/browser_input_screens.cpp
+#: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 msgid "Wrong password."
 msgstr ""
 
