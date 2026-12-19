@@ -426,10 +426,13 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     }
     // Tilde (VK_OEM_3, the physical key above TAB on every layout) opens the player list: the host
     // toggles the interactive board, a client holds to peek. Swallowed from the game and from
-    // ImGui. Not TAB, which is the game's inventory key. On a fresh install this key also opens
-    // UE4's developer console (DefaultInput.ini ConsoleKeys=Tilde), which the swallow takes away.
+    // ImGui. Not TAB, which is the game's inventory key. A console-enabling mod (debugmod, for one)
+    // binds this key too. In a coop session the key is the player list; outside one (a solo game has
+    // no list to show) it is left to the game and to such mods, and is not touched. A board that is
+    // already up still takes its key, so it can be closed.
     if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp &&
-        (ScoreOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk))) {
+        (ScoreOpen() || (coop::chat_sync::SessionActive() &&
+                         coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk)))) {
         if (ui::scoreboard::LocalIsHost()) {
             if ((lParam & (1 << 30)) == 0)  // ignore auto-repeat while held
                 g_scoreboard.store(!g_scoreboard.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -440,7 +443,8 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         return true;
     }
     if (msg == WM_KEYUP && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp &&
-        (ScoreOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk))) {
+        (ScoreOpen() || (coop::chat_sync::SessionActive() &&
+                         coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk)))) {
         if (!ui::scoreboard::LocalIsHost()) g_scoreboard.store(false, std::memory_order_relaxed);
         result = 0;
         return true;
