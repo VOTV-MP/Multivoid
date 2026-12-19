@@ -51,7 +51,9 @@ namespace R  = ue_wrap::reflection;
 namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 
-constexpr float kPicturePx = 40.f;           // the skin row's picture, square
+constexpr float kPicturePx = NS::PictureList::kPicturePx;   // the skin row's picture, square: the list's rows draw the same size
+constexpr float kRowPx = kPicturePx + 8.f;   // the skin row: the picture and a margin of 4 above and below
+constexpr float kButtonPx = 300.f;           // the skin row's button, wide enough for a skin's label uncut
 constexpr const char* kDefaultToken = "default";
 constexpr const char* kCustomToken = "custom";
 
@@ -339,6 +341,15 @@ bool BuildPicture(size_t index, void* /*slot*/, void* button, ChangedFn changed,
     NS::AddHFill(box, text, 1.f, NS::kLeft, NS::kCenter);
     if (!U::AddChild(button, box) || !WC::BindClicked(button, &OnButton)) {
         *why = "the skin row's picture could not be put into the game's button, or its click bound";
+        return false;
+    }
+    // The game's button page is a canvas slot 32 high and 150 wide, right-aligned. The row is as tall as its tallest canvas child, so
+    // the button takes the picture's height and a width for the label, and the button stays against the right edge.
+    void* const slot = NS::ReadPtr(button, P::off::UWidget_Slot);
+    const ue_wrap::FVector2D position{-kButtonPx, 0.f}, size{kButtonPx, kRowPx};
+    if (!U::CallOneValue(slot, L"CanvasPanelSlot", L"SetPosition", &position, sizeof(position)) ||
+        !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetSize", &size, sizeof(size))) {
+        *why = "the skin row's button could not be given the picture's height";
         return false;
     }
     g_row = index;
