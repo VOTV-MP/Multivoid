@@ -9,7 +9,7 @@ is not in that table is not covered here. Developer-only rows are left out.
 | Kind | Who changes it | What it reaches | Rows |
 |---|---|---|---|
 | Server rule | the host | everyone in the session, the same for all | 8 |
-| Host setting | the host | the host's own machine and who may get in | 13 |
+| Host setting | the host | the host's own machine and who may get in | 16 |
 | Your player choices | each player, for their own player | what other players see or hear of you | 8 |
 | Your own machine | each player | only your own screen, sound, input and connection | 42 |
 
@@ -44,11 +44,14 @@ the players live by.
 | Player limit | `net.max_players` | How many players the server seats, the host included. A lower number never removes anyone. |
 | Show player names in the server list and search | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
-| (no label; hosting window) | `net.lobby_locked` | Whether the sessions you host ask for the password. |
-| (no label; hosting window) | `net.lobby_password` | The password for a locked session. One is made for you when you lock with the box empty. |
+| Who may join (Host this game window) | `net.lobby_locked` | Whether the sessions you host ask for the password: Anyone or Password. |
+| Password (Host this game window) | `net.lobby_password` | The password for a locked session. One is made for you when you lock with the box empty. |
+| Session name (Host this game window) | `net.lobby_name` | The name the server list shows for the sessions you host. Empty means your display name plus 's game. |
+| Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host with an open port shows in the server browser. An Automatic game is always listed. |
+| Hosted with (Host this game window) | `net.lobby_hosting` | How friends reach the games you host: `auto` (Automatic), where the server list introduces them to you with no setup, or `direct` (Open port), where they connect straight to a port you forward. |
 | (no label; set for you) | `net.server` | The name of the server this install hosts. It is made from your nickname the first time you host. |
 | (no label; ini only) | `net.port` | The UDP port an Open port host listens on. |
-| (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the menu chooses for you, so setting it in the file changes nothing. |
+| (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the Host this game window follows Hosted with, so setting it in the file changes nothing. |
 | (no label; ini only) | `net.connect_cap` | How many connections one address may open per window before it is refused. 0 means no cap. |
 | (no label; ini only) | `net.connect_window_s` | The length of that window, in seconds. |
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
@@ -107,8 +110,9 @@ rows are not listed one by one here.
   and `/reset <key>`, which also reaches `world.holidays`. Most changes apply to the session at once
   (a few, such as Allow other builds, from the next join) and are kept as your own value for the
   games you host next.
-- **The hosting window**, Host a game then Next: the password lock, on the second step, chosen before
-  the session starts.
+- **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
+  picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
+  before the game's own Play runs.
 - **Voice chat panel** (`V`): shows the host's voice range.
 
 ## Example: voice range

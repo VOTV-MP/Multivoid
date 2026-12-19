@@ -33,7 +33,7 @@ The other subcommands stage one scenario each:
 
 | Area | Subcommands |
 |---|---|
-| joins and the world | `joinchurn`, `reloadchurn`, `menutravel`, `wirewindow`, `fogprobe`, `deadmaster`, `gracefulexit`, `authdrill` |
+| joins and the world | `joinchurn`, `reloadchurn`, `menutravel`, `wirewindow`, `fogprobe`, `hs_drill`, `gracefulexit`, `authdrill` |
 | players, entities and props | `npctest`, `death`, `ragdollshot`, `ragdollspawn`, `puppetshot`, `walkgrab`, `clumpvis`, `spawnmenutest`, `navprobe` |
 | devices and races | `lightgroup`, `ctakeprobe`, `ctakerace` |
 | screens and captures | `browser`, `nativeui`, `menushot`, `scoreshot`, `hudtint`, `chathistory`, `chatseed` |

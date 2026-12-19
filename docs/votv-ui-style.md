@@ -3,7 +3,7 @@
 
 The house style every native Multivoid screen must match, measured from eleven captures of the
 game's own menus rather than judged by eye. This governs the native UMG surfaces (the server
-browser, the hosting windows, the menu inject, anything built into the game's menu switcher). It
+browser, the Host this game window, the menu inject, anything built into the game's menu switcher). It
 does not govern the Dear ImGui overlay, which is a developer surface with its own conventions and
 is not pretending to be part of the game. Read it before building or restyling any native screen,
 and before picking a colour, a border or a hover treatment by eye.
@@ -100,8 +100,8 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 
 | Shape | The game's screen | Ours |
 |---|---|---|
-| Pick list | save slots | the server browser; the host window (it picks a save) |
-| Settings | Settings, Binds | the host's session settings |
+| Pick list | save slots | the server browser |
+| Settings | Settings, Binds | the Host this game window |
 | Text window | Credits | none yet (the thanks roll is the main menu's ambient credits line, not a window) |
 | Prompt | the save screen's Attention pop-up | none: it is no longer ours (see Prompt below) |
 
@@ -134,9 +134,9 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
   with 8 between, with Back as the left column's last row; a card's body wears the game's
   `inst_uiButton` brush and its 64x64 square is framed `inst_uiBorder` `#BCBCBC`, a name that is
   too long is clipped at the card's edge;
-- a form that creates a new thing (the host window's New game) is its own Settings-shaped window,
-  opened by a button in the band, as the game's "Create new save slot" opens its own screen; the
-  host's connection and backup choices are setting rows in the session settings window.
+- a form that creates a new thing is its own Settings-shaped window, opened by a button in the band, as the
+  game's "Create new save slot" opens its own screen; the host's connection choice is a setting row in the
+  Host this game window.
 
 **Settings** (Settings 900x700; Binds 700x650):
 - the frame as above, the fill inset 4 (Settings) or full (Binds);
@@ -183,8 +183,7 @@ ImGui take the same small window `[?]`. A window that takes text uses the Settin
   the first `[?]`;
 - built by `ui/native_screen_footer` (`BuildFooterBack`, `BuildFooterSecondary`, `BuildFooterStatus`,
   `BuildFooterPrimary`, in that order), used by the server browser and every window of `ui/browser_input_screens`.
-  The host windows (the hosting window and the session settings) keep their own footers until hosting
-  moves into the game's own Start game screen and they go.
+  The Host this game window keeps its own footer.
 
 **Everywhere:**
 - a button is the `inst_uiButton` 9-slice; its hover and press are a tint of the brush (the

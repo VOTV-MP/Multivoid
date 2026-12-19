@@ -315,7 +315,7 @@ COULD NOT CONNECT or DISCONNECTED, one sentence, the site's own words, and a sta
 into a report; a cancel is silent (`coop/net/end_reason`, `ui/end_reason_dialog`). The letter says
 who decided: `J` the joiner; `H` the host, whose refusal travels as the transport's application
 end reason, so both ends log one code; `T` the transport. `MV-J28`, `MV-J29` and `MV-J32` also refuse
-a host's own start: a host from the hosting window before its world loads, with the code and the
+a host's own start: a host from the Host this game window before its world loads, with the code and the
 sentence on its status line.
 
 A join that ends before it completed, whatever ended it (a cancel, a connection that could not be
@@ -525,7 +525,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 
 | Concept | Files |
 |---|---|
-| the browser to a session config | `coop/session/session_manager`, `coop/session/host_mode` |
+| the browser to a session config | `coop/session/session_manager`, `coop/session/host_start` |
 | admission and identity | `coop/net/peer_identity`, `coop/net/peer_admission`, `coop/net/lobby_password` |
 | the handshake | `coop/session/player_handshake` with its version, nickname, preferences and roster halves |
 | the client join state machine and its screen | `coop/session/join_progress`, `coop/session/join_curtain_state`, `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog` |

@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Everything the mod draws: the Join a game and Host a game buttons and the native screens behind them (the server
-browser, the two hosting windows, the address and name entry), the loading and failure surfaces,
+Everything the mod draws: the Join a game button, the Host this game bar on the game's own Start game, and the native
+screens behind them (the server browser, the Host this game window, the address and name entry), the loading and failure surfaces,
 the version line on the main menu, the F1 overlay and its panels, the in-game HUD (nameplates,
 chat, the scoreboard), and the game's own notifications and what the mod does about them. The
 game's widget style that the native screens must match is measured in
@@ -23,12 +23,11 @@ and is not pretending to be part of the game.
 
 ### The main menu
 
-Two native buttons are injected into the game's main menu above NEW GAME, Join a game and then Host a game
-(`ui/multiplayer_menu`); each click arrives as the button's own `OnClicked` call: the delegate entry
+One native button is injected into the game's main menu above NEW GAME, Join a game
+(`ui/multiplayer_menu`); its click arrives as the button's own `OnClicked` call: the delegate entry
 names the button and a widget function the game never dispatches, and one interceptor on that function
 (`ue_wrap/engine/widget_click`) hands the call to the button's callback and cancels it, while any other
-widget's call passes untouched. Host a game opens the host window (`ui/host_window_native`). Join a game
-opens the native server browser (`ui/server_browser_native`), shaped like the game's Settings
+widget's call passes untouched. Join a game opens the native server browser (`ui/server_browser_native`), shaped like the game's Settings
 window: 900x700, a title band, a top strip (the master tabs, a search box, Refresh), a table of 32 px
 rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
@@ -57,23 +56,29 @@ the status lines name it and point at the other tabs. The address
 and the lobby password are typed in their own small windows rather than inline
 (`ui/browser_input_screens`).
 
-Hosting is two windows. The first chooses the world (a save, or a new game through the game's
-own save creation) and how the session is reachable, direct or brokered through the master
-(`ui/host_window_native`), and the window shows the chosen save's
-details, its screenshot and its backups beside the list (`ui/host_window_details`); the second chooses who may join and who may
-find it: a password, and whether the lobby is listed (`ui/host_session_settings`), and it names
-the master the game will be listed on, the tab chosen in the browser. Only then is Host offered.
+Hosting starts from the game's own Start game, which lists the save slots. Above the game's buttons sits one
+full-width bar, Host this game (multiplayer) (`ui/host_bar`), put on the main menu's slot screen only, never on the
+pause menu's. With no save picked it answers "Pick a save first". With one picked it opens the Host this game window
+(`ui/host_session_settings`), an overlay above the slot page whose rows come from a shared kit
+(`ui/native_screen_rows`: a settings row, a value button and a check drawn with the game's own checkbox textures):
 
-The save list is scanned rather than loaded (`ue_wrap/engine/save_browser`). Driving the game's
-own slot loader would deserialize every world file on the game thread to fill a row that needs
-half a dozen numbers, so the scan lists the directory and reads the game's own defaults on the
-game thread, then tag-walks each file's metadata on a worker and caches it by modification time.
-Which slots are worlds and which are the game's sub-saves is decided by the game's own
-classifier, never by matching slot names.
+- Session name, which the server list shows; empty means the player's name and "'s game".
+- Who may join: Anyone or Password, with the password field.
+- Show in the server browser, a choice only for an Open port game; an Automatic game is always listed, since the
+  server list is how friends find it.
+- Hosted with: Automatic, where the server list introduces friends with no setup, or Open port, where friends
+  connect straight to a forwarded port.
+
+Host first checks what would refuse the session (the substrate, the ICE policy) and shows it on the window's status
+line with nothing started. Then it records a host intent (`coop/session/host_intent`) and runs the game's own Play.
+The intent binds to that one load, and multiplayer starts once the world is up (`coop/session/host_start`); a plain
+Play never carries an intent and is single player exactly as without the mod. Friends find a listed game in Join a
+game, and join an Open port game by its address. The answers are kept as `net.lobby_name`, `net.lobby_locked`,
+`net.lobby_password`, `net.lobby_listed` and `net.lobby_hosting`.
 
 The top row of the game's own build labels gets one more native label: the mod's game target and
 build, white as the game's own labels, amber when the master reports a newer release, and silent
-while the master has no released record. The two menu buttons are white, as the menu's own items are.
+while the master has no released record. The menu button is white, as the menu's own items are.
 
 Under those labels the menu rolls the thanks list (`ui/thanks_roll`): the people the mod thanks.
 Every line, the title included, is set in the game's own credits text block (the one in the
@@ -295,7 +300,7 @@ the two tables published 233 ms apart in that run.
 |---|---|---|
 | the browser's list | the master chosen with the tabs | fetched on open, on refresh and on a tab switch |
 | which master is chosen | the player, in the ini's `net.master` | written on a tab click |
-| the hosting choices | the host, at creation | the reachability and the listing are announced once |
+| the hosting choices | the host, in the Host this game window | read when the world is up; the reachability and the listing are announced once |
 | the loading state | the joining client | a snapshot the screen renders |
 | the version line's verdict | the master's latest record | silent without one |
 | the thanks list | `assets/thanks/thanks.txt`, published to the master | the higher revision of the build's copy and the master's last word |
@@ -327,7 +332,7 @@ scoreboard fills as roster rows arrive; nameplates appear with each puppet's fir
 | Concept | Files |
 |---|---|
 | the thanks roll | `ui/thanks_roll`, `coop/thanks/thanks_list`, `assets/thanks/thanks.txt`, `resources/thanks.rc` |
-| the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_window_native`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
+| the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
 | the overlay host | `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/net_stats_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |

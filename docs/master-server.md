@@ -90,7 +90,8 @@ lists addresses the guard never limits, the pools' caps still applying).
 
 ### Direct and brokered
 
-A host is reachable one of two ways (`coop/session/host_mode`). Direct is a listen on a port,
+A host is reachable one of two ways, chosen in the Host this game window and read where the session starts
+(`coop/session/host_start`, the topology of its `net::Config`). Direct is a listen on a port,
 reached over a LAN or a forwarded port; it may be listed or not, and an unlisted direct host
 makes no master call at all. Brokered is a peer-to-peer session through NAT traversal, where the
 master is the only rendezvous: the signaling relay carries the candidates and the TURN server
@@ -106,7 +107,7 @@ host's address, since a direct listen has no candidates to choose. Any other val
 `multivoid.ini` that cannot be read (unless the environment twin `VOTVCOOP_NET_ICE` sets a valid
 value, which answers first), refuse every brokered session and every direct join rather than fall
 back to `all`. Each refusal is decided when the session starts, under its own code
-(`MV-J28`..`MV-J30`); a host from the hosting window is told before its world loads.
+(`MV-J28`..`MV-J30`); a host from the Host this game window is told before its world loads.
 
 ### The signaling relay
 
@@ -176,4 +177,4 @@ most until its heartbeats lapse.
 |---|---|
 | the services | `server/src/bin/master.rs`, `server/src/bin/signaling.rs`, `server/src/lobby.rs`, `server/src/lobby/host.rs`, `server/src/lobby_proof.rs`, `server/src/ice.rs`, `server/src/version_gate.rs`, `server/src/tls.rs`, `server/src/common.rs`, `server/README.md` |
 | the mod's master client | `coop/net/master_slots`, `coop/net/lobby_client`, `coop/net/lobby_announcer`, `coop/net/http_client`, `coop/session/session_manager` |
-| the rendezvous | `coop/net/signaling_client.h`, `coop/net/ice_config.h`, `coop/net/ice_policy.h`, `coop/session/host_mode` |
+| the rendezvous | `coop/net/signaling_client.h`, `coop/net/ice_config.h`, `coop/net/ice_policy.h`, `coop/session/host_start` |
