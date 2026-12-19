@@ -8,6 +8,8 @@
 #include "coop/dev/menu_proceed.h"
 #include "hs_probe_detail.h"
 #include "coop/dev/posted_click.h"
+#include "coop/session/host_intent.h"
+#include "coop/session/rig_ready.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
@@ -22,6 +24,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -93,19 +96,45 @@ void GoP(PStep s) {
 }
 
 // The end: the pointer back to the OS, the hold released, the two lines said once.
+void End(RV::Outcome outcome, const char* reason) {
+    ui::native_pointer::Release();
+    UE_LOGI("rig: VERDICT %s DONE -- %s", kTag, reason);
+    // The menu-drill wait ends on PASS|FAIL|INVALID only: the same end, in the contract's words.
+    RV::Say(kTag, outcome, "%s", reason);
+    g_hold.reset();
+    sg::SetPerfCounting(false);
+    Go(Step::Done);
+}
+
 void Finish(bool reached, const char* fmt, ...) {
     char reason[300];
     va_list args;
     va_start(args, fmt);
     std::vsnprintf(reason, sizeof(reason), fmt, args);
     va_end(args);
-    ui::native_pointer::Release();
-    UE_LOGI("rig: VERDICT %s DONE -- %s", kTag, reason);
-    // The menu-drill wait ends on PASS|FAIL|INVALID only: the same end, in the contract's words.
-    RV::Say(kTag, reached ? RV::Outcome::Pass : RV::Outcome::Invalid, "%s", reason);
-    g_hold.reset();
-    sg::SetPerfCounting(false);
-    Go(Step::Done);
+    End(reached ? RV::Outcome::Pass : RV::Outcome::Invalid, reason);
+}
+
+// A verdict on the product's host intent (the armed and the plain arms): FAIL, decided at the event.
+void FinishFail(const char* fmt, ...) {
+    char reason[300];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(reason, sizeof(reason), fmt, args);
+    va_end(args);
+    End(RV::Outcome::Fail, reason);
+}
+
+// The armed arm (hs_arm_from_env): the Play is the host intent's own, and the verdict is the intent's end. Off: the plain Play,
+// whose world must read Gameplay with no intent, no consumption and no session.
+bool ArmOn() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_arm_from_env);
+    return s;
+}
+
+std::atomic<bool> g_hostingReady{false};   // `rig: READY hosting` was said (any thread)
+void OnMilestone(const char* milestone) {
+    if (milestone && std::strcmp(milestone, "hosting") == 0) g_hostingReady.store(true, std::memory_order_release);
 }
 
 int ActiveIndex(void* menu) {
@@ -167,12 +196,28 @@ void DoPlay(void* screen) {
     D::LogLevel("at the slot screen, before the Play");
     D::LogState("before the Play call", screen);
     D::NotePlay(g_frame, ::GetTickCount64());
-    const bool called = ue_wrap::engine::CallBoundEvent(screen, stub.c_str());
-    UE_LOGI("hs_probe: M1 CallBoundEvent('%ls') returned %s", stub.c_str(), called ? "true" : "FALSE");
+    bool called = false;
+    std::string intentWhy;
+    if (ArmOn()) {
+        coop::host_intent::Values v;
+        v.name     = "hs probe game";
+        v.listed   = false;
+        v.locked   = coop::config::ResolveFlag(::coop::config_registry::rows::net_lobby_locked);
+        v.password = coop::config::ResolveString(::coop::config_registry::rows::net_lobby_password);
+        v.direct   = coop::config::ResolveEnum(::coop::config_registry::rows::net_topology) == "lan";
+        coop::rig_ready::milestones.Add(&OnMilestone);
+        called = coop::host_intent::Arm(screen, v, intentWhy) && coop::host_intent::Play(intentWhy);
+        UE_LOGI("hs_probe: M1 the host intent's Arm and Play returned %s%s%s", called ? "true" : "FALSE", called ? "" : ": ",
+                intentWhy.c_str());
+    } else {
+        called = ue_wrap::engine::CallBoundEvent(screen, stub.c_str());
+        UE_LOGI("hs_probe: M1 CallBoundEvent('%ls') returned %s", stub.c_str(), called ? "true" : "FALSE");
+    }
     D::LogState("after the Play call returned (same frame)", screen);
     D::GateLog("after the Play call returned", ::GetTickCount64());
     if (!called) {
-        Finish(false, "the Play stub could not be called");
+        if (ArmOn()) FinishFail("the host intent's Play did not stand: %s", intentWhy.c_str());
+        else Finish(false, "the Play stub could not be called");
         return;
     }
     Go(Step::WaitWorld);
@@ -443,7 +488,38 @@ void Tick() {
 
         case Step::WaitWorld: {
             std::string summary;
+            const coop::host_intent::Tally t = coop::host_intent::Tallies();
+            if (ArmOn()) {
+                D::WatchWorld(g_frame, now, summary);   // the world kinds still logged
+                // The intent's own end decides, at its event: a drop is the FAIL, the consumption plus the hosting milestone the PASS.
+                if (t.dropped > 0) {
+                    FinishFail("intent dropped (%s)", coop::host_intent::LastDropWhy());
+                    return;
+                }
+                if (t.worldReadyNoIntent > 0) {
+                    FinishFail("a world became ready with no intent after the armed Play");
+                    return;
+                }
+                if (t.consumed > 0 && g_hostingReady.load(std::memory_order_acquire)) {
+                    D::GateLog("at hosting", now);
+                    Finish(true, "the armed intent was consumed and the session is hosting (bound %u, armed %u)", t.bound, t.armed);
+                    return;
+                }
+                if (now - g_stepMs >= kWorldBoundMs)
+                    Finish(false, "the armed intent neither dropped nor reached hosting within the bound (state %d, consumed %u)",
+                           static_cast<int>(coop::host_intent::CurrentState()), t.consumed);
+                return;
+            }
             if (D::WatchWorld(g_frame, now, summary)) {
+                // The plain Play: the edge has told the world is ready with no intent, and nothing was armed, bound or consumed.
+                if (t.consumed > 0 || t.armed > 0 || t.bound > 0) {
+                    FinishFail("a plain Play armed or consumed an intent (armed %u, bound %u, consumed %u)", t.armed, t.bound, t.consumed);
+                    return;
+                }
+                if (t.worldReadyNoIntent == 0) {
+                    FinishFail("the world read Gameplay and no `hs: world ready, no intent` came");
+                    return;
+                }
                 D::GateLog("at Gameplay", now);
                 D::LogLevel("at Gameplay");
                 Finish(true, "%s; ui_saveSlots_C::Construct fired %u time(s), lib_C::loadLevel POST %u time(s)", summary.c_str(),
