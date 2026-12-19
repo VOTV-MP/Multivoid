@@ -5,9 +5,9 @@ A player-facing English literal that did not come through l10n is a string a tra
 the files of src/votv-coop as tokens (l10n_pot.py's lexer) and flags a literal that flows straight into:
 
   native  a native (UMG) screen's text sink (AddText, BuildButton, SetText, SetStatus, SectionBody, HC::Build,
-          TF::Create, BuildWindowShell, InjectCanvasButton, SetHostStatus), or sits as a wide literal in a table or a
-          local that a screen reads later; over src/ui and include/ui, plus the session files and the world boot that
-          write the hosting window's status line
+          TF::Create, BuildWindowShell, InjectCanvasButton, host_notice::Say), or sits as a wide literal in a table or a
+          local that a screen reads later; over src/ui and include/ui, plus the host-start files and the session runtime that
+          say the hosting notices (host_notice::Say)
   feed    a literal pushed into the chat feed (chat_feed::Push, PushDelayed, PushAction); over src/ui, src/coop,
           src/harness
   fmt     an l10n::Fmt or l10n::FmtSpan whose FORMAT is a literal, not an l10n::T: a composed line nobody can
@@ -54,14 +54,14 @@ FLOW_SURFACES = ("native", "feed", "fmt")
 UI_DIR = "src/votv-coop/src/ui/"
 SRC_DIR = "src/votv-coop/src/"
 # (folder, file globs): native also reads the headers, where a screen's static answer tables live, and the two places
-# outside src/ui that write the hosting window's status line (SetHostStatus): the session files and the world boot.
+# outside src/ui that say the hosting notices (host_notice::Say): the host-start and session files, and the session runtime.
 SURFACE_DIRS = {"native": ((UI_DIR, ("*.cpp", "*.h")), ("src/votv-coop/include/ui/", ("*.h",)),
-                           (SRC_DIR + "coop/session/", ("session_*.cpp",)), (SRC_DIR + "harness/", ("world_boot.cpp",))),
+                           (SRC_DIR + "coop/session/", ("host_*.cpp", "session_*.cpp")), (SRC_DIR + "harness/", ("session_runtime.cpp",))),
                 "feed": tuple((SRC_DIR + d, ("*.cpp",)) for d in ("ui/", "coop/", "harness/")),
                 "fmt": tuple((SRC_DIR + d, ("*.cpp",)) for d in ("ui/", "coop/", "harness/"))}
 # name -> the argument indexes read by the player. A bare name matches by its last segment; a qualified one by itself.
 NATIVE_SINKS = {"AddText": (1,), "BuildButton": (2,), "SetText": (1,), "SetStatus": (0, 1), "SectionBody": (1,),
-                "HC::Build": (1,), "TF::Create": (1,), "SetHostStatus": (0,),
+                "HC::Build": (1,), "TF::Create": (1,), "host_notice::Say": (0,), "host_notice::SayCouldNotStart": (0,),
                 "BuildWindowShell": (3,), "InjectCanvasButton": (1,)}
 NATIVE_NOT_SINKS = ("TF::SetText",)      # a field's VALUE (a password, a nickname), never a label
 FEED_SINKS = {"Push": (0,), "PushDelayed": (0,), "PushAction": (0,)}   # under chat_feed::

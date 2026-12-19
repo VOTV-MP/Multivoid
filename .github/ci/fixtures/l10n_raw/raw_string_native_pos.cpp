@@ -15,5 +15,5 @@ void Build(void* panel, void* col, void* shell, void* footRow, void* donor) {
     NS::BuildWindowShell(shell, 600.f, 400.f, L"Session settings", out);
     SetStatus(Widen(std::string("Host failed: ") + info.text), kBad);
     E::InjectCanvasButton(buttonStart, L"Multiplayer", &btn);
-    sm::SetHostStatus("Hosting started", sm::HostStatusKind::Info);
+    coop::host_notice::Say("Hosting started", coop::host_state::HostStatusKind::Info);
 }
