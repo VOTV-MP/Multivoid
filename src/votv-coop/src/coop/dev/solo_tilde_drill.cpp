@@ -63,8 +63,12 @@ void OnMilestone(const char* milestone) {
     g_world.store(true, std::memory_order_release);
 }
 
-void Tick() {
+void Tick(bool sessionRunning) {
     if (!Armed() || g_step == Step::Done || !g_world.load(std::memory_order_acquire)) return;
+    if (sessionRunning) {
+        Finish(RV::Outcome::Invalid, "a session started before the verdict");
+        return;
+    }
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t waited = ::GetTickCount64() - g_stepMs;
     switch (g_step) {

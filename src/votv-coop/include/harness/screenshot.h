@@ -12,7 +12,7 @@
 
 namespace harness::screenshot {
 
-// Start a background thread that watches for the F12 key and, on each press,
+// Start a background thread that watches for the F12 key and, on each press while a window of the game is in front,
 // saves a screenshot. Idempotent. Runs for the process lifetime.
 void StartHotkeyWatcher();
 

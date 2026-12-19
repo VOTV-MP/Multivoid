@@ -508,7 +508,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
 
 void Start() {
 
-    // F12 takes a toast-free screenshot into coop-screenshots/; always on, for hands-on testing.
+    // F12 takes a toast-free screenshot into coop-screenshots/, while a window of the game is in front; for hands-on testing.
     screenshot::StartHotkeyWatcher();
 
     // Who owns a typed key. Only the input-mode seam installs here, and it installs HERE rather

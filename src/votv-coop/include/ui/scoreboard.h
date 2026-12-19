@@ -1,7 +1,8 @@
 // ui/scoreboard.h -- the tilde-key player-list overlay surface.
 //
 // A second UI surface on ui::imgui_overlay (the same generic ImGui host as the F1
-// dev menu). Shown to EVERYONE on the tilde key (no dev gate) -- the server roster.
+// dev menu). Shown to EVERYONE in a coop session on the tilde key (no dev gate; outside a session the key goes to the
+// game) -- the server roster.
 // Clients peek (hold tilde, passive, no cursor); the host gets an interactive board
 // (toggle tilde, cursor) for the per-player action menu (KICK / BAN / TP TO ME).
 //

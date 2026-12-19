@@ -183,9 +183,9 @@ and a health bar, greyed and half-transparent behind geometry (widgets of the ga
 `ui/nameplate_widget`); the chat feed with a fading tail; the voice indicators (`ui/hud`,
 `ui/voice_icons`). T opens the chat bar, Enter sends, Escape
 closes without sending and falls through to the game's pause menu (`ui/chat_input`). The tilde
-key shows the player list: a hold-to-peek on a client, a toggle on the host with the per-player
-action menu (`ui/scoreboard`). The mod's own surfaces play the game's own menu sounds through the
-game's audio engine so they honour its volume settings (`ui/menu_sfx`).
+key shows the player list in a coop session: a hold-to-peek on a client, a toggle on the host with
+the per-player action menu (`ui/scoreboard`); outside a session the key goes to the game. The mod's own surfaces play the game's own menu
+sounds through the game's audio engine so they honour its volume settings (`ui/menu_sfx`).
 
 The video camera's hint: the game shows a viewfinder overlay while a video camera is in hand or
 recording, and says nothing of how it goes. A dropped camera keeps recording, and a recording

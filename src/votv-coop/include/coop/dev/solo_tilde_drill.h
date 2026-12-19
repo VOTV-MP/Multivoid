@@ -21,7 +21,9 @@ bool RedSwallow();
 // A rig milestone (rig_ready.h): `solo-world` starts the drill. Atomics only, so any thread.
 void OnMilestone(const char* milestone);
 
-// The no-session world tick (harness/session_runtime.cpp). A no-op unarmed or after the verdict. Game thread.
-void Tick();
+// The world tick (harness/session_runtime.cpp), `sessionRunning` false in a world with no session and true while one runs.
+// A no-op unarmed or after the verdict; a session running before the verdict ends the drill INVALID, since the key is the
+// player list there and nothing is measured. Game thread.
+void Tick(bool sessionRunning);
 
 }  // namespace coop::dev::solo_tilde_drill

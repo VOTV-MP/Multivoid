@@ -575,6 +575,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
             if (inGameplayWorld) StartCompatChecksOnce();
             if (running) {
                 coop::net_pump::Tick(g_session);
+                // [dev] A session that starts before the solo tilde drill's verdict ends it; a latched flag read when off.
+                coop::dev::solo_tilde_drill::Tick(true);
             } else {
                 // The script-gate hold ends with the session's teardown -- TearDownSession ->
                 // DisconnectAll releases it, whatever stopped the session -- so this branch leaves it
@@ -598,7 +600,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                     // that is the launch the bar is broken in.
                     coop::hotbar_icon_edge::Tick();
                     // [dev] The tilde key reaches the game in a world with no session; a latched flag read when off.
-                    coop::dev::solo_tilde_drill::Tick();
+                    coop::dev::solo_tilde_drill::Tick(false);
                 }
                 // The readout, OUTSIDE the world gate: it catches a dispatch that happens during
                 // the load, so its watch has to be armed while the menu is still up. A no-op
