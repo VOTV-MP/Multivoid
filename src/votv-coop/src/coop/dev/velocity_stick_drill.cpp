@@ -1,0 +1,329 @@
+// coop/dev/velocity_stick_drill.cpp -- see coop/dev/velocity_stick_drill.h.
+
+#include "coop/dev/velocity_stick_drill.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_chat.h"
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/net/wire_key_util.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/prop_syncer.h"
+#include "coop/props/velocity_stick.h"
+#include "coop/session/host_world_settle.h"
+#include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
+#include "ue_wrap/actors/item_spawn.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_flags.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/hit_result.h"
+
+#include <windows.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+namespace coop::dev::velocity_stick_drill {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace N  = coop::net;
+namespace DC = coop::dev::drill_chat;
+namespace RV = coop::rig_verdict;
+namespace VS = coop::velocity_stick;
+using ue_wrap::FRotator;
+using ue_wrap::FVector;
+
+enum class Arm { Off, Host, Client, Forged, Join };
+Arm ArmOf() {
+    static const Arm a = [] {
+        const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::velocity_stick_drill);
+        return v == "host" ? Arm::Host : v == "client" ? Arm::Client : v == "forged" ? Arm::Forged : v == "join" ? Arm::Join
+             : Arm::Off;
+    }();
+    return a;
+}
+
+constexpr const char* kTag     = "vstick";
+constexpr const char* kHead    = "[VSTICK-DRILL] ";
+constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
+constexpr uint32_t    kSettle  = 120;      // ticks from an act to a read: the other side's answer has crossed
+constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
+constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
+constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
+
+enum class Step { Wait, Lay, Bind, Act, Read, Done };
+Step g_step = Step::Wait;
+uint64_t g_stepMs = 0;
+uint32_t g_ticks = 0;
+void* g_blade = nullptr;
+void* g_target = nullptr;
+VS::Counts g_base{};
+bool g_named2 = false;
+
+void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_ticks = 0; }
+bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
+void End(RV::Outcome o, const std::string& why) {
+    UE_LOGI("%s%s", kHead, why.c_str());
+    RV::Say(kTag, o, "%s", why.c_str());
+    Next(Step::Done);
+}
+
+template <typename T> T* FieldOf(void* o, const wchar_t* name) {
+    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
+    return off >= 0 ? reinterpret_cast<T*>(static_cast<char*>(o) + off) : nullptr;
+}
+bool Frozen(void* p) { return p && R::IsLive(p) && ue_wrap::prop::IsFrozen(p); }
+uint32_t EidOf(void* a) {
+    const auto e = coop::element::Registry::Get().EidForActor(a);
+    return e == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(e);
+}
+void* CopyOf(uint32_t eid) {
+    return eid ? coop::element::LiveActorOfType(static_cast<coop::element::ElementId>(eid), coop::element::ElementType::Prop)
+               : nullptr;
+}
+// The blade's velocityStuck component (a drill's one look: no timed path).
+void* StuckOf(void* prop) {
+    for (void* c : R::FindObjectsByClass(L"velocityStuck_C"))
+        if (c && R::IsLive(c) && !R::NameStartsWith(R::NameOf(c), L"Default__"))
+            if (void** p = FieldOf<void*>(c, L"prop"); p && *p == prop) return c;
+    return nullptr;
+}
+FVector Rotate(const FRotator& r, const FVector& v) {   // the engine's rotation matrix
+    const float d = 3.14159265f / 180.f;
+    const float cp = std::cos(r.Pitch * d), sp = std::sin(r.Pitch * d), cy = std::cos(r.Yaw * d), sy = std::sin(r.Yaw * d);
+    const float cr = std::cos(r.Roll * d), sr = std::sin(r.Roll * d);
+    const FVector x{cp * cy, cp * sy, sp}, y{sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp};
+    const FVector z{-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp};
+    return FVector{v.X * x.X + v.Y * y.X + v.Z * z.X, v.X * x.Y + v.Y * y.Y + v.Z * z.Y, v.X * x.Z + v.Y * y.Z + v.Z * z.Z};
+}
+// A throw's end on `prop`'s own copy, through its component's Hit: an impulse well past its threshold, along its blade
+// (a flipped component wants it against the blade, or square to it when its test takes the dot's size), on `struck`.
+bool HardHit(void* prop, void* struck) {
+    void* const vs = StuckOf(prop);
+    void** const comp = vs ? FieldOf<void*>(vs, L"comp") : nullptr;
+    const FVector* const vec = vs ? FieldOf<FVector>(vs, L"vec") : nullptr;
+    const bool* const flip = vs ? FieldOf<bool>(vs, L"flip") : nullptr;
+    const bool* const abs = vs ? FieldOf<bool>(vs, L"abs") : nullptr;
+    const float* const thr = vs ? FieldOf<float>(vs, L"thr") : nullptr;
+    FRotator rot{};
+    FVector at{};
+    if (!comp || !*comp || !vec || !struck || !E::TryGetComponentWorldRotation(*comp, rot) || !E::TryGetActorLocation(prop, at))
+        return false;
+    FVector n = Rotate(rot, *vec);
+    const float len = std::sqrt(n.X * n.X + n.Y * n.Y + n.Z * n.Z);
+    if (len > 0.f) n = FVector{n.X / len, n.Y / len, n.Z / len};
+    if (flip && *flip) n = abs && *abs ? FVector{-n.Y, n.X, 0.f} : FVector{-n.X, -n.Y, -n.Z};
+    const float push = (thr ? *thr : 1000.f) * 1000.f;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(vs), L"Hit"));
+    return f.valid() && f.Set<void*>(L"HitComponent", *comp) && f.Set<void*>(L"OtherActor", struck) &&
+           f.Set<void*>(L"OtherComp", E::RootComponentOf(struck)) &&
+           f.Set<FVector>(L"NormalImpulse", FVector{n.X * push, n.Y * push, n.Z * push}) &&
+           ue_wrap::hit_result::WriteNormal(f, L"Hit", struck, E::RootComponentOf(struck), at, n) && ue_wrap::Call(vs, f);
+}
+
+// ---- HOST ----
+void HostTick(N::Session& s, Arm arm) {
+    switch (g_step) {
+    case Step::Wait: {
+        if (!coop::host_world_settle::Settled() || !s.IsSlotWorldReady(1) || !DC::SeenHas("vstick c1 ready")) return;
+        if (!g_stepMs) g_stepMs = ::GetTickCount64();
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+        FVector at{};
+        if (!rp || !rp->valid() || !rp->HasPose() || !E::TryGetActorLocation(rp->GetActor(), at)) {
+            if (Expired()) End(RV::Outcome::Invalid, "slot 1's puppet never took a pose");
+            return;
+        }
+        const FVector f = E::GetActorForwardVector(rp->GetActor());
+        const FVector spot{at.X + f.X * kAheadCm, at.Y + f.Y * kAheadCm, at.Z + 20.f};
+        g_blade = ue_wrap::item_spawn::Spawn(kBlade, spot);
+        const bool rock = arm != Arm::Forged;
+        if (rock) g_target = ue_wrap::item_spawn::Spawn(kTarget, FVector{spot.X, spot.Y + 60.f, spot.Z});
+        if (!g_blade || (rock && !g_target)) return End(RV::Outcome::Invalid, "the drill's props did not spawn");
+        Next(Step::Bind);
+        return;
+    }
+    case Step::Bind: {
+        const uint32_t eid = EidOf(g_blade), teid = g_target ? EidOf(g_target) : 0;
+        if (!eid || (g_target && !teid)) {
+            if (Expired()) End(RV::Outcome::Invalid, "a laid prop never took an element id");
+            return;
+        }
+        g_base = VS::GetCounts();
+        DC::Say("vstick armed " + std::to_string(eid) + " " + std::to_string(teid));
+        UE_LOGI("%shost: laid the blade (eid %u)%s", kHead, eid, teid ? " and the rock it will stick into" : "");
+        Next(Step::Act);
+        return;
+    }
+    case Step::Act: {
+        if (arm == Arm::Join) {   // the host's own stick, before the joiner comes
+            if (!HardHit(g_blade, g_target)) return End(RV::Outcome::Invalid, "the hard hit did not run");
+            Next(Step::Read);
+            return;
+        }
+        if (!DC::SeenHas("vstick c1 seen")) {
+            if (Expired()) End(RV::Outcome::Invalid, "the client never saw its copy");
+            return;
+        }
+        if (arm == Arm::Host && !HardHit(g_blade, g_target)) return End(RV::Outcome::Invalid, "the hard hit did not run");
+        Next(Step::Read);
+        return;
+    }
+    case Step::Read: {
+        const VS::Counts c = VS::GetCounts();
+        std::string rest;
+        if (arm == Arm::Host) {
+            if (!DC::SeenRestOf("vstick c1 frozen=", &rest)) break;
+            void* parent = nullptr;
+            const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
+            return End(host && rest == "1 attached=1" ? RV::Outcome::Pass : RV::Outcome::Fail,
+                       std::string("a hard hit on the host's blade into a rock: the host's copy stuck and hung=") +
+                           (host ? "1" : "0") + ", the client's frozen=" + rest);
+        }
+        if (arm == Arm::Client) {
+            if (!DC::SeenHas("vstick c1 stuck here")) break;
+            if (++g_ticks < kSettle) return;
+            // The frozen flag rides the client's own rows; the hang from the rock is the granted stick's alone.
+            void* parent = nullptr;
+            const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
+            return End(host && c.granted > g_base.granted ? RV::Outcome::Pass : RV::Outcome::Fail,
+                       std::string("the client's stick of the blade it drives into a rock: the host granted ") +
+                           std::to_string(c.granted - g_base.granted) + ", the host's copy stuck and hung=" + (host ? "1" : "0"));
+        }
+        if (arm == Arm::Forged) {
+            if (c.granted > g_base.granted)
+                return End(RV::Outcome::Fail, "a stick asked for a blade the client does not drive was granted");
+            if (c.refused > g_base.refused)
+                return End(Frozen(g_blade) ? RV::Outcome::Fail : RV::Outcome::Pass,
+                           std::string("a stick asked for a blade the client does not drive: refused, the host's copy frozen=") +
+                               (Frozen(g_blade) ? "1" : "0"));
+            break;
+        }
+        // Join: once slot 2's world is up the host names the blade again, since a joiner reads no chat from before it came.
+        if (!g_named2 && s.IsSlotWorldReady(2)) {
+            DC::Say("vstick armed2 " + std::to_string(EidOf(g_blade)) + " " + std::to_string(EidOf(g_target)));
+            g_named2 = true;
+        }
+        // The joiner's copy hangs from its copy of the rock, as the host's does.
+        if (!DC::SeenRestOf("vstick c2 joined ", &rest)) break;
+        void* parent = nullptr;
+        const bool hostOn = E::GetAttachParentActor(g_blade, parent) && parent == g_target && Frozen(g_blade);
+        return End(hostOn && rest == "frozen=1 attached=1" ? RV::Outcome::Pass : RV::Outcome::Fail,
+                   std::string("the host's blade stuck in the rock before the join (host attached=") + (hostOn ? "1" : "0") +
+                       "): the joiner's copy " + rest);
+    }
+    default:
+        return;
+    }
+    if (Expired()) End(RV::Outcome::Invalid, "the other side's word never came");
+}
+
+// ---- CLIENTS ----
+void ClientTick(N::Session& s, Arm arm, uint8_t me) {
+    std::string armed;
+    if (g_step == Step::Wait) {
+        if (!coop::net_pump::HasAnnouncedWorldReady()) return;
+        if (me == 1) DC::Say("vstick c1 ready");
+        Next(Step::Bind);
+        return;
+    }
+    if (g_step != Step::Bind && g_step != Step::Act && g_step != Step::Read) return;
+    if (!DC::SeenRestOf(arm == Arm::Join ? "vstick armed2 " : "vstick armed ", &armed)) {
+        if (Expired()) Next(Step::Done);
+        return;
+    }
+    char* end = nullptr;
+    const uint32_t eid = std::strtoul(armed.c_str(), &end, 10);
+    const uint32_t teid = std::strtoul(end, nullptr, 10);
+    g_blade = CopyOf(eid);
+    if (!g_blade) return;
+    if (arm == Arm::Join) {   // slot 2 alone, the joiner: its copy and its copy of the rock, once its world is up
+        if (me != 2 || ++g_ticks < kSettle) return;
+        void* const rock = CopyOf(teid);
+        void* parent = nullptr;
+        const bool attached = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
+        DC::Say(std::string("vstick c2 joined frozen=") + (Frozen(g_blade) ? "1" : "0") + " attached=" + (attached ? "1" : "0"));
+        Next(Step::Done);
+        return;
+    }
+    if (me != 1) return;
+    if (g_step == Step::Bind) {
+        // The client arm waits for the laid blade to land: the host's coast of its fall refuses a claim (HostAuthored).
+        if (arm == Arm::Client && ++g_ticks < kSettle) return;
+        DC::Say("vstick c1 seen");
+        Next(Step::Act);
+        return;
+    }
+    if (g_step == Step::Act) {
+        if (arm == Arm::Host) { Next(Step::Read); return; }
+        if (arm == Arm::Client) {
+            // The host's grant, not the pending claim: until it lands the host drives its own copy. A refused claim's
+            // entry closes, and the claim is sent again once its backoff passes.
+            const auto st = coop::prop_syncer::dev::EntryOf(eid).state;
+            if (st == coop::prop_syncer::dev::EntryState::None) coop::prop_syncer::Claim(g_blade, N::PropSyncReason::DevDrill);
+            if (st != coop::prop_syncer::dev::EntryState::Syncing) {
+                if (Expired()) Next(Step::Done);
+                return;
+            }
+            void* const rock = CopyOf(teid);
+            if (!rock || !HardHit(g_blade, rock)) { Next(Step::Done); return; }
+            Next(Step::Read);
+            return;
+        }
+        // Forged: a raw ask for the host's blade, which this client does not drive.
+        N::VelocityStickPayload p{};
+        N::WireKeyFromString(ue_wrap::prop::GetInteractableKeyString(g_blade), p.key);
+        p.eid = eid;
+        p.stuck = N::kVelocityStuck;
+        FVector at{};
+        E::TryGetActorLocation(g_blade, at);
+        p.x = at.X; p.y = at.Y; p.z = at.Z;
+        s.SendReliable(N::ReliableKind::VelocityStickAsk, &p, sizeof(p));
+        UE_LOGI("%sclient: a raw VelocityStickAsk sent for eid %u", kHead, eid);
+        Next(Step::Done);
+        return;
+    }
+    if (++g_ticks < kSettle) return;
+    if (arm == Arm::Host) {
+        void* const rock = CopyOf(teid);
+        void* parent = nullptr;
+        const bool hung = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
+        DC::Say(std::string("vstick c1 frozen=") + (Frozen(g_blade) ? "1" : "0") + " attached=" + (hung ? "1" : "0"));
+    }
+    else if (Frozen(g_blade)) DC::Say("vstick c1 stuck here");
+    else if (!Expired()) return;   // its own copy has not stuck yet: the host's bound says INVALID
+    Next(Step::Done);
+}
+
+}  // namespace
+
+void Tick(N::Session* s) {
+    const Arm arm = ArmOf();
+    if (arm == Arm::Off || !s || !s->running() || !s->connected() || g_step == Step::Done) return;
+    if (s->role() == N::Role::Host) HostTick(*s, arm);
+    else ClientTick(*s, arm, coop::players::Registry::Get().LocalPeerId());
+}
+
+void OnDisconnect() {
+    if (g_step == Step::Done) return;
+    g_step = Step::Wait;
+    g_stepMs = 0;
+    g_ticks = 0;
+    g_blade = g_target = nullptr;
+    g_named2 = false;
+}
+
+}  // namespace coop::dev::velocity_stick_drill

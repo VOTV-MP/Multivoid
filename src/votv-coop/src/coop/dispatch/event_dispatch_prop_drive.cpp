@@ -24,6 +24,7 @@
 #include "coop/props/dingus_sync.h"  // a found dingus: a client's report, the host's word
 #include "coop/props/prop_pry_host.h"      // a client's pry ask, judged by the host
 #include "coop/props/prop_pry_sync.h"      // the host's pried-prop state, applied by a client
+#include "coop/props/velocity_stick.h"     // a blade's stick: the host's state, a client's ask
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors
 #include "coop/props/prop_syncer.h"        // the client's answer receiver
@@ -590,6 +591,34 @@ bool HandlePropDriveEvent(net::Session& session,
             break;
         }
         coop::prop_pry_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::VelocityStick:
+    case net::ReliableKind::VelocityStickAsk: {
+        // VelocityStick HOST->CLIENT, VelocityStickAsk CLIENT->HOST: a thrown blade's stick (coop/props/velocity_stick).
+        // Never relayed. The exact size, the direction, both keys, the stuck value and every number are checked here; the
+        // host's judge of an ask is the lane's.
+        const bool ask = msg.kind == net::ReliableKind::VelocityStickAsk;
+        const bool fromOk = ask ? (session.role() == net::Role::Host && msg.senderPeerSlot >= 1 &&
+                                   msg.senderPeerSlot < net::kMaxPeers)
+                                : (session.role() == net::Role::Client && msg.senderPeerSlot == 0);
+        if (!fromOk || msg.payloadLen != sizeof(net::VelocityStickPayload)) {
+            UE_LOGW("event_feed: %s dropped (role, sender slot %d or length %zu)", ask ? "VelocityStickAsk" : "VelocityStick",
+                    msg.senderPeerSlot, static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::VelocityStickPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const bool numbers = std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) && std::isfinite(p.pitch) &&
+                             std::isfinite(p.yaw) && std::isfinite(p.roll);
+        if (p.key.len == 0 || p.key.len > sizeof(p.key.data) || p.struckKey.len > sizeof(p.struckKey.data) ||
+            p.stuck > net::kVelocityStuckQuiet || !numbers) {
+            UE_LOGW("event_feed: %s from slot %d dropped (a key length, the stuck value %u or a pose that is not a number)",
+                    ask ? "VelocityStickAsk" : "VelocityStick", msg.senderPeerSlot, static_cast<unsigned>(p.stuck));
+            break;
+        }
+        if (ask) coop::velocity_stick::OnAsk(p, static_cast<uint8_t>(msg.senderPeerSlot));
+        else coop::velocity_stick::OnState(p);
         break;
     }
     case net::ReliableKind::BucketState:
