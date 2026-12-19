@@ -179,7 +179,7 @@ CFG_FLAG(egg_drill, "egg_drill", "dev", false, "VOTVCOOP_EGG_DRILL",
     "npc lane's largest population); the client says how many NPC mirrors it holds every 5 s and "
     "DONE 30 s after more than 100 exist, so the run's [perf] lines show what the eggs cost it. "
     "MUTATES the world (an event), so it is armed per run.")
-CFG_ENUM(command_drill, "command_drill", "dev", "off", "off|on|red|grant|grantred|hostdeny|goto|gotored|gotodeny|gotostate",
+CFG_ENUM(command_drill, "command_drill", "dev", "off", "off|on|red|grant|grantred|hostdeny|goto|gotored|gotodeny|gotostate|perm|permred",
     "VOTVCOOP_COMMAND_DRILL",
     "Commands drill: once its world is ready, this peer submits /help and an unknown command, then a "
     "line one byte too long for a request (and, on the host, one of exactly the limit), then (a "
@@ -191,7 +191,11 @@ CFG_ENUM(command_drill, "command_drill", "dev", "off", "off|on|red|grant|grantre
     "the tp nodes with /mv and revokes them at the end, gotodeny grants nothing): players "
     "are moved to players by /tp and /tphere and the peer that ran the command judges it; gotored "
     "expects the host's pose and must fail; gotodeny expects both refused; gotostate logs what /tp does "
-    "to a standing, ragdolled and dead caller, and that a seated caller is refused and stays.")
+    "to a standing, ragdolled and dead caller, and that a seated caller is refused and stays. perm / "
+    "permred (the host and a client): the host grants the client multivoid.kick with /mv and takes it "
+    "back; the client sees the projected bit set, then clear, in the host's writes, with no rejoin; "
+    "permred makes the host send the bits from before the grant, so the client fails at its first "
+    "write after the grant.")
 CFG_ENUM(mv_drill, "mv_drill", "dev", "off", "off|on|red", "VOTVCOOP_MV_DRILL",
     "Drill (BOTH peers): /mv end to end -- on runs the script, red expects a wrong reply at step 5.1.")
 CFG_ENUM(stats_probe, "stats_probe", "dev", "off", "off|on|red", "VOTVCOOP_STATS_PROBE",

@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/command_drill_goto.h"
+#include "coop/dev/command_drill_perm.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/join_progress.h"
@@ -23,7 +24,7 @@ namespace {
 
 namespace CS = coop::command_sync;
 
-enum class Mode : uint8_t { Off, On, Red, Grant, GrantRed, HostDeny, Goto, GotoRed, GotoDeny, GotoState };
+enum class Mode : uint8_t { Off, On, Red, Grant, GrantRed, HostDeny, Goto, GotoRed, GotoDeny, GotoState, Perm, PermRed };
 
 Mode ModeNow() {
     static const Mode mode = [] {
@@ -37,6 +38,8 @@ Mode ModeNow() {
                : v == "gotored"   ? Mode::GotoRed
                : v == "gotodeny"  ? Mode::GotoDeny
                : v == "gotostate" ? Mode::GotoState
+               : v == "perm"      ? Mode::Perm
+               : v == "permred"   ? Mode::PermRed
                                   : Mode::Off;
     }();
     return mode;
@@ -51,6 +54,15 @@ bool GotoArmOf(command_drill_goto::Arm& arm) {
     case Mode::GotoRed: arm = command_drill_goto::Arm::GotoRed; return true;
     case Mode::GotoDeny: arm = command_drill_goto::Arm::GotoDeny; return true;
     case Mode::GotoState: arm = command_drill_goto::Arm::GotoState; return true;
+    default: return false;
+    }
+}
+
+// The perm arms run their own script (command_drill_perm.cpp); false for every other mode.
+bool PermArmOf(command_drill_perm::Arm& arm) {
+    switch (ModeNow()) {
+    case Mode::Perm: arm = command_drill_perm::Arm::Perm; return true;
+    case Mode::PermRed: arm = command_drill_perm::Arm::PermRed; return true;
     default: return false;
     }
 }
@@ -223,6 +235,8 @@ void Tick(coop::net::Session* session) {
     if (ModeNow() == Mode::Off || !session || !session->running()) return;
     command_drill_goto::Arm gotoArm = command_drill_goto::Arm::Goto;
     if (GotoArmOf(gotoArm)) return command_drill_goto::Tick(session, gotoArm);
+    command_drill_perm::Arm permArm = command_drill_perm::Arm::Perm;
+    if (PermArmOf(permArm)) return command_drill_perm::Tick(session, permArm);
     switch (g_phase) {
     case Phase::Ready:
         g_isHost = session->role() == coop::net::Role::Host;
@@ -273,6 +287,7 @@ void Tick(coop::net::Session* session) {
 
 void OnDisconnect() {
     command_drill_goto::OnDisconnect();
+    command_drill_perm::OnDisconnect();
     CS::SetReplyObserver(nullptr);
     g_phase = Phase::Ready;
     g_replies = 0;

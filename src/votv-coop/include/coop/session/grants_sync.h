@@ -19,6 +19,15 @@ namespace coop::session::grants_sync {
 // client does nothing.
 void HostTick(coop::net::Session& session);
 
+// Dev only, set by the command drill's red arm (command_drill=permred) and cleared at its end; off by
+// default. While on, a client that was already sent bits is sent those same bits on every tick, whatever
+// the host's model says now: the host's stale write the drill's client must catch. Game thread.
+void DevForceStaleSend(bool on);
+
+// Dev only: true once the host has sent the client in `slot` its first bits. The red arm engages its override only
+// after it, since the override resends what was sent. Game thread.
+bool BitsSentTo(int slot);
+
 // Game thread, the state family's receiver: a client takes its own bits from the host.
 void HandleGrants(coop::net::Session& session, const coop::net::Session::ReliableMessage& msg);
 

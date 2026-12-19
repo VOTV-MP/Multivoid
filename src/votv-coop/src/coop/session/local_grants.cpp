@@ -5,6 +5,9 @@
 #include "coop/net/session.h"
 #include "coop/net/session_serial.h"
 
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/log.h"
+
 #include <atomic>
 
 namespace coop::session::local_grants {
@@ -15,8 +18,9 @@ namespace G = coop::permissions::grants;
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<uint64_t> g_packed{0};
 
-// Game thread: set and called there alone, so a plain pointer.
-void (*g_bitsObserver)() = nullptr;
+// Game thread: added and called there alone, so a plain array.
+using BitsObserver = void (*)(uint32_t serial, uint32_t bits);
+BitsObserver g_bitsObservers[kMaxBitsObservers] = {};
 
 }  // namespace
 
@@ -42,10 +46,29 @@ bool AnyDevLocal() {
 uint32_t AppliedSerial() { return static_cast<uint32_t>(g_packed.load(std::memory_order_acquire) >> 32); }
 
 void SetBits(uint32_t serial, uint32_t bits) {
+    UE_ASSERT_GAME_THREAD("local_grants::SetBits");
     g_packed.store(G::Pack(serial, bits), std::memory_order_release);
-    if (g_bitsObserver) g_bitsObserver();
+    for (const BitsObserver fn : g_bitsObservers)
+        if (fn) fn(serial, bits);
 }
 
-void SetBitsObserver(void (*fn)()) { g_bitsObserver = fn; }
+bool AddBitsObserver(void (*fn)(uint32_t serial, uint32_t bits)) {
+    UE_ASSERT_GAME_THREAD("local_grants::AddBitsObserver");
+    if (!fn) return false;
+    for (const BitsObserver held : g_bitsObservers)
+        if (held == fn) return true;
+    for (BitsObserver& slot : g_bitsObservers) {
+        if (slot) continue;
+        slot = fn;
+        return true;
+    }
+    // Registration is once per surface, so a full list is a build error of the surface: said once, loudly.
+    static bool s_saidFull = false;
+    if (!s_saidFull) {
+        s_saidFull = true;
+        UE_LOGE("local_grants: the bits observer list is full (%u) -- an observer was refused", kMaxBitsObservers);
+    }
+    return false;
+}
 
 }  // namespace coop::session::local_grants

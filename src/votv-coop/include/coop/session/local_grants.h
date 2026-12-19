@@ -34,13 +34,16 @@ bool AnyDevLocal();
 // Any thread.
 uint32_t AppliedSerial();
 
-// Game thread, the writer: one release store of the packed `serial` and `bits`, then the observer, if
-// one is set. The observer is called on EVERY call, whether or not the bits differ: a rejoin writes the
-// same bits under a new serial, and a page open across it must read again.
+// Game thread, the writer: one release store of the packed `serial` and `bits`, then every observer, in
+// the order added, with what was written. They are called on EVERY call, whether or not the bits differ:
+// a rejoin writes the same bits under a new serial, and a page open across it must read again.
 void SetBits(uint32_t serial, uint32_t bits);
 
-// Game thread: the one function called after each SetBits, set by `ui` so an open page re-reads the
-// bits it shows; nullptr clears.
-void SetBitsObserver(void (*fn)());
+// Game thread: adds a function called after each SetBits with the serial and bits just written, so a surface re-reads
+// what it shows. Today the command drill is the one subscriber (it sees each write as an event); the pause menu
+// pages subscribe next. At most kMaxBitsObservers, and a refusal is logged as an error once; a function added twice
+// is kept once. False when the list is full or `fn` is null.
+inline constexpr unsigned kMaxBitsObservers = 4;
+bool AddBitsObserver(void (*fn)(uint32_t serial, uint32_t bits));
 
 }  // namespace coop::session::local_grants
