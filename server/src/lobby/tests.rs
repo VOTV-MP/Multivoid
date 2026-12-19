@@ -258,3 +258,48 @@ fn the_spent_set_fits_the_masters_memory_budget() {
     // 16 MiB of the unit's 128M: the set must never be the reason the master is killed.
     assert!(MAX_SPENT * SPENT_ENTRY_BYTES <= 16 << 20, "MAX_SPENT outgrew its memory budget");
 }
+
+/// A row in the table at `ip`, listed or not; its public id.
+fn row_with(state: &mut MasterState, ip: &str, listed: bool, conn: &str, port: i64) -> String {
+    let mut lo = Lobby::new(ip);
+    lo.listed = listed;
+    lo.conn = conn.to_string();
+    lo.direct_port = port;
+    let id = lo.lobby_id.clone();
+    state.lobby_by_public.insert(id.clone(), lo.session_id.clone());
+    state.lobbies.insert(lo.session_id.clone(), lo);
+    id
+}
+
+#[test]
+fn a_hidden_lobby_is_answered_as_an_id_nobody_holds_byte_for_byte() {
+    let mut state = MasterState::new();
+    let hidden = row_with(&mut state, "198.51.100.30", false, "p2p", 0);
+    let hidden_direct = row_with(&mut state, "198.51.100.31", false, "direct", 7777);
+    let join = |state: &mut MasterState, id: &str| {
+        let (status, body) = super::h_join(state, "203.0.113.9", &serde_json::json!({"lobbyId": id}));
+        (status, serde_json::to_vec(&body).unwrap())
+    };
+    let unknown = join(&mut state, "0000000000000000");
+    assert_eq!(unknown.0, 404);
+    assert_eq!(unknown.1, br#"{"error":"lobby not found"}"#);
+    assert_eq!(join(&mut state, &hidden), unknown, "a hidden Brokered row answered differently from an unknown id");
+    assert_eq!(join(&mut state, &hidden_direct), unknown, "a hidden Direct row answered differently from an unknown id");
+}
+
+#[test]
+fn a_listed_lobby_still_joins_by_its_id_and_a_shown_one_joins_again() {
+    let mut state = MasterState::new();
+    let p2p = row_with(&mut state, "198.51.100.30", true, "p2p", 0);
+    let direct = row_with(&mut state, "198.51.100.31", true, "direct", 7777);
+    let (status, body) = super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": p2p}));
+    assert_eq!((status, body["conn"].as_str()), (200, Some("p2p")));
+    let (status, body) = super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": direct}));
+    assert_eq!((status, body["conn"].as_str(), body["addr"].as_str()), (200, Some("direct"), Some("198.51.100.31:7777")));
+    // The host hides it, then shows it again: the id answers only while it is listed.
+    let sid = state.lobby_by_public[&direct].clone();
+    state.lobbies.get_mut(&sid).unwrap().listed = false;
+    assert_eq!(super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": direct})).0, 404);
+    state.lobbies.get_mut(&sid).unwrap().listed = true;
+    assert_eq!(super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": direct})).0, 200);
+}

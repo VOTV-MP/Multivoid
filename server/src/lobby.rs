@@ -540,13 +540,12 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
         Some(s) => s.to_string(),
         None => return (400, json!({"error": "lobbyId required"})),
     };
-    let sid = match state.lobby_by_public.get(&pub_id) {
-        Some(s) => s.clone(),
-        None => return (404, json!({"error": "lobby not found"})),
-    };
-    let lo = match state.lobbies.get(&sid) {
-        Some(lo) => lo,
-        None => return (404, json!({"error": "lobby not found"})),
+    // A hidden row is answered exactly as an id nobody holds, through the same return: the public id of
+    // a lobby whose host chose not to be listed is a capability the host handed out itself (a code, an
+    // address), and the master must not confirm one it was merely guessed or scraped at.
+    let found = state.lobby_by_public.get(&pub_id).and_then(|sid| state.lobbies.get(sid)).filter(|lo| lo.listed);
+    let Some(lo) = found else {
+        return (404, json!({"error": "lobby not found"}));
     };
     // lo.locked is a browser UI hint, and THE GATE BEHIND IT NOW EXISTS (2026-08-31, game
     // proto 149): a joiner proves knowledge of the lobby password inside the peer-admission
@@ -598,8 +597,8 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
     (200, Value::Object(resp))
 }
 
-/// Every lobby the master lists: the one place `listed` is read. The list, the detail and the find walk
-/// only this; `h_join` is the way in and not a listing, so it keeps its own lookup.
+/// Every lobby the master lists: the one place the LISTINGS read `listed`. The list, the detail and the find
+/// walk only this; `h_join` is the way in and not a listing, so it keeps its own lookup and its own read.
 pub fn listed_lobbies(state: &MasterState) -> impl Iterator<Item = &Lobby> {
     state.lobbies.values().filter(|lo| lo.listed)
 }
