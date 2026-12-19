@@ -2,6 +2,7 @@
 
 #include "ui/host_bar.h"
 
+#include "coop/session/host_intent.h"
 #include "coop/session/host_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/text/utf8_codec.h"
@@ -50,6 +51,14 @@ constexpr const wchar_t* kListName = L"CanvasPanel_325";
 ue_wrap::CachedObjRef g_bar;      // the bar's button
 ue_wrap::CachedObjRef g_screen;   // the slot screen it stands in
 void* g_menu = nullptr;           // the menu it was built for (compared, never dereferenced)
+// The menu a failure was decided for: said once and left, since the same menu's screen will not change and the inject asks
+// every second. Slot-checked, so a rebuilt menu at the reused address is a new menu.
+ue_wrap::CachedObjRef g_failedFor;
+
+bool Latch(void* menu) {
+    g_failedFor.Set(menu);
+    return false;
+}
 
 // A canvas slot's offsets (left, top, right, bottom), read from the slot's LayoutData (its first four floats), and the slot.
 bool ReadOffsets(void* widget, void*& slot, float (&m)[4]) {
@@ -69,6 +78,11 @@ bool WriteOffsets(void* slot, const float (&m)[4]) {
 // no disabled state to keep current, so the answer is given here.
 void OnBarClicked(void* /*button*/, void* /*params*/) {
     if (coop::join_progress::Active() || ui::host_session_settings::IsOpen()) return;
+    // A Play that is already under way (an armed intent) is not pressed twice.
+    if (coop::host_intent::CurrentState() != coop::host_intent::State::None) {
+        coop::host_notice::Say(l10n::T("Already starting..."));
+        return;
+    }
     void* const screen = SSS::MainMenuScreen();
     if (!screen) return;
     const std::wstring slot = SSS::SelectedSlot(screen);
@@ -125,12 +139,14 @@ void Forget() {
     if (void* const old = g_bar.Get()) WC::UnbindClicked(old);
     g_bar.Reset();
     g_screen.Reset();
+    g_failedFor.Reset();
     g_menu = nullptr;
 }
 
 bool Install(void* menu) {
     if (!menu) return false;
     if (Placed(menu)) return true;
+    if (g_failedFor.Is(menu)) return false;   // decided and said for this menu
     if (ue_wrap::engine::CurrentLevelName() != L"menu") return false;
     void* const screen = NS::DonorField(menu, L"umg_saveSlots");
     void* const play = NS::DonorField(screen, L"button_play");
@@ -138,19 +154,15 @@ bool Install(void* menu) {
     if (g_screen.Is(screen)) {
         // The room was made in this very screen and its bar is gone: nothing here may make it twice, so it is said and left.
         UE_LOGE("host_bar: the bar of this slot screen is gone and its room is already made -- no second bar");
-        g_menu = menu;
-        return false;
+        return Latch(menu);
     }
+    // Nothing is spawned or written until the layout is found and every slot of it read: a screen that is not as measured is
+    // left exactly as the game made it.
     Layout lay;
     if (!FindLayout(play, lay)) {
-        // Said once per slot screen: the inject retries every second, and the same screen's layout will not change.
-        static void* s_saidFor = nullptr;
-        if (s_saidFor != screen) {
-            s_saidFor = screen;
-            UE_LOGW("host_bar: the slot screen's layout is not as measured (band=%p grid=%p list=%p) -- no bar", lay.band,
-                    lay.grid, lay.list);
-        }
-        return false;
+        UE_LOGW("host_bar: the slot screen's layout is not as measured (band=%p grid=%p list=%p) -- no bar", lay.band, lay.grid,
+                lay.list);
+        return Latch(menu);
     }
     void* bandSlot = nullptr;
     void* gridSlot = nullptr;
@@ -159,23 +171,24 @@ bool Install(void* menu) {
     if (!ReadOffsets(lay.band, bandSlot, band) || !ReadOffsets(lay.grid, gridSlot, grid) ||
         !ReadOffsets(lay.list, listSlot, list)) {
         UE_LOGW("host_bar: a canvas slot of the slot screen could not be read -- no bar");
-        return false;
+        return Latch(menu);
     }
 
     // The bar first, in a HorizontalBox the band's canvas slot places (the button kit builds into a box): nothing of the layout
-    // is changed until the bar and its click exist.
+    // is changed until the bar and its click exist. The box is attached to the band last of these, so a failure before that
+    // leaves the band as it was, and one after removes the box again.
     void* const row = NS::Spawn(L"HorizontalBox", lay.band);
     void* const bar = row ? NS::BuildButton(row, play, coop::text::FromUtf8Lossy(l10n::T("Host this game (multiplayer)")).c_str(),
                                             NS::kPickListBtnPx)
                           : nullptr;
     if (!bar) {
         UE_LOGW("host_bar: the bar could not be built");
-        return false;
+        return Latch(menu);
     }
     NS::SetHSlot(NS::SlotOf(bar), 1.f, NS::kFill, NS::kFill);
     if (!WC::BindClicked(bar, &OnBarClicked)) {
         UE_LOGE("host_bar: the bar's click could not be bound -- no bar");
-        return false;
+        return Latch(menu);
     }
     void* const barSlot = U::AddChild(lay.band, row);
     const float anchors[4] = {0.f, 0.f, 1.f, 0.f};   // across the band's top
@@ -184,7 +197,8 @@ bool Install(void* menu) {
         !WriteOffsets(barSlot, place)) {
         UE_LOGE("host_bar: the bar could not be placed in the band (slot=%p)", barSlot);
         WC::UnbindClicked(bar);
-        return false;
+        if (barSlot) U::RemoveChild(lay.band, row);
+        return Latch(menu);
     }
 
     // The room: the band grows upward by the bar's height, the grid starts below the bar and the save list ends above it, so

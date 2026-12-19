@@ -25,6 +25,7 @@
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <windows.h>
 
@@ -133,6 +134,31 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
     E::SetTextBlockColorDispatch(g_status, col);
 }
 
+// The window's whole screen gone: its fields, click rows, pin and place on the viewport (ReleaseScreen) and every handle, so the
+// next tick builds fresh. The window may live only while it can be shown on this menu: the pin roots the window's whole tree,
+// which through its outer chain would anchor the dead menu's world past the travel.
+void ForgetScreen() {
+    ReleaseScreen();
+    g_root = nullptr; g_box = nullptr; g_scrim = nullptr; g_status = nullptr;
+    g_backBtn = nullptr; g_hostBtn = nullptr; g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
+    g_listedImage = nullptr;
+    g_buildAttempts = 0;
+    g_wantOpen = false;
+    g_lastStatus.clear();   // the widget it cached is gone with the screen
+    g_haveStatus = false;
+}
+
+// The level travel ends every menu's window at once: it goes at the world change, not at the next menu's first tick, which may
+// be a whole session away.
+void OnWorldChange() noexcept { ForgetScreen(); }
+
+// The notice sink (host_notice::SetWindowSink): while the window is open an outcome of hosting reads on its status line.
+bool PaintNotice(const std::string& text, bool failed) {
+    if (!g_shown || !g_status) return false;
+    SetStatus(Widen(text), failed ? kBad : kText);
+    return true;
+}
+
 // The default session name: what the browser lists a server by, "<nick>'s game", derived where the row is read.
 std::string DefaultName() {
     const std::string nick = coop::session_manager::Nickname();
@@ -177,6 +203,11 @@ void Hide(const char* why);
 // The one host action in the tree: check what can be refused, arm the intent, close the window, and run the game's own Play. No
 // hosting rule is authored here (host_start and host_intent own them).
 void DoHost() {
+    // One intent at a time: a second press while the first is under way would press the game's Play again.
+    if (coop::host_intent::CurrentState() != coop::host_intent::State::None) {
+        SetStatus(Wide(l10n::T("Already starting...")), kBad);
+        return;
+    }
     const std::string pw = g_locked ? TF::Text(g_pwField) : std::string();
     if (g_locked && pw.empty()) {
         // A lock with no secret is refused, not announced: the player emptied the box, so they type one or choose Anyone.
@@ -235,6 +266,9 @@ void DoHost() {
         l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: %s"), why.c_str());
         coop::host_notice::Say(text, coop::host_state::HostStatusKind::Failed);
     }
+    // The window closed before the Play: it has nothing left to show on this menu, and the game's travel must not find it pinned.
+    // A menu that stays (the version panel, a refused Play) builds it again at the next Host.
+    ForgetScreen();
 }
 
 // Back closes the window; the Start game screen it stands over is still there, as the player left it.
@@ -367,22 +401,28 @@ void Open() {
 
 bool IsOpen() { return g_shown; }
 
+void OnMenuGone() {
+    ForgetScreen();
+    g_menu = nullptr;
+}
+
 void* HostButton() { return g_hostBtn; }
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
 
+    static bool sWired = false;
+    if (!sWired) {
+        sWired = true;
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+        coop::host_notice::SetWindowSink(&PaintNotice);
+    }
+
     if (menu != g_menu) {
         g_menu = menu;
         // Release, not Destroy: the widgets died with the menu instance, so the field unhooks its focus and frees its handle
         // without dispatching RemoveChild into a dead tree.
-        ReleaseScreen();
-        g_root = nullptr; g_box = nullptr; g_scrim = nullptr; g_status = nullptr;
-        g_backBtn = nullptr; g_hostBtn = nullptr; g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
-        g_listedImage = nullptr;
-        g_buildAttempts = 0;
-        g_lastStatus.clear();   // the widget it cached is gone with the menu
-        g_haveStatus = false;
+        ForgetScreen();
     }
 
     if (!g_root) {

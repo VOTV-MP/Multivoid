@@ -70,11 +70,13 @@ bool BuildScreen(void* switcher) {
         !NR::BuildRow(section, Wide(l10n::T("Who may join")).c_str(), who) ||
         !NR::BuildRow(section, Wide(l10n::T("Password")).c_str(), password) ||
         !NR::BuildRow(section, Wide(l10n::T("Show in the server browser")).c_str(), listed) ||
-        !NR::BuildRow(section, Wide(l10n::T("Hosted with")).c_str(), hosting))
+        !NR::BuildRow(section, Wide(l10n::T("Hosted with")).c_str(), hosting)) {
+        ReleaseScreen();
         return false;
+    }
 
     g_nameField = TF::Create(name.controls, Wide(l10n::Tc("field hint", "server name")).c_str(), kNameMaxBytes, kFieldW);
-    if (!g_nameField) return false;
+    if (!g_nameField) { ReleaseScreen(); return false; }
     g_whoBtn = NR::BuildValueButton(who, L"");
     // 64, matching the join prompt: the authoring side must not truncate what the joining side accepts. An empty box says
     // "(none)" in grey: the foreground is what the hint is drawn from.

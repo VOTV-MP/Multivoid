@@ -623,6 +623,10 @@ msgstr "已是默认值。"
 msgid "Already in"
 msgstr "已在其中"
 
+#: src/ui/host_bar.cpp src/ui/host_session_settings.cpp
+msgid "Already starting..."
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 #, fuzzy
 msgid "Also refuse their address"
@@ -987,6 +991,10 @@ msgstr ""
 #| msgid "Host failed [%1$s]: %2$s (%3$s)"
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr "开房失败 [%1$s]：%2$s（%3$s）"
+
+#: src/coop/session/host_start.cpp
+msgid "Could not start multiplayer: another host action is still running."
+msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy

@@ -590,6 +590,10 @@ msgstr ""
 msgid "Already in"
 msgstr ""
 
+#: src/ui/host_bar.cpp src/ui/host_session_settings.cpp
+msgid "Already starting..."
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Also refuse their address"
 msgstr ""
@@ -892,6 +896,10 @@ msgstr ""
 #: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
+msgstr ""
+
+#: src/coop/session/host_start.cpp
+msgid "Could not start multiplayer: another host action is still running."
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp

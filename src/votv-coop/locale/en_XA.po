@@ -472,6 +472,9 @@ msgstr "[[Already at its default.]]"
 msgid "Already in"
 msgstr "[[Already in]]"
 
+msgid "Already starting..."
+msgstr "[[Already starting...]]"
+
 msgid "Also refuse their address"
 msgstr "[[Also refuse their address]]"
 
@@ -701,6 +704,9 @@ msgstr "[[Could not start multiplayer: [%1$s] %2$s]]"
 #, c-format
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr "[[Could not start multiplayer: [%1$s] %2$s (%3$s)]]"
+
+msgid "Could not start multiplayer: another host action is still running."
+msgstr "[[Could not start multiplayer: another host action is still running.]]"
 
 msgid "Could not start that connection -- another action is already in flight."
 msgstr "[[Could not start that connection -- another action is already in flight.]]"

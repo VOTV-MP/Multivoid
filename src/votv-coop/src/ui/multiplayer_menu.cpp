@@ -348,6 +348,7 @@ void OnMenuGone(void*) {
     g_buttonStartOff = g_txtVersionOff = g_switcherOff = -1;
     g_join.Forget();
     ui::host_bar::Forget();
+    ui::host_session_settings::OnMenuGone();
 }
 
 }  // namespace

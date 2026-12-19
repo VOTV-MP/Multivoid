@@ -26,4 +26,8 @@ void* HostButton();
 // Driven from the main-menu tick observer, beside the browser's.
 void OnMenuTick(void* menu, void* switcher);
 
+// The menu's class left: the window is released at once (it is pinned, and a pin must not outlive the menu it was built on). The
+// window also goes at the host press and at every level travel.
+void OnMenuGone();
+
 }  // namespace ui::host_session_settings
