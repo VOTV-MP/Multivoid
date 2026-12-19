@@ -176,7 +176,7 @@ void SyncEnabled() {
     if (g_enabledFor == state) return;
     // The latch is set only when the write landed, so a refused one is tried again next repaint.
     if (!g_join) return;
-    if (U::SetWidgetEnabled(g_join, state == 1)) g_enabledFor = state;
+    if (NS::SetFooterButtonEnabled(g_join, state == 1)) g_enabledFor = state;
 }
 
 void Forget() {

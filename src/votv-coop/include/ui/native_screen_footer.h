@@ -27,4 +27,9 @@ void* BuildFooterSecondary(void* footer, void* donorBtn, const wchar_t* label);
 // The primary action: a spacer that takes the rest of the row, then the button at the right edge.
 void* BuildFooterPrimary(void* footer, void* donorBtn, const wchar_t* label);
 
+// Enables or disables a footer button. The button has ONE label, and its colour is written here from the state: the label
+// colour of an enabled button, the dim colour of a disabled one. The engine's own disabled look is never relied on to
+// recolour it. False when the engine call was refused (nothing changed, ask again).
+bool SetFooterButtonEnabled(void* button, bool enabled);
+
 }  // namespace ui::native_screen

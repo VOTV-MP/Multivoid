@@ -5,11 +5,14 @@
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
 
 namespace ui::native_screen {
 namespace {
 
 namespace P = ue_wrap::profile;
+namespace U = ue_wrap::umg;
 
 // A sized button of the footer with the gap after it. Null, logged, when it did not build.
 void* Button(void* footer, void* donorBtn, const wchar_t* label, int32_t px, float w, void** outBox) {
@@ -40,6 +43,14 @@ void* BuildFooterPrimary(void* footer, void* donorBtn, const wchar_t* label) {
     void* btn = Button(footer, donorBtn, label, kFooterPrimaryPx, kFooterPrimaryW, &box);
     if (btn) SetHSlot(SlotOf(box), 0.f, kRight, kCenter);
     return btn;
+}
+
+bool SetFooterButtonEnabled(void* button, bool enabled) {
+    if (!U::SetWidgetEnabled(button, enabled)) return false;
+    // A button's one child is its label (BuildButton): its colour follows the state, so no second look is ever drawn for it.
+    if (void* label = U::ChildAt(button, 0))
+        ue_wrap::engine::SetTextBlockColorDispatch(label, enabled ? BtnLabel() : Dim());
+    return true;
 }
 
 }  // namespace ui::native_screen

@@ -171,6 +171,9 @@ ImGui take the same small window `[?]`. A window that takes text uses the Settin
 - Back at the bottom left, 150 wide, label 12, `#FF8900`;
 - any secondary action after Back at the same height, 150 wide, label 12;
 - the primary action (Join, Connect, the confirm) at the bottom right, 200 wide, label 16;
+- one label per button, whose colour follows the button's state: `#FF8900` enabled, the dim colour
+  disabled, written by `SetFooterButtonEnabled`; a disabled button is never a second label drawn over
+  the first `[?]`;
 - built by `ui/native_screen_footer` (`BuildFooterBack`, `BuildFooterSecondary`,
   `BuildFooterPrimary`), used by the server browser and every window of `ui/browser_input_screens`.
   The host windows (the hosting window and the session settings) keep their own footers until S3
