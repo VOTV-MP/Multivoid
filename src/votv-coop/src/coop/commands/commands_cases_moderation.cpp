@@ -134,6 +134,7 @@ std::vector<PlayerView> Seated() {
 }
 
 bool AllowAll(const Caller&, std::string_view, bool) { return true; }
+bool DenyAll(const Caller&, std::string_view, bool) { return false; }
 // Only Dee holds a notify node.
 bool HoldsDee(std::string_view id, std::string_view, bool) { return id == Repeat("d", 32); }
 bool ExplicitNobody(std::string_view, std::string_view) { return false; }
@@ -358,9 +359,15 @@ void TeleportCases(Checker& check, const Registry& reg, const Caller& console, c
           "moderation: /tphere answers NoSession");
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::NoId), "Could not teleport Dee (NoId)."),
           "moderation: /tphere names a result it does not map");
-    check(Refused(Run<1>(reg, bob, "tphere Dee"), "/tphere is the host's until /tp can name a destination.") &&
-              F::R().calls == 0,
-          "moderation: /tphere is refused to a client before the verb");
+    {
+        Policy deny = MakePolicy();
+        deny.check = &DenyAll;
+        F::R() = Rec{};
+        check(Refused(Dispatch(reg, bob, "tphere Dee", Seated(), deny),
+                      "You do not have permission for /tphere (multivoid.tphere).") &&
+                  F::R().calls == 0,
+              "moderation: /tphere is refused to a client without the node, before the verb");
+    }
     check(Refused(Run<1>(reg, console, "tphere Host"), "That is the host -- it cannot be teleported."),
           "moderation: /tphere of the host is refused");
 }
@@ -561,7 +568,7 @@ void ModerationCases(Checker& check) {
     bob.playerId = Repeat("b", 32);
 
     Registry reg;
-    check(moderation::Register(reg, Fakes<1>::MakePorts()), "moderation: the six roots register");
+    check(moderation::Register(reg, Fakes<1>::MakePorts()), "moderation: the seven roots register");
     check(reg.FindRoot("kick", nullptr) != nullptr && reg.FindRoot("ban", nullptr) != nullptr &&
               reg.FindRoot("banid", nullptr) != nullptr && reg.FindRoot("unban", nullptr) != nullptr &&
               reg.FindRoot("tphere", nullptr) != nullptr && reg.FindRoot("cremate", nullptr) != nullptr,

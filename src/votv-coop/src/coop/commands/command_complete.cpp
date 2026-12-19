@@ -23,7 +23,6 @@ CompletionNode CopyNode(const Registry& reg, const CommandSpec& c) {
     out.args = c.args;
     out.hasHandler = (c.handler != nullptr);
     out.targeted = c.Targeted();
-    out.consoleOnly = c.consoleOnly;
     out.subVerbs.reserve(c.subVerbs.size());
     for (const CommandSpec& sub : c.subVerbs)
         out.subVerbs.push_back(CopyNode(reg, sub));
@@ -147,10 +146,10 @@ std::string QuoteIfNeeded(std::string_view word) {
     return "\"" + std::string(word) + "\"";
 }
 
-bool HasVisibleVerbs(const CompletionNode& n, bool isOperator) {
-    if (n.hasHandler) return !(n.consoleOnly && !isOperator);
+bool HasVisibleVerbs(const CompletionNode& n) {
+    if (n.hasHandler) return true;
     for (const auto& sub : n.subVerbs)
-        if (HasVisibleVerbs(sub, isOperator)) return true;
+        if (HasVisibleVerbs(sub)) return true;
     return false;
 }
 
@@ -171,7 +170,6 @@ const CompletionNode* FindRootNode(const CompletionCatalog& cat,
 
 void SuggestRoots(const CompletionCatalog& cat,
                   std::string_view prefix,
-                  bool isOperator,
                   bool appendSpace,
                   std::vector<CompletionCandidate>& out) {
     const std::u32string needle = Fold(prefix);
@@ -181,7 +179,7 @@ void SuggestRoots(const CompletionCatalog& cat,
     };
     std::vector<Item> items;
     for (const auto& r : cat.roots) {
-        if (!HasVisibleVerbs(r, isOperator)) continue;
+        if (!HasVisibleVerbs(r)) continue;
         const std::u32string folded = Fold(r.name);
         if (ContainsFold(folded, needle)) {
             items.push_back(Item{
@@ -309,7 +307,6 @@ std::shared_ptr<const CompletionCatalog> BuildCompletionCatalog(const Registry& 
 
 CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
                                      std::string_view afterSlash,
-                                     bool isOperator,
                                      const std::vector<PlayerHint>& players) {
     CompletionResult res;
     const CursorTokens cur = TokenizeToCursor(afterSlash);
@@ -325,10 +322,10 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
     }
 
     if (cur.activeIndex == 0) {
-        SuggestRoots(catalog, activeWord, isOperator, true, res.candidates);
+        SuggestRoots(catalog, activeWord, true, res.candidates);
         const Alias* alias = nullptr;
         if (const CompletionNode* exact = FindRootNode(catalog, activeWord, &alias)) {
-            if (HasVisibleVerbs(*exact, isOperator)) {
+            if (HasVisibleVerbs(*exact)) {
                 res.usageLine = exact->usage;
                 res.usageDesc = exact->description;
             }
@@ -338,7 +335,7 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
 
     const Alias* alias = nullptr;
     const CompletionNode* root = FindRootNode(catalog, cur.tokens[0].text, &alias);
-    if (!root || !HasVisibleVerbs(*root, isOperator)) return res;
+    if (!root || !HasVisibleVerbs(*root)) return res;
 
     std::vector<std::string> completedWords;
     completedWords.push_back(root->name);
@@ -387,7 +384,6 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
         ++next;
     }
 
-    if (node->consoleOnly && !isOperator) return res;
     res.usageLine = node->usage;
     res.usageDesc = node->description;
 
@@ -395,7 +391,7 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
     if (expectedVerbAt == completedWords.size() && !node->subVerbs.empty()) {
         const std::u32string needle = Fold(activeWord);
         for (const auto& sub : node->subVerbs) {
-            if (!HasVisibleVerbs(sub, isOperator)) continue;
+            if (!HasVisibleVerbs(sub)) continue;
             if (StartsWithFold(Fold(sub.name), needle)) {
                 const bool needMore = !sub.subVerbs.empty() || !sub.args.empty();
                 res.candidates.push_back(
@@ -415,7 +411,7 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
     const ArgSpec& arg = *effectiveArgs[argIdx];
     const bool isSetOrReset = (node->name == "set" || node->name == "reset") && pivotCount == 0;
     if (node->name == "help" && argIdx == 0) {
-        SuggestRoots(catalog, activeWord, isOperator, false, res.candidates);
+        SuggestRoots(catalog, activeWord, false, res.candidates);
         return res;
     }
     if (isSetOrReset && argOffset == 0) {

@@ -2,7 +2,7 @@
 //
 // Every handler answers "There is no hosted session." first when the ports say none runs. A
 // result a root does not map to a line of its own (a result the guarded path does not expect, or
-// /tphere's Failed) is answered "Could not <verb> <who> (<result>)." so a report can be read.
+// a teleport's Failed) is answered "Could not <verb> <who> (<result>)." so a report can be read.
 
 #include "coop/commands/moderation_commands.h"
 
@@ -224,21 +224,56 @@ Handler UnbanHandler(const Ports& p) {
     };
 }
 
-Handler TeleportHandler(const Ports& p) {
+// The two players a teleport is between: the one named and the caller. False, with the refusal
+// replied, when either is unknown or still joining: a world that is loading takes no move.
+bool TeleportPair(Context& ctx, const PlayerView** named, const PlayerView** caller) {
+    *named = TargetView(ctx, 0);
+    if (*named == nullptr) { ctx.Reply("Could not find that player."); return false; }
+    *caller = ViewOf(ctx.players, ctx.caller.slot);
+    if (*caller == nullptr) { ctx.Reply("Could not find you."); return false; }
+    if (!(*caller)->worldReady) { ctx.Reply("You are still joining."); return false; }
+    if (!(*named)->worldReady) { ctx.Reply((*named)->nick + " is still joining."); return false; }
+    return true;
+}
+
+// /tp: the caller goes to the player named.
+Handler TpHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
-        const PlayerView* v = TargetView(ctx, 0);
-        if (v == nullptr) { ctx.Reply("Could not find that player."); return; }
-        const PlayerView* caller = ViewOf(ctx.players, ctx.caller.slot);
-        if (caller == nullptr) { ctx.Reply("Could not find you."); return; }
-        if (!caller->worldReady) { ctx.Reply("You are still joining."); return; }
-        if (!v->worldReady) { ctx.Reply(v->nick + " is still joining."); return; }
-        const ModResult r = p.teleport(EndOf(*v), EndOf(*caller));
+        const PlayerView *v = nullptr, *caller = nullptr;
+        if (!TeleportPair(ctx, &v, &caller)) return;
+        const ModResult r = p.teleport(EndOf(*caller), EndOf(*v));
         switch (r) {
             case ModResult::Done:
+                ctx.Reply("Teleported you to " + v->nick + ".");
+                Record(p, ctx, v->playerId, v->nick, "/tp " + IdOrUnproved(v->playerId));
+                break;
+            case ModResult::Same: ctx.Reply("You are already there."); break;
+            case ModResult::NoPosition: ctx.Reply(v->nick + " has no position yet."); break;
+            case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
+            case ModResult::NoSession: ctx.Reply(kNoSession); break;
+            default: ctx.Reply(Unmapped("teleport", v->nick, r)); break;
+        }
+    };
+}
+
+// /tphere: the player named comes to the caller, and is told who brought them.
+Handler TphereHandler(const Ports& p) {
+    return [p](Context& ctx) {
+        if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        const PlayerView *v = nullptr, *caller = nullptr;
+        if (!TeleportPair(ctx, &v, &caller)) return;
+        const ModResult r = p.teleport(EndOf(*v), EndOf(*caller));
+        switch (r) {
+            case ModResult::Done: {
                 ctx.Reply("Teleported " + v->nick + " to you.");
+                Caller to;
+                to.slot = v->slot;
+                to.generation = v->generation;
+                p.notify(to, caller->nick + " brought you to them.");
                 Record(p, ctx, v->playerId, v->nick, "/tphere " + IdOrUnproved(v->playerId));
                 break;
+            }
             case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
             default: ctx.Reply(Unmapped("teleport", v->nick, r)); break;
@@ -327,15 +362,29 @@ CommandSpec UnbanSpec(const Ports& p) {
     return c;
 }
 
-// The destination is the caller's end; the dispatcher still refuses any caller but the console.
-CommandSpec TeleportSpec(const Ports& p) {
+// /tp takes the caller to a player. Its node is `multivoid.tp`; `goto`, `tele`, `teleport` and
+// `tp2p` name it too.
+CommandSpec TpSpec(const Ports& p) {
+    CommandSpec c;
+    c.name = "tp";
+    c.aliases = {{"goto", ""}, {"tele", ""}, {"teleport", ""}, {"tp2p", ""}};
+    c.description = "Takes you to a player.";
+    c.pastTense = "teleported";
+    c.args = {{"who", ArgKind::Player, false}};
+    c.handler = TpHandler(p);
+    return c;
+}
+
+// /tphere brings a player to the caller. The host is never summoned, and a player holding
+// `multivoid.tphere.exempt` explicitly cannot be (the /kick rule).
+CommandSpec TphereSpec(const Ports& p) {
     CommandSpec c;
     c.name = "tphere";
-    c.description = "Brings a player to you (the host).";
+    c.description = "Brings a player to you.";
     c.pastTense = "teleported";
-    c.consoleOnly = true;
     c.args = {{"who", ArgKind::Player, false, true}};
-    c.handler = TeleportHandler(p);
+    c.qualifiers = {{"exempt", QualKind::Exempt}};
+    c.handler = TphereHandler(p);
     return c;
 }
 
@@ -362,7 +411,8 @@ CommandSpec CremateSpec(const Ports& p) {
 bool Register(Registry& reg, const Ports& p) {
     return reg.Register(KickSpec(p), nullptr) && reg.Register(BanSpec(p, true), nullptr) &&
            reg.Register(BanSpec(p, false), nullptr) && reg.Register(UnbanSpec(p), nullptr) &&
-           reg.Register(TeleportSpec(p), nullptr) && reg.Register(CremateSpec(p), nullptr);
+           reg.Register(TpSpec(p), nullptr) && reg.Register(TphereSpec(p), nullptr) &&
+           reg.Register(CremateSpec(p), nullptr);
 }
 
 }  // namespace coop::commands::moderation

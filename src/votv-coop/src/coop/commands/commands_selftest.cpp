@@ -469,7 +469,7 @@ void RegistryCases(Checker& check) {
     }
 }
 
-// ---- qualifiers, offline targets, console-only verbs ----
+// ---- qualifiers and offline targets ----
 
 bool NoOfflineNode(const Caller&, std::string_view node, bool) {
     return node.size() < 8 || node.substr(node.size() - 8) != ".offline";
@@ -741,28 +741,6 @@ void QualifierCases(Checker& check) {
               "qualifier: a plain node declares");
         check(RefusesFor(bare, zap, "is not a qualifier node"),
               "qualifier: a qualifier node that is a DeclareNode node is refused");
-    }
-
-    {
-        Registry gated;
-        CommandSpec home = Probe();
-        home.name = "home";
-        home.description = "Brings a player to the console.";
-        check(RegisterBuiltins(gated), "qualifier: builtins register");
-        home.consoleOnly = true;
-        check(gated.Register(home, nullptr), "qualifier: a consoleOnly spec registers");
-        check(SaidOnly(Run(gated, who, "home Bob", players, everything),
-                       "/home is the host's until /tp can name a destination."),
-              "qualifier: a consoleOnly spec is refused to a non-operator");
-        const DispatchResult h = Run(gated, who, "help", players, everything);
-        check(h.ran && h.replies.size() == 2 && StartsWith(h.replies[1], "/help "),
-              "qualifier: a consoleOnly spec is absent from a non-operator's help");
-        check(Run(gated, console, "home Bob", players, everything).ran,
-              "qualifier: the console runs a consoleOnly spec");
-        const DispatchResult c = Run(gated, console, "help", players, everything);
-        check(c.ran && c.replies.size() == 3 && StartsWith(c.replies[1], "/help ") &&
-                  StartsWith(c.replies[2], "/home "),
-              "qualifier: the console's help lists a consoleOnly spec");
     }
 }
 

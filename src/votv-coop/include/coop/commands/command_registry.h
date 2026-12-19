@@ -97,9 +97,6 @@ struct CommandSpec {
     // The reply's verb (`kicked`, `banned`, `teleported`): Register requires it for a spec with a
     // notHost argument or an Exempt qualifier.
     std::string pastTense;
-    // Only the console (a caller flagged isOperator) may run it: the dispatcher refuses any other
-    // before the permission check, and /help does not list it to one.
-    bool consoleOnly = false;
     // Each qualifier's node is declared with the spec, except a Notify one carrying its own `node`
     // (it declares none); a second spec naming the same node (through nodeOf) does not declare it
     // again; one of another kind is refused.

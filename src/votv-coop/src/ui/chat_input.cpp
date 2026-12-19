@@ -194,8 +194,7 @@ void RefreshCompletion(const char* buf, int cursorPos) {
         if (!rs.rows[i].connected) continue;
         players.push_back(coop::commands::PlayerHint{rs.rows[i].nick, rs.rows[i].playerNo});
     }
-    const bool isOp = coop::roster::LocalIsHost() || !rs.inSession;
-    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, isOp, players);
+    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, players);
 }
 
 void ApplyPendingTo(ImGuiInputTextCallbackData* data) {

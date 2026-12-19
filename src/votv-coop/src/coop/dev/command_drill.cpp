@@ -95,7 +95,8 @@ constexpr const char* kHostLines[] = {
     "/mv reload -- Reloads the permission files from disk.",
     "/reset <setting> -- Puts a server setting back to its default.",
     "/set <setting> <value...> -- Changes a server setting.",
-    "/tphere <who> -- Brings a player to you (the host).",
+    "/tp <who> -- Takes you to a player.",
+    "/tphere <who> -- Brings a player to you.",
     "/unban <id> -- Lifts a ban.",
     kUnknownLine};
 constexpr const char* kClientLines[] = {kHelpLine, kUnknownLine};

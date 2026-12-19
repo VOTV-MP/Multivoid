@@ -26,7 +26,6 @@ struct CompletionNode {
     std::vector<CompletionNode> subVerbs;
     bool hasHandler = false;
     bool targeted = false;
-    bool consoleOnly = false;
 };
 
 struct SettingHint {
@@ -68,7 +67,6 @@ std::shared_ptr<const CompletionCatalog> BuildCompletionCatalog(const Registry& 
 // Pure; safe from any thread once `catalog` is built.
 CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
                                      std::string_view afterSlash,
-                                     bool isOperator,
                                      const std::vector<PlayerHint>& players);
 
 }  // namespace coop::commands

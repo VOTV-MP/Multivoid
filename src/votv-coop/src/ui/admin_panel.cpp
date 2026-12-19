@@ -4,7 +4,6 @@
 
 #include "l10n/l10n.h"
 
-#include "coop/cheats/self_teleport.h"
 #include "coop/commands/command_sync.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/player/roster.h"
@@ -177,8 +176,9 @@ void RenderPlayerMenu(const coop::roster::Row& r) {
     if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Teleport to me"), "teleport"), nullptr, false, hasId))
         coop::command_sync::Submit(std::string("tphere ") + r.playerId);
     NoIdTip(hasId);
-    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Go to them"), "go_to_them")))
-        coop::cheats::self_teleport::ToPlayer(r.slot);
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Go to them"), "go_to_them"), nullptr, false, hasId))
+        coop::command_sync::Submit(std::string("tp ") + r.playerId);
+    NoIdTip(hasId);
     if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Restore vitals"), "restore_one")))
         coop::dev::restore_vitals::RestoreFor(r.slot);
     ImGui::Separator();

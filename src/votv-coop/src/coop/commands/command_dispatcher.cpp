@@ -1,8 +1,8 @@
 // coop/commands/command_dispatcher.cpp -- Dispatch and the built-in /help.
 //
 // The order of a dispatch: split, find the root (an alias becomes its expansion), walk to the
-// sub-verb (taking the target of each targeted parent on the way), refuse a console-only verb to
-// anyone else, ask the policy about the reached verb's node, parse and resolve the effective
+// sub-verb (taking the target of each targeted parent on the way), ask the policy about the
+// reached verb's node, parse and resolve the effective
 // arguments (the targets first), ask about the selector node when `@a` or `@r` was used,
 // apply the qualifiers (the host as a target, an offline target and whether the host knows its id,
 // an exempt target, who is told),
@@ -214,7 +214,6 @@ void HelpHandler(Context& ctx) {
     if (!ctx.given[0]) {
         ctx.Reply("Commands you can use:");
         for (const CommandSpec* v : ctx.registry.AllVerbs()) {
-            if (v->consoleOnly && !ctx.caller.isOperator) continue;
             if (!Passes(ctx.registry, ctx.policy, ctx.caller, ctx.registry.NodeOf(*v))) continue;
             ctx.Reply(ctx.registry.Usage(*v) + " -- " + v->description);
         }
@@ -244,9 +243,6 @@ DispatchResult Dispatch(const Registry& reg, const Caller& caller, std::string_v
     const Walked walked = Walk(root, ex);
     const CommandSpec& spec = *walked.spec;
     if (spec.handler == nullptr) return Said("Usage: " + reg.Usage(spec));
-
-    if (spec.consoleOnly && !caller.isOperator)
-        return Said("/" + reg.PathOf(spec) + " is the host's until /tp can name a destination.");
 
     const std::string node = reg.NodeOf(spec);
     if (!Passes(reg, policy, caller, node))

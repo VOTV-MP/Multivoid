@@ -1,5 +1,5 @@
 // coop/commands/moderation_commands.h -- the moderation verbs as commands: /kick, /ban, /banid,
-// /unban, /tphere, /cremate.
+// /unban, /tp, /tphere, /cremate.
 //
 // A domain's command bindings: this file registers the roots into a Registry and the handlers
 // call the domain through the PORTS handed in, captured by value, so no file static holds them.
@@ -49,7 +49,7 @@ struct Ports {
     void (*log)(const coop::permissions::Action& action) = nullptr;
 };
 
-// Registers /kick, /ban, /banid, /unban, /tphere, /cremate into `reg`, in that order. False (and the
+// Registers /kick, /ban, /banid, /unban, /tp, /tphere, /cremate into `reg`, in that order. False (and the
 // registry as it was after the last root that registered) when a root is refused.
 bool Register(Registry& reg, const Ports& p);
 
