@@ -1,6 +1,6 @@
 // ui/server_browser_selftest_include.h -- the last phases of the browser's driven self-check: INCLUDE (a real click on an include
 // box shows or leaves out its class of servers, a second click restores them) and DOUBLE CLICK JOIN (two quick presses on a full
-// server's row pick it and reach the join path with its lobby id). They run after the hosting phases, on a browser the first
+// server's row pick it and reach the join path with its lobby id). They run after the input phases, on a browser the first
 // phase re-opens. Split out of server_browser_selftest.cpp, which owns the phase counter, the clock and the cursor. Game thread
 // only.
 

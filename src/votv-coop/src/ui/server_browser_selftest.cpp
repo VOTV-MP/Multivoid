@@ -1,7 +1,7 @@
 // ui/server_browser_selftest.cpp -- the native browser's driven self-check: the phase ladder (the counter, the clock, the
-// foreground and pointer guards) and the phases that click the action bar, the tabs, Back, HOST and the hosting
-// window's exits. The scroll, scrim, Escape, table, row, input and hosting phases are the _scroll, _scrim, _esc, _table, _rows, _input
-// and _session files'; each verdict is a log line the test rig asserts on. Runs only under the dev browser auto-open.
+// foreground and pointer guards) and the phases that click the action bar, the tabs and Back. The scroll, scrim, Escape,
+// table, row, pane, include and input phases are the _scroll, _scrim, _esc, _table, _rows, _pane, _include and _input files';
+// each verdict is a log line the test rig asserts on. Runs only under the dev browser auto-open.
 
 #include "ui/server_browser_selftest.h"
 
@@ -9,7 +9,6 @@
 #include "coop/input/input_owner.h"    // synthesized input only lands in a FOREGROUND window
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // LastOutcome -- what the action bar phases read
-#include "ui/multiplayer_menu.h"       // the Host a game button the HOST phases click
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_selftest_rows.h"  // the row and pick phases
 #include "ui/server_browser_selftest_table.h"  // the sort and search phases
@@ -19,11 +18,8 @@
 #include "ui/server_browser_selftest_scrim.h"   // the scrim phases
 #include "ui/server_browser_selftest_esc.h"     // the Escape phases
 #include "ui/server_browser_selftest_input.h"   // the input-window phases
-#include "ui/server_browser_selftest_session.h" // the hosting phases
-#include "ui/browser_input_screens.h"  // the direct-connect window the host phases hand over to
-#include "ui/native_keys.h"            // EscapeDown -- what the window's messages say of Escape
+#include "ui/browser_input_screens.h"  // the direct-connect window the input phases measure
 #include "ui/native_screen.h"          // CursorInWidgetSpace, WidgetContains -- where an aim landed
-#include "ui/host_window_native.h"     // ...and what it must open
 
 #include "coop/config/config_selftest.h"
 #include "ue_wrap/core/call.h"
@@ -79,25 +75,6 @@ constexpr int kClickSample    = 204;  // eight ticks after the move -- the scrim
 constexpr int kClickDown      = 206;
 constexpr int kClickUp        = 210;
 constexpr int kClickVerify    = 220;
-// Then the HOST link: a click on the main menu Host a game button, once Back has closed the browser.
-constexpr int kHostMove       = 234;
-constexpr int kHostDown       = 244;
-constexpr int kHostUp         = 248;
-constexpr int kHostVerify     = 260;
-// Then the hosting window's exits. No native VOTV window has an X, so neither does ours: Back and
-// ESC are the only ways out, and they fail independently (Back is a pointer click and inherits a
-// capture-starved pointer; ESC is a window message the native_keys reader records, and survives
-// that), so each gets a phase. What the
-// window does with a click on a save is the host-window drill's (coop/dev/host_window_drill).
-constexpr int kHostBackMove   = 298;
-constexpr int kHostBackDown   = 306;
-constexpr int kHostBackUp     = 310;
-constexpr int kHostBackVerify = 318;
-constexpr int kHostEscReopen  = 326;
-constexpr int kHostEscPress   = 332;
-constexpr int kHostEscHold    = 338;
-constexpr int kHostEscRelease = 342;
-constexpr int kHostEscVerify  = 348;
 
 constexpr uint64_t kWindowWaitMs = 15000;  // how long a null active window is a WAIT, not a fault
 int      g_refreshReads    = 0;   // consecutive reads of the cursor inside the Refresh button
@@ -214,7 +191,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
     const int w = cr.right - cr.left, h = cr.bottom - cr.top;
     const uint64_t nowMs = ::GetTickCount64();
 
-    // The scroll, scrim, Escape, input and hosting phases are their own files'; each answers what the counter does.
+    // The scroll, scrim, Escape, input and include phases are their own files'; each answers what the counter does.
     const Frame frame{scrim, list, exitBtn, hwnd, w, h, nowMs, g_holdUntilMs};
     if (scroll::Owns(g_selfCheckStep)) { Apply(scroll::Run(g_selfCheckStep, frame)); return; }
     if (table::Owns(g_selfCheckStep)) { Apply(table::Run(g_selfCheckStep, frame)); return; }
@@ -223,7 +200,6 @@ void Tick(void* scrim, void* list, void* exitBtn) {
     if (scrim::Owns(g_selfCheckStep)) { Apply(scrim::Run(g_selfCheckStep, frame)); return; }
     if (esc::Owns(g_selfCheckStep)) { Apply(esc::Run(g_selfCheckStep)); return; }
     if (input::Owns(g_selfCheckStep)) { Apply(input::Run(g_selfCheckStep, frame)); return; }
-    if (session::Owns(g_selfCheckStep)) { Apply(session::Run(g_selfCheckStep, frame)); return; }
 
     switch (g_selfCheckStep) {
         case kReopen:
@@ -448,109 +424,12 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the cursor WAS over "
                         "the X (inside=1) and a full press-release was delivered, yet the "
                         "screen is still open. The button draws but does not close.");
-            break;   // the browser is closed now: the HOST phases click the main menu button
-        case kHostMove: {
-            void* host = coop::multiplayer_menu::HostButton();
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!host || !U::WidgetScreenRect(host, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
-                UE_LOGE("server_browser_native: HOST LINK SKIP -- the main menu Host a game button has no "
-                        "usable rect (built=%d), so whether the hosting window can be "
-                        "reached from the main menu is UNMEASURED", host ? 1 : 0);
-                Finish();
-                return;
-            }
-            UE_LOGW("server_browser_native: Host a game button at desktop (%.0f,%.0f) %.0fx%.0f "
-                    "-- clicking it", tl.X, tl.Y, sz.X, sz.Y);
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
-                                tl.Y + sz.Y * 0.5f);
-            break;
-        }
-        case kHostDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kHostUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            break;
-        case kHostVerify: {
-            // The door is the main menu's Host a game button; the browser was closed by Back before it.
-            const bool hostUp = ui::host_window_native::IsOpen();
-            if (hostUp)
-                UE_LOGW("server_browser_native: HOST LINK PASS -- a real click on Host a game "
-                        "in the main menu opened the hosting window.");
-            else
-                UE_LOGE("server_browser_native: HOST LINK FAIL -- after a real click on the "
-                        "main menu Host a game button the hosting window is not open.");
-            if (!hostUp) { Finish(); return; }   // no window: nothing to click in
-            break;
-        }
-        case kHostBackMove: {
-            void* b = ui::host_window_native::BackButton();
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!b || !U::WidgetScreenRect(b, tl, sz) || sz.X < 1.f) {
-                UE_LOGE("host_window_native: HOST BACK SKIP -- the Back button %s, so whether "
-                        "a player can leave this window is UNMEASURED. That is not a pass, and "
-                        "with the X gone it is the only POINTER exit there is.",
-                        b ? "has no readable rect" : "does not exist");
-                Finish();
-                return;
-            }
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
-            UE_LOGW("host_window_native: HOST BACK at desktop (%.0f,%.0f) %.0fx%.0f -- clicking it",
-                    tl.X, tl.Y, sz.X, sz.Y);
-            break;
-        }
-        case kHostBackDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kHostBackUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            break;
-        case kHostBackVerify: {
-            if (!ui::host_window_native::IsOpen())
-                UE_LOGW("host_window_native: HOST BACK PASS -- a real click on Back closed the "
-                        "hosting window. With the X gone this is the pointer exit, and it answers.");
-            else
-                UE_LOGE("host_window_native: HOST BACK FAIL -- the window is STILL OPEN after a "
-                        "real press-release on the centre of the rect Slate reported for Back. "
-                        "The X was deleted on the premise that this button answers; it does not, "
-                        "so the window is pointer-inescapable and the deletion must revert.");
-            break;
-        }
-        case kHostEscReopen:
-            // ESC is a separate exit and owes a separate measurement: it is the one that survives a
-            // capture-starved pointer, so a green Back says nothing about it.
-            ui::host_window_native::Open();
-            UE_LOGW("host_window_native: HOST ESC -- reopened the window to drive its keyboard exit");
-            break;
-        case kHostEscPress:
-            ::keybd_event(VK_ESCAPE, 0, 0, 0);
-            break;
-        case kHostEscHold: {
-            uint32_t press = 0;
-            UE_LOGW("host_window_native: HOST ESC held -- the window's Escape reads %s at this tick, which "
-                    "is what the screen's release edge comes from",
-                    ui::native_keys::EscapeDown(press) ? "DOWN" : "UP");
-            break;
-        }
-        case kHostEscRelease:
-            ::keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0);
-            break;
-        case kHostEscVerify: {
-            if (!ui::host_window_native::IsOpen())
-                UE_LOGW("host_window_native: HOST ESC PASS -- a real VK_ESCAPE press-release "
-                        "closed the hosting window. Both of its exits are now measured.");
-            else
-                UE_LOGE("host_window_native: HOST ESC FAIL -- the window is STILL OPEN after a "
-                        "real VK_ESCAPE press-release. With the X gone and this dead, a player "
-                        "whose pointer is starved of mouse messages cannot leave at all.");
-            // Ask for the direct-connect window so the next phase has something to measure;
-            // deferred through Open(), like every consumer.
+            // The browser is closed. Ask for the direct-connect window the input phases measure, deferred through Open() like
+            // every consumer; the first input phase waits for it to show.
             ui::browser_input_screens::Open(ui::browser_input_screens::Kind::DirectConnect);
-            // Break, not return: the step counter increments after the switch, so a return from a
-            // case repeats the phase forever. A phase that ends the run sets step -1 and returns; a
-            // phase that hands over breaks.
+            g_holdUntilMs = nowMs + kRefreshSettleMs;
+            g_selfCheckStep = input::kInputDirectShot - 1;   // the counter advances by one after this break
             break;
-        }
         default:
             break;
     }
@@ -559,7 +438,6 @@ void Tick(void* scrim, void* list, void* exitBtn) {
 
 void Arm() {
     g_selfCheckStep = 0;
-    session::Reset();
 }
 
 }  // namespace ui::server_browser_selftest

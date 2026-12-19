@@ -3,6 +3,7 @@
 #include "ui/server_browser_selftest_input.h"
 
 #include "ui/browser_input_screens.h"   // the input windows this drives
+#include "ui/server_browser_selftest_include.h"   // the phases that run after these
 
 #include "coop/dev/game_window.h"        // PostChar / PostKeyPress -- the keys the typing phase sends
 #include "ue_wrap/core/log.h"
@@ -31,6 +32,8 @@ Move Run(int step, const Frame& f) {
     uint64_t& holdUntilMs = f.holdUntilMs;
     switch (step) {
         case kInputDirectShot: {
+            // Open() defers: the window shows within a few ticks, and the ladder's hold bounds the wait.
+            if (!ui::browser_input_screens::IsOpen() && nowMs < holdUntilMs) return Hold();
             if (!ui::browser_input_screens::IsOpen()) {
                 UE_LOGE("server_browser_native: INPUT DIRECT FAIL -- the direct-connect window "
                         "did not open, so there is no way to connect by address at all. With "
@@ -50,8 +53,7 @@ Move Run(int step, const Frame& f) {
             break;   // the click and typing phases below act on this same window
         case kInputClickMove: {
             // Focus the address box the way a player does, with a click: the field's own focus is not
-            // assumed. The hosting phases' Escape release can land just after this window opens and
-            // blur the field, so whether it was still focused is logged for the run to show.
+            // assumed: whether it was still focused is logged for the run to show.
             namespace BIS = ui::browser_input_screens;
             UE_LOGW("server_browser_native: INPUT TYPE -- the address field is %s before the click "
                     "(unfocused means a stray Escape release blurred it)",
@@ -79,9 +81,8 @@ Move Run(int step, const Frame& f) {
             if (nowMs < holdUntilMs) return Hold();
             UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the field did not take focus from a "
                     "click, so typed characters have nowhere to go.");
-            // Put the input window away, so the phases below have a real Next button on the hosting window.
             ui::browser_input_screens::Close();
-            return Jump(kInputTypeVerify + 1);   // past the typing steps
+            return Jump(include::kReopen);   // past the typing steps: the include phases re-open the browser
         case kInputTypePost: {
             // Real window messages, the way a keyboard delivers them, so the whole route is measured:
             // the window procedure seam, then the focused native field. The characters and the
@@ -110,7 +111,7 @@ Move Run(int step, const Frame& f) {
                         "reaches a native text field, so no address can be typed.",
                         got.c_str(), want.c_str());
                 ui::browser_input_screens::Close();
-                return Jump(kInputTypeVerify + 1);   // past the Backspace steps
+                return Jump(include::kReopen);   // past the Backspace steps
             }
             break;
         }
@@ -135,9 +136,8 @@ Move Run(int step, const Frame& f) {
                 UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the Backspace did not arrive: "
                         "read '%s', expected '%s' after the characters had arrived.",
                         got.c_str(), want.c_str());
-            // Put the input window away, so the phases below have a real Next button on the hosting window.
             ui::browser_input_screens::Close();
-            break;
+            return Jump(include::kReopen);   // the include phases re-open the browser
         }
         default:
             break;

@@ -17,7 +17,6 @@
 
 #include "coop/session/session_manager.h"
 
-#include <optional>
 #include <string>
 
 namespace ui::host_session_settings {
@@ -38,19 +37,11 @@ bool IsOpen();
 // page to return to or a built screen. False once the screen shows or the request expired and was dropped.
 bool OpenPending();
 
-// ---- read-only seams, for the self-check to aim at and assert on ----------------------
+// ---- read-only seams, for the host-window drill to aim at and assert on ---------------
 //
-// They exist because the two things this window is FOR had no observer outside the pixels:
-// whether the lock row can be clicked at all (a control of this kind has already shipped dead
-// twice in this tree), and whether pressing it actually MINTS something.
-//
-// `Back` is here for the same reason it is on the hosting window: with no X on any of these
-// screens, Back and ESC are the only ways out, so the one a pointer can reach owes a driven
-// measurement rather than an assumption.
-void* LockRow();       // the "Password required" row's hit target
+// `Back` is here because with no X on any of these screens, Back and ESC are the only ways out, so the one a pointer can
+// reach owes a driven measurement rather than an assumption.
 void* BackButton();
-
-bool Locked();
 
 // The same for the host-window drill, which hosts through this window the way a player does: the Host button, the row
 // that hides the session from the server browser (editable on DIRECT only), whether it is chosen, whether Host was
@@ -60,16 +51,6 @@ void* HiddenRow();
 bool  Hidden();
 bool  HostAttempted();
 int   ConnMode();
-
-// THE LENGTH, NEVER THE VALUE. This is the one secret in the window, and a self-check that
-// could read it is a self-check that can log it -- which is how a password ends up in a
-// screenshot attached to a bug report. A length proves a password was minted; nothing that
-// needs the characters lives outside this module.
-int PasswordLength();
-
-// Whether the recap names the master, read off the widget: only a Custom slot is named, since the
-// Public one is the default and needs no line. Empty when the line's widget is not there.
-std::optional<bool> MasterLineShown();
 
 // Driven from the main-menu tick observer, beside the browser's and the hosting window's.
 void OnMenuTick(void* menu, void* switcher);

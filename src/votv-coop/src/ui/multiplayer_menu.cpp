@@ -417,6 +417,4 @@ std::optional<uint8_t> ButtonVisibility() {
     return btn ? ue_wrap::umg::WidgetVisibility(btn) : std::nullopt;
 }
 
-void* HostButton() { return g_host.ref.Get(); }
-
 }  // namespace coop::multiplayer_menu

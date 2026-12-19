@@ -9,8 +9,8 @@
 //
 // The screen hands it three widget pointers per tick (the scrim, the list, the Back button), so
 // a rebuilt menu cannot leave it holding a dead one and the screen itself keeps no probe state;
-// everything the pointers cannot answer it asks the browser, host-window, input-screen and
-// session-settings modules directly. Game thread only, and the synthesized input assumes our
+// everything the pointers cannot answer it asks the browser and input-screen modules
+// directly. Game thread only, and the synthesized input assumes our
 // window is foreground.
 
 #pragma once

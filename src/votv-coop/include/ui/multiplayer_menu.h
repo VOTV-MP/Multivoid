@@ -35,9 +35,6 @@ bool IsButtonInputBlocked();
 // through reflection; nullopt when the button is absent or the read failed. Game thread only.
 std::optional<uint8_t> ButtonVisibility();
 
-// The Host a game button, for the self-check to AIM at (a real click on its rect). Null before it is built. Game thread only.
-void* HostButton();
-
 // True while VOTV's native pause/ESC menu (ui_menu_C with isPause) is currently up.
 // Backed by a freshness-stamped atomic the game-thread Tick observer updates, so this
 // is RENDER-THREAD / WndProc safe. The ImGui overlay reads it to NOT draw the passive

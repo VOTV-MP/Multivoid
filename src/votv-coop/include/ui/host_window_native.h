@@ -44,7 +44,7 @@ bool CloseNow();
 // every tick rather than assumed.
 bool IsOpen();
 
-// The window's Back button, for the selftest to aim at: a seam rather than a guess at its
+// The window's Back button, for the host-window drill to aim at: a seam rather than a guess at its
 // screen position. There is no close cross (no native game window has one), so this button
 // and Escape are the only ways out, and what has to be driven is this.
 void* BackButton();

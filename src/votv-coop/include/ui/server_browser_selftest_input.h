@@ -15,7 +15,7 @@ namespace ui::server_browser_selftest::input {
 constexpr int kInputDirectShot = 354;
 constexpr int kInputDirectHold = 355;
 // The typing is preceded by a click on the address box, as a player focuses it: the field's own
-// focus is not assumed, since a stale Escape release from the hosting phases blurs it.
+// focus is not assumed.
 constexpr int kInputClickMove = 356;   // kInputDirectHold + 1, since the counter advances by one after a break
 constexpr int kInputClickDown = 362;
 constexpr int kInputClickUp = 366;

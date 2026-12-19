@@ -96,7 +96,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/server_browser_selftest_rows.cpp
     src/ui/server_browser_selftest_scrim.cpp
     src/ui/server_browser_selftest_scroll.cpp
-    src/ui/server_browser_selftest_session.cpp
     src/ui/server_browser_selftest_table.cpp
     src/ui/server_browser_table.cpp
 )
