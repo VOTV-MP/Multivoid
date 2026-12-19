@@ -38,7 +38,7 @@ void Open(Kind kind);
 
 // Opens the direct window for a join the host refused for its password: `address` filled, the password box cleared and focused,
 // `line` (UTF-8) under the boxes as the reason. Safe from any thread, deferred as Open is. The refusal catcher calls it on the
-// main-menu tick after a password refusal, having acknowledged the notice and closed the join's origin.
+// main-menu tick after a password refusal the listener consumed, having closed the join's origin.
 void OpenDirectForPassword(const std::string& address, const std::string& line);
 
 // The line the catcher puts under the boxes: "Wrong password." when `wrong`, else "This server needs a password.".

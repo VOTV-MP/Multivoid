@@ -190,10 +190,11 @@ void Fail(coop::net::EndReason code, const std::string& detail);
 // acknowledges the dialog or the next connect clears it.
 void RefuseJoin(coop::net::EndReason code, const std::string& detail);
 
-// A listener for the refusals Fail and RefuseJoin raise, called with the code from inside them, on whatever thread raised it
-// (an event, not a peek at the notice). One listener; null removes it. The listener must be quick and must not call back into
-// Fail or RefuseJoin.
-using RefusalListener = void (*)(coop::net::EndReason code);
+// A listener for the refusals Fail and RefuseJoin raise, called with the code from inside them BEFORE the notice is stashed,
+// on whatever thread raised it (an event, not a peek at the notice). It returns true when it CONSUMES the refusal: no notice is
+// stashed then and the end-reason dialog never shows, so the listener's owner answers the player another way. Fail asks only
+// when no earlier notice stands. One listener; null removes it. It must be quick and must not call back into Fail or RefuseJoin.
+using RefusalListener = bool (*)(coop::net::EndReason code);
 void SetRefusalListener(RefusalListener listener);
 
 // A link the host or the transport ended once the player had a world to leave (a kick, a ban,

@@ -134,9 +134,8 @@ void Finish(RV::Outcome o, const char* what) {
     else Go(Step::Done);
 }
 
-// Judged every tick once the confirm click is posted: the END state, not the refusal's arrival. The catcher acknowledges the
-// notice on the menu tick that precedes this one, so a modal read here is a modal that stayed or opened. True when the verdict
-// was said.
+// Judged every tick once the confirm click is posted: the END state, not the refusal's arrival. The catcher consumes the
+// refusal before any notice is stashed, so a modal read here is one that opened. True when the verdict was said.
 bool Judge() {
     const bool open = BIS::IsOpen();
     char what[400];

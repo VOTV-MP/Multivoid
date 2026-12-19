@@ -198,8 +198,10 @@ void Stash(EndReason code, const std::string& detail, bool afterJoin, bool first
 
 std::atomic<RefusalListener> g_refusalListener{nullptr};
 
-void TellRefusalListener(EndReason code) {
-    if (RefusalListener fn = g_refusalListener.load(std::memory_order_acquire)) fn(code);
+// True when the listener consumed the refusal: the caller then stashes no notice.
+bool TellRefusalListener(EndReason code) {
+    RefusalListener fn = g_refusalListener.load(std::memory_order_acquire);
+    return fn && fn(code);
 }
 
 void ResetCounters() {
@@ -464,22 +466,32 @@ void Fail(EndReason code, const std::string& detail) {
     // first take of the host's close reason. Safe within an attempt and across them:
     // BeginConnect, BeginHostBoot and Cancel each clear the notice, so this keeps the cause of
     // one failed join and never leaks it into the next.
-    bool kept = false;
+    // The refusal listener is told BEFORE the stash and may consume the refusal (the password catcher turns it into a reopened
+    // window), in which case no notice is stashed and the end-reason modal never shows. It is told only when the stash would
+    // have been kept, so an earlier notice that stands is not answered by a second surface.
+    bool kept = false, consumed = false;
     if (!coop::shutdown::IsShuttingDown()) {
-        std::lock_guard<std::mutex> lk(g_noticeMu);
-        if (g_notice.code == EndReason::None) {
-            g_notice.code = code;
-            g_notice.detail = detail;
-            g_notice.afterJoin = false;
-            g_noticePending.store(true);
-            kept = true;
+        bool free = false;
+        {
+            std::lock_guard<std::mutex> lk(g_noticeMu);
+            free = g_notice.code == EndReason::None;
+        }
+        if (free) consumed = TellRefusalListener(code);
+        if (free && !consumed) {
+            std::lock_guard<std::mutex> lk(g_noticeMu);
+            if (g_notice.code == EndReason::None) {
+                g_notice.code = code;
+                g_notice.detail = detail;
+                g_notice.afterJoin = false;
+                g_noticePending.store(true);
+                kept = true;
+            }
         }
     }
     const coop::net::EndReasonInfo& info = Describe(code);
     UE_LOGW("join_progress: join FAILED [%s] %s%s%s -- aborting the join%s",
             info.id, info.text, detail.empty() ? "" : " -- ", detail.c_str(),
-            kept ? "" : " [notice NOT shown -- an earlier one stands]");
-    TellRefusalListener(code);
+            kept ? "" : consumed ? " [consumed by the refusal listener]" : " [notice NOT shown -- an earlier one stands]");
 }
 
 void RefuseJoin(EndReason code, const std::string& detail) {
@@ -488,11 +500,12 @@ void RefuseJoin(EndReason code, const std::string& detail) {
     // notice; the end-reason dialog renders on the pending flag alone, and its OK button or the
     // next BeginConnect clears it.
     if (coop::shutdown::IsShuttingDown()) return;
-    Stash(code, detail, /*afterJoin*/false, /*firstWins*/false);
+    // The refusal listener is told before the stash and may consume the refusal (see Fail).
+    const bool consumed = TellRefusalListener(code);
+    if (!consumed) Stash(code, detail, /*afterJoin*/false, /*firstWins*/false);
     const coop::net::EndReasonInfo& info = Describe(code);
-    UE_LOGW("join_progress: join REFUSED pre-flight [%s] %s%s%s", info.id, info.text,
-            detail.empty() ? "" : " -- ", detail.c_str());
-    TellRefusalListener(code);
+    UE_LOGW("join_progress: join REFUSED pre-flight [%s] %s%s%s%s", info.id, info.text,
+            detail.empty() ? "" : " -- ", detail.c_str(), consumed ? " [consumed by the refusal listener]" : "");
 }
 
 void NoteDisconnect(EndReason code, const std::string& detail, bool afterJoin) {

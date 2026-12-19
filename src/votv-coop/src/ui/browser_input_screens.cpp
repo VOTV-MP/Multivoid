@@ -127,7 +127,7 @@ struct PasswordAsk {
 PasswordAsk g_passwordAsk;
 std::mutex  g_askMu;
 
-// What the refusal listener recorded: the refusal and the address it answers. The next main-menu tick acts on it.
+// What the refusal listener recorded: the refusal it consumed and the address it answers. The next main-menu tick acts on it.
 struct RefusalIntent {
     bool        wrong = false;
     std::string address;
@@ -137,25 +137,26 @@ RefusalIntent g_refusalIntent;
 std::mutex    g_intentMu;
 
 // The refusal listener (join_progress::SetRefusalListener). Called from inside Fail and RefuseJoin, on whatever thread raised
-// the refusal, with the notice already stashed; it only RECORDS the intent, since the notice is not ours to clear until
-// Fail has returned. A password refusal of the join this window started is caught; any other code is the end-reason
-// dialog's, as it was.
-void OnRefusal(coop::net::EndReason code) {
+// the refusal, BEFORE the notice is stashed. A password refusal of the join this window started is CONSUMED (true): it records
+// the intent and no notice is stashed, so the end-reason dialog never shows. Any other code returns false and is the dialog's,
+// as it was.
+bool OnRefusal(coop::net::EndReason code) {
     using coop::net::EndReason;
     const bool wrong = code == EndReason::WrongPassword;
-    if (!wrong && code != EndReason::PasswordMissing && code != EndReason::PasswordRequired) return;
+    if (!wrong && code != EndReason::PasswordMissing && code != EndReason::PasswordRequired) return false;
     std::string address;
     {
         std::lock_guard<std::mutex> lk(g_originMu);
-        if (!g_origin.armed) return;
+        if (!g_origin.armed) return false;
         address = g_origin.address;
     }
     std::lock_guard<std::mutex> lk(g_intentMu);
     g_refusalIntent = RefusalIntent{wrong, address, true};
+    return true;
 }
 
-// The main-menu tick after a recorded refusal, with Fail returned: acknowledges the notice (so no end-reason dialog shows),
-// closes the join's origin and asks for the direct window again with the address filled and the reason under the boxes.
+// The main-menu tick after a consumed refusal: closes the join's origin and asks for the direct window again with the
+// address filled and the reason under the boxes. There is no notice to acknowledge, since none was stashed.
 void TakeRefusalIntent() {
     RefusalIntent in;
     {
@@ -164,10 +165,9 @@ void TakeRefusalIntent() {
         in = g_refusalIntent;
         g_refusalIntent = RefusalIntent{};
     }
-    coop::join_progress::ClearNotice();
     ClearOrigin();
     OpenDirectForPassword(in.address, PasswordLine(in.wrong));
-    UE_LOGI("password-catcher: %s refusal caught -- the notice is acknowledged and the direct window reopens for %s",
+    UE_LOGI("password-catcher: %s refusal consumed before the stash -- the direct window reopens for %s",
             in.wrong ? "wrong password" : "password needed", in.address.c_str());
 }
 
