@@ -262,6 +262,13 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
 
 void Hide(const char* why);
 
+// A confirm that returns without a join says why: the status line the player reads, and the same words in the log, so a silent
+// return can be told from one that reached the join.
+void Declined(Screen& s, const char* why, const FLinearColor& col) {
+    UE_LOGI("browser_input_screens: confirm declined -- %s", why);
+    SetStatus(s, why, col);
+}
+
 // The confirm, each screen's one action. The address is written to the ini so the answer
 // survives the session.
 void Confirm(Kind kind) {
@@ -269,7 +276,7 @@ void Confirm(Kind kind) {
     const std::string value = TF::Text(s.field);
     if (kind == Kind::LobbyPassword) {
         if (value.empty()) {
-            SetStatus(s, l10n::T("Type the password this server was locked with."), kBad);
+            Declined(s, l10n::T("Type the password this server was locked with."), kBad);
             return;
         }
         // Handed over, never stored: SetJoinPassword holds it for one join attempt and nothing
@@ -283,8 +290,11 @@ void Confirm(Kind kind) {
             sm::SetJoinPassword("");
             // A refusal before the start is on screen as the connect-failed notice already.
             if (refused.code == coop::net::EndReason::None)
-                SetStatus(s, l10n::T("Could not start that connection -- another action is already "
-                                     "in flight."), kBad);
+                Declined(s, l10n::T("Could not start that connection -- another action is already "
+                                    "in flight."), kBad);
+            else
+                UE_LOGI("browser_input_screens: confirm declined -- the join was refused before it started (code %d), "
+                        "the connect-failed notice says why", static_cast<int>(refused.code));
             return;
         }
         UE_LOGI("browser_input_screens: join with a password accepted -- join_progress "
@@ -294,12 +304,15 @@ void Confirm(Kind kind) {
     }
 
     if (value.empty()) {
-        SetStatus(s, l10n::T("Type an address first -- host or host:port."), kBad);
+        Declined(s, l10n::T("Type an address first -- host or host:port."), kBad);
         return;
     }
     // The text-field drill reads what Enter confirmed and starts no connection (a dev probe's seam, as the
     // Join a game button's click bind has).
-    if (coop::dev::text_field_drill::TakeConfirm(value)) return;
+    if (coop::dev::text_field_drill::TakeConfirm(value)) {
+        UE_LOGI("browser_input_screens: confirm declined -- the text-field drill took it");
+        return;
+    }
     // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so
     // there is no second parser here. The password is this window's second box and is set
     // unconditionally: an empty box writes an empty string, which is both "this server has none"
@@ -311,8 +324,11 @@ void Confirm(Kind kind) {
     if (!sm::ConnectDirect(value, &refused, sm::JoinRoute::DirectScreen)) {
         // A refusal before the start is on screen as the connect-failed notice already.
         if (refused.code == coop::net::EndReason::None)
-            SetStatus(s, l10n::T("Could not connect to that address -- check it, or another action is "
-                                 "already in flight."), kBad);
+            Declined(s, l10n::T("Could not connect to that address -- check it, or another action is "
+                                "already in flight."), kBad);
+        else
+            UE_LOGI("browser_input_screens: confirm declined -- the join was refused before it started (code %d), "
+                    "the connect-failed notice says why", static_cast<int>(refused.code));
         return;
     }
     // Written only after the accept gate passed: the row means the last address actually tried and
