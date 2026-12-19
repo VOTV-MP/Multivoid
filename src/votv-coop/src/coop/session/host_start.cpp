@@ -125,17 +125,17 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
             const lobby::HostInfo info =
-                hs::Announcer().Host(masterUrl, name, world, locked, 8000, direct ? static_cast<int>(port) : 0);
+                hs::Announcer().Host(masterUrl, name, world, locked, listed, 8000, direct ? static_cast<int>(port) : 0);
             announced = info.ok;
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
 
             net::Config cfg = HostSessionConfig(info, direct, port);
             cfg.lobbyPassword = lobbyPw;
             if (info.ok && !listed) {
-                // The env host's lobby is hidden: the master holds it and the browser never lists it.
-                hs::Announcer().SetListed(false);
+                // The lobby is CREATED hidden: the master holds it, the browser never lists it, and its id is never joined.
                 hs::g_listedState.store(false, std::memory_order_relaxed);
-                UE_LOGI("host_start: announced HIDDEN -- lobby=%s world='%s'", info.lobbyId.c_str(), world.c_str());
+                UE_LOGI("host_start: announced HIDDEN -- lobby=%s world='%s'", lobby::LogId(info.lobbyId, false).c_str(),
+                        world.c_str());
             } else if (!info.ok) {
                 // The announce answered nothing: the fallback is a LanDirect listen, joinable by address.
                 hs::g_listedState.store(false, std::memory_order_relaxed);
@@ -144,7 +144,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
                 if (listed) host_notice::Say(l10n::T("Server list unreachable: hosting by address."), hs::HostStatusKind::Unlisted);
             } else {
                 hs::g_listedState.store(true, std::memory_order_relaxed);
-                UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", info.lobbyId.c_str(), world.c_str(),
+                UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", lobby::LogId(info.lobbyId, true).c_str(), world.c_str(),
                         direct ? "DIRECT" : "P2P");
                 if (direct) SayOpenPort(port);
                 else host_notice::Say(l10n::T("Listed: friends find you in Join a game."));

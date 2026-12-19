@@ -8,6 +8,7 @@
 #include "coop/session/host_state.h"  // the status line, the action latch, the announcer, the start hand-off
 
 #include "coop/build_trust/build_trust.h"  // StatusSuffix -- "(unofficial build)" on the label
+#include "coop/config/config.h"           // ResolveFlag -- the env host's env_host_listed row
 #include "coop/config/config_registry.h"  // T7: the my-name default constant
 #include "coop/net/lobby_announcer.h"
 #include "coop/net/master_slots.h"  // which master a new lobby, the list and the update check use

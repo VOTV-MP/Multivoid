@@ -108,7 +108,7 @@ void SetListed(bool listed) {
                     UE_LOGW("host_state: Show ticked but nothing is armed to announce -- no lobby is being hosted");
                     return;
                 }
-                const lobby::HostInfo info = Announcer().Host(d.masterUrl, d.name, d.world, d.locked, 8000, d.directPort);
+                const lobby::HostInfo info = Announcer().Host(d.masterUrl, d.name, d.world, d.locked, /*listed=*/true, 8000, d.directPort);
                 if (!info.ok) {
                     UE_LOGW("host_state: deferred announce FAILED (master unreachable) -- the lobby stays hidden and joinable by IP");
                     g_listedState.store(false, std::memory_order_relaxed);
@@ -117,7 +117,7 @@ void SetListed(bool listed) {
                     return;
                 }
                 UE_LOGI("host_state: deferred announce done -- lobby=%s is now listed (the master learns this host's address at "
-                        "THIS moment, not at host time)", info.lobbyId.c_str());
+                        "THIS moment, not at host time)", lobby::LogId(info.lobbyId, true).c_str());
                 return;
             }
 
