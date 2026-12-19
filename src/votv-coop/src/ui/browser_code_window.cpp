@@ -28,6 +28,8 @@ View ViewFor(const std::string& refusal, int selectedSlot) {
 
 View CurrentView() { return ViewFor(LC::CodeJoinRefusal(), MS::SelectedIndex()); }
 
+bool LooksLikeCode(const std::string& text) { return LC::NormaliseForSend(text).has_value(); }
+
 // What is typed is classified first (lobby_code), and a text that is no code is answered here and sent nowhere.
 Verdict Confirm(const std::string& typedCode, const std::string& typedPassword) {
     const std::optional<std::string> sendable = LC::NormaliseForSend(typedCode);
@@ -39,9 +41,12 @@ Verdict Confirm(const std::string& typedCode, const std::string& typedPassword) 
     coop::net::Refusal refused;
     if (!sm::JoinByCode(*sendable, typedPassword, &refused)) {
         sm::SetJoinPassword("");
-        // A refusal before the start is on screen as the connect-failed notice already.
+        // A refusal before the start is on screen as the connect-failed notice already. One with no end reason carries its own
+        // text (the door says why it would not start), and with none either another action holds the door.
         if (refused.code == coop::net::EndReason::None)
-            return {false, l10n::T("Could not start that connection -- another action is already in flight.")};
+            return {false, refused.detail.empty()
+                               ? l10n::T("Could not start that connection -- another action is already in flight.")
+                               : l10n::T(refused.detail.c_str())};
         UE_LOGI("browser_code_window: confirm declined -- the join was refused before it started (code %d), "
                 "the connect-failed notice says why", static_cast<int>(refused.code));
         return {false, std::string()};
@@ -69,6 +74,11 @@ bool RunSelftest() {
     check(pub.label != cust.label, "the two lists read differently");
     const View held = ViewFor("held back for a reason", MS::kOfficialIndex);
     check(!held.boxes && held.label == "held back for a reason", "a refusal replaces the label and takes the boxes away");
+    // The IP window refuses a text shaped like a code and takes every address.
+    check(LooksLikeCode("ABCD-2345") && LooksLikeCode("abcd2345"), "a game code is taken for one");
+    check(!LooksLikeCode("192.168.1.5") && !LooksLikeCode("host:7777") && !LooksLikeCode("example.com") &&
+              !LooksLikeCode("ABCD-2345:7777") && !LooksLikeCode("localhost"),
+          "an address is not taken for a code");
     passed = pass == total;
     if (passed) UE_LOGI("browser_code_window selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("browser_code_window selftest: %d/%d checks passed", pass, total);

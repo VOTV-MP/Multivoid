@@ -22,6 +22,7 @@ namespace sm = coop::session_manager;
 // raised the refusal, read by the next main-menu tick.
 struct Recorded {
     bool        wrong = false;
+    bool        own = false;    // the player typed their own game's code: no password was asked
     std::string address;
     bool        pending = false;
     bool        code = false;   // the attempt came from the Join by code window
@@ -37,20 +38,29 @@ bool       g_codeSpent = false;
 bool OnRefusal(coop::net::EndReason code) {
     using coop::net::EndReason;
     const bool wrong = code == EndReason::WrongPassword;
-    const bool password = wrong || code == EndReason::PasswordMissing || code == EndReason::PasswordRequired;
+    if (!wrong && code != EndReason::PasswordMissing && code != EndReason::PasswordRequired) return false;
     const sm::JoinAttempt attempt = sm::CurrentJoinAttempt();
     const bool fromCode = attempt.route == sm::JoinRoute::CodeScreen;
-    if (fromCode && !password) {
-        // The code join ended some other way, which the dialog answers; the code the window kept is no longer wanted.
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_codeSpent = true;
-        return false;
-    }
-    if (!password) return false;
     if (attempt.route != sm::JoinRoute::DirectScreen && !fromCode) return false;
     std::lock_guard<std::mutex> lk(g_mu);
-    g_recorded = Recorded{wrong, attempt.address, true, fromCode};
+    g_recorded = Recorded{wrong, false, attempt.address, true, fromCode};
     return true;
+}
+
+// A code join's password ask is recorded or pending, so the window is to come back for the code it kept. Caller holds g_mu.
+bool CodeAskStandsLocked() { return (g_recorded.pending && g_recorded.code) || (g_askPending && g_ask.code); }
+
+// session_manager's observer of a join by code's end, told once for every way it ends. A password ask the listener above
+// consumed keeps the code (the window reopens for the password); the player's own game's code reopens the window with the box
+// cleared and a line saying so; any other end lets the code go, so the window empties both boxes.
+void OnCodeJoinEnd(const sm::CodeJoinEnd& end) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    if (end.how == sm::CodeJoinEnding::OwnGame) {
+        g_recorded = Recorded{false, true, std::string(), true, true};
+        g_codeSpent = true;
+        return;
+    }
+    if (!CodeAskStandsLocked()) g_codeSpent = true;
 }
 
 }  // namespace
@@ -58,6 +68,7 @@ bool OnRefusal(coop::net::EndReason code) {
 void Install() {
     static const bool installed = [] {
         if (!coop::dev::direct_password_drill::CatcherOff()) coop::join_progress::SetRefusalListener(&OnRefusal);
+        sm::AddCodeJoinEndObserver(&OnCodeJoinEnd);
         return true;
     }();
     (void)installed;
@@ -70,10 +81,12 @@ bool Tick() {
         if (!g_recorded.pending) return false;
         in = g_recorded;
         g_recorded = Recorded{};
-        g_ask = Ask{in.address, Line(in.wrong), in.code};
+        g_ask = Ask{in.address, in.own ? l10n::T("That is your own game.") : Line(in.wrong), in.code, !in.own};
         g_askPending = true;
     }
-    if (in.code)
+    if (in.own)
+        UE_LOGI("password-catcher: the player's own game's code -- the code window reopens with its box cleared");
+    else if (in.code)
         UE_LOGI("password-catcher: %s refusal consumed before the stash -- the code window reopens",
                 in.wrong ? "wrong password" : "password needed");
     else
@@ -85,6 +98,11 @@ bool Tick() {
 bool AskIsForCode() {
     std::lock_guard<std::mutex> lk(g_mu);
     return g_askPending && g_ask.code;
+}
+
+bool CodeAskStands() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    return CodeAskStandsLocked();
 }
 
 bool TakeCodeSpent() {

@@ -2800,6 +2800,10 @@ msgstr "Хост не может напечатать эту модель."
 msgid "That is not available right now."
 msgstr "Это сейчас недоступно."
 
+#: src/ui/password_catcher.cpp
+msgid "That is your own game."
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
 msgid "That item is gone."
@@ -2839,6 +2843,10 @@ msgstr "Эта клавиша уже используется в Multivoid."
 #, fuzzy
 msgid "That line is too long."
 msgstr "Эта строка слишком длинная."
+
+#: src/ui/browser_input_screens.cpp
+msgid "That looks like a game code: use Join by code"
+msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy

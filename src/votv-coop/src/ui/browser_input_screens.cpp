@@ -358,6 +358,11 @@ void ConfirmAddress(Screen& s) {
         UE_LOGI("browser_input_screens: confirm declined -- the text-field drill took it");
         return;
     }
+    // A game code typed here is no address: refused, so it is neither dialled nor kept as the last address in the ini.
+    if (CW::LooksLikeCode(value)) {
+        Declined(s, l10n::T("That looks like a game code: use Join by code"), kBad);
+        return;
+    }
     // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so
     // there is no second parser here. The password is this window's second box and is set
     // unconditionally: an empty box writes an empty string, which is both "this server has none"
@@ -432,7 +437,8 @@ NS::PageOwner::ShowResult Show(Kind kind) {
 
     // A refused password sends the player back to the window that started the join (ui/password_catcher): the IP window gets its
     // address filled, the code window keeps the code it holds, the password box is cleared and focused, and the reason shows
-    // under the boxes. An ask for the other window is left for it.
+    // under the boxes. The code window of a player who typed their own game's code opens with both boxes empty and the code
+    // box focused, over a line saying so. An ask for the other window is left for it.
     const bool codeWindow = DoorOf(kind) == Door::Code;
     ui::password_catcher::Ask ask;
     const bool asked = DoorOf(kind) != Door::Lobby && ui::password_catcher::AskIsForCode() == codeWindow &&
@@ -442,7 +448,7 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     // reason as every box that holds a secret: one carrying the last server's is a leak between two lobbies.
     if (PrefillsFromIni(kind))
         TF::SetText(s.field, coop::config::ResolveString(::coop::config_registry::rows::browser_lastdirect));
-    else if (!(codeWindow && asked))
+    else if (!(codeWindow && asked && ask.password))
         TF::SetText(s.field, std::string());
     if (s.field2) TF::SetText(s.field2, std::string());
     if (codeWindow) ApplyCodeView(s);
@@ -451,7 +457,7 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     TF::Focus(s.field);
     if (asked) {
         if (!codeWindow) TF::SetText(s.field, ask.address);
-        if (s.field2) TF::Focus(s.field2);
+        if (s.field2 && ask.password) TF::Focus(s.field2);
         SetStatus(s, ask.line, kBad);
     }
     UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
@@ -601,8 +607,8 @@ void OnMenuTick(void* menu, void* switcher) {
         g_page.ForgetMenu();
         g_buildAttempts = 0;
     }
-    // A code join that ended some way the dialog answers: the code the window kept for a password ask is not wanted now.
-    // After the menu check above, so the box it empties belongs to the live menu.
+    // A code join that ended in anything but a password ask (success, cancel, the player's own game, a refusal, a lost link): the
+    // code the window kept is not wanted now. After the menu check above, so the box it empties belongs to the live menu.
     if (ui::password_catcher::TakeCodeSpent()) ClearCodeBoxes();
 
     if (!AllBuilt()) {
@@ -680,7 +686,10 @@ void OnMenuTick(void* menu, void* switcher) {
             // close the browser.
             TF::Blur(g_screen[open].field);
             TF::Blur(g_screen[open].field2);
-            if (open == Idx(Kind::JoinCode)) ClearCodeBoxes();   // left by something other than its own join
+            // Left by something other than its own join: the code goes, unless that join still runs (a hide held until now) or
+            // ended in a password ask that brings the window back for it.
+            if (open == Idx(Kind::JoinCode) && !sm::CodeJoinInFlight() && !ui::password_catcher::CodeAskStands())
+                ClearCodeBoxes();
             return;
         case NS::PageOwner::Step::Idle:
         case NS::PageOwner::Step::Held:

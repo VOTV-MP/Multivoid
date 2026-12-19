@@ -2366,6 +2366,10 @@ msgstr ""
 msgid "That is not available right now."
 msgstr ""
 
+#: src/ui/password_catcher.cpp
+msgid "That is your own game."
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "That item is gone."
 msgstr ""
@@ -2396,6 +2400,10 @@ msgstr ""
 
 #: src/coop/commands/command_sync.cpp
 msgid "That line is too long."
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp
+msgid "That looks like a game code: use Join by code"
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp

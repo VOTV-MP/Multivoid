@@ -1832,6 +1832,9 @@ msgstr "[[That is not a model the host can print.]]"
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
 
+msgid "That is your own game."
+msgstr "[[That is your own game.]]"
+
 msgid "That item is gone."
 msgstr "[[That item is gone.]]"
 
@@ -1855,6 +1858,9 @@ msgstr "[[That key is one Multivoid already uses.]]"
 
 msgid "That line is too long."
 msgstr "[[That line is too long.]]"
+
+msgid "That looks like a game code: use Join by code"
+msgstr "[[That looks like a game code: use Join by code]]"
 
 msgid "That player is not here."
 msgstr "[[That player is not here.]]"

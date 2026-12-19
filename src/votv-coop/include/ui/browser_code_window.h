@@ -40,8 +40,13 @@ struct Verdict {
 // typed `password` (empty when the host has none). Game thread.
 Verdict Confirm(const std::string& typedCode, const std::string& typedPassword);
 
-// The pure view's own check: the label per list, and a refusal taking the boxes' place. Logs; true when every check passed.
-// Latched.
+// Whether `text` has the shape of a game code: what lobby_code::NormaliseForSend takes (8 characters of the codes' alphabet, a dash
+// allowed at the fifth place), so never a text with a dot or a colon. The Join by IP window refuses such a text rather than guess
+// which window it was meant for. Pure; never logs.
+bool LooksLikeCode(const std::string& text);
+
+// The pure parts' own check: the label per list, a refusal taking the boxes' place, and the shape of a code against the shapes of
+// addresses. Logs; true when every check passed. Latched.
 bool RunSelftest();
 
 }  // namespace ui::browser_code_window

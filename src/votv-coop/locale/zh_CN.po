@@ -2734,6 +2734,10 @@ msgstr "房主无法打印这个模型。"
 msgid "That is not available right now."
 msgstr "现在无法使用。"
 
+#: src/ui/password_catcher.cpp
+msgid "That is your own game."
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
 msgid "That item is gone."
@@ -2773,6 +2777,10 @@ msgstr "这个按键已被 Multivoid 占用。"
 #, fuzzy
 msgid "That line is too long."
 msgstr "这一行太长了。"
+
+#: src/ui/browser_input_screens.cpp
+msgid "That looks like a game code: use Join by code"
+msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
