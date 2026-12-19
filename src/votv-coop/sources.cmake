@@ -288,6 +288,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/host_start.cpp
     src/coop/session/host_state.cpp
     src/coop/session/host_intent.cpp
+    src/coop/session/session_update_check.cpp
     src/coop/session/join_beacon.cpp
     src/coop/session/join_progress.cpp
     src/coop/session/join_curtain_state.cpp

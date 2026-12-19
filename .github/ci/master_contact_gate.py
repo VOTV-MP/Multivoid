@@ -64,7 +64,7 @@ REFRESH_CALLER = "ui/server_browser_surface.cpp"
 PLAYER_TRIGGERED = {
     "RefreshLatestVersion": (
         re.compile(r"\bRefreshLatestVersion\s*\(\s*\)"),
-        "coop/session/session_manager.cpp", REFRESH_CALLER),
+        "coop/session/session_update_check.cpp", REFRESH_CALLER),
     "thanks_list::RefreshFromMaster": (
         re.compile(r"\bthanks_list::RefreshFromMaster\s*\(\s*\)"),
         "coop/thanks/thanks_list.cpp", REFRESH_CALLER),

@@ -105,6 +105,7 @@ ALLOWLIST = [
     "src/coop/session/server_settings_sync.cpp",
     "src/coop/session/session_join.cpp",
     "src/coop/session/session_manager.cpp",
+    "src/coop/session/session_update_check.cpp",
     "src/coop/world/bury/bury_dig_client.cpp",
     "src/coop/world/cover_sync.cpp",
     "src/harness/world_boot.cpp",

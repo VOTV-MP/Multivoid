@@ -64,7 +64,7 @@ msgstr ""
 msgid "%1$s (%2$llu KB)"
 msgstr ""
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, c-format
 msgid "%1$s (dev; latest released b%2$d)"
 msgstr ""
@@ -81,7 +81,7 @@ msgid_plural "%1$s -- %2$llu files, %3$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/coop/session/session_manager.cpp src/ui/server_browser_panels.cpp
+#: src/coop/session/session_update_check.cpp src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
 msgstr ""
@@ -91,7 +91,7 @@ msgstr ""
 msgid "%1$s -- a build for your game: %2$s"
 msgstr ""
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, c-format
 msgid "%1$s -- for your game: %2$s"
 msgstr ""
@@ -101,7 +101,7 @@ msgstr ""
 msgid "%1$s -- left out: %2$s"
 msgstr ""
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, c-format
 msgid "%1$s -- newest: %2$s for VOTV %3$s"
 msgstr ""
@@ -424,7 +424,7 @@ msgid_plural "%llu servers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, c-format
 msgid "%s (latest)"
 msgstr ""
