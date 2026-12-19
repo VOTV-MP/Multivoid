@@ -183,6 +183,16 @@ void RefuseJoin(coop::net::EndReason code, const std::string& detail);
 using RefusalListener = bool (*)(coop::net::EndReason code);
 void SetRefusalListener(RefusalListener listener);
 
+// How a join ended, for a listener that answers the END and not the reason: Joined at Complete, Refused by Fail or
+// RefuseJoin (with the refusal's code), LinkEnded by NoteDisconnect before the join completed, Cancelled by the player's
+// cancel and by a Reset of a cover that no other ending took down. Told after the refusal listener and after the notice is
+// stashed, on whatever thread ended it; Fail and RequestCancel tell only the call that won the abort. One listener
+// (session_manager's, which routes a code join's end to its observers); null removes it. It must be quick and must not
+// call back into join_progress.
+enum class Ending { Joined, Cancelled, Refused, LinkEnded };
+using EndListener = void (*)(Ending how, coop::net::EndReason code);
+void SetEndListener(EndListener listener);
+
 // A link the host or the transport ended once the player had a world to leave (a kick, a ban,
 // the host quitting, the connection lost): the same modal. No gate, like RefuseJoin; the pump
 // raises it on the aggregate-disconnect edge when the session captured a close reason, which a

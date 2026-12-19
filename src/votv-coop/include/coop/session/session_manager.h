@@ -100,9 +100,29 @@ VersionTier VersionMismatchTier(const std::string& hostGame, int hostProto, cons
 // `code` is what lobby_code::NormaliseForSend accepts; `password` is the one the host's window asked for, empty when it did
 // not. The request runs on a worker and the answer takes the dial a lobby join takes. True when accepted (the window closes);
 // false when the code is not a code, the lobby_code::CodeJoinRefusal seam is up, the selected master has no address, this build
-// starts no session (`refused`, reset on entry, gets the code) or another action is in flight. The code is never logged and
-// never stored; it lives in the worker's request only. The attempt is recorded as JoinRoute::CodeScreen.
+// starts no session or another action is in flight. `refused` (reset on entry) then says why: a build that starts no session
+// gets the end reason's `code`; a refusal with no end reason gets `detail`, the English text to look up, and another action in
+// flight leaves both empty. The code is never logged and never stored; it lives in the worker's request only. The attempt is
+// recorded as JoinRoute::CodeScreen.
 bool JoinByCode(const std::string& code, const std::string& password, coop::net::Refusal* refused = nullptr);
+
+// How a join by code ended, told once per join, on whatever thread ended it, for every way it can: the join completed, the player
+// cancelled (or a cover was taken down with no other ending), the host's own code was typed (`OwnGame`), the server list or the
+// host refused it (`reason` is the refusal: a code row, a password ask, a refused dial, a master fault), or the link ended before
+// it completed (`reason` is the close). `reason` is None for the others.
+enum class CodeJoinEnding { Joined, Cancelled, OwnGame, Refused, LinkEnded };
+struct CodeJoinEnd {
+    CodeJoinEnding       how = CodeJoinEnding::Cancelled;
+    coop::net::EndReason reason = coop::net::EndReason::None;
+};
+using CodeJoinEndObserver = void (*)(const CodeJoinEnd& end);
+
+// Registers an observer of every code join's end, once per function, before any join (the first four registered are kept). An
+// observer must be quick, must not block and must not call JoinByCode or the join_progress writers.
+void AddCodeJoinEndObserver(CodeJoinEndObserver observer);
+
+// A join by code has begun and has not ended (its window is hidden meanwhile and keeps what was typed). Any thread.
+bool CodeJoinInFlight();
 
 // How a join attempt was started, which decides who answers its refusal: the Join by IP window and the Join by code window
 // (each asks the player again for what the host wanted), a browser row (the end-reason dialog), or any other door (a drill, a

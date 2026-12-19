@@ -169,6 +169,12 @@ public:
     // A capability: the caller shows it to its own player and logs none of it. Any thread.
     std::string HeldCode() const;
 
+    // The held code changed: told with it (empty when the master told none) each time a create or a re-create is answered, on
+    // the thread that read the answer. A program with something to do with the code sets this once, before any lobby; null
+    // removes it, and a program with no such thing (the load peer) leaves it null. The observer logs none of the code.
+    using HeldCodeObserver = void (*)(const std::string& code);
+    static void SetHeldCodeObserver(HeldCodeObserver observer);
+
 private:
     void HeartbeatLoop();
     // Heartbeat thread: POSTs the kept request again.

@@ -4,7 +4,6 @@
 #include "coop/game_build/game_build.h"
 
 #include "coop/build_trust/build_trust.h"
-#include "coop/dev/join_code_handoff.h"  // [dev] the rig hand-off of the held code
 #include "coop/net/http_client.h"
 #include "coop/net/lobby_proof.h"
 #include "coop/net/master_slots.h"  // ServicesOffFor -- no new listing while online services are off
@@ -61,6 +60,13 @@ int64_t SteadyNowMs() {
 // A body that went over its byte budget says so once a hosting, with counts only: a nick and a description are not
 // for the log. Reset by each Host(), which begins a hosting.
 std::atomic<bool> g_cutSaid{false};
+
+std::atomic<LobbyAnnouncer::HeldCodeObserver> g_heldCodeObserver{nullptr};
+
+void NotifyHeldCode(const std::string& code) {
+    const LobbyAnnouncer::HeldCodeObserver fn = g_heldCodeObserver.load(std::memory_order_acquire);
+    if (fn) fn(code);
+}
 
 void NoteCuts(const BodyCuts& cuts) {
     if (!cuts.any() || g_cutSaid.exchange(true)) return;
@@ -371,8 +377,9 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             TakeReach(reach_, ReachOf(j));
             stop_.store(false);
             active_.store(true);
+            // Before the heartbeat thread exists, so the first code is told by this thread alone.
+            NotifyHeldCode(HeldCode());
             hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
-            coop::dev::join_code_handoff::OnHostCode(HeldCode());
             // The master checks a row only from a started beat, and this lobby's session may be running already (a
             // lobby announced late): the first beat goes now and says so.
             RequestBeat();
@@ -394,6 +401,10 @@ std::string LobbyAnnouncer::OwnLobbyId() const {
 std::string LobbyAnnouncer::HeldCode() const {
     std::lock_guard<std::mutex> lk(mu_);
     return active_.load() ? request_.heldCode : std::string();
+}
+
+void LobbyAnnouncer::SetHeldCodeObserver(HeldCodeObserver observer) {
+    g_heldCodeObserver.store(observer, std::memory_order_release);
 }
 
 ReannounceResult LobbyAnnouncer::Reannounce() {
@@ -436,7 +447,7 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
         request_.heldCodeTag = J::Str(j, "codeTag");
     }
     TakeReach(reach_, ReachOf(j));
-    coop::dev::join_code_handoff::OnHostCode(HeldCode());
+    NotifyHeldCode(HeldCode());
     out.ok = true;
     out.lobbyId = std::move(lobbyId);
     return out;

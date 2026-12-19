@@ -8,7 +8,6 @@
 
 #include "coop/config/config.h"           // Resolve* -- the join password and host identity rows
 #include "coop/config/config_registry.h"
-#include "coop/dev/join_code_handoff.h"  // [dev] the rig's verdict for a refused code join
 #include "coop/net/endpoint_log.h"
 #include "coop/net/lobby_code.h"    // the classifier, the answers' meaning and the seam of a join by code
 #include "coop/net/master_slots.h"  // DefaultSignalingUrl -- a P2P connect's relay when none is named
@@ -21,6 +20,7 @@
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
@@ -51,9 +51,50 @@ namespace slots = coop::net::master_slots;
 std::mutex  g_attemptMu;
 JoinAttempt g_attempt;
 
+// The join by code in flight, from the accepted JoinByCode to its end, and who is told of that end. The flag is what makes the
+// end happen once: the first ending to reach EndCodeJoin takes it, and every later one (the cancel that follows an own-game
+// refusal, the Reset that follows a Fail) finds it taken.
+constexpr int kMaxCodeObservers = 4;
+std::atomic<bool>   g_codeInFlight{false};
+std::mutex          g_observerMu;
+CodeJoinEndObserver g_observers[kMaxCodeObservers] = {};
+int                 g_observerCount = 0;
+
+void EndCodeJoin(CodeJoinEnding how, net::EndReason reason) {
+    if (!g_codeInFlight.exchange(false)) return;
+    CodeJoinEndObserver told[kMaxCodeObservers];
+    int count = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_observerMu);
+        for (; count < g_observerCount; ++count) told[count] = g_observers[count];
+    }
+    const CodeJoinEnd end{how, reason};
+    for (int i = 0; i < count; ++i) told[i](end);
+}
+
+// join_progress's end listener, set by the first join by code: every way a join ends reaches here, and only the code join's
+// is told on.
+void OnJoinEnded(coop::join_progress::Ending how, net::EndReason code) {
+    using coop::join_progress::Ending;
+    switch (how) {
+    case Ending::Joined:    EndCodeJoin(CodeJoinEnding::Joined, net::EndReason::None); break;
+    case Ending::Cancelled: EndCodeJoin(CodeJoinEnding::Cancelled, net::EndReason::None); break;
+    case Ending::Refused:   EndCodeJoin(CodeJoinEnding::Refused, code); break;
+    case Ending::LinkEnded: EndCodeJoin(CodeJoinEnding::LinkEnded, code); break;
+    }
+}
+
 void NoteAttempt(JoinRoute route, const std::string& address) {
+    // An attempt of another route begun over a code join that never ended supersedes it.
+    if (route != JoinRoute::CodeScreen) EndCodeJoin(CodeJoinEnding::Cancelled, net::EndReason::None);
     std::lock_guard<std::mutex> lk(g_attemptMu);
     g_attempt = JoinAttempt{route, address};
+}
+
+// A refusal of the code door that has no end reason: its text, for the window to show in place of the busy sentence.
+bool DeclineCode(net::Refusal* out, const std::string& why) {
+    if (out) out->detail = why;
+    return false;
 }
 
 std::mutex  g_joinPwMu;
@@ -285,24 +326,28 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
     const std::optional<std::string> sendable = lobby_code::NormaliseForSend(code);
     if (!sendable) {
         UE_LOGW("session_manager: JoinByCode ignored -- that is not a game code");
-        return false;
+        return DeclineCode(refused, lobby_code::kNotACode);
     }
     const std::string held = lobby_code::CodeJoinRefusal();
     if (!held.empty()) {
         UE_LOGW("session_manager: JoinByCode refused -- %s", held.c_str());
-        return false;
+        return DeclineCode(refused, held);
     }
     const slots::Slot master = slots::Selected();
     const std::string problem = lobby_code::MasterProblem(master.url, slots::SelectedIndex());
     if (!problem.empty()) {
         UE_LOGW("session_manager: JoinByCode refused -- %s", problem.c_str());
-        return false;
+        return DeclineCode(refused, problem);
     }
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- JoinByCode ignored"); return false; }
+    // The end of this join reaches the observers through join_progress, from the first one on.
+    static const bool listening = [] { coop::join_progress::SetEndListener(&OnJoinEnded); return true; }();
+    (void)listening;
     // The password is lent as a lobby join's is: set now, taken by the dial.
     SetJoinPassword(password);
     UE_LOGI("session_manager: JoinByCode -- asking the %s list", slots::LogName(master.url).c_str());
     NoteAttempt(JoinRoute::CodeScreen, std::string());
+    g_codeInFlight.store(true);
     coop::join_progress::BeginConnect("the server", coop::join_progress::Stage::FindingHost);
     // The code is copied into the worker's request and appears in no string it formats.
     std::thread([masterUrl = master.url, request = *sendable] {
@@ -316,16 +361,16 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
             if (!info.ok) {
                 const net::EndReason why = lobby_code::ReasonOf(info.status, info.error);
                 UE_LOGW("session_manager: JoinByCode failed -- [%s]", net::Describe(why).id);
-                coop::dev::join_code_handoff::OnRefused(net::Describe(why).id);
                 coop::join_progress::Fail(why, "");
             } else if (coop::shutdown::IsShuttingDown()) {
                 coop::join_progress::Fail(net::EndReason::ShuttingDown, "");
             } else if (!coop::net::peer_identity::LocalIdentityString().empty() &&
                        info.hostIdentity == coop::net::peer_identity::LocalIdentityString()) {
                 // A host typing its own code, refused as its own lobby id is (JoinLobby): a joiner never connects to itself.
-                // The cover is already up, so the join is cancelled, which is silent.
+                // The code window says so in its own words (the observers are told first); the cover is already up, so the
+                // join is cancelled, which is silent.
                 UE_LOGW("session_manager: refusing to join our OWN game by code -- you are the host");
-                coop::host_notice::Say(l10n::T("That's your own server -- you're already hosting it."));
+                EndCodeJoin(CodeJoinEnding::OwnGame, net::EndReason::None);
                 coop::join_progress::RequestCancel();
             } else {
                 UE_LOGI("session_manager: joined by code: conn=%s", info.direct ? "direct" : "p2p");
@@ -436,6 +481,16 @@ bool QueueDrillStart(const net::Config& cfg) {
     g_actionBusy.store(false);
     return true;
 }
+
+void AddCodeJoinEndObserver(CodeJoinEndObserver observer) {
+    if (!observer) return;
+    std::lock_guard<std::mutex> lk(g_observerMu);
+    for (int i = 0; i < g_observerCount; ++i)
+        if (g_observers[i] == observer) return;
+    if (g_observerCount < kMaxCodeObservers) g_observers[g_observerCount++] = observer;
+}
+
+bool CodeJoinInFlight() { return g_codeInFlight.load(); }
 
 JoinAttempt CurrentJoinAttempt() {
     std::lock_guard<std::mutex> lk(g_attemptMu);

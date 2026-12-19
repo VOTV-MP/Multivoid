@@ -197,6 +197,13 @@ bool TellRefusalListener(EndReason code) {
     return fn && fn(code);
 }
 
+std::atomic<EndListener> g_endListener{nullptr};
+
+void TellEnd(Ending how, EndReason code) {
+    EndListener fn = g_endListener.load(std::memory_order_acquire);
+    if (fn) fn(how, code);
+}
+
 void ResetCounters() {
     g_applied.store(0, std::memory_order_relaxed);
     g_total.store(0, std::memory_order_relaxed);
@@ -390,6 +397,7 @@ void Complete() {
     UE_LOGI("join_progress: Complete -- loading screen down (applied %u/%u, %u host beacons heard)",
             applied, total, g_hostBeacons.load(std::memory_order_relaxed));
     coop::rig_ready::Say("joined");
+    TellEnd(Ending::Joined, EndReason::None);
 }
 
 void Reset() {
@@ -404,6 +412,8 @@ void Reset() {
     // from a non-idle phase. Drop the cover so it cannot trap the menu black.
     coop::join_curtain_state::Reset();
     UE_LOGI("join_progress: Reset -- loading screen hidden");
+    // A cover taken down with no ending told: whoever listens for the end of a join hears it here, once.
+    TellEnd(Ending::Cancelled, EndReason::None);
 }
 
 void RequestCancel() {
@@ -413,6 +423,7 @@ void RequestCancel() {
     // Fail set in a race (the winner defines the abort's semantics).
     { std::lock_guard<std::mutex> lk(g_noticeMu); ClearNoticeLocked(); }
     UE_LOGI("join_progress: Cancel requested -- aborting the join");
+    TellEnd(Ending::Cancelled, EndReason::None);
 }
 
 void Fail(EndReason code, const std::string& detail) {
@@ -457,6 +468,7 @@ void Fail(EndReason code, const std::string& detail) {
     UE_LOGW("join_progress: join FAILED [%s] %s%s%s -- aborting the join%s",
             info.id, info.text, detail.empty() ? "" : " -- ", detail.c_str(),
             kept ? "" : consumed ? " [consumed by the refusal listener]" : " [notice NOT shown -- an earlier one stands]");
+    TellEnd(Ending::Refused, code);
 }
 
 void RefuseJoin(EndReason code, const std::string& detail) {
@@ -471,6 +483,7 @@ void RefuseJoin(EndReason code, const std::string& detail) {
     const coop::net::EndReasonInfo& info = Describe(code);
     UE_LOGW("join_progress: join REFUSED pre-flight [%s] %s%s%s%s", info.id, info.text,
             detail.empty() ? "" : " -- ", detail.c_str(), consumed ? " [consumed by the refusal listener]" : "");
+    TellEnd(Ending::Refused, code);
 }
 
 void NoteDisconnect(EndReason code, const std::string& detail, bool afterJoin) {
@@ -480,9 +493,12 @@ void NoteDisconnect(EndReason code, const std::string& detail, bool afterJoin) {
     UE_LOGW("join_progress: %s [%s] %s%s%s",
             afterJoin ? "DISCONNECTED" : "join FAILED (the link ended mid-join)", info.id,
             info.text, detail.empty() ? "" : " -- ", detail.c_str());
+    if (!afterJoin) TellEnd(Ending::LinkEnded, code);   // after the join, its end was told at Complete
 }
 
 void SetRefusalListener(RefusalListener listener) { g_refusalListener.store(listener, std::memory_order_release); }
+
+void SetEndListener(EndListener listener) { g_endListener.store(listener, std::memory_order_release); }
 
 bool TakeAbortRequest() { return g_abortReq.exchange(false, std::memory_order_acq_rel); }
 
