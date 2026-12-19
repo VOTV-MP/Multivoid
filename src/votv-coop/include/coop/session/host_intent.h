@@ -23,6 +23,8 @@ namespace coop::net { class Session; }
 
 namespace coop::host_intent {
 
+// Every state has an ending the world announces: a PENDING intent ends at a world change that did not bind, a BOUND one at the
+// Gameplay edge that consumes it or at a later world that settles as not Gameplay (the menu), whichever comes.
 enum class State { None, PendingLoad, PendingVersion, Bound };
 
 // What the host window asks of a hosted session: host_start::StartHostingWorld's arguments but the slot, which is the game's.

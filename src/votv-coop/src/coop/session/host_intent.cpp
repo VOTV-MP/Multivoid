@@ -94,11 +94,15 @@ bool SessionRunning() {
 // object the witness saw (a later plain Play makes a new one, so a stale PENDING-VERSION cannot bind someone else's Play).
 void OnLoadLevelPost(const sg::Call& call) {
     if (!call.locals || !call.function) return;
+    // The state first: with no intent, which is every ordinary world load, no name is rendered.
+    if (g_intent.state == State::None) {
+        UE_LOGI("hs: loadLevel with no intent");
+        return;
+    }
     void* const owner = R::OuterOf(call.function);
     if (!owner || !R::NameEquals(R::NameOf(owner), L"lib_C")) return;
     switch (g_intent.state) {
         case State::None:
-            UE_LOGI("hs: loadLevel with no intent");
             return;
         case State::Bound:
             Drop("a further loadLevel");
@@ -127,10 +131,17 @@ void OnVersionBackPost(const sg::Call& call) {
     Drop("version back");
 }
 
-// A world change while the intent is pending and the slot screen it armed on is gone: nothing can finish that Play.
+// A world change while the intent is pending: a bind comes before the travel it starts (the loadLevel POST precedes the world's
+// change), so a new world that arrives with the intent unbound is not this Play's, and nothing can finish it.
 void OnWorldChange() noexcept {
-    if ((g_intent.state == State::PendingLoad || g_intent.state == State::PendingVersion) && !g_intent.screen.Alive())
-        Drop("slot screen destroyed");
+    if (g_intent.state == State::PendingLoad || g_intent.state == State::PendingVersion)
+        Drop("a new world arrived that did not bind");
+}
+
+// A world settled as not Gameplay (the menu) after the bind: the bound load never reached a gameplay world, and nothing else will
+// end the intent. The bind's own world settled earlier, so only a later one (a later generation) counts.
+void OnNonGameplay() noexcept {
+    if (g_intent.state == State::Bound && g_intent.boundGeneration < WI::Generation()) Drop("no gameplay world");
 }
 
 // H5: the world became Gameplay. A BOUND intent whose bind generation is lower than this world's is consumed, provided no session
@@ -176,19 +187,26 @@ void SetSession(coop::net::Session* session) { g_session.store(session, std::mem
 void Install() {
     if (g_installed || !sg::IsInstalled()) return;
     g_installed = true;
-    // A refused watch is final (no retry mends it) and means no intent can ever bind: said, and every Arm then fails closed.
+    // A refused watch is final (no retry mends it) and means no intent can ever bind: said, and every Arm then fails closed
+    // (it asks the watch is live).
     if (!sg::WatchName(kRowLoadLevel, kTagLoadLevel, nullptr, &OnLoadLevelPost))
         UE_LOGE("host_intent: the script gate refused the watch on lib_C::loadLevel -- no hosted Play can bind");
     if (!sg::WatchName(kRowVersionBack, kTagVersionBack, nullptr, &OnVersionBackPost))
         UE_LOGE("host_intent: the script gate refused the watch on the version panel's Back -- a left panel drops at the next load");
     WI::AddWorldChangeListener(&OnWorldChange);
     WI::AddGameplayListener(&OnGameplay);
+    WI::AddOtherListener(&OnNonGameplay);
     UE_LOGI("hs: host intent installed");
 }
 
 bool Arm(void* screen, const Values& values, std::string& why) {
     if (!g_installed) {
         why = "the host intent is not installed";
+        return false;
+    }
+    // Without the loadLevel watch no Play can bind, and the game would load as single player behind a window that said it hosts.
+    if (!sg::NameWatchLive(kRowLoadLevel, kTagLoadLevel)) {
+        why = "the host start could not watch the game's load";
         return false;
     }
     if (!screen || screen != SSS::MainMenuScreen()) {

@@ -4,7 +4,7 @@
 // the host serves, announces the lobby on a worker when the master is asked, chooses the session's transport from the master's
 // answer, and queues the start the play loop drains (host_state::TakePendingStart). Hosting never depends on a reachable
 // master: AUTO with no answer falls back to a LanDirect listen. MTA precedent: the server runs regardless of the master list.
-// The state it seeds (the status line, the listing mirrors, the deferred announce, the pending start) is host_state's.
+// The state it seeds (the listing mirrors, the deferred announce, the pending start) is host_state's.
 
 #pragma once
 

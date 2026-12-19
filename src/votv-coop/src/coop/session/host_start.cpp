@@ -63,19 +63,12 @@ net::Refusal PreArmRefusal(bool direct) {
     return policy.readable ? net::Refusal{} : net::IcePolicyRefusal(policy, cfg);
 }
 
-bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
-                       bool direct, bool announceHidden) {
-    UE_ASSERT_GAME_THREAD("host_start::StartHostingWorld");
+namespace {
+
+// The start once the one-action latch is the caller's: released on every path, here or by the worker that takes it over.
+bool StartLatched(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
+                  bool direct, bool announceHidden) {
     using hs::g_actionBusy;
-    if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) {
-        UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text, r.detail.c_str());
-        host_notice::SayCouldNotStart(r);
-        return false;
-    }
-    if (g_actionBusy.exchange(true)) {
-        UE_LOGW("host_start: action busy -- the host start is ignored");
-        return false;
-    }
     coop::dev::world_kind_probe::CensusIfOn("at the host session start");
     coop::save_transfer::SetHostSlot(slot);
     const uint32_t generation = WI::Generation();
@@ -122,12 +115,22 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
         // An exception escaping a detached thread is std::terminate; the store(false) is outside the try so the latch clears on
         // every path.
         bool announced = false;
+        const auto failed = [&announced](const char* what) {
+            UE_LOGW("host_start: worker exception -- host NOT started: %s", what);
+            host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
+            if (announced && !coop::shutdown::IsShuttingDown()) hs::EndHostedLobby();
+        };
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
             const lobby::HostInfo info =
                 hs::Announcer().Host(masterUrl, name, world, locked, listed, 8000, direct ? static_cast<int>(port) : 0);
             announced = info.ok;
-            if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
+            if (coop::shutdown::IsShuttingDown()) {
+                // The lobby the announce just made is withdrawn with the process, not left to the master's timeout.
+                if (announced) hs::EndHostedLobby();
+                g_actionBusy.store(false);
+                return;
+            }
 
             net::Config cfg = HostSessionConfig(info, direct, port);
             cfg.lobbyPassword = lobbyPw;
@@ -158,7 +161,9 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
                 UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text,
                         r.detail.c_str());
                 host_notice::SayCouldNotStart(r);
-                if (announced) hs::EndHostedLobby();   // the lobby it announced goes with the refused start
+                // The lobby it announced goes with the refused start, and the listing mirrors the branches above set return to
+                // the no-lobby values even when nothing was announced (EndHostedLobby is a no-op for the announcer then).
+                hs::EndHostedLobby();
                 g_actionBusy.store(false);
                 return;
             }
@@ -166,13 +171,46 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
             // that and outlive a start the drain discards.
             hs::QueueStart(cfg, generation);
         } catch (const std::exception& e) {
-            UE_LOGW("host_start: worker exception -- host NOT started: %s", e.what());
-            host_notice::Say(CouldNotStartBecause(e.what()), hs::HostStatusKind::Failed);
-            if (announced && !coop::shutdown::IsShuttingDown()) hs::EndHostedLobby();
+            failed(e.what());
+        } catch (...) {
+            failed("an unknown error");
         }
         g_actionBusy.store(false);
     }).detach();
     return true;
+}
+
+}  // namespace
+
+bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
+                       bool direct, bool announceHidden) {
+    UE_ASSERT_GAME_THREAD("host_start::StartHostingWorld");
+    if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) {
+        UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text, r.detail.c_str());
+        host_notice::SayCouldNotStart(r);
+        return false;
+    }
+    if (hs::g_actionBusy.exchange(true)) {
+        UE_LOGW("host_start: action busy -- the host start is ignored");
+        host_notice::Say(l10n::T("Could not start multiplayer: another host action is still running."),
+                         hs::HostStatusKind::Failed);
+        return false;
+    }
+    // A throw before the worker owns the latch (the worker's thread could not be made, an allocation failed) would leave every
+    // host and join "busy" for the process's life: the latch is released here, and the player told.
+    const auto failed = [](const char* what) {
+        hs::g_actionBusy.store(false);
+        UE_LOGW("host_start: the start threw -- host NOT started: %s", what);
+        host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
+        return false;
+    };
+    try {
+        return StartLatched(slot, name, listed, locked, password, direct, announceHidden);
+    } catch (const std::exception& e) {
+        return failed(e.what());
+    } catch (...) {
+        return failed("an unknown error");
+    }
 }
 
 uint16_t PlayerListenPort() {

@@ -1,11 +1,11 @@
 // coop/session/session_manager.cpp -- the session actions behind the menus: the update check, the version gate, the nickname, the
-// lobby list and the env host's hand-off to host_start (the status line, the listing and the pending start are
+// lobby list and the env host's hand-off to host_start (the listing and the pending start are
 // coop/session/host_state). The join lane is session_join.cpp. Master-server HTTP runs on detached workers.
 
 #include "coop/session/session_manager.h"
 #include "coop/game_build/game_build.h"
 
-#include "coop/session/host_state.h"  // the status line, the action latch, the announcer, the start hand-off
+#include "coop/session/host_state.h"  // the action latch, the announcer, the start hand-off
 
 #include "coop/build_trust/build_trust.h"  // StatusSuffix -- "(unofficial build)" on the label
 #include "coop/config/config.h"           // ResolveFlag -- the env host's env_host_listed row

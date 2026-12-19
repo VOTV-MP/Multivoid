@@ -1,4 +1,4 @@
-// coop/session/host_state.h -- what the host lane, the join lane and the host start share: the host's status line, the
+// coop/session/host_state.h -- what the host lane, the join lane and the host start share: the
 // one-action latch, the lobby announcer, the lobby's listing state and its end, the start the play loop drains, and the one way a
 // player is told of an outcome.
 //
@@ -104,10 +104,18 @@ void EndHostedLobby();
 
 namespace coop::host_notice {
 
-// One outcome of hosting, said in one place: the log and the game's own hint feed,
-// which reads at the main menu as well as in a world (the hint's context is the local player, or the Start game screen where no
-// player exists). Any thread; the hint is raised on the game thread. `text` is in the player's language already.
+// One outcome of hosting, said in one place: the log, then the host window's status line while the window is open, otherwise
+// the game's own hint feed, which reads at the main menu as well as in a world (the hint's context is the local player, or the
+// Start game screen where no player exists). Any thread; the window and the hint are reached on the game thread. `text` is in
+// the player's language already.
 void Say(const std::string& text, host_state::HostStatusKind kind = host_state::HostStatusKind::Info);
+
+// The window's side of Say: `paint` is asked on the game thread with each notice and returns true when it showed `text` on its
+// status line (the window is open), false to let the notice go to the hint feed. `failed` is a notice that is an error. The
+// window registers it once; null clears. The window is in ui/, which this layer does not include, so it is reached by this
+// function pointer. Game thread.
+using WindowSink = bool (*)(const std::string& text, bool failed);
+void SetWindowSink(WindowSink paint);
 
 // "Could not start multiplayer: [<code>] <sentence>" with the refusal's code for a report to quote, in the player's language: the
 // words a refusal is shown in, for the settings window that paints them itself. Any thread.

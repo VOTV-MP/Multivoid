@@ -144,6 +144,9 @@ void SetListed(bool listed) {
 bool ListedState() { return g_listedState.load(std::memory_order_relaxed); }
 
 void EndHostedLobby() {
+    // Beside a scoreboard Show or Hide worker, which holds this for its blocking Host or Stop: the end waits for it, so a Show
+    // finishing after the end cannot re-create a lobby for a session that is over.
+    std::lock_guard<std::mutex> lk(g_listingMu);
     g_listedState.store(true, std::memory_order_relaxed);  // back to the no-lobby default
     g_hostIsDirect.store(false, std::memory_order_relaxed);
     DisarmDeferredAnnounce();  // the lobby is over; a stale deferral must not outlive it and re-announce a world nobody hosts
@@ -156,11 +159,19 @@ void EndHostedLobby() {
 
 namespace coop::host_notice {
 
+namespace {
+std::atomic<WindowSink> g_windowSink{nullptr};
+}  // namespace
+
+void SetWindowSink(WindowSink paint) { g_windowSink.store(paint, std::memory_order_release); }
+
 void Say(const std::string& text, host_state::HostStatusKind kind) {
     UE_LOGI("host_notice: %s", text.c_str());
-    // The hint is the game's own widget on the machine's own HUD: the game thread's, whichever thread said the outcome.
+    // The window and the hint are the game thread's, whichever thread said the outcome.
     const bool failed = kind == host_state::HostStatusKind::Failed;
     ue_wrap::game_thread::Post([text, failed] {
+        // While the host window is open the outcome is read on its status line, where the player is looking.
+        if (const WindowSink paint = g_windowSink.load(std::memory_order_acquire); paint && paint(text, failed)) return;
         // The hint's world context is the local player in a world and the Start game screen at the main menu, where no player
         // exists: the game's own slot-screen hints ("Could not load the slot") reach its hint feed from that screen.
         void* const local = coop::players::Registry::Get().Local();
