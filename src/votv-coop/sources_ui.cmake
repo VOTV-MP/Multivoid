@@ -51,6 +51,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/native_text_field.cpp
     src/ui/host_session_settings.cpp
     src/ui/host_session_settings_build.cpp
+    src/ui/browser_code_window.cpp
     src/ui/browser_input_screens.cpp
     src/ui/password_catcher.cpp
     src/ui/server_browser_actions.cpp

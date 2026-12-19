@@ -1,0 +1,47 @@
+// ui/browser_code_window.h -- the Join by code window's own parts, the ones that need no widget: what its label and boxes say
+// for the selected server list and for what holds a join by code back, and what its confirm does with the two typed texts. The
+// window itself, built and shown with the two other input windows, is ui/browser_input_screens.
+//
+// A game code is a capability, so nothing here logs one, stores one or keeps one: the typed text is classified, handed to the
+// session door and let go.
+
+#pragma once
+
+#include "l10n/mark.h"
+
+#include <string>
+
+namespace ui::browser_code_window {
+
+// The two names the code box's label takes, marked for the template and looked up where drawn. The custom list has no name of its
+// own to show.
+inline constexpr const char* kLabelPublic = L10N_MARK("Game code (public list)");
+inline constexpr const char* kLabelCustom = L10N_MARK("Game code (custom list)");
+
+// What the window shows for the selected list and for what holds a join by code back (lobby_code::CodeJoinRefusal): the label's
+// msgid or the refusal's own text, and whether the boxes and the confirm are there.
+struct View {
+    std::string label;      // the msgid to look up
+    bool        boxes = true;
+};
+// The view for `refusal` (empty when nothing holds the join back) and the selected list's index (master_slots'). Pure.
+View ViewFor(const std::string& refusal, int selectedSlot);
+// The view right now: lobby_code's refusal and the selected list.
+View CurrentView();
+
+// What a confirm did: `joined` when the session door took the join (the window hides and keeps the code until it ends), else
+// `says`, the English text the window shows under the boxes (empty when the refusal is on screen already as the connect-failed
+// notice). Neither the code nor any piece of it is in either.
+struct Verdict {
+    bool        joined = false;
+    std::string says;
+};
+// Classifies `typedCode`, checks the selected server list can be sent one, and calls session_manager::JoinByCode with it and the
+// typed `password` (empty when the host has none). Game thread.
+Verdict Confirm(const std::string& typedCode, const std::string& typedPassword);
+
+// The pure view's own check: the label per list, and a refusal taking the boxes' place. Logs; true when every check passed.
+// Latched.
+bool RunSelftest();
+
+}  // namespace ui::browser_code_window

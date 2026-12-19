@@ -9,12 +9,11 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
-#include "coop/net/lobby_code.h"
-#include "coop/net/master_slots.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/direct_password_drill.h"
 #include "coop/dev/text_field_drill.h"
+#include "ui/browser_code_window.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_footer.h"
@@ -49,8 +48,7 @@ namespace sm = coop::session_manager;
 namespace TF = ui::native_text_field;
 namespace NK = ui::native_keys;
 namespace SB = ui::server_browser_page;
-namespace LC = coop::net::lobby_code;
-namespace MS = coop::net::master_slots;
+namespace CW = ui::browser_code_window;
 
 using ue_wrap::FLinearColor;
 
@@ -151,10 +149,6 @@ struct Spec {
     // Whether the first box masks what is typed: a password, and a game code (a capability on a stream).
     bool        maskFirst = false;
 };
-// The two names the code box's label takes. The custom list has no name of its own to show.
-constexpr const char* kCodeLabelPublic = L10N_MARK("Game code (public list)");
-constexpr const char* kCodeLabelCustom = L10N_MARK("Game code (custom list)");
-
 const Spec kSpec[kScreens] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
     // matches the LobbyPassword window's.
@@ -166,9 +160,9 @@ const Spec kSpec[kScreens] = {
     {Door::Lobby, L10N_MARK("Password"), L10N_MARK("Server password"), L10N_MARK("password"),
      L10N_MARK_C("server_browser", "Join"), 64, nullptr, nullptr, 0, true},
     // The code box is masked and holds a typed code with its dash and any blanks (16 is room, not the code's 9); its label is
-    // set at every showing from the selected list (kCodeLabelPublic / kCodeLabelCustom), and the second box is the password the
+    // set at every showing from the selected list (CW::kLabelPublic / kLabelCustom), and the second box is the password the
     // host's ask uses, shown and empty as the IP window's is.
-    {Door::Code, L10N_MARK("Join by code"), kCodeLabelPublic, L10N_MARK("ABCD-2345"),
+    {Door::Code, L10N_MARK("Join by code"), CW::kLabelPublic, L10N_MARK("ABCD-2345"),
      L10N_MARK_C("server_browser", "Join"), 16,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64, true},
 };
@@ -184,17 +178,6 @@ Door DoorOf(Kind k) { return kSpec[Idx(k)].door; }
 // Only the IP window opens with the last address that was accepted. A game code is never written anywhere and so is never read
 // back, and the password prompt opens empty like every password box.
 bool PrefillsFromIni(Kind k) { return DoorOf(k) == Door::Address; }
-
-// What the code window shows for the selected list and for what holds a join by code back (lobby_code::CodeJoinRefusal): the
-// label's msgid or the refusal's own text, and whether the boxes and the confirm are there.
-struct CodeView {
-    std::string label;      // the msgid to look up
-    bool        boxes = true;
-};
-CodeView CodeViewFor(const std::string& refusal, int selectedSlot) {
-    if (!refusal.empty()) return {refusal, false};
-    return {selectedSlot == MS::kCustomIndex ? kCodeLabelCustom : kCodeLabelPublic, true};
-}
 
 // Everything this screen has bound, released together: the fields, whose Release drops their delegate entries and
 // registry rows, and the two buttons' click rows. A leaked row would keep answering for a widget that died with the
@@ -252,7 +235,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     void* col = shell.column;
 
     s.label = NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-    // A refusal's text can replace the code window's label (CodeViewFor), and it wraps in the column.
+    // A refusal's text can replace the code window's label (browser_code_window::ViewFor), and it wraps in the column.
     if (s.label && spec.door == Door::Code) U::SetAutoWrapText(s.label, true);
     // The password prompt's box, the code box and the second box of the two join windows mask what is typed.
     s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, kFieldW,
@@ -350,36 +333,16 @@ void ConfirmLobbyPassword(Screen& s) {
     Hide("joining");
 }
 
-// The Join by code window's confirm. What is typed is classified first (lobby_code), and a text that is no code is answered here
-// and sent nowhere. Neither the code nor any piece of it is logged, stored in the ini or kept in a variable: it lives in this
-// window's masked box, which Hide empties on every close but the join's own (a password refusal brings the window back with the
-// code still in it, and the box is cleared once the join ends any other way).
+// The Join by code window's confirm (ui/browser_code_window decides). The code lives in this window's masked box and nowhere
+// else, which Hide empties on every close but the join's own (a password refusal brings the window back with the code still in
+// it, and the box is cleared once the join ends any other way).
 void ConfirmCode(Screen& s) {
-    const std::optional<std::string> sendable = LC::NormaliseForSend(TF::Text(s.field));
-    if (!sendable) {
-        Declined(s, l10n::T(LC::kNotACode), kBad);
+    const CW::Verdict verdict = CW::Confirm(TF::Text(s.field), s.field2 ? TF::Text(s.field2) : std::string());
+    if (verdict.joined) {
+        Hide("joining");
         return;
     }
-    const std::string problem = LC::MasterProblem(MS::Selected().url, MS::SelectedIndex());
-    if (!problem.empty()) {
-        Declined(s, l10n::T(problem.c_str()), kBad);
-        return;
-    }
-    // The password is this window's second box, set unconditionally as the IP window's is: an empty box is both "this server
-    // has none" and the clear that stops a value typed for a previous server riding along.
-    coop::net::Refusal refused;
-    if (!sm::JoinByCode(*sendable, s.field2 ? TF::Text(s.field2) : std::string(), &refused)) {
-        sm::SetJoinPassword("");
-        // A refusal before the start is on screen as the connect-failed notice already.
-        if (refused.code == coop::net::EndReason::None)
-            Declined(s, l10n::T("Could not start that connection -- another action is already in flight."), kBad);
-        else
-            UE_LOGI("browser_input_screens: confirm declined -- the join was refused before it started (code %d), "
-                    "the connect-failed notice says why", static_cast<int>(refused.code));
-        return;
-    }
-    UE_LOGI("browser_input_screens: join by code accepted -- join_progress owns the player from here");
-    Hide("joining");
+    if (!verdict.says.empty()) Declined(s, verdict.says.c_str(), kBad);
 }
 
 // The Join by IP window's confirm. The address is written to the ini so the answer survives the session.
@@ -435,7 +398,7 @@ void Confirm(Kind kind) {
 // a join by code back in its place with the boxes gone and nothing to confirm. Set at every showing, since the selected list
 // can change between two.
 void ApplyCodeView(Screen& s) {
-    const CodeView view = CodeViewFor(LC::CodeJoinRefusal(), MS::SelectedIndex());
+    const CW::View view = CW::CurrentView();
     if (s.label)
         E::SetWidgetText(s.label, coop::text::FromUtf8Lossy(l10n::T(view.label.c_str())).c_str());
     const uint8_t vis = view.boxes ? 0 : 1;   // Visible, or Collapsed
@@ -759,13 +722,7 @@ bool RunSelftest() {
               kSpec[Idx(Kind::LobbyPassword)].label2 == nullptr,
           "the two join windows carry the host's password box");
     // The code window's label names the selected list, and a refusal takes the boxes' place.
-    const CodeView pub = CodeViewFor(std::string(), MS::kOfficialIndex);
-    const CodeView cust = CodeViewFor(std::string(), MS::kCustomIndex);
-    check(pub.boxes && pub.label == kCodeLabelPublic, "the public list's label");
-    check(cust.boxes && cust.label == kCodeLabelCustom, "the custom list's label");
-    check(pub.label != cust.label, "the two lists read differently");
-    const CodeView held = CodeViewFor("held back for a reason", MS::kOfficialIndex);
-    check(!held.boxes && held.label == "held back for a reason", "a refusal replaces the label and takes the boxes away");
+    check(CW::RunSelftest(), "the code window's view");
     passed = pass == total;
     if (passed) UE_LOGI("browser_input_screens selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("browser_input_screens selftest: %d/%d checks passed", pass, total);
