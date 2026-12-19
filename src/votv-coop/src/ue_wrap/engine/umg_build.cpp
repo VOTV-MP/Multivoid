@@ -703,6 +703,22 @@ bool SetAutoWrapText(void* textBlock, bool wrap) {
     return Call(textBlock, f);
 }
 
+bool SetScrollBoxAlwaysShowBar(void* scrollBox, bool always) {
+    if (!scrollBox) return false;
+    static void* const sFn = [] {
+        void* c = R::FindClass(L"ScrollBox");
+        void* f = c ? R::FindFunction(c, L"SetAlwaysShowScrollbar") : nullptr;
+        if (!f)
+            UE_LOGE("umg: UScrollBox::SetAlwaysShowScrollbar did not resolve -- a table's header columns "
+                    "shift by the bar's width while its list fits");
+        return f;
+    }();
+    if (!sFn) return false;
+    ParamFrame f(sFn);
+    f.Set<bool>(L"NewAlwaysShowScrollbar", always);
+    return Call(scrollBox, f);
+}
+
 namespace {
 
 // A slot's own setter, resolved against its runtime class and cached per class and function: every

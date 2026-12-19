@@ -128,8 +128,9 @@ void* AddArrow(void* hb, bool down) {
 }
 
 // A header cell: a SizeBox, the game's button body at the header tint under a label and, when the column sorts, the arrow's
-// two glyphs. `widthPx` 0 fills the row.
-bool BuildHeaderCell(void* strip, const wchar_t* label, float widthPx, bool sorts, HeaderParts& out) {
+// two glyphs. `widthPx` 0 fills the row. `textInsetPx` is how far the label sits from the cell's left edge: a column that sits over
+// fixed row cells takes the row cells' own inset (kCellInsetPx), so the label starts where the value under it does.
+bool BuildHeaderCell(void* strip, const wchar_t* label, float widthPx, float textInsetPx, bool sorts, HeaderParts& out) {
     void* box = NS::Spawn(L"SizeBox", strip);
     void* btn = box ? NS::Spawn(L"Button", box) : nullptr;
     void* ovl = btn ? NS::AddFramedBox(btn, kHeaderFill, 2.f) : nullptr;
@@ -143,7 +144,7 @@ bool BuildHeaderCell(void* strip, const wchar_t* label, float widthPx, bool sort
     U::SetImageTintRaw(fp.face, kHeaderFill);
     if (void* s = U::AddChild(ovl, hb)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kCenter);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 8.f, 0.f, 8.f, 0.f);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, textInsetPx, 0.f, textInsetPx, 0.f);
     }
     if (!NS::AddText(hb, label, kHeaderPx, NS::Accent(), kJustLeft, 0.f)) return false;
     if (sorts) {
@@ -372,11 +373,11 @@ bool Build(void* column, void* donorBtn, void* barDonor, float listH, WC::Handle
     U::SetContent(stripBox, strip);
     NS::AddVFill(column, stripBox, 0.f, kFill, NS::kTop);
     HeaderParts version;
-    if (!BuildHeaderCell(strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server")).c_str(), 0.f, true, g_server) ||
-        !BuildHeaderCell(strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Players")).c_str(), kPlayersW + kCellInsetPx, true,
-                         g_players) ||
+    if (!BuildHeaderCell(strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server")).c_str(), 0.f, 8.f, true, g_server) ||
+        !BuildHeaderCell(strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Players")).c_str(), kPlayersW + kCellInsetPx,
+                         kCellInsetPx, true, g_players) ||
         !BuildHeaderCell(strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Version")).c_str(), kVersionW + kCellInsetPx + 16.f,
-                         false, version))
+                         kCellInsetPx, false, version))
         return false;
     // The Version header sorts nothing: it draws and takes no pointer.
     E::SetWidgetVisibility(version.btn, 3);
@@ -386,6 +387,8 @@ bool Build(void* column, void* donorBtn, void* barDonor, float listH, WC::Handle
     void* listOvl = listBox ? NS::Spawn(L"Overlay", listBox) : nullptr;
     void* list    = listOvl ? NS::SpawnScrollBox(listOvl, barDonor) : nullptr;
     if (!list) return false;
+    // The header strip keeps the bar's width clear, so the bar is always there: the columns do not move when the list outgrows a screen.
+    U::SetScrollBoxAlwaysShowBar(list, true);
     if (void* s = U::AddChild(listOvl, list))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
     U::SetContent(listBox, listOvl);

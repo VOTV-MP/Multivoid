@@ -150,6 +150,11 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
 // the UFunction, so it lands on a constructed tree too.
 bool SetAutoWrapText(void* textBlock, bool wrap);
 
+// UScrollBox::SetAlwaysShowScrollbar: the bar's track is drawn, and its width taken from the content, whether or not the content
+// overflows. A table whose header strip keeps the bar's width clear needs it, or its columns shift by the bar's width when the
+// list grows past one screen. Through the UFunction, so it lands on a constructed tree; false when the function is absent.
+bool SetScrollBoxAlwaysShowBar(void* scrollBox, bool always);
+
 // UWidget::SetClipping (Inherit 0, ClipToBounds 1). A text block in a weighted HorizontalBox
 // slot overflows its column by default, since the slot bounds the layout, not the painting.
 bool SetClipping(void* widget, uint8_t clipping);
