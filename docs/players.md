@@ -447,15 +447,15 @@ The kicked or banned player lands at the menu with a modal saying which, under a
 connections one address may open in a window (sixteen per thirty seconds by default, a host
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
-The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tphere`, `/cremate` --
+The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` --
 which the player list and the Administration panel now run for the host. A friend can be given
-`/kick`, `/ban`, `/banid` or `/unban` by a line in the server's permission files
+`/kick`, `/ban`, `/banid`, `/unban`, `/tp` or `/tphere` by a line in the server's permission files
 (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g.
-`{"permissions": ["multivoid.kick"]}`; a player's id shows when you hover their name in the player
-list or the Administration panel); `/tphere` stays the host's until a command can name where to
-teleport. The host can deny itself a command the same way, in a file named by its own id (hover
-your own row in the player list). A player whose permission file sets `multivoid.kick.exempt` (or
-`.ban.exempt`) cannot be kicked or banned by a friend, only by the host.
+`{"permissions": ["multivoid.kick"]}`; a player's id shows when you hover their name in the player list or the
+Administration panel). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
+works on a player still joining, and each trusts the position the other game reports. The host can allow everyone
+`/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in a file named by its own
+id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`) is safe from a friend.
 
 `/cremate <who>` sends a player to the crematorium; the player list and the Administration panel
 have it as **Send to the crematorium**. The host opens the nearest cremator's door and orders the
