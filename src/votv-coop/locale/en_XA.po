@@ -1305,12 +1305,6 @@ msgstr "[[New Game (Story):]]"
 msgid "Next"
 msgstr "[[Next]]"
 
-msgid "Nickname color applied: other players see it"
-msgstr "[[Nickname color applied: other players see it]]"
-
-msgid "Nickname color: reset to default"
-msgstr "[[Nickname color: reset to default]]"
-
 msgid "No active session."
 msgstr "[[No active session.]]"
 
@@ -1849,10 +1843,6 @@ msgstr "[[Skin '%s' is not installed here -- keeping your current one]]"
 
 msgid "Skin change messages"
 msgstr "[[Skin change messages]]"
-
-#, c-format
-msgid "Skin: %s"
-msgstr "[[Skin: %s]]"
 
 msgid "Slower hunger in larger groups"
 msgstr "[[Slower hunger in larger groups]]"

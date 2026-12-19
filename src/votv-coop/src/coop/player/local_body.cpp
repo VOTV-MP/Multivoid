@@ -116,11 +116,6 @@ void RequestSkin(const std::string& name) {
         UE_LOGI("local_body: skin -> '%s' (persisted; applying to local body + announcing)", name.c_str());
         if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
             coop::player_handshake::AnnounceLocalSkin(*s, name);
-        // Transient: this player's own UI confirmation. The line other peers see about
-        // this change ("<nick> changed skin to X", player_handshake_prefs) IS History.
-        char line[256];
-        if (l10n::Fmt(line, sizeof(line), l10n::T("Skin: %s"), name.c_str()) >= 0)
-            coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
     });
 }
 

@@ -1680,14 +1680,6 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: src/coop/player/nick_color.cpp
-msgid "Nickname color applied: other players see it"
-msgstr ""
-
-#: src/coop/player/nick_color.cpp
-msgid "Nickname color: reset to default"
-msgstr ""
-
 #: src/ui/net_stats_panel.cpp
 msgid "No active session."
 msgstr ""
@@ -2380,11 +2372,6 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Skin change messages"
-msgstr ""
-
-#: src/coop/player/local_body.cpp
-#, c-format
-msgid "Skin: %s"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

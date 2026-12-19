@@ -488,12 +488,6 @@ msgstr ""
 msgid "Network"
 msgstr ""
 
-msgid "Nickname color applied: other players see it"
-msgstr ""
-
-msgid "Nickname color: reset to default"
-msgstr ""
-
 msgid "No active session."
 msgstr "当前没有会话。"
 
@@ -679,10 +673,6 @@ msgstr ""
 
 #, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
-msgstr ""
-
-#, c-format
-msgid "Skin: %s"
 msgstr ""
 
 msgid "Something was sent before the identity was proved."
