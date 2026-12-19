@@ -60,6 +60,7 @@
 #include "coop/props/printer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/skele_chair_sync.h"
+#include "coop/world/skullzone_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/craft_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
@@ -181,6 +182,7 @@ void ConnectReplayForSlot(int slot) {
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
     coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
+    coop::skullzone_sync::SendJoin(slot);                        // and the skull ritual's state
     coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again

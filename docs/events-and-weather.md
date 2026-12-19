@@ -305,7 +305,7 @@ box touched once) is the host's too (`coop/world/skele_chair_sync`, EventCue 141
 run is sent at the trigger's place and run once on each client unless a skeleton already sits there, and a joiner is sent
 it while the host's skeleton stands. The skeleton is a plain actor the game does not save, so the cue is its only carrier
 `[?]`. The drill is `coop/dev/event_cue_drill` (arms `fridge`, `fridge_quiet`, `skeleton`, `join_fridge`, `join_skeleton`;
-red: the client's `event_cue_send_off`); its rig proof is owed `[?]`.
+red: the client's `event_cue_send_off`); its rig proof is owed `[?]`. The skull ritual (`skullzone_C`, its zone counting the simulating `prop_sskull` in its sphere) is the host's (`coop/world/skullzone_sync`, EventCue 145 its activation, 146 its portal): a client's zone tick, `Activate` and `bhole` are cancelled, so a client's own parked or simulating copies of the skulls decide nothing; the host's two edges are sent at the zone and run the zone's own `Activate` and `bhole` on each client (the skulls past interaction, the portal, its sound, the void timeline and the achievement, that player's), and a joiner is sent the edges the host's zone has reached, read off the zone. The host's skulls' spiral crosses as their poses. Drill: `coop/dev/skullzone_drill` (`host`, `client`, `join`; reds `skullzone_off`, `skullzone_join_off`).
 
 ### The ambient UFOs
 
