@@ -11,6 +11,7 @@ mod and the rules for changing it.
 | | |
 |---|---|
 | [install.md](install.md) | Install, update, uninstall. The single owner of that text; the README and every release only link here |
+| [rules.md](rules.md) | Who decides what: the server rules the host sets, the host's own settings, your player choices and your own machine, and what a joiner sees |
 | [../SECURITY.md](../SECURITY.md) | What the mod does and does not protect, and how to report a vulnerability. Read the "what does not hold" part before hosting for strangers |
 | [../README.md](../README.md) | The front page: what works today, where to get builds, who contributed |
 | [credits.md](credits.md) | Every outside code contribution, report and review that changed the mod, and what shipped from it; each code contributor's story is a page in [credits-code/](credits-code/) |

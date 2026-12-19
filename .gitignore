@@ -262,6 +262,7 @@ docs/**
 !docs/release.md
 !docs/re-workflow.md
 !docs/roadmap.md
+!docs/rules.md
 !docs/scope.md
 !docs/status.md
 !docs/votv-ui-style.md

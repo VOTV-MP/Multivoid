@@ -37,7 +37,7 @@ FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "master s
 # The player docs, relative to the repository root, and the words they may not carry. The site has its own repository
 # and is not scanned here. Every translated README in docs/readme is read, so a new language is scanned from its first
 # commit.
-DOCS = ("README.md", ".github/ci/README_thunderstore.md", "docs/install.md")
+DOCS = ("README.md", ".github/ci/README_thunderstore.md", "docs/install.md", "docs/rules.md")
 READMES = "docs/readme"
 # The non-ASCII words are escaped, each named in its comment.
 DOC_FORBIDDEN = FORBIDDEN + (
