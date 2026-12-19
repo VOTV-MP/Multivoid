@@ -512,6 +512,7 @@ void OnMenuTick(void* menu, void* switcher) {
         coop::dev::host_window_drill::OnMenuGone();
         coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
+        rows::Forget();   // the new search box is empty, and the list must not stay filtered by the old text
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         // The frame donor is a UImage owned by the old menu's ui_settings; kept across the rebuild,
         // CloneStyle would copy 0x88 bytes out of a destroyed widget.

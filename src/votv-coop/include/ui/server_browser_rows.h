@@ -72,6 +72,9 @@ int HiddenRows();
 void               SetSearch(const std::string& utf8);
 const std::string& Search();
 
+// The menu was rebuilt: its search box is new and empty, so the search the old box held goes with it. Game thread.
+void               Forget();
+
 // A header click: the same column flips its direction, another column starts ascending. Refresh calls Resort.
 void       ToggleSort(SortKey key);
 void       Resort();

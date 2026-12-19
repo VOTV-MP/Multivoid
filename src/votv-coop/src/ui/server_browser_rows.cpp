@@ -68,14 +68,15 @@ OrderDigest DigestIds(const std::vector<Row>& rows, const Sort& sort) {
     d.sequence = 1469598103934665603ull ^ key;
     d.set      = key * 0x9E3779B97F4A7C15ull;
     for (size_t i = 0; i < rows.size(); ++i) {
-        // The index is mixed into the set term: two rows with an equal id would XOR to zero and vanish from the digest.
-        uint64_t one = 1469598103934665603ull ^ static_cast<uint64_t>(i);
+        // The set term takes no index: it is the same for the same ids in any order. Two rows with an equal id are SUMMED below,
+        // since an XOR would cancel them out of the digest.
+        uint64_t one = 1469598103934665603ull;
         for (unsigned char c : rows[i].lobbyId) {
             one ^= c; one *= 1099511628211ull;
             d.sequence ^= c; d.sequence *= 1099511628211ull;
         }
         d.sequence ^= 0xFF; d.sequence *= 1099511628211ull;   // separator: order matters here
-        d.set ^= one;                                          // XOR: order does NOT matter here
+        d.set += one;                                          // a sum: order does NOT matter here
     }
     return d;
 }
@@ -161,8 +162,9 @@ void Rebuild(bool baselineReset) {
         if (ui::server_browser_filter::Leaves(r)) { ++g_hidden; continue; }
         if (!MatchesSearch(r)) continue;
         ++g_matching;
-        if (id == g_selectedId) pickKept = true;
-        if (static_cast<int>(g_view.size()) < kMaxRows) g_view.push_back(r);
+        const bool shown = static_cast<int>(g_view.size()) < kMaxRows;
+        if (shown && id == g_selectedId) pickKept = true;   // a pick past the cut is not on the screen: dropped below
+        if (shown) g_view.push_back(r);
     }
     // A pick the search or an include now leaves out, or whose host quit, is dropped: Join then says why it is disabled.
     if (!pickKept) g_selectedId.clear();
@@ -249,6 +251,8 @@ void SetSearch(const std::string& utf8) {
 }
 
 const std::string& Search() { return g_search; }
+
+void Forget() { SetSearch(std::string()); }
 
 void ToggleSort(SortKey key) {
     if (key == SortKey::List) return;
