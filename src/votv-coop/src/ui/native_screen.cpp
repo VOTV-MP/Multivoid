@@ -109,6 +109,21 @@ void* Spawn(const wchar_t* cls, void* outer) {
     return k ? ue_wrap::object_spawn::SpawnObject(k, outer) : nullptr;
 }
 
+bool SpawnTreeRoot(void* outer, void*& root, void*& overlay) {
+    root = overlay = nullptr;
+    void* const r    = Spawn(P::name::UserWidgetClass, outer);
+    void* const tree = r ? Spawn(P::name::WidgetTreeClass, r) : nullptr;
+    void* const ovl  = tree ? Spawn(L"Overlay", tree) : nullptr;
+    if (!r || !tree || !ovl) return false;
+    // The two back-pointers UMG writes for a cooked widget; without them the tree renders nothing
+    // and reports no children.
+    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(r) + P::off::UUserWidget_WidgetTree) = tree;
+    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = ovl;
+    root = r;
+    overlay = ovl;
+    return true;
+}
+
 // One styled UTextBlock in `panel`, with an optional horizontal-box fill weight (0 = auto-size).
 void* AddText(void* panel, const wchar_t* initial, int32_t size, const FLinearColor& col,
               uint8_t justify, float fillWeight) {
@@ -200,14 +215,9 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     // it tracks DPI the way the game's own borders do.
     constexpr float kPadPx    = kNativeRingPx;
 
-    void* root = Spawn(P::name::UserWidgetClass, switcher);
-    void* tree = root ? Spawn(P::name::WidgetTreeClass, root) : nullptr;
-    void* ovl  = tree ? Spawn(L"Overlay", tree) : nullptr;
-    if (!root || !tree || !ovl) return false;
-    // The two back-pointers UMG writes for a cooked widget; without them the tree renders nothing
-    // and reports no children.
-    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
-    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = ovl;
+    void* root = nullptr;
+    void* ovl  = nullptr;
+    if (!SpawnTreeRoot(switcher, root, ovl)) return false;
 
     // The scrim: a full-screen UImage with tint (0, 0, 0, 0.5) and no ResourceObject, which dims
     // the menu behind every native sub-screen as the game's own does (black 0.5 behind the window,

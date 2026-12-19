@@ -231,18 +231,5 @@ void Hide(Handle handle) {
     }
 }
 
-bool IsShown(Handle handle) {
-    for (const Entry& e : g_entries)
-        if (e.id == handle.id) return e.onViewport;
-    return false;
-}
-
-bool IsWaiting(Handle handle) {
-    for (const Entry& e : g_entries)
-        if (e.id == handle.id) return !e.onViewport;
-    return false;
-}
-
-int HeldCount() { return static_cast<int>(g_entries.size()); }
 
 }  // namespace ui::native_surface

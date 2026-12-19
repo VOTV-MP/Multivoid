@@ -1,25 +1,8 @@
 // ui/native_surface.h -- the ONE owner of "a native widget tree shown over the menu or over gameplay": a root widget put on
 // the viewport (not a page of the menu's switcher), pinned for as long as it can show, with the input a modal needs and
-// the release every such surface owes the level travel.
-//
-// What a surface owner does: build its tree (reflection, ui/native_screen's kit or its own), hand the root to Show, and
-// call Hide when it is done. What this file does:
-//   Show   pins the root (ue_wrap::GcPin: the viewport holds only the Slate tree, nothing the collector reads), puts it on
-//          the viewport and, for a Modal when no menu owns the player's input (the world in play, no pause menu), sets
-//          the input mode UI-only with the root focused and the mouse cursor shown. Over the menu it leaves the input mode
-//          alone: the menu already owns it.
-//   Hide   takes the root off the viewport if it is still live, gives back exactly what Show changed (game-only input,
-//          cursor off), and releases the pin. Idempotent.
-//   Release rule: every surface on the viewport is hidden and unpinned at a level travel (world_identity's change edge) and
-//          when the game's menu widget goes (class_ready's gone edge of ui_menu_C): the pin lives only while the surface
-//          can show. The owner is told through Callbacks::onReleased and decides whether to build again.
-//   Keys   a Modal with an onKey handler takes Escape and Enter: native_keys consumes the key-down while the surface is up
-//          and this file posts it to the game thread, an event and not a poll. With no such surface nothing changes.
-//   Order  one Modal is on the viewport at a time; a second Show of a Modal waits and shows when the first hides. A Show
-//          before any viewport exists waits too, and shows at the next edge.
-//
-// The hosts that move onto it: the "Host this game" window of the menu (its own viewport code retires into Show/Hide) and
-// ui/native_dialog. Game thread only (asserted), except where a function says otherwise.
+// the release every such surface owes the level travel. An owner builds its tree, hands the root to Show, calls Hide when
+// it is done; the hosts that move onto it are ui/native_dialog and the menu's "Host this game" window (whose own viewport
+// code retires into Show and Hide). Game thread only (asserted), except where a function says otherwise.
 
 #pragma once
 
@@ -55,20 +38,24 @@ struct Handle {
     bool valid() const { return id != 0; }
 };
 
-// Takes `rootWidget` (a UUserWidget the caller built, outer: the game instance) under this file's pin. An invalid handle
-// when the root is null or cannot be pinned. The surface shows now or, for a Modal behind another or with no viewport
-// yet, when its turn comes.
+// Takes `rootWidget` (a UUserWidget the caller built, outer: the game instance) under this file's pin: pins it
+// (ue_wrap::GcPin, since the viewport holds only the Slate tree and nothing the collector reads), puts it on the viewport
+// and, for a Modal when no menu owns the player's input (the world in play, no pause menu), sets the input mode UI-only
+// with the root focused and the cursor shown. Over the menu the input mode is left alone: the menu already owns it.
+// An invalid handle when the root is null or cannot be pinned. A Modal behind another, and any Show before a viewport
+// exists, waits and shows when its turn comes.
 Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks = {});
 
-// Takes the surface off, restores what Show changed, unpins. Safe for an invalid, stale or already hidden handle.
+// Takes the surface off the viewport if it is still live, gives back exactly what Show changed (game-only input, cursor
+// off) and unpins. Safe for an invalid, stale or already hidden handle.
 void Hide(Handle handle);
 
-// The surface is on the viewport now / is held but not on it yet.
-bool IsShown(Handle handle);
-bool IsWaiting(Handle handle);
-
-// Surfaces held (shown or waiting), for a drill that asks "no surface stays pinned".
-int HeldCount();
+// The release rule: every surface on the viewport is hidden and unpinned at a level travel (world_identity's change edge)
+// and when the game's menu widget goes (class_ready's gone edge of ui_menu_C), since the pin lives only while the surface
+// can show; Callbacks::onReleased tells the owner, who decides whether to build again.
+//
+// Keys: a Modal with an onKey handler takes Escape and Enter. native_keys consumes the key-down while the surface is up
+// and the sink posts it to the game thread, an event and not a poll; with no such surface nothing changes.
 
 // A viewport exists to show on: a live world and a viewport size.
 bool ViewportReady();

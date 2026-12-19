@@ -47,6 +47,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/pause_players/pause_players_pool.cpp
     src/ui/pause_players/pause_players_state.cpp
     src/ui/native_surface.cpp
+    src/ui/native_dialog.cpp
     src/ui/mod_settings/mod_settings_binds_gate.cpp
     src/ui/mod_settings/mod_settings_binds_keys.cpp
     src/ui/mod_settings/mod_settings_binds_rows.cpp
