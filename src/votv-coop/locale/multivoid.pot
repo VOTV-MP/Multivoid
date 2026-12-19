@@ -533,6 +533,10 @@ msgstr ""
 msgid "2nd Victor server break"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
 msgstr ""
@@ -901,6 +905,10 @@ msgstr ""
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "Could not load the players"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Could not reach the server list."
 msgstr ""
@@ -919,6 +927,10 @@ msgstr ""
 
 #: src/ui/config_review_panel.cpp
 msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "Could not search players"
 msgstr ""
 
 #: src/coop/commands/command_sync.cpp
@@ -969,7 +981,7 @@ msgstr ""
 msgid "Custom amount"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
 msgid "Custom content"
 msgstr ""
 
@@ -997,8 +1009,17 @@ msgstr ""
 msgid "Dangerous"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "Day %d"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Default"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Description"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1401,12 +1422,20 @@ msgstr ""
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Lime"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Listed"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Loading players..."
 msgstr ""
 
 #: src/ui/loading_screen.cpp
@@ -1490,7 +1519,7 @@ msgstr ""
 msgid "Mod language"
 msgstr ""
 
-#: src/ui/host_window_newgame.cpp
+#: src/ui/host_window_newgame.cpp src/ui/server_browser_pane.cpp
 msgid "Mode"
 msgstr ""
 
@@ -1591,6 +1620,10 @@ msgid "Nameplate: shown to other players"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
+msgid "Names as announced by the host"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
 msgid "Names show when the host updates Multivoid"
 msgstr ""
 
@@ -1608,6 +1641,10 @@ msgstr ""
 
 #: src/ui/host_window_native.cpp
 msgid "Next"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "No"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
@@ -1645,6 +1682,10 @@ msgstr ""
 
 #: src/coop/session/session_manager.cpp
 msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "No players listed"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -1817,7 +1858,7 @@ msgstr ""
 msgid "Orange"
 msgstr ""
 
-#: src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
+#: src/ui/host_window_rules.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
 msgid "Other"
 msgstr ""
 
@@ -1910,6 +1951,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Player limit"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Player names are hidden by this server"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -2108,6 +2153,10 @@ msgstr ""
 msgid "SERVER LIST"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "Sandbox"
+msgstr ""
+
 #: src/ui/host_window_newgame.cpp
 msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
 msgstr ""
@@ -2150,6 +2199,10 @@ msgstr ""
 msgid "Search settings..."
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+msgid "Searching players..."
+msgstr ""
+
 #: src/ui/host_window_newgame.cpp
 msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
 msgstr ""
@@ -2170,6 +2223,10 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "Server address"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Server description"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -2230,6 +2287,10 @@ msgstr ""
 msgid "Show my name above my head"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show my name in server lists and search"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show network stats"
 msgstr ""
@@ -2240,6 +2301,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show other players' actions in chat"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Show player names in the server list and search"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2377,7 +2442,7 @@ msgstr ""
 msgid "Stats"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
 msgid "Story"
 msgstr ""
 
@@ -2932,6 +2997,10 @@ msgstr ""
 msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+msgid "This list cannot search players"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This machine asked the host for its world a second time in one visit, which this game never does."
 msgstr ""
@@ -2983,6 +3052,10 @@ msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
 msgid "This server has custom content"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "This server has left the list"
 msgstr ""
 
 #: src/ui/server_settings_pane.cpp
@@ -3056,6 +3129,14 @@ msgstr ""
 
 #: src/coop/world/cover_sync.cpp
 msgid "Too many requests, try again in a moment."
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Too many requests; try again in a minute"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "Too many searches; wait a minute and press Enter again"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -3283,6 +3364,14 @@ msgstr ""
 msgid "When"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Whisper"
 msgstr ""
@@ -3322,6 +3411,10 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Yellow"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Yes"
 msgstr ""
 
 #: src/ui/custom_content_pane.cpp
@@ -3648,6 +3741,10 @@ msgstr ""
 msgid "explosive gascans (event_funnyGascans_C)"
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+msgid "first 20 matches"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "forceObjects += looker"
 msgstr ""
@@ -3694,6 +3791,10 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "h"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "host"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -4607,7 +4708,7 @@ msgstr ""
 
 #: src/ui/server_browser_native.cpp
 msgctxt "server_browser"
-msgid "Server name"
+msgid "Server name, or a player's name and Enter"
 msgstr ""
 
 #: src/ui/server_browser_table.cpp

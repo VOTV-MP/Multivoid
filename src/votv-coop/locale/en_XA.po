@@ -432,6 +432,9 @@ msgstr "[[+  New game]]"
 msgid "2nd Victor server break"
 msgstr "[[2nd Victor server break]]"
 
+msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
+msgstr "[[A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute.]]"
+
 msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
 msgstr "[[A locked rule looks the same as an open one here. Press Refresh to try again.]]"
 
@@ -710,6 +713,9 @@ msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
 msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by address.]]"
 
+msgid "Could not load the players"
+msgstr "[[Could not load the players]]"
+
 msgid "Could not reach the server list."
 msgstr "[[Could not reach the server list.]]"
 
@@ -724,6 +730,9 @@ msgstr "[[Could not rewrite multivoid.ini (locked or failing) -- nothing was cha
 
 msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
 msgstr "[[Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again.]]"
+
+msgid "Could not search players"
+msgstr "[[Could not search players]]"
 
 msgid "Could not send the command."
 msgstr "[[Could not send the command.]]"
@@ -782,8 +791,15 @@ msgstr "[[DISCONNECTED]]"
 msgid "Dangerous"
 msgstr "[[Dangerous]]"
 
+#, c-format
+msgid "Day %d"
+msgstr "[[Day %d]]"
+
 msgid "Default"
 msgstr "[[Default]]"
+
+msgid "Description"
+msgstr "[[Description]]"
 
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
@@ -1093,11 +1109,17 @@ msgstr "[[Let players whose Multivoid build differs from this server's join -- a
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
 
+msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgstr "[[Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join.]]"
+
 msgid "Lime"
 msgstr "[[Lime]]"
 
 msgid "Listed"
 msgstr "[[Listed]]"
+
+msgid "Loading players..."
+msgstr "[[Loading players...]]"
 
 msgid "Loading the world"
 msgstr "[[Loading the world]]"
@@ -1237,6 +1259,9 @@ msgstr "[[Nameplate: hidden from other players]]"
 msgid "Nameplate: shown to other players"
 msgstr "[[Nameplate: shown to other players]]"
 
+msgid "Names as announced by the host"
+msgstr "[[Names as announced by the host]]"
+
 msgid "Names show when the host updates Multivoid"
 msgstr "[[Names show when the host updates Multivoid]]"
 
@@ -1251,6 +1276,9 @@ msgstr "[[Network stats]]"
 
 msgid "Next"
 msgstr "[[Next]]"
+
+msgid "No"
+msgstr "[[No]]"
 
 msgid "No active session."
 msgstr "[[No active session.]]"
@@ -1279,6 +1307,9 @@ msgstr "[[No password]]"
 
 msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
 msgstr "[[No password is set, so this session is OPEN -- set one in the hosting window's session settings.]]"
+
+msgid "No players listed"
+msgstr "[[No players listed]]"
 
 msgid "No players."
 msgstr "[[No players.]]"
@@ -1483,6 +1514,9 @@ msgstr "[[Player id %s]]"
 msgid "Player limit"
 msgstr "[[Player limit]]"
 
+msgid "Player names are hidden by this server"
+msgstr "[[Player names are hidden by this server]]"
+
 msgid "Player tools"
 msgstr "[[Player tools]]"
 
@@ -1641,6 +1675,9 @@ msgstr "[[SAVE DETAILS]]"
 msgid "SERVER LIST"
 msgstr "[[SERVER LIST]]"
 
+msgid "Sandbox"
+msgstr "[[Sandbox]]"
+
 msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
 msgstr "[[Sandbox: spawn menu, flight and cheats enabled (contains spoilers).]]"
 
@@ -1673,6 +1710,9 @@ msgstr "[[Search items...]]"
 msgid "Search settings..."
 msgstr "[[Search settings...]]"
 
+msgid "Searching players..."
+msgstr "[[Searching players...]]"
+
 msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
 msgstr "[[Seasonal Halloween mode: permanent night, pumpkins and spooky hazards.]]"
 
@@ -1689,6 +1729,9 @@ msgstr "[[Send %s to the crematorium?]]"
 
 msgid "Server address"
 msgstr "[[Server address]]"
+
+msgid "Server description"
+msgstr "[[Server description]]"
 
 #, c-format
 msgid "Server list: %s"
@@ -1734,6 +1777,9 @@ msgstr "[[Show in server browser]]"
 msgid "Show my name above my head"
 msgstr "[[Show my name above my head]]"
 
+msgid "Show my name in server lists and search"
+msgstr "[[Show my name in server lists and search]]"
+
 msgid "Show network stats"
 msgstr "[[Show network stats]]"
 
@@ -1742,6 +1788,9 @@ msgstr "[[Show only what I already have]]"
 
 msgid "Show other players' actions in chat"
 msgstr "[[Show other players' actions in chat]]"
+
+msgid "Show player names in the server list and search"
+msgstr "[[Show player names in the server list and search]]"
 
 msgid "Show skin changes in chat"
 msgstr "[[Show skin changes in chat]]"
@@ -2264,6 +2313,9 @@ msgstr "[[This key holds your body skin -- if the winning value is not the one y
 msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
 msgstr "[[This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read.]]"
 
+msgid "This list cannot search players"
+msgstr "[[This list cannot search players]]"
+
 msgid "This machine asked the host for its world a second time in one visit, which this game never does."
 msgstr "[[This machine asked the host for its world a second time in one visit, which this game never does.]]"
 
@@ -2308,6 +2360,9 @@ msgstr "[[This server admits only the official Multivoid build. Install the offi
 
 msgid "This server has custom content"
 msgstr "[[This server has custom content]]"
+
+msgid "This server has left the list"
+msgstr "[[This server has left the list]]"
 
 msgid "This server has no settings to change here."
 msgstr "[[This server has no settings to change here.]]"
@@ -2363,6 +2418,12 @@ msgstr "[[Too many password attempts. Try again in ten minutes.]]"
 
 msgid "Too many requests, try again in a moment."
 msgstr "[[Too many requests, try again in a moment.]]"
+
+msgid "Too many requests; try again in a minute"
+msgstr "[[Too many requests; try again in a minute]]"
+
+msgid "Too many searches; wait a minute and press Enter again"
+msgstr "[[Too many searches; wait a minute and press Enter again]]"
 
 msgid "Tools the host grants"
 msgstr "[[Tools the host grants]]"
@@ -2538,6 +2599,12 @@ msgstr "[[What you expected]]"
 msgid "When"
 msgstr "[[When]]"
 
+msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
+msgstr "[[Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds.]]"
+
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join.]]"
+
 msgid "Whisper"
 msgstr "[[Whisper]]"
 
@@ -2568,6 +2635,9 @@ msgstr "[[Wrong password.]]"
 
 msgid "Yellow"
 msgstr "[[Yellow]]"
+
+msgid "Yes"
+msgstr "[[Yes]]"
 
 msgid "Yes, forget them"
 msgstr "[[Yes, forget them]]"
@@ -2813,6 +2883,9 @@ msgstr "[[event_crys]]"
 msgid "explosive gascans (event_funnyGascans_C)"
 msgstr "[[explosive gascans (event_funnyGascans_C)]]"
 
+msgid "first 20 matches"
+msgstr "[[first 20 matches]]"
+
 msgid "forceObjects += looker"
 msgstr "[[forceObjects += looker]]"
 
@@ -2848,6 +2921,9 @@ msgstr "[[gray forest invasion controller]]"
 
 msgid "h"
 msgstr "[[h]]"
+
+msgid "host"
+msgstr "[[host]]"
 
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
@@ -3565,8 +3641,8 @@ msgid "Server"
 msgstr "[[Server]]"
 
 msgctxt "server_browser"
-msgid "Server name"
-msgstr "[[Server name]]"
+msgid "Server name, or a player's name and Enter"
+msgstr "[[Server name, or a player's name and Enter]]"
 
 msgctxt "server_browser"
 msgid "Version"
