@@ -1,5 +1,6 @@
 #include "harness/screenshot.h"
 
+#include "coop/input/input_owner.h"
 #include "coop/session/shutdown.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
@@ -99,8 +100,12 @@ bool CapturePng(HWND hwnd, const std::wstring& path) {
 DWORD WINAPI WatcherThread(LPVOID) {
     bool prevDown = false;
     while (g_running.load(std::memory_order_relaxed) && !coop::shutdown::IsShuttingDown()) {
+        // GetAsyncKeyState reads the keyboard whichever program has it, so the capture waits for the
+        // game window to be in front; the edge still tracks the key while it is not, so returning to
+        // the game with F12 held fires nothing. IsForeground is one live Win32 call and safe off the
+        // game thread.
         const bool down = (::GetAsyncKeyState(VK_F12) & 0x8000) != 0;
-        if (down && !prevDown) Capture(L"f12");
+        if (down && !prevDown && coop::input::input_owner::IsForeground()) Capture(L"f12");
         prevDown = down;
         ::Sleep(40);
     }
