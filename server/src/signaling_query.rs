@@ -6,11 +6,12 @@
 //!
 //! The protocol is one line each way and then a close: `present gen:<64 hex>\n` (at most 128 bytes, else
 //! the connection is closed unanswered) answered `yes\n` or `no\n`. The listener is bound to 127.0.0.1 by
-//! the binary, so only processes on the box reach it; it holds at most 16 connections at a time and gives
-//! each 2 seconds to send its line. A line that is not exactly that request is closed unanswered: the one
-//! client is the master, which reads a close as "no answer".
+//! the binary, so only processes on the box reach it; it holds at most as many connections at a time as the
+//! master has probes in flight (`MAX_PROBES_IN_FLIGHT`) and gives each 2 seconds to send its line. A line that
+//! is not exactly that request is closed unanswered: the one client is the master, which reads a close as "no
+//! answer".
 
-use crate::common::{identity_shape_ok, log};
+use crate::common::{identity_shape_ok, log, MAX_PROBES_IN_FLIGHT};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -20,8 +21,6 @@ use tokio::time::timeout;
 
 /// The request line's length cap, newline included.
 pub const MAX_REQUEST: usize = 128;
-/// Connections served at once; one past it is closed at accept.
-pub const MAX_CONNECTIONS: usize = 16;
 /// How long a connection has to send its line.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -64,10 +63,10 @@ async fn serve_one(mut stream: TcpStream, lookup: &(impl Fn(&str) -> bool + Send
 }
 
 /// The accept loop. `lookup` says whether an identity is registered; it runs on the runtime, so it must not
-/// block. A connection past `MAX_CONNECTIONS` is closed at accept.
+/// block. A connection past `MAX_PROBES_IN_FLIGHT` is closed at accept.
 pub async fn serve(listener: TcpListener, lookup: impl Fn(&str) -> bool + Send + Sync + 'static) -> ! {
     let lookup = Arc::new(lookup);
-    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let slots = Arc::new(Semaphore::new(MAX_PROBES_IN_FLIGHT));
     loop {
         match listener.accept().await {
             Ok((stream, _)) => {
@@ -165,18 +164,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sixteen_connections_are_served_at_a_time_and_a_seventeenth_is_closed() {
+    async fn sixty_four_connections_are_served_at_a_time_and_one_more_is_closed() {
         let addr = up(vec![key(1)]).await;
         let mut held = Vec::new();
-        for _ in 0..MAX_CONNECTIONS {
+        for _ in 0..MAX_PROBES_IN_FLIGHT {
             held.push(TcpStream::connect(addr).await.unwrap());
         }
-        // Let the accept loop take all sixteen before the seventeenth arrives.
+        // Let the accept loop take all of them before one more arrives.
         tokio::time::sleep(Duration::from_millis(200)).await;
         let mut extra = TcpStream::connect(addr).await.unwrap();
         let mut buf = [0u8; 1];
         let closed = tokio::time::timeout(Duration::from_millis(1000), extra.read(&mut buf)).await;
-        assert!(matches!(closed, Ok(Ok(0)) | Ok(Err(_))), "a seventeenth connection was held");
+        assert!(matches!(closed, Ok(Ok(0)) | Ok(Err(_))), "a connection past the cap was held");
         // A held one still gets its answer, and its slot comes back for the next.
         let first = held.remove(0);
         let mut first = first;

@@ -29,6 +29,8 @@ pub struct Config {
 pub const CODE_SECRET_MIN_HEX: usize = 64;
 /// `COOP_JOIN_CODE_MISS_PER_MIN` when it is not set.
 pub const JOIN_CODE_MISS_PER_MIN_DEFAULT: i64 = 600;
+/// The most it may be set to: the budget is counted by a scan of the stamps in its window, under the one lock.
+pub const JOIN_CODE_MISS_PER_MIN_MAX: i64 = 100_000;
 
 /// `COOP_CODE_SECRET` as written, decoded: hex (either case), an even count of at least 64 characters.
 pub fn parse_code_secret(raw: &str) -> Option<Vec<u8>> {
@@ -199,7 +201,7 @@ impl Config {
             blocked_identities: parse_blocked_identities(&env_str("COOP_BLOCKED_IDENTITIES", "")).0,
             code_secret: parse_code_secret(&env_str("COOP_CODE_SECRET", "")).unwrap_or_default(),
             join_code_miss_per_min: env_int("COOP_JOIN_CODE_MISS_PER_MIN", JOIN_CODE_MISS_PER_MIN_DEFAULT)
-                .clamp(1, 1_000_000) as usize,
+                .clamp(1, JOIN_CODE_MISS_PER_MIN_MAX) as usize,
         }
     }
 }

@@ -4,7 +4,7 @@
 
 use super::host::{evict_if_full, h_challenge, h_host, HostCtx, TEST_CODE_SECRET};
 use super::join_code::{h_code_renew, miss_line, route_join, tag, tag_ok, ALPHABET, RL_JOIN_CODE};
-use super::reach::{mark_all_reached, tick, NEVER_STARTED_EXPIRY};
+use super::reach::{apply, mark_all_reached, release, tick, Outcome, NEVER_STARTED_EXPIRY};
 use super::reach_probe::dial_string;
 use super::roster::{h_find, h_lobby};
 use super::{
@@ -364,6 +364,27 @@ fn a_renewal_ends_the_old_code_at_once_and_wins_over_the_code_a_host_still_carri
     let (_, again) = proved_create(&mut state, &TEST_CODE_SECRET, &k, IP, 7000, carried);
     assert_eq!(text(&again["code"]), new);
     assert_eq!(join_code(&mut state, "203.0.113.4", &old).0, 404);
+}
+
+#[test]
+fn a_renewal_while_a_probe_is_out_keeps_the_row_and_its_result_applies() {
+    // A renewal changes the code and nothing a probe is about, so it keeps the row's generation.
+    let mut state = MasterState::new();
+    let created = create(&mut state, 1);
+    let own = json!({"sessionId": created["sessionId"], "token": created["token"]});
+    let mut started = own.clone();
+    started["started"] = json!(true);
+    assert_eq!(h_heartbeat(&mut state, &ctx(), &ip(1), &started).0, 200);
+    let job = tick(&mut state, Instant::now()).remove(0);
+    let sid = text(&created["sessionId"]).to_string();
+    assert!(state.lobbies[&sid].check.in_flight);
+    let (status, fresh) = h_code_renew(&mut state, &ctx(), &ip(1), &own);
+    assert_eq!(status, 200, "{fresh}");
+    assert_eq!(state.lobbies[&sid].generation, job.generation, "a renewal drew the row a new generation");
+    assert!(apply(&mut state, &job, Outcome::Reached, Instant::now()), "the probe's result was discarded");
+    release(&mut state, &job);
+    assert!(state.lobbies[&sid].reached);
+    assert_eq!(state.lobbies[&sid].code, text(&fresh["code"]), "the result undid the renewal");
 }
 
 #[test]

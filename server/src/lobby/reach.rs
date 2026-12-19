@@ -7,17 +7,18 @@
 //! exists with the generation it was taken at. A result is a fact about a moment: a row replaced since is
 //! not the row that was probed.
 //!
-//! The precedent drops a row after three queries with no reply (MTA's `uiCacheNoReplyCount`,
-//! Client/core/ServerBrowser/CServerList.cpp:545-580); K_FAILS is that number. A failure counts as a
-//! failure: there is no "the whole round failed" exemption, since with one or two rows it would keep a dead
-//! row shown forever. What counts nothing is NO INFORMATION: no socket for the family, no route.
+//! MTA's comment drops a server after three queries with no reply (`uiCacheNoReplyCount`,
+//! Client/core/ServerBrowser/CServerList.cpp:577); its code tests `> 3` (CServerCache.cpp:297,503). K_FAILS is
+//! three, spaced here by `reached_retry` (10 s, 30 s) where MTA's counts are a user refresh apart. What counts
+//! nothing is NO INFORMATION: no socket for the family, no route, and a failure while `Egress` says the
+//! master's own network is down.
 
 use super::reach_probe::{self, Refusal};
 use super::reach_signal;
 use super::{drop_lobby, Lobby, MasterState};
-use crate::common::{ip_bucket, log};
+use crate::common::{ip_bucket, log, MAX_PROBES_IN_FLIGHT};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
@@ -35,12 +36,73 @@ pub const K_FAILS: u32 = 3;
 pub const STARTED_EXPIRY: Duration = Duration::from_secs(120);
 /// An unreached row that never said `started` (an old build) expires this long after its create.
 pub const NEVER_STARTED_EXPIRY: Duration = Duration::from_secs(600);
-/// Probes in flight master-wide.
-pub const MAX_IN_FLIGHT: usize = 64;
 /// The whole of one probe, whatever it does.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_secs(1);
 const SUMMARY: Duration = Duration::from_secs(60);
+/// The window `Egress` judges over, and how many failed re-checks of reached rows it takes to read it as down.
+const EGRESS_WINDOW: Duration = Duration::from_secs(60);
+const EGRESS_FAILS: usize = 5;
+
+/// Whether the master's own UDP is down, read from the Direct checks it has made. Five failed re-checks of
+/// REACHED rows inside a minute, with no Direct check answered in that minute, is a network that is gone, not
+/// five hosts that are: such a failure counts nothing and the row keeps its state. MTA does the same: it
+/// removes no server while its own link to the master list is down (CServerList.cpp:367-377,
+/// `RemoveNonResponding`). Junk rows are never reached, so they cannot trip it; a lone dead reached row
+/// makes three checks, so it still clears after `K_FAILS`.
+#[derive(Default)]
+pub struct Egress {
+    last_ok: Option<Instant>,
+    /// The newest `EGRESS_FAILS` failed re-checks of reached rows.
+    fails: VecDeque<Instant>,
+    down: bool,
+}
+
+impl Egress {
+    /// A Direct check was answered: the network is up.
+    fn answered(&mut self, now: Instant) {
+        self.last_ok = Some(now);
+        if std::mem::take(&mut self.down) {
+            log("reach: a Direct check was answered again, failed checks count again");
+        }
+    }
+
+    /// A reached row's Direct re-check failed. True when the master's network looks down, so it counts nothing.
+    fn failed(&mut self, now: Instant) -> bool {
+        self.fails.push_back(now);
+        while self.fails.len() > EGRESS_FAILS {
+            self.fails.pop_front();
+        }
+        let within = |t: Instant| now.saturating_duration_since(t) <= EGRESS_WINDOW;
+        let down = self.fails.len() == EGRESS_FAILS
+            && self.fails.front().is_some_and(|t| within(*t))
+            && !self.last_ok.is_some_and(within);
+        if down && !self.down {
+            log(&format!(
+                "reach: {EGRESS_FAILS} failed re-checks in a minute and none answered: the master's own \
+                 network looks down, failed Direct checks count nothing"
+            ));
+        }
+        self.down = down;
+        down
+    }
+}
+
+/// The probes in flight, counted by the guard of each (`Slot`), not by the rows: a row replaced or dropped
+/// while its probe runs still holds its address bucket until the probe ends.
+#[derive(Default)]
+pub struct Probing {
+    /// The address buckets with a probe in flight: one probe per bucket, so this is also the count.
+    busy: HashSet<String>,
+    egress: Egress,
+}
+
+impl Probing {
+    /// Probes in flight.
+    pub fn in_flight(&self) -> usize {
+        self.busy.len()
+    }
+}
 
 /// What a probe is aimed at.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,6 +168,8 @@ pub struct CheckState {
     pub decided: u32,
     /// Failed checks in a row.
     pub fails: u32,
+    /// Checks in a row that could not be made (no information), for a hidden row's backoff.
+    pub no_info: u32,
     pub last_check: Option<Instant>,
     pub next_check: Option<Instant>,
     pub in_flight: bool,
@@ -123,6 +187,7 @@ impl CheckState {
             window_from: now,
             decided: 0,
             fails: 0,
+            no_info: 0,
             last_check: None,
             next_check: None,
             in_flight: false,
@@ -177,17 +242,22 @@ pub fn same_endpoint(a: &Lobby, b: &Lobby) -> bool {
     a.conn == b.conn && a.direct_port == b.direct_port && same_ip
 }
 
-/// What the host is told (`reach` in the create and beat answers): `checking` until a check has decided,
-/// `reached` while the last verdict is that it can be reached, else the word for the kind of row.
+/// What the host is told (`reach` in the create and beat answers): `reached` while the last verdict is that
+/// it can be reached; for a row that has no target, so no check will ever decide (a Direct address the master
+/// will not probe, an unproved Brokered key), the word for its kind at once; else `checking` until a check
+/// has decided, then the word for the kind of row.
 pub fn word(lo: &Lobby) -> &'static str {
+    let direct = lo.conn == "direct";
     if lo.reached {
         "reached"
-    } else if lo.check.decided == 0 {
-        "checking"
-    } else if lo.conn == "direct" {
-        "unreachable"
+    } else if lo.check.target.is_none() || lo.check.decided > 0 {
+        if direct {
+            "unreachable"
+        } else {
+            "not_registered"
+        }
     } else {
-        "not_registered"
+        "checking"
     }
 }
 
@@ -267,24 +337,20 @@ fn after_unreached(lo: &Lobby, now: Instant) -> Instant {
     now + if lo.listed { UNREACHED_GAP } else { hidden_backoff(lo.check.fails) }
 }
 
-/// One probe handed out: the row, the generation it was taken at, and what to probe.
+/// One probe handed out: the row, the generation it was taken at, what to probe, and the address bucket it
+/// holds until its `Slot` is dropped.
 #[derive(Clone, Debug)]
 pub struct Job {
     pub sid: String,
     pub generation: u64,
     pub target: Target,
+    pub bucket: String,
 }
 
 /// Rows due now, longest-waiting first, at most one per address bucket and none for a bucket that has a
 /// probe in flight, within the master-wide cap. The longest wait first is the whole fairness rule: an
 /// order that favoured signed rows let signed junk starve an honest one.
 fn take_due(state: &mut MasterState, now: Instant) -> Vec<Job> {
-    let mut busy: HashSet<String> = HashSet::new();
-    let mut in_flight = 0usize;
-    for lo in state.lobbies.values().filter(|lo| lo.check.in_flight) {
-        in_flight += 1;
-        busy.insert(ip_bucket(&lo.ip));
-    }
     let mut due: Vec<(Instant, String)> = state
         .lobbies
         .values()
@@ -294,19 +360,24 @@ fn take_due(state: &mut MasterState, now: Instant) -> Vec<Job> {
     due.sort();
     let mut jobs = Vec::new();
     for (_, sid) in due {
-        if in_flight >= MAX_IN_FLIGHT {
+        if state.probing.in_flight() >= MAX_PROBES_IN_FLIGHT {
             break;
         }
         let Some(lo) = state.lobbies.get_mut(&sid) else { continue };
         let Some(target) = lo.check.target.clone() else { continue };
-        if !busy.insert(ip_bucket(&lo.ip)) {
+        let bucket = ip_bucket(&lo.ip);
+        if !state.probing.busy.insert(bucket.clone()) {
             continue;
         }
         lo.check.in_flight = true;
-        in_flight += 1;
-        jobs.push(Job { sid, generation: lo.generation, target });
+        jobs.push(Job { sid, generation: lo.generation, target, bucket });
     }
     jobs
+}
+
+/// A finished probe gives its address bucket back. Run by its `Slot` when the task ends by any road.
+pub fn release(state: &mut MasterState, job: &Job) {
+    state.probing.busy.remove(&job.bucket);
 }
 
 /// Drop the unreached rows whose window has passed.
@@ -337,20 +408,35 @@ pub fn apply(state: &mut MasterState, job: &Job, outcome: Outcome, now: Instant)
     };
     lo.check.in_flight = false;
     lo.check.last_check = Some(now);
+    let direct = matches!(job.target, Target::Direct(_));
     match outcome {
-        Outcome::NoInfo => lo.check.next_check = Some(now + UNREACHED_GAP),
+        Outcome::NoInfo => {
+            // A hidden unreached row backs off as after a failure; a listed or reached one keeps the gap.
+            lo.check.no_info += 1;
+            let wait = if lo.listed || lo.reached { UNREACHED_GAP } else { hidden_backoff(lo.check.no_info) };
+            lo.check.next_check = Some(now + wait);
+        }
         Outcome::Reached | Outcome::PassedOnProof => {
+            if direct {
+                state.probing.egress.answered(now);
+            }
             if !lo.reached {
                 log(&format!("reach {} reached", lo.lobby_id));
             }
             lo.reached = true;
             lo.check.decided += 1;
             lo.check.fails = 0;
+            lo.check.no_info = 0;
             lo.check.next_check = Some(now + REACHED_RECHECK);
+        }
+        Outcome::Failed if direct && lo.reached && state.probing.egress.failed(now) => {
+            // No information: the master's own network is down. The row stays as it was.
+            lo.check.next_check = Some(now + UNREACHED_GAP);
         }
         Outcome::Failed => {
             lo.check.decided += 1;
             lo.check.fails += 1;
+            lo.check.no_info = 0;
             if lo.reached && lo.check.fails < K_FAILS {
                 lo.check.next_check = Some(now + reached_retry(lo.check.fails));
             } else {
@@ -378,14 +464,14 @@ pub type Shared = &'static Mutex<MasterState>;
 /// A row's in-flight slot, released when the task ends by any road, a panic included.
 struct Slot {
     shared: Shared,
-    sid: String,
-    generation: u64,
+    job: Job,
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
         let mut state = lock(self.shared);
-        if let Some(lo) = state.lobbies.get_mut(&self.sid).filter(|lo| lo.generation == self.generation) {
+        release(&mut state, &self.job);
+        if let Some(lo) = state.lobbies.get_mut(&self.job.sid).filter(|lo| lo.generation == self.job.generation) {
             lo.check.in_flight = false;
         }
     }
@@ -403,7 +489,7 @@ pub struct Stats {
 /// Run one probe in its own task under the timeout and apply what it found. A probe that panics or runs
 /// out its time is NO INFORMATION: the row's state is kept and its slot is released.
 pub async fn run_job(shared: Shared, reach: Arc<dyn Reach>, job: Job, stats: Arc<Stats>) {
-    let _slot = Slot { shared, sid: job.sid.clone(), generation: job.generation };
+    let _slot = Slot { shared, job: job.clone() };
     let target = job.target.clone();
     let mut probe = tokio::spawn(async move { reach.probe(target).await });
     let outcome = match tokio::time::timeout(PROBE_TIMEOUT, &mut probe).await {
@@ -431,7 +517,7 @@ pub async fn run_job(shared: Shared, reach: Arc<dyn Reach>, job: Job, stats: Arc
 
 /// The minute's lines: what was checked, what is in flight, and the situations a human must be told.
 pub fn summary(state: &MasterState, checked: u64, reached: u64, passed: u64) -> Vec<String> {
-    let in_flight = state.lobbies.values().filter(|lo| lo.check.in_flight).count();
+    let in_flight = state.probing.in_flight();
     let mut lines = vec![format!("reach: {checked} checked, {reached} reached, {in_flight} in flight")];
     // Five decided checks and not one reached is an encoding that drifted or a network that is down.
     if checked >= 5 && reached == 0 {

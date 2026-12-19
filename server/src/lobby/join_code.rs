@@ -134,6 +134,10 @@ pub fn h_join_code(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     let Some(code) = code else {
         return (400, json!({"error": "bad code"}));
     };
+    // A spent budget refuses every code, a valid one too: asked before the lookup, the 429 says nothing of the
+    // code. MTA's ASE opens past its cap (it stops counting at 100 flooders and answers the rest,
+    // Server/mods/deathmatch/logic/ASE.cpp:183); a code scan is the one flood that must not run on, so this
+    // door fails closed on purpose, and a streamer's viewers on one live code do not spend the budget.
     if !state.rate.would_allow(MISS_KEY, ctx.now, MISS_WINDOW, ctx.code_miss_per_min) {
         return (429, json!({"error": "busy"}));
     }
@@ -143,7 +147,8 @@ pub fn h_join_code(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
         // An index entry with no row behind it is dropped as it is found, and answers as a miss.
         state.code_index.remove(&code);
         state.rate.charge(MISS_KEY, ctx.now, MISS_WINDOW);
-        state.code_misses += 1;        return (404, json!({"error": "no such code"}));
+        state.code_misses += 1;
+        return (404, json!({"error": "no such code"}));
     };
     join_answer(&state.lobbies[&sid], ip)
 }

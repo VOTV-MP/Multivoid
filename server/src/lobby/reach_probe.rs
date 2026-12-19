@@ -11,6 +11,9 @@
 //! MTA's clients query each row's own port themselves (Client/core/ServerBrowser/CServerList.cpp:490-595);
 //! here the master does, because a Brokered row has no address a client could query and a per-row client
 //! probe would cost a punch per Automatic host and hand the viewer's address to every host in the list.
+//! MTA's master does send a per-row "responding" flag (CServerBrowser.RemoteMasterServer.cpp:526-533), but the
+//! client takes it as a hint for its own retries and never hides a row by it; here the check GATES the list,
+//! which is the arc's purpose (rows of strangers). Source SDK has no master-side check to follow.
 
 use super::reach::Outcome;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -106,7 +109,7 @@ pub fn encode_request(conn_id: u32, timestamp: u64) -> [u8; REQUEST_LEN] {
     out[2] = 0;
     out[3] = 0x0d; // field 1, fixed32
     out[4..8].copy_from_slice(&conn_id.to_le_bytes());
-    out[8] = 0x19; // field 2, fixed64
+    out[8] = 0x19; // field 3, fixed64
     out[9..17].copy_from_slice(&timestamp.to_le_bytes());
     out
 }
@@ -367,7 +370,11 @@ mod tests {
                 "{ip}: another peer aimed the master at it"
             );
         }
-        for ip in ["100.63.255.255", "100.128.0.1", "172.32.0.1", "192.169.0.1", "2001:db8::1", "fec0::1"] {
+        // The list is exactly the private ranges the arc names: the neighbours of each edge are not on it.
+        for ip in [
+            "100.63.255.255", "100.128.0.1", "172.15.255.255", "172.32.0.1", "192.169.0.1", "169.253.1.1",
+            "169.255.1.1", "126.255.255.255", "128.0.0.1", "2001:db8::1", "fbff::1", "fe00::1", "fec0::1", "::2",
+        ] {
             assert!(!is_private(parse_ip(ip).unwrap()), "{ip} should be public");
         }
     }

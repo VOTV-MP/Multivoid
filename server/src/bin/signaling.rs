@@ -60,7 +60,8 @@
 
 use coop_server::admission::{Pool, Slot, CONNECTS};
 use coop_server::common::{
-    bind_ip, clamp_str, ct_eq, env_int, env_str, identity_shape_ok, log, token_hex, SIGNALING_QUERY_PORT_DEFAULT,
+    bind_ip, clamp_str, ct_eq, env_int, env_str, identity_shape_ok, log, port_from, token_hex,
+    SIGNALING_QUERY_PORT_DEFAULT,
 };
 use coop_server::lobby::MAX_PLAYERS;
 use coop_server::registration::check_registration_proof;
@@ -490,7 +491,11 @@ async fn main() {
 
     // The query port, 127.0.0.1 only: the master on this box asks whether a key is registered. A relay
     // that cannot bind it is FATAL like its other listeners: it would start answering nobody.
-    let query_port = env_int("COOP_SIGNALING_QUERY_PORT", SIGNALING_QUERY_PORT_DEFAULT as i64) as u16;
+    let Some(query_port) = port_from(env_int("COOP_SIGNALING_QUERY_PORT", i64::from(SIGNALING_QUERY_PORT_DEFAULT)))
+    else {
+        log("FATAL: COOP_SIGNALING_QUERY_PORT is not a port (1 to 65535)");
+        std::process::exit(1);
+    };
     let query_addr = std::net::SocketAddr::from(([127, 0, 0, 1], query_port));
     match TcpListener::bind(&query_addr).await {
         Ok(l) => {

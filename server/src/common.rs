@@ -55,6 +55,16 @@ pub mod captured {
 /// (`COOP_SIGNALING_QUERY_PORT`) and the master dials it (`COOP_SIGNALING_QUERY_ADDR`), both defaulting here.
 pub const SIGNALING_QUERY_PORT_DEFAULT: u16 = 10002;
 
+/// Probes the master has in flight at most, and so the connections the relay's query port serves at once:
+/// one number, so the relay never refuses a probe the master was allowed to start (a refused connection
+/// reads as a silent relay, which passes the row on its proof).
+pub const MAX_PROBES_IN_FLIGHT: usize = 64;
+
+/// A port as an env integer gives it: 1 to 65535, else None.
+pub fn port_from(value: i64) -> Option<u16> {
+    u16::try_from(value).ok().filter(|p| *p != 0)
+}
+
 /// Read an env var as a String, falling back to `default` when unset/empty-allowed.
 pub fn env_str(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
@@ -346,6 +356,16 @@ mod tests {
             let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
             let authority = after_scheme.split('/').next().unwrap();
             assert_eq!(canon_host_name(authority), row["name"].as_str().expect("name"), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_port_is_one_to_65535() {
+        assert_eq!(port_from(1), Some(1));
+        assert_eq!(port_from(10002), Some(10002));
+        assert_eq!(port_from(65535), Some(65535));
+        for bad in [0, -1, 65536, 70000, i64::MAX, i64::MIN] {
+            assert_eq!(port_from(bad), None, "{bad} was taken as a port");
         }
     }
 

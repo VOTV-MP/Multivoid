@@ -10,8 +10,8 @@ them.
 
 | bin | default port | env |
 |---|---|---|
-| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_CODE_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_JOIN_CODE_MISS_PER_MIN` (600), `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_URI` |
-| `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`*, `COOP_SIGNALING_QUERY_PORT` (10002, bound to 127.0.0.1 only) |
+| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_CODE_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_JOIN_CODE_MISS_PER_MIN` (600, 1 to 100000), `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_URI` |
+| `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`*, `COOP_SIGNALING_QUERY_PORT` (10002, 1 to 65535, bound to 127.0.0.1 only) |
 
 Both binaries bind `COOP_BIND` (default `0.0.0.0`, every interface). A local test run sets
 `127.0.0.1`: a loopback bind raises no Windows firewall dialog. An unparsable value exits 1.
@@ -66,10 +66,13 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
   `started: true` once its session listens (a build that sends no `started` is counted started at its first
   beat), and the checker, one task a second, probes the due rows with no lock held: a GNS challenge to the
   Direct row's own address, never from a header into a private range, one probe in flight per address bucket
-  and 64 in all. A reached row is checked every 5 minutes and three failures in a row hide it; an unreached
+  and 64 in all. A reached row is checked every 5 minutes and three failures in a row hide it, unless five
+  re-checks of reached rows failed inside a minute and no Direct check was answered in it: that is the master's
+  own network down, and such failures count nothing (said once in the log). An unreached
   row is checked every 10 seconds and expires 2 minutes after its first started beat (10 minutes after its
   create for a build that never says started); a hidden row is checked and never expires unreached. The
-  create and beat answers carry `reach`: `checking`, `reached`, `unreachable` or `not_registered`. A Direct
+  create and beat answers carry `reach`: `checking`, `reached`, `unreachable` or `not_registered` (the last
+  two at once for a row that can never be checked: a private address from a proxy header, an unproved key). A Direct
   create naming an address and port another row holds replaces that row. A PROVED Brokered row is checked by
   its key: the master asks the relay's query port (`src/signaling_query.rs`, 127.0.0.1 only; one line
   `present gen:<64 hex>`, answered `yes` or `no`) whether the key is registered, and a relay that does not

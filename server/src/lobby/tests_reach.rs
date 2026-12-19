@@ -4,11 +4,11 @@
 
 use super::host::{h_host, HostCtx};
 use super::reach::{
-    apply, mark_reached, run_job, summary, tick, unreached_deadline, CheckState, Job, Outcome, Reach, Stats, Target,
-    K_FAILS, MAX_IN_FLIGHT, NEVER_STARTED_EXPIRY, REACHED_RECHECK, STARTED_EXPIRY, UNREACHED_GAP,
+    apply, mark_reached, release, run_job, summary, tick, unreached_deadline, CheckState, Job, Outcome, Reach, Stats,
+    Target, K_FAILS, NEVER_STARTED_EXPIRY, REACHED_RECHECK, STARTED_EXPIRY, UNREACHED_GAP,
 };
 use super::{build_rows, h_heartbeat, h_visibility, listed_lobbies, Lobby, MasterState, MAX_LOBBIES_GLOBAL};
-use crate::common::captured;
+use crate::common::{captured, MAX_PROBES_IN_FLIGHT};
 use crate::ice::HostTurn;
 use serde_json::{json, Value};
 use std::future::Future;
@@ -102,6 +102,7 @@ fn run_one(state: &mut MasterState, now: Instant, outcome: Outcome) -> Job {
     assert_eq!(jobs.len(), 1, "expected one due row");
     let job = jobs.remove(0);
     assert!(apply(state, &job, outcome, now));
+    release(state, &job);
     job
 }
 
@@ -242,26 +243,91 @@ fn k_failures_hide_a_reached_row_and_a_recovery_shows_it_again() {
     assert_eq!(shown(&state), 1, "a recovery did not show the row");
 }
 
-#[test]
-fn a_lone_dead_reached_row_is_hidden_after_k_whatever_else_is_failing() {
-    // No whole-round exemption: one row, three failures, hidden.
-    let (mut state, now) = (MasterState::new(), clock());
-    started_row(&mut state, now, PEER, 1);
-    run_one(&mut state, now, Outcome::Reached);
-    let mut at = now;
-    for _ in 0..K_FAILS {
-        at += REACHED_RECHECK;
-        at = at.max(now + secs(1000));
-        run_one(&mut state, at, Outcome::Failed);
-        at += secs(60);
-        // Whatever retry the row is on, jump past it.
-        let _ = tick(&mut state, at);
-        for lo in state.lobbies.values_mut() {
-            lo.check.in_flight = false;
-            lo.check.next_check = Some(at);
-        }
+/// Every row due at `now` is probed and answered by `answer`; how many were.
+fn answer_due(state: &mut MasterState, now: Instant, answer: impl Fn(&Job) -> Outcome) -> usize {
+    let jobs = tick(state, now);
+    for job in &jobs {
+        assert!(apply(state, job, answer(job), now));
+        release(state, job);
     }
-    assert_eq!(shown(&state), 0);
+    jobs.len()
+}
+
+/// `n` Direct rows, each in a bucket of its own, all reached at `now`.
+fn reached_rows(state: &mut MasterState, now: Instant, n: usize) -> Vec<Value> {
+    let rows: Vec<Value> = (0..n).map(|i| started_row(state, now, &format!("198.51.100.{}", i + 1), i)).collect();
+    assert_eq!(answer_due(state, now, |_| Outcome::Reached), n);
+    rows
+}
+
+#[test]
+fn the_masters_own_network_down_spares_reached_rows_and_a_recovery_counts_again() {
+    let (mut state, now) = (MasterState::new(), clock());
+    reached_rows(&mut state, now, 6);
+    let (_, lines) = captured::run(|| {
+        // Six re-checks fail at once, then every ten seconds for two minutes: far past K_FAILS for each row.
+        let mut at = now + REACHED_RECHECK;
+        for _ in 0..13 {
+            assert_eq!(answer_due(&mut state, at, |_| Outcome::Failed), 6);
+            at += secs(10);
+        }
+        assert_eq!(shown(&state), 6, "the master's own network being down emptied the list");
+        assert!(state.lobbies.values().all(|lo| lo.reached));
+        // The network comes back: the checks count again, and one answer ends the exemption.
+        assert_eq!(answer_due(&mut state, at, |_| Outcome::Reached), 6);
+        assert!(state.lobbies.values().all(|lo| lo.check.fails == 0));
+    });
+    assert_eq!(lines.iter().filter(|l| l.contains("network looks down")).count(), 1, "{lines:?}");
+    assert_eq!(lines.iter().filter(|l| l.contains("answered again")).count(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_lone_dead_reached_row_is_hidden_after_k_while_the_network_answers() {
+    // One row fails three checks (10 s and 30 s apart): fewer than the five that read as a network down.
+    let (mut state, now) = (MasterState::new(), clock());
+    let rows = reached_rows(&mut state, now, 2);
+    let dead = rows[0]["sessionId"].as_str().unwrap().to_string();
+    let verdict = |job: &Job| if job.sid == dead { Outcome::Failed } else { Outcome::Reached };
+    let mut at = now + REACHED_RECHECK;
+    for wait in [0, 10, 30] {
+        at += secs(wait);
+        assert!(answer_due(&mut state, at, verdict) >= 1);
+    }
+    assert_eq!(K_FAILS, 3);
+    assert_eq!(shown(&state), 1, "the dead row stayed, or the answering one went");
+    assert!(!state.lobbies[&dead].reached);
+}
+
+#[test]
+fn dead_reached_rows_are_cleared_while_a_check_has_been_answered_in_the_minute() {
+    // Three dead rows make five failures inside the minute, but a neighbour answered in it: the network is up.
+    let (mut state, now) = (MasterState::new(), clock());
+    let rows = reached_rows(&mut state, now, 4);
+    let healthy = rows[3]["sessionId"].as_str().unwrap().to_string();
+    let verdict = |job: &Job| if job.sid == healthy { Outcome::Reached } else { Outcome::Failed };
+    let mut at = now + REACHED_RECHECK;
+    for wait in [0, 10, 30] {
+        at += secs(wait);
+        assert!(answer_due(&mut state, at, verdict) >= 3);
+    }
+    assert_eq!(shown(&state), 1, "dead rows were spared while the network answered");
+    assert!(state.lobbies[&healthy].reached);
+}
+
+#[test]
+fn junk_that_was_never_reached_cannot_make_the_network_look_down() {
+    // Ten rows failing their first checks say nothing of the network: a dead reached row still clears.
+    let (mut state, now) = (MasterState::new(), clock());
+    let rows = reached_rows(&mut state, now, 1);
+    let mut at = now + REACHED_RECHECK;
+    for n in 0..10 {
+        started_row(&mut state, at, &format!("203.0.113.{}", n + 1), 100 + n);
+    }
+    for wait in [0, 10, 30] {
+        at += secs(wait);
+        answer_due(&mut state, at, |_| Outcome::Failed);
+    }
+    assert!(!state.lobbies[rows[0]["sessionId"].as_str().unwrap()].reached, "junk spared a dead reached row");
 }
 
 #[test]
@@ -301,6 +367,51 @@ fn a_hidden_unreached_row_backs_off_ten_thirty_sixty_then_five_minutes() {
 }
 
 #[test]
+fn a_hidden_unreached_row_that_cannot_be_probed_backs_off_the_same_way() {
+    let (mut state, now) = (MasterState::new(), clock());
+    let created = started_row(&mut state, now, PEER, 1);
+    state.lobbies.get_mut(created["sessionId"].as_str().unwrap()).unwrap().listed = false;
+    let mut at = now;
+    for wait in [10, 30, 60, 300, 300] {
+        run_one(&mut state, at, Outcome::NoInfo);
+        assert!(tick(&mut state, at + secs(wait) - Duration::from_millis(1)).is_empty(), "retried before {wait} s");
+        at += secs(wait);
+    }
+    assert_eq!(row(&state, &created).check.decided, 0, "no information was counted");
+}
+
+#[test]
+fn a_replaced_rows_probe_keeps_its_bucket_until_it_ends() {
+    let (mut state, now) = (MasterState::new(), clock());
+    started_row(&mut state, now, PEER, 1);
+    let job = tick(&mut state, now).remove(0);
+    // The same host creates again while the probe is out: a new row, due at its first started beat, same bucket.
+    let (_, second) = create(&mut state, now, PEER, &create_body(&identity(1), 7001, Some(false)));
+    beat_at(&mut state, now, &second, json!({"started": true}));
+    assert!(!row(&state, &second).check.in_flight);
+    assert!(tick(&mut state, now).is_empty(), "the replacement was probed beside its predecessor's probe");
+    assert_eq!(summary(&state, 0, 0, 0)[0], "reach: 0 checked, 0 reached, 1 in flight");
+    release(&mut state, &job);
+    assert_eq!(tick(&mut state, now).len(), 1, "the bucket was not given back");
+}
+
+#[test]
+fn a_row_with_no_target_is_told_the_word_for_its_kind_not_checking() {
+    let (mut state, now) = (MasterState::new(), clock());
+    // A private address a proxy header named: never probed, so never `checking`.
+    let (_, via_proxy) =
+        create_at(&mut state, now, "127.0.0.1", "10.0.0.9", &create_body(&identity(1), 7001, Some(true)));
+    assert_eq!(via_proxy["reach"], "unreachable");
+    assert_eq!(beat_at(&mut state, now, &via_proxy, json!({"started": true})).1["reach"], "unreachable");
+    // An unproved Brokered row: no key anyone holds, so it is not registered anywhere.
+    let unproved = p2p_row(&mut state, now, "198.51.100.2", 2, false);
+    assert_eq!(beat_at(&mut state, now, &unproved, json!({})).1["reach"], "not_registered");
+    // A row that can be probed and has not been is still being checked.
+    let proved = p2p_row(&mut state, now, "198.51.100.3", 3, true);
+    assert_eq!(beat_at(&mut state, now, &proved, json!({})).1["reach"], "checking");
+}
+
+#[test]
 fn a_probe_result_for_a_replaced_row_is_dropped() {
     let (mut state, now) = (MasterState::new(), clock());
     let first = started_row(&mut state, now, PEER, 1);
@@ -328,19 +439,20 @@ fn due_rows_go_longest_waiting_first_one_per_bucket_within_the_cap() {
     }
     let twin = started_row(&mut state, now - secs(110), "198.51.0.1", 500);
     let jobs = tick(&mut state, now);
-    assert_eq!(jobs.len(), MAX_IN_FLIGHT, "the cap was not the limit");
+    assert_eq!(jobs.len(), MAX_PROBES_IN_FLIGHT, "the cap was not the limit");
     // The twin shares bucket 198.51.0.1 and was due first: it takes the bucket, the other row waits.
     let sids: Vec<&str> = jobs.iter().map(|j| j.sid.as_str()).collect();
     assert!(sids.contains(&twin["sessionId"].as_str().unwrap()));
     assert!(!sids.contains(&made[0]["sessionId"].as_str().unwrap()), "two probes for one bucket");
     // The 63 others are the longest-waiting ones: rows 1..=63 in order of their due time.
-    for (i, c) in made.iter().enumerate().skip(1).take(MAX_IN_FLIGHT - 1) {
+    for (i, c) in made.iter().enumerate().skip(1).take(MAX_PROBES_IN_FLIGHT - 1) {
         assert!(sids.contains(&c["sessionId"].as_str().unwrap()), "row {i} was passed over");
     }
     // Nothing more is handed out while all slots are held, and a held bucket takes no second probe.
     assert!(tick(&mut state, now).is_empty());
     let one = jobs.into_iter().find(|j| j.sid == twin["sessionId"].as_str().unwrap()).unwrap();
     assert!(apply(&mut state, &one, Outcome::Failed, now));
+    release(&mut state, &one);
     // The freed slot and bucket go to the row that was passed over, and the twin itself waits its gap.
     let next = tick(&mut state, now);
     assert_eq!(next.len(), 1, "the freed slot was not taken, or taken twice");
@@ -550,6 +662,7 @@ async fn a_probe_that_panics_or_hangs_is_no_information_and_releases_its_slot() 
         let state = shared.lock().unwrap();
         let lo = row(&state, &created);
         assert!(!lo.check.in_flight, "the slot was not released (hang={hang})");
+        assert_eq!(state.probing.in_flight(), 0, "the bucket was not given back (hang={hang})");
         assert_eq!((lo.reached, lo.check.decided, lo.check.fails), (false, 0, 0), "counted something (hang={hang})");
         assert_eq!(stats.checked.load(Ordering::Relaxed), 0);
     }
@@ -566,6 +679,7 @@ async fn a_scripted_probe_runs_through_the_job_and_reaches_the_row() {
     run_job(shared, script.clone(), job, Arc::clone(&stats)).await;
     let state = shared.lock().unwrap();
     assert!(row(&state, &created).reached);
+    assert_eq!(state.probing.in_flight(), 0);
     assert_eq!((stats.checked.load(Ordering::Relaxed), stats.reached.load(Ordering::Relaxed)), (1, 1));
     assert_eq!(script.calls.lock().unwrap().len(), 1);
 }

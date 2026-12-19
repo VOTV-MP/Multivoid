@@ -324,11 +324,13 @@ pub struct MasterState {
     // serialized it against all host/join/heartbeat processing).
     pub cache_all_body: Arc<Vec<u8>>,
     pub nonces: Nonces, // minted by /v1/host/challenge, spent by /v1/host
+    pub probing: reach::Probing, // the probes in flight, and whether the master's own network is down
     generation_seq: u64,
 }
 
 impl MasterState {
-    /// The next row generation: one number for every create and every renewal, never reused.
+    /// The next row generation: one number for every create (a key or endpoint replace is a create), never
+    /// reused. A renewal keeps it: it changes the code and nothing a probe result is about.
     pub fn next_generation(&mut self) -> u64 {
         self.generation_seq += 1;
         self.generation_seq
@@ -343,6 +345,7 @@ impl MasterState {
             code_misses: 0,
             rate: RateTable::new(MAX_RATE_KEYS),
             nonces: Nonces::new(),
+            probing: reach::Probing::default(),
             cache_t: None,
             cache_all_body: Arc::new(Vec::new()),
         }
