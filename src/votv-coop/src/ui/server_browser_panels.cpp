@@ -231,6 +231,11 @@ void Sync(bool force) {
             sLoggedKept = count;
             UE_LOGI("server_browser_panels: the master listed %zu servers and the client keeps the first %d", listed, count);
         }
+        // The master's find returned its first 20 hits and had more: the table shows those, not all.
+        if (rows::FindState() == coop::net::lobby_find::State::Ready && rows::FindMore()) {
+            status += ", ";
+            status += l10n::T("first 20 matches");
+        }
         // Otherwise always say when, and say just now for the sub-second case rather than dropping the clause. The ", " is
         // punctuation.
         if (!tableCut) {
@@ -243,6 +248,8 @@ void Sync(bool force) {
                 status += fresh;
             }
         }
+        // A player search in flight says so in place of the count: the table is about to change under it.
+        if (rows::FindState() == coop::net::lobby_find::State::Searching) status = l10n::T("Searching players...");
         g_sCount.Set(status);
     }
 
@@ -262,6 +269,16 @@ void Sync(bool force) {
     }
     if (now >= g_noticeUntilMs) g_notice.clear();
     if (note.empty()) note = g_notice.empty() ? g_hint : g_notice;
+    // A player search the master refused or could not answer: the sentence stays until the text it was asked for changes.
+    if (note.empty()) {
+        switch (rows::FindState()) {
+        case coop::net::lobby_find::State::TooMany: note = l10n::T("Too many searches; wait a minute and press Enter again"); break;
+        case coop::net::lobby_find::State::OldMaster: note = l10n::T("This list cannot search players"); break;
+        case coop::net::lobby_find::State::BadQuery:
+        case coop::net::lobby_find::State::Failed: note = l10n::T("Could not search players"); break;
+        default: break;
+        }
+    }
     // A disabled Join always says why: with a master to join through and no row picked, the line is its reason.
     if (note.empty() && !noMaster && rows::SelectedId()[0] == '\0') note = l10n::T("Pick a server to join");
 

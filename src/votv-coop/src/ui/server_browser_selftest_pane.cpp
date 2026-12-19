@@ -4,6 +4,8 @@
 
 #include "ui/server_browser_pane.h"
 
+#include "coop/net/lobby_detail.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -11,12 +13,15 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <string>
 
 namespace ui::server_browser_selftest::pane {
 namespace {
 
 namespace U  = ue_wrap::umg;
 namespace SP = ui::server_browser_pane;
+namespace LD = coop::net::lobby_detail;
+namespace calls = ui::mod_settings::calls;
 
 constexpr uint64_t kSettleMs    = 3000;   // how long the click may take to show before the verdict is FAIL
 constexpr uint64_t kAimSettleMs = 200;    // the game reads a cursor move on its own tick: the press waits this long
@@ -26,6 +31,61 @@ bool Visible(void* w) {
     return v.has_value() && *v == 0;   // ESlateVisibility::Visible
 }
 
+// What the text block says now, through its own GetText; false when the read itself failed.
+bool Read(void* w, std::wstring& out) { return w && calls::GetText(w, L"TextBlock", L"GetText", out); }
+
+// Judges one drawn row against what a made detail says: whether it is shown, its nick and time exactly, and whether its mark
+// holds a word. The mark's word is the interface language's, so only its presence is judged.
+bool RowSays(int i, bool shown, const wchar_t* nick, const wchar_t* time, bool hostMark, std::string& why) {
+    SP::PlayerWidgets w;
+    if (!SP::PlayerAt(i, w)) { why = "row " + std::to_string(i) + " is not in the pool"; return false; }
+    if (Visible(w.row) != shown) { why = "row " + std::to_string(i) + (shown ? " is hidden" : " is shown"); return false; }
+    if (!shown) return true;
+    std::wstring n, t, m;
+    if (!Read(w.nick, n) || !Read(w.time, t) || !Read(w.mark, m)) { why = "row " + std::to_string(i) + " could not be read"; return false; }
+    if (n != nick || t != time || m.empty() == hostMark) {
+        why = "row " + std::to_string(i) + " reads '" + calls::Narrow(n) + "' '" + calls::Narrow(t) + "' '" + calls::Narrow(m) + "'";
+        return false;
+    }
+    return true;
+}
+
+// A line that stands where it should: shown, and saying something.
+bool LineSays(void* line, std::string& why, const char* what) {
+    std::wstring text;
+    if (!Read(line, text) || !Visible(line) || text.empty()) { why = std::string(what) + " is not drawn"; return false; }
+    return true;
+}
+
+// The pane's Players section drawn from a made detail: three players, the host nameless, then the same lobby with its names
+// kept private. A row is judged by what its text blocks read back, not by what the pane meant to write.
+void CheckPlayers() {
+    LD::Detail d;
+    d.state = LD::State::Ready;
+    d.namesKnown = true;
+    d.players = {{std::string(), 5400, true}, {"Ghezra", 3725, false}, {"Pel", 59, false}};
+    SP::ShowPlayers(d, "Test Lobby");
+    std::string why;
+    bool ok = RowSays(0, true, L"Test Lobby", L"1:30", true, why) && RowSays(1, true, L"Ghezra", L"1:02", false, why) &&
+              RowSays(2, true, L"Pel", L"0:00", false, why) && RowSays(3, false, nullptr, nullptr, false, why) &&
+              LineSays(SP::PlayersFootnote(), why, "the footnote under the rows");
+    if (ok) {
+        d.namesHidden = true;
+        SP::ShowPlayers(d, "Test Lobby");
+        ok = RowSays(0, false, nullptr, nullptr, false, why) && RowSays(1, false, nullptr, nullptr, false, why) &&
+             LineSays(SP::PlayersNoteLine(), why, "the hidden-names line");
+        if (ok && Visible(SP::PlayersFootnote())) {
+            ok = false;
+            why = "the footnote shows over hidden names";
+        }
+    }
+    if (ok)
+        UE_LOGW("server_browser_native: PLAYERS PASS -- a made detail drew three rows (the nameless host as the lobby's name "
+                "and 'host', 3725 s as 1:02) and hidden names drew the hidden line and no row.");
+    else
+        UE_LOGE("server_browser_native: PLAYERS FAIL -- %s.", why.c_str());
+}
+
 }  // namespace
 
 Move Run(int step, const Frame& f) {
@@ -33,6 +93,7 @@ Move Run(int step, const Frame& f) {
     uint64_t& holdUntilMs = f.holdUntilMs;
     switch (step) {
         case kFoldAim: {
+            CheckPlayers();   // its own verdict, said before the fold click's and not skipped by a FAIL of that one
             ue_wrap::FVector2D tl{}, sz{};
             void* h = SP::MoreInfoHeader();
             if (!h || !U::WidgetScreenRect(h, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {

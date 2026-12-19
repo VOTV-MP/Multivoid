@@ -24,6 +24,8 @@
 #include "ui/server_browser_table.h"     // the header and the rows the list draws
 #include "ui/server_browser_pane.h"      // the right pane: About, Players, More info
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
+#include "coop/net/lobby_detail.h"       // the picked row's detail answers on a worker: its generation
+#include "coop/net/lobby_find.h"         // Enter in the search box asks the master for a player's name
 #include "ui/native_keys.h"              // Escape as window messages
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
@@ -166,16 +168,59 @@ void SyncRows() {
     ui::server_browser_actions::SyncEnabled();
 }
 
-// The search box's own change, heard as the engine raises it (ui/native_text_field): the list narrows as the player types.
-// The text is read from the box, never held: the pick the search leaves out is cleared by the model, and Join follows.
-ui::native_text_field::Field* g_search = nullptr;
-void OnSearchChanged(void* /*ctx*/) {
-    if (!g_search) return;
-    rows::SetSearch(ui::native_text_field::Text(g_search));
+// What the table, the pane, the status and the buttons show after the rows model changed under them.
+void RepaintAfterRows() {
     ui::server_browser_table::Sync(false);
     ui::server_browser_pane::Sync();
     panels::Sync(true);
     ui::server_browser_actions::SyncEnabled();
+}
+
+// The player-name find: the text the player pressed Enter on (the hits belong to it and to nothing the box says later), and
+// the generations of the detail cache and the find slot the screen last painted. Both answers land on a worker and nothing
+// announces them to the game thread; the menu tick is the seam the list already reads its own generation at.
+std::string g_findText;
+uint64_t    g_detailGen = 0;
+uint64_t    g_findGen   = 0;
+
+// The find the model holds, as the slot holds it, while the box still says what was asked; nothing otherwise.
+void SyncFind() {
+    rows::SetFind(g_findText.empty() ? coop::net::lobby_find::Result{} : coop::net::lobby_find::CopyFind());
+    RepaintAfterRows();
+}
+
+// The search box's own change, heard as the engine raises it (ui/native_text_field): the list narrows as the player types.
+// The text is read from the box, never held: the pick the search leaves out is cleared by the model, and Join follows. Text
+// other than the one a find was asked for drops its hits.
+ui::native_text_field::Field* g_search = nullptr;
+void OnSearchChanged(void* /*ctx*/) {
+    if (!g_search) return;
+    const std::string text = ui::native_text_field::Text(g_search);
+    if (!g_findText.empty() && text != g_findText) {
+        g_findText.clear();
+        coop::net::lobby_find::ClearFind();
+        rows::SetFind(coop::net::lobby_find::Result{});
+    }
+    rows::SetSearch(text);
+    RepaintAfterRows();
+}
+
+// Enter in the search box: ask the chosen master which lobby has a player whose name holds the text. A text the find does not
+// take (under 3 characters once trimmed) stays a server-name search, which the typing already did, and Enter says nothing.
+// The same text again, while its find is out or answered, asks nothing: the hits held are the master's list of that moment,
+// and a second ask could replace them with a refusal.
+void OnSearchSubmit(void* /*ctx*/) {
+    if (!g_search) return;
+    namespace LF = coop::net::lobby_find;
+    const std::string text = ui::native_text_field::Text(g_search);
+    if (!LF::Askable(text)) return;
+    if (text == g_findText) {
+        const LF::State held = rows::FindState();
+        if (held == LF::State::Ready || held == LF::State::Searching) return;
+    }
+    g_findText = text;
+    LF::Search(coop::net::master_slots::Selected().url, text);
+    SyncFind();
 }
 
 // Binds Back's and the buttons' clicks, and drops them again (defined after Hide, which Back's click calls), and the rows' and
@@ -285,7 +330,8 @@ bool BuildScreen(void* switcher) {
     ui::native_text_field::Release(g_search);
     g_search = nullptr;
     ui::native_text_field::Field* search = ui::native_text_field::Create(
-        strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server name")).c_str(), 64, 0.f);
+        strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server name, or a player's name and Enter")).c_str(), 64,
+        0.f);
     if (!search) return false;
     U::SetSizeBoxHeight(ui::native_text_field::Box(search), kStripH);   // the Settings search box is 40 high
     NS::SetHSlot(NS::SlotOf(ui::native_text_field::Box(search)), 1.f, kFill, NS::kCenter);
@@ -293,6 +339,7 @@ bool BuildScreen(void* switcher) {
     g_search = search;
     // The red arm of the search self-check builds the box without its change callback (browser_search_red).
     if (!SearchRed()) ui::native_text_field::SetOnChange(search, &OnSearchChanged, nullptr);
+    ui::native_text_field::SetOnSubmit(search, &OnSearchSubmit, nullptr);
 
     // The body: the table. Its header and its list have explicit heights (see the window's comment).
     void* bodyBox = Spawn(L"SizeBox", col);
@@ -530,6 +577,7 @@ void OnMenuTick(void* menu, void* switcher) {
         coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
         rows::Forget();   // the new search box is empty, and the list must not stay filtered by the old text
+        g_findText.clear();   // nor by a find asked in the old box
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         // The frame donor is a UImage owned by the old menu's ui_settings; kept across the rebuild,
         // CloneStyle would copy 0x88 bytes out of a destroyed widget.
@@ -656,6 +704,16 @@ void OnMenuTick(void* menu, void* switcher) {
         sm::Refresh();
     }
     if (sm::RowsGeneration() != rows::PaintedGeneration()) SyncRows();
+    // The picked row's detail and the player find answer on a worker. Nothing announces an answer to the game thread, so this
+    // reads each one's generation, as the list's is read above, and repaints only when it moved.
+    if (const uint64_t gen = coop::net::lobby_detail::Generation(); gen != g_detailGen) {
+        g_detailGen = gen;
+        ui::server_browser_pane::Sync();
+    }
+    if (const uint64_t gen = coop::net::lobby_find::Generation(); gen != g_findGen) {
+        g_findGen = gen;
+        SyncFind();
+    }
 
     // The panes carry two seconds counters, so they repaint on their own 1 Hz cadence between
     // fetches; a line writes only when its text changed.

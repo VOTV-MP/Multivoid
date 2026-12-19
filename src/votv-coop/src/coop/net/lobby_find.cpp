@@ -8,6 +8,7 @@
 #include "json_util.h"  // internal, co-located in src/coop/net/
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <thread>
@@ -34,6 +35,7 @@ struct Flight {
     std::string key;    // master and prepared query
 };
 Flight g_flight;
+std::atomic<uint64_t> g_generation{0};   // bumped under g_mu where an answer lands and where the search is cleared
 
 const char* StateName(State s) {
     switch (s) {
@@ -73,6 +75,8 @@ std::string Prepare(const std::string& raw, size_t& chars) {
     return coop::text::ToUtf8(cut);
 }
 
+bool LongEnough(size_t chars) { return chars >= kMinChars; }
+
 State Interpret(const http::Response& resp, Result& out) {
     if (!resp.ok) return State::Failed;
     if (resp.status == 429) return State::TooMany;
@@ -99,6 +103,7 @@ void Land(uint64_t seq, State st, Result* got) {
     if (seq != g_seq) return;   // a newer search, or a cleared one: this answer is for nothing shown
     g_result = (st == State::Ready && got) ? std::move(*got) : Result{};
     g_result.state = st;
+    g_generation.fetch_add(1, std::memory_order_release);
 }
 
 // A worker's body. The query is the player's typing and is not logged.
@@ -116,13 +121,19 @@ void Work(std::string master, std::string body, uint64_t seq) {
 
 }  // namespace
 
+bool Askable(const std::string& query) {
+    size_t chars = 0;
+    Prepare(query, chars);
+    return LongEnough(chars);
+}
+
 void Search(const std::string& masterUrl, const std::string& query) {
     size_t chars = 0;
     const std::string q = Prepare(query, chars);
     uint64_t seq;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        const bool askable = !masterUrl.empty() && chars >= kMinChars;
+        const bool askable = !masterUrl.empty() && LongEnough(chars);
         const std::string key = masterUrl + '\n' + q;
         // The same search already out, and still the one the slot waits on: it answers this press too.
         if (askable && g_flight.active && g_flight.seq == g_seq && g_flight.key == key) return;
@@ -154,6 +165,9 @@ void ClearFind() {
     std::lock_guard<std::mutex> lk(g_mu);
     ++g_seq;
     g_result = Result{};
+    g_generation.fetch_add(1, std::memory_order_release);
 }
+
+uint64_t Generation() { return g_generation.load(std::memory_order_acquire); }
 
 }  // namespace coop::net::lobby_find

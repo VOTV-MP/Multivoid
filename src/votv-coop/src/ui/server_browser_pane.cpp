@@ -7,6 +7,8 @@
 #include "coop/dev/connwords_drill.h"    // the red arm that takes the connection word from the counts
 #include "coop/game_build/game_build.h"
 #include "coop/net/lobby_client.h"
+#include "coop/net/lobby_detail.h"
+#include "coop/net/master_slots.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
@@ -16,9 +18,12 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/world/game_mode.h"
 
 #include <windows.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <string>
 
 namespace ui::server_browser_pane {
@@ -31,22 +36,35 @@ namespace NS   = ui::native_screen;
 namespace WC   = ue_wrap::widget_click;
 namespace rows = ui::server_browser_rows;
 namespace sm   = coop::session_manager;
+namespace LD   = coop::net::lobby_detail;
 
 using ue_wrap::FLinearColor;
 using NS::kFill;
 using NS::kJustLeft;
+using NS::kJustRight;
 
-// Slate units (1080p). About is the name block (3 lines of 16), the facts line and the version line, inside an 8 px inset;
-// the sections' headers are 28 high; More info's rows are 22 at least, a label cell and a value that wraps.
+// Slate units (1080p). About is the name block (3 lines of 16), the facts line, the day line, the version line and the
+// description (3 lines of 14), inside an 8 px inset; the sections' headers are 28 high; a player's row is 28 and More info's
+// rows are 22 at least, a label cell and a value that wraps. The open section's body takes what About and the headers leave.
 constexpr float kInsetPx   = 8.f;
 constexpr float kNameH     = 66.f;
 constexpr float kLineH     = 22.f;
-constexpr float kAboutH    = kInsetPx + kNameH + kLineH + kLineH + kInsetPx;
+constexpr float kDescBoxH  = 54.f;
+constexpr float kDescPadPx = 6.f;
+constexpr float kDescH     = kDescPadPx + kDescBoxH;
+constexpr float kAboutH    = kInsetPx + kNameH + kLineH + kLineH + kLineH + kDescH + kInsetPx;
 constexpr float kHeaderH   = 28.f;
-constexpr float kLabelW    = 118.f;
+constexpr float kLabelW    = 172.f;   // "Custom content" at 14 px is about 150 wide, then a gap before its value
+constexpr float kPlayerRowH = 28.f;
+constexpr float kTimeW     = 52.f;
+constexpr float kMarkW     = 48.f;   // "host" at 14 px
 constexpr int32_t kNamePx  = 16, kLinePx = 15, kRowPx = 14, kHeaderPx = 14;
 // A name longer than this is cut by About's three lines, so More info gives it whole (about 24 characters a line at 16).
 constexpr size_t kNameCutBytes = 60;
+// The description at 14 (about 28 characters a line): past this About shows the start and an ellipsis. There is no engine
+// call that measures a wrapped text, so the cut is a character budget and the clipped box is the backstop for wide glyphs
+// that wrap further. More info gives the whole description whenever there is one, so a clipped line is never the only copy.
+constexpr size_t kDescCutBytes = 84;
 
 const FLinearColor kHeaderFill{0.6f, 0.6f, 0.6f, 1.f};
 
@@ -59,6 +77,13 @@ struct Txt {
         last = utf8;
         const std::wstring wide = coop::text::FromUtf8Lossy(utf8.data(), utf8.size());
         E::SetWidgetText(w, wide.c_str());
+    }
+    // A line that is empty takes no height: a text block with no text still reports its font's line height as its desired size.
+    // Written on the emptiness edge only, so the line is built collapsed (it is born empty).
+    void SetShown(const std::string& utf8) {
+        const bool wasEmpty = last.empty();
+        Set(utf8);
+        if (w && wasEmpty != utf8.empty()) E::SetWidgetVisibility(w, utf8.empty() ? 1 : 0);
     }
 };
 
@@ -86,13 +111,25 @@ struct Header {
     Txt   label;
 };
 
+// One pooled row of the Players section: its box, the nick, the time in game and the host mark. Built once, shown or hidden.
+struct PlayerRow {
+    void* box = nullptr;
+    Txt   nick, time, mark;
+    int   shown = -1;
+    void Show(bool on) {
+        const int s = on ? 1 : 0;
+        if (box && s != shown) { shown = s; E::SetWidgetVisibility(box, on ? 0 : 1); }
+    }
+};
+
 Section g_open = Section::Players;
 int     g_openApplied = -1;
 Header  g_playersH, g_moreH;
 void*   g_playersBody = nullptr;
 void*   g_moreBody    = nullptr;
-Txt     g_name, g_facts, g_version, g_playersNote;
-Fact    g_fName, g_fConnection, g_fIn, g_fGame, g_fMultivoid, g_fWorld, g_fKey, g_fListed;
+Txt     g_name, g_facts, g_day, g_version, g_desc, g_playersNote, g_playersFoot;
+Fact    g_fDesc, g_fName, g_fConnection, g_fIn, g_fGame, g_fMultivoid, g_fWorld, g_fMode, g_fCustom, g_fKey, g_fListed;
+PlayerRow g_players[LD::kMaxPlayers];
 int     g_picked = -1;   // 1 a row is shown, 0 the empty state
 bool    g_headersBound = false;
 
@@ -155,6 +192,38 @@ bool BuildFact(void* scroll, const char* label, Fact& f) {
     return true;
 }
 
+// A Players row: the nick filling the row and clipped at the time cell, then the time in game and the host mark, each in a cell
+// of its own and right-aligned. Born hidden: ShowPlayers shows the rows a detail has players for.
+bool BuildPlayerRow(void* scroll, PlayerRow& row) {
+    void* box = NS::Spawn(L"SizeBox", scroll);
+    void* hb  = box ? NS::Spawn(L"HorizontalBox", box) : nullptr;
+    if (!hb) return false;
+    U::SetSizeBoxHeight(box, kPlayerRowH);
+    U::SetContent(box, hb);
+    void* nick = NS::AddText(hb, L"", kRowPx, NS::Text(), kJustLeft, 1.f);
+    void* timeCell = NS::Spawn(L"SizeBox", hb);
+    void* markCell = NS::Spawn(L"SizeBox", hb);
+    if (!nick || !timeCell || !markCell) return false;
+    U::SetSizeBoxWidth(timeCell, kTimeW);
+    U::SetSizeBoxWidth(markCell, kMarkW);
+    void* time = NS::AddText(timeCell, L"", kRowPx, NS::Value(), kJustRight, 0.f);
+    void* mark = NS::AddText(markCell, L"", kRowPx, NS::Amber(), kJustRight, 0.f);
+    if (!time || !mark) return false;
+    NS::SetHSlot(NS::SlotOf(nick), 1.f, kFill, NS::kCenter);
+    NS::SetSlotPadding(NS::SlotOf(nick), P::off::UHorizontalBoxSlot_Padding, kInsetPx, 0.f, 0.f, 0.f);
+    NS::AddHFill(hb, timeCell, 0.f, kFill, NS::kCenter);
+    if (void* s = NS::AddHFill(hb, markCell, 0.f, kFill, NS::kCenter))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);   // a gap after the time
+    if (!U::AddChild(scroll, box)) return false;
+    row.box = box;
+    row.nick.w = nick;
+    row.time.w = time;
+    row.mark.w = mark;
+    E::SetWidgetVisibility(box, 1);
+    row.shown = 0;
+    return true;
+}
+
 // The version line's words: which build the host runs, and when it is not ours, which side must update.
 std::string VersionLine(const coop::net::lobby::LobbyRow& r, bool& bad) {
     const sm::VersionTier tier = sm::VersionMismatchTier(r.game, r.proto, r.gameBuild);
@@ -214,6 +283,38 @@ void PaintListed(const coop::net::lobby::LobbyRow& r) {
     g_fListed.Set(seen);
 }
 
+// The text up to `maxBytes`, cut at a character boundary and given an ellipsis; whole when it fits.
+std::string CutWithEllipsis(const std::string& s, size_t maxBytes) {
+    if (s.size() <= maxBytes) return s;
+    size_t cut = maxBytes;
+    while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0) == 0x80) --cut;   // never inside a UTF-8 sequence
+    while (cut > 0 && s[cut - 1] == ' ') --cut;
+    return s.substr(0, cut) + "...";
+}
+
+// A time in game as hours and minutes: 3725 s reads "1:02".
+std::string HoursMinutes(int seconds) {
+    const int s = (std::max)(0, seconds);
+    char out[32];
+    std::snprintf(out, sizeof(out), "%d:%02d", s / 3600, (s % 3600) / 60);
+    return out;
+}
+
+// The game mode's name for More info: the two the browser names, and "Other" for the rest (the mode numbers are
+// ue_wrap/world/game_mode's).
+std::string ModeName(int mode) {
+    if (mode == ue_wrap::game_mode::kStory) return l10n::T("Story");
+    if (mode == ue_wrap::game_mode::kSandbox) return l10n::T("Sandbox");
+    return l10n::T("Other");
+}
+
+// Every player row hidden, and both lines under the Players header empty: nothing is picked.
+void ClearPlayers() {
+    g_playersNote.SetShown(std::string());
+    g_playersFoot.SetShown(std::string());
+    for (PlayerRow& p : g_players) p.Show(false);
+}
+
 }  // namespace
 
 bool Build(void* parent, void* barDonor, float heightPx, WC::Handler onHeaderClicked) {
@@ -227,7 +328,7 @@ bool Build(void* parent, void* barDonor, float heightPx, WC::Handler onHeaderCli
     if (void* s = NS::AddHFill(parent, box, 0.f, kFill, kFill))
         NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 8.f, 0.f, 0.f, 0.f);
 
-    // About: the name (three lines, then cut), the password, the version.
+    // About: the name (three lines, then cut), the password, the day, the version, the description (three lines, then cut).
     void* about = NS::Spawn(L"VerticalBox", col);
     if (!about) return false;
     NS::AddVFill(col, about, 0.f, kFill, NS::kTop);
@@ -239,28 +340,48 @@ bool Build(void* parent, void* barDonor, float heightPx, WC::Handler onHeaderCli
     if (void* s = NS::AddVFill(about, nameBox, 0.f, kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, kInsetPx, kInsetPx, 0.f);
     void* facts = WrapText(about, kLinePx, NS::Text());
+    void* day = WrapText(about, kLinePx, NS::Text());
     void* version = WrapText(about, kLinePx, NS::Value());
-    if (!facts || !version) return false;
+    if (!facts || !day || !version) return false;
     NS::SetSlotPadding(NS::SlotOf(facts), P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
+    NS::SetSlotPadding(NS::SlotOf(day), P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
     NS::SetSlotPadding(NS::SlotOf(version), P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
+    void* descBox = NS::Spawn(L"SizeBox", about);
+    void* desc = descBox ? WrapText(descBox, kRowPx, NS::Text()) : nullptr;
+    if (!desc) return false;
+    U::SetSizeBoxHeight(descBox, kDescBoxH);
+    U::SetClipping(descBox, 1);
+    if (void* s = NS::AddVFill(about, descBox, 0.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, kDescPadPx, kInsetPx, 0.f);
     g_name.w = name;
     g_facts.w = facts;
+    g_day.w = day;
     g_version.w = version;
+    g_desc.w = desc;
 
     // The two folds. The open section's body takes the rest of the pane under About and the two headers.
     const float openH = heightPx - kAboutH - 2.f * kHeaderH;
     if (!BuildHeader(col, l10n::Tc("server_browser", "Players"), g_playersH)) return false;
     void* playersScroll = BuildBody(col, barDonor, openH, &g_playersBody);
     if (!playersScroll) return false;
+    // The Players body: the one line that stands where the rows are not, the row pool, and the footnote under the rows.
     g_playersNote.w = WrapText(playersScroll, kRowPx, NS::Dim());
     if (!g_playersNote.w) return false;
+    for (PlayerRow& p : g_players)
+        if (!BuildPlayerRow(playersScroll, p)) return false;
+    g_playersFoot.w = WrapText(playersScroll, kRowPx, NS::Dim());
+    if (!g_playersFoot.w) return false;
+    E::SetWidgetVisibility(g_playersNote.w, 1);   // both lines are born empty, so born collapsed (Txt::SetShown)
+    E::SetWidgetVisibility(g_playersFoot.w, 1);
     if (!BuildHeader(col, l10n::Tc("server_browser", "More info"), g_moreH)) return false;
     void* moreScroll = BuildBody(col, barDonor, openH, &g_moreBody);
     if (!moreScroll) return false;
-    if (!BuildFact(moreScroll, l10n::T("Name"), g_fName) || !BuildFact(moreScroll, l10n::T("Connection"), g_fConnection) ||
-        !BuildFact(moreScroll, l10n::T("Already in"), g_fIn) || !BuildFact(moreScroll, l10n::T("Game"), g_fGame) ||
-        !BuildFact(moreScroll, l10n::T("Multivoid"), g_fMultivoid) || !BuildFact(moreScroll, l10n::T("World"), g_fWorld) ||
-        !BuildFact(moreScroll, l10n::T("Host key"), g_fKey) || !BuildFact(moreScroll, l10n::T("Listed"), g_fListed))
+    if (!BuildFact(moreScroll, l10n::T("Name"), g_fName) ||
+        !BuildFact(moreScroll, l10n::T("Connection"), g_fConnection) || !BuildFact(moreScroll, l10n::T("Already in"), g_fIn) ||
+        !BuildFact(moreScroll, l10n::T("Game"), g_fGame) || !BuildFact(moreScroll, l10n::T("Multivoid"), g_fMultivoid) ||
+        !BuildFact(moreScroll, l10n::T("World"), g_fWorld) || !BuildFact(moreScroll, l10n::T("Mode"), g_fMode) ||
+        !BuildFact(moreScroll, l10n::T("Custom content"), g_fCustom) || !BuildFact(moreScroll, l10n::T("Host key"), g_fKey) ||
+        !BuildFact(moreScroll, l10n::T("Listed"), g_fListed) || !BuildFact(moreScroll, l10n::T("Description"), g_fDesc))
         return false;
 
     g_open = Section::Players;
@@ -284,8 +405,9 @@ void Forget() {
     g_headersBound = false;
     g_playersH = g_moreH = Header{};
     g_playersBody = g_moreBody = nullptr;
-    g_name = g_facts = g_version = g_playersNote = Txt{};
-    g_fName = g_fConnection = g_fIn = g_fGame = g_fMultivoid = g_fWorld = g_fKey = g_fListed = Fact{};
+    g_name = g_facts = g_day = g_version = g_desc = g_playersNote = g_playersFoot = Txt{};
+    g_fDesc = g_fName = g_fConnection = g_fIn = g_fGame = g_fMultivoid = g_fWorld = g_fMode = g_fCustom = g_fKey = g_fListed = Fact{};
+    for (PlayerRow& p : g_players) p = PlayerRow{};
     g_open = Section::Players;
     g_openApplied = -1;
     g_picked = -1;
@@ -300,6 +422,50 @@ void SyncAge() {
     if (rows::Selected(r)) PaintListed(r);
 }
 
+void ShowPlayers(const LD::Detail& d, const std::string& lobbyName) {
+    if (!g_playersNote.w) return;
+    // One line says why there are no rows, or the rows are shown under the header and the footnote under them. A host that
+    // never said whether it lists names, and a master that predates the detail, leave the line the host's update would fill.
+    std::string note;
+    bool list = false;
+    switch (d.state) {
+    case LD::State::None:
+    case LD::State::Loading:   note = l10n::T("Loading players..."); break;
+    case LD::State::Gone:      note = l10n::T("This server has left the list"); break;
+    case LD::State::TooMany:   note = l10n::T("Too many requests; try again in a minute"); break;
+    case LD::State::OldMaster: note = l10n::T("Names show when the host updates Multivoid"); break;
+    case LD::State::Failed:    note = l10n::T("Could not load the players"); break;
+    case LD::State::Ready:
+        if (d.namesHidden) note = l10n::T("Player names are hidden by this server");
+        else if (!d.namesKnown) note = l10n::T("Names show when the host updates Multivoid");
+        else if (d.players.empty()) note = l10n::T("No players listed");
+        else list = true;
+        break;
+    }
+    g_playersNote.SetShown(note);
+    const size_t n = list ? (std::min)(d.players.size(), LD::kMaxPlayers) : 0;
+    for (size_t i = 0; i < LD::kMaxPlayers; ++i) {
+        PlayerRow& row = g_players[i];
+        row.Show(i < n);
+        if (i >= n) continue;
+        const LD::Player& p = d.players[i];
+        row.nick.Set(p.nick.empty() ? lobbyName : p.nick);
+        row.time.Set(HoursMinutes(p.seconds));
+        row.mark.Set(p.host ? std::string(l10n::T("host")) : std::string());
+    }
+    g_playersFoot.SetShown(n > 0 ? std::string(l10n::T("Names as announced by the host")) : std::string());
+}
+
+bool PlayerAt(int index, PlayerWidgets& out) {
+    if (index < 0 || static_cast<size_t>(index) >= LD::kMaxPlayers || !g_players[index].box) return false;
+    const PlayerRow& p = g_players[index];
+    out = PlayerWidgets{p.box, p.nick.w, p.time.w, p.mark.w};
+    return true;
+}
+
+void* PlayersNoteLine() { return g_playersNote.w; }
+void* PlayersFootnote() { return g_playersFoot.w; }
+
 void Sync() {
     if (!g_name.w) return;
     coop::net::lobby::LobbyRow r;
@@ -307,10 +473,14 @@ void Sync() {
     if (!picked) {
         g_name.Set(l10n::Tc("server_browser", "Pick a server to see its details."));
         g_facts.Set(std::string());
+        g_day.Set(std::string());
         g_version.Set(std::string());
+        g_desc.Set(std::string());
         g_playersH.label.Set(l10n::Tc("server_browser", "Players"));
-        g_playersNote.Set(std::string());
-        for (Fact* f : {&g_fName, &g_fConnection, &g_fIn, &g_fGame, &g_fMultivoid, &g_fWorld, &g_fKey, &g_fListed}) f->Show(false);
+        ClearPlayers();
+        for (Fact* f : {&g_fDesc, &g_fName, &g_fConnection, &g_fIn, &g_fGame, &g_fMultivoid, &g_fWorld, &g_fMode, &g_fCustom,
+                        &g_fKey, &g_fListed})
+            f->Show(false);
         g_picked = 0;
         ApplyOpen();
         return;
@@ -318,6 +488,11 @@ void Sync() {
     g_picked = 1;
     g_name.Set(r.name);
     g_facts.Set(r.locked ? l10n::T("Needs a password") : l10n::T("No password"));
+    // The day is as the host's game shows it (the host sends it so); a host that sent none, or a row of a master that predates
+    // the field, shows no line.
+    char dayLine[64] = {};
+    if (r.day > 0) l10n::Fmt(dayLine, sizeof(dayLine), l10n::T("Day %d"), r.day);
+    g_day.Set(dayLine);
     bool bad = false;
     g_version.Set(VersionLine(r, bad));
     E::SetTextBlockColorDispatch(g_version.w, bad ? NS::Bad() : NS::Value());
@@ -325,7 +500,18 @@ void Sync() {
     char head[96];
     l10n::Fmt(head, sizeof(head), l10n::T("Players (%1$d/%2$d)"), r.playersCur, r.playersMax);
     g_playersH.label.Set(head);
-    g_playersNote.Set(l10n::T("Names show when the host updates Multivoid"));
+
+    // What the picked lobby's master holds of it: the description and the players. Asked for here; one in flight, or a held
+    // answer under 30 s old, sends nothing more. The answer lands on a worker, and the menu tick calls Sync again when it does.
+    const std::string master = coop::net::master_slots::Selected().url;
+    LD::RequestDetail(master, r.lobbyId);
+    const LD::Detail detail = LD::CopyDetail(master, r.lobbyId);
+    ShowPlayers(detail, r.name);
+    // About shows the start in its three-line clipped box; when that is a cut, More info gives the whole text as its last
+    // row (a copy of a description About already shows whole only pushes the facts below the fold).
+    g_desc.Set(CutWithEllipsis(detail.desc, kDescCutBytes));
+    g_fDesc.Show(detail.desc.size() > kDescCutBytes);
+    g_fDesc.Set(detail.desc);
 
     // The full name, when About cut it.
     g_fName.Show(r.name.size() > kNameCutBytes);
@@ -344,6 +530,10 @@ void Sync() {
     g_fMultivoid.Set(r.proto > 0 ? "b" + std::to_string(r.proto) : r.version);
     g_fWorld.Show(true);
     g_fWorld.Set(r.world.empty() ? l10n::T("(unnamed)") : r.world);
+    g_fMode.Show(r.mode >= 0);
+    g_fMode.Set(r.mode >= 0 ? ModeName(r.mode) : std::string());
+    g_fCustom.Show(r.custom >= 0);
+    g_fCustom.Set(r.custom == 1 ? l10n::T("Yes") : l10n::T("No"));
     g_fKey.Show(true);
     g_fKey.Set(r.proved ? l10n::T("verified") : l10n::T("new"));
     g_fListed.Show(true);

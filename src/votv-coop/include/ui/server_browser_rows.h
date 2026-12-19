@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/lobby_client.h"   // LobbyRow
+#include "coop/net/lobby_find.h"     // the find's result and states
 
 #include <cstdint>
 #include <string>
@@ -72,8 +73,17 @@ int HiddenRows();
 void               SetSearch(const std::string& utf8);
 const std::string& Search();
 
-// The menu was rebuilt: its search box is new and empty, so the search the old box held goes with it. Game thread.
+// The menu was rebuilt: its search box is new and empty, so the search the old box held goes with it, and the player-name
+// find with it. Game thread.
 void               Forget();
+
+// The master's answer to the player's Enter in the search box (coop/net/lobby_find): the lobbies whose players match join the
+// ones whose name matches. The caller hands over the held result only while the box still holds the text it was asked for, and
+// an empty result otherwise. A lobby id the list does not hold is ignored; the include boxes still narrow what the hits show.
+// Rebuilds the view when the result differs from the one held.
+void               SetFind(const coop::net::lobby_find::Result& result);
+coop::net::lobby_find::State FindState();
+bool                         FindMore();   // the master had more hits than the 20 it returned
 
 // A header click: the same column flips its direction, another column starts ascending. Refresh calls Resort.
 void       ToggleSort(SortKey key);

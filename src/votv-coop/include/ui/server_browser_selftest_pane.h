@@ -1,5 +1,6 @@
-// ui/server_browser_selftest_pane.h -- the pane phase of the browser's driven self-check: MORE INFO (a real click on the More
-// info header opens that section and folds Players). Split out of server_browser_selftest.cpp, which owns the phase counter, the
+// ui/server_browser_selftest_pane.h -- the pane phase of the browser's driven self-check: PLAYERS (a made detail drawn into the
+// Players section reads back as its rows, and hidden names as the hidden line) and MORE INFO (a real click on the More info
+// header opens that section and folds Players). Split out of server_browser_selftest.cpp, which owns the phase counter, the
 // clock and the cursor. Game thread only.
 
 #pragma once

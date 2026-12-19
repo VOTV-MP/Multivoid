@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -28,6 +29,9 @@ enum class State {
     TooMany,    // the master's rate limit (429)
     Failed,     // no answer, or one that is not a detail
 };
+
+// The most players a detail holds: the master's own cap on a lobby's list, and the size of the browser's row pool.
+inline constexpr size_t kMaxPlayers = 16;
 
 struct Player {
     std::string nick;   // as the browser may draw it (name filter applied); empty only for the host, drawn as the lobby's name
@@ -54,5 +58,9 @@ Detail CopyDetail(const std::string& masterUrl, const std::string& lobbyId);
 
 // Drop everything held and make the answers still in flight land nowhere. Called when the master shown changes.
 void ClearDetails();
+
+// A counter that moves whenever an answer lands or the cache is cleared. An answer lands on a worker and nothing announces
+// it to the game thread, so a screen that draws the detail reads this once per menu tick and repaints when it moved. Any thread.
+uint64_t Generation();
 
 }  // namespace coop::net::lobby_detail

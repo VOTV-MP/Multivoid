@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace ui::server_browser_rows {
@@ -30,6 +31,9 @@ std::vector<Row>         g_view;    // the rows shown: g_order after the search 
 std::string              g_search;
 std::u32string           g_searchFold;
 Sort                     g_sort;
+// The master's find, as the screen handed it over: what the status says, and the lobby ids whose players matched.
+coop::net::lobby_find::Result   g_find;
+std::unordered_set<std::string> g_findHits;
 std::string              g_selectedId;
 int                      g_matching = 0;
 int                      g_hidden   = 0;
@@ -146,6 +150,9 @@ bool MatchesSearch(const Row& r) {
     return Fold(r.name).find(g_searchFold) != std::u32string::npos;
 }
 
+// A row the master's find named: a player of that lobby matches what the player asked for.
+bool InFindHits(const Row& r) { return g_findHits.count(r.lobbyId) != 0; }
+
 // g_view from g_order. Runs after every change of the list, the search, an include or the sort.
 void Rebuild(bool baselineReset) {
     std::unordered_map<std::string, const Row*> byId;
@@ -160,7 +167,7 @@ void Rebuild(bool baselineReset) {
         if (it == byId.end()) continue;
         const Row& r = *it->second;
         if (ui::server_browser_filter::Leaves(r)) { ++g_hidden; continue; }
-        if (!MatchesSearch(r)) continue;
+        if (!MatchesSearch(r) && !InFindHits(r)) continue;
         ++g_matching;
         const bool shown = static_cast<int>(g_view.size()) < kMaxRows;
         if (shown && id == g_selectedId) pickKept = true;   // a pick past the cut is not on the screen: dropped below
@@ -252,7 +259,22 @@ void SetSearch(const std::string& utf8) {
 
 const std::string& Search() { return g_search; }
 
-void Forget() { SetSearch(std::string()); }
+void SetFind(const coop::net::lobby_find::Result& result) {
+    if (result.state == g_find.state && result.more == g_find.more && result.ids == g_find.ids) return;
+    g_find = result;
+    g_findHits.clear();
+    g_findHits.insert(g_find.ids.begin(), g_find.ids.end());
+    Rebuild(false);
+}
+
+coop::net::lobby_find::State FindState() { return g_find.state; }
+
+bool FindMore() { return g_find.more; }
+
+void Forget() {
+    SetFind(coop::net::lobby_find::Result{});
+    SetSearch(std::string());
+}
 
 void ToggleSort(SortKey key) {
     if (key == SortKey::List) return;

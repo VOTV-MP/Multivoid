@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -41,6 +43,10 @@ struct Result {
 inline constexpr size_t kMinChars = 3;
 inline constexpr size_t kMaxChars = 20;
 
+// Whether `query`, as Search prepares it (filtered, trimmed, cut to 20 characters), is long enough to be asked: the one rule
+// a caller's Enter handler and Search itself both use.
+bool Askable(const std::string& query);
+
 // Search `masterUrl` ("host:port") for a player whose name contains `query`. The query is trimmed and cut to 20
 // characters; under 3 sets State::TooShort and sends nothing. Replaces any search held.
 void Search(const std::string& masterUrl, const std::string& query);
@@ -50,5 +56,10 @@ Result CopyFind();
 
 // Drop the held search and make an answer still in flight land nowhere. Called when the master shown changes.
 void ClearFind();
+
+// A counter that moves whenever an answer lands or the held search is cleared. The answer lands on a worker and nothing
+// announces it to the game thread, so a screen that draws the hits reads this once per menu tick and repaints when it moved.
+// Any thread.
+uint64_t Generation();
 
 }  // namespace coop::net::lobby_find

@@ -8,6 +8,7 @@
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -22,7 +23,6 @@ namespace J = coop::net::jsonu;
 constexpr size_t kBodyCap = 64 * 1024;    // a detail is about 2 KB; a cap well above it, far under a list's
 constexpr int kTimeoutMs = 8000;
 constexpr int64_t kFreshMs = 30 * 1000;   // a held answer this young is not asked for again
-constexpr size_t kMaxPlayers = 16;        // the master's own cap on a lobby's list
 constexpr size_t kNickBytes = 80;         // its cap on a nick
 constexpr size_t kDescBytes = 240;        // and on a description
 constexpr int kMaxSeconds = 2678400;      // 31 days
@@ -39,6 +39,7 @@ struct Entry {
 std::mutex g_mu;
 std::vector<Entry> g_entries;   // at most kMaxEntries; guarded by g_mu
 uint64_t g_epoch = 0;           // bumped by ClearDetails: an answer for an older epoch lands nowhere
+std::atomic<uint64_t> g_generation{0};   // bumped under g_mu where an answer lands and where the cache is cleared
 constexpr size_t kMaxEntries = 64;
 
 int64_t NowMs() {
@@ -106,12 +107,18 @@ void Land(const std::string& master, const std::string& id, uint64_t epoch, Stat
     e->atMs = NowMs();
     e->d.refreshing = false;
     ++e->answers;
-    if (st == State::Ready && got) {
-        e->d = std::move(*got);
-    } else {
-        e->d = Detail{};
+    // A refresh that failed or was rate-limited leaves the players the pane already shows; only the first ask's failure is a
+    // failure shown. "Gone" and "old master" are answers about the lobby and the master, and replace what was held.
+    const bool keepHeld = e->d.state == State::Ready && (st == State::Failed || st == State::TooMany);
+    if (!keepHeld) {
+        if (st == State::Ready && got) {
+            e->d = std::move(*got);
+        } else {
+            e->d = Detail{};
+        }
+        e->d.state = st;
     }
-    e->d.state = st;
+    g_generation.fetch_add(1, std::memory_order_release);
 }
 
 // A worker's body. No nick or description is logged: they are a stranger's text.
@@ -157,7 +164,9 @@ void RequestDetail(const std::string& masterUrl, const std::string& lobbyId) {
             e->id = lobbyId;
         }
         e->inFlight = true;
-        if (e->d.state == State::Ready) e->d.refreshing = true;
+        // A re-ask keeps what the pane shows (an answer, or the last ask's failure) and marks it refreshing; only an
+        // entry that never had an answer reads Loading.
+        if (e->answers > 0) e->d.refreshing = true;
         else e->d.state = State::Loading;
         epoch = g_epoch;
     }
@@ -181,6 +190,9 @@ void ClearDetails() {
     std::lock_guard<std::mutex> lk(g_mu);
     g_entries.clear();
     ++g_epoch;
+    g_generation.fetch_add(1, std::memory_order_release);
 }
+
+uint64_t Generation() { return g_generation.load(std::memory_order_acquire); }
 
 }  // namespace coop::net::lobby_detail

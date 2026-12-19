@@ -32,11 +32,15 @@ opens the native server browser (`ui/server_browser_native`), shaped like the ga
 window: 900x700, a title band, a top strip (the master tabs, a search box, Refresh), a table of 32 px
 rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
-About, then the folding Players and More info sections, one open at a time), an include row and a
+About with the name, the day, the version and the host's description, then the folding Players and More info
+sections, one open at a time; the players and the description come from the master's detail of the picked row,
+asked for when it is picked), an include row and a
 footer (Back, Join by address, the status line, Join). A row shows a lock mark, the name,
 the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
-table's 64-row cut. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
+table's 64-row cut. Typing in the search box narrows the list by server name; Enter on 3 to 20 characters
+also asks the master which listed server has a player with that name (`coop/net/lobby_find`), and those
+servers join the name matches. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
 that class; the summary row between the table and the include row says how many are left out (one dim line:
 the count and its age, or "Showing N of M" when the table cut), and the footer's status line shows a box's
 explanation while the pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
