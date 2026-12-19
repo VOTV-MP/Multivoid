@@ -598,13 +598,14 @@ void Tick() {
                 Finish(false, "the slot screen or its Play button is gone");
                 return;
             }
-            // The layout has settled when the pointer can be aimed on the button (the rect is the same on two calls).
-            const PC::Aimed a = PC::AimAtWidget(g_aim, play);
-            if (a == PC::Aimed::Wait) {
-                if (++g_ticks >= kBoundTicks) Finish(false, "the slot screen's layout never settled");
-                return;
-            }
+            // The layout has settled when the pointer can be aimed on the button (the rect is the same on two calls). It is
+            // measured once: after the M2 lines the pointer is released, so a later aim would wait again while the shot is taken.
             if (!g_shotSlot) {
+                const PC::Aimed a = PC::AimAtWidget(g_aim, play);
+                if (a == PC::Aimed::Wait) {
+                    if (++g_ticks >= kBoundTicks) Finish(false, "the slot screen's layout never settled");
+                    return;
+                }
                 UE_LOGI("hs_probe: M2 the game window's client is %ldx%ld; button_play rect (%.1f,%.1f %.1fx%.1f) in client pixels (aim %d)",
                         g_aim.clientW, g_aim.clientH, g_aim.rectX, g_aim.rectY, g_aim.rectW, g_aim.rectH, static_cast<int>(a));
                 ui::native_pointer::Release();
