@@ -112,6 +112,17 @@ bool SignatureOk(Target& tg) {
     return ok;
 }
 
+// True when `widget` is of the class whose signature `tg` checked: a widget of another class that carries a delegate of the same
+// name (a SpinBox's OnValueChanged beside a Slider's) was never confirmed by that check.
+bool OfSignatureClass(const Target& tg, void* widget) {
+    if (!tg.sig) return true;
+    void* const want = R::FindClass(tg.sig->cls);
+    if (want && R::IsDescendantOfAny(R::ClassOf(widget), &want, 1)) return true;
+    UE_LOGE("[widget_click] no bind: %p is a %ls, not a %ls, the class whose %ls signature was checked", widget,
+            R::ClassNameOf(widget).c_str(), tg.sig->cls, tg.property);
+    return false;
+}
+
 // A row outlives its Unbind with a null handler: the engine keeps the entry in the widget's delegate array, so the function
 // stays this property's for the widget's life, and a bind of another property that shares it is refused.
 struct Bound {
@@ -224,6 +235,7 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler) {
         UE_LOGE("[widget_click] no bind: the signature of %ls is not confirmed", tg.property);
         return false;
     }
+    if (!OfSignatureClass(tg, widget)) return false;
     const int32_t off = OffsetOf(t, widget);
     const F::Resolved fn = F::Resolve(*kFnRow[tg.fn]);
     const R::FName name = fname_utils::StringToFName(kFnRow[tg.fn]->Name());
@@ -251,6 +263,10 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler) {
 bool BindClicked(void* button, Handler onClicked) { return BindDelegate(button, L"OnClicked", onClicked); }
 
 void DevExpectLastSize(const wchar_t* property, int32_t size) {
+    if (!GT::IsGameThread()) {
+        UE_LOGE("[widget_click] DevExpectLastSize called off the game thread -- refused");
+        return;
+    }
     const int t = TargetOf(property);
     if (t < 0 || !g_target[t].sig) return;
     g_target[t].sizeOverride = size;

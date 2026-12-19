@@ -3,16 +3,15 @@
 // A UButton's OnClicked, OnHovered, OnUnhovered, OnPressed and OnReleased, an EditableTextBox's OnTextChanged /
 // OnTextCommitted, a USlider's OnValueChanged and a UScrollBox's OnUserScrolled are dynamic multicast delegates: arrays of
 // (object, function name) entries the engine walks, through ProcessEvent, when Slate raises the event. BindDelegate appends
-// one entry that names the widget itself and a function the game never dispatches (no caller in our source, no call
-// anywhere in the game's Blueprint corpus, and the probe runs counted foreign calls of each at 0), a different one per
-// delegate of a widget so the catcher knows which fired: OnClicked, OnTextCommitted, OnExpansionChanged, OnValueChanged and
-// OnUserScrolled name `Widget.ForceLayoutPrepass`; OnTextChanged, OnHovered and OnPressed name
-// `Widget.InvalidateLayoutAndVolatility`; OnUnhovered and OnReleased name `Widget.ResetCursor`. One game_thread interceptor
-// per such function finds (`self`, that function) in the table of our bound delegates, calls the handler with the
-// delegate's own parameter buffer and cancels the dispatch; any other widget's call passes untouched. A hash map with no
-// cap: a foreign call costs one probe however many delegates are bound. The entry sits in an ENGINE-allocated array,
-// grown the way save_record::ReplaceArray grows any engine TArray. Engine-wrapper layer (principle 7): no gameplay, no
-// coop state. Game thread only.
+// one entry that names the widget itself and a function the game never dispatches (the rule: our code never calls one on a
+// widget it binds; no call in the game's Blueprint corpus; foreign calls counted at 0), a different one per delegate of a
+// widget so the catcher knows which fired: OnClicked, OnTextCommitted, OnExpansionChanged, OnValueChanged and OnUserScrolled
+// name `Widget.ForceLayoutPrepass`; OnTextChanged, OnHovered and OnPressed name `Widget.InvalidateLayoutAndVolatility`;
+// OnUnhovered and OnReleased name `Widget.ResetCursor`. One game_thread interceptor per such function finds (`self`, that
+// function) in the table of our bound delegates, calls the handler with the delegate's own parameter buffer and cancels
+// the dispatch; any other widget's call passes untouched. A hash map with no cap: a foreign call costs one probe however many
+// delegates are bound. The entry sits in an ENGINE-allocated array, grown the way save_record::ReplaceArray grows any engine
+// TArray. Engine-wrapper layer (principle 7): no gameplay, no coop state. Game thread only.
 
 #pragma once
 
@@ -34,8 +33,9 @@ using Handler = void (*)(void* widget, void* params);
 // bool at +8; a slider's value and a scroll box's offset share it too and carry one float at +0. The live signature is
 // checked against that layout before the first bind. Registers the target's interceptor on its first bind. A delegate
 // already bound is left as it is (true). False, with the reason logged, when the property is not one of these, the widget
-// holds or once held the other delegate that shares this one's function, the class, the offset, the function or its name
-// did not resolve, or the engine array could not be grown; nothing is bound then.
+// holds or once held the other delegate that shares this one's function, the widget is not of the class whose signature is
+// checked (a SpinBox's OnValueChanged is refused), the class, the offset, the function or its name did not resolve, or the
+// engine array could not be grown; nothing is bound then.
 bool BindDelegate(void* widget, const wchar_t* property, Handler handler);
 
 // BindDelegate for a button's OnClicked.
@@ -43,7 +43,7 @@ bool BindClicked(void* button, Handler onClicked);
 
 // [dev] A red arm's seam: the size `property`'s signature check expects of its last parameter becomes `size` (wrong on
 // purpose), and the check is made again at the next bind, so a bind of that property must be refused. A property with no
-// signature check is left as it is. Game thread, before the bind.
+// signature check is left as it is; -1 restores the layout in the table. Game thread only, before the bind.
 void DevExpectLastSize(const wchar_t* property, int32_t size);
 
 // Stops catching `widget`'s `property`. The engine's array keeps its entry, so the table keeps the widget's row, handler
