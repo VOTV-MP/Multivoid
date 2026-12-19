@@ -79,6 +79,8 @@ bool RunSelftest() {
     check(!LooksLikeCode("192.168.1.5") && !LooksLikeCode("host:7777") && !LooksLikeCode("example.com") &&
               !LooksLikeCode("ABCD-2345:7777") && !LooksLikeCode("localhost"),
           "an address is not taken for a code");
+    // A bare eight-letter name is code-shaped and refused (the message names the way out); with its port it is not, and dials.
+    check(LooksLikeCode("MYSERVER") && !LooksLikeCode("MYSERVER:7777"), "an eight-letter host name passes as NAME:port");
     passed = pass == total;
     if (passed) UE_LOGI("browser_code_window selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("browser_code_window selftest: %d/%d checks passed", pass, total);

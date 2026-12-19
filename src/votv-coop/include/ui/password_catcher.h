@@ -9,7 +9,7 @@
 // dialog's, as it was.
 //
 // A join by code has a second listener here, session_manager's observer of its end, told once for every way the join ends. A
-// password ask the listener consumed keeps the code the window holds. The player's own game's code reopens the window with its
+// password refusal keeps the code the window holds (decided from the ending, never from what the menu tick took). The player's own game's code reopens the window with its
 // boxes empty and a line saying so. Every other ending says so once (TakeCodeSpent), and the window lets the code go.
 
 #pragma once
@@ -51,5 +51,9 @@ void ForgetAsk();
 
 // The reason's text: "Wrong password." when `wrong`, else "This server needs a password.".
 std::string Line(bool wrong);
+
+// The decision to keep or let go of a code at each way a join by code ends, from stated endings. Once-guarded; true when every arm
+// passed.
+bool RunSelftest();
 
 }  // namespace ui::password_catcher

@@ -212,18 +212,34 @@ bool RunSelftest() {
     check(WrongCodeOf("ZZ99ZZ99") == "22AA22AA", "the alphabet wraps from its last character to its first");
     check(WrongCodeOf("KQ0MX2WD").empty(), "a text off the alphabet has no wrong twin");
     // Every ending of a code join has a verdict: the feature's PASS, the red arm's FAIL, and INVALID for what measured nothing.
+    // One row per ending: its outcome and the text after the dash ("" for a text that carries a reason id, checked below).
     using Out = V::Outcome;
-    auto judge = [](sm::CodeJoinEnding how, EndReason why) { return JudgeEnd(sm::CodeJoinEnd{how, why}); };
-    check(judge(sm::CodeJoinEnding::Joined, EndReason::None).outcome == Out::Pass, "joined is PASS");
-    const Judgement unknown = judge(sm::CodeJoinEnding::Refused, EndReason::CodeUnknown);
-    check(unknown.outcome == Out::Fail && unknown.why == "MV-J35", "a code the list does not hold is FAIL with its row id");
-    check(judge(sm::CodeJoinEnding::Refused, EndReason::CodeUnsupported).outcome == Out::Fail, "J38 is FAIL");
-    check(judge(sm::CodeJoinEnding::OwnGame, EndReason::None).why == "own-game", "the host's own code is FAIL own-game");
-    check(judge(sm::CodeJoinEnding::Refused, EndReason::WrongPassword).why == "password-asked", "a password ask is FAIL");
-    check(judge(sm::CodeJoinEnding::Refused, EndReason::MasterUnreachable).outcome == Out::Invalid, "a list fault is INVALID");
-    check(judge(sm::CodeJoinEnding::Refused, EndReason::Timeout).outcome == Out::Invalid, "a refused dial is INVALID");
-    check(judge(sm::CodeJoinEnding::LinkEnded, EndReason::LinkLost).outcome == Out::Invalid, "a lost link is INVALID");
-    check(judge(sm::CodeJoinEnding::Cancelled, EndReason::None).outcome == Out::Invalid, "a cancel is INVALID");
+    using E = sm::CodeJoinEnding;
+    struct Row { const char* name; E how; EndReason why; Out outcome; const char* text; };
+    const Row rows[] = {
+        {"joined", E::Joined, EndReason::None, Out::Pass, "joined by code"},
+        {"a code the list does not hold", E::Refused, EndReason::CodeUnknown, Out::Fail, "MV-J35"},
+        {"a code the list holds twice", E::Refused, EndReason::CodeBusy, Out::Fail, nullptr},
+        {"a code past the guess bound", E::Refused, EndReason::CodeTooMany, Out::Fail, nullptr},
+        {"a code a host's list cannot take", E::Refused, EndReason::CodeUnsupported, Out::Fail, nullptr},
+        {"the host's own code", E::OwnGame, EndReason::None, Out::Fail, "own-game"},
+        {"a wrong password", E::Refused, EndReason::WrongPassword, Out::Fail, "password-asked"},
+        {"a missing password", E::Refused, EndReason::PasswordMissing, Out::Fail, "password-asked"},
+        {"a required password", E::Refused, EndReason::PasswordRequired, Out::Fail, "password-asked"},
+        {"a list fault", E::Refused, EndReason::MasterUnreachable, Out::Invalid, nullptr},
+        {"a refused dial", E::Refused, EndReason::Timeout, Out::Invalid, nullptr},
+        {"a lost link", E::LinkEnded, EndReason::LinkLost, Out::Invalid, nullptr},
+        {"a cancel", E::Cancelled, EndReason::None, Out::Invalid, "the join was cancelled before it completed"},
+    };
+    for (const Row& r : rows) {
+        const Judgement j = JudgeEnd(sm::CodeJoinEnd{r.how, r.why});
+        check(j.outcome == r.outcome, r.name);
+        if (r.text) check(j.why == r.text, r.name);
+        else check(r.outcome == Out::Pass || j.why.find(coop::net::Describe(r.why).id) != std::string::npos, r.name);
+    }
+    // The same reason says the lost link's close and the refused dial's, so an arm of the rig can tell them apart.
+    check(JudgeEnd({E::LinkEnded, EndReason::LinkLost}).why != JudgeEnd({E::Refused, EndReason::LinkLost}).why,
+          "a lost link and a refusal read differently");
     passed = pass == total;
     if (passed) UE_LOGI("join_code_handoff selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("join_code_handoff selftest: %d/%d checks passed", pass, total);

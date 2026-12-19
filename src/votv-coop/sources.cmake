@@ -284,6 +284,7 @@ set(VOTVCOOP_SOURCES
     src/coop/content_policy/server_memory.cpp
     src/coop/content_policy/transfer_hud.cpp
     src/coop/session/session_join.cpp
+    src/coop/session/code_join_end.cpp
     src/coop/session/session_manager.cpp
     src/coop/session/host_start.cpp
     src/coop/session/host_state.cpp

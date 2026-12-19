@@ -7,6 +7,7 @@
 #include "coop/player/nickname_arbiter.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
+#include "coop/session/code_join_end.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_prefs_wire.h"
@@ -38,6 +39,9 @@ void RunOnce() {
     // And the rig hand-off of a game code: what the host writes (nothing with its rows off, its code, or under the red arm a code
     // that is not its own), checked from stated inputs because the live rows are the rig's to set.
     static const bool kJoinCodeHandoffOk = coop::dev::join_code_handoff::RunSelftest();
+    // And how a join by code ends: the once-only gate (a second ending of the same join is dropped), the observer list and the
+    // map from join_progress's endings. No honest run ends one join twice.
+    static const bool kCodeJoinEndOk = coop::session_manager::RunCodeJoinEndSelftest();
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
@@ -48,6 +52,7 @@ void RunOnce() {
     (void)kPrefsWireOk;
     (void)kBuildersOk;
     (void)kJoinCodeHandoffOk;
+    (void)kCodeJoinEndOk;
 }
 
 }  // namespace coop::boot_selftests

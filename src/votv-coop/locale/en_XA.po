@@ -1859,8 +1859,8 @@ msgstr "[[That key is one Multivoid already uses.]]"
 msgid "That line is too long."
 msgstr "[[That line is too long.]]"
 
-msgid "That looks like a game code: use Join by code"
-msgstr "[[That looks like a game code: use Join by code]]"
+msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
+msgstr "[[That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port.]]"
 
 msgid "That player is not here."
 msgstr "[[That player is not here.]]"

@@ -360,7 +360,8 @@ void ConfirmAddress(Screen& s) {
     }
     // A game code typed here is no address: refused, so it is neither dialled nor kept as the last address in the ini.
     if (CW::LooksLikeCode(value)) {
-        Declined(s, l10n::T("That looks like a game code: use Join by code"), kBad);
+        Declined(s, l10n::T("That looks like a game code: use Join by code. For a computer with this name, add its port, "
+                            "as NAME:port."), kBad);
         return;
     }
     // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so
@@ -732,6 +733,8 @@ bool RunSelftest() {
           "the two join windows carry the host's password box");
     // The code window's label names the selected list, and a refusal takes the boxes' place.
     check(CW::RunSelftest(), "the code window's view");
+    // And what the end of a code join does with the code the window holds.
+    check(password_catcher::RunSelftest(), "the catcher's keep or clear at each ending");
     passed = pass == total;
     if (passed) UE_LOGI("browser_input_screens selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("browser_input_screens selftest: %d/%d checks passed", pass, total);

@@ -497,8 +497,12 @@ void Tick(coop::net::Session& session) {
         const bool noWorldYet = joinInFlight &&
                                 (phase == coop::join_progress::Phase::Connecting ||
                                  phase == coop::join_progress::Phase::Downloading);
+        // The close is taken once: by the mid-join failure, by the link end told below before the Reset, or by the eject.
+        coop::net::HostClose close;
+        bool closeTaken = false;
         if (noWorldYet) {
-            const coop::net::HostClose close = session.TakeHostCloseReason();
+            close = session.TakeHostCloseReason();
+            closeTaken = true;
             const coop::net::EndReason code = close.code == coop::net::EndReason::None
                                                   ? coop::net::EndReason::LinkLost : close.code;
             const coop::net::EndReasonInfo& why = coop::net::Describe(code);
@@ -507,6 +511,14 @@ void Tick(coop::net::Session& session) {
                     close.text.empty() ? "connection lost" : close.text.c_str());
             coop::join_progress::Fail(code, close.text);
         } else {
+            if (joinInFlight && !g_localDeathHandled) {
+                // A join whose world had begun lost its link: told as that BEFORE the Reset, which tells every cover taken
+                // down with no ending as a cancel, and an ending is told once.
+                close = session.TakeHostCloseReason();
+                closeTaken = true;
+                if (close.code != coop::net::EndReason::None)
+                    coop::join_progress::NoteDisconnect(close.code, close.text, /*afterJoin*/false);
+            }
             coop::join_progress::Reset();
         }
         if (isHost) {
@@ -542,7 +554,7 @@ void Tick(coop::net::Session& session) {
         // ends the session (the stop, then the teardown) before it travels.
         if (!isHost && !noWorldYet && !g_localDeathHandled) {
             g_localDeathHandled = true;
-            const coop::net::HostClose close = session.TakeHostCloseReason();
+            if (!closeTaken) close = session.TakeHostCloseReason();
             if (close.code == coop::net::EndReason::None) {
                 // A stop this machine initiated captures no close, so there is nothing to show.
                 UE_LOGW("net: HOST CLOSED OUR CONNECTION (no close captured) -- fleeing to the "
@@ -553,10 +565,10 @@ void Tick(coop::net::Session& session) {
                         why.id, why.text,
                         close.text.empty() ? "connection lost" : close.text.c_str());
                 // The player is about to land at the menu with no session: say why there, with
-                // the code, as a failed join while one was still in flight and as a disconnect
-                // after it.
-                coop::join_progress::NoteDisconnect(close.code, close.text,
-                                                    /*afterJoin*/!joinInFlight);
+                // the code, as a failed join while one was still in flight (told above, before the
+                // Reset) and as a disconnect after it.
+                if (!joinInFlight)
+                    coop::join_progress::NoteDisconnect(close.code, close.text, /*afterJoin*/true);
             }
             FleeToMainMenu(session, "host closed connection");
             return;

@@ -2845,7 +2845,7 @@ msgid "That line is too long."
 msgstr "Эта строка слишком длинная."
 
 #: src/ui/browser_input_screens.cpp
-msgid "That looks like a game code: use Join by code"
+msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp

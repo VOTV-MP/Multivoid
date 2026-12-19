@@ -14,6 +14,7 @@
 #include "coop/net/peer_identity.h"  // LocalIdentityString -- a code that names this machine's own game
 #include "coop/net/protocol.h"      // kProtocolVersion, kDefaultPort, kReleasesUrl
 #include "coop/session/host_state.h"  // the action latch, QueueStart, SubstrateRefusal, host_notice::Say
+#include "coop/session/code_join_end.h"  // the gate every ending of a join by code passes
 #include "coop/session/join_progress.h"
 #include "coop/session/shutdown.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the pre-flight's pair
@@ -51,38 +52,12 @@ namespace slots = coop::net::master_slots;
 std::mutex  g_attemptMu;
 JoinAttempt g_attempt;
 
-// The join by code in flight, from the accepted JoinByCode to its end, and who is told of that end. The flag is what makes the
-// end happen once: the first ending to reach EndCodeJoin takes it, and every later one (the cancel that follows an own-game
-// refusal, the Reset that follows a Fail) finds it taken.
-constexpr int kMaxCodeObservers = 4;
-std::atomic<bool>   g_codeInFlight{false};
-std::mutex          g_observerMu;
-CodeJoinEndObserver g_observers[kMaxCodeObservers] = {};
-int                 g_observerCount = 0;
-
-void EndCodeJoin(CodeJoinEnding how, net::EndReason reason) {
-    if (!g_codeInFlight.exchange(false)) return;
-    CodeJoinEndObserver told[kMaxCodeObservers];
-    int count = 0;
-    {
-        std::lock_guard<std::mutex> lk(g_observerMu);
-        for (; count < g_observerCount; ++count) told[count] = g_observers[count];
-    }
-    const CodeJoinEnd end{how, reason};
-    for (int i = 0; i < count; ++i) told[i](end);
-}
+// The join by code in flight is the gate's arming (code_join_end.h), from the accepted JoinByCode to its first ending.
+void EndCodeJoin(CodeJoinEnding how, net::EndReason reason) { CodeJoinGate().End(CodeJoinEnd{how, reason}); }
 
 // join_progress's end listener, set by the first join by code: every way a join ends reaches here, and only the code join's
 // is told on.
-void OnJoinEnded(coop::join_progress::Ending how, net::EndReason code) {
-    using coop::join_progress::Ending;
-    switch (how) {
-    case Ending::Joined:    EndCodeJoin(CodeJoinEnding::Joined, net::EndReason::None); break;
-    case Ending::Cancelled: EndCodeJoin(CodeJoinEnding::Cancelled, net::EndReason::None); break;
-    case Ending::Refused:   EndCodeJoin(CodeJoinEnding::Refused, code); break;
-    case Ending::LinkEnded: EndCodeJoin(CodeJoinEnding::LinkEnded, code); break;
-    }
-}
+void OnJoinEnded(coop::join_progress::Ending how, net::EndReason code) { CodeJoinGate().End(CodeJoinEndFor(how, code)); }
 
 void NoteAttempt(JoinRoute route, const std::string& address) {
     // An attempt of another route begun over a code join that never ended supersedes it.
@@ -347,7 +322,7 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
     SetJoinPassword(password);
     UE_LOGI("session_manager: JoinByCode -- asking the %s list", slots::LogName(master.url).c_str());
     NoteAttempt(JoinRoute::CodeScreen, std::string());
-    g_codeInFlight.store(true);
+    CodeJoinGate().Arm();
     coop::join_progress::BeginConnect("the server", coop::join_progress::Stage::FindingHost);
     // The code is copied into the worker's request and appears in no string it formats.
     std::thread([masterUrl = master.url, request = *sendable] {
@@ -482,15 +457,9 @@ bool QueueDrillStart(const net::Config& cfg) {
     return true;
 }
 
-void AddCodeJoinEndObserver(CodeJoinEndObserver observer) {
-    if (!observer) return;
-    std::lock_guard<std::mutex> lk(g_observerMu);
-    for (int i = 0; i < g_observerCount; ++i)
-        if (g_observers[i] == observer) return;
-    if (g_observerCount < kMaxCodeObservers) g_observers[g_observerCount++] = observer;
-}
+void AddCodeJoinEndObserver(CodeJoinEndObserver observer) { CodeJoinGate().AddObserver(observer); }
 
-bool CodeJoinInFlight() { return g_codeInFlight.load(); }
+bool CodeJoinInFlight() { return CodeJoinGate().Armed(); }
 
 JoinAttempt CurrentJoinAttempt() {
     std::lock_guard<std::mutex> lk(g_attemptMu);

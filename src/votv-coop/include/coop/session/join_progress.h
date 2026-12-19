@@ -184,8 +184,8 @@ using RefusalListener = bool (*)(coop::net::EndReason code);
 void SetRefusalListener(RefusalListener listener);
 
 // How a join ended, for a listener that answers the END and not the reason: Joined at Complete, Refused by Fail or
-// RefuseJoin (with the refusal's code), LinkEnded by NoteDisconnect before the join completed, Cancelled by the player's
-// cancel and by a Reset of a cover that no other ending took down. Told after the refusal listener and after the notice is
+// RefuseJoin (with the refusal's code), LinkEnded by NoteDisconnect before the join completed (net_pump tells it before the
+// Reset of the cover), Cancelled by the player's cancel and by a Reset of a cover that no other ending took down. Told after the refusal listener and after the notice is
 // stashed, on whatever thread ended it; Fail and RequestCancel tell only the call that won the abort. One listener
 // (session_manager's, which routes a code join's end to its observers); null removes it. It must be quick and must not
 // call back into join_progress.
