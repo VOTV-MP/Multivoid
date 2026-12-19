@@ -1,6 +1,6 @@
 // ui/host_session_settings_build.cpp -- the session window's widget tree: the shell, the Session section of five rows, the status
-// box and the footer. The window's logic (its clicks, its host action and the switcher page) is host_session_settings.cpp; the
-// handles the two share are host_session_settings_state.h.
+// box and the footer, put on the viewport. The window's logic (its clicks, its host action and its showing) is
+// host_session_settings.cpp; the handles the two share are host_session_settings_state.h.
 
 #include "host_session_settings_state.h"
 
@@ -8,11 +8,15 @@
 #include "ui/native_screen_rows.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 
 namespace ui::host_session_settings::detail {
 
+namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NR = ui::native_screen_rows;
@@ -71,11 +75,13 @@ bool BuildScreen(void* switcher) {
 
     g_nameField = TF::Create(name.controls, Wide(l10n::Tc("field hint", "server name")).c_str(), kNameMaxBytes, kFieldW);
     if (!g_nameField) return false;
-    g_whoBtn = NR::BuildValueButton(who, backDonor, L"");
-    // 64, matching the join prompt: the authoring side must not truncate what the joining side accepts.
-    g_pwField = TF::Create(password.controls, Wide(l10n::Tc("field hint", "password")).c_str(), 64, kFieldW);
+    g_whoBtn = NR::BuildValueButton(who, L"");
+    // 64, matching the join prompt: the authoring side must not truncate what the joining side accepts. An empty box says
+    // "(none)" in grey: the foreground is what the hint is drawn from.
+    const ue_wrap::FLinearColor quiet = NS::Srgb(0xA0, 0xA0, 0xA0);
+    g_pwField = TF::Create(password.controls, Wide(l10n::Tc("field hint", "(none)")).c_str(), 64, kFieldW, false, &quiet);
     g_listedBtn = NR::BuildCheckButton(listed, &g_listedImage);
-    g_hostingBtn = NR::BuildValueButton(hosting, backDonor, L"");
+    g_hostingBtn = NR::BuildValueButton(hosting, L"");
     if (!g_pwField || !g_whoBtn || !g_listedBtn || !g_hostingBtn) { ReleaseScreen(); return false; }
 
     // ---- the status line ----
@@ -104,24 +110,23 @@ bool BuildScreen(void* switcher) {
     g_root = shell.root;
     g_box  = shell.box;   // the FRAME, for the fit probe -- root is full-screen
 
-    // Attach at birth, not at first Show(): an unattached widget tree is GC food (it renders until
-    // the next collection, then AddChild on the dead object returns null). Not AddToRoot: a
-    // switcher child is reachable from the menu, the reference wanted.
-    void* slot = U::AddChild(switcher, g_root);
-    g_page.SetOurIndex(U::IndexOfChild(switcher, g_root));
-    if (g_page.OurIndex() < 0) {
-        UE_LOGE("host_session_settings: built the session window but could NOT place it in "
-                "the menu switcher (AddChild slot=%p, GetChildIndex=-1) -- it cannot be shown "
-                "this menu", slot);
-        // Release, not Destroy: the tree just built is orphaned, so RemoveChild into it is a call
-        // against whatever reuses the slot; clearing g_root alone would leak the heap Field on
-        // every rebuild.
+    // The window is no page of the menu's switcher: it stands on the viewport above whatever page is up, and the switcher is never
+    // written. Collapsed until Show(), then on the viewport at birth, not at first Show(): an unattached widget tree is GC food.
+    // Pinned, since the viewport holds only the Slate tree and nothing the collector reads reaches the root.
+    E::SetWidgetVisibility(g_root, 1);
+    const bool pinned = g_rootPin.Pin(g_root);
+    g_rootIdx = pinned ? R::InternalIndexOf(g_root) : -1;
+    if (!pinned || !E::AddWidgetToViewport(g_root, kZOrder)) {
+        UE_LOGE("host_session_settings: built the session window but could NOT put it on the viewport (pinned=%d) -- it cannot "
+                "be shown this menu", pinned ? 1 : 0);
+        // Release, not Destroy: the tree just built is orphaned, so RemoveChild into it is a call against whatever reuses the
+        // slot; clearing g_root alone would leak the heap Field on every rebuild.
         ReleaseScreen();
         g_root = nullptr;
         return false;
     }
-    UE_LOGI("host_session_settings: screen built (root=%p index=%d) after %d attempt(s)",
-            g_root, g_page.OurIndex(), g_buildAttempts + 1);
+    UE_LOGI("host_session_settings: screen built (root=%p, on the viewport at z %d) after %d attempt(s)", g_root, kZOrder,
+            g_buildAttempts + 1);
     return true;
 }
 

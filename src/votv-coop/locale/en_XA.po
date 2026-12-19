@@ -3316,8 +3316,8 @@ msgid "x"
 msgstr "[[x]]"
 
 msgctxt "field hint"
-msgid "password"
-msgstr "[[password]]"
+msgid "(none)"
+msgstr "[[(none)]]"
 
 msgctxt "field hint"
 msgid "server name"

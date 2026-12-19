@@ -200,7 +200,8 @@ void OnCommitted(void* widget, void* params) {
 
 }  // namespace
 
-Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password) {
+Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password,
+              const ue_wrap::FLinearColor* foreground) {
     if (!parent) return nullptr;
 
     // A real SizeBox carries the width and the box goes inside it. Writing a size-box width onto another widget lands a
@@ -216,6 +217,7 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
     // when the tree goes live. Enter then commits once and leaves the focus where it is, so a commit that clears the
     // focus is an Escape; the box selects its text when a click or Tab focuses it.
     if (void* donor = StyleDonor()) TS::CopyTextBoxStyle(edit, donor);
+    if (foreground) TS::SetForeground(edit, *foreground);
     WriteBool(edit, L"ClearKeyboardFocusOnCommit", false);
     WriteBool(edit, L"RevertTextOnEscape", false);
     WriteBool(edit, L"SelectAllTextWhenFocused", true);

@@ -5159,8 +5159,8 @@ msgstr "x"
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgctxt "field hint"
-msgid "password"
-msgstr "пароль"
+msgid "(none)"
+msgstr "(нет)"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy

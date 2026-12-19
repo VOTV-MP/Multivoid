@@ -38,6 +38,11 @@ void AddDivider(void* section) {
 // The flat frame's width when the game's border brush is not there (the kit's fallback, as the other windows' sections).
 constexpr float kFlatBorderPx = 2.f;
 
+// The dropdown's box: the light grey of the game's combo (the scrollbar thumb's #D4D4D4, the palette's one light grey) with
+// dark text, and the arrow after the answer.
+constexpr int32_t kComboTextPx = 14;
+constexpr wchar_t kComboArrow[] = L"\u25BE";
+
 constexpr const wchar_t* kCheckedPath   = L"/Game/textures/ui/ui_checkbox_check.ui_checkbox_check";
 constexpr const wchar_t* kUncheckedPath = L"/Game/textures/ui/ui_checkbox_uncheck.ui_checkbox_uncheck";
 
@@ -60,20 +65,38 @@ bool BuildRow(void* section, const wchar_t* label, Row& out) {
     void* const hbox = NS::Spawn(L"HorizontalBox", section);
     if (!hbox || !FixedHeight(section, hbox, kRowPx)) return false;
     // The label takes the slack, so the control sits at the right edge.
-    out.label = NS::AddText(hbox, label, 16, NS::Text(), NS::kJustLeft, 1.f);
+    out.label = NS::AddText(hbox, label, 16, NS::Accent(), NS::kJustLeft, 1.f);
     out.controls = hbox;
     AddDivider(section);
     return out.label != nullptr;
 }
 
-void* BuildValueButton(const Row& row, void* donorBtn, const wchar_t* text) {
+void* BuildValueButton(const Row& row, const wchar_t* text) {
     if (!row.controls) return nullptr;
-    return NS::BuildSizedButton(row.controls, donorBtn, text, NS::kPickListBtnPx, kValueW, kRowPx);
+    void* const box = NS::Spawn(L"SizeBox", row.controls);
+    void* const btn = box ? NS::Spawn(P::name::ButtonClass, box) : nullptr;
+    void* const face = btn ? NS::AddFramedBox(btn, NS::Srgb(0xD4, 0xD4, 0xD4), kFlatBorderPx) : nullptr;
+    void* const line = face ? NS::Spawn(L"HorizontalBox", face) : nullptr;
+    void* const answer = line ? NS::AddText(line, text, kComboTextPx, NS::Black(), NS::kJustLeft, 1.f) : nullptr;
+    void* const arrow = answer ? NS::AddText(line, kComboArrow, kComboTextPx, NS::Black(), NS::kJustRight, 0.f) : nullptr;
+    if (!arrow) return nullptr;
+    if (void* s = U::AddChild(face, line)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 6.f, 0.f, 6.f, 0.f);
+    }
+    if (!U::WrapFlat(btn, face)) return nullptr;
+    U::SetSizeBoxWidth(box, kComboW);
+    U::SetSizeBoxHeight(box, kComboH);
+    U::SetContent(box, btn);
+    NS::AddHFill(row.controls, box, 0.f, NS::kRight, NS::kCenter);
+    return btn;
 }
 
 void SetValueText(void* valueButton, const wchar_t* text) {
-    // A button's one child is its label (BuildButton).
-    if (void* const label = U::ChildAt(valueButton, 0)) ue_wrap::engine::SetWidgetText(label, text);
+    // The button's one child is the framed box, whose content is the line: the answer first, the arrow after it.
+    NS::FramedParts parts;
+    if (!NS::FramedBoxParts(U::ChildAt(valueButton, 0), parts) || !parts.content) return;
+    if (void* const answer = U::ChildAt(parts.content, 0)) ue_wrap::engine::SetWidgetText(answer, text);
 }
 
 void* BuildCheckButton(const Row& row, void** outImage) {

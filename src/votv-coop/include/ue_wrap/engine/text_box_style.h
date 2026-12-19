@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
 #include <string>
 
 namespace ue_wrap::text_box_style {
@@ -31,5 +33,10 @@ struct CopyStats {
 // Writes `donor`'s WidgetStyle into `dst`, both EditableTextBox. False, with a line logged, when the class has no
 // walkable WidgetStyle or the donor's sits at another offset; `stats` (optional) is filled for a caller that logs it.
 bool CopyTextBoxStyle(void* dst, void* donor, CopyStats* stats = nullptr);
+
+// Writes `color` as the box's foreground, the idle and the focused one in its WidgetStyle: what the text and the empty box's
+// hint are drawn from. Before the box is attached, as CopyTextBoxStyle. False, with a line logged, when the style has
+// neither member.
+bool SetForeground(void* box, const ue_wrap::FLinearColor& color);
 
 }  // namespace ue_wrap::text_box_style

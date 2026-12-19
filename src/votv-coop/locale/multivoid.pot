@@ -4301,7 +4301,7 @@ msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
-msgid "password"
+msgid "(none)"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp

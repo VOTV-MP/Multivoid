@@ -1,5 +1,6 @@
 // ui/host_session_settings.cpp -- the "Host this game" window (the header says what it is). Built on ui/native_screen's kit and
-// ui/native_screen_rows, shaped after the input windows (ui/browser_input_screens) in the same switcher.
+// ui/native_screen_rows, shown as an overlay on the viewport above the game's own slot screen (shaped after the picture list,
+// ui/native_screen_picture_list): the menu's switcher stays on the slot page the whole time.
 
 #include "ui/host_session_settings.h"
 
@@ -17,8 +18,10 @@
 #include "ui/native_screen_rows.h"
 #include "ui/native_text_field.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
@@ -26,6 +29,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace ui::host_session_settings {
@@ -45,7 +49,10 @@ void* g_listedBtn  = nullptr;
 void* g_listedImage = nullptr;
 TF::Field* g_pwField   = nullptr;
 TF::Field* g_nameField = nullptr;
-NS::PageOwner g_page("host_session_settings");
+ue_wrap::GcPin g_rootPin;
+int32_t g_rootIdx   = -1;
+bool    g_shown     = false;
+int32_t g_openPage  = -1;
 int     g_buildAttempts = 0;
 bool    g_toldTheUser   = false;
 
@@ -54,6 +61,13 @@ void ReleaseScreen() {
     TF::Release(g_pwField);   g_pwField   = nullptr;
     // The click rows of the buttons: a row left in the table would keep answering for a widget that died with its menu.
     for (void* b : {g_backBtn, g_hostBtn, g_whoBtn, g_hostingBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
+    // The root leaves the viewport only while it is still the object it was (the engine drops a world's viewport widgets itself),
+    // and the pin goes either way: a rooted widget would hold its dead menu's whole tree through its outer.
+    if (g_rootPin.Held() && ue_wrap::reflection::IsLiveByIndex(g_rootPin.Raw(), g_rootIdx))
+        ue_wrap::engine::RemoveWidgetFromViewport(g_rootPin.Raw());
+    g_rootPin.Release();
+    g_rootIdx = -1;
+    g_shown = false;
 }
 }  // namespace detail
 
@@ -76,7 +90,6 @@ const FLinearColor kBad  = NS::Bad();
 
 // ---- state (game thread only) ----
 void* g_menu     = nullptr;
-void* g_switcher = nullptr;
 
 // The three answers, set from the rows when the window shows and by the controls after. Read through these: the mapping of
 // control to meaning lives here.
@@ -94,7 +107,7 @@ std::string g_infoLine;
 NS::FitProbe g_fit("host_session_settings", kWindowH);
 NK::EscapeEdge g_esc;  // Escape as window messages; a press a field took is skipped (TF::TookEscapePress)
 
-// Cross-frame open request, from the host bar's click: the next main-menu tick shows the window (the switcher needs its menu).
+// Cross-frame open request, from the host bar's click: the next main-menu tick shows the window (the page index is read on it).
 bool     g_wantOpen = false;
 uint64_t g_wantOpenMs = 0;
 constexpr uint64_t kIntentTtlMs = 20000;
@@ -226,20 +239,20 @@ void DoHost() {
     }
 }
 
-// Back returns to the Start game screen the window was opened from (the page the switcher was on when it showed).
+// Back closes the window; the Start game screen it stands over is still there, as the player left it.
 void OnBack() { Hide("BACK"); }
 
 // Enter in a field hosts: the key that ends typing is the one that acts. Only while this window is the one on screen, since a
 // callback posted as it closed is stale. Escape in a field only leaves the field (the typing stays): the field records that press
 // and the poll skips its release.
 void OnFieldSubmit(void* /*ctx*/) {
-    if (g_page.Shown()) DoHost();
+    if (g_shown) DoHost();
 }
 
 // A password typed while Who may join says Anyone means a password was wanted: the lock goes on with what was typed, so a typed
 // secret is never silently dropped.
 void OnPasswordChanged(void* /*ctx*/) {
-    if (g_writing || !g_page.Shown() || g_locked || TF::Text(g_pwField).empty()) return;
+    if (g_writing || !g_shown || g_locked || TF::Text(g_pwField).empty()) return;
     g_locked = true;
     SetStatus(Widen(g_infoLine), kText);
     Repaint();
@@ -263,7 +276,7 @@ void PollEscape() {
 // happened in, so no foreground test is needed. A click acts only while this screen is the one on screen, since one delivered as
 // it closed is stale.
 void OnButtonClicked(void* button, void* /*params*/) {
-    if (!g_page.Shown()) return;
+    if (!g_shown) return;
     if (button == g_backBtn) {
         OnBack();
     } else if (button == g_hostBtn) {
@@ -281,16 +294,25 @@ void OnButtonClicked(void* button, void* /*params*/) {
 
 // ============================ lifecycle ================================================
 
-// What must be true the moment this screen becomes live, from Show() and from the reconcile that revives it. One Escape can close
-// another screen and revive this window, and a stale line would let the same press close it too.
-void BecameLive() { g_esc.Reset(); }
+enum class ShowResult { Shown, Already, Wait };
 
-// Wait: the switcher's index could not be read and no page is known to return to, so nothing was written; the caller keeps its
-// open request and asks again next tick.
-NS::PageOwner::ShowResult Show() {
-    const NS::PageOwner::ShowResult result = g_page.Show(g_switcher, g_root != nullptr);
-    if (result != NS::PageOwner::ShowResult::Shown) return result;
-    BecameLive();
+// Puts the window up over the page the switcher is on, which is read here and watched afterwards: a page change means the
+// player left the screen the window was opened from. Wait: the index could not be read, so nothing was shown; the caller keeps
+// its open request and asks again next tick. Already: the window is up, or not built.
+ShowResult Show() {
+    if (!g_root || g_shown) return ShowResult::Already;
+    const std::optional<int32_t> page = NS::ActiveIndex();
+    if (!page) {
+        static bool sWaitLogged = false;
+        if (!sWaitLogged) UE_LOGW("host_session_settings: show waits -- the switcher index could not be read");
+        sWaitLogged = true;
+        return ShowResult::Wait;
+    }
+    g_openPage = *page;
+    g_shown = true;
+    E::SetWidgetVisibility(g_root, 0);   // ESlateVisibility::Visible
+    UE_LOGI("host_session_settings: shown over switcher page %d", g_openPage);
+    g_esc.Reset();   // a window opening under a held Escape never closes on its release
     g_sawHostAttempt = false;
     g_lastStatus.clear();
 
@@ -316,15 +338,17 @@ NS::PageOwner::ShowResult Show() {
             g_listed ? 1 : 0);
     // A fresh showing lays out again: measured on the next tick, and logged even if unchanged.
     g_fit.Rearm();
-    return result;
+    return ShowResult::Shown;
 }
 
+// Takes the window down and leaves the switcher where it is: the slot page under it is as the player left it.
 void Hide(const char* why) {
-    if (g_page.Shown()) {
-        TF::Blur(g_nameField);
-        TF::Blur(g_pwField);
-    }
-    g_page.Hide(g_switcher, why);
+    if (!g_shown) return;
+    TF::Blur(g_nameField);
+    TF::Blur(g_pwField);
+    g_shown = false;
+    E::SetWidgetVisibility(g_root, 1);   // ESlateVisibility::Collapsed
+    UE_LOGI("host_session_settings: hidden (%s)", why);
 }
 
 }  // namespace
@@ -344,7 +368,7 @@ void Open() {
     g_wantOpenMs = ::GetTickCount64();
 }
 
-bool IsOpen() { return g_page.Shown(); }
+bool IsOpen() { return g_shown; }
 
 bool OpenPending() { return g_wantOpen; }
 
@@ -357,7 +381,6 @@ int   ConnMode()   { return g_direct ? 1 : 0; }
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
-    g_switcher = switcher;
 
     if (menu != g_menu) {
         g_menu = menu;
@@ -367,7 +390,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_root = nullptr; g_box = nullptr; g_scrim = nullptr; g_status = nullptr;
         g_backBtn = nullptr; g_hostBtn = nullptr; g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
         g_listedImage = nullptr;
-        g_page.ForgetMenu(); g_buildAttempts = 0;
+        g_buildAttempts = 0;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
         g_haveStatus = false;
     }
@@ -400,27 +423,17 @@ void OnMenuTick(void* menu, void* switcher) {
             g_wantOpen = false;
             UE_LOGW("host_session_settings: an open request expired unconsumed after %llu ms -- no main-menu tick arrived to show "
                     "the window", static_cast<unsigned long long>(age));
-        } else if (Show() != NS::PageOwner::ShowResult::Wait) {
+        } else if (Show() != ShowResult::Wait) {
             g_wantOpen = false;   // a Wait keeps the request, and the whole step runs again next tick
         }
     }
 
-    // Reconcile against the live index in both directions: a sibling or the game's ESC path can navigate away (we are closed,
-    // whoever did it), and the index can come back to ours (we are live again, whoever restored it). A failed read of the index
-    // is no evidence of a move (see the page owner), and a hide waiting on one takes the whole tick.
-    switch (g_page.Tick(g_switcher, g_root != nullptr)) {
-    case NS::PageOwner::Step::Closed:
-        TF::Blur(g_nameField);
-        TF::Blur(g_pwField);
+    if (!g_shown) return;
+    // The switcher moved off the page the window was opened over (the game's own ESC path, a sibling screen): the screen the
+    // window stood on is gone, so the window goes. A failed read of the index is no evidence of a move.
+    if (const std::optional<int32_t> page = NS::ActiveIndex(); page && *page != g_openPage) {
+        Hide("the page moved");
         return;
-    case NS::PageOwner::Step::Idle:
-    case NS::PageOwner::Step::Held:
-        return;
-    case NS::PageOwner::Step::Revived:
-        BecameLive();
-        break;
-    case NS::PageOwner::Step::Live:
-        break;
     }
 
     // A no-op unless the layout moved.

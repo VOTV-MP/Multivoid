@@ -93,4 +93,32 @@ bool CopyTextBoxStyle(void* dst, void* donor, CopyStats* stats) {
     return true;
 }
 
+bool SetForeground(void* box, const ue_wrap::FLinearColor& color) {
+    if (!box) return false;
+    void* cls = R::ClassOf(box);
+    const int32_t styleOff = R::FindPropertyOffset(cls, L"WidgetStyle");
+    void* style = R::PropertyInnerStruct(cls, L"WidgetStyle");
+    if (styleOff < 0 || !style) {
+        UE_LOGE("[text_box_style] WidgetStyle offset=%d struct=%s: the foreground cannot be written", styleOff,
+                style ? "resolved" : "NOT resolved");
+        return false;
+    }
+    int written = 0;
+    for (const wchar_t* member : {L"ForegroundColor", L"FocusedForegroundColor"}) {
+        int32_t off = -1, colorOff = -1, ruleOff = -1;
+        std::wstring cls1, cls2, cls3;
+        void* slateColor = R::PropertyOffsetAndClass(style, member, off, cls1) && off >= 0
+                               ? R::PropertyInnerStruct(style, member) : nullptr;
+        if (!slateColor || !R::PropertyOffsetAndClass(slateColor, L"SpecifiedColor", colorOff, cls2) || colorOff < 0)
+            continue;
+        uint8_t* at = static_cast<uint8_t*>(box) + styleOff + off;
+        std::memcpy(at + colorOff, &color, sizeof(color));
+        // ESlateColorStylingMode::UseColor_Specified: the written colour is the one drawn.
+        if (R::PropertyOffsetAndClass(slateColor, L"ColorUseRule", ruleOff, cls3) && ruleOff >= 0) at[ruleOff] = 0;
+        ++written;
+    }
+    if (!written) UE_LOGE("[text_box_style] the style has no ForegroundColor with a SpecifiedColor: the foreground is not written");
+    return written > 0;
+}
+
 }  // namespace ue_wrap::text_box_style

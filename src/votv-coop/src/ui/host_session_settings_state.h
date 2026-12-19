@@ -8,8 +8,8 @@
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
 #include "ui/native_screen.h"
-#include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
+#include "ue_wrap/core/gc_pin.h"
 
 #include <cstdint>
 #include <string>
@@ -29,6 +29,8 @@ inline constexpr float kWindowW  = 620.f;
 inline constexpr float kWindowH  = 470.f;
 inline constexpr float kFieldW   = 300.f;
 inline constexpr float kStatusH  = 64.f;
+// The viewport layer: above the game's menu and its screens, as the picture list's (ui/native_screen_picture_list).
+inline constexpr int   kZOrder   = 1000;
 // The session name's bound in bytes (what the field counts and what travels): 24 codepoints at the 4-byte worst case, about 96
 // in Latin; a name, not a paragraph, drawn in one browser row.
 inline constexpr int32_t kNameMaxBytes = 96;
@@ -46,13 +48,18 @@ extern void* g_listedBtn;    // Show in the server browser
 extern void* g_listedImage;
 extern TF::Field* g_pwField;
 extern TF::Field* g_nameField;
-// The window's page in the menu's switcher: the latch, the page it came from, a held hide.
-extern NS::PageOwner g_page;
+// The window is an overlay on the game's viewport, above whatever page the switcher is on; the switcher is never written. The
+// pin keeps the root alive (the viewport holds only its Slate tree), `g_rootIdx` is its slot for the liveness read, and
+// `g_shown` is whether it is up, over the page `g_openPage`.
+extern ue_wrap::GcPin g_rootPin;
+extern int32_t g_rootIdx;
+extern bool    g_shown;
+extern int32_t g_openPage;
 extern int     g_buildAttempts;
 extern bool    g_toldTheUser;
 
 // Every early return from the build past the first TF::Create comes through here, so no path can forget a release: the fields,
-// and the bind-table rows of the buttons.
+// the bind-table rows of the buttons, and the root's pin and place on the viewport.
 void ReleaseScreen();
 
 // Binds every button's click to the window's handler (host_session_settings.cpp), once all are built. False when one refused.
