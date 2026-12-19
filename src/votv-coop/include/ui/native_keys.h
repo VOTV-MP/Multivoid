@@ -45,6 +45,10 @@ using ModalKeySink = void (*)(ModalKey key);
 // game thread). With none set, nothing changes. Any thread.
 void SetModalKeySink(ModalKeySink sink);
 
+// How many Escape or Enter presses (not auto-repeats) the window procedure has seen, whether a sink took them or not: the
+// event a drill waits on to know a posted key has been handled. Any thread.
+uint32_t ModalKeysSeen();
+
 // Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's navigation keys, and
 // drops a press in progress when the window loses the keyboard, whose release it will never see. True when a modal key sink consumed the
 // message (the caller drops it: the game must not see it).

@@ -92,6 +92,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/f1_tour_drill.cpp
     src/coop/dev/f1_search_drill.cpp
     src/coop/dev/solo_tilde_drill.cpp
+    src/coop/dev/native_dialog_drill.cpp
     src/coop/dev/eid_lifetime_trace.cpp
     src/coop/dev/join_window_pos_trace.cpp
     src/coop/dev/rng_roll_census.cpp

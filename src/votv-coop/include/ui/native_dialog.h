@@ -58,5 +58,9 @@ bool IsOpen(const std::string& tag);
 void Close();
 void Close(const std::string& tag);
 
+// For a drill, game thread: the dialog up now is on the viewport; and the widget of its button of this role (a lone button
+// answers both roles), null when none is up.
+bool IsShown();
+void* ButtonWidget(Role role);
 
 }  // namespace ui::native_dialog

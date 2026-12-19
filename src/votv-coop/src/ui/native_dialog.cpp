@@ -56,7 +56,7 @@ std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str(
 struct Shown {
     Spec spec;
     void* root = nullptr;
-    std::vector<void*> buttons;        // the widgets, in the order they sit (Back first)
+    std::vector<void*> buttons;      // the widgets, in the order they sit (Back first)
     std::vector<size_t> specIndex;     // buttons[k] answers spec.buttons[specIndex[k]]
     SF::Handle surface;
 };
@@ -376,5 +376,13 @@ void Close(const std::string& tag) {
     Pump();
 }
 
+bool IsShown() { return g_active && SF::IsShown(g_cur.surface); }
+
+void* ButtonWidget(Role role) {
+    if (!g_active) return nullptr;
+    for (size_t k = 0; k < g_cur.buttons.size(); ++k)
+        if (g_cur.spec.buttons.size() == 1 || g_cur.spec.buttons[g_cur.specIndex[k]].role == role) return g_cur.buttons[k];
+    return nullptr;
+}
 
 }  // namespace ui::native_dialog

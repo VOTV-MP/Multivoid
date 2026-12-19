@@ -57,6 +57,10 @@ void Hide(Handle handle);
 // Keys: a Modal with an onKey handler takes Escape and Enter. native_keys consumes the key-down while the surface is up
 // and the sink posts it to the game thread, an event and not a poll; with no such surface nothing changes.
 
+// The surface is on the viewport now; how many surfaces are held (shown or waiting). For a drill: "no surface stays pinned".
+bool IsShown(Handle handle);
+int HeldCount();
+
 // A viewport exists to show on: a live world and a viewport size.
 bool ViewportReady();
 

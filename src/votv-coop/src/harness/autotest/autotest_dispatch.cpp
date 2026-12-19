@@ -20,6 +20,7 @@
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
+#include "coop/dev/native_dialog_drill.h"
 #include "coop/dev/generator_drill.h"
 #include "coop/dev/item_contents_drill.h"
 #include "coop/dev/director/director.h"
@@ -352,6 +353,10 @@ void SpawnEnvGatedTests(coop::net::Role role) {
 void SpawnMenuDrills() {
     // The lobby-facts drill's client: a peer at the main menu with no net role, which browses and joins by the master's list.
     SpawnIfEnum(coop::config_registry::rows::lobby_facts_drill, "lobby facts drill", &coop::dev::lobby_facts_drill::Thread,
+                coop::net::Role::Client);
+    // The native dialog kit's drill: a solo peer at the main menu opens each dialog, answers it by click and by key, then
+    // loads the save and travels back to the menu with a dialog open.
+    SpawnIfEnum(coop::config_registry::rows::native_dialog_drill, "native dialog drill", &coop::dev::native_dialog_drill::Thread,
                 coop::net::Role::Client);
 }
 

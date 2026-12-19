@@ -2,6 +2,7 @@
 
 #include "ui/native_surface.h"
 
+#include "coop/dev/native_dialog_drill.h"  // the drill's two red-arm seams
 #include "ui/pause_menu_state.h"        // IsPauseMenuOpen: the pause menu owns the player's input
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
@@ -77,6 +78,8 @@ void UpdateSink() {
     bool want = false;
     for (const Entry& e : g_entries)
         if (e.onViewport && e.input == Input::Modal && e.cb.onKey) want = true;
+    // The native_dialog_drill's red arm: no key sink, so Escape and Enter reach nobody.
+    if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::Keys)) want = false;
     ui::native_keys::SetModalKeySink(want ? &OnKeySink : nullptr);
 }
 
@@ -135,6 +138,8 @@ void NotifyReady() {
 
 // Drops the shown surfaces (all of them, or the ones shown in an earlier world), then tells their owners.
 void ReleaseShown(bool all) {
+    // The native_dialog_drill's red arm: a level travel leaves its surfaces on the viewport and pinned.
+    if (!all && coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::Release)) return;
     std::vector<ReleasedFn> told;
     const uint32_t gen = WI::Generation();
     for (size_t i = 0; i < g_entries.size();) {
@@ -231,5 +236,12 @@ void Hide(Handle handle) {
     }
 }
 
+bool IsShown(Handle handle) {
+    for (const Entry& e : g_entries)
+        if (e.id == handle.id) return e.onViewport;
+    return false;
+}
+
+int HeldCount() { return static_cast<int>(g_entries.size()); }
 
 }  // namespace ui::native_surface
