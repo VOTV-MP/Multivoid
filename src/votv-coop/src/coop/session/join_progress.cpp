@@ -177,16 +177,38 @@ void ClearNoticeLocked() {
     g_noticePending.store(false);
 }
 
+std::atomic<NoticeListener> g_noticeListener{nullptr};
+
+// Told after the notice appeared, was replaced or was cleared, outside the mutex.
+void TellNoticeChanged() {
+    NoticeListener fn = g_noticeListener.load(std::memory_order_acquire);
+    if (fn) fn();
+}
+
+// The notice cleared by a fresh attempt, a cancel or the player's OK; the listener hears it only when one stood.
+void ClearNoticeAndTell() {
+    bool had = false;
+    {
+        std::lock_guard<std::mutex> lk(g_noticeMu);
+        had = g_noticePending.load(std::memory_order_relaxed);
+        ClearNoticeLocked();
+    }
+    if (had) TellNoticeChanged();
+}
+
 // The one stash: the first notice of an attempt wins when `firstWins` (Fail's rule, since the
 // detector that fails a join re-fires every tick); a refusal or a disconnect replaces whatever
 // was there, since nothing else is racing to explain the same end.
 void Stash(EndReason code, const std::string& detail, bool afterJoin, bool firstWins) {
-    std::lock_guard<std::mutex> lk(g_noticeMu);
-    if (firstWins && g_notice.code != EndReason::None) return;
-    g_notice.code = code;
-    g_notice.detail = detail;
-    g_notice.afterJoin = afterJoin;
-    g_noticePending.store(true);
+    {
+        std::lock_guard<std::mutex> lk(g_noticeMu);
+        if (firstWins && g_notice.code != EndReason::None) return;
+        g_notice.code = code;
+        g_notice.detail = detail;
+        g_notice.afterJoin = afterJoin;
+        g_noticePending.store(true);
+    }
+    TellNoticeChanged();
 }
 
 std::atomic<RefusalListener> g_refusalListener{nullptr};
@@ -228,7 +250,7 @@ void BeginConnect(const std::string& hostLabel, Stage first) {
     ResetCounters();
     // A fresh attempt clears any prior notice so a retry starts clean (the dialog otherwise
     // lives until the player acknowledges it).
-    { std::lock_guard<std::mutex> lk(g_noticeMu); ClearNoticeLocked(); }
+    ClearNoticeAndTell();
     const int64_t now = NowMs();
     g_stageStartMs.store(now, std::memory_order_relaxed);
     g_tokenMs.store(now, std::memory_order_relaxed);
@@ -421,7 +443,7 @@ void RequestCancel() {
     if (g_abortReq.exchange(true, std::memory_order_acq_rel)) return;  // already aborting -- we did NOT win
     // We won the abort as a player cancel: silent, no failure modal. Clear any notice a losing
     // Fail set in a race (the winner defines the abort's semantics).
-    { std::lock_guard<std::mutex> lk(g_noticeMu); ClearNoticeLocked(); }
+    ClearNoticeAndTell();
     UE_LOGI("join_progress: Cancel requested -- aborting the join");
     TellEnd(Ending::Cancelled, EndReason::None);
 }
@@ -454,14 +476,17 @@ void Fail(EndReason code, const std::string& detail) {
         }
         if (free) consumed = TellRefusalListener(code);
         if (free && !consumed) {
-            std::lock_guard<std::mutex> lk(g_noticeMu);
-            if (g_notice.code == EndReason::None) {
-                g_notice.code = code;
-                g_notice.detail = detail;
-                g_notice.afterJoin = false;
-                g_noticePending.store(true);
-                kept = true;
+            {
+                std::lock_guard<std::mutex> lk(g_noticeMu);
+                if (g_notice.code == EndReason::None) {
+                    g_notice.code = code;
+                    g_notice.detail = detail;
+                    g_notice.afterJoin = false;
+                    g_noticePending.store(true);
+                    kept = true;
+                }
             }
+            if (kept) TellNoticeChanged();
         }
     }
     const coop::net::EndReasonInfo& info = Describe(code);
@@ -509,10 +534,9 @@ bool PeekNotice(Notice& out) {
     return true;
 }
 
-void ClearNotice() {
-    std::lock_guard<std::mutex> lk(g_noticeMu);
-    ClearNoticeLocked();
-}
+void ClearNotice() { ClearNoticeAndTell(); }
+
+void SetNoticeListener(NoticeListener listener) { g_noticeListener.store(listener, std::memory_order_release); }
 
 bool NoticePending() { return g_noticePending.load(std::memory_order_relaxed); }
 

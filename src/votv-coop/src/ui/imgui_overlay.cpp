@@ -26,7 +26,6 @@
 #include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
 #include "ui/content_offer_dialog.h"
-#include "ui/end_reason_dialog.h"
 #include "ui/loading_screen.h"
 #include "ui/console.h"
 #include "ui/hud.h"
@@ -45,7 +44,6 @@
 #include "ui/multiplayer_menu.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/join_curtain.h"  // instant-world: the short curtain (full-viewport alpha-fade cover)
-#include "coop/session/join_progress.h"
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
@@ -96,7 +94,6 @@ inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
 inline bool ConsoleOpen() { return ui::console::IsOpen(); }
 inline bool ChatOpen()    { return ui::chat_input::IsOpen(); }
 inline bool VoiceOpen()   { return ui::voice_panel::IsOpen(); }
-inline bool EndReasonOpen() { return ui::end_reason_dialog::IsOpen(); }
 inline bool BootWarningOpen()   { return ui::boot_warning_dialog::IsOpen(); }
 inline bool GameBuildOpen()     { return ui::game_build_dialog::IsOpen(); }
 inline bool ConfigReviewOpen()  { return ui::config_review_panel::IsOpen(); }
@@ -105,7 +102,7 @@ inline bool ContentOfferOpen()  { return coop::content_policy::offer_prompt::IsO
 // and the chat never draw over it.
 inline bool PauseMenuOpen() { return coop::multiplayer_menu::IsPauseMenuOpen(); }
 inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
-                                   EndReasonOpen() || BootWarningOpen() || GameBuildOpen() || ConfigReviewOpen() ||
+                                   BootWarningOpen() || GameBuildOpen() || ConfigReviewOpen() ||
                                    ContentOfferOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
@@ -113,7 +110,7 @@ inline bool CaptureActive() {
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input.
     return MenuOpen() || LoadingOpen() || ConsoleOpen() ||
-           ChatOpen() || VoiceOpen() || EndReasonOpen() || BootWarningOpen() || GameBuildOpen() ||
+           ChatOpen() || VoiceOpen() || BootWarningOpen() || GameBuildOpen() ||
            ConfigReviewOpen() || ContentOfferOpen();
 }
 
@@ -218,9 +215,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
 
         if (MenuOpen())    ui::dev_menu::Render();
         if (VoiceOpen())   ui::voice_panel::Render();
-        // The end-reason modal layers over the surfaces above it; after a close following the join it draws over the menu
-        // the flee landed on.
-        if (ui::end_reason_dialog::IsOpen()) ui::end_reason_dialog::Render();
         // The config review (the settings check): persistent until dismissed, under the
         // boot-warning modal and over the regular surfaces.
         if (ConfigReviewOpen()) ui::config_review_panel::Render();
@@ -263,9 +257,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
         ui::voice_panel::Close();  // re-fault guard, same as the loading screen below
-        // The end-reason modal's pending notice is its open flag: clear it, or a faulted Render
-        // re-enters every frame.
-        coop::join_progress::ClearNotice();
         // The boot-warning modal's pending text is its open flag, the same guard.
         ui::boot_warning_dialog::Clear();
         ui::game_build_dialog::Clear();  // the same guard
@@ -577,7 +568,6 @@ std::string CaptureOwners() {
     if (ConsoleOpen())       add("console");
     if (ChatOpen())          add("chat");
     if (VoiceOpen())         add("voice");
-    if (EndReasonOpen())     add("endReason");
     if (BootWarningOpen())   add("bootWarning");
     if (GameBuildOpen())     add("gameBuild");
     if (ConfigReviewOpen())  add("configReview");

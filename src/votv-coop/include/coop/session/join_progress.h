@@ -207,11 +207,17 @@ bool TakeAbortRequest();  // true once if an abort (cancel OR fail) is pending, 
 // cancel that won first blocks it) and only when not shutting down; a cancel clears it
 // silently. Separate from the abort flag drained by TakeAbortRequest: the notice lives until
 // the player acknowledges the dialog or a new connect clears it, so the harness's stop and
-// reset in the abort drain does not wipe it. The render thread peeks it each frame; the OK
+// reset in the abort drain does not wipe it. The notice listener below announces its changes; the OK
 // button clears it.
-bool NoticePending();            // lock-free: is a modal pending? (per-frame gate)
+bool NoticePending();            // lock-free: is a notice pending?
 bool PeekNotice(Notice& out);    // true + copies iff a notice is pending (takes the mutex)
 void ClearNotice();              // acknowledge (hide the dialog)
+
+// A listener told after the notice appeared, was replaced or was cleared (an event: the dialog's owner opens or closes its
+// surface on it, no peek per frame). Called outside the notice mutex, on whatever thread changed the notice; it must be quick,
+// must not call back into this file's writers, and hands the work to its own thread. One listener; null removes it.
+using NoticeListener = void (*)();
+void SetNoticeListener(NoticeListener listener);
 
 // Read by the renderer, and by the pump for the stage forwarding.
 bool Active();        // phase != Idle (the cover should be drawn)
