@@ -32,7 +32,6 @@
 #include <cstdint>
 #include <cwctype>
 #include <cstdlib>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -132,11 +131,20 @@ std::vector<bool> g_rowHasPicture;        // which of them show their picture
 uint32_t g_skinWrites = 0;                // the requests the writer made of the local body
 bool g_skipSkinWrite = false;             // the dev red arm: the writer takes the pick and asks for nothing
 
+// What the image was last given: the skin and its texture (none: the dark tile). Drawn again only when either moves.
+bool g_drawnValid = false;
+std::string g_drawnToken;
+void* g_drawnTexture = nullptr;
+
 // The row's picture: the skin's own once it has one, a dark tile until then.
 void ShowPicture() {
     void* const image = g_image.Get();
     if (!image) return;
     void* const texture = ST::TextureFor(g_token);
+    if (g_drawnValid && g_drawnToken == g_token && g_drawnTexture == texture) return;
+    g_drawnValid = true;
+    g_drawnToken = g_token;
+    g_drawnTexture = texture;
     if (texture) {
         U::SetImageTint(image, ue_wrap::FLinearColor{1.f, 1.f, 1.f, 1.f});
         U::SetImageTexture(image, texture);
@@ -185,32 +193,34 @@ void FeedList() {
 
 // ---- the tick ----
 
-bool g_wasShown = false;
-bool g_shown = false;
+// "On screen" comes from the screen's own events: the Settings press (OnScreenUp), its Back (OnScreenGone) and the pause menu
+// closing (read here from its tick stamp, one atomic load). Only the Profile area's open flag is read, every 8th frame and only
+// while the screen is up: nothing announces a header's expansion.
+bool g_shown = false;                     // the Profile section's pictures are on screen
+bool g_screenUp = false;                  // the settings screen is the page of the menu the player pressed Settings in
+bool g_pauseScreen = false;               // ... and that menu is the pause menu
+bool g_expanded = false;                  // the Profile area's open flag, as last read
 uint32_t g_ticks = 0;
 size_t g_requested = 0;                   // how many usable skins the last request carried
 
-// The settings screen is a page of the menu that holds it (a nested widget is never "in the viewport" itself): the menu's switcher
-// shows it, and a pause menu is up.
-bool ScreenIsThePage(void* settings) {
-    void* const menu = ue_wrap::ui_menu::GamemodeMenu();
-    if (!menu || NS::DonorField(menu, L"umg_settings") != settings) return false;
-    if (ue_wrap::ui_menu::IsPauseInstance(menu) && !coop::multiplayer_menu::IsPauseMenuOpen()) return false;
-    void* const switcher = NS::DonorField(menu, kMenuSwitcher);
-    const std::optional<int32_t> page = U::SwitcherIndex(switcher);
-    return page && *page >= 0 && *page == U::IndexOfChild(switcher, settings);
-}
-
-// The settings screen is on show and the Profile area is open: the surface that shows the pictures is on screen.
-bool EvaluateShown() {
-    Section& sec = Sec();
-    void* const settings = sec.settings.Get();
-    void* const area = sec.area[kProfile].Get();
-    if (!sec.built || !settings || !area || !ScreenIsThePage(settings)) return false;
+bool AreaExpanded(void* area) {
     static R::BoolOffset expanded{L"bIsExpanded"};
     int32_t off = 0;
     uint8_t mask = 0;
-    return expanded.Of(area, off, mask) && (*(static_cast<const uint8_t*>(area) + off) & mask) != 0;
+    return area && expanded.Of(area, off, mask) && (*(static_cast<const uint8_t*>(area) + off) & mask) != 0;
+}
+
+// The surface that shows the pictures is on screen: the settings screen is up and the Profile area is open.
+bool EvaluateShown() {
+    if (!g_screenUp) return false;
+    Section& sec = Sec();
+    if (!sec.built || !sec.settings.Get() || (g_pauseScreen && !coop::multiplayer_menu::IsPauseMenuOpen())) {
+        g_screenUp = false;
+        g_expanded = false;
+        return false;
+    }
+    if ((g_ticks++ & 7u) == 0) g_expanded = AreaExpanded(sec.area[kProfile].Get());
+    return g_expanded;
 }
 
 // Every usable skin asked of the baker; asked again when the engine settles one more.
@@ -370,7 +380,23 @@ std::string PictureToken() { return g_token; }
 
 void OnOpened() { g_wrote.clear(); }
 
+void OnScreenUp(void* menu) {
+    g_screenUp = true;
+    g_pauseScreen = ue_wrap::ui_menu::IsPauseInstance(menu);
+    g_expanded = false;
+    g_ticks = 0;   // the Profile area's flag is read at the next tick
+}
+
+void OnScreenGone() {
+    g_screenUp = false;
+    g_expanded = false;
+}
+
 void OnUnmade() {
+    g_screenUp = false;
+    g_pauseScreen = false;
+    g_expanded = false;
+    g_drawnValid = false;
     g_list.Close();
     g_button.Reset();
     g_text.Reset();
@@ -380,22 +406,21 @@ void OnUnmade() {
     g_token.clear();
     g_names.clear();
     g_hasPicture = false;
-    g_wasShown = false;
     g_shown = false;
 }
 
-// One step of what the Profile section needs each frame: the state of "on screen" (asked every few frames), the bake of the
-// pictures while it is, the skin verdicts they wait on and the preview mannequin they are shot from (this is the one driver of both,
-// in every world), the open list's picks. Idle when no screen holds the sections.
+// One step of what the Profile section needs each frame: the preview mannequin and the thumbnails' world-change take (every
+// world, sections or not), then, while the Profile section is on screen, the skin verdicts and the bake of the pictures, and the
+// open list's picks.
 void Tick() {
-    if (!Sec().built) return;
-    if ((g_ticks++ & 7u) == 0) g_shown = EvaluateShown();
-    const bool shown = g_shown;
-    if (shown && !g_wasShown) OnShown();
-    g_wasShown = shown;
     SP::Tick();
-    if (shown) coop::skins::ResolvePending(2);
-    if (shown) RequestUsable();
+    const bool shown = EvaluateShown();
+    if (shown && !g_shown) OnShown();
+    g_shown = shown;
+    if (shown) {
+        coop::skins::ResolvePending(2);
+        RequestUsable();
+    }
     ST::Tick(shown);
     if (!shown) {
         g_list.Close();

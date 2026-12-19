@@ -53,6 +53,10 @@ void Tick();
 
 // The screen started again: what the writer remembered of the last write is let go.
 void OnOpened();
+// The Settings button of `menu` was pressed and the sections stand in the screen it shows: the Profile section can be on screen.
+void OnScreenUp(void* menu);
+// The settings screen's Back was pressed: it is not on screen.
+void OnScreenGone();
 // The sections were dropped: the open list and the held widgets are given up.
 void OnUnmade();
 

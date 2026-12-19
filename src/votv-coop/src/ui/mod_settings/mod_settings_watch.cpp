@@ -82,6 +82,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     Section& s = Sec();
     if (s.built && s.settings.Is(screen)) {
         OnOpen();   // start() copied the game's saved settings in again; our rows are filled from theirs
+        profile::OnScreenUp(self);
         return;
     }
     s = Section();
@@ -100,6 +101,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     }
     g_failure = nullptr;
     OnOpen();
+    profile::OnScreenUp(self);
 }
 
 void OnRowPost(void* self, void* /*function*/, void* /*params*/) {
@@ -119,7 +121,9 @@ void OnApplyPost(void* self, void* /*function*/, void* /*params*/) {
 }
 void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
     binds::OnSettingsMoved("the settings screen's Back was pressed");
-    if (Sec().settings.Is(self)) OnBack();
+    if (!Sec().settings.Is(self)) return;
+    profile::OnScreenGone();
+    OnBack();
 }
 // The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
 void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(BindsObserverMissing()); }
