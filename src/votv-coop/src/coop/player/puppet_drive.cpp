@@ -39,12 +39,20 @@ namespace {
 // Each entry's actor / spawn-retry / Tick state is independent.
 std::array<coop::RemotePlayer, coop::players::kMaxPeers> g_puppets{};
 
+// The network poses each slot's puppet has taken (PosesTaken). Game thread.
+std::array<uint32_t, coop::players::kMaxPeers> g_posesTaken{};
+
 }  // namespace
 
 coop::RemotePlayer& Puppet(int slot) {
     // g_puppets is a GT-only-by-convention side-table (no mutex). Enforce it.
     UE_ASSERT_GAME_THREAD("g_puppets (puppet_drive::Puppet)");
     return g_puppets[slot];
+}
+
+uint32_t PosesTaken(int slot) {
+    UE_ASSERT_GAME_THREAD("g_posesTaken (puppet_drive::PosesTaken)");
+    return slot >= 0 && slot < coop::players::kMaxPeers ? g_posesTaken[slot] : 0;
 }
 
 bool DestroySlot(int slot) {
@@ -178,6 +186,7 @@ void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
             // motion. The per-frame advance happens in Tick() below.
             if (isNew) {
                 g_puppets[slot].SetTargetPose(remote);
+                ++g_posesTaken[slot];
                 // After the pose reached the puppet: its life edge, then the pose listeners.
                 // A client's puppets exist only after its own world-ready; the host asks each slot's own.
                 coop::puppet_events::Announce(static_cast<uint8_t>(slot), remote,

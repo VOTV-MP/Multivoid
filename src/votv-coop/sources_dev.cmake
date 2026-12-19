@@ -166,6 +166,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/command_drill.cpp
     src/coop/dev/command_drill_goto.cpp
     src/coop/dev/command_drill_goto_state.cpp
+    src/coop/dev/command_drill_goto_judge.cpp
     src/coop/dev/command_drill_perm.cpp
     src/coop/dev/mv_drill.cpp
     src/coop/dev/stats_probe.cpp

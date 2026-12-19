@@ -31,6 +31,7 @@ namespace GT = ue_wrap::game_thread;
 namespace {
 
 std::atomic<coop::net::Session*> g_session{nullptr};
+uint64_t g_ordersApplied = 0;   // host orders this peer applied (game thread); a drill reads where a move landed
 
 // Cached teleportWObackrooms UFunction. VOTV's own player constraints silently revert a
 // large-distance K2_TeleportTo or SetActorLocation -- the actor snaps back near the save spawn,
@@ -142,8 +143,12 @@ bool ApplyHostOrder(const ApplyArgs& args) {
                 hit ? "ran" : "did NOT run");
         return false;
     }
-    return ApplyLocally(args);
+    const bool applied = ApplyLocally(args);
+    if (applied) ++g_ordersApplied;
+    return applied;
 }
+
+uint64_t HostOrdersApplied() { return g_ordersApplied; }
 
 // The host's own seat table, as /tp and /tphere decide it: a client's claim is never read. The one table a player's seat
 // lives in is the ATV lane's (the witch car is indexed there too; a kerfur rides an ATV, it is no player's seat).

@@ -78,6 +78,11 @@ bool ApplyLocally(const ApplyArgs& args);
 // move both make before the engine call.
 const char* PoseRefusal(const ApplyArgs& args);
 
+// How many orders ApplyHostOrder has applied on this peer, from the process's start (it never resets): a drill's landing
+// event on the peer that was moved. A reader takes its own base before it sends the command and compares with it, so
+// an order that arrives ahead of the reply still counts. Game thread.
+uint64_t HostOrdersApplied();
+
 // True when `slot` occupies a seat in the host's own seat table (the ATV lane's, which also holds the witch car): the
 // answer /tp and /tphere refuse on, asked again when the order is sent. Slot 0 is the host. Game thread.
 bool SubjectSeated(int slot);

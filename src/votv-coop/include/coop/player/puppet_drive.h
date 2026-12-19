@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop { class RemotePlayer; }
 namespace coop::net { class Session; }
 
@@ -21,6 +23,10 @@ namespace coop::puppet_drive {
 // per-peer puppets in coop order. Returns a reference -- the underlying
 // array is module-owned. Game thread (asserted).
 coop::RemotePlayer& Puppet(int slot);
+
+// How many network poses slot's puppet has taken: a reader compares it with its last value (wraps) to tell a new sample
+// from a re-read of the last. Game thread (asserted).
+uint32_t PosesTaken(int slot);
 
 // The per-tick puppet drive: per-slot pose spawn and apply, the ragdoll pelvis drive, the
 // per-puppet interp Tick, wisp grab-hold placement, the pose-diag emit. The caller
