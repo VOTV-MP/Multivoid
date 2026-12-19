@@ -264,6 +264,7 @@ bool Play(std::string& why) {
 }
 
 State CurrentState() { return g_intent.state; }
+bool HoldsGate() { return g_hold.has_value(); }
 Tally Tallies() { return g_tally; }
 const char* LastDropWhy() { return g_lastDropWhy; }
 

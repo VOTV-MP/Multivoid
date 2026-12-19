@@ -161,12 +161,28 @@ namespace coop::host_notice {
 
 namespace {
 std::atomic<WindowSink> g_windowSink{nullptr};
+std::mutex g_saidMu;
+Said g_said;   // guarded by g_saidMu
 }  // namespace
 
 void SetWindowSink(WindowSink paint) { g_windowSink.store(paint, std::memory_order_release); }
 
+Said SaidSoFar() {
+    std::lock_guard<std::mutex> lk(g_saidMu);
+    return g_said;
+}
+
 void Say(const std::string& text, host_state::HostStatusKind kind) {
     UE_LOGI("host_notice: %s", text.c_str());
+    {
+        std::lock_guard<std::mutex> lk(g_saidMu);
+        if (kind == host_state::HostStatusKind::Failed) {
+            ++g_said.failed;
+            g_said.lastFailed = text;
+        } else if (kind == host_state::HostStatusKind::Unlisted) {
+            ++g_said.unlisted;
+        }
+    }
     // The window and the hint are the game thread's, whichever thread said the outcome.
     const bool failed = kind == host_state::HostStatusKind::Failed;
     ue_wrap::game_thread::Post([text, failed] {

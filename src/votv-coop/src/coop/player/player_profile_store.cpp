@@ -429,6 +429,8 @@ void NoteLegacyFolder() {
     coop::legacy_note::Once(coop::legacy_note::LegacyFile::CoopPlayers, L"coop_players");
 }
 
+std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
+
 size_t ForgetSlot(const std::wstring& slot) {
     const fs::path dir = SlotDir(slot);
     size_t removed = 0;

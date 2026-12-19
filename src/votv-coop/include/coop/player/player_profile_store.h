@@ -82,6 +82,10 @@ void NoteLegacyFolder();
 // Returns how many files went. Pure file work, any thread.
 size_t ForgetSlot(const std::wstring& slot);
 
+// The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data
+// folder does not resolve. For a drill that stands a stale file there. Any thread.
+std::wstring ProfileDirOf(const std::wstring& slot);
+
 // Is any profile held that a gather or a save would have to do something with?
 bool AnythingPending();
 

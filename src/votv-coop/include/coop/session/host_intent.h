@@ -55,6 +55,9 @@ bool Play(std::string& why);
 
 State CurrentState();
 
+// Whether the intent holds the script gate now: true from the arm to every end of the intent, false with none. A drill reads it.
+bool HoldsGate();
+
 // Counts since boot, for a drill, and the reason of the last drop (a literal; "" before any).
 struct Tally {
     unsigned armed = 0;
