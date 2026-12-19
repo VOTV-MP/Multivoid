@@ -28,25 +28,33 @@ inline constexpr size_t kMaxSkinNameBytes = 48;
 inline constexpr size_t kNameplateBytes = 2;   // [u8 slot][u8 visible]
 inline constexpr size_t kNickColorBytes = 5;   // [u8 slot][u8 has][u8 r][u8 g][u8 b]
 
+// Exact is the rule. Legacy is the old tolerance, kept for the drill's red arm alone (dev.prefs_check_legacy): a size
+// at or above the minimum, any nonzero flag, no prefs-bit check, no row tail check.
+enum class Mode : uint8_t { Exact, Legacy };
+
 // NameplateChange: exactly two bytes, a slot below kMaxPeers, a flag of 0 or 1.
 // Reasons: "size", "slot", "flag".
-const char* CheckNameplate(const uint8_t* p, size_t n);
+const char* CheckNameplate(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
 // NickColorChange: exactly five bytes, a slot below kMaxPeers, a `has` flag of 0 or 1.
 // Reasons: "size", "slot", "flag".
-const char* CheckNickColor(const uint8_t* p, size_t n);
+const char* CheckNickColor(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
 // SkinChange's frame: at least two bytes, a slot below kMaxPeers, a name length of at most kMaxSkinNameBytes, and the
 // payload exactly 2 + that length. The name itself is then the skin registry's to validate.
 // Reasons: "size", "slot", "name length".
-const char* CheckSkin(const uint8_t* p, size_t n);
+const char* CheckSkin(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
 // The prefs flags byte: no bit past kPrefKnownBits. Reason: "unknown bits".
-const char* CheckPrefsByte(uint8_t b);
+const char* CheckPrefsByte(uint8_t b, Mode mode = Mode::Exact);
 
 // A roster row's tail from its nick field on: [u8 nicklen][nick][u8 skinlen][skin][u8 prefs][u8 has][r][g][b], and nothing
 // after it. The row is a fixed layout its one builder always writes in full, so a short, a long or a lying length is
 // refused whole, before any field is applied. Reasons: "size", "unknown bits".
-const char* CheckRosterTail(const uint8_t* p, size_t n);
+const char* CheckRosterTail(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
+
+// The boot selftest over the checks above (once per process, pinned inputs): logs `player_prefs_wire selftest: N/N PASS`
+// or the first failing case. Returns the verdict.
+bool RunSelftest();
 
 }  // namespace coop::player_prefs_wire

@@ -164,7 +164,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
         peerGameBuild.clear();
         verdict = "malformed join (version field missing)";
         feedLine.kind = RefuseKind::Malformed;
-    } else if (coop::player_prefs_wire::CheckPrefsByte(peerPrefs) != nullptr) {
+    } else if (coop::player_prefs_wire::CheckPrefsByte(peerPrefs, PrefsCheckMode()) != nullptr) {
         // A flags byte with a bit this build does not know is a malformed Join, refused with the chain's other malformed
         // cases (the same close code), not read with its unknown bits ignored. A Join from another build never gets here:
         // the header's protocol version already cut it.

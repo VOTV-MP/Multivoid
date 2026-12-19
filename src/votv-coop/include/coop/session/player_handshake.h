@@ -128,6 +128,12 @@ uint32_t JoinsAnswered(int slot);
 // re-sent); cleared with the occupant. The hostile drill's keep_latest arm reads it. Game thread.
 uint32_t PrefApplies(int slot, net::ReliableKind kind);
 
+// Host: the SkinChange, NameplateChange or NickColorChange packets of `slot`'s occupant refused (a size, a slot, a flag,
+// a name length, a name, a slot not its own), and the answers sent it with the host's value; cleared with the occupant.
+// The hostile drill's prefs_malformed arm reads them. Game thread.
+uint32_t PrefRefusals(int slot, net::ReliableKind kind);
+uint32_t PrefAnswers(int slot, net::ReliableKind kind);
+
 // Each tick after the roster reconcile and before the drain (event_feed::Update): the display prefs' refusal log
 // is flushed, and on the host a client's newest skin, nameplate or nick colour change that arrived past its budget
 // is applied once the budget allows it. Game thread.

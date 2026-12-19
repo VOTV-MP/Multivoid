@@ -148,6 +148,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hostile_drill_kerfur.cpp
     src/coop/dev/hostile_drill_remover.cpp
     src/coop/dev/hostile_drill_latest.cpp
+    src/coop/dev/hostile_drill_prefs.cpp
     src/coop/dev/hostile_drill_world.cpp
     src/coop/dev/hostile_drill_walk.cpp
     src/coop/dev/world_roll_drill.cpp

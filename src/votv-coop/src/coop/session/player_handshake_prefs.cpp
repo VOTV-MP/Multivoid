@@ -100,8 +100,11 @@ enum Fam { kSkin = 0, kPlate = 1, kColor = 2, kRow = 3 };
 constexpr net::ReliableKind kFamKind[3] = {net::ReliableKind::SkinChange, net::ReliableKind::NameplateChange,
                                            net::ReliableKind::NickColorChange};
 
-// Host: the changes of each kind applied for a slot's occupant (PrefApplies).
+// Host: the changes of each kind applied for a slot's occupant (PrefApplies), the sender's changes refused
+// (PrefRefusals) and the refusals answered with the host's value (PrefAnswers).
 coop::roster_ledger::PerSlotState<std::array<uint32_t, 3>> g_prefApplies;
+coop::roster_ledger::PerSlotState<std::array<uint32_t, 3>> g_prefRefused;
+coop::roster_ledger::PerSlotState<std::array<uint32_t, 3>> g_prefAnswered;
 // Host: the pace of the answers, per sender and kind (AnswerSender).
 coop::roster_ledger::PerSlotState<std::array<net::IntentBucket, 3>> g_answerBucket;
 
@@ -158,7 +161,14 @@ coop::roster_ledger::PerSlotState<PendingColor> g_pendingColor;
 net::RefusalTally g_refusals[4] = {net::RefusalTally{"player_handshake skin"}, net::RefusalTally{"player_handshake plate"},
                                    net::RefusalTally{"player_handshake colour"}, net::RefusalTally{"player_handshake roster row"}};
 
+// What the checks run as: Exact, except the drill's red arm (dev.prefs_check_legacy), latched at the first read.
+pw::Mode CheckMode() {
+    static const bool legacy = coop::config::ResolveFlag(::coop::config_registry::rows::prefs_check_legacy);
+    return legacy ? pw::Mode::Legacy : pw::Mode::Exact;
+}
+
 void Refuse(Fam fam, int sender, const char* why) {
+    if (fam != kRow && sender >= 0 && sender < net::kMaxPeers) ++g_prefRefused[sender][fam];
     g_refusals[fam].Note(static_cast<uint8_t>(sender), why, net::RefusalTally::Clock::now());
 }
 
@@ -182,7 +192,8 @@ void AnswerSender(net::Session& session, Fam fam, int sender) {
     } else {
         p = BuildNickColorChangePayload(slot, coop::nick_color::PackedForSlot(sender));
     }
-    session.SendReliableToSlot(sender, kFamKind[fam], p.data(), static_cast<int>(p.size()));
+    if (session.SendReliableToSlot(sender, kFamKind[fam], p.data(), static_cast<int>(p.size())))
+        ++g_prefAnswered[sender][fam];
 }
 
 void RefuseAndAnswer(net::Session& session, Fam fam, int sender, const char* why) {
@@ -217,6 +228,8 @@ void ClearPrefRefusals() {
     for (net::RefusalTally& log : g_refusals) log.Clear();
 }
 
+pw::Mode PrefsCheckMode() { return CheckMode(); }
+
 void WithdrawOwedPrefs(int slot) {
     if (slot < 1 || slot >= net::kMaxPeers) return;
     g_pendingSkin[slot].pace.Withdraw();
@@ -232,6 +245,27 @@ uint32_t PrefApplies(int slot, net::ReliableKind kind) {
     case net::ReliableKind::NickColorChange: return g_prefApplies[slot][2];
     default:                                 return 0;
     }
+}
+
+namespace {
+int FamOf(net::ReliableKind kind) {
+    switch (kind) {
+    case net::ReliableKind::SkinChange:      return kSkin;
+    case net::ReliableKind::NameplateChange: return kPlate;
+    case net::ReliableKind::NickColorChange: return kColor;
+    default:                                 return -1;
+    }
+}
+}  // namespace
+
+uint32_t PrefRefusals(int slot, net::ReliableKind kind) {
+    const int fam = FamOf(kind);
+    return fam < 0 || slot < 0 || slot >= net::kMaxPeers ? 0 : g_prefRefused[slot][fam];
+}
+
+uint32_t PrefAnswers(int slot, net::ReliableKind kind) {
+    const int fam = FamOf(kind);
+    return fam < 0 || slot < 0 || slot >= net::kMaxPeers ? 0 : g_prefAnswered[slot][fam];
 }
 
 SkinLineCounts DevSkinLines() { return {g_devSkinShown, g_devSkinHidden}; }
@@ -259,7 +293,7 @@ void AnnounceLocalSkin(net::Session& session, const std::string& name) {
 bool HandleSkinChange(net::Session& session,
                       const net::Session::ReliableMessage& msg) {
     UE_ASSERT_GAME_THREAD("ledger row skin (HandleSkinChange)");
-    if (const char* why = pw::CheckSkin(msg.payload, msg.payloadLen)) {
+    if (const char* why = pw::CheckSkin(msg.payload, msg.payloadLen, CheckMode())) {
         RefuseAndAnswer(session, kSkin, msg.senderPeerSlot, why);
         return true;
     }
@@ -322,7 +356,7 @@ void AnnounceLocalNameplate(net::Session& session, bool visible) {
 bool HandleNameplateChange(net::Session& session,
                            const net::Session::ReliableMessage& msg) {
     UE_ASSERT_GAME_THREAD("HandleNameplateChange");
-    if (const char* why = pw::CheckNameplate(msg.payload, msg.payloadLen)) {
+    if (const char* why = pw::CheckNameplate(msg.payload, msg.payloadLen, CheckMode())) {
         RefuseAndAnswer(session, kPlate, msg.senderPeerSlot, why);
         return true;
     }
@@ -379,7 +413,7 @@ void AnnounceLocalNickColor(net::Session& session, uint32_t packed) {
 bool HandleNickColorChange(net::Session& session,
                            const net::Session::ReliableMessage& msg) {
     UE_ASSERT_GAME_THREAD("HandleNickColorChange");
-    if (const char* why = pw::CheckNickColor(msg.payload, msg.payloadLen)) {
+    if (const char* why = pw::CheckNickColor(msg.payload, msg.payloadLen, CheckMode())) {
         RefuseAndAnswer(session, kColor, msg.senderPeerSlot, why);
         return true;
     }

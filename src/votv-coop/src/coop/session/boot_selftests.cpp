@@ -8,6 +8,7 @@
 #include "coop/props/prop_record_claims.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
+#include "coop/session/player_prefs_wire.h"
 #include "coop/text/novelty_ledger.h"
 
 namespace coop::boot_selftests {
@@ -28,6 +29,9 @@ void RunOnce() {
     // And a client's nail link: a copy waiting on its two ends links only when both have bound, which no live run can force
     // (a live run cannot make a nail arrive ahead of its ends). It drives game-thread state, so it is posted there.
     static const bool kNailLinkOk = coop::dev::building_nail_selftest::RunOnce();
+    // And the player-choice packets' receive checks (a byte too many, a flag of 2, a slot past the last, a prefs bit no
+    // build knows): no honest run sends any of them, so each refusal is asserted from a stated input.
+    static const bool kPrefsWireOk = coop::player_prefs_wire::RunSelftest();
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
@@ -35,6 +39,7 @@ void RunOnce() {
     (void)kTurnDegOk;
     (void)kKeepOk;
     (void)kNailLinkOk;
+    (void)kPrefsWireOk;
 }
 
 }  // namespace coop::boot_selftests

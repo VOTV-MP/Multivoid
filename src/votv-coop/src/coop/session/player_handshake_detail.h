@@ -42,6 +42,10 @@ size_t ParseSkinField(const uint8_t* p, size_t remaining, std::string* out);
 // player_handshake_prefs.cpp).
 void ClearPrefRefusals();
 
+// How the receive checks of the player-choice bytes run: Exact, but for the drill's red arm (dev.prefs_check_legacy). One
+// answer for the family's packets, the Join's prefs byte and the roster row (defined in player_handshake_prefs.cpp).
+coop::player_prefs_wire::Mode PrefsCheckMode();
+
 // A roster row refused whole at the receive check, said through the family's refusal log (the sender is the host).
 void RefuseRosterRow(const char* why);
 

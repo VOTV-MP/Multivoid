@@ -250,7 +250,7 @@ bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloa
     // payload's end or whose prefs byte has an unknown bit is refused whole here, before any field is applied (a
     // second pass over the nick and skin lengths, which the apply below reads again).
     const size_t tailLen = payloadLen - kRosterRowPrefixLen;
-    if (const char* why = coop::player_prefs_wire::CheckRosterTail(payload + kRosterRowPrefixLen, tailLen)) {
+    if (const char* why = coop::player_prefs_wire::CheckRosterTail(payload + kRosterRowPrefixLen, tailLen, PrefsCheckMode())) {
         RefuseRosterRow(why);
         return true;
     }

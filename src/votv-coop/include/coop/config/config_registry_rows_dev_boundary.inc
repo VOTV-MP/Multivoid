@@ -39,7 +39,7 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "cord_malformed|cord_bad_op|cord_reach|cord_flood|cord_dead_sender|"
     "coffee_malformed|coffee_wrong_class|coffee_reach|coffee_flood|coffee_forged_record|coffee_dead_sender|"
     "grime_measure|grime_last|grime_far|grime_notool|grime_gone|grime_fast|grime_rain|grime_dry|grime_joinleak|grime_mega|grime_stale_gen|"
-    "dingus_report|kdress_ask|bucket_ask",
+    "dingus_report|kdress_ask|bucket_ask|prefs_malformed",
     "VOTVCOOP_HOSTILE_DRILL",
     "Receive-boundary drill (BOTH peers). signal_park: a client floods refused saved-signal rows "
     "(size 0, so the game's own gate rejects each) and the host must keep them from filling the apply "
@@ -143,6 +143,10 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "not give, a transfer direction 2, a family aimed at a prop of another kind, a dip branch the host's soap contradicts, an ask on a "
     "target another ask reserved), one at a time, each after the host's reply to the one before; the host judges by the prop_act "
     "counters' exact deltas per reason, and the red judge (bucket_red) makes the first forged ask be granted. "
+    "prefs_malformed: a client sends malformed player-choice packets (a nameplate and a nick colour one byte long, one byte "
+    "short and with a flag of 2; a skin one byte long, one byte short and with a name length of 49), then one well-formed "
+    "nameplate change; the host must refuse and count each malformed one, answer each with its own value for the client's "
+    "slot, keep the stored values unchanged until the last one and apply it; red prefs_check_legacy. "
     "Drill only.")
 
 // The act drill: an honest client takes and uses shared props through the real verbs, and the host judges what it
@@ -187,3 +191,7 @@ CFG_FLAG(snack_resend_off, "snack_resend_off", "dev", false, "VOTVCOOP_SNACK_RES
 CFG_FLAG(snack_wrapper_refusal_off, "snack_wrapper_refusal_off", "dev", false, "VOTVCOOP_SNACK_WRAPPER_REFUSAL_OFF",
     "Developer red arm of the act drill's snack phase: never set. A client's replay of a snack's last use keeps the "
     "wrapper its own script births, beside the host's, so two wrappers stand on the client and the phase must FAIL.")
+CFG_FLAG(prefs_check_legacy, "prefs_check_legacy", "dev", false, "VOTVCOOP_PREFS_CHECK_LEGACY",
+    "Developer red arm of the prefs_malformed drill (HOST, never set): the receive checks of the player-choice packets, the "
+    "Join prefs byte and the roster row run as before the exact check -- a size at or above the minimum, any nonzero flag, "
+    "no unknown-bits check, no row tail check -- so the malformed packets are applied and the arm must FAIL.")
