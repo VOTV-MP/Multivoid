@@ -13,6 +13,9 @@ them.
 | `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_SIGNALING_URL`, `COOP_STUN_URI`, `COOP_TURN_URI` |
 | `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`* |
 
+Both binaries bind `COOP_BIND` (default `0.0.0.0`, every interface). A local test run sets
+`127.0.0.1`: a loopback bind raises no Windows firewall dialog. An unparsable value exits 1.
+
 `*` required: the process refuses to start (exit 1) without it. All secrets are env-only;
 nothing is hardcoded, and it stays that way.
 

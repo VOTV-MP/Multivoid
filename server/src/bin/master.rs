@@ -12,7 +12,7 @@
 
 
 use coop_server::admission::{Pool, CONNECTS};
-use coop_server::common::{env_int, env_str, log};
+use coop_server::common::{bind_ip, env_int, env_str, log};
 use coop_server::http_transport::{
     json_bytes, parse_head, read_head, write_response, HeadErr, HeadReject, CONNS, HTTP_TIMEOUT, MAX_BODY,
     MAX_HEADER,
@@ -188,7 +188,11 @@ async fn main() {
     // cleartext port (Restart=always would otherwise flap one open every cycle).
     let tls_acceptor = tls::acceptor_from_env();
 
-    let addr = format!("0.0.0.0:{}", CFG.port);
+    let ip = bind_ip().unwrap_or_else(|e| {
+        log(&format!("FATAL: {e}"));
+        std::process::exit(1);
+    });
+    let addr = std::net::SocketAddr::new(ip, CFG.port);
     let listener = match TcpListener::bind(&addr).await {
         Ok(l) => l,
         Err(e) => {
@@ -216,7 +220,7 @@ async fn main() {
     match tls_acceptor {
         Some(acceptor) => {
             let tls_port = env_int("COOP_MASTER_TLS_PORT", 10443) as u16;
-            let tls_addr = format!("0.0.0.0:{tls_port}");
+            let tls_addr = std::net::SocketAddr::new(ip, tls_port);
             match TcpListener::bind(&tls_addr).await {
                 Ok(l) => {
                     log(&format!("master TLS listening on {tls_addr}"));

@@ -56,6 +56,14 @@ pub fn env_str(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
 }
 
+/// The address every listener binds: `COOP_BIND`, default `0.0.0.0` (every interface, as a deployed box needs).
+/// A rig run sets `127.0.0.1`: a loopback bind raises no firewall dialog, which steals the game windows' focus.
+/// An unparsable value is an error, never a silent fallback to every interface.
+pub fn bind_ip() -> Result<std::net::IpAddr, String> {
+    let v = env_str("COOP_BIND", "0.0.0.0");
+    v.trim().parse().map_err(|_| format!("COOP_BIND '{v}' is not an IP address"))
+}
+
 /// Read an env var as an integer, falling back to `default` on unset/parse-fail.
 pub fn env_int(key: &str, default: i64) -> i64 {
     std::env::var(key)
