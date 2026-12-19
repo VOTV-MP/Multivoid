@@ -284,21 +284,25 @@ void ShotStep() {
     Next(Press::SkinOpen);
 }
 
-// The list row of the first skin the row does not show: the pick.
+// The list row beside the skin the row shows: the pick. The list opens scrolled to the shown skin's row, so its neighbour (the one
+// above, or the one below for the first row) is in view too.
 bool ChoosePick() {
     std::string shown;
     if (!MS::WidgetValue(CR::rows::player_skin.row, shown)) {
         Finish(RV::Outcome::Invalid, "the skin row's widget could not be read");
         return false;
     }
-    for (size_t i = 0; i < MS::SkinListRows(); ++i) {
-        if (MS::SkinListName(i) == shown) continue;
-        g_pickRow = i;
-        g_pick = MS::SkinListName(i);
-        return true;
+    const size_t rows = MS::SkinListRows();
+    size_t current = rows;
+    for (size_t i = 0; i < rows; ++i)
+        if (MS::SkinListName(i) == shown) current = i;
+    if (rows < 2) {
+        Finish(RV::Outcome::Invalid, "the skin list holds no skin but the one the row shows");
+        return false;
     }
-    Finish(RV::Outcome::Invalid, "the skin list holds no skin but the one the row shows");
-    return false;
+    g_pickRow = current >= rows ? 0 : current > 0 ? current - 1 : 1;
+    g_pick = MS::SkinListName(g_pickRow);
+    return true;
 }
 
 // What a pick of the skin list must have left: the skin row's handler fired, its widget holds the pick and so does the stage.

@@ -28,7 +28,7 @@ namespace WC = ue_wrap::widget_click;
 
 using ue_wrap::FLinearColor;
 
-constexpr float kRowH = 56.f;          // a row: the picture and a margin of 4 above and below
+constexpr float kRowH = PictureList::kPicturePx + 8.f;   // a row: the picture and a margin of 4 above and below
 constexpr float kGapPx = 3.f;          // between rows (kListGapPx)
 constexpr float kBorderPx = 2.f;
 constexpr float kPadPx = kNativeRingPx + 2.f;   // the list's inset inside the frame, clear of its inner band
@@ -170,6 +170,7 @@ bool PictureList::Build(const std::vector<Row>& rows, float widthSlate, float xS
     }
     rootIdx_ = R::InternalIndexOf(root);
     catcher_ = catcher;
+    scroll_ = scrolls ? list : nullptr;
     parts_ = std::move(parts);
     return true;
 }
@@ -230,6 +231,9 @@ bool PictureList::OpenAt(const ue_wrap::FVector2D& topLeft, const ue_wrap::FVect
         return false;
     }
     Paint(selected_);
+    // The chosen row is in view when the list opens: the scroll box takes the request now and applies it when it is laid out.
+    if (scroll_ && selected_ >= 0 && selected_ < static_cast<int>(parts_.size()))
+        U::ScrollWidgetIntoView(scroll_, parts_[static_cast<size_t>(selected_)].btn);
     return true;
 }
 
@@ -252,6 +256,7 @@ void PictureList::Close() {
     root_.Release();
     rootIdx_ = -1;
     catcher_ = nullptr;
+    scroll_ = nullptr;
     parts_.clear();
     open_ = false;
     selected_ = hovered_ = pendingPick_ = -1;

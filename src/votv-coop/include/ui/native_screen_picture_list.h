@@ -1,12 +1,12 @@
 // ui/native_screen_picture_list.h -- the kit's list of pictures that opens under a widget: an overlay popup of rows, each a
-// 48x48 picture and a label, over a full-screen catcher that closes it. It knows nothing of what the pictures are: a row is a
+// 52x52 picture and a label, over a full-screen catcher that closes it. It knows nothing of what the pictures are: a row is a
 // label and a UTexture2D (or none, which draws a dark tile), the pick is a callback.
 //
 // The popup is its own viewport widget, above the menu and every screen, placed by the anchor widget's own rect. Hover and
 // click arrive as bound delegates (ue_wrap/widget_click); the chosen row takes RowSel's fill and the pointer lights the frame
-// and text, as every selectable box of the kit. Past kMaxVisibleRows rows the list scrolls. A click on a row, on the catcher
-// outside the list, Escape, or a world change closes it. A pick or a close request is taken in Tick, never inside the
-// dispatch of the click that asked: a widget is not taken down in the middle of its own event.
+// and text, as every selectable box of the kit. Past kMaxVisibleRows rows the list scrolls, and opens scrolled to the chosen
+// row. A click on a row, on the catcher outside the list, Escape, or a world change closes it. A pick or a close request is
+// taken in Tick, never inside the dispatch of the click that asked: a widget is not taken down in the middle of its own event.
 //
 // One list is open at a time: opening a second closes the first. Game thread only.
 
@@ -25,7 +25,7 @@ namespace ui::native_screen {
 class PictureList {
 public:
     inline static constexpr int kMaxVisibleRows = 6;
-    inline static constexpr float kPicturePx = 48.f;   // a row's picture, square
+    inline static constexpr float kPicturePx = 52.f;   // a row's picture, square; the row it opens under draws the same size
 
     struct Row {
         std::wstring label;
@@ -84,6 +84,7 @@ private:
     ue_wrap::GcPin root_;
     int32_t rootIdx_ = -1;
     void* catcher_ = nullptr;
+    void* scroll_ = nullptr;   // the rows' scroll box when there are more rows than fit, else null
     std::vector<Part> parts_;
     int selected_ = -1;
     int hovered_ = -1;
