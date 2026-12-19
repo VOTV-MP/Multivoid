@@ -2,6 +2,7 @@
 
 #include "hs_probe_detail.h"
 
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/field_io.h"
@@ -17,6 +18,7 @@
 #include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <windows.h>
@@ -294,6 +296,60 @@ void LogCover(const char* what, void* target) {
         UE_LOGI("hs_probe: cover[%zu]: %ls '%ls' of %ls '%ls', abs (%.0f,%.0f %.0fx%.0f)", k, ClassOfObj(h.w).c_str(), NameOfObj(h.w).c_str(),
                 ClassOfObj(owner).c_str(), NameOfObj(owner).c_str(), h.tl.X, h.tl.Y, h.sz.X, h.sz.Y);
     }
+}
+
+ModeLock ReadModeLock(void* menu) {
+    ModeLock lock;
+    void* const mode = NS::DonorField(menu, L"umg_gamemode");
+    const std::optional<bool> enabled = ue_wrap::umg::WidgetIsEnabled(NS::DonorField(mode, L"button_g_storyMode"));
+    if (enabled) {
+        lock.storyKnown = true;
+        lock.storyEnabled = *enabled;
+    }
+    std::vector<ue_wrap::game_rules::Achievement> ach;
+    if (ue_wrap::game_rules::ReadAchievements(ach)) {
+        lock.achievementsRead = true;
+        for (const auto& a : ach) lock.tutorial09 = lock.tutorial09 || a.name == L"tutorial09";
+    }
+    return lock;
+}
+
+ModeLock LogModeLock(void* menu) {
+    void* const mode = NS::DonorField(menu, L"umg_gamemode");
+    static const wchar_t* const kButtons[] = {L"button_g_tutor",     L"button_g_storyMode", L"button_g_infinite", L"button_g_sandbox",
+                                              L"button_g_halloween", L"button_g_ambience",  L"button_g_solar"};
+    for (const wchar_t* name : kButtons) {
+        void* const b = NS::DonorField(mode, name);
+        const std::optional<bool> en = ue_wrap::umg::WidgetIsEnabled(b);
+        const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(b);
+        UE_LOGI("hs_probe: lock: %ls %p enabled=%d visibility=%s", name, b, en ? (*en ? 1 : 0) : -1, vis ? VisWord(*vis) : "unread");
+    }
+    // The label the cover scan named over the Story button: found by name among the widgets the mode screen owns.
+    void* label = nullptr;
+    void* const tbClass = R::FindClass(L"TextBlock");
+    const int32_t n = R::NumObjects();
+    for (int32_t i = 0; tbClass && mode && !label && i < n; ++i) {
+        void* const o = R::ObjectAt(i);
+        if (!o || R::ClassOf(o) != tbClass || !R::IsLiveByIndex(o, i)) continue;
+        if (NameOfObj(o) != L"TextBlock_2") continue;
+        void* const tree = R::OuterOf(o);
+        if (tree && R::OuterOf(tree) == mode) label = o;
+    }
+    std::wstring text;
+    const bool read = label && ui::mod_settings::calls::GetText(label, L"TextBlock", L"GetText", text);
+    UE_LOGI("hs_probe: lock: TextBlock_2 of the mode screen %p says '%ls' (%s)", label, read ? text.c_str() : L"", read ? "read" : "not read");
+    std::vector<ue_wrap::game_rules::Achievement> ach;
+    if (!ue_wrap::game_rules::ReadAchievements(ach)) {
+        UE_LOGI("hs_probe: lock: the main save's achievementsNames could not be read");
+    } else {
+        UE_LOGI("hs_probe: lock: the main save lists %zu achievement(s)", ach.size());
+        for (size_t i = 0; i < ach.size() && i < 64; ++i)
+            UE_LOGI("hs_probe: lock: achievement[%zu] '%ls' completed=%d", i, ach[i].name.c_str(), ach[i].completed ? 1 : 0);
+    }
+    const ModeLock lock = ReadModeLock(menu);
+    UE_LOGI("hs_probe: lock: Story enabled=%d (known %d), save lists tutorial09=%d (read %d)", lock.storyEnabled ? 1 : 0,
+            lock.storyKnown ? 1 : 0, lock.tutorial09 ? 1 : 0, lock.achievementsRead ? 1 : 0);
+    return lock;
 }
 
 void LogLevel(const char* when) {

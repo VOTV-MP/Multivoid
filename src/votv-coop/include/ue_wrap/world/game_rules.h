@@ -77,6 +77,14 @@ std::string SerializeRuleValue(const RuleField& rf);
 // Read the unlock progress off the live save_main object. GAME THREAD. Zeroed when the object is not up;
 // a member that does not resolve is said once.
 void ReadUnlockProgress(UnlockProgress& out);
+// One entry of the live save_main object's achievementsNames, with its achievementsCompleted flag. The game's own hasAchievement
+// asks only whether the NAME is in the list.
+struct Achievement {
+    std::wstring name;
+    bool         completed = false;
+};
+// Every achievement the live save_main object lists, in its order. GAME THREAD. False when the object or either member is missing.
+bool ReadAchievements(std::vector<Achievement>& out);
 
 // The `n`-th rule of `kind` in declaration order, or null. The game's rules pane addresses a rule
 // this way: a checkbox row carries the index of its bool among the bools, the slider row of its

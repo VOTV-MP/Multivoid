@@ -26,6 +26,22 @@ void LogSlotScreen(void* saveScreen, void* playButton);
 // scan of every live widget: said once a second at most, while a press waits on a covered target. `what` names the target.
 void LogCover(const char* what, void* target);
 
+// What the game's mode choice says about its own lock. The Story button starts disabled and the game enables it when the main save
+// lists the achievement `tutorial09`; storyKnown is false when the button could not be read.
+struct ModeLock {
+    bool storyKnown = false;
+    bool storyEnabled = false;
+    bool achievementsRead = false;
+    bool tutorial09 = false;
+};
+
+// The lock, read quietly (the poll while the game applies it).
+ModeLock ReadModeLock(void* menu);
+
+// The lock once, said: each mode button's enabled flag and visibility, the label TextBlock_2 of the mode screen with its text, and
+// the achievements the main save lists (name and completed flag). Returns the same as ReadModeLock.
+ModeLock LogModeLock(void* menu);
+
 // The game's own main-menu test, read where the probe stands: the level name, the world kind, the generation.
 void LogLevel(const char* when);
 

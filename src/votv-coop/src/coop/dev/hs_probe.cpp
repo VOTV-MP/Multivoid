@@ -19,7 +19,6 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/bound_event.h"
 #include "ue_wrap/engine/ui_menu.h"
-#include "ue_wrap/engine/umg_build.h"
 
 #include <windows.h>
 
@@ -63,10 +62,11 @@ int     g_target = kStart;
 int     g_ticks = 0;            // ticks in the current step
 uint64_t g_frame = 0;
 uint64_t g_stepMs = 0;          // when the current wait began
-bool    g_rowScrolled = false;
+bool    g_lockSaid = false;     // the mode lock was logged
+uint64_t g_lockMs = 0;          // when Story was first read disabled with tutorial09 listed (0 = not yet)
 uint64_t g_coverMs = 0;         // when the current target was first read covered (0 = not covered)
 uint64_t g_lastCoverLog = 0;
-uint64_t g_handledMs = 0;       // when the release was first read handled with its effect still missing (0 = not yet)
+uint64_t g_handledMs = 0;       // when the release was first read handled, or the bound event called, with its effect still missing
 void*   g_row = nullptr;
 std::wstring g_slot;
 PC::Aim g_aim;
@@ -136,14 +136,6 @@ void* FindRow(void* screen, const std::wstring& slot, std::wstring& listed) {
     return nullptr;
 }
 
-void* WidgetFor(int target, void* menu) {
-    switch (target) {
-        case kStart: return NS::DonorField(menu, L"button_start");
-        case kStory: return NS::DonorField(NS::DonorField(menu, L"umg_gamemode"), L"button_g_storyMode");
-        default:     return g_row ? NS::DonorField(g_row, L"button_select") : nullptr;
-    }
-}
-
 bool Effect(int target, void* menu) {
     switch (target) {
         case kStart: return ActiveIndex(menu) == kStartPage;
@@ -152,10 +144,10 @@ bool Effect(int target, void* menu) {
     }
 }
 
-// The one UFunction of the slot screen's class that the Play button is bound to (the bound event numbered 9), found by its name
-// among the class's own functions.
-bool FindPlayStub(void* screen, std::wstring& out, std::wstring& why) {
-    void* const cls = R::ClassOf(screen);
+// The one UFunction of `owner`'s class whose name starts with `prefix` and holds `needle`: a bound-event stub that a button's
+// delegate calls, found by its name among the class's own functions. `label` names the stub in the log.
+bool FindStub(void* owner, const wchar_t* prefix, const wchar_t* needle, const char* label, std::wstring& out, std::wstring& why) {
+    void* const cls = R::ClassOf(owner);
     const int32_t n = R::NumObjects();
     int found = 0, bound = 0;
     for (int32_t i = 0; i < n; ++i) {
@@ -164,20 +156,20 @@ bool FindPlayStub(void* screen, std::wstring& out, std::wstring& why) {
         const std::wstring name = R::ToString(R::NameOf(o));
         if (name.rfind(L"BndEvt__", 0) != 0) continue;
         ++bound;
-        if (name.find(L"ComponentBoundEvent_9_OnButtonClickedEvent") == std::wstring::npos) continue;
+        if (name.rfind(prefix, 0) != 0 || name.find(needle) == std::wstring::npos) continue;
         ++found;
         out = name;
     }
-    UE_LOGI("hs_probe: M1 the slot screen class declares %d BndEvt stubs; %d of them is bound event 9: '%ls'", bound, found,
+    UE_LOGI("hs_probe: %s: the class declares %d BndEvt stubs; %d match '%ls' ... '%ls': '%ls'", label, bound, found, prefix, needle,
             out.c_str());
     if (found == 1) return true;
-    why = found == 0 ? L"no BndEvt stub numbered 9 on the slot screen class" : L"more than one BndEvt stub numbered 9";
+    why = std::wstring(found == 0 ? L"no bound-event stub matches " : L"more than one bound-event stub matches ") + prefix;
     return false;
 }
 
 void DoPlay(void* screen) {
     std::wstring stub, why;
-    if (!FindPlayStub(screen, stub, why)) {
+    if (!FindStub(screen, L"BndEvt__", L"ComponentBoundEvent_9_OnButtonClickedEvent", "M1 the Play stub", stub, why)) {
         Finish(false, "%ls", why.c_str());
         return;
     }
@@ -197,10 +189,96 @@ void DoPlay(void* screen) {
     Go(Step::WaitWorld);
 }
 
-// One tick of one press: aim, down, up (once Slate took the press), then the effect or, when the click has been handled with
-// none, the end.
+// The press took its effect: the next target, or the measure once the last one is done.
+void Advance() {
+    UE_LOGI("hs_probe: %s took its effect", NameOf(g_target));
+    PC::Forget(g_aim);
+    GoP(PStep::Aim);
+    g_coverMs = 0;
+    g_handledMs = 0;
+    if (++g_target >= kTargets) Go(Step::Measure);
+}
+
+// Whether Story may be pressed. The game keeps the button disabled until the main save lists the achievement tutorial09; that is
+// its lock on the mode and it is never bypassed: the run ends, naming the field. A listed achievement the game has not yet applied
+// is waited for, bounded.
+bool StoryUnlocked(void* menu) {
+    const D::ModeLock lock = g_lockSaid ? D::ReadModeLock(menu) : D::LogModeLock(menu);
+    g_lockSaid = true;
+    if (!lock.storyKnown) {
+        if (++g_ticks >= kBoundTicks) Finish(false, "the Story button's enabled flag could not be read");
+        return false;
+    }
+    if (lock.storyEnabled) return true;
+    if (!lock.achievementsRead) {
+        Finish(false, "Story is disabled and save_main's achievementsNames could not be read");
+        return false;
+    }
+    if (!lock.tutorial09) {
+        Finish(false, "Story is locked by the game (tutorial not done: save_main.achievementsNames lacks 'tutorial09')");
+        return false;
+    }
+    const uint64_t now = ::GetTickCount64();
+    if (g_lockMs == 0) g_lockMs = now;
+    if (now - g_lockMs >= kEffectBoundMs) {
+        Finish(false, "Story is still disabled %llu ms after save_main lists 'tutorial09'", static_cast<unsigned long long>(now - g_lockMs));
+    }
+    return false;
+}
+
+// Story and the slot row are pressed through the game's own OnClicked handler, the Blueprint stub the button's delegate calls:
+// the pointer is not what this probe measures. The effect is then waited for as after a posted click.
+void BoundPress(void* menu) {
+    void* owner = nullptr;
+    const wchar_t* prefix = nullptr;
+    if (g_target == kStory) {
+        if (!StoryUnlocked(menu)) return;
+        owner = NS::DonorField(menu, L"umg_gamemode");
+        prefix = L"BndEvt__button_g_storyMode_K2Node_ComponentBoundEvent_";
+    } else {
+        owner = g_row;
+        prefix = L"BndEvt__button_select_K2Node_ComponentBoundEvent_";
+    }
+    if (!owner) {
+        Finish(false, "the screen that owns the %s button is gone", NameOf(g_target));
+        return;
+    }
+    std::wstring stub, why;
+    if (!FindStub(owner, prefix, L"_OnButtonClickedEvent", NameOf(g_target), stub, why)) {
+        Finish(false, "%ls", why.c_str());
+        return;
+    }
+    const bool called = ue_wrap::engine::CallBoundEvent(owner, stub.c_str());
+    UE_LOGI("hs_probe: route: %s is pressed by the bound event '%ls' on %p (the call returned %s)", NameOf(g_target), stub.c_str(), owner,
+            called ? "true" : "FALSE");
+    if (!called) {
+        Finish(false, "the bound event of %s could not be called", NameOf(g_target));
+        return;
+    }
+    g_handledMs = ::GetTickCount64();
+    GoP(PStep::Released);
+}
+
+// One tick of one press. Start game is a posted click: aim, down, up (once Slate took the press), then the effect or, when the
+// click has been handled with none, the end. The others are a bound event and then the effect.
 void PressTick(void* menu) {
-    void* const w = WidgetFor(g_target, menu);
+    if (g_target != kStart) {
+        if (g_pstep == PStep::Aim) {
+            BoundPress(menu);
+            return;
+        }
+        if (Effect(g_target, menu)) {
+            Advance();
+            return;
+        }
+        const uint64_t waited = ::GetTickCount64() - g_handledMs;
+        if (waited >= kEffectBoundMs) {
+            Finish(false, "the bound event of %s returned and its page or selection did not follow within %llu ms, switcher index %d",
+                   NameOf(g_target), static_cast<unsigned long long>(waited), ActiveIndex(menu));
+        }
+        return;
+    }
+    void* const w = NS::DonorField(menu, L"button_start");
     if (!w) {
         if (++g_ticks >= kBoundTicks) Finish(false, "the widget for %s never resolved", NameOf(g_target));
         return;
@@ -233,6 +311,7 @@ void PressTick(void* menu) {
                     return;
                 case PC::Aimed::On:
                     g_coverMs = 0;
+                    UE_LOGI("hs_probe: route: %s is pressed by a posted click", NameOf(g_target));
                     UE_LOGI("hs_probe: the pointer is on %s (%p) at client (%ld,%ld) -- pressing", NameOf(g_target), w, g_aim.x, g_aim.y);
                     GoP(PStep::Down);
                     return;
@@ -260,12 +339,7 @@ void PressTick(void* menu) {
             return;
         case PStep::Released:
             if (Effect(g_target, menu)) {
-                UE_LOGI("hs_probe: %s took its effect", NameOf(g_target));
-                PC::Forget(g_aim);
-                GoP(PStep::Aim);
-                g_coverMs = 0;
-                g_handledMs = 0;
-                if (++g_target >= kTargets) Go(Step::Measure);
+                Advance();
                 return;
             }
             if (PC::ClickHandled(g_aim)) {
@@ -351,11 +425,6 @@ void Tick() {
                 }
                 g_ticks = 0;
                 UE_LOGI("hs_probe: the slot's row is %p", g_row);
-            }
-            if (g_target == kRow && !g_rowScrolled) {
-                g_rowScrolled = true;
-                ue_wrap::umg::ScrollWidgetIntoView(NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"scrollbox_list"), g_row);
-                return;
             }
             PressTick(menu);
             return;
