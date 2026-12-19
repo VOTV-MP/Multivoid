@@ -301,6 +301,23 @@ bool ArrayElementType(void* owningStruct, const wchar_t* propName, std::wstring&
     return true;
 }
 
+void* PropertySignature(void* owningClass, const wchar_t* propName) {
+    uint8_t* const field = FindPropertyField(owningClass, propName);
+    if (!field) return nullptr;
+    // FDelegateProperty and FMulticastDelegateProperty carry SignatureFunction first after the FProperty base, the same
+    // boundary as FStructProperty::Struct: a candidate passes only when it lands on a live function object.
+    for (int32_t cand : { 0x70, 0x78 }) {
+        if (g_structPropSlot >= 0 && cand != g_structPropSlot) continue;
+        void* fn = nullptr;
+        if (!SafeReadBytes(field + cand, &fn, sizeof(fn)) || !PlausibleHeapPtr(fn) || !IsLive(fn)) continue;
+        void* const cls = ClassOf(fn);
+        if (!cls) continue;
+        const FName& cn = NameOf(cls);
+        if (NameEquals(cn, L"Function") || NameEquals(cn, L"DelegateFunction")) return fn;
+    }
+    return nullptr;
+}
+
 void* PropertyEnum(void* owningStruct, const wchar_t* propName) {
     uint8_t* field = FindPropertyField(owningStruct, propName);
     if (!field) return nullptr;

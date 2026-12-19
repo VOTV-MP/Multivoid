@@ -44,17 +44,17 @@ const F::Function* const kFnRow[kFns] = {&kRowPrepass, &kRowInvalidate, &kRowRes
 bool g_fnRegistered[kFns] = {false, false, false};
 
 // The parameters a delegate's handler reads from the buffer, checked once against the live signature function before the first
-// bind: the class that owns the function, its name, and the layout (the count, and the last one's name, offset and size).
+// bind: the class that declares the delegate property (whose SignatureFunction is the live signature, so no function name is
+// guessed), and the layout (the count, and the last one's name, offset and size).
 struct Signature {
     const wchar_t* cls;
-    const wchar_t* fn;
     size_t         count;
     const wchar_t* lastName;
     int32_t        lastOffset;
     int32_t        lastSize;
 };
 // ExpandableArea's OnExpansionChanged: (UExpandableArea* Area, bool bIsExpanded).
-constexpr Signature kExpansionSig{L"ExpandableArea", L"OnExpandableAreaExpansionChanged__DelegateSignature", 2, L"bIsExpanded", 8, 1};
+constexpr Signature kExpansionSig{L"ExpandableArea", 2, L"bIsExpanded", 8, 1};
 
 // One delegate property and the silent function its entry names. A widget holds one delegate of each function's set (a
 // button's click or a text box's commit or an area's expansion; a text box's change, a button's hover or its press; a button's
@@ -74,20 +74,33 @@ Target g_target[kTargets] = {{L"OnClicked", 0, nullptr, -1},      {L"OnTextCommi
                              {L"OnUnhovered", 2, nullptr, -1},    {L"OnPressed", 1, nullptr, -1},
                              {L"OnReleased", 2, nullptr, -1},     {L"OnExpansionChanged", 0, nullptr, -1, &kExpansionSig}};
 
-// True when the live signature function of `tg` has the layout a handler reads. A signature that does not resolve yet (the class is
-// not loaded) is no answer and is asked again at the next bind; one that resolves and differs is final.
+// True when the live signature function of `tg` (the delegate property's own SignatureFunction) has the layout a handler reads.
+// A signature that does not resolve yet (the class is not loaded) is no answer and is asked again at the next bind, and says
+// why; one that resolves and differs is final. The resolved name is logged once.
 bool SignatureOk(Target& tg) {
     if (!tg.sig || tg.sigState == 1) return true;
     if (tg.sigState == 0) return false;
     void* const cls = R::FindClass(tg.sig->cls);
-    void* const fn = cls ? R::FindFunction(cls, tg.sig->fn) : nullptr;
-    if (!fn) return false;
+    if (!cls) {
+        UE_LOGE("[widget_click] %ls: the class %ls is not loaded, so its signature cannot be read", tg.property, tg.sig->cls);
+        return false;
+    }
+    void* const fn = R::PropertySignature(cls, tg.property);
+    if (!fn) {
+        UE_LOGE("[widget_click] %ls: %ls has no delegate property of that name with a signature function to read", tg.property,
+                tg.sig->cls);
+        return false;
+    }
     const std::vector<R::ParamInfo> params = R::FunctionParams(fn);
-    const bool ok = params.size() == tg.sig->count && params.back().name == tg.sig->lastName &&
+    const bool ok = !params.empty() && params.size() == tg.sig->count && params.back().name == tg.sig->lastName &&
                     params.back().offset == tg.sig->lastOffset && params.back().size == tg.sig->lastSize;
     tg.sigState = ok ? 1 : 0;
-    if (!ok) UE_LOGE("[widget_click] %ls: the live signature of %ls::%ls is not the one its handler reads -- no bind", tg.property,
-                     tg.sig->cls, tg.sig->fn);
+    const std::wstring name = R::ToString(R::NameOf(fn));
+    if (ok)
+        UE_LOGI("[widget_click] %ls: signature %ls confirmed (%zu parameters)", tg.property, name.c_str(), params.size());
+    else
+        UE_LOGE("[widget_click] %ls: the live signature %ls is not the one its handler reads (%zu parameters) -- no bind",
+                tg.property, name.c_str(), params.size());
     return ok;
 }
 

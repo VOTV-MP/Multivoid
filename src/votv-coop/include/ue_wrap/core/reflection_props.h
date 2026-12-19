@@ -159,6 +159,12 @@ void* PropertyArrayInnerStruct(void* owningClass, const wchar_t* propName);
 // property is not found, is a plain byte, or no slot validates. Cache the result.
 void* PropertyEnum(void* owningStruct, const wchar_t* propName);
 
+// The signature function (a UFunction*) behind a delegate property on `owningClass` (FDelegateProperty or
+// FMulticastDelegateProperty::SignatureFunction, the first payload member after the FProperty base): the one the engine
+// itself checks a binding against, so no name is guessed. Both boundary slots are probed and the candidate is validated as a
+// live function object. Null if the property is not found, is not a delegate, or no slot validates. Cache the result.
+void* PropertySignature(void* owningClass, const wchar_t* propName);
+
 // The size in bytes of one instance of `structOrClass` (UStruct::PropertiesSize): what a whole-value
 // copy of a struct property moves. 0 for null.
 int32_t StructSize(void* structOrClass);
