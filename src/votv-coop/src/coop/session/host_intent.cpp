@@ -59,6 +59,12 @@ bool BindRed() {
     return s;
 }
 
+// The dev drop (hs_force_early_return): the Play returns without calling the game's Play stub, so the witness finds nothing loaded.
+bool ForceEarlyReturn() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_force_early_return);
+    return s;
+}
+
 // The end of an intent, whatever its state: the one place the hold is released and the fields are cleared.
 void Clear() {
     g_intent.state = State::None;
@@ -218,7 +224,7 @@ bool Play(std::string& why) {
         why = "the slot screen is gone";
         return false;
     }
-    if (!SSS::PressPlay(screen, why)) {
+    if (!ForceEarlyReturn() && !SSS::PressPlay(screen, why)) {
         Drop("the Play call failed");
         return false;
     }

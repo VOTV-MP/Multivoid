@@ -1,6 +1,6 @@
-// coop/dev/hs_probe_read.cpp -- the reads, the callbacks and the log lines of the host-start probe. See coop/dev/hs_probe.h.
+// coop/dev/hs_drill_read.cpp -- the reads, the callbacks and the log lines of the host-start probe. See coop/dev/hs_drill.h.
 
-#include "hs_probe_detail.h"
+#include "hs_drill_detail.h"
 
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
@@ -32,7 +32,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace coop::dev::hs_probe::detail {
+namespace coop::dev::hs_drill::detail {
 namespace {
 
 namespace R  = ue_wrap::reflection;
@@ -43,8 +43,8 @@ namespace NS = ui::native_screen;
 
 // lib_C::loadLevel on any class: the table holds its any-class entry. The slot screen's Construct is a Blueprint event the game
 // dispatches through ProcessEvent, so a post-observer sees it.
-UE_FACT_FN(kRowLoadLevel, "dev.hs_probe", nullptr, L"loadLevel", AnyClass);
-UE_FACT_FN(kRowConstruct, "dev.hs_probe", L"ui_saveSlots_C", L"Construct", Declared);
+UE_FACT_FN(kRowLoadLevel, "dev.hs_drill", nullptr, L"loadLevel", AnyClass);
+UE_FACT_FN(kRowConstruct, "dev.hs_drill", L"ui_saveSlots_C", L"Construct", Declared);
 constexpr int kTagLoadLevel = 0x48535031;  // 'HSP1'
 
 unsigned g_constructs = 0;
@@ -100,7 +100,7 @@ Gi ReadGi() {
 // A canvas slot's FAnchorData: offsets (left, top, right, bottom), anchors (min x, min y, max x, max y), alignment (x, y).
 void LogWidget(const char* label, void* w) {
     if (!w || !R::IsLive(w)) {
-        UE_LOGI("hs_probe: M2 %s: none", label);
+        UE_LOGI("hs_drill: M2 %s: none", label);
         return;
     }
     const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(w);
@@ -109,7 +109,7 @@ void LogWidget(const char* label, void* w) {
     const bool haveLocal = ue_wrap::umg::WidgetLocalSize(w, local);
     void* const slot = NS::DonorField(w, L"Slot");
     void* const parent = ue_wrap::umg::WidgetParent(w);
-    UE_LOGI("hs_probe: M2 %s: %ls '%ls' vis=%s abs=%s(%.1f,%.1f %.1fx%.1f) local=%s%.1fx%.1f parent='%ls' slot=%ls", label,
+    UE_LOGI("hs_drill: M2 %s: %ls '%ls' vis=%s abs=%s(%.1f,%.1f %.1fx%.1f) local=%s%.1fx%.1f parent='%ls' slot=%ls", label,
             ClassOfObj(w).c_str(), NameOfObj(w).c_str(), VisWord(vis ? *vis : -1), haveRect ? "" : "unread:", tl.X, tl.Y, sz.X,
             sz.Y, haveLocal ? "" : "unread:", local.X, local.Y, NameOfObj(parent).c_str(), ClassOfObj(slot).c_str());
     if (!slot || !R::IsLive(slot)) return;
@@ -117,7 +117,7 @@ void LogWidget(const char* label, void* w) {
     if (off < 0) return;
     float v[10];
     std::memcpy(v, static_cast<const uint8_t*>(slot) + off, sizeof(v));
-    UE_LOGI("hs_probe: M2 %s: canvas slot offsets L=%.1f T=%.1f R=%.1f B=%.1f anchors min(%.2f,%.2f) max(%.2f,%.2f) alignment(%.2f,%.2f)",
+    UE_LOGI("hs_drill: M2 %s: canvas slot offsets L=%.1f T=%.1f R=%.1f B=%.1f anchors min(%.2f,%.2f) max(%.2f,%.2f) alignment(%.2f,%.2f)",
             label, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]);
 }
 
@@ -135,12 +135,12 @@ void LogChain(const char* label, void* from) {
 void OnConstructPost(void* self, void*, void*) {
     ++g_constructs;
     if (!GT::IsGameThread()) {
-        UE_LOGW("hs_probe: M2 ui_saveSlots_C::Construct #%u fired off the game thread", g_constructs);
+        UE_LOGW("hs_drill: M2 ui_saveSlots_C::Construct #%u fired off the game thread", g_constructs);
         return;
     }
     const std::wstring level = ue_wrap::engine::CurrentLevelName();
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
-    UE_LOGI("hs_probe: M2 ui_saveSlots_C::Construct #%u on %p ('%ls'): GetCurrentLevelName='%ls' (menu level: %s), gamemode's menu=%p "
+    UE_LOGI("hs_drill: M2 ui_saveSlots_C::Construct #%u on %p ('%ls'): GetCurrentLevelName='%ls' (menu level: %s), gamemode's menu=%p "
             "its umg_saveSlots=%p isPause=%d, world kind %s gen=%u",
             g_constructs, self, NameOfObj(self).c_str(), level.c_str(), level == L"menu" ? "yes" : "no", menu,
             NS::DonorField(menu, L"umg_saveSlots"), menu ? (ue_wrap::ui_menu::IsPauseInstance(menu) ? 1 : 0) : -1,
@@ -150,11 +150,11 @@ void OnConstructPost(void* self, void*, void*) {
 bool OnConstructClassReady(void*, void* const* classes) {
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::ResolveOn(kRowConstruct, classes[0]);
     if (!fn) {
-        UE_LOGE("hs_probe: ui_saveSlots_C is loaded and has no Construct to observe");
+        UE_LOGE("hs_drill: ui_saveSlots_C is loaded and has no Construct to observe");
         return false;
     }
     const bool ok = GT::RegisterPostObserver(fn, &OnConstructPost);
-    UE_LOGI("hs_probe: post-observer on ui_saveSlots_C::Construct %s", ok ? "registered" : "REFUSED (observer table full)");
+    UE_LOGI("hs_drill: post-observer on ui_saveSlots_C::Construct %s", ok ? "registered" : "REFUSED (observer table full)");
     return ok;
 }
 void OnConstructClassGone(void*) {}
@@ -173,7 +173,7 @@ void OnLoadLevelPost(const sg::Call& call) {
                                               : std::wstring(L"?");
     const Gi gi = ReadGi();
     void* const screen = NS::DonorField(ue_wrap::ui_menu::GamemodeMenu(), L"umg_saveSlots");
-    UE_LOGI("hs_probe: M3 lib_C::loadLevel POST #%u: level='%ls' __WorldContext=%p class=%ls name=%ls (%s the main menu's slot "
+    UE_LOGI("hs_drill: M3 lib_C::loadLevel POST #%u: level='%ls' __WorldContext=%p class=%ls name=%ls (%s the main menu's slot "
             "screen %p) callerObject=%p fromOurCode=%d; gi.slotName='%ls' gi.save_gameInst=%p loadObjects=%s",
             g_loadLevels, level.c_str(), ctx, ClassOfObj(ctx).c_str(), NameOfObj(ctx).c_str(), ctx && ctx == screen ? "IS" : "is NOT",
             screen, call.callerObject, call.fromOurCode ? 1 : 0, gi.slot.c_str(), gi.save, gi.loadObjects);
@@ -192,7 +192,7 @@ void OnWorldChange() noexcept {
         g_lastChangeMs = now;
         g_lastChangeFrame = g_frame;
     }
-    UE_LOGI("hs_probe: M6 world change gen=%u kind=%s%s (probe frame %llu, +%lld ms after the Play call)", WI::Generation(),
+    UE_LOGI("hs_drill: M6 world change gen=%u kind=%s%s (probe frame %llu, +%lld ms after the Play call)", WI::Generation(),
             KindWord(kind), g_playCalled ? "" : " (before the Play call)", static_cast<unsigned long long>(g_frame),
             g_playCalled ? static_cast<long long>(now - g_playMs) : -1LL);
 }
@@ -217,11 +217,11 @@ bool InstallWatches() {
     if (g_asked) return g_loadLevelLive;
     g_asked = true;
     g_loadLevelLive = sg::WatchName(kRowLoadLevel, kTagLoadLevel, nullptr, &OnLoadLevelPost);
-    UE_LOGI("hs_probe: script-gate POST watch on lib_C::loadLevel %s", g_loadLevelLive ? "LIVE" : "REFUSED");
+    UE_LOGI("hs_drill: script-gate POST watch on lib_C::loadLevel %s", g_loadLevelLive ? "LIVE" : "REFUSED");
     static const wchar_t* const kNames[] = {L"ui_saveSlots_C"};
     g_group = ue_wrap::class_ready::Watch(kNames, 1, &OnConstructClassReady, &OnConstructClassGone, nullptr);
-    if (!g_group) UE_LOGE("hs_probe: class_ready refused the ui_saveSlots_C watch -- Construct is not observed");
-    UE_LOGI("hs_probe: world-change listener %s", WI::AddWorldChangeListener(&OnWorldChange) ? "added" : "REFUSED");
+    if (!g_group) UE_LOGE("hs_drill: class_ready refused the ui_saveSlots_C watch -- Construct is not observed");
+    UE_LOGI("hs_drill: world-change listener %s", WI::AddWorldChangeListener(&OnWorldChange) ? "added" : "REFUSED");
     return g_loadLevelLive;
 }
 
@@ -229,12 +229,12 @@ void LogState(const char* when, void* saveScreen) {
     const Gi gi = ReadGi();
     void* const panel = NS::DonorField(saveScreen, L"CanvasPanel_48");
     const std::optional<uint8_t> vis = panel ? ue_wrap::umg::WidgetVisibility(panel) : std::nullopt;
-    UE_LOGI("hs_probe: M1 %s: gi.save_gameInst=%p gi.slotName='%ls' loadObjects=%s CanvasPanel_48=%p visibility=%s", when, gi.save,
+    UE_LOGI("hs_drill: M1 %s: gi.save_gameInst=%p gi.slotName='%ls' loadObjects=%s CanvasPanel_48=%p visibility=%s", when, gi.save,
             gi.slot.c_str(), gi.loadObjects, panel, VisWord(vis ? *vis : -1));
 }
 
 void LogSlotScreen(void* saveScreen, void* playButton) {
-    UE_LOGI("hs_probe: M2 slot screen %p, ui_saveSlots_C::Construct fired %u time(s) so far", saveScreen, g_constructs);
+    UE_LOGI("hs_drill: M2 slot screen %p, ui_saveSlots_C::Construct fired %u time(s) so far", saveScreen, g_constructs);
     LogChain("button_play", playButton);
     LogChain("scrollbox_list", NS::DonorField(saveScreen, L"scrollbox_list"));
     LogWidget("CanvasPanel_243", NS::DonorChild(saveScreen, L"CanvasPanel_243"));
@@ -248,11 +248,11 @@ void LogSlotScreen(void* saveScreen, void* playButton) {
 void LogCover(const char* what, void* target) {
     ue_wrap::FVector2D tl{}, sz{};
     if (!target || !ue_wrap::umg::WidgetScreenRect(target, tl, sz)) {
-        UE_LOGI("hs_probe: cover: the rect of %s (%p) cannot be read", what, target);
+        UE_LOGI("hs_drill: cover: the rect of %s (%p) cannot be read", what, target);
         return;
     }
     const float px = tl.X + sz.X * 0.5f, py = tl.Y + sz.Y * 0.5f;
-    ue_wrap::umg::LogVisibilityChain("hs_probe cover", target);
+    ue_wrap::umg::LogVisibilityChain("hs_drill cover", target);
     void* ancestors[16] = {};
     int nAnc = 0;
     for (void* a = ue_wrap::umg::WidgetParent(target); a && nAnc < 16; a = ue_wrap::umg::WidgetParent(a)) ancestors[nAnc++] = a;
@@ -286,14 +286,14 @@ void LogCover(const char* what, void* target) {
         hits.push_back({wsz.X * wsz.Y, o, vis, wtl, wsz});
     }
     std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.area < b.area; });
-    UE_LOGI("hs_probe: cover: %s at (%.0f,%.0f): %zu Visible widget(s) hold that point among %d scanned, smallest first:", what, px, py,
+    UE_LOGI("hs_drill: cover: %s at (%.0f,%.0f): %zu Visible widget(s) hold that point among %d scanned, smallest first:", what, px, py,
             hits.size(), scanned);
     for (size_t k = 0; k < hits.size() && k < 10; ++k) {
         const Hit& h = hits[k];
         // A widget's outer is its tree, whose outer is the screen that owns it.
         void* const tree = R::OuterOf(h.w);
         void* const owner = tree ? R::OuterOf(tree) : nullptr;
-        UE_LOGI("hs_probe: cover[%zu]: %ls '%ls' of %ls '%ls', abs (%.0f,%.0f %.0fx%.0f)", k, ClassOfObj(h.w).c_str(), NameOfObj(h.w).c_str(),
+        UE_LOGI("hs_drill: cover[%zu]: %ls '%ls' of %ls '%ls', abs (%.0f,%.0f %.0fx%.0f)", k, ClassOfObj(h.w).c_str(), NameOfObj(h.w).c_str(),
                 ClassOfObj(owner).c_str(), NameOfObj(owner).c_str(), h.tl.X, h.tl.Y, h.sz.X, h.sz.Y);
     }
 }
@@ -322,7 +322,7 @@ ModeLock LogModeLock(void* menu) {
         void* const b = NS::DonorField(mode, name);
         const std::optional<bool> en = ue_wrap::umg::WidgetIsEnabled(b);
         const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(b);
-        UE_LOGI("hs_probe: lock: %ls %p enabled=%d visibility=%s", name, b, en ? (*en ? 1 : 0) : -1, vis ? VisWord(*vis) : "unread");
+        UE_LOGI("hs_drill: lock: %ls %p enabled=%d visibility=%s", name, b, en ? (*en ? 1 : 0) : -1, vis ? VisWord(*vis) : "unread");
     }
     // The label the cover scan named over the Story button: found by name among the widgets the mode screen owns.
     void* label = nullptr;
@@ -337,23 +337,23 @@ ModeLock LogModeLock(void* menu) {
     }
     std::wstring text;
     const bool read = label && ui::mod_settings::calls::GetText(label, L"TextBlock", L"GetText", text);
-    UE_LOGI("hs_probe: lock: TextBlock_2 of the mode screen %p says '%ls' (%s)", label, read ? text.c_str() : L"", read ? "read" : "not read");
+    UE_LOGI("hs_drill: lock: TextBlock_2 of the mode screen %p says '%ls' (%s)", label, read ? text.c_str() : L"", read ? "read" : "not read");
     std::vector<ue_wrap::game_rules::Achievement> ach;
     if (!ue_wrap::game_rules::ReadAchievements(ach)) {
-        UE_LOGI("hs_probe: lock: the main save's achievementsNames could not be read");
+        UE_LOGI("hs_drill: lock: the main save's achievementsNames could not be read");
     } else {
-        UE_LOGI("hs_probe: lock: the main save lists %zu achievement(s)", ach.size());
+        UE_LOGI("hs_drill: lock: the main save lists %zu achievement(s)", ach.size());
         for (size_t i = 0; i < ach.size() && i < 64; ++i)
-            UE_LOGI("hs_probe: lock: achievement[%zu] '%ls' completed=%d", i, ach[i].name.c_str(), ach[i].completed ? 1 : 0);
+            UE_LOGI("hs_drill: lock: achievement[%zu] '%ls' completed=%d", i, ach[i].name.c_str(), ach[i].completed ? 1 : 0);
     }
     const ModeLock lock = ReadModeLock(menu);
-    UE_LOGI("hs_probe: lock: Story enabled=%d (known %d), save lists tutorial09=%d (read %d)", lock.storyEnabled ? 1 : 0,
+    UE_LOGI("hs_drill: lock: Story enabled=%d (known %d), save lists tutorial09=%d (read %d)", lock.storyEnabled ? 1 : 0,
             lock.storyKnown ? 1 : 0, lock.tutorial09 ? 1 : 0, lock.achievementsRead ? 1 : 0);
     return lock;
 }
 
 void LogLevel(const char* when) {
-    UE_LOGI("hs_probe: M3 %s: GetCurrentLevelName='%ls' world='%ls' kind=%s gen=%u", when,
+    UE_LOGI("hs_drill: M3 %s: GetCurrentLevelName='%ls' world='%ls' kind=%s gen=%u", when,
             ue_wrap::engine::CurrentLevelName().c_str(), WI::CurrentWorldName().c_str(), KindWord(WI::CurrentWorldKind()),
             WI::Generation());
 }
@@ -362,7 +362,7 @@ void GateBegin(uint64_t nowMs) {
     sg::SetPerfCounting(true);
     g_base = sg::GetStats();
     g_baseMs = nowMs;
-    UE_LOGI("hs_probe: M7 gate held: installed=%d enabled=%d name watches=%d keyed=%d/%d, counting script calls from here",
+    UE_LOGI("hs_drill: M7 gate held: installed=%d enabled=%d name watches=%d keyed=%d/%d, counting script calls from here",
             g_base.installed ? 1 : 0, g_base.enabled ? 1 : 0, g_base.nameWatches, g_base.nameKeyed, g_base.nameKeyedCap);
 }
 
@@ -370,7 +370,7 @@ void GateLog(const char* when, uint64_t nowMs) {
     const sg::Stats s = sg::GetStats();
     const unsigned long long sinceHold = s.calls - g_base.calls;
     const unsigned long long sincePlay = g_havePlay ? s.calls - g_play.calls : 0;
-    UE_LOGI("hs_probe: M7 %s: script calls probed since the hold %llu (game thread %llu, matched bodies %llu) in %llu ms; since "
+    UE_LOGI("hs_drill: M7 %s: script calls probed since the hold %llu (game thread %llu, matched bodies %llu) in %llu ms; since "
             "the Play call %s%llu (game thread %llu, matched %llu) in %llu ms",
             when, sinceHold, static_cast<unsigned long long>(s.callsGameThread - g_base.callsGameThread),
             static_cast<unsigned long long>(s.matched - g_base.matched), static_cast<unsigned long long>(nowMs - g_baseMs),
@@ -396,7 +396,7 @@ void NotePlay(uint64_t frame, uint64_t nowMs) {
 bool WatchWorld(uint64_t frame, uint64_t nowMs, std::string& summary) {
     const WI::WorldKind kind = WI::CurrentWorldKind();
     if (kind != g_lastKind) {
-        UE_LOGI("hs_probe: M6 kind %s -> %s at probe frame %llu (+%llu frames, +%llu ms after the Play call; %d world change(s) "
+        UE_LOGI("hs_drill: M6 kind %s -> %s at probe frame %llu (+%llu frames, +%llu ms after the Play call; %d world change(s) "
                 "so far, +%lld frames, +%lld ms after the last), gen=%u",
                 KindWord(g_lastKind), KindWord(kind), static_cast<unsigned long long>(frame),
                 static_cast<unsigned long long>(frame - g_playFrame), static_cast<unsigned long long>(nowMs - g_playMs), g_changes,
@@ -406,7 +406,7 @@ bool WatchWorld(uint64_t frame, uint64_t nowMs, std::string& summary) {
         g_lastBeatMs = nowMs;
     } else if (nowMs - g_lastBeatMs >= 2000) {
         g_lastBeatMs = nowMs;
-        UE_LOGI("hs_probe: M6 waiting: kind=%s gen=%u, %d world change(s), +%llu ms after the Play call, frame %llu", KindWord(kind),
+        UE_LOGI("hs_drill: M6 waiting: kind=%s gen=%u, %d world change(s), +%llu ms after the Play call, frame %llu", KindWord(kind),
                 WI::Generation(), g_changes, static_cast<unsigned long long>(nowMs - g_playMs), static_cast<unsigned long long>(frame));
     }
     if (kind != WI::WorldKind::Gameplay || g_changes == 0) return false;
@@ -419,8 +419,8 @@ bool WatchWorld(uint64_t frame, uint64_t nowMs, std::string& summary) {
                   static_cast<unsigned long long>(frame - g_lastChangeFrame), static_cast<unsigned long long>(nowMs - g_lastChangeMs),
                   g_changes, WI::Generation());
     summary = buf;
-    UE_LOGI("hs_probe: M6 %s", buf);
+    UE_LOGI("hs_drill: M6 %s", buf);
     return true;
 }
 
-}  // namespace coop::dev::hs_probe::detail
+}  // namespace coop::dev::hs_drill::detail

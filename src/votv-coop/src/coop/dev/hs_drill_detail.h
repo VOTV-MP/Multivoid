@@ -1,4 +1,4 @@
-// coop/dev/hs_probe_detail.h -- what hs_probe.cpp (the walk and the verdict) shares with hs_probe_read.cpp (the reads, the
+// coop/dev/hs_drill_detail.h -- what hs_drill.cpp (the walk and the verdict) shares with hs_drill_read.cpp (the reads, the
 // callbacks and the log lines). Private to the probe.
 
 #pragma once
@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-namespace coop::dev::hs_probe::detail {
+namespace coop::dev::hs_drill::detail {
 
 // Registers, once the script gate is installed: the POST callback on lib_C::loadLevel, the class_ready group that puts a
 // post-observer on ui_saveSlots_C::Construct as soon as the class is loaded, and the world-change listener. False when the gate
@@ -66,4 +66,4 @@ unsigned LoadLevels();
 // A widget pointer in the log's shape and a visibility byte as its word.
 const char* VisWord(int vis);
 
-}  // namespace coop::dev::hs_probe::detail
+}  // namespace coop::dev::hs_drill::detail

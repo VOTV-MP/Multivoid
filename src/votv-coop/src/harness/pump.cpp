@@ -17,7 +17,7 @@
 #include "coop/dev/rig_asset_folder.h"
 #include "coop/dev/key_parity_probe.h"
 #include "coop/dev/world_kind_probe.h"
-#include "coop/dev/hs_probe.h"
+#include "coop/dev/hs_drill.h"
 #include "coop/dev/mannequin_drill.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
@@ -173,7 +173,7 @@ void TickFrameTail() {
     coop::dev::world_kind_probe::Tick();
     // [dev] The host-start probe: the game's own Start game, Story and Play pressed from the main menu, measured; a latched read
     // when the row is off.
-    coop::dev::hs_probe::Tick();
+    coop::dev::hs_drill::Tick();
     // [dev] A key index fed only at the key writes, and the one we keep, against the world; a latched read
     // when off.
     coop::dev::key_parity_probe::Tick();

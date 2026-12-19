@@ -170,4 +170,4 @@
 // The env host's visibility row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_env_host.inc"
 // The host-start probe and its slot: their own file, one concept.
-#include "coop/config/config_registry_rows_dev_hs_probe.inc"
+#include "coop/config/config_registry_rows_dev_hs_drill.inc"
