@@ -251,6 +251,16 @@ the script gate watches needs a row in the bytecode fingerprint table
 
 ## Pull requests
 
+**Before you open one,** read the list in "What a review most often changes" above and check your
+change against each item. That list is what most of our review time goes to. Then:
+
+- **One concept per request.** Two unrelated fixes are two requests; a change that needs another
+  one first says so and names it.
+- **Say how to test it.** The body names the repro or the drill arm that shows the change, and its
+  red.
+- **Say what it touches.** One line: does it change the wire (a message kind, a payload, the build
+  number), who decides (host or client), or only the UI, docs or tools.
+
 Fork, branch, open a pull request against `main`. Members of the **Contributors** team push
 their branch to this repository instead of a fork. A review checks the three rules, the
 principles, the build, the smoke, and the commit and doc shape above. What it changes is added as
