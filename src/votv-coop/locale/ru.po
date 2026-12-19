@@ -1016,7 +1016,7 @@ msgstr "Не удалось найти журнал."
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "Не удалось создать пароль в этой системе -- защита остаётся выключенной."
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/host_state.cpp
 #, fuzzy
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
 msgstr "Не удалось добавить игру в список -- список серверов недоступен. Друзья всё равно могут воспользоваться пунктом «Подключиться по IP»."
@@ -1065,6 +1065,21 @@ msgstr "Не удалось отправить команду."
 #, fuzzy
 msgid "Could not send the identity proof to the host."
 msgstr "Не удалось отправить хосту подтверждение личности."
+
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Could not start multiplayer: %s"
+msgstr ""
+
+#: src/coop/session/host_state.cpp
+#, c-format
+msgid "Could not start multiplayer: [%1$s] %2$s"
+msgstr ""
+
+#: src/coop/session/host_state.cpp
+#, c-format
+msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
+msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
@@ -1510,11 +1525,6 @@ msgstr "Игра «%1$s» открыта (открытый порт) -- в сп�
 
 #: src/coop/session/session_manager.cpp
 #, fuzzy, c-format
-msgid "Hosting '%s' -- announced (hidden from list)"
-msgstr "Игра «%s» открыта -- объявлена (скрыта в списке)"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
 msgid "Hosting '%s' -- lobby listed"
 msgstr "Игра «%s» открыта -- лобби в списке"
 
@@ -1658,6 +1668,10 @@ msgstr "Салатовый"
 msgid "Listed"
 msgstr "В списке"
 
+#: src/coop/session/host_start.cpp
+msgid "Listed: friends find you in Join a game."
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Loading players..."
@@ -1777,6 +1791,10 @@ msgstr "Предлагается ещё пользовательский кон�
 #, fuzzy
 msgid "Move"
 msgstr "Перемещение"
+
+#: src/coop/session/host_state.cpp
+msgid "Multiplayer cancelled: you left the world."
+msgstr ""
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
@@ -1958,6 +1976,10 @@ msgstr "Нет устройства вывода -- вы не слышите г�
 #, fuzzy
 msgid "No password"
 msgstr "Без пароля"
+
+#: src/coop/session/host_start.cpp
+msgid "No password is set, so this game is open to anyone."
+msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, fuzzy
@@ -2163,6 +2185,11 @@ msgstr "Откройте мир или подключитесь к нему, з�
 #, fuzzy
 msgid "Open port"
 msgstr "Открытый порт"
+
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Open port %u for friends outside your network."
+msgstr ""
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy
@@ -2634,6 +2661,10 @@ msgstr "Адрес сервера"
 msgid "Server description"
 msgstr "Описание сервера"
 
+#: src/coop/session/host_start.cpp
+msgid "Server list unreachable: hosting by address."
+msgstr ""
+
 #: src/ui/host_session_settings.cpp
 #, fuzzy, c-format
 msgid "Server list: %s"
@@ -2868,6 +2899,10 @@ msgstr "Динамики"
 #, fuzzy
 msgid "Started."
 msgstr "Запущено."
+
+#: src/coop/session/host_start.cpp
+msgid "Starting multiplayer..."
+msgstr ""
 
 #: src/ui/loading_screen.cpp
 #, fuzzy
