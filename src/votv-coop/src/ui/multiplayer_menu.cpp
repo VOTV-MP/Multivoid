@@ -119,18 +119,18 @@ void OnHostClicked(void* /*button*/, void* /*params*/) {
     ui::host_window_native::Open();
 }
 
-// Inject one button into the menu's NEW GAME list, above NEW GAME. Idempotent per instance; true if it is in place and bound
-// afterwards. `unbound` is the drill's red arm: the click is left unbound, a dev probe's switch on the production path, as the
-// browser-state drill's red arms are. Game thread only.
-bool InjectOne(void* menu, void* buttonStart, MenuButton& b, const char* label, ue_wrap::widget_click::Handler onClick,
-               bool unbound) {
+// Inject one button into the menu's NEW GAME list at `index` (0 is above NEW GAME). Idempotent per instance; true if it is in
+// place and bound afterwards. `unbound` is the drill's red arm: the click is left unbound, a dev probe's switch on the
+// production path, as the browser-state drill's red arms are. Game thread only.
+bool InjectOne(void* menu, void* buttonStart, int index, MenuButton& b, const char* label,
+               ue_wrap::widget_click::Handler onClick, bool unbound) {
     if (b.Placed(menu)) return true;  // already done
     // A button built on an earlier try whose bind failed is still in this menu, collapsed: only the bind is retried.
     void* btn = (menu == b.builtIn) ? b.ref.Get() : nullptr;
     if (!btn) {
         if (void* old = b.ref.Get()) ue_wrap::widget_click::UnbindClicked(old);
         b.ref.Reset();
-        if (!E::InjectCanvasButton(buttonStart, coop::text::FromUtf8Lossy(label).c_str(), &btn)) return false;
+        if (!E::InjectCanvasButton(buttonStart, coop::text::FromUtf8Lossy(label).c_str(), &btn, index)) return false;
         b.ref.Set(btn);  // fresh from the inject -- the Set contract's shape
         b.builtIn = menu;
     }
@@ -149,13 +149,15 @@ bool InjectOne(void* menu, void* buttonStart, MenuButton& b, const char* label, 
     return true;
 }
 
-// Inject the pair above NEW GAME: each insert goes to the top of the list, so Host goes first and Join lands above it. Each
-// button heals alone. Game thread only.
+// Inject the pair above NEW GAME, Join on top and Host under it. Each button goes to its own index, so a button healed alone
+// lands where it belongs: Join at the top, Host at the top only while Join is absent (the pair's first injection puts Host
+// there and Join over it) and under Join otherwise. Each button heals alone. Game thread only.
 bool DoInject(void* menu) {
     void* buttonStart = ReadPtr(menu, g_buttonStartOff);
     if (!buttonStart) return false;  // menu not fully constructed yet
-    const bool hostOk = InjectOne(menu, buttonStart, g_host, l10n::T("Host a game"), &OnHostClicked, false);
-    const bool joinOk = hostOk && InjectOne(menu, buttonStart, g_join, l10n::T("Join a game"), &OnJoinClicked,
+    const bool hostOk = InjectOne(menu, buttonStart, g_join.Placed(menu) ? 1 : 0, g_host, l10n::T("Host a game"),
+                                  &OnHostClicked, false);
+    const bool joinOk = hostOk && InjectOne(menu, buttonStart, 0, g_join, l10n::T("Join a game"), &OnJoinClicked,
                                             coop::dev::multiplayer_click_drill::BindOff());
     return joinOk;
 }
@@ -287,11 +289,11 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
         if (now - g_lastInjectMs >= 1000) { g_lastInjectMs = now; DoInject(self); }
     }
 
-    // While the server browser owns input, our buttons are made hit-test-invisible, so a click over
-    // one cannot drive the native button's pressed visual: the overlay input hook swallows the
-    // release while the browser is up, and the button would never see its mouse-up and stick
-    // down. The native menu buttons are already blocked by that same swallow. Edge-applied, and
-    // restored to visible the moment the browser closes.
+    // While the server browser is open, our buttons are made hit-test-invisible, and restored to visible the moment it
+    // closes (edge-applied). The reason once written here, that the overlay's input hook swallowed the mouse release
+    // while the browser was up and left a clicked button stuck down, no longer holds: the hook has no browser branch.
+    // Whether the block is still needed is unmeasured: the browser-state drill's `block` leg proves the block works,
+    // and only a click on a button under the open browser, with the block off, decides whether it is still wanted.
     {
         // Dev red arm of the browser-state drill (a probe, exempt from RULE 2): it never blocks, as the native browser
         // went unblocked before the fix.
@@ -310,6 +312,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     coop::dev::multiplayer_click_drill::Tick(self == g_join.boundIn ? g_join.ref.Get() : nullptr);
 
 }
+
 // The menu class is loaded, and again each time it is listed anew (class_ready): reads its members and registers the Tick
 // observer on this listing's Tick. The install needs the class alone, not a menu instance. Refused, said once, when the
 // class lacks a member or the observer table is full: no menu buttons for this listing.

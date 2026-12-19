@@ -47,11 +47,11 @@ bool AddWidgetToViewport(void* userWidget, int zOrder);
 bool RemoveWidgetFromViewport(void* userWidget);
 
 // ---- Runtime UMG button injection ----
-// Insert a UButton at the top of `refButton`'s UVerticalBox, cloning its FButtonStyle and slot
+// Insert a UButton at `index` (0 is the top) of `refButton`'s UVerticalBox, cloning its FButtonStyle and slot
 // layout so spacing and indent match, with the label styled as the native items (font_ui at 16,
 // left-justified, white). `outButton` (may be null) gets the UButton* the caller binds its click to
 // (widget_click). Game thread.
-bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton);
+bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton, int index = 0);
 
 // Inject a UTextBlock as a new row above `refText`'s (a UHorizontalBox row inside a UVerticalBox of
 // label rows), cloning the row's slot layout and refText's text style, so the coop version line

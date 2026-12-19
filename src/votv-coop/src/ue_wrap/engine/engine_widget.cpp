@@ -199,13 +199,13 @@ bool ResolveButtonInjectFns() {
     return g_biButtonClass && g_biSetContentFn;
 }
 
-// Insert `child` at the top of a vertical box. UMG has no insert-at-index, so the reorder is:
+// Insert `child` into a vertical box at `index` (0 is the top; past the end appends). UMG has no insert-at-index, so the reorder is:
 // snapshot the children, clear (which detaches them; the objects survive, referenced by their
-// owner's fields), then re-add the child first and the originals after. If the snapshot fails
+// owner's fields), then re-add the originals with the child among them. If the snapshot fails
 // or the list exceeds the buffer, a plain append at the bottom, so the panel is never cleared
 // without being fully restorable. Shared by the button inject and the text-row inject. Game
 // thread.
-bool InsertAtTopOfVBox(void* vbox, void* child) {
+bool InsertIntoVBox(void* vbox, void* child, int index) {
     if (!vbox || !child || !g_npAddChildVBoxFn) return false;
     constexpr int kMaxList = 128;  // VOTV's menu VBoxes have <= ~13 children; generous headroom
     // Each child is snapshotted with its slot layout region: the clear destroys the slots and the
@@ -230,7 +230,7 @@ bool InsertAtTopOfVBox(void* vbox, void* child) {
                 }
             }
         } else if (n > kMaxList) {
-            UE_LOGW("engine: InsertAtTopOfVBox -- VerticalBox has %d children (> cap %d); "
+            UE_LOGW("engine: InsertIntoVBox -- VerticalBox has %d children (> cap %d); "
                     "appending at bottom instead (no ClearChildren)", n, kMaxList);
         }
     }
@@ -247,15 +247,17 @@ bool InsertAtTopOfVBox(void* vbox, void* child) {
     };
     if (prevN > 0 && g_biClearChildrenFn) {
         { ParamFrame cf(g_biClearChildrenFn); Call(vbox, cf); }
-        addToVBox(child);                                    // ours -> index 0 (top)
-        for (int i = 0; i < prevN; ++i) {                    // originals re-added below,
-            addToVBox(prev[i]);                              // each with its layout restored
+        const int at = index < 0 ? 0 : (index > prevN ? prevN : index);
+        for (int i = 0; i <= prevN; ++i) {
+            if (i == at) addToVBox(child);                   // ours takes its index among the originals,
+            if (i == prevN) break;
+            addToVBox(prev[i]);                              // each original re-added with its layout restored
             restoreLayout(prev[i], prevLayout[i]);
         }
-        UE_LOGI("engine: InsertAtTopOfVBox inserted at TOP (%d items re-added below, layouts restored)", prevN);
+        UE_LOGI("engine: InsertIntoVBox inserted at index %d (%d items re-added around it, layouts restored)", at, prevN);
     } else {
         addToVBox(child);
-        UE_LOGW("engine: InsertAtTopOfVBox -- list snapshot empty (n=%d); appended at bottom", prevN);
+        UE_LOGW("engine: InsertIntoVBox -- list snapshot empty (n=%d); appended at bottom", prevN);
     }
     return true;
 }
@@ -342,7 +344,7 @@ bool SpawnScreenTextWidget(void* outer, int zOrder, FVector2D alignment, FVector
     return true;
 }
 
-bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton) {
+bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton, int index) {
     void* const caller = _ReturnAddress();
     if (outButton) *outButton = nullptr;
     if (!refButton || !label) return false;
@@ -355,7 +357,7 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
 
     // The reference button lives in a list panel, a vertical box; our button goes into that box,
     // so it auto-positions like the other items with no canvas-anchor arithmetic, then is
-    // reordered to the top.
+    // reordered to `index`.
     void* refSlot = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(refButton) + P::off::UWidget_Slot);
     void* listBox = refSlot ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(refSlot) + P::off::UPanelSlot_Parent) : nullptr;
     if (!listBox || !g_npAddChildVBoxFn) {
@@ -422,9 +424,9 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
     // identical one and its correctness turns on which trailing bytes are zeroed.
     ue_wrap::umg::CloneButtonStyle(button, refButton);
 
-    // Insert at the top of the box, above NEW GAME, through the shared reorder, which falls back to
+    // Insert at `index` of the box (0 is above NEW GAME), through the shared reorder, which falls back to
     // a bottom append rather than leave the menu unrestorable.
-    InsertAtTopOfVBox(listBox, button);
+    InsertIntoVBox(listBox, button, index);
 
     // Match the reference item's slot layout (padding, alignment, size) so our button sits
     // exactly like NEW GAME. The slot was created fresh with defaults; the reference's layout
@@ -502,8 +504,8 @@ bool InjectTextRowAbove(void* refText, const wchar_t* initial,
 
     // Insert as the top row of the container, above every label row, then clone the reference
     // row's slot layout into our fresh slot, so our line carries the same indent and spacing.
-    if (!InsertAtTopOfVBox(vbox, txt)) {
-        UE_LOGE("engine: InjectTextRowAbove -- InsertAtTopOfVBox failed");
+    if (!InsertIntoVBox(vbox, txt, 0)) {
+        UE_LOGE("engine: InjectTextRowAbove -- InsertIntoVBox failed");
         return false;
     }
     {
