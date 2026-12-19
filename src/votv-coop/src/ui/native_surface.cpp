@@ -1,0 +1,248 @@
+// ui/native_surface.cpp -- see ui/native_surface.h.
+
+#include "ui/native_surface.h"
+
+#include "ui/multiplayer_menu.h"       // IsPauseMenuOpen: the pause menu owns the player's input
+#include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/gc_pin.h"
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/input_mode.h"
+#include "ue_wrap/engine/slate_brush.h"
+#include "ue_wrap/engine/world_identity.h"
+
+#include <atomic>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace ui::native_surface {
+namespace {
+
+namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
+namespace IM = ue_wrap::input_mode;
+namespace WI = ue_wrap::world_identity;
+namespace GT = ue_wrap::game_thread;
+
+struct Entry {
+    uint32_t id = 0;
+    ue_wrap::GcPin pin;
+    void* root = nullptr;
+    int32_t idx = -1;
+    int z = 0;
+    Input input = Input::None;
+    Callbacks cb;
+    bool onViewport = false;
+    bool setMode = false;     // Show put the input mode UI-only, so Hide puts it back
+    bool setCursor = false;   // Show turned the cursor on, so Hide turns it off
+    uint32_t worldGen = 0;    // world_identity::Generation() when it went on the viewport
+};
+
+std::vector<Entry> g_entries;   // game thread only, in the order Show was called
+uint32_t g_nextId = 0;
+std::atomic<bool> g_initQueued{false};
+bool g_inited = false;
+std::vector<ReadyFn> g_ready;
+
+bool AnyModalShown() {
+    for (const Entry& e : g_entries)
+        if (e.onViewport && e.input == Input::Modal) return true;
+    return false;
+}
+
+// A menu owns the player's input in the menu world and while the pause menu is up; only the world in play, with no pause menu,
+// leaves a modal to take the mode itself. Unknown (a travel in flight) is the menu's: nothing is set that cannot be given back.
+bool MenuOwnsInput() {
+    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || coop::multiplayer_menu::IsPauseMenuOpen();
+}
+
+void Deliver(Key key) {
+    KeyHandler fn = nullptr;
+    for (const Entry& e : g_entries)
+        if (e.onViewport && e.input == Input::Modal && e.cb.onKey) fn = e.cb.onKey;
+    if (fn) fn(key);
+}
+
+// On the window procedure's thread: hand the key to the game thread, which owns the surfaces.
+void OnKeySink(Key key) {
+    GT::Post([key] { Deliver(key); });
+}
+
+void UpdateSink() {
+    bool want = false;
+    for (const Entry& e : g_entries)
+        if (e.onViewport && e.input == Input::Modal && e.cb.onKey) want = true;
+    ui::native_keys::SetModalKeySink(want ? &OnKeySink : nullptr);
+}
+
+bool ShowNow(Entry& e) {
+    E::SetWidgetVisibility(e.root, 0);   // Visible: the scrim of a dialog takes the clicks
+    if (!E::AddWidgetToViewport(e.root, e.z)) {
+        UE_LOGE("native_surface: AddToViewport refused surface %u (root %p) -- it cannot show", e.id, e.root);
+        return false;
+    }
+    e.onViewport = true;
+    e.worldGen = WI::Generation();
+    if (e.input == Input::Modal && !MenuOwnsInput()) {
+        void* const pc = IM::LocalPlayerController();
+        bool wasShown = true;
+        const bool read = pc && IM::CursorShown(pc, wasShown);
+        e.setMode = pc && IM::SetUiOnly(pc, e.root);
+        e.setCursor = read && !wasShown && IM::SetCursorShown(pc, true);
+        if (!e.setMode || (read && !wasShown && !e.setCursor))
+            UE_LOGE("native_surface: surface %u is up over the world but the input hand-over failed (controller=%p "
+                    "uiOnly=%d cursor read=%d set=%d) -- the player may be unable to answer it", e.id, pc,
+                    e.setMode ? 1 : 0, read ? 1 : 0, e.setCursor ? 1 : 0);
+    }
+    return true;
+}
+
+// Off the viewport if it is still live (the engine drops a dead world's viewport widgets itself); the input given back only
+// when asked: after a level travel the controller is the next world's, which sets its own mode.
+void TakeOff(Entry& e, bool restoreInput) {
+    if (e.onViewport && R::IsLiveByIndex(e.root, e.idx)) E::RemoveWidgetFromViewport(e.root);
+    e.onViewport = false;
+    if (restoreInput && (e.setMode || e.setCursor)) {
+        if (void* const pc = IM::LocalPlayerController()) {
+            if (e.setCursor) IM::SetCursorShown(pc, false);
+            if (e.setMode) IM::SetGameOnly(pc);
+        }
+    }
+    e.setMode = e.setCursor = false;
+}
+
+void Pump() {
+    for (size_t i = 0; i < g_entries.size();) {
+        Entry& e = g_entries[i];
+        if (e.onViewport || (e.input == Input::Modal && AnyModalShown())) { ++i; continue; }
+        if (!ViewportReady()) break;
+        if (!ShowNow(e)) { g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i)); continue; }
+        ++i;
+    }
+    UpdateSink();
+}
+
+void NotifyReady() {
+    Pump();
+    const std::vector<ReadyFn> copy = g_ready;
+    for (ReadyFn fn : copy) fn();
+}
+
+// Drops the shown surfaces (all of them, or the ones shown in an earlier world), then tells their owners.
+void ReleaseShown(bool all) {
+    std::vector<ReleasedFn> told;
+    const uint32_t gen = WI::Generation();
+    for (size_t i = 0; i < g_entries.size();) {
+        Entry& e = g_entries[i];
+        if (!e.onViewport || (!all && e.worldGen == gen)) { ++i; continue; }
+        TakeOff(e, /*restoreInput*/ false);
+        UE_LOGI("native_surface: surface %u released (%s) -- hidden and unpinned", e.id, all ? "the menu went" : "level travel");
+        if (e.cb.onReleased) told.push_back(e.cb.onReleased);
+        g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    UpdateSink();
+    for (ReleasedFn fn : told) fn();
+    NotifyReady();
+}
+
+void OnWorldEdge() noexcept {
+    GT::Post([] { ReleaseShown(false); });
+}
+
+bool OnMenuReady(void*, void* const*) {
+    GT::Post([] {
+        // The menu is up: the assets load and a world context exists, so the brush selftest can run (once).
+        static bool s_selftest = false;
+        if (!s_selftest) { s_selftest = true; ue_wrap::slate_brush::RunSelftest(); }
+        NotifyReady();
+    });
+    return true;
+}
+
+void OnMenuGone(void*) {
+    GT::Post([] { ReleaseShown(true); });
+}
+
+void InitOnGameThread() {
+    if (g_inited) return;
+    g_inited = true;
+    WI::AddWorldChangeListener(&OnWorldEdge);
+    static const wchar_t* const kNames[] = {ue_wrap::profile::name::UiMenuClass};
+    if (!ue_wrap::class_ready::Watch(kNames, 1, &OnMenuReady, &OnMenuGone, nullptr))
+        UE_LOGE("native_surface: class_ready refused the ui_menu_C watch -- a surface is not released when the menu goes");
+}
+
+}  // namespace
+
+bool ViewportReady() {
+    if (!WI::CurrentWorld()) return false;
+    ue_wrap::FVector2D v;
+    return E::GetViewportSize(v) && v.X > 0.f && v.Y > 0.f;
+}
+
+void Init() {
+    if (g_initQueued.exchange(true)) return;
+    GT::Post([] { InitOnGameThread(); });
+}
+
+void AddReadyListener(ReadyFn fn) {
+    UE_ASSERT_GAME_THREAD("native_surface::AddReadyListener");
+    if (!fn) return;
+    for (ReadyFn f : g_ready)
+        if (f == fn) return;
+    g_ready.push_back(fn);
+}
+
+Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks) {
+    UE_ASSERT_GAME_THREAD("native_surface::Show");
+    InitOnGameThread();
+    if (!rootWidget) return {};
+    Entry e;
+    if (!e.pin.Pin(rootWidget)) {
+        UE_LOGE("native_surface: root %p could not be pinned -- the surface is not shown", rootWidget);
+        return {};
+    }
+    e.id = ++g_nextId;
+    e.root = rootWidget;
+    e.idx = R::InternalIndexOf(rootWidget);
+    e.z = zOrder;
+    e.input = input;
+    e.cb = callbacks;
+    const uint32_t id = e.id;
+    g_entries.push_back(std::move(e));
+    Pump();
+    return Handle{id};
+}
+
+void Hide(Handle handle) {
+    UE_ASSERT_GAME_THREAD("native_surface::Hide");
+    if (!handle.valid()) return;
+    for (size_t i = 0; i < g_entries.size(); ++i) {
+        if (g_entries[i].id != handle.id) continue;
+        TakeOff(g_entries[i], /*restoreInput*/ true);
+        g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));   // the pin goes with the entry
+        Pump();   // the next waiting modal takes its turn
+        return;
+    }
+}
+
+bool IsShown(Handle handle) {
+    for (const Entry& e : g_entries)
+        if (e.id == handle.id) return e.onViewport;
+    return false;
+}
+
+bool IsWaiting(Handle handle) {
+    for (const Entry& e : g_entries)
+        if (e.id == handle.id) return !e.onViewport;
+    return false;
+}
+
+int HeldCount() { return static_cast<int>(g_entries.size()); }
+
+}  // namespace ui::native_surface

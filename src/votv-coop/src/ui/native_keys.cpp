@@ -20,6 +20,8 @@ Key g_escape;
 
 std::atomic<int> g_nav[3];   // Up, Down, Enter: key-down messages not yet taken
 
+std::atomic<ModalKeySink> g_modalSink{nullptr};   // set while a modal native surface with a key handler is up
+
 int NavSlot(uintptr_t vk) {
     switch (vk) {
     case VK_UP: return 0;
@@ -83,16 +85,27 @@ void ResetNav() {
     for (auto& n : g_nav) n.store(0, std::memory_order_release);
 }
 
-void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+void SetModalKeySink(ModalKeySink sink) { g_modalSink.store(sink, std::memory_order_release); }
+
+bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (msg == WM_KILLFOCUS) {
         Drop(g_escape);
-        return;
+        return false;
+    }
+    // A modal surface owns Escape and Enter while it shows: the key-down is its alone, so the screens beneath do not record
+    // it and the game never sees it (an Escape that closed a dialog must not also close the browser or open the pause menu).
+    if (msg == WM_KEYDOWN && (wParam == VK_ESCAPE || wParam == VK_RETURN)) {
+        if (const ModalKeySink sink = g_modalSink.load(std::memory_order_acquire)) {
+            if ((lParam & kWasDown) == 0) sink(wParam == VK_ESCAPE ? ModalKey::Back : ModalKey::Confirm);
+            return true;
+        }
     }
     if (wParam == VK_ESCAPE) Record(g_escape, msg, lParam);
     if (msg == WM_KEYDOWN) {
         const int slot = NavSlot(wParam);
         if (slot >= 0) g_nav[slot].fetch_add(1, std::memory_order_acq_rel);
     }
+    return false;
 }
 
 }  // namespace ui::native_keys

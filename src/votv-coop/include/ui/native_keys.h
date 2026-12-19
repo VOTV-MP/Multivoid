@@ -35,9 +35,20 @@ int TakeNav(Nav key);
 // The screen became live: presses before it are not its.
 void ResetNav();
 
+// The two keys a modal native surface takes (ui/native_surface): Escape is Back, Enter is Confirm.
+enum class ModalKey : uint8_t { Back, Confirm };
+using ModalKeySink = void (*)(ModalKey key);
+
+// Sets (or, with null, clears) the modal key sink: while one is set, a key-down of Escape or Enter is consumed by
+// OnWindowMessage, the game and the screens beneath never see it, and the sink is called with it (once per press, never for an
+// auto-repeat). The sink runs on the window procedure's thread and must only hand the key on (native_surface posts it to the
+// game thread). With none set, nothing changes. Any thread.
+void SetModalKeySink(ModalKeySink sink);
+
 // Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's navigation keys, and
-// drops a press in progress when the window loses the keyboard, whose release it will never see.
-void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
+// drops a press in progress when the window loses the keyboard, whose release it will never see. True when a modal key sink consumed the
+// message (the caller drops it: the game must not see it).
+bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 
 // A screen's reading of Escape: the release edge of a press that began while the screen was live. A press held as the
 // screen opens (the one that opened it) is not the screen's, so its release does nothing; the first Take after Reset

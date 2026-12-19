@@ -388,7 +388,11 @@ static bool WindowMessageBody(void* hwndRaw, unsigned msg, uintptr_t wParam, int
     ui::overlay_diag::NoteWndProcMsg(msg);
     ui::overlay_diag::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);   // a drill's posted pointer, while it holds it
-    ui::native_keys::OnWindowMessage(msg, wParam, lParam);      // Escape, which the native screens read as messages
+    // Escape, which the native screens read as messages; a modal native surface takes Escape and Enter whole.
+    if (ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
+        result = 0;
+        return true;
+    }
     // A surface that cannot draw must not open: ImGui draws every surface, so the hotkeys below act
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
     // recentre and the game's keys alone under an RHI the overlay does not present through.

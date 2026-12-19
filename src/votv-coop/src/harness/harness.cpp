@@ -71,6 +71,7 @@
 #include "ui/console.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/pause_players/pause_players.h"
+#include "ui/native_surface.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
@@ -631,6 +632,8 @@ void Start() {
     // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a
     // bounded retry. On by default; [coop] multiplayer_menu_off=1 disables it.
     coop::multiplayer_menu::Init();
+    // The native surfaces' own release watches, queued for the game thread (the brush selftest runs when the menu is up).
+    ui::native_surface::Init();
 
     // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before
     // any session can exist.
