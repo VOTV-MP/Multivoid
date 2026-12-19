@@ -1280,6 +1280,18 @@ msgstr "[[On the radio]]"
 msgid "Online"
 msgstr "[[Online]]"
 
+msgid "Online services"
+msgstr "[[Online services]]"
+
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
+msgstr "[[Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services.]]"
+
+msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
+msgstr "[[Online services are off. Turn them on in Settings > Multiplayer to use the relay.]]"
+
+msgid "Online services: server list, hosting list, relay"
+msgstr "[[Online services: server list, hosting list, relay]]"
+
 msgid "Only the host can do this."
 msgstr "[[Only the host can do this.]]"
 
@@ -2320,6 +2332,9 @@ msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] "[[Up:    %1$s now,  %2$s total,  %3$llu packet]]"
 msgstr[1] "[[Up:    %1$s now,  %2$s total,  %3$llu packets]]"
 
+msgid "Update check off (Settings > Multiplayer > Online services)"
+msgstr "[[Update check off (Settings > Multiplayer > Online services)]]"
+
 msgid "Update notice"
 msgstr "[[Update notice]]"
 
@@ -2409,6 +2424,9 @@ msgstr "[[What you expected]]"
 
 msgid "When"
 msgstr "[[When]]"
+
+msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr "[[When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
 
 msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
 msgstr "[[Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds.]]"

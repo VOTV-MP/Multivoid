@@ -70,7 +70,7 @@ msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s），%6$llu 个失败"
 msgid "%1$s (%2$llu KB)"
 msgstr "%1$s（%2$llu KB）"
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, fuzzy, c-format
 msgid "%1$s (dev; latest released b%2$d)"
 msgstr "%1$s（开发版；最新正式版 b%2$d）"
@@ -86,7 +86,7 @@ msgid "%1$s -- %2$llu file, %3$s"
 msgid_plural "%1$s -- %2$llu files, %3$s"
 msgstr[0] "%1$s —— %2$llu 个文件，%3$s"
 
-#: src/coop/session/session_manager.cpp src/ui/server_browser_panels.cpp
+#: src/coop/session/session_update_check.cpp src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
 msgstr "%1$s —— 有可用更新：%2$s"
@@ -96,7 +96,7 @@ msgstr "%1$s —— 有可用更新：%2$s"
 msgid "%1$s -- a build for your game: %2$s"
 msgstr "%1$s —— 适合你游戏的版本：%2$s"
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, fuzzy, c-format
 msgid "%1$s -- for your game: %2$s"
 msgstr "%1$s —— 适合你的游戏：%2$s"
@@ -106,7 +106,7 @@ msgstr "%1$s —— 适合你的游戏：%2$s"
 msgid "%1$s -- left out: %2$s"
 msgstr "%1$s —— 已排除：%2$s"
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, fuzzy, c-format
 msgid "%1$s -- newest: %2$s for VOTV %3$s"
 msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
@@ -425,7 +425,7 @@ msgid "%llu server"
 msgid_plural "%llu servers"
 msgstr[0] "%llu 个服务器"
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/session_update_check.cpp
 #, fuzzy, c-format
 msgid "%s (latest)"
 msgstr "%s（最新）"
@@ -624,8 +624,9 @@ msgid "Already in"
 msgstr "已在其中"
 
 #: src/ui/host_bar.cpp src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Already starting..."
-msgstr ""
+msgstr "正在启动..."
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 #, fuzzy
@@ -678,8 +679,9 @@ msgid "Another player is using that item."
 msgstr "另一名玩家正在使用那件物品。"
 
 #: src/ui/host_session_settings.cpp
+#, fuzzy
 msgid "Anyone"
-msgstr ""
+msgstr "任何人"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -977,24 +979,24 @@ msgid "Could not send the identity proof to the host."
 msgstr "无法把身份证明发送给房主。"
 
 #: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Could not start multiplayer: %s"
-msgstr ""
-
-#: src/coop/session/host_state.cpp
-#, c-format
-msgid "Could not start multiplayer: [%1$s] %2$s"
-msgstr ""
+msgstr "无法启动多人游戏：%s"
 
 #: src/coop/session/host_state.cpp
 #, fuzzy, c-format
-#| msgid "Host failed [%1$s]: %2$s (%3$s)"
+msgid "Could not start multiplayer: [%1$s] %2$s"
+msgstr "无法启动多人游戏：[%1$s] %2$s"
+
+#: src/coop/session/host_state.cpp
+#, fuzzy, c-format
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr "开房失败 [%1$s]：%2$s（%3$s）"
 
 #: src/coop/session/host_start.cpp
+#, fuzzy
 msgid "Could not start multiplayer: another host action is still running."
-msgstr ""
+msgstr "无法启动多人游戏：另一个房主操作仍在进行中。"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
@@ -1347,13 +1349,13 @@ msgstr "房主密钥"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
-#| msgid "Host a game"
 msgid "Host this game"
 msgstr "创建游戏"
 
 #: src/ui/host_bar.cpp
+#, fuzzy
 msgid "Host this game (multiplayer)"
-msgstr ""
+msgstr "创建这局游戏（多人游戏）"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1362,7 +1364,6 @@ msgstr "房主工具"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
-#| msgid "Hosted with: %s"
 msgid "Hosted with"
 msgstr "开房方式"
 
@@ -1487,8 +1488,9 @@ msgid "Listed"
 msgstr "已列出"
 
 #: src/coop/session/host_start.cpp
+#, fuzzy
 msgid "Listed: friends find you in Join a game."
-msgstr ""
+msgstr "已列出：好友可在「加入游戏」中找到你。"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1600,8 +1602,9 @@ msgid "Move"
 msgstr "移动"
 
 #: src/coop/session/host_state.cpp
+#, fuzzy
 msgid "Multiplayer cancelled: you left the world."
-msgstr ""
+msgstr "多人游戏已取消：你离开了世界。"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
@@ -1767,8 +1770,9 @@ msgid "No password"
 msgstr "无密码"
 
 #: src/coop/session/host_start.cpp
+#, fuzzy
 msgid "No password is set, so this game is open to anyone."
-msgstr ""
+msgstr "未设置密码，所以任何人都可以加入这局游戏。"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1902,6 +1906,26 @@ msgstr "在电台中"
 msgid "Online"
 msgstr "在线"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Online services"
+msgstr "在线服务"
+
+#: src/ui/server_browser_panels.cpp
+#, fuzzy
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
+msgstr "在线服务已关闭。除非你开启它们，Multivoid 不会联系任何服务器：设置 > 多人游戏 > 在线服务。"
+
+#: src/coop/net/end_reason.cpp
+#, fuzzy
+msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
+msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏 中开启。"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Online services: server list, hosting list, relay"
+msgstr "在线服务：服务器列表、房间列表、中继"
+
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "Only the host can do this."
@@ -1933,9 +1957,9 @@ msgid "Open port"
 msgstr "开放端口"
 
 #: src/coop/session/host_start.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Open port %u for friends outside your network."
-msgstr ""
+msgstr "为你网络之外的好友开放端口 %u。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -1980,8 +2004,9 @@ msgid "Physics"
 msgstr "物理"
 
 #: src/ui/host_bar.cpp
+#, fuzzy
 msgid "Pick a save first"
-msgstr ""
+msgstr "请先选择一个存档"
 
 #: src/ui/server_browser_actions.cpp
 #, fuzzy
@@ -2285,9 +2310,9 @@ msgid "Save report"
 msgstr "保存报告"
 
 #: src/ui/host_session_settings.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Save: %s. Friends join from Multiplayer > Join a game."
-msgstr ""
+msgstr "存档：%s。好友通过 多人游戏 > 加入游戏 加入。"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -2358,8 +2383,9 @@ msgid "Server description"
 msgstr "服务器描述"
 
 #: src/coop/session/host_start.cpp
+#, fuzzy
 msgid "Server list unreachable: hosting by address."
-msgstr ""
+msgstr "服务器列表无法访问：可通过 IP 加入。"
 
 #: src/ui/browser_input_screens.cpp
 msgid "Server password"
@@ -2387,7 +2413,6 @@ msgstr "会话"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
-#| msgid "Session settings"
 msgid "Session name"
 msgstr "会话设置"
 
@@ -2421,8 +2446,9 @@ msgid "Show in server browser"
 msgstr "显示在服务器浏览器中"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Show in the server browser"
-msgstr ""
+msgstr "显示在服务器浏览器中"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2591,7 +2617,6 @@ msgstr "已开始。"
 
 #: src/coop/session/host_start.cpp
 #, fuzzy
-#| msgid "Starting..."
 msgid "Starting multiplayer..."
 msgstr "正在启动..."
 
@@ -3489,7 +3514,6 @@ msgstr "输入 /help 查看指令。"
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy
-#| msgid "Type a password, or choose \"Anyone can join\"."
 msgid "Type a password, or set Who may join to Anyone."
 msgstr "请输入密码，或选择「任何人都可以加入」。"
 
@@ -3543,6 +3567,11 @@ msgstr "脱困"
 msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
 msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] "上行：%1$s 当前，%2$s 累计，%3$llu 个数据包"
+
+#: src/ui/multiplayer_menu.cpp
+#, fuzzy
+msgid "Update check off (Settings > Multiplayer > Online services)"
+msgstr "更新检查已关闭（设置 > 多人游戏 > 在线服务）"
 
 #: src/ui/fonts.cpp
 #, fuzzy
@@ -3682,6 +3711,11 @@ msgstr "你期望的结果"
 msgid "When"
 msgstr "时间"
 
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr "开启时，Multivoid 会联系它的服务器列表（公开游戏、列出你创建的游戏、更新和鸣谢检查），并使用它的中继，让你无需端口转发即可通过互联网加入。关闭时，不会建立任何新的连接：在你自己的网络中游玩，使用通过 IP 加入，或使用像 Radmin 这样的 VPN 组网。正在进行的游戏会保持连接直到结束。"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
@@ -3708,8 +3742,9 @@ msgid "White"
 msgstr "白色"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgid "Who may join"
-msgstr ""
+msgstr "谁可以加入"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -4773,9 +4808,10 @@ msgid "x"
 msgstr "x"
 
 #: src/ui/host_session_settings_build.cpp
+#, fuzzy
 msgctxt "field hint"
 msgid "(none)"
-msgstr ""
+msgstr "（无）"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy

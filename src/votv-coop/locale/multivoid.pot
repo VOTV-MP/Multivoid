@@ -1654,6 +1654,22 @@ msgstr ""
 msgid "Online"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Online services"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Online services: server list, hosting list, relay"
+msgstr ""
+
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
 msgid "Only the host can do this."
 msgstr ""
@@ -3006,6 +3022,10 @@ msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/multiplayer_menu.cpp
+msgid "Update check off (Settings > Multiplayer > Online services)"
+msgstr ""
+
 #: src/ui/fonts.cpp
 msgid "Update notice"
 msgstr ""
@@ -3122,6 +3142,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "When"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
