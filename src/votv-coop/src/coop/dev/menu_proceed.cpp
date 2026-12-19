@@ -45,6 +45,8 @@ using ue_wrap::ParamFrame;
 namespace {
 
 std::atomic<bool> g_running{false};
+std::atomic<bool> g_armed{false};   // Init found VOTVCOOP_MENU_PROCEED=1
+std::atomic<bool> g_ready{false};   // the menu is up, the Join a game button is injected and the helper has said MENU-SHOT READY
 
 // What the thread reads off the game each poll. Every field is read on the game thread.
 struct Probe {
@@ -172,6 +174,7 @@ DWORD WINAPI Thread(LPVOID) {
         Fail("the Join a game button was not injected", p);
         return 0;
     }
+    g_ready.store(true);
     UE_LOGW("menu_proceed: MENU-SHOT READY");  // capture the window here
     g_running.store(false);
     return 0;
@@ -179,9 +182,13 @@ DWORD WINAPI Thread(LPVOID) {
 
 }  // namespace
 
+bool Armed() { return g_armed.load(); }
+bool Ready() { return g_ready.load(); }
+
 void Init() {
     char v[8] = {};
     if (::GetEnvironmentVariableA("VOTVCOOP_MENU_PROCEED", v, sizeof(v)) == 0 || v[0] != '1') return;
+    g_armed.store(true);
     UE_LOGW("menu_proceed: VOTVCOOP_MENU_PROCEED=1 -- TEST helper armed (gameplay -> transition to main menu)");
     if (g_running.exchange(true)) return;
     if (HANDLE t = ::CreateThread(nullptr, 0, &Thread, nullptr, 0, nullptr)) ::CloseHandle(t);

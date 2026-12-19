@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_cursor.h"
+#include "coop/dev/menu_proceed.h"
 #include "hs_probe_detail.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
@@ -47,6 +48,7 @@ constexpr int      kBoundTicks = 600;
 constexpr uint64_t kMenuBoundMs = 180000;
 constexpr uint64_t kWorldBoundMs = 300000;
 constexpr uint64_t kCoverBoundMs = 10000;   // a target read covered at every point of its grid is asked again this long
+constexpr uint64_t kEffectBoundMs = 3000;   // a handled release is given this long for its page or selection to follow
 constexpr int      kStartPage = 9, kSlotPage = 4;   // ui_menu_C::switcher_widgets: the mode choice and the slot screen
 
 enum class Step { Boot, WaitMenu, Press, Measure, WaitWorld, Done };
@@ -64,6 +66,7 @@ uint64_t g_stepMs = 0;          // when the current wait began
 bool    g_rowScrolled = false;
 uint64_t g_coverMs = 0;         // when the current target was first read covered (0 = not covered)
 uint64_t g_lastCoverLog = 0;
+uint64_t g_handledMs = 0;       // when the release was first read handled with its effect still missing (0 = not yet)
 void*   g_row = nullptr;
 std::wstring g_slot;
 PC::Aim g_aim;
@@ -261,11 +264,18 @@ void PressTick(void* menu) {
                 PC::Forget(g_aim);
                 GoP(PStep::Aim);
                 g_coverMs = 0;
+                g_handledMs = 0;
                 if (++g_target >= kTargets) Go(Step::Measure);
                 return;
             }
             if (PC::ClickHandled(g_aim)) {
-                Finish(false, "the click on %s was handled and its page or selection did not follow", NameOf(g_target));
+                // The page switch can follow the handled release by a tick or more: poll the effect, bounded.
+                const uint64_t handledNow = ::GetTickCount64();
+                if (g_handledMs == 0) g_handledMs = handledNow;
+                if (handledNow - g_handledMs >= kEffectBoundMs) {
+                    Finish(false, "the click on %s was handled and its page or selection did not follow within %llu ms, switcher index %d",
+                           NameOf(g_target), static_cast<unsigned long long>(handledNow - g_handledMs), ActiveIndex(menu));
+                }
                 return;
             }
             if (++g_ticks >= kBoundTicks) Finish(false, "the posted release on %s was never handled", NameOf(g_target));
@@ -309,8 +319,11 @@ void Tick() {
         case Step::WaitMenu: {
             void* const menu = ue_wrap::ui_menu::GamemodeMenu();
             if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu) || !NS::DonorField(menu, L"button_start") ||
-                !NS::DonorField(menu, L"umg_saveSlots")) {
-                if (now - g_stepMs >= kMenuBoundMs) Finish(false, "the main menu never came up");
+                !NS::DonorField(menu, L"umg_saveSlots") ||
+                // An armed menu helper stages the menu after it is up (it injects the Join button and can reset the switcher);
+                // pressing before its ready point presses a menu that is about to change. Unarmed, there is no staging to wait on.
+                (coop::dev::menu_proceed::Armed() && !coop::dev::menu_proceed::Ready())) {
+                if (now - g_stepMs >= kMenuBoundMs) Finish(false, "the main menu never came up and staged (helper armed %d, ready %d)", coop::dev::menu_proceed::Armed() ? 1 : 0, coop::dev::menu_proceed::Ready() ? 1 : 0);
                 return;
             }
             D::LogLevel("at the main menu");

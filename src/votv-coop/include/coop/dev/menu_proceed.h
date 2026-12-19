@@ -20,4 +20,11 @@ namespace coop::dev::menu_proceed {
 // Proceed handler once ui_menu_C is live. No-op otherwise.
 void Init();
 
+// True when Init found the helper armed (VOTVCOOP_MENU_PROCEED=1); false on a run that never arms it.
+bool Armed();
+
+// True once an armed helper has brought the main menu up and injected the Join a game button, its last staging step (the point
+// where it logs MENU-SHOT READY). Any thread.
+bool Ready();
+
 }  // namespace coop::dev::menu_proceed
