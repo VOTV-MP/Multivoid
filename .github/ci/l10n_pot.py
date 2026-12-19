@@ -15,6 +15,10 @@ file-name references and no line numbers, so the template changes only when a st
 Usage:
   l10n_pot.py            writes the template and the pseudo-locale (locale/en_XA.po)
   l10n_pot.py --check    the gate: exits 1 on a stale template or pseudo-locale, or on any rule below
+  l10n_pot.py --merge <pack.po>
+                         rewrites a pack against the template, as msgmerge does (the drafts a reviewer works from);
+                         refused while the template is stale. The pack tooling is l10n_pack.py.
+  --root <dir>           with any of the above: the repository root to read and write, for the drill's fixture tree
 
 The gate's rules (the translation layer's design, WP-4):
   1. an extraction call or marker with a literal argument in a file outside the allowlist;
@@ -24,12 +28,19 @@ The gate's rules (the translation layer's design, WP-4):
      not numbered, or a plural pair whose msgids differ in their conversions;
   4. an l10n::Fmt or l10n::FmtSpan call whose format is an l10n::T family call on literals and whose argument count
      differs from that msgid's conversions;
-  5. a shipped pack (locale/*.po) holding a msgid the template does not.
+  5. a shipped pack (locale/*.po) holding a msgid the template does not;
+  6. a non-empty msgstr of a shipped pack, a fuzzy draft included, that the runtime's printf check would refuse.
+The check also prints, for every pack but the pseudo-locale, how much of it a person has reviewed; counts never fail.
 """
 
 import pathlib
 import re
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from l10n_pack import conversions, count_pack, merge_pack, pack_report, quote, signature  # noqa: E402
+# Re-exported: the scripts that read a pack through this module (the lane's drafting tools) keep their names.
+from l10n_pack import holders, merge_text, parse_po, read_text, same_holders  # noqa: E402,F401
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MOD = ROOT / "src" / "votv-coop"
@@ -262,65 +273,6 @@ def literal(arg):
     return "".join(v for _, v, _ in arg)
 
 
-# ---- the conversion grammar (the layer's printf_check, in Python) -------------------------------------------
-
-CONV = re.compile(r"%(?:(?P<num>[0-9]{1,3})\$)?(?P<flags>[-+ #0]*)(?P<width>[0-9]*)(?:\.(?P<prec>[0-9]*))?"
-                  r"(?P<len>ll|l|z)?(?P<type>.)?")
-
-
-def conversions(fmt):
-    """[(argno, type, length)] or raises ValueError with the reason, for a msgid with a '%'."""
-    out, numbered, i = [], None, 0
-    while i < len(fmt):
-        if fmt[i] != "%":
-            i += 1
-            continue
-        if fmt[i + 1:i + 2] == "%":
-            i += 2
-            continue
-        m = CONV.match(fmt, i)
-        t = m.group("type")
-        flags = m.group("flags")
-        if t is None:
-            raise ValueError("a conversion without its type")
-        if t == "n":
-            raise ValueError("a '%n' conversion")
-        if t not in "diuxXofFeEgGs":
-            raise ValueError("a conversion type outside d i u x X o f F e E g G s")
-        if len(set(flags)) != len(flags):
-            raise ValueError("a repeated flag")
-        if len(m.group("width")) > 2 or (m.group("prec") or "").__len__() > 2:
-            raise ValueError("a width or precision of more than two digits")
-        if m.group("prec") is not None and t == "s":
-            raise ValueError("a precision on %s")
-        if m.group("len") and t not in "diuxXo":
-            raise ValueError("a length modifier on a non-integer type")
-        if "0" in flags and t == "s":
-            raise ValueError("a '0' flag on %s")
-        if ("+" in flags or " " in flags) and t not in "difFeEgG":
-            raise ValueError("a '+' or ' ' flag on an unsigned or string type")
-        if "#" in flags and t not in "xXofFeEgG":
-            raise ValueError("a '#' flag on a type it has no form for")
-        has = m.group("num") is not None
-        if numbered is None:
-            numbered = has
-        elif numbered != has:
-            raise ValueError("numbered and unnumbered conversions mixed")
-        arg = int(m.group("num")) if has else len(out) + 1
-        out.append((arg, "d" if t == "i" else t, m.group("len") or ""))
-        i = m.end()
-    nums = sorted(a for a, _, _ in out)
-    if nums != list(range(1, len(out) + 1)):
-        raise ValueError("an argument read twice or a gap in the numbers")
-    if len(out) > 16:
-        raise ValueError("more than 16 conversions")
-    return out
-
-
-def signature(fmt):
-    return sorted(conversions(fmt)) if "%" in fmt else []
-
-
 # ---- the scan -------------------------------------------------------------------------------------------------
 
 def widget_names():
@@ -407,15 +359,6 @@ def scan():
     return entries, problems
 
 
-def quote(s):
-    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t").replace("\r", "\\r")
-    parts = s.split("\n")
-    if len(parts) == 1:
-        return '"%s"' % s
-    lines = [p + "\\n" for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
-    return '""\n' + "\n".join('"%s"' % p for p in lines)
-
-
 def render(entries):
     out = [HEADER.rstrip("\n")]
     for (ctx, msgid) in sorted(entries):
@@ -490,19 +433,56 @@ def pack_msgids(path):
     return pairs
 
 
+def is_stale(path, want):
+    have = path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.exists() else ""
+    return have != want
+
+
+def set_root(root):
+    global ROOT, MOD, TEMPLATE, PSEUDO, IMGUI_H
+    ROOT = pathlib.Path(root).resolve()
+    MOD = ROOT / "src" / "votv-coop"
+    TEMPLATE = MOD / "locale" / "multivoid.pot"
+    PSEUDO = MOD / "locale" / "en_XA.po"
+    IMGUI_H = MOD / "third_party" / "imgui" / "imgui.h"
+
+
 def main():
+    args = sys.argv[1:]
+    if "--root" in args:
+        at = args.index("--root")
+        if at + 1 >= len(args):
+            sys.exit("l10n_pot: --root takes the repository root")
+        set_root(args[at + 1])
     entries, problems = scan()
     text = render(entries)
     pseudo = render_pseudo(entries)
-    if "--check" in sys.argv[1:]:
+    if "--merge" in args:
+        at = args.index("--merge")
+        if at + 1 >= len(args):
+            sys.exit("l10n_pot: --merge takes the pack's path")
+        pack = pathlib.Path(args[at + 1])
+        if pack.stem == "en_XA":
+            sys.exit("l10n_pot: en_XA is generated; run without arguments")
+        if problems or is_stale(TEMPLATE, text):
+            sys.exit("l10n_pot: the template is stale -- run .github/ci/l10n_pot.py (or --check for why), then merge")
+        merge_pack(pack, TEMPLATE)
+        r, f, e, t = count_pack(pack)
+        print("l10n_pot: merged %s against the template (%d reviewed / %d fuzzy / %d empty, of %d)"
+              % (pack, r, f, e, t))
+        return 0
+    if "--check" in args:
         for path, want in ((TEMPLATE, text), (PSEUDO, pseudo)):
-            have = path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.exists() else ""
-            if have != want:
+            if is_stale(path, want):
                 problems.append("%s is stale -- run .github/ci/l10n_pot.py" % path.relative_to(ROOT).as_posix())
         known = set(entries)
         for po in sorted((MOD / "locale").glob("*.po")):
             for pair in sorted(pack_msgids(po) - known):
                 problems.append("%s holds %r, which the template does not" % (po.relative_to(ROOT).as_posix(), pair[1]))
+            if po.stem != "en_XA":
+                line, bad = pack_report(po)
+                print(line)
+                problems += bad
         for p in problems:
             print("l10n_pot: " + p)
         print("l10n_pot: %s (%d entries)" % ("FAIL" if problems else "PASS", len(entries)))

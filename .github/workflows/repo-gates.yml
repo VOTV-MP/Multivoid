@@ -189,6 +189,9 @@ jobs:
         run: |
           git submodule update --init --depth 1 src/votv-coop/third_party/imgui             || git submodule update --init src/votv-coop/third_party/imgui
 
+      - name: Pack merge drill (a pack merges against the template, the counts are said, a placeholder mismatch in a draft fails)
+        run: python3 .github/ci/l10n_merge_drill.py
+
       - name: Translation template gate (the template is current; only allowlisted files extract; call sites follow the rules)
         run: python3 .github/ci/l10n_pot.py --check
 

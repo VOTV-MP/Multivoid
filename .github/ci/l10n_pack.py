@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""l10n_pack -- reading, merging, counting and checking a translation pack (a locale/*.po file).
+
+The pack tooling of l10n_pot.py, which imports it: the PO string codec, the conversion grammar (the translation
+layer's printf_check, in Python), the parser, the msgmerge-style merge, the reviewed/fuzzy/empty counts and the
+placeholder check. No file here is the template's: every function takes the paths it reads.
+
+The placeholder check judges a translation as the runtime's po_reader.cpp finish() does, so a draft the check passes
+is a draft the game loads once a reviewer clears its fuzzy flag:
+  - a msgid without a '%' takes no '%' in its translation;
+  - otherwise the translation must parse, number its conversions only if the msgid does, hold as many conversions,
+    and agree per ARGUMENT NUMBER in type (`i` is `d`) and length; flags, width and precision may differ, and `%%`
+    is not a conversion;
+  - an unnumbered translation of a numbered msgid is read in order, so it must match in that order.
+"""
+
+import re
+import sys
+
+# ---- the conversion grammar ---------------------------------------------------------------------------------
+
+CONV = re.compile(r"%(?:(?P<num>[0-9]{1,3})\$)?(?P<flags>[-+ #0]*)(?P<width>[0-9]*)(?:\.(?P<prec>[0-9]*))?"
+                  r"(?P<len>ll|l|z)?(?P<type>.)?")
+
+
+def parse_format(fmt):
+    """([(argno, type, length)], numbered) of a format, or ValueError with the reason (the runtime's Parse)."""
+    out, numbered, i = [], None, 0
+    while i < len(fmt):
+        if fmt[i] != "%":
+            i += 1
+            continue
+        if fmt[i + 1:i + 2] == "%":
+            i += 2
+            continue
+        m = CONV.match(fmt, i)
+        t = m.group("type")
+        flags = m.group("flags")
+        if t is None:
+            raise ValueError("a conversion without its type")
+        if t == "n":
+            raise ValueError("a '%n' conversion")
+        if t not in "diuxXofFeEgGs":
+            raise ValueError("a conversion type outside d i u x X o f F e E g G s")
+        if len(set(flags)) != len(flags):
+            raise ValueError("a repeated flag")
+        if len(m.group("width")) > 2 or (m.group("prec") or "").__len__() > 2:
+            raise ValueError("a width or precision of more than two digits")
+        if m.group("prec") is not None and t == "s":
+            raise ValueError("a precision on %s")
+        if m.group("len") and t not in "diuxXo":
+            raise ValueError("a length modifier on a non-integer type")
+        if "0" in flags and t == "s":
+            raise ValueError("a '0' flag on %s")
+        if ("+" in flags or " " in flags) and t not in "difFeEgG":
+            raise ValueError("a '+' or ' ' flag on an unsigned or string type")
+        if "#" in flags and t not in "xXofFeEgG":
+            raise ValueError("a '#' flag on a type it has no form for")
+        has = m.group("num") is not None
+        if numbered is None:
+            numbered = has
+        elif numbered != has:
+            raise ValueError("numbered and unnumbered conversions mixed")
+        arg = int(m.group("num")) if has else len(out) + 1
+        out.append((arg, "d" if t == "i" else t, m.group("len") or ""))
+        i = m.end()
+    nums = sorted(a for a, _, _ in out)
+    if nums != list(range(1, len(out) + 1)):
+        raise ValueError("an argument read twice or a gap in the numbers")
+    if len(out) > 16:
+        raise ValueError("more than 16 conversions")
+    return out, bool(numbered)
+
+
+def conversions(fmt):
+    """[(argno, type, length)] or raises ValueError with the reason, for a msgid with a '%'."""
+    return parse_format(fmt)[0]
+
+
+def signature(fmt):
+    return sorted(conversions(fmt)) if "%" in fmt else []
+
+
+# ---- one PO string --------------------------------------------------------------------------------------------
+
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "a": "\a", "b": "\b", "f": "\f", "v": "\v"}
+WRITTEN = {"\\": "\\\\", '"': '\\"', "\t": "\\t", "\r": "\\r", "\a": "\\a", "\b": "\\b", "\f": "\\f", "\v": "\\v"}
+
+
+def unquote(token):
+    """The text of one PO string (`"..."`), its escapes decoded as po_reader.cpp ReadString reads them: the named
+    ones, octal of one to three digits and hex of one or two, none of them 0; ValueError on any other escape."""
+    if len(token) < 2 or token[0] != '"' or token[-1] != '"':
+        raise ValueError("not a quoted string: %r" % token)
+    body, out, i = token[1:-1], bytearray(), 0
+    while i < len(body):
+        c = body[i]
+        if c != "\\":
+            out += c.encode("utf-8")
+            i += 1
+            continue
+        if i + 1 >= len(body):
+            raise ValueError("a backslash that ends a string")
+        e = body[i + 1]
+        i += 2
+        if e in ESCAPES:
+            out += ESCAPES[e].encode("utf-8")
+            continue
+        if e in "01234567":
+            v = int(e)
+            for _ in range(2):
+                if i < len(body) and body[i] in "01234567":
+                    v = v * 8 + int(body[i])
+                    i += 1
+            if v > 0xFF:
+                raise ValueError("an octal escape above \\377")
+        elif e == "x":
+            j = i
+            while j < len(body) and body[j] in "0123456789abcdefABCDEF":
+                j += 1
+            if j - i > 2:
+                raise ValueError("a hex escape of more than two digits")
+            if j == i:
+                raise ValueError("a \\x escape with no digit")
+            v = int(body[i:j], 16)
+            i = j
+        else:
+            raise ValueError("an escape outside gettext's set: %r" % body[i - 2:i])
+        if v == 0:
+            raise ValueError("an escape whose value is 0")
+        out.append(v)
+    try:
+        return out.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("escapes that are not UTF-8 together: %r" % token)
+
+
+def _written(part):
+    return "".join(WRITTEN.get(ch) or ("\\%03o" % ord(ch) if ord(ch) < 32 or ord(ch) == 127 else ch) for ch in part)
+
+
+def quote(s):
+    """A PO string for the text, a control character as an escape (octal, three digits, as gettext writes it) and a
+    text with newlines as the empty string followed by one line per newline."""
+    parts = s.split("\n")
+    if len(parts) == 1:
+        return '"%s"' % _written(s)
+    lines = [_written(p) + "\\n" for p in parts[:-1]] + ([_written(parts[-1])] if parts[-1] else [])
+    return '""\n' + "\n".join('"%s"' % p for p in lines)
+
+
+# ---- reading a pack -------------------------------------------------------------------------------------------
+
+def blank_entry():
+    return {"comments": [], "refs": [], "flags": [], "ctx": None, "id": None, "plural": None, "strs": [],
+            "obsolete": False, "has_str": False, "lead": []}
+
+
+def parse_po(text):
+    """(header_lines, header_entry, entries): the raw lines of the header block (the comment blocks a blank line
+    separates from it in front), its parsed form, and every live entry in file order as a dict of comments
+    (translator and extracted), refs (`#:` payloads), flags, ctx, id, plural, strs (the msgstr forms) and lead (the
+    comment-only blocks a blank line separates from it, each a list of raw lines). An obsolete (`#~`) block and a
+    previous-msgid (`#|`) line are not entries."""
+    state = {"header": None}
+    entries, cur, field, raw, lead = [], None, None, [], []
+
+    def close():
+        nonlocal cur, raw, lead
+        if cur is not None and not cur["obsolete"]:
+            if cur["id"] is None:
+                lead.append(raw)
+            else:
+                cur["lead"], lead = lead, []
+                if state["header"] is None and cur["id"] == "" and cur["ctx"] is None:
+                    lines = []
+                    for block in cur["lead"]:
+                        lines += block + [""]
+                    state["header"] = (lines + raw, cur)
+                else:
+                    entries.append(cur)
+        cur, raw = None, []
+
+    for line in text.split("\n"):
+        s = line.strip()
+        if not s:
+            close()
+            field = None
+            continue
+        kw = s.partition(" ")[0]
+        # Whatever follows a msgstr and is a comment or a msgctxt / msgid opens the next entry, blank line or not.
+        if cur is not None and cur["has_str"] and (s.startswith("#") or kw in ("msgctxt", "msgid")):
+            close()
+        if cur is None:
+            cur = blank_entry()
+        raw.append(line)
+        if s.startswith("#~"):
+            cur["obsolete"] = True
+        elif s.startswith("#|"):
+            pass
+        elif s.startswith("#:"):
+            cur["refs"].append(s[2:].strip())
+        elif s.startswith("#,"):
+            cur["flags"] += [f.strip() for f in s[2:].split(",") if f.strip()]
+        elif s.startswith("#"):
+            cur["comments"].append(line.rstrip())
+        elif s.startswith('"'):
+            if field is None:
+                raise ValueError("a string line with no keyword before it: %r" % s)
+            val = unquote(s)
+            if field == "ctx":
+                cur["ctx"] += val
+            elif field == "id":
+                cur["id"] += val
+            elif field == "plural":
+                cur["plural"] += val
+            else:
+                cur["strs"][field] += val
+        else:
+            rest = s[len(kw):].strip()
+            if kw == "msgctxt":
+                cur["ctx"], field = unquote(rest), "ctx"
+            elif kw == "msgid":
+                cur["id"], field = unquote(rest), "id"
+            elif kw == "msgid_plural":
+                cur["plural"], field = unquote(rest), "plural"
+            elif kw == "msgstr":
+                cur["strs"], field, cur["has_str"] = [unquote(rest)], 0, True
+            elif kw.startswith("msgstr["):
+                n = int(kw[7:-1])
+                if n != len(cur["strs"]):
+                    raise ValueError("msgstr[%d] out of order in %r" % (n, cur["id"]))
+                cur["strs"].append(unquote(rest))
+                field, cur["has_str"] = n, True
+            else:
+                raise ValueError("a line this tool does not know: %r" % s)
+    close()
+    header = state["header"]
+    return (header[0] if header else []), (header[1] if header else None), entries
+
+
+def pack_plurals(header_entry, name):
+    """nplurals of a pack's Plural-Forms header; a pack without one cannot take a plural entry."""
+    text = header_entry["strs"][0] if header_entry and header_entry["strs"] else ""
+    m = re.search(r"Plural-Forms:[^\n]*?nplurals\s*=\s*([0-9]+)", text)
+    if not m:
+        sys.exit("l10n_pot: %s has no Plural-Forms header with an nplurals" % name)
+    return int(m.group(1))
+
+
+def read_text(path):
+    data = path.read_bytes()
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    return data.decode("utf-8").replace("\r\n", "\n")
+
+
+# ---- merging and counting a pack ----------------------------------------------------------------------------------
+
+def merge_text(pack_text, template_text, name="<pack>"):
+    """The pack rewritten against the template, msgmerge-style: the header kept as it is, every template entry in
+    template order, an entry the pack has keeping its msgstr, flags, translator comments and the comment blocks
+    set apart before it, a new one empty, one the template no longer has dropped, references from the template. An
+    entry that is a plural in one and a singular in the other, with a translation in it, is refused (SystemExit),
+    never guessed."""
+    head_lines, head, have = parse_po(pack_text)
+    if head is None:
+        sys.exit("l10n_pot: %s has no header block" % name)
+    _, _, want = parse_po(template_text)
+    nplurals = pack_plurals(head, name)
+    old = {(e["ctx"] or "", e["id"]): e for e in have}
+    out = list(head_lines)
+    for t in want:
+        o = old.get((t["ctx"] or "", t["id"]))
+        same_shape = o is not None and (o["plural"] is None) == (t["plural"] is None)
+        if o is not None and not same_shape and any(o["strs"]):
+            sys.exit("l10n_pot: %s: %r is a %s in the pack and a %s in the template -- resolve it by hand"
+                     % (name, t["id"], "singular" if o["plural"] is None else "plural",
+                        "singular" if t["plural"] is None else "plural"))
+        forms = nplurals if t["plural"] is not None else 1
+        strs = list(o["strs"]) if same_shape else []
+        if len(strs) > forms:
+            sys.exit("l10n_pot: %s: %r has %d msgstr forms and the pack's nplurals is %d"
+                     % (name, t["id"], len(strs), forms))
+        strs += [""] * (forms - len(strs))
+        flags = [f for f in (o["flags"] if o is not None else []) if f != "c-format"]
+        if "c-format" in t["flags"]:
+            flags.append("c-format")
+        out.append("")
+        for block in (o["lead"] if o is not None else []):
+            out += block + [""]
+        out += o["comments"] if o is not None else []
+        out += ["#: " + r for r in t["refs"]]
+        if flags:
+            out.append("#, " + ", ".join(flags))
+        if t["ctx"]:
+            out.append("msgctxt " + quote(t["ctx"]))
+        out.append("msgid " + quote(t["id"]))
+        if t["plural"] is not None:
+            out.append("msgid_plural " + quote(t["plural"]))
+            out += ["msgstr[%d] %s" % (i, quote(x)) for i, x in enumerate(strs)]
+        else:
+            out.append("msgstr " + quote(strs[0]))
+    return "\n".join(out) + "\n"
+
+
+def merge_pack(pack, template):
+    text = merge_text(read_text(pack), read_text(template), pack.name)
+    pack.write_text(text, encoding="utf-8", newline="\n")
+    return text
+
+
+def count_pack(path):
+    """(reviewed, fuzzy, empty, total) of a pack. An entry with any empty form is empty; else a `fuzzy` flag makes it
+    fuzzy; else it is reviewed. A plural entry is one entry."""
+    _, _, entries = parse_po(read_text(path))
+    reviewed = fuzzy = empty = 0
+    for e in entries:
+        if not e["strs"] or any(s == "" for s in e["strs"]):
+            empty += 1
+        elif "fuzzy" in e["flags"]:
+            fuzzy += 1
+        else:
+            reviewed += 1
+    return reviewed, fuzzy, empty, len(entries)
+
+
+# ---- the placeholder check ----------------------------------------------------------------------------------------
+
+def holders(s):
+    """The conversions of a format as spelled for a message, in argument order of appearance."""
+    try:
+        convs, numbered = parse_format(s)
+    except ValueError as err:
+        return ["<%s>" % err]
+    return ["%" + ("%d$" % a if numbered else "") + n + t for a, t, n in convs]
+
+
+def conversion_problem(msgid, plural, tr):
+    """Why the runtime would refuse `tr` as a translation of `msgid` (and `msgid_plural`), or None when it takes it."""
+    if "%" not in msgid and "%" not in (plural or ""):
+        return "a '%' in the translation of a line that has none" if "%" in tr else None
+    try:
+        mid, mid_numbered = parse_format(msgid)
+    except ValueError as err:
+        return "the msgid is refused: %s" % err
+    try:
+        got, got_numbered = parse_format(tr)
+    except ValueError as err:
+        return "the translation is refused: %s" % err
+    if got_numbered and not mid_numbered:
+        return "argument numbers in the translation of a msgid that has none"
+    if len(got) != len(mid):
+        return "a different number of conversions than the msgid"
+    want = {a: (t, n) for a, t, n in mid}
+    for a, t, n in got:
+        if want.get(a) != (t, n):
+            return "argument %d is read as a different type or length than the msgid's" % a
+    return None
+
+
+def same_holders(msgid, tr):
+    """True when the runtime takes `tr` as a translation of `msgid`."""
+    return conversion_problem(msgid, None, tr) is None
+
+
+def placeholder_problems(path):
+    """One line per non-empty msgstr (fuzzy included: a draft is what the reviewer accepts) the runtime would refuse
+    for its conversions, each plural form judged against the msgid as the runtime does."""
+    problems = []
+    _, _, entries = parse_po(read_text(path))
+    for e in entries:
+        for i, s in enumerate(e["strs"]):
+            if s == "":
+                continue
+            why = conversion_problem(e["id"], e["plural"], s)
+            if why:
+                problems.append("%s: msgid %r%s: %s (the msgid has %s, its translation has %s)"
+                                % (path.name, e["id"], "" if e["plural"] is None else " msgstr[%d]" % i, why,
+                                   holders(e["id"]), holders(s)))
+    return problems
+
+
+def pack_report(po):
+    """(counts line, placeholder problems) the check prints and fails on for one shipped pack."""
+    r, f, e, t = count_pack(po)
+    return ("l10n: %s: %d reviewed / %d fuzzy / %d empty (of %d)" % (po.stem, r, f, e, t),
+            placeholder_problems(po))
