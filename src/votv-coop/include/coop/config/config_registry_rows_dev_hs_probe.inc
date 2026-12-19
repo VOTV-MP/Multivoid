@@ -20,3 +20,8 @@ CFG_FLAG(hs_arm_from_env, "hs_arm_from_env", "dev", false, "VOTVCOOP_HS_ARM_FROM
     "net.topology, net.lobby_locked and net.lobby_password values, not the plain Play. The probe then ends on the intent: PASS when "
     "it is consumed and `rig: READY hosting` follows, FAIL the moment it is dropped. Off, the Play is plain and the probe ends PASS "
     "on `hs: world ready, no intent`, FAIL if any intent is consumed.")
+CFG_FLAG(hs_probe_host, "hs_probe_host", "dev", false, "VOTVCOOP_HS_PROBE_HOST",
+    "With hs_probe: the walk to the slot screen goes on through the product's own controls, not a direct call: after the slot row it "
+    "presses the Host this game bar (ui/host_bar) and then the session window's Host (ui/host_session_settings), whose values are "
+    "the net.lobby_* rows, and the probe ends as hs_arm_from_env's does (PASS when the intent is consumed and `rig: READY hosting` "
+    "follows, FAIL the moment it is dropped). Needs no hs_arm_from_env.")

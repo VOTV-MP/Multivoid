@@ -12,6 +12,8 @@
 #include "coop/session/rig_ready.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/native_pointer.h"
+#include "ui/host_bar.h"
+#include "ui/host_session_settings.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
@@ -57,7 +59,8 @@ enum class Step { Boot, WaitMenu, Press, Measure, WaitWorld, Done };
 enum class PStep { Aim, Down, Up, Released };
 
 // What is pressed, in order.
-enum Target { kStart = 0, kStory = 1, kRow = 2, kTargets = 3 };
+// The last two are the host mode's (hs_probe_host): the product's own bar and the session window's Host, pressed as a player does.
+enum Target { kStart = 0, kStory = 1, kRow = 2, kBar = 3, kHostBtn = 4 };
 
 Step    g_step = Step::Boot;
 PStep   g_pstep = PStep::Aim;
@@ -81,7 +84,8 @@ bool RowOn() {
 }
 
 const char* NameOf(int t) {
-    return t == kStart ? "Start game" : t == kStory ? "Story" : "the slot's row";
+    return t == kStart ? "Start game" : t == kStory ? "Story" : t == kRow ? "the slot's row" : t == kBar ? "the host bar"
+                                                                                                         : "the window's Host";
 }
 
 void Go(Step s) {
@@ -132,6 +136,16 @@ bool ArmOn() {
     return s;
 }
 
+// The host mode (hs_probe_host): after the slot row the walk presses the product's host bar and then the session window's Host, whose
+// values are the net.lobby_* rows; the verdict is the intent's end, as the armed arm's.
+bool HostMode() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_probe_host);
+    return s;
+}
+
+// Whether the verdict is the host intent's end (the armed arm, or the host mode) and not the plain Play's.
+bool IntentVerdict() { return ArmOn() || HostMode(); }
+
 std::atomic<bool> g_hostingReady{false};   // `rig: READY hosting` was said (any thread)
 void OnMilestone(const char* milestone) {
     if (milestone && std::strcmp(milestone, "hosting") == 0) g_hostingReady.store(true, std::memory_order_release);
@@ -169,7 +183,20 @@ bool Effect(int target, void* menu) {
     switch (target) {
         case kStart: return ActiveIndex(menu) == kStartPage;
         case kStory: return ActiveIndex(menu) == kSlotPage;
+        case kBar:   return ui::host_session_settings::IsOpen();
+        case kHostBtn: return coop::host_intent::Tallies().armed > 0;
         default:     return g_row && NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"selected") == g_row;
+    }
+}
+
+// The widget a posted click presses for the current target, or null while it is not there: Start game on the menu, the bar on the
+// slot screen, the Host button of the session window.
+void* PostedTarget(void* menu) {
+    switch (g_target) {
+        case kStart:   return NS::DonorField(menu, L"button_start");
+        case kBar:     return ui::host_bar::Button();
+        case kHostBtn: return ui::host_session_settings::HostButton();
+        default:       return nullptr;
     }
 }
 
@@ -230,7 +257,15 @@ void Advance() {
     GoP(PStep::Aim);
     g_coverMs = 0;
     g_handledMs = 0;
-    if (++g_target >= kTargets) Go(Step::Measure);
+    ++g_target;
+    if (g_target == kBar) {
+        Go(Step::Measure);   // the slot row is selected: the slot screen is measured, then (host mode) the bar is pressed
+    } else if (g_target == kHostBtn) {
+        coop::rig_ready::milestones.Add(&OnMilestone);
+        D::NotePlay(g_frame, ::GetTickCount64());
+    } else if (g_target > kHostBtn) {
+        Go(Step::WaitWorld);
+    }
 }
 
 // Whether Story may be pressed. The game keeps the button disabled until the main save lists the achievement tutorial09; that is
@@ -296,7 +331,7 @@ void BoundPress(void* menu) {
 // One tick of one press. Start game is a posted click: aim, down, up (once Slate took the press), then the effect or, when the
 // click has been handled with none, the end. The others are a bound event and then the effect.
 void PressTick(void* menu) {
-    if (g_target != kStart) {
+    if (g_target == kStory || g_target == kRow) {
         if (g_pstep == PStep::Aim) {
             BoundPress(menu);
             return;
@@ -312,7 +347,7 @@ void PressTick(void* menu) {
         }
         return;
     }
-    void* const w = NS::DonorField(menu, L"button_start");
+    void* const w = PostedTarget(menu);
     if (!w) {
         if (++g_ticks >= kBoundTicks) Finish(false, "the widget for %s never resolved", NameOf(g_target));
         return;
@@ -427,7 +462,7 @@ void Tick() {
         case Step::WaitMenu: {
             void* const menu = ue_wrap::ui_menu::GamemodeMenu();
             if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu) || !NS::DonorField(menu, L"button_start") ||
-                !NS::DonorField(menu, L"umg_saveSlots") ||
+                !NS::DonorField(menu, L"umg_saveSlots") || (HostMode() && !ui::host_bar::Button()) ||
                 // An armed menu helper stages the menu after it is up (it injects the Join button and can reset the switcher);
                 // pressing before its ready point presses a menu that is about to change. Unarmed, there is no staging to wait on.
                 (coop::dev::menu_proceed::Armed() && !coop::dev::menu_proceed::Ready())) {
@@ -482,6 +517,13 @@ void Tick() {
                     g_aim.clientW, g_aim.clientH, g_aim.rectX, g_aim.rectY, g_aim.rectW, g_aim.rectH, static_cast<int>(a));
             ui::native_pointer::Release();
             D::LogSlotScreen(screen, play);
+            if (HostMode()) {
+                // The host mode goes on through the product's own controls: the bar, then the window's Host.
+                PC::Forget(g_aim);
+                GoP(PStep::Aim);
+                Go(Step::Press);
+                return;
+            }
             DoPlay(screen);
             return;
         }
@@ -489,7 +531,7 @@ void Tick() {
         case Step::WaitWorld: {
             std::string summary;
             const coop::host_intent::Tally t = coop::host_intent::Tallies();
-            if (ArmOn()) {
+            if (IntentVerdict()) {
                 D::WatchWorld(g_frame, now, summary);   // the world kinds still logged
                 // The intent's own end decides, at its event: a drop is the FAIL, the consumption plus the hosting milestone the PASS.
                 if (t.dropped > 0) {
