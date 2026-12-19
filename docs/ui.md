@@ -33,7 +33,7 @@ window: 900x700, a title band, a top strip (the master tabs, a search box, Refre
 rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
 About, then the folding Players and More info sections, one open at a time), an include row and a
-footer (Back, Join by address, Change name, Join). A row shows a lock mark, the name,
+footer (Back, Join by address, Join). A row shows a lock mark, the name,
 the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
 table's 64-row cut. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
@@ -49,7 +49,7 @@ choice is remembered in the ini and is also where a hosted game is listed (`ui/s
 [master-server.md](master-server.md)). The Custom tab with no address set shows a notice in the list
 area and disables Join. When a master stops answering,
 the status lines name it and point at the other tabs. The address
-and the nickname are typed in their own small windows rather than inline
+and the lobby password are typed in their own small windows rather than inline
 (`ui/browser_input_screens`).
 
 Hosting is two windows. The first chooses the world (a save, or a new game through the game's

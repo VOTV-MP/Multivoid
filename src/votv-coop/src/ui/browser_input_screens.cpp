@@ -1,5 +1,5 @@
-// ui/browser_input_screens.cpp -- the three small native windows reached from the browser:
-// Join by address (address and password), change name, and the lobby password prompt. See
+// ui/browser_input_screens.cpp -- the two small native windows reached from the browser:
+// Join by address (address and password) and the lobby password prompt. See
 // ui/browser_input_screens.h.
 
 #include "ui/browser_input_screens.h"
@@ -94,7 +94,7 @@ struct PendingJoin {
 PendingJoin g_pendingJoin;
 void*   g_menu     = nullptr;
 void*   g_switcher = nullptr;
-// The page latch of whichever input window is up (one owner for the three: they replace one another).
+// The page latch of whichever input window is up (one owner for the two: they replace one another).
 NS::PageOwner g_page("browser_input_screens");
 
 // Which input window is up, or -1: the one whose page the owner holds.
@@ -147,8 +147,6 @@ const Spec kSpec[2] = {
     {L10N_MARK("Join by address"), L10N_MARK("Server address"),
      L10N_MARK("For Open port games: the host's address, or address:port."), L10N_MARK_C("server_browser", "Connect"), 64,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64},
-    {L10N_MARK("Change name"), L10N_MARK("Your name"), L10N_MARK("your name"),
-     L10N_MARK_C("server_browser", "OK"), 24},
     // The cap is 64 codepoints, not the generated length: a host may replace the generated password
     // with anything they can say out loud.
     {L10N_MARK("Password"), L10N_MARK("Server password"), L10N_MARK("password"),

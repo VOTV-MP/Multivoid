@@ -79,7 +79,8 @@ Move Run(int step, const Frame& f) {
             if (nowMs < holdUntilMs) return Hold();
             UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the field did not take focus from a "
                     "click, so typed characters have nowhere to go.");
-            ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
+            // Put the input window away, so the phases below have a real Next button on the hosting window.
+            ui::browser_input_screens::Close();
             return Jump(kInputTypeVerify + 1);   // past the typing steps
         case kInputTypePost: {
             // Real window messages, the way a keyboard delivers them, so the whole route is measured:
@@ -108,7 +109,7 @@ Move Run(int step, const Frame& f) {
                         "read '%s', expected '%s' after posting \"1.2\" to the game window. No key "
                         "reaches a native text field, so no address can be typed.",
                         got.c_str(), want.c_str());
-                ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
+                ui::browser_input_screens::Close();
                 return Jump(kInputTypeVerify + 1);   // past the Backspace steps
             }
             break;
@@ -134,31 +135,10 @@ Move Run(int step, const Frame& f) {
                 UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the Backspace did not arrive: "
                         "read '%s', expected '%s' after the characters had arrived.",
                         got.c_str(), want.c_str());
-            ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
-            break;
-        }
-        case kInputNameOpen:
-            // One phase of slack: the open is deferred to the next menu tick, and the shot must not
-            // fire on the window it is replacing.
-            break;
-        case kInputNameShot: {
-            if (!ui::browser_input_screens::IsOpen()) {
-                UE_LOGE("server_browser_native: INPUT NAME FAIL -- the change-name window did "
-                        "not open.");
-                return End();
-            }
-            UE_LOGW("server_browser_native: INPUT NAME PASS -- the change-name window opened. "
-                    "The nickname is set here, which is the parity gap the browser used to "
-                    "carry against the fallback surface.");
-            holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kInputNameHold:
-            if (nowMs < holdUntilMs) return Hold();
-            // Put the input window away and re-open step one, so the phases below have a real Next
-            // button; Close() and Open() are both deferred and land on the same tick in order.
+            // Put the input window away, so the phases below have a real Next button on the hosting window.
             ui::browser_input_screens::Close();
             break;
+        }
         default:
             break;
     }

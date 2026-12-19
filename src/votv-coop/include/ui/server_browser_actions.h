@@ -1,5 +1,5 @@
 // ui/server_browser_actions.h -- the native server browser's buttons: Refresh in the top strip, and the footer's Join by
-// address, Change name and Join. Before it, the native screen could show servers and select one and then do nothing with either.
+// address and Join. Before it, the native screen could show servers and select one and then do nothing with either.
 //
 // PRINCIPLE 7: this is presentation. It authors no joining of its own -- it calls the `coop::session_manager` entry points.
 // Game thread only, like every other native-screen TU.
@@ -12,7 +12,7 @@ namespace ui::server_browser_actions {
 // `ui_saveSlots_C.button_back`, so the buttons carry its press and hover sounds). False if the button could not be built.
 bool BuildRefresh(void* strip, void* donorBtn);
 
-// Builds the footer's buttons into `footer`, a HorizontalBox, after Back: Join by address and Change name on the left,
+// Builds the footer's buttons into `footer`, a HorizontalBox, after Back: Join by address on the left,
 // then Join at the right edge. Returns false if any button could not be built; the caller treats that as a build failure rather
 // than shipping a footer with a hole in it.
 bool BuildFooter(void* footer, void* donorBtn);
@@ -53,7 +53,7 @@ void* RefreshButton();
 //
 // Tokens: "connect:none" (nothing selected) / "connect:self" (your own server) / "connect:full" / "connect:password" /
 // "connect:started" / "connect:refused" (refused before it started; the connect-failed notice is up) / "connect:busy" /
-// "connect:nomaster" / "refresh" / "direct" / "rename". They are
+// "connect:nomaster" / "refresh" / "direct". They are
 // TOKENS, not the player-facing text: the sentences are free to be reworded and translated, and an assertion must not break when
 // they are.
 const char* LastOutcome();

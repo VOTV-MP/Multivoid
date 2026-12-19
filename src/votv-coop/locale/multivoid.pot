@@ -773,10 +773,6 @@ msgstr ""
 msgid "Careful"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
-msgid "Change name"
-msgstr ""
-
 #: src/ui/voice_panel.cpp
 msgid "Change the voice keys in Settings, under Binds."
 msgstr ""
@@ -999,6 +995,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Dangerous"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Default"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1399,6 +1399,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Lime"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1921,10 +1925,6 @@ msgstr ""
 msgid "Players (%1$d/%2$d)"
 msgstr ""
 
-#: src/ui/skins_panel.cpp
-msgid "Players without that pak see the default kel body instead."
-msgstr ""
-
 #: src/coop/bug_report/report_form.cpp
 msgid "Please describe what happened (at least 20 characters)."
 msgstr ""
@@ -2018,11 +2018,11 @@ msgstr ""
 msgid "Recording: the camera keeps recording when dropped."
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
-msgid "Refresh"
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Red"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
+#: src/ui/server_browser_actions.cpp
 msgid "Refresh"
 msgstr ""
 
@@ -4588,11 +4588,6 @@ msgstr ""
 #: src/ui/server_browser_filter.cpp
 msgctxt "server_browser"
 msgid "No guests yet"
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgctxt "server_browser"
-msgid "OK"
 msgstr ""
 
 #: src/ui/server_browser_filter.cpp

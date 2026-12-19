@@ -44,7 +44,6 @@ constexpr float kRefreshW = 110.f, kRefreshH = 32.f;
 void* g_join    = nullptr;
 void* g_refresh = nullptr;
 void* g_direct  = nullptr;
-void* g_rename  = nullptr;
 // What Join was last set to (1 enabled, 0 not), -1 for not yet: the screen is built enabled, and a rebuilt one starts over.
 int g_enabledFor = -1;
 
@@ -70,7 +69,7 @@ void DoDirect() {
     ui::browser_input_screens::Open(ui::browser_input_screens::Kind::DirectConnect);
 }
 
-// The five buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the window
+// The three buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the window
 // it happened in, so no foreground test is needed, and a button the chosen slot disables raises none. The browser acts only
 // while it is the screen on show, since a click delivered as it closed is stale.
 void OnClicked(void* button, void* /*params*/) {
@@ -78,7 +77,6 @@ void OnClicked(void* button, void* /*params*/) {
     if (button == g_join)         Join();
     else if (button == g_refresh) DoRefresh();
     else if (button == g_direct)  DoDirect();
-    else if (button == g_rename)  DoRename();
 }
 
 // A button of the footer: a sized box in the HorizontalBox with the gap after it.
@@ -108,9 +106,7 @@ bool BuildRefresh(void* strip, void* donorBtn) {
 
 bool BuildFooter(void* footer, void* donorBtn) {
     if (!footer) return false;
-    if (!FooterButton(footer, donorBtn, l10n::T("Join by address"), kSidePx, kSideW, &g_direct) ||
-        // Change name retires with N1, the Profile in Settings.
-        !FooterButton(footer, donorBtn, l10n::T("Change name"), kSidePx, kSideW, &g_rename))
+    if (!FooterButton(footer, donorBtn, l10n::T("Join by address"), kSidePx, kSideW, &g_direct))
         return false;
     // The spacer takes the rest of the row, so Join sits at the right edge.
     void* spacer = NS::Spawn(L"SizeBox", footer);
@@ -191,9 +187,8 @@ bool BindEvents() {
         UE_LOGW("server_browser_actions: the buttons' click bind is switched off by browser_actions_bind_off");
         return true;
     }
-    return g_join && g_refresh && g_direct && g_rename && WC::BindClicked(g_join, &OnClicked) &&
-           WC::BindClicked(g_refresh, &OnClicked) && WC::BindClicked(g_direct, &OnClicked) &&
-           WC::BindClicked(g_rename, &OnClicked);
+    return g_join && g_refresh && g_direct && WC::BindClicked(g_join, &OnClicked) &&
+           WC::BindClicked(g_refresh, &OnClicked) && WC::BindClicked(g_direct, &OnClicked);
 }
 
 void SyncEnabled() {
@@ -213,8 +208,7 @@ void Forget() {
     WC::Unbind(g_join);
     WC::Unbind(g_refresh);
     WC::Unbind(g_direct);
-    WC::Unbind(g_rename);
-    g_join = g_refresh = g_direct = g_rename = nullptr;
+    g_join = g_refresh = g_direct = nullptr;
     g_enabledFor = -1;
 }
 

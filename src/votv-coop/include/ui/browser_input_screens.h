@@ -1,4 +1,4 @@
-// ui/browser_input_screens.h -- the address and the nickname are typed in their OWN small native windows, never in the
+// ui/browser_input_screens.h -- the address and the lobby password are typed in their OWN small native windows, never in the
 // browser's layout.
 //
 // THE SHAPE IS THE GAME'S OWN SUB-WINDOW, not an overlay. VOTV's Language window is a SIBLING
@@ -13,9 +13,9 @@
 
 namespace ui::browser_input_screens {
 
-// WHICH of the three screens. They share every line of their construction and differ only in their title, their label, the
-// row they read and write, and what their confirm button does -- so they are one screen with a `Kind`, not three modules.
-enum class Kind { DirectConnect, ChangeName, LobbyPassword };
+// WHICH of the two screens. They share every line of their construction and differ only in their title, their label, the
+// row they read and write, and what their confirm button does -- so they are one screen with a `Kind`, not two modules.
+enum class Kind { DirectConnect, LobbyPassword };
 
 // THE PASSWORD PROMPT IS OPENED WITH THE ROW IT IS FOR, because by the time the player finishes typing, the browser's
 // selection may have moved. The prompt appears when Join is pressed on a locked row whose version matches, and it carries
