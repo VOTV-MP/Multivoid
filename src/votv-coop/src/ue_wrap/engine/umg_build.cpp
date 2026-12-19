@@ -9,7 +9,7 @@
 #include "ue_wrap/engine/engine.h"  // GetWorldContext -- the Slate library calls are static
 #include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/image_header.h"
-#include "ue_wrap/engine/widget_state.h"   // WidgetVisibility -- the visibility chain's per-link read
+#include "ue_wrap/engine/widget_state.h"   // WidgetVisibility, WidgetParent -- the visibility chain's reads
 
 #include <windows.h>
 
@@ -71,7 +71,6 @@ FnCache g_scrollInto {L"ScrollBox",      L"ScrollWidgetIntoView", nullptr, false
 FnCache g_scrollFrac {L"ScrollBox",      L"GetViewOffsetFraction", nullptr, false};
 FnCache g_cachedGeom {L"Widget",         L"GetCachedGeometry",    nullptr, false};
 FnCache g_setEnabled {P::name::WidgetClass, P::name::WidgetSetIsEnabledFn, nullptr, false};
-FnCache g_getParent  {L"Widget",         L"GetParent",            nullptr, false};
 FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",   nullptr, false};
 FnCache g_absSize    {L"SlateBlueprintLibrary", L"GetAbsoluteSize", nullptr, false};
 FnCache g_localToAbs {L"SlateBlueprintLibrary", L"LocalToAbsolute", nullptr, false};
@@ -235,8 +234,7 @@ bool WrapFlat(void* button, void* content) {
 }
 
 void LogVisibilityChain(const char* tag, void* widget) {
-    void* parFn = Resolve(g_getParent);
-    if (!widget || !parFn) return;
+    if (!widget) return;
     // The visibility enum, and the two that matter are neighbours, which is how this class of bug
     // hides: hit-test-invisible takes the whole subtree out of the hit grid, and
     // self-hit-test-invisible only the widget itself, what a container wants. A chain that paints
@@ -249,8 +247,7 @@ void LogVisibilityChain(const char* tag, void* widget) {
         UE_LOGW("umg: %s chain[%d] %ls '%ls' visibility=%u (%s)", tag, depth,
                 R::ClassNameOf(w).c_str(), R::ToString(R::NameOf(w)).c_str(), vis,
                 vis < 5 ? kNames[vis] : "UNREAD");
-        ParamFrame p(parFn);
-        w = Call(w, p) ? p.Get<void*>(L"ReturnValue") : nullptr;
+        w = WidgetParent(w);
     }
 }
 

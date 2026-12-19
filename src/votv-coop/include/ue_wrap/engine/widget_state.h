@@ -28,4 +28,9 @@ bool ButtonIsPressed(void* widget, bool& out);
 // the effective visibility: a collapsed parent leaves the child's own value as it was.
 std::optional<uint8_t> WidgetVisibility(void* widget);
 
+// UWidget::GetParent, through the UFunction: the panel that holds the widget; null for a root, a widget that is not placed, or a
+// read that failed. UWidget declares no Parent property, so a reflected field read of that name answers null for every widget.
+// GAME THREAD.
+void* WidgetParent(void* widget);
+
 }  // namespace ue_wrap::umg

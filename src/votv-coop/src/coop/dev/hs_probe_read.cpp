@@ -108,7 +108,7 @@ void LogWidget(const char* label, void* w) {
     const bool haveRect = ue_wrap::umg::WidgetScreenRect(w, tl, sz);
     const bool haveLocal = ue_wrap::umg::WidgetLocalSize(w, local);
     void* const slot = NS::DonorField(w, L"Slot");
-    void* const parent = NS::DonorField(w, L"Parent");
+    void* const parent = ue_wrap::umg::WidgetParent(w);
     UE_LOGI("hs_probe: M2 %s: %ls '%ls' vis=%s abs=%s(%.1f,%.1f %.1fx%.1f) local=%s%.1fx%.1f parent='%ls' slot=%ls", label,
             ClassOfObj(w).c_str(), NameOfObj(w).c_str(), VisWord(vis ? *vis : -1), haveRect ? "" : "unread:", tl.X, tl.Y, sz.X,
             sz.Y, haveLocal ? "" : "unread:", local.X, local.Y, NameOfObj(parent).c_str(), ClassOfObj(slot).c_str());
@@ -125,7 +125,7 @@ void LogWidget(const char* label, void* w) {
 void LogChain(const char* label, void* from) {
     char tag[64];
     int hops = 0;
-    for (void* w = from; w && hops < 12; w = NS::DonorField(w, L"Parent"), ++hops) {
+    for (void* w = from; w && hops < 12; w = ue_wrap::umg::WidgetParent(w), ++hops) {
         std::snprintf(tag, sizeof(tag), "%s chain[%d]", label, hops);
         LogWidget(tag, w);
     }
@@ -255,7 +255,7 @@ void LogCover(const char* what, void* target) {
     ue_wrap::umg::LogVisibilityChain("hs_probe cover", target);
     void* ancestors[16] = {};
     int nAnc = 0;
-    for (void* a = NS::DonorField(target, L"Parent"); a && nAnc < 16; a = NS::DonorField(a, L"Parent")) ancestors[nAnc++] = a;
+    for (void* a = ue_wrap::umg::WidgetParent(target); a && nAnc < 16; a = ue_wrap::umg::WidgetParent(a)) ancestors[nAnc++] = a;
 
     struct Hit { float area; void* w; std::optional<uint8_t> vis; ue_wrap::FVector2D tl, sz; };
     std::vector<Hit> hits;
@@ -280,7 +280,7 @@ void LogCover(const char* what, void* target) {
         bool related = false;
         for (int k = 0; k < nAnc; ++k) related = related || ancestors[k] == o;
         int hops = 0;
-        for (void* p = NS::DonorField(o, L"Parent"); p && !related && hops < 16; p = NS::DonorField(p, L"Parent"), ++hops)
+        for (void* p = ue_wrap::umg::WidgetParent(o); p && !related && hops < 16; p = ue_wrap::umg::WidgetParent(p), ++hops)
             related = (p == target);
         if (related) continue;
         hits.push_back({wsz.X * wsz.Y, o, vis, wtl, wsz});

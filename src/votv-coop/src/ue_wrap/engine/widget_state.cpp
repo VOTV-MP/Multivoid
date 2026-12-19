@@ -37,6 +37,7 @@ void* Resolve(FnCache& c) {
 }
 
 FnCache g_getVis     {L"Widget",         L"GetVisibility",        nullptr, false};
+FnCache g_getParent  {L"Widget",         L"GetParent",            nullptr, false};
 FnCache g_getEnabled {P::name::WidgetClass, P::name::WidgetGetIsEnabledFn, nullptr, false};
 FnCache g_getHovered {P::name::WidgetClass, P::name::WidgetIsHoveredFn, nullptr, false};
 FnCache g_isPressed  {P::name::ButtonClass, P::name::ButtonIsPressedFn, nullptr, false};
@@ -49,6 +50,13 @@ std::optional<uint8_t> WidgetVisibility(void* widget) {
     ParamFrame f(fn);
     if (!Call(widget, f)) return std::nullopt;
     return f.Get<uint8_t>(L"ReturnValue");
+}
+
+void* WidgetParent(void* widget) {
+    void* fn = Resolve(g_getParent);
+    if (!widget || !fn) return nullptr;
+    ParamFrame f(fn);
+    return Call(widget, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
 }
 
 std::optional<bool> WidgetIsEnabled(void* widget) {
