@@ -56,7 +56,19 @@ struct AnnounceRequest {
     bool locked = false;
     int timeoutMs = 0;
     int directPort = 0;   // positive: a DIRECT lobby, announced with this listen port
+    // The join code and its tag the master last told this host, sent back with every re-create so the code survives
+    // the master's restart. Empty when the master told none (an old master): the create then carries none.
+    std::string heldCode;
+    std::string heldCodeTag;
 };
+
+// What the master's own check found of this host, as its answers say it (`reach` in a create and every beat answer).
+// Unknown until an answer carries the word, and again when one does not (an old master: no notice is ever raised).
+enum class Reach { Unknown, Checking, Reached, Unreachable, NotRegistered };
+
+// A lobby id as a log line may carry it: whole for a listed lobby, the first four characters and "..." for a hidden one, whose
+// id is the capability a stranger could join by.
+std::string LogId(const std::string& lobbyId, bool listed);
 
 // The outcome of one re-announce POST (heartbeat thread). `listed` is the value the POSTed body
 // carried.
@@ -75,6 +87,10 @@ struct ReannounceResult {
 // The announcer owns the lobby's lifecycle: it keeps the request it announced with, and when the
 // master answers a heartbeat that it no longer knows the session (a restart, a reap), the heartbeat
 // thread announces the same game again, the master minting a new session and lobby id.
+//
+// The announce body carries the mod identity itself -- the version pair, game from coop::version::kGameTarget and proto
+// from kProtocolVersion -- so there is a single authority and no caller-passed version string, which is what once let a
+// stale duplicate ride.
 class LobbyAnnouncer {
 public:
     ~LobbyAnnouncer();
@@ -91,12 +107,11 @@ public:
     // LISTEN port and advertises the announce's source ip, so /v1/join returns {conn, addr} for a
     // plain UDP connect instead of ICE credentials. Zero is the normal P2P lobby.
     //
-    // The announce body carries the mod identity itself -- the version pair, game from
-    // coop::version::kGameTarget and proto from kProtocolVersion -- so there is a single authority
-    // and no caller-passed version string, which is what once let a stale duplicate ride.
+    // `listed` is the visibility the lobby is CREATED with, so a hidden lobby is never in the master's list, not even
+    // for one beat. The first beat is asked for as the create answers (the master checks a row from its first started beat).
     HostInfo Host(const std::string& masterUrl, const std::string& name,
                   const std::string& world,
-                  bool locked, int timeoutMs, int directPort = 0);
+                  bool locked, bool listed, int timeoutMs, int directPort = 0);
 
     // The heartbeat publishes a live player count from this callback (host wires it to
     // the session's connected-peer count + 1). null -> publishes the host alone (1).
@@ -131,6 +146,9 @@ public:
     // The last beat the master answered, requested or not, with the facts it carried (a drill's event: "the master took a
     // beat that held this day"). Any thread.
     AnsweredBeat LastAnsweredBeat() const;
+
+    // What the master's check found, as of the last create or beat answer. Any thread.
+    Reach ReachState() const { return reach_.load(std::memory_order_acquire); }
 
     // Hide / show the lobby in the public browser (POST /v1/visibility, async). The
     // session stays live -- this only flips `listed`. (design 5.6)
@@ -175,6 +193,7 @@ private:
     std::atomic<void (*)()> prepareFn_{nullptr};
     std::atomic<bool> beatNow_{false};   // RequestBeat's flag: the heartbeat thread's wait ends at once
     std::atomic<uint64_t> requestedBeats_{0};
+    std::atomic<Reach> reach_{Reach::Unknown};
     AnsweredBeat answered_;              // guarded by mu_
 
     LobbyFacts CurrentFacts() const;     // factsFn_'s copy, empty with none

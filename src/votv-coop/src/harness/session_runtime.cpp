@@ -250,6 +250,8 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     // loading screen is browser-join only; the env and autotest client boot reaches this function
     // directly and shows nothing.
     const bool ok = g_session.Start(netCfg, coop::session_hooks::Game(netCfg.role), why);
+    // The host's session listens: the master checks its row from the beat this asks for.
+    if (ok && netCfg.role == coop::net::Role::Host) coop::net::announce_facts::SetLobbyStarted(true);
     // A session that never ran never stops, so the stop listener will not end its layer; a Start
     // refused because a session already runs must not end that one's.
     if (!ok && !g_session.running()) coop::server_settings_sync::OnSessionEnd();

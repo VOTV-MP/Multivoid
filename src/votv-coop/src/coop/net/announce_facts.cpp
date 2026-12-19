@@ -44,6 +44,7 @@ int g_mode = -1;                     // guarded by g_mu
 bool g_namesOn = false;              // the net.list_names row as the game thread last read it: fails closed until Install
 bool g_ownShow = true;               // the host's own net.show_my_name, the same
 bool g_custom = false;               // the host's offer list holds something; guarded by g_mu
+bool g_started = false;              // the host's session listens (SetLobbyStarted); guarded by g_mu
 std::string g_desc;                  // net.description, cut
 // The lobby-facts drill's red arms (the lobby_facts_red row), read once at Install on the game thread: the facts claim names are
 // on whatever the switch says (names_leak), and the host ignores a joiner's hide-my-name bit (self_hide_off).
@@ -187,6 +188,7 @@ void BeginHosting() {
         g_day = 0;
         g_mode = -1;
         g_custom = false;
+        g_started = false;
     }
     g_hosting.store(true);
     UE_LOGI("announce_facts: hosting begins -- the snapshot is empty and reads");
@@ -200,6 +202,19 @@ void EndHosting() {
     g_day = 0;
     g_mode = -1;
     g_custom = false;
+    g_started = false;
+}
+
+void SetLobbyStarted(bool started) {
+    if (!g_hosting.load()) return;
+    bool changed;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        changed = g_started != started;
+        g_started = started;
+    }
+    // The master takes the row's first check from this fact: the beat carrying it goes now, not at the next 30 s mark.
+    if (changed && started) AskForBeat();
 }
 
 lobby::LobbyFacts Copy() {
@@ -209,6 +224,7 @@ lobby::LobbyFacts Copy() {
     f.mode = g_mode;
     f.namesOn = g_namesOn || g_leakRed;   // the red arm says names are on whatever the switch says
     f.custom = g_custom;
+    f.started = g_started;
     f.desc = g_desc;
     for (const Entry& e : g_players) {
         // A player who keeps their name out of the list is left out; the master's count (players_cur) is the

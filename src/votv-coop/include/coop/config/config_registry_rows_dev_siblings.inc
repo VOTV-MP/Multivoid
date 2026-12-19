@@ -169,3 +169,5 @@
 #include "coop/config/config_registry_rows_dev_lobby_facts.inc"
 // The solo tilde drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_solo_tilde.inc"
+// The env host's visibility row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_env_host.inc"

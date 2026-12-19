@@ -443,7 +443,7 @@ void HostLobby(const std::string& name, const std::string& world, bool locked) {
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
             const lobby::HostInfo info =
-                Announcer().Host(masterUrl, name, world, locked, 8000);
+                Announcer().Host(masterUrl, name, world, locked, /*listed=*/true, 8000);
             if (info.ok && !coop::shutdown::IsShuttingDown()) {
                 const net::Config cfg = LobbyP2PConfig(net::Role::Host, info);
                 QueueStart(cfg);
@@ -473,14 +473,15 @@ void HostFromEnv(const std::string& name, const std::string& world, const net::C
         // the try so g_actionBusy clears on every path.
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            // The menu host's order: announce, then start from the answer. The env host announces
-            // HIDDEN (a script or test lobby never shows in the browser; joiners connect by address
-            // or through the row), and a P2P Config needs the signaling token only the answer brings.
+            // The menu host's order: announce, then start from the answer. The env host is CREATED hidden unless the
+            // dev row env_host_listed says otherwise (a script or test lobby never shows in the browser, not even for a
+            // beat), and a P2P Config needs the signaling token only the answer brings.
             const bool direct = env.topology == net::Topology::LanDirect;
             const uint16_t port = env.port;
+            const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);
             const lobby::HostInfo info =
                 Announcer().Host(masterUrl, name, world,
-                                 /*locked=*/!env.lobbyPassword.empty(), 8000,
+                                 /*locked=*/!env.lobbyPassword.empty(), listed, 8000,
                                  direct ? static_cast<int>(port) : 0);
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
             // The env's own fields stay; the transport fields are the chosen Config's.
@@ -496,16 +497,15 @@ void HostFromEnv(const std::string& name, const std::string& world, const net::C
             cfg.turnPass = chosen.turnPass;
             cfg.turnTtlS = chosen.turnTtlS;
             if (info.ok) {
-                Announcer().SetListed(false); // the hide-from-list flag, immediately
-                // Seed the UI mirror too, or the scoreboard's "Show in server browser" tick reads
-                // on while hidden.
-                g_listedState.store(false, std::memory_order_relaxed);
+                // Seed the UI mirror, or the scoreboard's "Show in server browser" tick reads the wrong way round.
+                g_listedState.store(listed, std::memory_order_relaxed);
                 char status[256];
-                l10n::Fmt(status, sizeof(status), l10n::T("Hosting '%s' -- announced (hidden from list)"),
+                l10n::Fmt(status, sizeof(status), listed ? l10n::T("Hosting '%s' -- lobby listed")
+                                                          : l10n::T("Hosting '%s' -- announced (hidden from list)"),
                           name.c_str());
                 SetHostStatus(status);
-                UE_LOGI("session_manager: env host announced HIDDEN -- lobby=%s world='%s'",
-                        info.lobbyId.c_str(), world.c_str());
+                UE_LOGI("session_manager: env host announced %s -- lobby=%s world='%s'", listed ? "LISTED" : "HIDDEN",
+                        lobby::LogId(info.lobbyId, listed).c_str(), world.c_str());
             } else {
                 UE_LOGW("session_manager: env hidden announce failed (master unreachable) -- "
                         "hosting direct-only");
@@ -606,7 +606,7 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
             // neither (HostSessionConfig chooses the Config from the answer).
             const uint16_t directPort = PlayerListenPort();
             const lobby::HostInfo info =
-                Announcer().Host(masterUrl, name, world, locked,
+                Announcer().Host(masterUrl, name, world, locked, /*listed=*/true,
                                  8000, directConnection ? static_cast<int>(directPort) : 0);
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
 
@@ -710,7 +710,7 @@ void SetListed(bool listed) {
                     return;
                 }
                 const lobby::HostInfo info = Announcer().Host(
-                    d.masterUrl, d.name, d.world, d.locked, 8000, d.directPort);
+                    d.masterUrl, d.name, d.world, d.locked, /*listed=*/true, 8000, d.directPort);
                 if (!info.ok) {
                     UE_LOGW("session_manager: deferred announce FAILED (master unreachable) "
                             "-- the lobby stays hidden and joinable by IP");

@@ -101,6 +101,10 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
         b["build_sig"] = claim.sig;
     }
     b["listed"] = listed;
+    if (!r.heldCode.empty() && !r.heldCodeTag.empty()) {
+        b["code"] = r.heldCode;
+        b["codeTag"] = r.heldCodeTag;
+    }
     if (!proof.empty()) {
         b["nonce"] = nonce;
         b["proof"] = proof;
@@ -109,6 +113,25 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
     std::string out = DumpWithFacts(b, facts, SteadyNowMs(), cuts);
     NoteCuts(cuts);
     return out;
+}
+
+// The reach word of an answer: the master's own check of this host (server/src/lobby/reach.rs `word`). A word that is
+// absent or not one of these is Unknown: an old master says none, and no notice is raised for it.
+Reach ReachOf(const J::Json& answer) {
+    const std::string w = J::Str(answer, "reach");
+    if (w == "checking") return Reach::Checking;
+    if (w == "reached") return Reach::Reached;
+    if (w == "unreachable") return Reach::Unreachable;
+    if (w == "not_registered") return Reach::NotRegistered;
+    return Reach::Unknown;
+}
+
+// Keeps the word and says each change once, so a run reads when the master reached the host. The word is a state, not a
+// secret: no id, no address.
+void TakeReach(std::atomic<Reach>& slot, Reach now) {
+    static const char* const kWords[] = {"unknown", "checking", "reached", "unreachable", "not_registered"};
+    if (slot.exchange(now, std::memory_order_acq_rel) != now)
+        UE_LOGI("lobby: the master's check of this host: %s", kWords[static_cast<int>(now)]);
 }
 
 // What the challenge came to: a nonce to sign, a master that has no such route (an old master),
@@ -252,9 +275,13 @@ void SendLeave(const std::string& url, const std::string& sessionId, const std::
 
 LobbyAnnouncer::~LobbyAnnouncer() { Stop(); }
 
+std::string LogId(const std::string& lobbyId, bool listed) {
+    return listed ? lobbyId : lobbyId.substr(0, 4) + "...";
+}
+
 HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& name,
                               const std::string& world,
-                              bool locked, int timeoutMs, int directPort) {
+                              bool locked, bool listed, int timeoutMs, int directPort) {
     HostInfo info;
     // The generation is read BEFORE our own Stop(), so a Stop() that finishes while that one is
     // still joining and leaving is counted (see `gen` below).
@@ -273,7 +300,8 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     // cancels the create.
     const uint64_t gen = entryGen + 1;
     g_cutSaid.store(false);  // a new hosting says its first cut again
-    const http::Response resp = CreateLobby(req, true, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts());
+    reach_.store(Reach::Unknown, std::memory_order_release);  // a new hosting is told nothing yet
+    const http::Response resp = CreateLobby(req, listed, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts());
     // No master address in these lines: they reach the console, and which master was asked is the
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
@@ -311,22 +339,33 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             {
                 std::lock_guard<std::mutex> lk(mu_);
                 request_   = req;
+                // What the master said, kept for the next create (a restart of the master must not cost the code); an
+                // answer with no code (an old master) leaves none held.
+                const std::string code = J::Str(j, "code"), codeTag = J::Str(j, "codeTag");
+                if (!code.empty() && !codeTag.empty()) {
+                    request_.heldCode = code;
+                    request_.heldCodeTag = codeTag;
+                }
                 sessionId_ = info.sessionId;
                 token_     = info.token;
                 lobbyId_   = info.lobbyId;
                 turnCur_   = info.turn.user;
                 turnPrev_.clear();
-                listed_    = true;
+                listed_    = listed;
             }
+            TakeReach(reach_, ReachOf(j));
             stop_.store(false);
             active_.store(true);
             hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
-            UE_LOGI("lobby: announced '%s' lobbyId=%s -- heartbeating", name.c_str(), info.lobbyId.c_str());
+            // The master checks a row only from a started beat, and this lobby's session may be running already (a
+            // lobby announced late): the first beat goes now and says so.
+            RequestBeat();
+            UE_LOGI("lobby: announced '%s' lobbyId=%s -- heartbeating", name.c_str(), LogId(info.lobbyId, listed).c_str());
             return info;
         }
     }
     // The POST runs outside threadMu_, like Stop()'s.
-    UE_LOGI("lobby: host announce -- stopped while it was made; leaving lobbyId=%s", info.lobbyId.c_str());
+    UE_LOGI("lobby: host announce -- stopped while it was made; leaving lobbyId=%s", LogId(info.lobbyId, listed).c_str());
     SendLeave(masterUrl, info.sessionId, info.token);
     return HostInfo{};
 }
@@ -371,7 +410,11 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
         sessionId_ = std::move(sessionId);
         token_ = std::move(token);
         lobbyId_ = lobbyId;
+        // The code the master now holds for this host: the one carried back, or a fresh one when it could not keep it.
+        request_.heldCode = J::Str(j, "code");
+        request_.heldCodeTag = J::Str(j, "codeTag");
     }
+    TakeReach(reach_, ReachOf(j));
     out.ok = true;
     out.lobbyId = std::move(lobbyId);
     return out;
@@ -406,7 +449,7 @@ void LobbyAnnouncer::HeartbeatLoop() {
             retryS = (retryS == 0) ? 30 : std::min(retryS * 2, 300);
             if (r.ok) {
                 forgotten = false;
-                UE_LOGI("lobby: announced again lobbyId=%s listed=%d", r.lobbyId.c_str(),
+                UE_LOGI("lobby: announced again lobbyId=%s listed=%d", LogId(r.lobbyId, r.listed).c_str(),
                         r.listed ? 1 : 0);
                 // The next beat goes at once: it carries `listed`, so a master that ignored it on
                 // /v1/host hides the lobby within that beat, and it confirms the new lobby.
@@ -470,7 +513,7 @@ void LobbyAnnouncer::HeartbeatLoop() {
         if (resp.ok && resp.status == 403 &&
             resp.body.find("unknown session") != std::string::npos) {
             UE_LOGW("lobby: the master no longer knows lobbyId=%s (403) -- announcing again",
-                    heldLobby.c_str());
+                    LogId(heldLobby, listed).c_str());
             forgotten = true;
             waitS = retryS;
             continue;
@@ -489,10 +532,12 @@ void LobbyAnnouncer::HeartbeatLoop() {
             answered_ = AnsweredBeat{answered_.count + 1, facts.day, facts.mode, facts.custom};
         }
         if (requested) requestedBeats_.fetch_add(1, std::memory_order_release);
-        // A renewal in the answer goes to the net thread, which writes it where no accept runs.
-        if (!ours || stop_.load()) continue;
+        // The reach word rides every answer, the TURN-only ones too, so it is read before the early end below.
         J::Json j;
-        if (!J::ParseObject(resp.body, j)) continue;
+        const bool parsed = J::ParseObject(resp.body, j);
+        if (parsed) TakeReach(reach_, ReachOf(j));
+        // A renewal in the answer goes to the net thread, which writes it where no accept runs.
+        if (!ours || stop_.load() || !parsed) continue;
         const TurnCredential fresh = J::ParseTurnCredential(j);
         if (fresh.user.empty()) continue;
         // Only a queued renewal becomes one of this lobby's: rotating on a refused one would leave the
@@ -540,6 +585,9 @@ void LobbyAnnouncer::SetListed(bool listed) {
         UE_LOGI("lobby: visibility listed=%d -> %s (%d)", listed ? 1 : 0,
                 resp.ok ? "ok" : "unreachable", resp.status);
     }).detach();
+    // A row shown is checked at once, not at the next 30 s beat: the beat carries `listed` and the master
+    // brings the row's next check forward for a listed one.
+    if (listed) RequestBeat();
 }
 
 void LobbyAnnouncer::StopHeartbeatLocked() {

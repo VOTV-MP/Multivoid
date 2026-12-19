@@ -29,6 +29,11 @@ void Install();
 void BeginHosting();
 void EndHosting();
 
+// The host's session has started and listens (`Session::Start` returned ok): the beat that follows tells the master, which
+// checks the row only from then on. Cleared with the snapshot at each hosting's start and end. Any thread; a no-op while
+// no hosting is on.
+void SetLobbyStarted(bool started);
+
 // The announcer's reads, any thread: a copy of the snapshot; and the request for the game-thread reads (the day, and the
 // mode while it is unread), which the next beat sends. One read is in flight at most.
 lobby::LobbyFacts Copy();

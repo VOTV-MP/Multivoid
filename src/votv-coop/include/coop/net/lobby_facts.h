@@ -36,6 +36,10 @@ struct LobbyFacts {
     bool namesOn = false;   // the host's list-names switch: off sends no players and tells the master why
     bool custom = false;    // the host's offer list holds custom content a joiner would be offered (content_policy/host_offer)
     std::string desc;       // UTF-8, already cut to its byte cap
+    // The host's session has started and listens: false until Session::Start returns, then true. The master probes a Direct
+    // host's address, or asks the relay for a Brokered host's key, only once it says so, and a build that never says is checked
+    // from its first beat.
+    bool started = false;
     std::vector<LobbyPlayer> players;
 };
 

@@ -429,8 +429,8 @@ void RunHost() {
         coop::roster_ledger::SubscribeNick(&OnGuestNick);
         coop::roster_ledger::SubscribeShowName(&OnGuestShow);
     });
-    // The env host announces hidden: the lobby is announced and the hide has landed when the id is held and the mirror reads
-    // unlisted. Only then is it listed, so the hide cannot land after it.
+    // The env host is created hidden: the lobby is announced when the id is held, and the mirror reads unlisted from the
+    // create. Only then is it listed, and the master shows it once its own check has reached the host.
     if (!PS::WaitFor("the env host's hidden announce", kListedSec, [] { return !sm::OwnLobbyId().empty() && !sm::ListedState(); }))
         return;
     sm::SetListed(true);
