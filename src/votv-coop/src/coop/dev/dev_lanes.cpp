@@ -288,6 +288,7 @@
 #include "coop/dev/flesh_rain_drill.h"  // [dev] the host's flesh rain falls on every player
 #include "coop/dev/argy_drill.h"  // [dev] the shrimp ritual's spawner, set off by a client
 #include "coop/dev/shrimp_eater_drill.h"  // [dev] the Arirals' shrimp judged when it is eaten
+#include "coop/dev/skullzone_drill.h"  // [dev] the skull ritual on every player
 #include "coop/dev/world_speed_drill.h"  // [dev] a time clock's world speed on every player
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/wisp_zap_drill.h"  // [dev] the Thunder Wisp's zap on the clients
@@ -483,6 +484,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::flesh_rain_drill::Tick(&session);  // [dev] the flesh rain drill (a latched read when off)
     coop::dev::argy_drill::Tick(&session);  // [dev] the argy drill (a single read when off)
     coop::dev::shrimp_eater_drill::Tick(&session);  // [dev] the shrimp eater drill (a latched read when off)
+    coop::dev::skullzone_drill::Tick(&session);  // [dev] the skull ritual drill (a latched read when off)
     coop::dev::world_speed_drill::Tick(&session);  // [dev] the world speed drill (a latched read when off)
     coop::dev::pried_drill::Tick(&session);  // [dev] the pried-prop drill (a single read when off)
     coop::dev::wisp_zap_drill::Tick(&session);  // [dev] the wisp zap drill (a single read when off)

@@ -464,6 +464,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pried_drill.cpp
     src/coop/dev/screen_visit_drill.cpp
     src/coop/dev/wisp_zap_drill.cpp
+    src/coop/dev/skullzone_drill.cpp
     src/coop/dev/pried_drill_fixture.cpp
     src/coop/dev/pry_drill.cpp
     src/coop/dev/recycled_slot_drill.cpp

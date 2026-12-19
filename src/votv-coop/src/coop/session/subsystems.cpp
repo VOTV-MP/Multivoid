@@ -293,6 +293,7 @@
 #include "coop/world/flesh_rain_sync.h"    // the host's flesh rain on every player
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
 #include "coop/world/story_trigger_sync.h"  // the blood skeleton, the steppers and the Rozital ship
+#include "coop/world/skullzone_sync.h"     // the skull ritual, the host's for every player
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/photo/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
@@ -524,6 +525,7 @@ void Install(coop::net::Session& session) {
     coop::screen_visit_sync::Install(&session);  // the main desk's visitors: the TARDIS's appear and the Duende's birth
     coop::skele_chair_sync::Install(&session);  // the skeleton in the centre chair for every player
     coop::story_trigger_sync::Install(&session);  // the blood skeleton, the steppers and the Rozital ship
+    coop::skullzone_sync::Install(&session);  // the skull ritual: its zone's tick, Activate and bhole
     coop::woodchipper_chip_sync::Install(&session);  // a woodchipper's chipping on every peer
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer
     coop::door_dent_sync::Install(&session);  // a hit door's leaves stand where the host's do
@@ -632,6 +634,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:window_draw_stream"}; coop::window_draw_stream::Tick(); }  // bay window: the host numbers and sends its draws, a client sends its own dabs and replays the host's
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:fridge_knock_sync"}; coop::fridge_knock_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:skele_chair_sync"}; coop::skele_chair_sync::Tick(); }
+    coop::skullzone_sync::Tick();  // CLIENT: a ritual cue owed while the zone was not here yet
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:woodchipper_chip_sync"}; coop::woodchipper_chip_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:craft_sync"}; coop::craft_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:detector_sync"}; coop::detector_sync::Tick(); }

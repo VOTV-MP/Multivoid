@@ -239,6 +239,7 @@
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
 #include "coop/dev/gray_ball_drill.h"  // [dev] a Gray and a scout ball look and sound on a client
 #include "coop/dev/world_speed_drill.h"
+#include "coop/dev/skullzone_drill.h"
 #include "coop/net/session.h"
 
 namespace coop::dev::dev_lanes {
@@ -456,6 +457,7 @@ void EndSession() {
     coop::dev::pry_drill::OnDisconnect();  // [dev] back to the first step, the watch emptied
     coop::dev::crowbarpry_drill::OnDisconnect();  // [dev] the host's board is destroyed, both halves start over
     coop::dev::oven_progress_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::skullzone_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::world_speed_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::falling_body_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::cookier_drill::OnDisconnect();  // [dev] back to the first step

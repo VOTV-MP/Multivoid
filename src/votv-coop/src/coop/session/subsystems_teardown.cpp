@@ -212,6 +212,7 @@
 #include "coop/world/flesh_rain_sync.h"    // the host's flesh rain on every player
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
 #include "coop/world/story_trigger_sync.h"
+#include "coop/world/skullzone_sync.h"     // the skull ritual
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/photo/album_host.h"  // the photo album: the host's judge and what it owes a joiner
 #include "coop/photo/album_sync.h"  // the laptop's photo album, one for every player
@@ -543,6 +544,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::flesh_rain_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();
     coop::story_trigger_sync::OnDisconnect();
+    coop::skullzone_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
     // The photo album is read anew after a session. A host whose last guest left keeps what it knows: a picture that
