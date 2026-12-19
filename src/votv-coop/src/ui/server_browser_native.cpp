@@ -265,7 +265,7 @@ bool BuildScreen(void* switcher) {
     ui::native_text_field::Release(g_search);
     g_search = nullptr;
     ui::native_text_field::Field* search = ui::native_text_field::Create(
-        strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server name, or a player's name and Enter")).c_str(), 64, 0.f);
+        strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server name")).c_str(), 64, 0.f);
     if (!search) return false;
     U::SetSizeBoxHeight(ui::native_text_field::Box(search), kStripH);   // the Settings search box is 40 high
     NS::SetHSlot(NS::SlotOf(ui::native_text_field::Box(search)), 1.f, kFill, NS::kCenter);
@@ -464,7 +464,7 @@ void Open() {
 void Close() {
     g_wantOpenMs.store(0, std::memory_order_relaxed);
     // The hide touches the engine, so it runs on the game thread from OnMenuTick; this records the
-    // request. Close is called from the ImGui picker and the harness, neither on the game thread.
+    // request, so a caller on any thread (the join accept, a drill) may ask.
     g_wantClose.store(true, std::memory_order_relaxed);
 }
 
@@ -629,7 +629,8 @@ void OnMenuTick(void* menu, void* switcher) {
         const int up = ui::native_keys::TakeNav(ui::native_keys::Nav::Up);
         const int down = ui::native_keys::TakeNav(ui::native_keys::Nav::Down);
         const int enter = ui::native_keys::TakeNav(ui::native_keys::Nav::Enter);
-        if (!g_search || !ui::native_text_field::Focused(g_search)) {
+        // The search box's focus is a dispatch to the engine: asked only when a key arrived to act on.
+        if ((up || down || enter) && (!g_search || !ui::native_text_field::Focused(g_search))) {
             if (down != up && rows::MovePick(down - up)) {
                 ui::server_browser_table::RepaintPick();
                 ui::server_browser_table::ScrollPickIntoView();
@@ -658,6 +659,7 @@ void OnMenuTick(void* menu, void* switcher) {
     // The panes carry two seconds counters, so they repaint on their own 1 Hz cadence between
     // fetches; a line writes only when its text changed.
     panels::Sync(false);
+    ui::server_browser_pane::SyncAge();
 }
 
 }  // namespace ui::server_browser_native

@@ -17,6 +17,8 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 
+#include <windows.h>
+
 #include <string>
 
 namespace ui::server_browser_pane {
@@ -199,6 +201,13 @@ void ApplyOpen() {
     E::SetWidgetVisibility(g_moreBody, want == 1 ? 0 : 1);
 }
 
+// The "Listed Ns ago" value: the age the list gave the row plus the time this client has held it.
+void PaintListed(const coop::net::lobby::LobbyRow& r) {
+    char seen[64];
+    l10n::Fmt(seen, sizeof(seen), l10n::T("%ds ago"), rows::AgeNowSec(r));
+    g_fListed.value.Set(seen);
+}
+
 }  // namespace
 
 bool Build(void* parent, void* barDonor, float heightPx, WC::Handler onHeaderClicked) {
@@ -276,6 +285,15 @@ void Forget() {
     g_picked = -1;
 }
 
+void SyncAge() {
+    static uint64_t sLastMs = 0;
+    const uint64_t now = ::GetTickCount64();
+    if (g_picked != 1 || now - sLastMs < 1000) return;
+    sLastMs = now;
+    coop::net::lobby::LobbyRow r;
+    if (rows::Selected(r)) PaintListed(r);
+}
+
 void Sync() {
     if (!g_name.w) return;
     coop::net::lobby::LobbyRow r;
@@ -323,9 +341,7 @@ void Sync() {
     g_fKey.Show(true);
     g_fKey.value.Set(r.proved ? l10n::T("verified") : l10n::T("new"));
     g_fListed.Show(true);
-    char seen[64];
-    l10n::Fmt(seen, sizeof(seen), l10n::T("%ds ago"), rows::AgeNowSec(r));
-    g_fListed.value.Set(seen);
+    PaintListed(r);
     ApplyOpen();
 }
 

@@ -59,6 +59,7 @@ void DoRefresh() {
     sm::Refresh();
     ui::server_browser_rows::Resort();
     ui::server_browser_table::Sync(true);
+    ui::server_browser_table::ScrollPickIntoView();   // the re-sort keeps the pick and shows it
     SB::SetNotice(l10n::T("Refreshing the server list..."));
 }
 

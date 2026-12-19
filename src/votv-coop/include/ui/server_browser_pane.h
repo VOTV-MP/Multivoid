@@ -24,6 +24,9 @@ void Forget();
 // Repaints from the picked row (or the empty state). Cheap: only a change writes.
 void Sync();
 
+// The "Listed Ns ago" row counts seconds, so it repaints on the 1 Hz cadence between fetches; only that row writes. Game thread.
+void SyncAge();
+
 // A section header's click: that section opens and the other folds. False when `button` is not a header of this pane.
 bool OnHeaderClicked(void* button);
 

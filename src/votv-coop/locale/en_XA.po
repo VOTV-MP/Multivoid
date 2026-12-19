@@ -3570,8 +3570,8 @@ msgid "Server"
 msgstr "[[Server]]"
 
 msgctxt "server_browser"
-msgid "Server name, or a player's name and Enter"
-msgstr "[[Server name, or a player's name and Enter]]"
+msgid "Server name"
+msgstr "[[Server name]]"
 
 msgctxt "server_browser"
 msgid "Version"

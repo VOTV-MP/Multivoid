@@ -504,6 +504,7 @@ bool OnHeaderClicked(void* button) {
     else if (button == g_players.btn) rows::ToggleSort(rows::SortKey::Players);
     else return false;
     Sync(true);
+    ScrollPickIntoView();   // a re-sort keeps the pick and shows it
     return true;
 }
 

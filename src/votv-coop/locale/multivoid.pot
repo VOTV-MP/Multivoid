@@ -4617,7 +4617,7 @@ msgstr ""
 
 #: src/ui/server_browser_native.cpp
 msgctxt "server_browser"
-msgid "Server name, or a player's name and Enter"
+msgid "Server name"
 msgstr ""
 
 #: src/ui/server_browser_table.cpp
