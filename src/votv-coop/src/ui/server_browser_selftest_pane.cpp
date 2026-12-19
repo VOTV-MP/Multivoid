@@ -5,7 +5,12 @@
 #include "ui/server_browser_pane.h"
 
 #include "coop/net/lobby_detail.h"
+#include "coop/net/master_slots.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/server_browser_actions.h"
+#include "ui/server_browser_panels.h"
+#include "ui/server_browser_rows.h"
+#include "ui/server_browser_table.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -22,7 +27,14 @@ namespace U  = ue_wrap::umg;
 namespace SP = ui::server_browser_pane;
 namespace LD = coop::net::lobby_detail;
 namespace calls = ui::mod_settings::calls;
+namespace RW = ui::server_browser_rows;
+namespace TB = ui::server_browser_table;
+namespace panels = ui::server_browser_panels;
 
+// The lobby the two pane shots are about; empty before the pick and after a SKIP.
+std::string g_shotId;
+
+constexpr uint64_t kDetailWaitMs = 10000;   // how long the master's answer may take to be drawn before the shot is INVALID
 constexpr uint64_t kSettleMs    = 3000;   // how long the click may take to show before the verdict is FAIL
 constexpr uint64_t kAimSettleMs = 200;    // the game reads a cursor move on its own tick: the press waits this long
 
@@ -86,6 +98,23 @@ void CheckPlayers() {
         UE_LOGE("server_browser_native: PLAYERS FAIL -- %s.", why.c_str());
 }
 
+// Picks the first unlocked row at or after `from`, as a click does, and opens Players over it. False when there is none.
+bool PickUnlockedFrom(int from) {
+    int at = -1;
+    for (int i = from; i < RW::ShownRows() && at < 0; ++i)
+        if (!RW::ShownAt(i).locked) at = i;
+    if (at < 0) return false;
+    g_shotId = RW::RowId(at);
+    RW::Choose(g_shotId);
+    TB::RepaintPick();
+    TB::ScrollPickIntoView();
+    SP::OnHeaderClicked(SP::PlayersHeader());   // Players is the open section, whatever the fold phase left
+    SP::Sync();
+    panels::Sync(true);
+    ui::server_browser_actions::SyncEnabled();
+    return true;
+}
+
 }  // namespace
 
 Move Run(int step, const Frame& f) {
@@ -133,6 +162,73 @@ Move Run(int step, const Frame& f) {
             // A FAIL is said and the ladder goes on to the next family, as every red arm does.
             break;
         }
+        case kShotPick: {
+            // The pick a click makes (the keys' path: the model's Choose, then every repaint OnRowClicked runs), on the first
+            // row that is not locked: the fake master answers an unlocked lobby's detail with its players, bar one lobby that
+            // answers hidden names (the next phase moves on from it).
+            g_shotId.clear();
+            if (!PickUnlockedFrom(0)) {
+                UE_LOGE("server_browser_native: PANE SHOT SKIP -- the list shows %d row(s) and none is unlocked, so the pane "
+                        "over a real picked row is UNMEASURED -- not passing.", RW::ShownRows());
+                return Jump(kShotAfter);
+            }
+            holdUntilMs = nowMs + kDetailWaitMs;   // the bound on the wait below, which can only say INVALID
+            break;
+        }
+        case kShotPlayers: {
+            // The wait is on the detail itself: Ready is the master's answer, and the rows are read back as drawn. Nothing here
+            // repaints the pane: it repaints on the menu tick that sees the answer land, which is the path measured. A terminal
+            // answer that is not a detail is said at once.
+            const std::string master = coop::net::master_slots::Selected().url;
+            const LD::Detail d = LD::CopyDetail(master, g_shotId);
+            if (d.state == LD::State::Ready && d.namesHidden) {
+                // The lobby that keeps its names private has no rows to shoot: the next unlocked row is the one to show.
+                int at = 0;
+                while (at < RW::ShownRows() && RW::RowId(at) != g_shotId) ++at;
+                if (PickUnlockedFrom(at + 1)) {
+                    holdUntilMs = nowMs + kDetailWaitMs;
+                    return Hold();
+                }
+                UE_LOGE("server_browser_native: PANE SHOT SKIP -- every unlocked row answers hidden names, so the pane over a "
+                        "real picked row with players is UNMEASURED -- not passing.");
+                return Jump(kShotAfter);
+            }
+            // Terminal: an answer that is not a detail, or one with no player rows to draw (nobody listed).
+            const bool terminal = d.state == LD::State::Gone || d.state == LD::State::OldMaster ||
+                                  d.state == LD::State::TooMany || d.state == LD::State::Failed ||
+                                  (d.state == LD::State::Ready && d.players.empty());
+            SP::PlayerWidgets w;
+            const bool drawn = d.state == LD::State::Ready && SP::PlayerAt(0, w) && Visible(w.row) &&
+                               SP::Open() == SP::Section::Players && Visible(SP::PlayersBody());
+            if (!drawn && !terminal && nowMs < holdUntilMs) return Hold();   // WAITING: the answer or its repaint
+            if (!drawn) {
+                UE_LOGE("server_browser_native: PANE SHOT INVALID -- lobby '%s' detail state %d (waited up to %llu ms): the pane "
+                        "never drew a real detail, so no frame holds what the shot describes -- not passing.",
+                        g_shotId.c_str(), static_cast<int>(d.state), static_cast<unsigned long long>(kDetailWaitMs));
+                return Jump(kShotAfter);
+            }
+            UE_LOGW("server_browser_native: PANE SHOT PLAYERS -- the pane shows picked lobby '%s' (unlocked) with Players open and "
+                    "%d player(s) in its detail: the About lines over the Players rows, the host's row first and marked, then the "
+                    "footnote.", g_shotId.c_str(), static_cast<int>(d.players.size()));
+            holdUntilMs = nowMs + kShotHoldMs;
+            break;
+        }
+        case kShotMore:
+            if (nowMs < holdUntilMs) return Hold();   // HOLDING: give the capture poll a window
+            SP::OnHeaderClicked(SP::MoreInfoHeader());
+            if (SP::Open() != SP::Section::MoreInfo || !Visible(SP::MoreInfoBody()) || Visible(SP::PlayersBody())) {
+                UE_LOGE("server_browser_native: PANE SHOT INVALID -- More info did not open over the picked lobby '%s', so the "
+                        "frame is not the one the shot describes -- not passing.", g_shotId.c_str());
+                return Jump(kShotAfter);
+            }
+            UE_LOGW("server_browser_native: PANE SHOT MORE -- the pane shows picked lobby '%s' with More info open: Connection, "
+                    "Already in, Game, Multivoid, World, Mode, Custom content, Host key, Listed.", g_shotId.c_str());
+            holdUntilMs = nowMs + kShotHoldMs;
+            break;
+        case kShotMoreHold:
+            if (nowMs < holdUntilMs) return Hold();   // HOLDING
+            SP::OnHeaderClicked(SP::PlayersHeader());   // the pane is left on the section it opens on
+            break;
         default:
             break;
     }

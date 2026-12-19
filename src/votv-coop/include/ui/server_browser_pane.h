@@ -51,8 +51,9 @@ bool PlayerAt(int index, PlayerWidgets& out);
 void* PlayersNoteLine();   // the one line that stands where the rows are not: loading, gone, hidden names, a failure
 void* PlayersFootnote();   // "Names as announced by the host", under the rows
 
-// The open section, and the widgets a self-check or a drill reads or presses (the More info header; the bodies; two lines).
+// The open section, and the widgets a self-check or a drill reads or presses (the two headers; the bodies; two lines).
 Section Open();
+void*   PlayersHeader();
 void*   MoreInfoHeader();
 void*   PlayersBody();
 void*   MoreInfoBody();

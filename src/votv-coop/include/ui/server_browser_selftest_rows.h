@@ -36,7 +36,7 @@ namespace rows {
 enum class Flow {
     Advance,       // the phase is done: the counter moves on
     Hold,          // the phase waits (a shot's hold): ask again next tick
-    SkipToClick,   // a precondition is missing and its SKIP is logged: jump to the Back click phases
+    SkipToClick,   // a precondition is missing and its SKIP is logged: jump past the row phases, to the pane shots
 };
 
 // One tick of the phase `step` (one of the numbers above). `holdUntilMs` is the ladder's shared

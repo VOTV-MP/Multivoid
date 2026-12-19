@@ -70,11 +70,11 @@ constexpr int kTabAimBack        = 150;
 constexpr int kTabDownBack       = 158;
 constexpr int kTabUpBack         = 162;
 constexpr int kTabVerifyBack     = 166;  // HOLDING -- until the first slot's list is back
-constexpr int kClickMove      = 196;
-constexpr int kClickSample    = 204;  // eight ticks after the move -- the scrim's budget
-constexpr int kClickDown      = 206;
-constexpr int kClickUp        = 210;
-constexpr int kClickVerify    = 220;
+constexpr int kClickMove      = pane::kShotAfter;   // the pane shots end where Back is clicked
+constexpr int kClickSample    = 208;  // eight ticks after the move -- the scrim's budget
+constexpr int kClickDown      = 210;
+constexpr int kClickUp        = 214;
+constexpr int kClickVerify    = 224;
 
 constexpr uint64_t kWindowWaitMs = 15000;  // how long a null active window is a WAIT, not a fault
 int      g_refreshReads    = 0;   // consecutive reads of the cursor inside the Refresh button
@@ -317,11 +317,11 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kSkinAimSelf:
         case kSkinHoldSelf:
             // The row and pick phases are server_browser_selftest_rows.cpp's; the counter, the clock
-            // and the jump to the Back click phases stay here.
+            // and the jump to the pane shots stay here.
             switch (rows::Run(g_selfCheckStep, list, nowMs, g_holdUntilMs)) {
             case rows::Flow::Advance: break;
             case rows::Flow::Hold: return;
-            case rows::Flow::SkipToClick: g_selfCheckStep = kClickMove - 1; return;
+            case rows::Flow::SkipToClick: g_selfCheckStep = pane::kShotPick - 1; return;   // the pane shots need one row, not five
             }
             break;
         case kClickMove: {

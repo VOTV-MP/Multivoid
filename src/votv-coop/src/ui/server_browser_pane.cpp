@@ -551,6 +551,7 @@ bool OnHeaderClicked(void* button) {
 }
 
 Section Open() { return g_open; }
+void*   PlayersHeader() { return g_playersH.btn; }
 void*   MoreInfoHeader() { return g_moreH.btn; }
 void*   PlayersBody() { return g_playersBody; }
 void*   MoreInfoBody() { return g_moreBody; }
