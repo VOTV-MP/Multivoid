@@ -37,9 +37,15 @@ void OpenPasswordPrompt(const std::string& masterUrl, const std::string& lobbyId
 void Open(Kind kind);
 
 // Opens the direct window for a join the host refused for its password: `address` filled, the password box cleared and focused,
-// `line` (UTF-8) under the boxes as the reason. Safe from any thread, deferred as Open is; it keeps the origin of the join it
-// answers, which Open clears.
+// `line` (UTF-8) under the boxes as the reason. Safe from any thread, deferred as Open is. The refusal catcher calls it on the
+// main-menu tick after a password refusal, having acknowledged the notice and closed the join's origin.
 void OpenDirectForPassword(const std::string& address, const std::string& line);
+
+// The line the catcher puts under the boxes: "Wrong password." when `wrong`, else "This server needs a password.".
+std::string PasswordLine(bool wrong);
+
+// The status line `kind`'s screen shows under its boxes right now, empty before it is built. Game thread.
+std::string StatusText(Kind kind);
 
 // Close whichever is open, deferred the same way. `IsOpen` answers for either.
 void Close();

@@ -11,3 +11,6 @@ CFG_ENUM(direct_password_drill, "direct_password_drill", "dev", "off", "off|miss
     "end-reason modal, the screen's origin and the direct window on every change, and says `rig: VERDICT direct-password "
     "PASS` when a password refusal arrived with the origin armed, FAIL when the host admitted the join, refused for another "
     "reason, or the click started nothing. Writes nothing to the ini.")
+CFG_FLAG(password_catcher_off, "password_catcher_off", "dev", false, "VOTVCOOP_PASSWORD_CATCHER_OFF",
+    "The direct_password_drill's red arm: the refusal listener of the Join by address window is not registered, so a refused "
+    "password reaches the end-reason dialog as it did before the catcher, the window does not reopen, and the drill says FAIL.")

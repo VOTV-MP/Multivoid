@@ -127,15 +127,48 @@ struct PasswordAsk {
 PasswordAsk g_passwordAsk;
 std::mutex  g_askMu;
 
-// The refusal listener (join_progress::SetRefusalListener). It only logs for now: whether the stash re-fires after the
-// notice is acknowledged is measured before it acts.
+// What the refusal listener recorded: the refusal and the address it answers. The next main-menu tick acts on it.
+struct RefusalIntent {
+    bool        wrong = false;
+    std::string address;
+    bool        pending = false;
+};
+RefusalIntent g_refusalIntent;
+std::mutex    g_intentMu;
+
+// The refusal listener (join_progress::SetRefusalListener). Called from inside Fail and RefuseJoin, on whatever thread raised
+// the refusal, with the notice already stashed; it only RECORDS the intent, since the notice is not ours to clear until
+// Fail has returned. A password refusal of the join this window started is caught; any other code is the end-reason
+// dialog's, as it was.
 void OnRefusal(coop::net::EndReason code) {
-    bool armed = false;
+    using coop::net::EndReason;
+    const bool wrong = code == EndReason::WrongPassword;
+    if (!wrong && code != EndReason::PasswordMissing && code != EndReason::PasswordRequired) return;
+    std::string address;
     {
         std::lock_guard<std::mutex> lk(g_originMu);
-        armed = g_origin.armed;
+        if (!g_origin.armed) return;
+        address = g_origin.address;
     }
-    UE_LOGI("password-catcher: refusal %d origin=%d", static_cast<int>(code), armed ? 1 : 0);
+    std::lock_guard<std::mutex> lk(g_intentMu);
+    g_refusalIntent = RefusalIntent{wrong, address, true};
+}
+
+// The main-menu tick after a recorded refusal, with Fail returned: acknowledges the notice (so no end-reason dialog shows),
+// closes the join's origin and asks for the direct window again with the address filled and the reason under the boxes.
+void TakeRefusalIntent() {
+    RefusalIntent in;
+    {
+        std::lock_guard<std::mutex> lk(g_intentMu);
+        if (!g_refusalIntent.pending) return;
+        in = g_refusalIntent;
+        g_refusalIntent = RefusalIntent{};
+    }
+    coop::join_progress::ClearNotice();
+    ClearOrigin();
+    OpenDirectForPassword(in.address, PasswordLine(in.wrong));
+    UE_LOGI("password-catcher: %s refusal caught -- the notice is acknowledged and the direct window reopens for %s",
+            in.wrong ? "wrong password" : "password needed", in.address.c_str());
 }
 
 // Which input window is up, or -1: the one whose page the owner holds.
@@ -500,9 +533,7 @@ void OpenDirectForPassword(const std::string& address, const std::string& line) 
         std::lock_guard<std::mutex> lk(g_askMu);
         g_passwordAsk = PasswordAsk{address, line, true};
     }
-    // The intent without Open's clear: the origin is the join this refusal belongs to and stays until the player acts.
-    g_wantOpen.store(Idx(Kind::DirectConnect), std::memory_order_relaxed);
-    g_wantAtMs.store(::GetTickCount64(), std::memory_order_relaxed);
+    Open(Kind::DirectConnect);
 }
 
 void OpenPasswordPrompt(const std::string& masterUrl, const std::string& lobbyId,
@@ -553,6 +584,14 @@ bool SecondFieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field2);
 }
 
+std::string PasswordLine(bool wrong) {
+    return wrong ? l10n::T("Wrong password.") : l10n::T("This server needs a password.");
+}
+
+std::string StatusText(Kind kind) {
+    return g_screen[Idx(kind)].lastStatus;
+}
+
 bool OriginArmed() {
     std::lock_guard<std::mutex> lk(g_originMu);
     return g_origin.armed;
@@ -561,8 +600,13 @@ bool OriginArmed() {
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
     g_switcher = switcher;
-    static const bool listening = (coop::join_progress::SetRefusalListener(&OnRefusal), true);
+    // The catcher's red leaves the listener unregistered, so a refused password reaches the end-reason dialog as it did.
+    static const bool listening = [] {
+        if (!coop::dev::direct_password_drill::CatcherOff()) coop::join_progress::SetRefusalListener(&OnRefusal);
+        return true;
+    }();
     (void)listening;
+    TakeRefusalIntent();
     coop::dev::text_field_drill::Tick(menu);
     coop::dev::direct_password_drill::Tick(menu);
 

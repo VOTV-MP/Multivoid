@@ -30,7 +30,6 @@ namespace PC  = coop::dev::posted_click;
 namespace GW  = coop::dev::game_window;
 namespace BIS = ui::browser_input_screens;
 namespace JP  = coop::join_progress;
-using coop::net::EndReason;
 
 constexpr const char* kTag = "direct-password";
 constexpr BIS::Kind   kKind = BIS::Kind::DirectConnect;
@@ -69,7 +68,7 @@ const char* StepWaits(Step s) {
     case Step::WaitAddress:  return "the address box to read back the typed address";
     case Step::WaitSecond:   return "the password box to hold the keyboard after the posted Tab";
     case Step::WaitPassword: return "the password box to read back the typed password";
-    case Step::WaitRefusal:  return "the host's refusal";
+    case Step::WaitRefusal:  return "the join to end, and the window to come back";
     default:                 return "nothing";
     }
 }
@@ -84,6 +83,8 @@ bool         g_onConfirm = false;  // the pointer walk and click in progress are
 std::string  g_address;
 std::string  g_password;
 bool         g_logged = false;     // a state line has been written
+bool         g_closed = false;     // the confirm hid the window for the join (seen after the click)
+int          g_reopenTicks = 0;    // ticks the window has been open again since
 bool         g_lastDialog = false, g_lastArmed = false, g_lastDirect = false;
 
 void Go(Step s) {
@@ -108,11 +109,6 @@ bool Post(const std::string& text, bool erase) {
 
 void* Target() { return g_onConfirm ? BIS::ConfirmButton(kKind) : BIS::FieldBox(kKind); }
 
-bool PasswordFamily(EndReason c) {
-    return c == EndReason::PasswordUnbound || c == EndReason::PasswordMissing || c == EndReason::PasswordProof ||
-           c == EndReason::WrongPassword || c == EndReason::PasswordRequired ||
-           c == EndReason::TooManyPasswordAttempts || c == EndReason::HostCannotCheckPassword;
-}
 
 // The three facts the catcher will decide on, said when any of them changes.
 void LogStates() {
@@ -138,24 +134,18 @@ void Finish(RV::Outcome o, const char* what) {
     else Go(Step::Done);
 }
 
-// Judged every tick once the confirm click is posted. True when the verdict was said.
+// Judged every tick once the confirm click is posted: the END state, not the refusal's arrival. The catcher acknowledges the
+// notice on the menu tick that precedes this one, so a modal read here is a modal that stayed or opened. True when the verdict
+// was said.
 bool Judge() {
-    JP::Notice notice;
-    if (JP::PeekNotice(notice)) {
-        const coop::net::EndReasonInfo& info = coop::net::Describe(notice.code);
-        const bool armed = BIS::OriginArmed();
-        char what[300];
-        if (!PasswordFamily(notice.code)) {
-            std::snprintf(what, sizeof(what), "the join was refused for another reason: %s (%d)", info.id,
-                          static_cast<int>(notice.code));
-            Finish(RV::Outcome::Fail, what);
-        } else if (!armed) {
-            std::snprintf(what, sizeof(what), "the refusal %s arrived and the screen's origin was not armed", info.id);
-            Finish(RV::Outcome::Fail, what);
-        } else {
-            std::snprintf(what, sizeof(what), "the refusal %s arrived with the origin armed", info.id);
-            Finish(RV::Outcome::Pass, what);
-        }
+    const bool open = BIS::IsOpen();
+    char what[400];
+    if (ui::end_reason_dialog::IsOpen()) {
+        JP::Notice notice;
+        const char* id = JP::PeekNotice(notice) ? coop::net::Describe(notice.code).id : "?";
+        std::snprintf(what, sizeof(what), "the end-reason modal opened for %s and the Join by address window is %s", id,
+                      open ? "open" : "not open");
+        Finish(RV::Outcome::Fail, what);
         return true;
     }
     // The host wanted no password, or took the one given: the join went on past the handshake.
@@ -164,15 +154,43 @@ bool Judge() {
         Finish(RV::Outcome::Fail, "the host admitted the join: it asked for no password, or this one passed");
         return true;
     }
-    // The click was read and the screen's confirm armed nothing: the join was never started.
-    if (!BIS::OriginArmed() && BIS::IsOpen() && PC::ClickHandled(g_aim)) {
-        Finish(RV::Outcome::Fail, "the confirm click was read and the Join by address window armed no join");
+    if (!open) {
+        g_closed = true;   // the confirm hid the window for the join
+        g_reopenTicks = 0;
+        return false;
+    }
+    // The click was read and the window never closed for a join: the confirm started nothing.
+    if (!g_closed) {
+        if (!BIS::OriginArmed() && PC::ClickHandled(g_aim)) {
+            Finish(RV::Outcome::Fail, "the confirm click was read and the Join by address window armed no join");
+            return true;
+        }
+        return false;
+    }
+    // Open again after the join closed it: drawn for 2 ticks with the modal closed, then its contents are judged.
+    if (++g_reopenTicks < 2) return false;
+    const std::string want = BIS::PasswordLine(WhichArm() == Arm::Wrong);
+    const std::string line = BIS::StatusText(kKind);
+    const std::string address = BIS::FieldText(kKind);
+    if (line != want || address != g_address) {
+        std::snprintf(what, sizeof(what), "the window reopened with the line '%s' (expected '%s') and the address '%s' "
+                      "(expected '%s')", line.c_str(), want.c_str(), address.c_str(), g_address.c_str());
+        Finish(RV::Outcome::Fail, what);
         return true;
     }
-    return false;
+    std::snprintf(what, sizeof(what), "the window reopened with the line '%s' and the address '%s', and the end-reason "
+                  "modal never opened (password box focused=%d)", line.c_str(), address.c_str(),
+                  BIS::SecondFieldFocused(kKind) ? 1 : 0);
+    Finish(RV::Outcome::Pass, what);
+    return true;
 }
 
 }  // namespace
+
+bool CatcherOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::password_catcher_off);
+    return s;
+}
 
 void Tick(void* menu) {
     if (WhichArm() == Arm::Off || g_step == Step::Done) return;
