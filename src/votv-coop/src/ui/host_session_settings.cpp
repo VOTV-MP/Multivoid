@@ -10,6 +10,7 @@
 #include "coop/net/master_slots.h"      // the master this session will be listed on
 #include "coop/net/lobby_password.h"    // the password the lock mints
 #include "coop/session/host_mode.h"
+#include "coop/session/host_state.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "host_session_settings_state.h"  // the state the build half shares
@@ -312,7 +313,7 @@ void DoHost() {
             SetStatus(Widen(failed), kBad);
             // The same line is on the host status the poll below repaints from; taken as seen, so the
             // poll does not paint it again in the plain colour a frame later.
-            g_lastHostStatus = sm::HostStatus();
+            g_lastHostStatus = coop::host_state::HostStatus();
         } else {
             SetStatus(Wide(l10n::T("Busy -- another host or join is already starting.")), kBad);
         }
@@ -619,12 +620,12 @@ void OnMenuTick(void* menu, void* switcher) {
     PollEscape();
 
     // The host's failure is read here: HostWithSave fails on worker threads long after returning
-    // true, its reason goes to session_manager::HostStatus(), and step one's poll sits on a window
+    // true, its reason goes to host_state::HostStatus(), and step one's poll sits on a window
     // CloseNow() already hid, so without this the player waits on "Starting..." forever. Gated on
     // change (a mutex, a copy and a UTF-16 conversion) and to this opening's own attempt, so an
     // older line never paints over Show()'s blank.
     if (g_status && g_sawHostAttempt) {
-        std::string cur = sm::HostStatus();
+        std::string cur = coop::host_state::HostStatus();
         if (cur != g_lastHostStatus) {
             g_lastHostStatus.swap(cur);
             if (!g_lastHostStatus.empty()) SetStatus(Widen(g_lastHostStatus), kText);

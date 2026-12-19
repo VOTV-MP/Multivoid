@@ -3,7 +3,7 @@
 #include "ui/scoreboard.h"
 
 #include "coop/commands/command_sync.h"
-#include "coop/session/session_manager.h"  // ListedState / SetListed -- the ONE mid-session edit
+#include "coop/session/host_state.h"  // ListedState / SetListed -- the ONE mid-session edit
 #include "coop/player/nick_color.h"
 #include "coop/player/roster.h"
 #include "coop/voice/voice_chat.h"
@@ -373,10 +373,10 @@ void Render() {
         // session is shown, never edited.
         if (host) {
             ImGui::Separator();
-            bool listed = coop::session_manager::ListedState();
+            bool listed = coop::host_state::ListedState();
             if (ImGui::Checkbox(l10n::Label(l10n::T("Show in server browser"), "show_in_server_browser"),
                                 &listed))
-                coop::session_manager::SetListed(listed);
+                coop::host_state::SetListed(listed);
             ImGui::SameLine();
             ImGui::TextDisabled("%s", listed ? l10n::T("(others can find your game)")
                                              : l10n::T("(hidden -- friends join by invite/IP)"));

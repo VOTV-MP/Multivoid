@@ -22,7 +22,7 @@ void FireFromEnv() {
         ui::server_browser_surface::Open();
         UE_LOGI("harness: VOTVCOOP_BROWSER_OPEN=1 -- server browser starts visible (screenshot test)");
     }
-    // A LanDirect client Config the play loop consumes (TakePendingStart).
+    // A LanDirect client Config the play loop consumes (host_state::TakePendingStart).
     char cdEnv[64] = {};
     if (::GetEnvironmentVariableA("VOTVCOOP_TEST_CONNECT_DIRECT", cdEnv, sizeof(cdEnv)) > 0 && cdEnv[0]) {
         coop::session_manager::ConnectDirect(cdEnv);

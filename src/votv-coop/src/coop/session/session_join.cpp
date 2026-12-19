@@ -5,21 +5,18 @@
 #include "coop/session/session_manager.h"
 #include "coop/game_build/game_build.h"
 
-#include "session_manager_internal.h"  // co-located: the action latch, QueueStart, LobbyP2PConfig
 
 #include "coop/config/config.h"           // Resolve* -- the join password and host identity rows
 #include "coop/config/config_registry.h"
 #include "coop/net/endpoint_log.h"
 #include "coop/net/master_slots.h"  // DefaultSignalingUrl -- a P2P connect's relay when none is named
 #include "coop/net/protocol.h"      // kProtocolVersion, kDefaultPort, kReleasesUrl
-#include "coop/session/host_start.h"  // host_notice::Say
+#include "coop/session/host_state.h"  // the action latch, QueueStart, SubstrateRefusal, host_notice::Say
 #include "coop/session/join_progress.h"
-#include "coop/props/prop_key_index.h"  // Unavailable -- an install that cannot index starts no session
 #include "coop/session/shutdown.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the pre-flight's pair
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/script_gate.h"   // IsInstalled -- a script loop that could not be hooked starts none
 
 #include <cstdint>
 #include <cstdlib>
@@ -30,7 +27,10 @@
 
 namespace coop::session_manager {
 
-using namespace internal;
+using coop::host_state::g_actionBusy;
+using coop::host_state::LobbyP2PConfig;
+using coop::host_state::QueueStart;
+using coop::host_state::SubstrateRefusal;
 
 namespace {
 
@@ -131,20 +131,6 @@ void SetJoinPassword(const std::string& password) {
     // An empty value is a clear, not an ignore (the opposite of SetNickname): a player who backs
     // out of the password prompt must not carry the last lobby's secret into the next connection.
     g_joinPassword = password;
-}
-
-net::Refusal SubstrateRefusal() {
-    // MTA stops the whole process at load on a module it cannot use
-    // (reference/mtasa-blue/Client/core/CCore.cpp:1095-1107,
-    // reference/mtasa-blue/Server/core/CServerImpl.cpp:340-352); this mod augments a single-player game,
-    // which keeps running, so only the session is refused. The script gate arms at boot or never, and the key index
-    // installs on the first game-thread task after it (harness::Start), so both answers are in before any
-    // action here can run.
-    if (!ue_wrap::script_gate::IsInstalled())
-        return {net::EndReason::ScriptHooksUnavailable, "the script loop could not be hooked"};
-    if (coop::prop_key_index::Unavailable())
-        return {net::EndReason::ScriptHooksUnavailable, "the prop key watches were refused"};
-    return {};
 }
 
 namespace {

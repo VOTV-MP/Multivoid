@@ -3,7 +3,7 @@
 // on worker threads so the UI never blocks on a round trip, and turns a browser action into a
 // ready coop::net::Config. Which master a new contact goes to is the player's chosen slot
 // (coop/net/master_slots.h); a join goes through the chosen master, whose list the lobby was read from. Bringing
-// the session up is the harness's job: it polls TakePendingStart and starts the session, which
+// the session up is the harness's job: it polls host_state::TakePendingStart and starts the session, which
 // keeps UI, net and harness decoupled.
 
 #pragma once
@@ -26,16 +26,6 @@ namespace coop::session_manager {
 // which moves exactly when compatibility moves. DisplayVersion is the composite the menu shows.
 const char* GameTarget();
 std::string DisplayVersion();
-
-// The last host-action status for the browser and the host window to surface, empty until a Host
-// action runs: success, unlisted (master unreachable) or failure. Thread-safe.
-std::string HostStatus();
-// What the status says about the host, set with the text and read by whoever colours or judges it: the text is in the
-// player's language and is never matched. Info is a progress or success line, Unlisted a host nobody can find on the
-// list, Failed a host that did not come up.
-enum class HostStatusKind { Info, Unlisted, Failed };
-void SetHostStatus(const std::string& status, HostStatusKind kind = HostStatusKind::Info);
-HostStatusKind HostStatusKindNow();
 
 // Our own announced lobby id, empty when not hosting an announced lobby. The browser filters
 // this row out and JoinLobby refuses it, so a host never connects to itself. Read from the
@@ -130,13 +120,6 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
                   const std::string& password,
                   coop::session::HostMode mode = {}, coop::net::Refusal* refused = nullptr);
 
-// The refusal every session start owes on this build, or None: a game whose script loop could not be hooked
-// at boot (ue_wrap/core/script_gate), or whose prop key watches were refused (coop/props/prop_key_index), never
-// has a prop's key seen written, so a session would duplicate a joiner's props in silence. Asked first by every
-// join and host action here, before any cover, server-list call or world load, and by
-// harness::session_runtime::StartCoopSession for the doors that start a session directly. Any thread.
-coop::net::Refusal SubstrateRefusal();
-
 // Join a master lobby by its opaque id (the join request on a worker), building a client
 // Config and queuing a session start. `masterUrl` is the master the lobby was listed on, the
 // chosen slot's: a lobby id means nothing on another master, and the relay the join is answered with is
@@ -204,13 +187,6 @@ struct LatestNote {
 };
 LatestNote GetLatestNote();
 
-// The host hide toggle, a visibility request; the session stays live. Mirrored for ListedState.
-void SetListed(bool listed);
-
-// The lobby's listed state as last set by HostWithSave or SetListed, a UI mirror; the master
-// owns the truth. True when not hosting.
-bool ListedState();
-
 // Install the source of the lobby's live player count, published on every heartbeat. Called
 // once at boot by the harness, which owns the session object, above the scenario branch, so it
 // precedes every announce site on every lane. `fn` runs on the announcer's heartbeat worker
@@ -249,24 +225,15 @@ net::lobby::AnsweredBeat LastAnsweredBeat();
 // that is down is logged and hosting continues.
 void HostFromEnv(const std::string& name, const std::string& world, const coop::net::Config& env);
 
-// Retire the announced lobby: the leave request, stop the heartbeat thread, and clear the
-// host-side lobby state. The lobby's lifetime is the host session's, and the callers are its
-// two end-of-life edges: an announced host whose world load or create failed (HostWithSave
-// announces before the load), and the harness's host-session stopped edge (death, quit to
-// menu), without which the heartbeat keeps a dead lobby listed forever. A safe no-op if nothing
-// was announced. Blocking (HTTP plus a thread join): call from a worker, never the game thread.
+// Retire the announced lobby and the host-with-save record: host_state::EndHostedLobby (the leave request, the heartbeat, the
+// listing state) after the record is cleared. The callers are the lobby's two end-of-life edges: an announced host whose world
+// load or create failed (HostWithSave announces before the load), and the harness's host-session stopped edge (death, quit to
+// menu). A safe no-op if nothing was announced. Blocking (HTTP plus a thread join): call from a worker, never the game thread.
 void EndHostedLobby();
-
-// The harness seam: if a browser action queued a session start, move the Config into `out` and
-// return true, clearing the pending flag. The harness polls this from its tick loop, then
-// brings up the session, the sync modules and the pump.
-// `worldGeneration`, when given, receives the world a HOST start was made for (world_identity::Generation() at its queue), 0
-// for a client start: the harness discards a host start whose world is gone.
-bool TakePendingStart(coop::net::Config& out, uint32_t* worldGeneration = nullptr);
 
 // The host-with-save seam: the queued Config and SaveChoice. The harness polls it, loads the
 // chosen world or creates the new save first, then starts the session. Distinct from
-// TakePendingStart, which starts on the loaded world.
+// host_state::TakePendingStart, which starts on the loaded world.
 struct PendingHost {
     coop::net::Config cfg;
     SaveChoice        save;

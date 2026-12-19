@@ -572,7 +572,7 @@ void Start() {
     // rather than reaching back into the lifecycle driver that drives it.
     pump::SetSession(&session_runtime::Session());
     // The prop key index's watches and object-index listener, on the first game-thread task, so whether they
-    // were taken is known before any session can start (coop::session_manager::SubstrateRefusal reads it);
+    // were taken is known before any session can start (coop::host_state::SubstrateRefusal reads it);
     // the frame tail drives their names on after.
     GT::Post([] { coop::prop_key_index::Install(); });
     // The constraint ties' two native patches, on before any world loads (a host loads its save before its session

@@ -19,6 +19,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/session/host_state.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
@@ -431,9 +432,9 @@ void RunHost() {
     });
     // The env host is created hidden: the lobby is announced when the id is held, and the mirror reads unlisted from the
     // create. Only then is it listed, and the master shows it once its own check has reached the host.
-    if (!PS::WaitFor("the env host's hidden announce", kListedSec, [] { return !sm::OwnLobbyId().empty() && !sm::ListedState(); }))
+    if (!PS::WaitFor("the env host's hidden announce", kListedSec, [] { return !sm::OwnLobbyId().empty() && !coop::host_state::ListedState(); }))
         return;
-    sm::SetListed(true);
+    coop::host_state::SetListed(true);
     bool hostStamped = false, guestStamped = false;
     if (!PS::WaitFor("the host's own seat in its snapshot", kRowSec, [&] { return StampSeat(true, "host_stamp", hostStamped); }))
         return;

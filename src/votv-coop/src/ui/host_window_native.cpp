@@ -9,6 +9,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/session/host_state.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -763,7 +764,7 @@ void OnMenuTick(void* menu, void* switcher) {
         // a session died was gone after a quit and a reopen.
         // A standing version warning takes the line, in the game's out-of-date red.
         const bool warning = !g_conflictLine.empty();
-        std::string cur = warning ? g_conflictLine : sm::HostStatus();
+        std::string cur = warning ? g_conflictLine : coop::host_state::HostStatus();
         if (cur != g_lastStatus) { g_lastStatus = cur; SetText(g_status, Widen(cur), warning ? kBad : kText); }
     }
 }

@@ -15,6 +15,7 @@
 #include "coop/player/player_profile_store.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_progress.h"
+#include "coop/session/host_state.h"
 #include "coop/session/session_manager.h"
 #include "coop/session/shutdown.h"
 #include "coop/session/world_load_episode.h"
@@ -92,7 +93,7 @@ void FailHostBeforeLoad_(const coop::net::Refusal& r) {
     else
         l10n::Fmt(status, sizeof(status), l10n::T("Host failed [%1$s]: %2$s (%3$s)"), info.id, l10n::T(info.text),
                   r.detail.c_str());
-    coop::session_manager::SetHostStatus(status, coop::session_manager::HostStatusKind::Failed);
+    coop::host_state::SetHostStatus(status, coop::host_state::HostStatusKind::Failed);
     if (!coop::shutdown::IsShuttingDown()) coop::session_manager::EndHostedLobby();
     coop::join_progress::Reset();
     ReturnToMenuAfterFailedHost();
@@ -458,7 +459,7 @@ void DriveHostBootIfPending() {
                 status = b->ph.save.newGame ? l10n::T("Host failed: could not create the new save")
                                             : l10n::T("Host failed: could not load that save");
             }
-            coop::session_manager::SetHostStatus(status, coop::session_manager::HostStatusKind::Failed);
+            coop::host_state::SetHostStatus(status, coop::host_state::HostStatusKind::Failed);
             ReturnToMenuAfterFailedHost();
             return;
         }
@@ -468,8 +469,8 @@ void DriveHostBootIfPending() {
         UE_LOGW("harness: host-with-save did not reach gameplay in time -- aborting host");
         coop::session_manager::EndHostedLobby();  // no phantom lobby on a timeout
         coop::join_progress::Reset();        // drop the host cover
-        coop::session_manager::SetHostStatus(l10n::T("Host failed: the world did not load in time"),
-                                             coop::session_manager::HostStatusKind::Failed);
+        coop::host_state::SetHostStatus(l10n::T("Host failed: the world did not load in time"),
+                                             coop::host_state::HostStatusKind::Failed);
         ReturnToMenuAfterFailedHost();
     }
 }

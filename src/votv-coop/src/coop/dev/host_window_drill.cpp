@@ -12,7 +12,7 @@
 #include "host_window_drill_read.h"   // co-located private header: what the drill reads of the screen
 #include "host_window_drill_steps.h"  // co-located private header: the presses and steps, and their names
 #include "coop/session/rig_verdict.h"
-#include "coop/session/session_manager.h"
+#include "coop/session/host_state.h"
 #include "coop/text/utf8_codec.h"
 #include "harness/screenshot.h"
 #include "ui/host_session_settings.h"
@@ -261,7 +261,7 @@ void StartModeArm() {
 
 // At `rig: READY hosting`: the session carries what the click on the Hidden row chose.
 void JudgeSettings() {
-    if (coop::session_manager::ListedState())
+    if (coop::host_state::ListedState())
         Finish(RV::Outcome::Fail, "the Hidden row was chosen by a click and the hosted session is listed");
     else
         Finish(RV::Outcome::Pass, "a click on the Hidden row and a click on Host hosted a session that is not listed");
@@ -677,7 +677,7 @@ void Tick(void* menu, bool browserShown) {
 
     case Step::WaitWorld: {
         // The menu is still ticking while the host boots: a host that fails comes back to it with the status said.
-        namespace SM = coop::session_manager;
+        namespace SM = coop::host_state;
         if (SM::HostStatusKindNow() == SM::HostStatusKind::Failed)
             Finish(RV::Outcome::Invalid, ("the host did not come up: " + SM::HostStatus()).c_str());
         return;

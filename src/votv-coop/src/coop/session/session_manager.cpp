@@ -1,16 +1,16 @@
 // coop/session/session_manager.cpp -- the session actions behind the menus: host (listed, direct,
-// hidden), the listing transitions, the update check and the pending-start hand-off to the harness;
+// hidden), the update check and the old host-with-save hand-off to the harness (the status line, the listing and the pending
+// start are coop/session/host_state);
 // the join lane is session_join.cpp. Master-server HTTP runs on detached workers.
 
 #include "coop/session/session_manager.h"
 #include "coop/game_build/game_build.h"
 
-#include "session_manager_internal.h"  // co-located: what the host and join lanes share
+#include "coop/session/host_state.h"  // the status line, the action latch, the announcer, the start hand-off
 
 #include "coop/build_trust/build_trust.h"  // StatusSuffix -- "(unofficial build)" on the label
 #include "coop/config/config.h"           // Resolve* -- the password and net.port rows
 #include "coop/config/config_registry.h"  // T7: the my-name default constant
-#include "coop/net/announce_facts.h"  // EndHosting: the lobby's facts end with the lobby
 #include "coop/net/lobby_announcer.h"
 #include "coop/net/master_slots.h"  // which master a new lobby, the list and the update check use
 #include "coop/net/protocol.h"  // kProtocolVersion (the b<N> build rev), kDefaultPort
@@ -37,15 +37,20 @@
 
 namespace coop::session_manager {
 
-using namespace internal;
-
-// The lobby's listing state lives where the start seeds it (host_start).
-using coop::host_start::ArmDeferredAnnounce;
-using coop::host_start::DeferredAnnounce;
-using coop::host_start::DisarmDeferredAnnounce;
-using coop::host_start::g_hostIsDirect;
-using coop::host_start::g_listedState;
-using coop::host_start::PeekDeferredAnnounce;
+// What the host lane shares with the host start and the join lane lives in host_state.
+using coop::host_state::Announcer;
+using coop::host_state::ArmDeferredAnnounce;
+using coop::host_state::DeferredAnnounce;
+using coop::host_state::g_actionBusy;
+using coop::host_state::g_hostIsDirect;
+using coop::host_state::g_listedState;
+using coop::host_state::HostStatusKind;
+using coop::host_state::LobbyP2PConfig;
+using coop::host_state::QueueStart;
+using coop::host_state::SetHostStatus;
+using coop::host_state::SubstrateRefusal;
+using coop::host_start::HostSessionConfig;
+using coop::host_start::PlayerListenPort;
 
 namespace {
 
@@ -59,22 +64,13 @@ namespace slots = coop::net::master_slots;
 // HTTP workers' captures stay valid for the process life.
 lobby::LobbyClient& Client() { static auto* c = new lobby::LobbyClient(); return *c; }
 
-// g_hostStatus is the last host-action result the UI shows; g_hostKind says what kind of result it is (a drill and the
-// browser's colour read it, never the text, which is in the player's language). All under g_cfgMu.
+// The nickname's mutex.
 std::mutex g_cfgMu;
-std::string g_hostStatus;
-HostStatusKind g_hostKind = HostStatusKind::Info;
 // The nickname default comes from the shared registry constant.
 std::string g_nickname = coop::config_registry::kMyNameDefault;  // local display nickname (seeded from config; browser overwrites)
 
-// One queued session start (last action wins until the harness consumes it).
-std::mutex g_pendMu;
-bool g_hasPending = false;
-net::Config g_pending;
-uint32_t g_pendingGeneration = 0;   // the world a host start was made for; 0 = a client start, no check
-
 // One queued host-with-save: a {Config, SaveChoice} the harness drains, loads the world for, then
-// starts. Separate from g_pending, which starts on the already loaded world.
+// starts. Separate from host_state's pending start, which starts on the already loaded world.
 std::mutex g_pendHostMu;
 bool g_hasPendingHost = false;
 PendingHost g_pendingHost;
@@ -127,39 +123,6 @@ std::string UnlistedDirectStatus(UnlistedWhy why, const std::string& name, bool 
 }
 
 }  // namespace
-
-namespace internal {
-
-// Serialises the session-start actions (host, join, direct connect): one in flight at a time.
-// Refresh is not gated.
-std::atomic<bool> g_actionBusy{false};
-
-lobby::LobbyAnnouncer& Announcer() { static auto* a = new lobby::LobbyAnnouncer(); return *a; }
-
-void QueueStart(const net::Config& cfg, uint32_t worldGeneration) {
-    std::lock_guard<std::mutex> lk(g_pendMu);
-    g_pending = cfg;
-    g_pendingGeneration = worldGeneration;
-    g_hasPending = true;
-}
-
-}  // namespace internal
-
-void SetHostStatus(const std::string& status, HostStatusKind kind) {
-    std::lock_guard<std::mutex> lk(g_cfgMu);
-    g_hostStatus = status;
-    g_hostKind = kind;
-}
-
-HostStatusKind HostStatusKindNow() {
-    std::lock_guard<std::mutex> lk(g_cfgMu);
-    return g_hostKind;
-}
-
-std::string HostStatus() {
-    std::lock_guard<std::mutex> lk(g_cfgMu);
-    return g_hostStatus;
-}
 
 std::string OwnLobbyId() { return Announcer().OwnLobbyId(); }
 
@@ -574,71 +537,6 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
 }
 
 
-// Serialises listing transitions: every branch either blocks (Announcer::Host is up to four
-// POSTs of 8 s each; Stop joins the heartbeat thread and POSTs /v1/leave) or depends on
-// Announcer().active(). The branch is decided inside the worker under this mutex, so an un-tick followed by a re-tick
-// sees the state the retract actually left.
-std::mutex g_listingMu;
-
-void SetListed(bool listed) {
-    g_listedState.store(listed, std::memory_order_relaxed);  // the UI mirror, immediately
-    // Everything else on a worker: the scoreboard calls this on the game thread, and
-    // lobby_announcer.h says Stop() must not run there.
-    std::thread([listed] {
-        if (coop::shutdown::IsShuttingDown()) return;
-        std::lock_guard<std::mutex> lk(g_listingMu);
-        try {
-            // Show: if nothing was ever announced (a hidden DIRECT host), the tick is the announce;
-            // there is no record for /v1/visibility to flip.
-            if (listed && !Announcer().active()) {
-                DeferredAnnounce d;
-                if (!PeekDeferredAnnounce(d)) {
-                    UE_LOGW("session_manager: Show ticked but nothing is armed to announce "
-                            "-- no lobby is being hosted");
-                    return;
-                }
-                const lobby::HostInfo info = Announcer().Host(
-                    d.masterUrl, d.name, d.world, d.locked, /*listed=*/true, 8000, d.directPort);
-                if (!info.ok) {
-                    UE_LOGW("session_manager: deferred announce FAILED (master unreachable) "
-                            "-- the lobby stays hidden and joinable by IP");
-                    g_listedState.store(false, std::memory_order_relaxed);
-                    coop::host_notice::Say(l10n::T("Could not list the game -- the server list is unreachable. "
-                                                   "Friends can still use Join by address."));
-                    return;
-                }
-                UE_LOGI("session_manager: deferred announce done -- lobby=%s is now listed "
-                        "(the master learns this host's address at THIS moment, not at host "
-                        "time)", info.lobbyId.c_str());
-                return;
-            }
-
-            // Hide: /v1/visibility clears a flag while the heartbeat keeps the record, address
-            // included, refreshed every 30 s. A DIRECT lobby is retracted instead and re-armed for
-            // a later Show; a P2P lobby cannot be, since the master is its only rendezvous, and the
-            // flag is the honest limit there.
-            if (!listed && g_hostIsDirect.load(std::memory_order_relaxed) &&
-                Announcer().active()) {
-                DeferredAnnounce d;
-                const bool rearm = PeekDeferredAnnounce(d);
-                Announcer().Stop();       // POST /v1/leave + stop the heartbeat: record GOES
-                if (rearm) ArmDeferredAnnounce(d.masterUrl, d.name, d.world, d.locked,
-                                               d.directPort);
-                UE_LOGI("session_manager: DIRECT lobby retracted (/v1/leave) -- the master no "
-                        "longer holds a record for it%s",
-                        rearm ? "; re-armed for a later Show" : "");
-                return;
-            }
-
-            Announcer().SetListed(listed);
-        } catch (const std::exception& e) {
-            UE_LOGW("session_manager: listing transition worker exception: %s", e.what());
-        }
-    }).detach();
-}
-
-bool ListedState() { return g_listedState.load(std::memory_order_relaxed); }
-
 void SetPlayerCountSource(int (*fn)()) {
     // Announcer() lives for the process and the setter only stores the pointer, so installing it
     // before any lobby exists is correct.
@@ -656,28 +554,13 @@ uint64_t RequestedBeatsSent() { return Announcer().RequestedBeatsSent(); }
 net::lobby::AnsweredBeat LastAnsweredBeat() { return Announcer().LastAnsweredBeat(); }
 
 void EndHostedLobby() {
-    // Clear the host-side lobby state before the blocking delist: Stop() blocks up to ~13 s, and a
-    // re-host landing inside that window writes fresh pending state a post-Stop clear would wipe.
+    // Clear the host-with-save record before the blocking delist: Stop() blocks up to ~13 s, and a re-host landing inside that
+    // window writes a fresh record a post-Stop clear would wipe.
     {
         std::lock_guard<std::mutex> lk(g_pendHostMu);
         g_hasPendingHost = false;
     }
-    g_listedState.store(true, std::memory_order_relaxed);  // back to the no-lobby default
-    g_hostIsDirect.store(false, std::memory_order_relaxed);
-    DisarmDeferredAnnounce();  // the lobby is over; a stale deferral must not outlive it
-                               // and re-announce a world nobody is hosting any more
-    Announcer().Stop();  // POST /v1/leave + stop the heartbeat thread (kills the listing)
-    coop::net::announce_facts::EndHosting();  // after the last beat: the next hosting starts from an empty snapshot
-    UE_LOGI("session_manager: EndHostedLobby -- lobby retired (/leave + heartbeat stopped)");
-}
-
-bool TakePendingStart(net::Config& out, uint32_t* worldGeneration) {
-    std::lock_guard<std::mutex> lk(g_pendMu);
-    if (!g_hasPending) return false;
-    out = g_pending;
-    if (worldGeneration) *worldGeneration = g_pendingGeneration;
-    g_hasPending = false;
-    return true;
+    coop::host_state::EndHostedLobby();
 }
 
 bool TakePendingHostWithSave(PendingHost& out) {

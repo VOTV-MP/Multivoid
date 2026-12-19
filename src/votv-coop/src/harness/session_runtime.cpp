@@ -45,7 +45,7 @@
 #include "coop/save/save_guard.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_beacon.h"
-#include "coop/session/host_start.h"
+#include "coop/session/host_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
@@ -161,8 +161,8 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     }
     // Refused before anything is wired, under a code the player can read, as Session::Start refuses
     // what the ICE policy refuses: the backstop for a door that starts a session directly (the env and
-    // dev boots); every join and host action has refused already (coop/session/session_manager.h).
-    if (const coop::net::Refusal r = coop::session_manager::SubstrateRefusal();
+    // dev boots); every join and host action has refused already (coop/session/host_state.h).
+    if (const coop::net::Refusal r = coop::host_state::SubstrateRefusal();
         r.code != coop::net::EndReason::None) {
         UE_LOGW("harness: refusing to start a session -- [%s] %s (%s)", coop::net::Describe(r.code).id,
                 coop::net::Describe(r.code).text, r.detail.c_str());
@@ -510,7 +510,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                 coop::net::Config pending;
                 uint32_t pendingGeneration = 0;
                 if (!harness::join_leave::Active() && !g_session.running() &&
-                    coop::session_manager::TakePendingStart(pending, &pendingGeneration)) {
+                    coop::host_state::TakePendingStart(pending, &pendingGeneration)) {
                     // The stale-start guard: a browser client join raises join_progress at the
                     // click, and the master round trip can QueueStart after the player cancelled; a
                     // start whose join is no longer Active is discarded rather than ghost-started.

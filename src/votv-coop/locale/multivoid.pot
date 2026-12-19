@@ -906,7 +906,7 @@ msgstr ""
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
-#: src/coop/session/session_manager.cpp
+#: src/coop/session/host_state.cpp
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
 msgstr ""
 
@@ -951,12 +951,12 @@ msgstr ""
 msgid "Could not start multiplayer: %s"
 msgstr ""
 
-#: src/coop/session/host_start.cpp
+#: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: [%1$s] %2$s"
 msgstr ""
 
-#: src/coop/session/host_start.cpp
+#: src/coop/session/host_state.cpp
 #, c-format
 msgid "Could not start multiplayer: [%1$s] %2$s (%3$s)"
 msgstr ""
@@ -1550,7 +1550,7 @@ msgstr ""
 msgid "Move"
 msgstr ""
 
-#: src/coop/session/host_start.cpp
+#: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
 msgstr ""
 
