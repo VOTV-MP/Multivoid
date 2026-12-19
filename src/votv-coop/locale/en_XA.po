@@ -9,10 +9,6 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #, c-format
-msgid "  (+%llu bkp)"
-msgstr "[[  (+%llu bkp)]]"
-
-#, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr "[[  ... (%1$d/%2$d)]]"
 
@@ -47,14 +43,6 @@ msgid ""
 msgstr ""
 "[[%1$s  |  %2$s\n"
 "Can wreck a save: Ctrl+click to trigger.]]"
-
-#, c-format
-msgid ""
-"%1$s  |  Day %2$d\n"
-"%3$d pts  |  HP %4$.0f/%5$.0f"
-msgstr ""
-"[[%1$s  |  Day %2$d\n"
-"%3$d pts  |  HP %4$.0f/%5$.0f]]"
 
 #, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
@@ -335,10 +323,6 @@ msgid "%d online"
 msgstr "[[%d online]]"
 
 #, c-format
-msgid "%d pts"
-msgstr "[[%d pts]]"
-
-#, c-format
 msgid "%d relayed"
 msgstr "[[%d relayed]]"
 
@@ -430,9 +414,6 @@ msgstr "[[(you)]]"
 msgid "(your server)"
 msgstr "[[(your server)]]"
 
-msgid "+  New game"
-msgstr "[[+  New game]]"
-
 msgid "2nd Victor server break"
 msgstr "[[2nd Victor server break]]"
 
@@ -445,9 +426,6 @@ msgstr "[[A locked rule looks the same as an open one here. Press Refresh to try
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
 msgstr "[[A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it.]]"
-
-msgid "A new game can take a moment to load"
-msgstr "[[A new game can take a moment to load]]"
 
 msgid "A newer connection with your identity replaced this one."
 msgstr "[[A newer connection with your identity replaced this one.]]"
@@ -469,9 +447,6 @@ msgstr "[[ATV boobytrap (car.trap = true)]]"
 
 msgid "ATV teleport"
 msgstr "[[ATV teleport]]"
-
-msgid "AUTOMATIC  (recommended)"
-msgstr "[[AUTOMATIC  (recommended)]]"
 
 msgid "Actions"
 msgstr "[[Actions]]"
@@ -518,9 +493,6 @@ msgstr "[[Always use the relay keeps your address from the host and the other pl
 msgid "Amber"
 msgstr "[[Amber]]"
 
-msgid "Ambience: calm space scanning without scary signals or random events."
-msgstr "[[Ambience: calm space scanning without scary signals or random events.]]"
-
 msgid "Amount"
 msgstr "[[Amount]]"
 
@@ -553,13 +525,6 @@ msgstr "[[Automatic]]"
 
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
-
-msgid "BACKUPS"
-msgstr "[[BACKUPS]]"
-
-#, c-format
-msgid "BACKUPS (%llu)"
-msgstr "[[BACKUPS (%llu)]]"
 
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
@@ -653,10 +618,6 @@ msgstr "[[Complete now]]"
 
 msgid "Confirm ban"
 msgstr "[[Confirm ban]]"
-
-#, c-format
-msgid "Conflict version! %1$s, game %2$s. Next again to launch."
-msgstr "[[Conflict version! %1$s, game %2$s. Next again to launch.]]"
 
 msgid "Connect directly when possible"
 msgstr "[[Connect directly when possible]]"
@@ -758,9 +719,6 @@ msgstr "[[Could not write the report file.]]"
 
 msgid "Count"
 msgstr "[[Count]]"
-
-msgid "Create fresh world"
-msgstr "[[Create fresh world]]"
 
 msgid "Creature"
 msgstr "[[Creature]]"
@@ -865,9 +823,6 @@ msgstr "[[Emoji: click one to add it, or type : and a name]]"
 msgid "Empty it before putting it in a shared container."
 msgstr "[[Empty it before putting it in a shared container.]]"
 
-msgid "Endless mode with random events and special locations, no story ending."
-msgstr "[[Endless mode with random events and special locations, no story ending.]]"
-
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
 
@@ -923,17 +878,11 @@ msgstr "[[Free camera]]"
 msgid "Free camera: the host has not allowed this."
 msgstr "[[Free camera: the host has not allowed this.]]"
 
-msgid "Friends connect straight to your PC."
-msgstr "[[Friends connect straight to your PC.]]"
-
 msgid "From servers"
 msgstr "[[From servers]]"
 
 msgid "Game"
 msgstr "[[Game]]"
-
-msgid "Game mode:"
-msgstr "[[Game mode:]]"
 
 msgid "Gamemode:"
 msgstr "[[Gamemode:]]"
@@ -954,9 +903,6 @@ msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fas
 msgid "HOST"
 msgstr "[[HOST]]"
 
-msgid "HOW FRIENDS REACH YOU"
-msgstr "[[HOW FRIENDS REACH YOU]]"
-
 msgid "Hide the Multiplayer menu button"
 msgstr "[[Hide the Multiplayer menu button]]"
 
@@ -967,32 +913,8 @@ msgstr ""
 "[[Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it.]]"
 
-msgid "Host a game"
-msgstr "[[Host a game]]"
-
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr "[[Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host.]]"
-
-#, c-format
-msgid "Host failed [%1$s]: %2$s"
-msgstr "[[Host failed [%1$s]: %2$s]]"
-
-#, c-format
-msgid "Host failed [%1$s]: %2$s (%3$s)"
-msgstr "[[Host failed [%1$s]: %2$s (%3$s)]]"
-
-#, c-format
-msgid "Host failed: %s"
-msgstr "[[Host failed: %s]]"
-
-msgid "Host failed: could not create the new save"
-msgstr "[[Host failed: could not create the new save]]"
-
-msgid "Host failed: could not load that save"
-msgstr "[[Host failed: could not load that save]]"
-
-msgid "Host failed: the world did not load in time"
-msgstr "[[Host failed: the world did not load in time]]"
 
 msgid "Host key"
 msgstr "[[Host key]]"
@@ -1008,38 +930,6 @@ msgstr "[[Host tools]]"
 
 msgid "Hosted with"
 msgstr "[[Hosted with]]"
-
-#, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
-msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s]]"
-
-#, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password"
-msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password]]"
-
-#, c-format
-msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
-msgstr "[[Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC]]"
-
-#, c-format
-msgid "Hosting '%s' -- lobby listed"
-msgstr "[[Hosting '%s' -- lobby listed]]"
-
-#, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s"
-msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s]]"
-
-#, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password"
-msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password]]"
-
-#, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s"
-msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s]]"
-
-#, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password"
-msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password]]"
 
 msgid "How loud other players' voices are."
 msgstr "[[How loud other players' voices are.]]"
@@ -1145,9 +1035,6 @@ msgstr "[[MULTIPLAYER]]"
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
-msgid "Main campaign: story events, random events, anomalies and progression."
-msgstr "[[Main campaign: story events, random events, anomalies and progression.]]"
-
 msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
 msgstr "[[Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device.]]"
 
@@ -1156,9 +1043,6 @@ msgstr "[[Makes the mod's own menus, chat and nameplates bigger or smaller, on t
 
 msgid "Makes your microphone louder or quieter, in decibels."
 msgstr "[[Makes your microphone louder or quieter, in decibels.]]"
-
-msgid "Map (click for the next)"
-msgstr "[[Map (click for the next)]]"
 
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
@@ -1246,9 +1130,6 @@ msgstr[1] "[[NET  %llu peers]]"
 msgid "NET  offline"
 msgstr "[[NET  offline]]"
 
-msgid "NEW WORLD"
-msgstr "[[NEW WORLD]]"
-
 msgid "Name"
 msgstr "[[Name]]"
 
@@ -1278,9 +1159,6 @@ msgstr "[[Network]]"
 
 msgid "Network stats"
 msgstr "[[Network stats]]"
-
-msgid "Next"
-msgstr "[[Next]]"
 
 msgid "No"
 msgstr "[[No]]"
@@ -1313,17 +1191,11 @@ msgstr "[[No password]]"
 msgid "No password is set, so this game is open to anyone."
 msgstr "[[No password is set, so this game is open to anyone.]]"
 
-msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
-msgstr "[[No password is set, so this session is OPEN -- set one in the hosting window's session settings.]]"
-
 msgid "No players listed"
 msgstr "[[No players listed]]"
 
 msgid "No players."
 msgstr "[[No players.]]"
-
-msgid "No preview"
-msgstr "[[No preview]]"
 
 msgid "No remote players connected."
 msgstr "[[No remote players connected.]]"
@@ -1339,9 +1211,6 @@ msgstr "[[No server matches]]"
 
 msgid "No servers right now"
 msgstr "[[No servers right now]]"
-
-msgid "No setup: the server list introduces you."
-msgstr "[[No setup: the server list introduces you.]]"
 
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
@@ -1390,15 +1259,6 @@ msgstr "[[Nothing matches that.]]"
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
-msgid "OFF"
-msgstr "[[OFF]]"
-
-msgid "ON"
-msgstr "[[ON]]"
-
-msgid "OPEN PORT  (you forward a port)"
-msgstr "[[OPEN PORT  (you forward a port)]]"
-
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
 
@@ -1441,9 +1301,6 @@ msgstr "[[Orange]]"
 
 msgid "Other"
 msgstr "[[Other]]"
-
-msgid "Overview"
-msgstr "[[Overview]]"
 
 msgid "PLAYERS"
 msgstr "[[PLAYERS]]"
@@ -1630,9 +1487,6 @@ msgstr "[[Report]]"
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
 
-msgid "Reset defaults"
-msgstr "[[Reset defaults]]"
-
 #, c-format
 msgid "Resets to %s."
 msgstr "[[Resets to %s.]]"
@@ -1669,14 +1523,8 @@ msgstr "[[Rule]]"
 msgid "Rules"
 msgstr "[[Rules]]"
 
-msgid "SAVE DETAILS"
-msgstr "[[SAVE DETAILS]]"
-
 msgid "Sandbox"
 msgstr "[[Sandbox]]"
-
-msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
-msgstr "[[Sandbox: spawn menu, flight and cheats enabled (contains spoilers).]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"
@@ -1713,9 +1561,6 @@ msgstr "[[Search settings...]]"
 
 msgid "Searching players..."
 msgstr "[[Searching players...]]"
-
-msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
-msgstr "[[Seasonal Halloween mode: permanent night, pumpkins and spooky hazards.]]"
 
 msgid "Select a category on the left."
 msgstr "[[Select a category on the left.]]"
@@ -1846,9 +1691,6 @@ msgstr "[[Slower hunger in larger groups]]"
 msgid "Snow"
 msgstr "[[Snow]]"
 
-msgid "Solar survival: permanent Bad Sun by day and dangerous nights."
-msgstr "[[Solar survival: permanent Bad Sun by day and dangerous nights.]]"
-
 msgid "Someone else has that item."
 msgstr "[[Someone else has that item.]]"
 
@@ -1887,16 +1729,6 @@ msgstr "[[Started.]]"
 
 msgid "Starting multiplayer..."
 msgstr "[[Starting multiplayer...]]"
-
-msgid "Starting your server"
-msgstr "[[Starting your server]]"
-
-#, c-format
-msgid "Starting your server -- loading %s"
-msgstr "[[Starting your server -- loading %s]]"
-
-msgid "Starting..."
-msgstr "[[Starting...]]"
 
 msgid "Stats"
 msgstr "[[Stats]]"
@@ -2063,17 +1895,11 @@ msgstr "[[The game's description of this rule could not be read.]]"
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
 
-msgid "The game's mode buttons could not be read, so only Story is offered."
-msgstr "[[The game's mode buttons could not be read, so only Story is offered.]]"
-
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"
 
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
 msgstr "[[The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description.]]"
-
-msgid "The game's sandbox map list could not be read, so Sandbox is not offered."
-msgstr "[[The game's sandbox map list could not be read, so Sandbox is not offered.]]"
 
 msgid "The game's spawn menu (Q) in story mode"
 msgstr "[[The game's spawn menu (Q) in story mode]]"
@@ -2476,9 +2302,6 @@ msgstr "[[UFO drops a tank + pig]]"
 msgid "UNTESTED GAME VERSION"
 msgstr "[[UNTESTED GAME VERSION]]"
 
-msgid "Unknown"
-msgstr "[[Unknown]]"
-
 msgid "Unknown settings (nothing reads these)"
 msgstr "[[Unknown settings (nothing reads these)]]"
 
@@ -2510,18 +2333,6 @@ msgstr "[[Value]]"
 
 msgid "Values that could not be used"
 msgstr "[[Values that could not be used]]"
-
-#, c-format
-msgid ""
-"Version mismatch:\n"
-"save %1$s != game %2$s"
-msgstr ""
-"[[Version mismatch:\n"
-"save %1$s != game %2$s]]"
-
-#, c-format
-msgid "Version: %s (ok)"
-msgstr "[[Version: %s (ok)]]"
 
 msgid "Voice activation level"
 msgstr "[[Voice activation level]]"
@@ -2561,18 +2372,6 @@ msgstr "[[Voice volume]]"
 
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
-
-msgid "WORLD"
-msgstr "[[WORLD]]"
-
-msgid "WORLD RULES"
-msgstr "[[WORLD RULES]]"
-
-msgid "WORLD RULES (NEW)"
-msgstr "[[WORLD RULES (NEW)]]"
-
-msgid "WORLD RULES: could not be read"
-msgstr "[[WORLD RULES: could not be read]]"
 
 msgid "Wait a moment before drawing on this board again."
 msgstr "[[Wait a moment before drawing on this board again.]]"
@@ -2628,12 +2427,6 @@ msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as 
 
 msgid "World"
 msgstr "[[World]]"
-
-msgid "World name (leave empty for Coop):"
-msgstr "[[World name (leave empty for Coop):]]"
-
-msgid "World rules"
-msgstr "[[World rules]]"
 
 msgid "Wrong password."
 msgstr "[[Wrong password.]]"
@@ -2751,9 +2544,6 @@ msgstr "[[Your turn on this board has ended.]]"
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "[[Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host.]]"
-
-msgid "[Main] Current save"
-msgstr "[[[Main] Current save]]"
 
 msgid "all players"
 msgstr "[[all players]]"
@@ -2930,13 +2720,6 @@ msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "[[lights turn off (event_lightsTurnoffer_C)]]"
 
-msgid "locked: achievement"
-msgstr "[[locked: achievement]]"
-
-#, c-format
-msgid "locked: day %d"
-msgstr "[[locked: day %d]]"
-
 msgid "m"
 msgstr "[[m]]"
 
@@ -3052,9 +2835,6 @@ msgstr "[[push-to-talk]]"
 msgid "random player"
 msgstr "[[random player]]"
 
-msgid "read-only here"
-msgstr "[[read-only here]]"
-
 msgid "reason (shown in the Banned list)"
 msgstr "[[reason (shown in the Banned list)]]"
 
@@ -3154,9 +2934,6 @@ msgstr "[[the host]]"
 msgid "the player list"
 msgstr "[[the player list]]"
 
-msgid "the profile is not loaded"
-msgstr "[[the profile is not loaded]]"
-
 msgid "the radio"
 msgstr "[[the radio]]"
 
@@ -3198,9 +2975,6 @@ msgstr "[[trigger]]"
 
 msgid "type a command -- 'help'"
 msgstr "[[type a command -- 'help']]"
-
-msgid "unk!"
-msgstr "[[unk!]]"
 
 msgid "unknown"
 msgstr "[[unknown]]"
@@ -3322,242 +3096,6 @@ msgstr "[[(none)]]"
 msgctxt "field hint"
 msgid "server name"
 msgstr "[[server name]]"
-
-msgctxt "game mode"
-msgid "Ambient"
-msgstr "[[Ambient]]"
-
-msgctxt "game mode"
-msgid "Custom"
-msgstr "[[Custom]]"
-
-msgctxt "game mode"
-msgid "Halloween"
-msgstr "[[Halloween]]"
-
-msgctxt "game mode"
-msgid "Infinite"
-msgstr "[[Infinite]]"
-
-msgctxt "game mode"
-msgid "Sandbox"
-msgstr "[[Sandbox]]"
-
-msgctxt "game mode"
-msgid "Solar"
-msgstr "[[Solar]]"
-
-msgctxt "game mode"
-msgid "Story"
-msgstr "[[Story]]"
-
-msgctxt "game mode"
-msgid "Tutorial"
-msgstr "[[Tutorial]]"
-
-msgctxt "game rule"
-msgid "\"Touch Grass\""
-msgstr "[[\"Touch Grass\"]]"
-
-msgctxt "game rule"
-msgid "Change seasons weekly"
-msgstr "[[Change seasons weekly]]"
-
-msgctxt "game rule"
-msgid "Custom content"
-msgstr "[[Custom content]]"
-
-msgctxt "game rule"
-msgid "Daily task fine"
-msgstr "[[Daily task fine]]"
-
-msgctxt "game rule"
-msgid "Day speed"
-msgstr "[[Day speed]]"
-
-msgctxt "game rule"
-msgid "Difficulty"
-msgstr "[[Difficulty]]"
-
-msgctxt "game rule"
-msgid "Enable \"BitFit\""
-msgstr "[[Enable \"BitFit\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Cold Swap\""
-msgstr "[[Enable \"Cold Swap\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Hack\""
-msgstr "[[Enable \"Hack\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Lights Out\" minigames"
-msgstr "[[Enable \"Lights Out\" minigames]]"
-
-msgctxt "game rule"
-msgid "Enable \"Math\""
-msgstr "[[Enable \"Math\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Maze\""
-msgstr "[[Enable \"Maze\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Pipe\""
-msgstr "[[Enable \"Pipe\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Simon\""
-msgstr "[[Enable \"Simon\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Slider\""
-msgstr "[[Enable \"Slider\"]]"
-
-msgctxt "game rule"
-msgid "Enable \"Wires\""
-msgstr "[[Enable \"Wires\"]]"
-
-msgctxt "game rule"
-msgid "Enable blood loss"
-msgstr "[[Enable blood loss]]"
-
-msgctxt "game rule"
-msgid "Enable coordinate radar decay"
-msgstr "[[Enable coordinate radar decay]]"
-
-msgctxt "game rule"
-msgid "Enable nightmares"
-msgstr "[[Enable nightmares]]"
-
-msgctxt "game rule"
-msgid "Enable permanent season"
-msgstr "[[Enable permanent season]]"
-
-msgctxt "game rule"
-msgid "Enable radio tower decay"
-msgstr "[[Enable radio tower decay]]"
-
-msgctxt "game rule"
-msgid "Enable seasonal events"
-msgstr "[[Enable seasonal events]]"
-
-msgctxt "game rule"
-msgid "Enable transformer decay"
-msgstr "[[Enable transformer decay]]"
-
-msgctxt "game rule"
-msgid "Enable water fall damage"
-msgstr "[[Enable water fall damage]]"
-
-msgctxt "game rule"
-msgid "Experimental WIP"
-msgstr "[[Experimental WIP]]"
-
-msgctxt "game rule"
-msgid "Extreme combat"
-msgstr "[[Extreme combat]]"
-
-msgctxt "game rule"
-msgid "Food fatigue"
-msgstr "[[Food fatigue]]"
-
-msgctxt "game rule"
-msgid "Food spoiling"
-msgstr "[[Food spoiling]]"
-
-msgctxt "game rule"
-msgid "Funny rule"
-msgstr "[[Funny rule]]"
-
-msgctxt "game rule"
-msgid "Permanent fog"
-msgstr "[[Permanent fog]]"
-
-msgctxt "game rule"
-msgid "Permanent rain"
-msgstr "[[Permanent rain]]"
-
-msgctxt "game rule"
-msgid "Permanent season"
-msgstr "[[Permanent season]]"
-
-msgctxt "game rule"
-msgid "Physics damage"
-msgstr "[[Physics damage]]"
-
-msgctxt "game rule"
-msgid "Physics events"
-msgstr "[[Physics events]]"
-
-msgctxt "game rule"
-msgid "Secret setting A"
-msgstr "[[Secret setting A]]"
-
-msgctxt "game rule group"
-msgid "Basic"
-msgstr "[[Basic]]"
-
-msgctxt "game rule group"
-msgid "Challenges"
-msgstr "[[Challenges]]"
-
-msgctxt "game rule group"
-msgid "Environment"
-msgstr "[[Environment]]"
-
-msgctxt "game rule group"
-msgid "Gameplay"
-msgstr "[[Gameplay]]"
-
-msgctxt "game rule group"
-msgid "Misc"
-msgstr "[[Misc]]"
-
-msgctxt "game rule group"
-msgid "Server minigames"
-msgstr "[[Server minigames]]"
-
-msgctxt "game rule group"
-msgid "World"
-msgstr "[[World]]"
-
-msgctxt "game rule value"
-msgid "Autumn"
-msgstr "[[Autumn]]"
-
-msgctxt "game rule value"
-msgid "Easy"
-msgstr "[[Easy]]"
-
-msgctxt "game rule value"
-msgid "Easy++"
-msgstr "[[Easy++]]"
-
-msgctxt "game rule value"
-msgid "Hard"
-msgstr "[[Hard]]"
-
-msgctxt "game rule value"
-msgid "Hard++"
-msgstr "[[Hard++]]"
-
-msgctxt "game rule value"
-msgid "Normal"
-msgstr "[[Normal]]"
-
-msgctxt "game rule value"
-msgid "Spring"
-msgstr "[[Spring]]"
-
-msgctxt "game rule value"
-msgid "Summer"
-msgstr "[[Summer]]"
-
-msgctxt "game rule value"
-msgid "Winter"
-msgstr "[[Winter]]"
 
 msgctxt "hud"
 msgid "Ban"

@@ -8,11 +8,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: src/ui/host_window_native.cpp
-#, fuzzy, c-format
-msgid "  (+%llu bkp)"
-msgstr "  (+%llu копий)"
-
 #: src/ui/chat_input.cpp
 #, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
@@ -56,15 +51,6 @@ msgid ""
 msgstr ""
 "%1$s  |  %2$s\n"
 "Может испортить сохранение: Ctrl+щелчок, чтобы запустить."
-
-#: src/ui/host_window_details.cpp
-#, fuzzy, c-format
-msgid ""
-"%1$s  |  Day %2$d\n"
-"%3$d pts  |  HP %4$.0f/%5$.0f"
-msgstr ""
-"%1$s  |  День %2$d\n"
-"%3$d очк.  |  Здоровье %4$.0f/%5$.0f"
 
 #: src/coop/content_policy/transfer_hud.cpp
 #, fuzzy, c-format
@@ -415,11 +401,6 @@ msgstr "%d в сети хоста"
 msgid "%d online"
 msgstr "%d в сети"
 
-#: src/ui/host_window_details.cpp
-#, fuzzy, c-format
-msgid "%d pts"
-msgstr "%d очк."
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
 msgid "%d relayed"
@@ -556,11 +537,6 @@ msgstr "(вы)"
 msgid "(your server)"
 msgstr "(ваш сервер)"
 
-#: src/ui/host_window_native.cpp
-#, fuzzy
-msgid "+  New game"
-msgstr "+  Новая игра"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "2nd Victor server break"
@@ -580,11 +556,6 @@ msgstr "Заблокированное правило здесь выгляди�
 #, fuzzy, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
 msgstr "Любой может присвоить себе название. Ключ этого сервера начинается с %1$s, и ни один другой сервер не может его предъявить."
-
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "A new game can take a moment to load"
-msgstr "Загрузка новой игры может занять некоторое время"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -620,11 +591,6 @@ msgstr "Ловушка на квадроцикле (car.trap = true)"
 #, fuzzy
 msgid "ATV teleport"
 msgstr "Телепорт квадроцикла"
-
-#: src/ui/host_window_conn.cpp
-#, fuzzy
-msgid "AUTOMATIC  (recommended)"
-msgstr "АВТОМАТИЧЕСКИ  (рекомендуется)"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -701,11 +667,6 @@ msgstr "«Всегда использовать ретранслятор» ск�
 msgid "Amber"
 msgstr "Янтарный"
 
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Ambience: calm space scanning without scary signals or random events."
-msgstr "Эмбиент: спокойное сканирование космоса без пугающих сигналов и случайных событий."
-
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy
 msgid "Amount"
@@ -760,22 +721,12 @@ msgstr "Автоматически"
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "Доступно, пока вы в чужой игре, а настройка стоит на «Спрашивать при подключении к серверу»."
 
-#: src/ui/host_window_details.cpp
-#, fuzzy
-msgid "BACKUPS"
-msgstr "РЕЗЕРВНЫЕ КОПИИ"
-
-#: src/ui/host_window_details.cpp
-#, fuzzy, c-format
-msgid "BACKUPS (%llu)"
-msgstr "РЕЗЕРВНЫЕ КОПИИ (%llu)"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
 
-#: src/ui/host_session_settings_build.cpp src/ui/host_window_native.cpp
+#: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -919,11 +870,6 @@ msgstr "Завершить сейчас"
 #, fuzzy
 msgid "Confirm ban"
 msgstr "Подтвердить бан"
-
-#: src/ui/host_window_native.cpp
-#, fuzzy, c-format
-msgid "Conflict version! %1$s, game %2$s. Next again to launch."
-msgstr "Конфликтующие версии! %1$s, игра %2$s. Нажмите «Далее» ещё раз, чтобы запустить."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1084,11 +1030,6 @@ msgstr "Не удалось записать файл отчёта."
 #, fuzzy
 msgid "Count"
 msgstr "Количество"
-
-#: src/ui/host_window_native.cpp
-#, fuzzy
-msgid "Create fresh world"
-msgstr "Создать новый мир"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1258,11 +1199,6 @@ msgstr "Эмодзи: щёлкните, чтобы добавить, или вв
 msgid "Empty it before putting it in a shared container."
 msgstr "Опустошите его, прежде чем класть в общий контейнер."
 
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Endless mode with random events and special locations, no story ending."
-msgstr "Бесконечный режим со случайными событиями и особыми локациями, без сюжетной концовки."
-
 #: src/ui/chat_input.cpp
 #, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
@@ -1353,11 +1289,6 @@ msgstr "Свободная камера"
 msgid "Free camera: the host has not allowed this."
 msgstr "Свободная камера: хост этого не разрешил."
 
-#: src/ui/host_window_conn.cpp
-#, fuzzy
-msgid "Friends connect straight to your PC."
-msgstr "Друзья подключаются прямо к вашему ПК."
-
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "From servers"
@@ -1367,11 +1298,6 @@ msgstr "С серверов"
 #, fuzzy
 msgid "Game"
 msgstr "Игра"
-
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Game mode:"
-msgstr "Режим игры:"
 
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
@@ -1403,11 +1329,6 @@ msgstr "HOME тоже переключает. WASD -- движение, Space и
 msgid "HOST"
 msgstr "ХОСТ"
 
-#: src/ui/host_window_conn.cpp
-#, fuzzy
-msgid "HOW FRIENDS REACH YOU"
-msgstr "КАК ДРУЗЬЯ ПОДКЛЮЧАЮТСЯ К ВАМ"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Hide the Multiplayer menu button"
@@ -1422,45 +1343,10 @@ msgstr ""
 "Удерживайте клавишу, чтобы говорить со всеми игроками сразу, на любом расстоянии, через помехи.\n"
 "Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
 
-#: src/ui/host_window_native.cpp
-#, fuzzy
-msgid "Host a game"
-msgstr "Открыть игру"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr "Администрирование хоста. Баны следуют за игроком и сохраняются после перезапуска; реестр помнит каждого игрока, когда-либо подключавшегося к этому хосту."
-
-#: src/coop/session/session_manager.cpp src/harness/world_boot.cpp
-#, fuzzy, c-format
-msgid "Host failed [%1$s]: %2$s"
-msgstr "Не удалось открыть игру [%1$s]: %2$s"
-
-#: src/harness/world_boot.cpp
-#, fuzzy, c-format
-msgid "Host failed [%1$s]: %2$s (%3$s)"
-msgstr "Не удалось открыть игру [%1$s]: %2$s (%3$s)"
-
-#: src/coop/session/session_manager.cpp src/harness/world_boot.cpp
-#, fuzzy, c-format
-msgid "Host failed: %s"
-msgstr "Не удалось открыть игру: %s"
-
-#: src/harness/world_boot.cpp
-#, fuzzy
-msgid "Host failed: could not create the new save"
-msgstr "Не удалось открыть игру: не получилось создать новое сохранение"
-
-#: src/harness/world_boot.cpp
-#, fuzzy
-msgid "Host failed: could not load that save"
-msgstr "Не удалось открыть игру: не получилось загрузить это сохранение"
-
-#: src/harness/world_boot.cpp
-#, fuzzy
-msgid "Host failed: the world did not load in time"
-msgstr "Не удалось открыть игру: мир не загрузился вовремя"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1483,46 +1369,6 @@ msgstr "Инструменты хоста"
 #: src/ui/host_session_settings_build.cpp
 msgid "Hosted with"
 msgstr ""
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
-msgstr "Игра «%1$s» открыта (открытый порт) -- скрыта по вашему выбору, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%2$s"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password"
-msgstr "Игра «%1$s» открыта (открытый порт) -- скрыта по вашему выбору, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%2$s и пароль"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
-msgstr "Игра «%1$s» открыта (открытый порт) -- в списке; пробросьте UDP-порт %2$u на этот ПК"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting '%s' -- lobby listed"
-msgstr "Игра «%s» открыта -- лобби в списке"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s"
-msgstr "Игра открыта (открытый порт) -- список серверов недоступен, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password"
-msgstr "Игра открыта (открытый порт) -- список серверов недоступен, в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s и пароль"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s"
-msgstr "Игра открыта (открытый порт, список серверов был недоступен) -- в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password"
-msgstr "Игра открыта (открытый порт, список серверов был недоступен) -- в списке её нет; друзья используют «Подключиться по IP» и вводят ваш адрес%s и пароль"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1688,11 +1534,6 @@ msgstr "МУЛЬТИПЛЕЕР"
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "ПРОВЕРКА НАСТРОЕК MULTIVOID"
 
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Main campaign: story events, random events, anomalies and progression."
-msgstr "Основная кампания: сюжетные события, случайные события, аномалии и прогресс."
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
@@ -1707,11 +1548,6 @@ msgstr "Делает меню, чат и таблички с именами мо
 #, fuzzy
 msgid "Makes your microphone louder or quieter, in decibels."
 msgstr "Делает ваш микрофон громче или тише, в децибелах."
-
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Map (click for the next)"
-msgstr "Карта (щёлкните для следующей)"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -1753,7 +1589,7 @@ msgstr "Размер интерфейса мода"
 msgid "Mod language"
 msgstr "Язык мода"
 
-#: src/ui/host_window_newgame.cpp src/ui/server_browser_pane.cpp
+#: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Mode"
 msgstr "Режим"
@@ -1848,11 +1684,6 @@ msgstr[2] "СЕТЬ  %llu участников"
 msgid "NET  offline"
 msgstr "СЕТЬ  не в сети"
 
-#: src/ui/host_window_details.cpp
-#, fuzzy
-msgid "NEW WORLD"
-msgstr "НОВЫЙ МИР"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Name"
@@ -1903,11 +1734,6 @@ msgstr "Сеть"
 msgid "Network stats"
 msgstr "Статистика сети"
 
-#: src/ui/host_window_native.cpp
-#, fuzzy
-msgid "Next"
-msgstr "Далее"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "No"
@@ -1957,11 +1783,6 @@ msgstr "Без пароля"
 msgid "No password is set, so this game is open to anyone."
 msgstr ""
 
-#: src/coop/session/session_manager.cpp
-#, fuzzy
-msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
-msgstr "Пароль не задан, поэтому сессия ОТКРЫТА для всех -- задайте его в настройках сессии в окне открытия игры."
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "No players listed"
@@ -1971,11 +1792,6 @@ msgstr "Игроков в списке нет"
 #, fuzzy
 msgid "No players."
 msgstr "Игроков нет."
-
-#: src/ui/host_window_details.cpp
-#, fuzzy
-msgid "No preview"
-msgstr "Нет предпросмотра"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2001,11 +1817,6 @@ msgstr "Нет подходящих серверов"
 #, fuzzy
 msgid "No servers right now"
 msgstr "Сейчас серверов нет"
-
-#: src/ui/host_window_conn.cpp
-#, fuzzy
-msgid "No setup: the server list introduces you."
-msgstr "Без настройки: вас знакомит список серверов."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2082,21 +1893,6 @@ msgstr "Ничего не найдено."
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "Сейчас: день %1$d, %2$02d:%3$02d"
 
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "OFF"
-msgstr "ВЫКЛ"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "ON"
-msgstr "ВКЛ"
-
-#: src/ui/host_window_conn.cpp
-#, fuzzy
-msgid "OPEN PORT  (you forward a port)"
-msgstr "ОТКРЫТЫЙ ПОРТ  (вы пробрасываете порт)"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
@@ -2162,15 +1958,10 @@ msgstr ""
 msgid "Orange"
 msgstr "Оранжевый"
 
-#: src/ui/host_window_rules.cpp src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Other"
 msgstr "Другое"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "Overview"
-msgstr "Обзор"
 
 #: src/ui/scoreboard.cpp
 #, fuzzy
@@ -2465,11 +2256,6 @@ msgstr "Отчёт"
 msgid "Report a bug"
 msgstr "Сообщить об ошибке"
 
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "Reset defaults"
-msgstr "Сбросить по умолчанию"
-
 #: src/ui/server_settings_pane.cpp
 #, fuzzy, c-format
 msgid "Resets to %s."
@@ -2511,25 +2297,15 @@ msgstr ""
 msgid "Rule"
 msgstr "Правило"
 
-#: src/ui/dev_menu.cpp src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
+#: src/ui/dev_menu.cpp src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Rules"
 msgstr "Правила"
-
-#: src/ui/host_window_details.cpp
-#, fuzzy
-msgid "SAVE DETAILS"
-msgstr "СВЕДЕНИЯ О СОХРАНЕНИИ"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Sandbox"
 msgstr "Песочница"
-
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
-msgstr "Песочница: меню спавна, полёт и читы включены (содержит спойлеры)."
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -2585,11 +2361,6 @@ msgstr "Поиск настроек..."
 #, fuzzy
 msgid "Searching players..."
 msgstr "Поиск игроков..."
-
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
-msgstr "Сезонный режим Хэллоуина: вечная ночь, тыквы и жуткие опасности."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2793,11 +2564,6 @@ msgstr "Голод медленнее в больших группах"
 msgid "Snow"
 msgstr "Снег"
 
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "Solar survival: permanent Bad Sun by day and dangerous nights."
-msgstr "Солнечное выживание: постоянное Вредное Солнце днём и опасные ночи."
-
 #: src/coop/props/prop_act_lines.cpp
 #, fuzzy
 msgid "Someone else has that item."
@@ -2856,21 +2622,6 @@ msgstr "Запущено."
 #: src/coop/session/host_start.cpp
 msgid "Starting multiplayer..."
 msgstr ""
-
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "Starting your server"
-msgstr "Запуск вашего сервера"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Starting your server -- loading %s"
-msgstr "Запуск вашего сервера -- загрузка: %s"
-
-#: src/coop/session/session_manager.cpp
-#, fuzzy
-msgid "Starting..."
-msgstr "Запуск..."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -3147,11 +2898,6 @@ msgstr "Не удалось прочитать описание этого пр�
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "Список предметов игры ещё загружается -- он заполняется чуть позже, после входа в мир."
 
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "The game's mode buttons could not be read, so only Story is offered."
-msgstr "Не удалось прочитать кнопки режимов игры, поэтому предлагается только «Сюжетный»."
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "The game's own key list could not be read."
@@ -3161,11 +2907,6 @@ msgstr "Не удалось прочитать список клавиш сам�
 #, fuzzy
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
 msgstr "Не удалось прочитать собственную раскладку правил игры, поэтому правила показаны одним списком, и ни у одного из них нет значка блокировки и описания."
-
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "The game's sandbox map list could not be read, so Sandbox is not offered."
-msgstr "Не удалось прочитать список песочных карт игры, поэтому «Песочница» недоступна."
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
@@ -3814,11 +3555,6 @@ msgstr "НЛО сбрасывает танк и свинью"
 msgid "UNTESTED GAME VERSION"
 msgstr "НЕПРОВЕРЕННАЯ ВЕРСИЯ ИГРЫ"
 
-#: src/ui/host_window_details.cpp
-#, fuzzy
-msgid "Unknown"
-msgstr "Неизвестно"
-
 #: src/ui/config_review_panel.cpp
 #, fuzzy
 msgid "Unknown settings (nothing reads these)"
@@ -3866,20 +3602,6 @@ msgstr "Значение"
 #, fuzzy
 msgid "Values that could not be used"
 msgstr "Значения, которые не удалось использовать"
-
-#: src/ui/host_window_details.cpp
-#, fuzzy, c-format
-msgid ""
-"Version mismatch:\n"
-"save %1$s != game %2$s"
-msgstr ""
-"Несовпадение версий:\n"
-"сохранение %1$s != игра %2$s"
-
-#: src/ui/host_window_details.cpp
-#, fuzzy, c-format
-msgid "Version: %s (ok)"
-msgstr "Версия: %s (в порядке)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3940,26 +3662,6 @@ msgstr "Громкость голоса"
 #, fuzzy
 msgid "Volume unknown"
 msgstr "Громкость неизвестна"
-
-#: src/ui/host_window_native.cpp
-#, fuzzy
-msgid "WORLD"
-msgstr "МИР"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "WORLD RULES"
-msgstr "ПРАВИЛА МИРА"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "WORLD RULES (NEW)"
-msgstr "ПРАВИЛА МИРА (НОВЫЕ)"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "WORLD RULES: could not be read"
-msgstr "ПРАВИЛА МИРА: не удалось прочитать"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy
@@ -4049,16 +3751,6 @@ msgstr "Чей сон ускоряет мир. host: только сон хос�
 #, fuzzy
 msgid "World"
 msgstr "Мир"
-
-#: src/ui/host_window_newgame.cpp
-#, fuzzy
-msgid "World name (leave empty for Coop):"
-msgstr "Название мира (оставьте пустым для Coop):"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "World rules"
-msgstr "Правила мира"
 
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 #, fuzzy
@@ -4250,11 +3942,6 @@ msgstr "Ваша очередь на этой доске закончилась.
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "Сохранение вашего мира слишком велико, чтобы друг мог его скачать (%1$u МБ; предел -- 128 МБ). Игроки не смогут подключиться к этому миру. Уберите часть размещённых объектов или начните новый мир, чтобы открыть игру."
 
-#: src/ui/host_window_details.cpp
-#, fuzzy
-msgid "[Main] Current save"
-msgstr "[ОСНОВНОЕ] Текущее сохранение"
-
 #: src/coop/commands/command_complete.cpp
 #, fuzzy
 msgid "all players"
@@ -4410,7 +4097,7 @@ msgstr "не удалось прочитать"
 msgid "day"
 msgstr "день"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp
+#: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
 msgid "day %d"
 msgstr "день %d"
@@ -4544,16 +4231,6 @@ msgstr "попытка появления бессонника (внутренн
 #, fuzzy
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "свет выключается (event_lightsTurnoffer_C)"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "locked: achievement"
-msgstr "заблокировано: достижение"
-
-#: src/ui/host_window_rules.cpp
-#, fuzzy, c-format
-msgid "locked: day %d"
-msgstr "заблокировано: день %d"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4735,11 +4412,6 @@ msgstr "нажми и говори"
 msgid "random player"
 msgstr "случайный игрок"
 
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "read-only here"
-msgstr "здесь только для чтения"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "reason (shown in the Banned list)"
@@ -4905,11 +4577,6 @@ msgstr "хост"
 msgid "the player list"
 msgstr "список игроков"
 
-#: src/ui/host_window_rules.cpp
-#, fuzzy
-msgid "the profile is not loaded"
-msgstr "профиль не загружен"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
@@ -4980,12 +4647,7 @@ msgstr "срабатывание"
 msgid "type a command -- 'help'"
 msgstr "введите команду -- 'help'"
 
-#: src/ui/host_window_details.cpp src/ui/host_window_native.cpp
-#, fuzzy
-msgid "unk!"
-msgstr "неизв.!"
-
-#: src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
+#: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "unknown"
 msgstr "неизвестно"
@@ -5167,360 +4829,6 @@ msgstr "(нет)"
 msgctxt "field hint"
 msgid "server name"
 msgstr "название сервера"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Ambient"
-msgstr "Эмбиент"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Custom"
-msgstr "Пользовательский"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Halloween"
-msgstr "Хэллоуин"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Infinite"
-msgstr "Бесконечный"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Sandbox"
-msgstr "Песочница"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Solar"
-msgstr "Солнечный"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Story"
-msgstr "Сюжетный"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game mode"
-msgid "Tutorial"
-msgstr "Обучение"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "\"Touch Grass\""
-msgstr "\"Touch Grass\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Change seasons weekly"
-msgstr "Менять времена года каждую неделю"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Custom content"
-msgstr "Пользовательский контент"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Daily task fine"
-msgstr "Штраф за ежедневное задание"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Day speed"
-msgstr "Скорость дня"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Difficulty"
-msgstr "Сложность"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"BitFit\""
-msgstr "Включить \"BitFit\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Cold Swap\""
-msgstr "Включить \"Cold Swap\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Hack\""
-msgstr "Включить \"Hack\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Lights Out\" minigames"
-msgstr "Включить мини-игры \"Lights Out\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Math\""
-msgstr "Включить \"Math\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Maze\""
-msgstr "Включить \"Maze\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Pipe\""
-msgstr "Включить \"Pipe\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Simon\""
-msgstr "Включить \"Simon\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Slider\""
-msgstr "Включить \"Slider\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable \"Wires\""
-msgstr "Включить \"Wires\""
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable blood loss"
-msgstr "Включить потерю крови"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable coordinate radar decay"
-msgstr "Включить износ радара координат"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable nightmares"
-msgstr "Включить кошмары"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable permanent season"
-msgstr "Включить постоянное время года"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable radio tower decay"
-msgstr "Включить износ радиовышки"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable seasonal events"
-msgstr "Включить сезонные события"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable transformer decay"
-msgstr "Включить износ трансформатора"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Enable water fall damage"
-msgstr "Включить урон от падения в воду"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Experimental WIP"
-msgstr "Экспериментальное (в разработке)"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Extreme combat"
-msgstr "Экстремальные бои"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Food fatigue"
-msgstr "Усталость от еды"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Food spoiling"
-msgstr "Порча еды"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Funny rule"
-msgstr "Забавное правило"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Permanent fog"
-msgstr "Постоянный туман"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Permanent rain"
-msgstr "Постоянный дождь"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Permanent season"
-msgstr "Постоянное время года"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Physics damage"
-msgstr "Урон от физики"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Physics events"
-msgstr "События физики"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule"
-msgid "Secret setting A"
-msgstr "Секретная настройка A"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "Basic"
-msgstr "Основные"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "Challenges"
-msgstr "Испытания"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "Environment"
-msgstr "Окружение"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "Gameplay"
-msgstr "Геймплей"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "Misc"
-msgstr "Прочее"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "Server minigames"
-msgstr "Мини-игры сервера"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule group"
-msgid "World"
-msgstr "Мир"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Autumn"
-msgstr "Осень"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Easy"
-msgstr "Лёгкая"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Easy++"
-msgstr "Лёгкая++"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Hard"
-msgstr "Сложная"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Hard++"
-msgstr "Сложная++"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Normal"
-msgstr "Нормальная"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Spring"
-msgstr "Весна"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Summer"
-msgstr "Лето"
-
-#: src/ui/game_text_msgids.inc
-#, fuzzy
-msgctxt "game rule value"
-msgid "Winter"
-msgstr "Зима"
 
 #: src/ui/scoreboard.cpp
 #, fuzzy
