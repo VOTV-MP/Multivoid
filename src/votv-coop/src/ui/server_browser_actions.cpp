@@ -8,6 +8,7 @@
 #include "ui/server_browser_panels.h"   // the notice line
 #include "ui/browser_input_screens.h"   // where the two input doors lead
 #include "ui/native_screen.h"
+#include "ui/native_screen_footer.h"   // the one footer's buttons
 #include "ui/server_browser_rows.h"     // the pick these act on
 #include "ui/server_browser_table.h"    // a refresh repaints the table
 
@@ -36,11 +37,8 @@ namespace sm = coop::session_manager;
 namespace SB = ui::server_browser_page;
 namespace WC = ue_wrap::widget_click;
 
-// The Settings footer: 64 high, its buttons 44 high, labels 12 (Join 16), 8 between two buttons.
-constexpr float kBtnH = 44.f, kSideW = 150.f, kJoinW = 200.f, kGapPx = 8.f;
-constexpr int32_t kSidePx = 12, kJoinPx = 16;
-// The Refresh button of the top strip: 32 high, label 12.
-constexpr float kRefreshW = 110.f, kRefreshH = 32.f;
+// The Refresh button of the top strip: 32 high, label 12, 8 from the search box.
+constexpr float kRefreshW = 110.f, kRefreshH = 32.f, kGapPx = 8.f;
 
 void* g_join    = nullptr;
 void* g_refresh = nullptr;
@@ -80,19 +78,6 @@ void OnClicked(void* button, void* /*params*/) {
     else if (button == g_direct)  DoDirect();
 }
 
-// A button of the footer: a sized box in the HorizontalBox with the gap after it.
-bool FooterButton(void* footer, void* donorBtn, const char* label, int32_t px, float w, void** out) {
-    void* box = nullptr;
-    void* btn = NS::BuildSizedButton(footer, donorBtn, coop::text::FromUtf8Lossy(label).c_str(), px, w, kBtnH, &box);
-    if (!btn) {
-        UE_LOGE("server_browser_actions: could not build the '%s' button -- the footer would ship with a hole", label);
-        return false;
-    }
-    NS::SetSlotPadding(NS::SlotOf(box), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kGapPx, 0.f);
-    *out = btn;
-    return true;
-}
-
 }  // namespace
 
 bool BuildRefresh(void* strip, void* donorBtn) {
@@ -107,21 +92,10 @@ bool BuildRefresh(void* strip, void* donorBtn) {
 
 bool BuildFooter(void* footer, void* donorBtn) {
     if (!footer) return false;
-    if (!FooterButton(footer, donorBtn, l10n::T("Join by address"), kSidePx, kSideW, &g_direct))
-        return false;
-    // The spacer takes the rest of the row, so Join sits at the right edge.
-    void* spacer = NS::Spawn(L"SizeBox", footer);
-    if (!spacer) return false;
-    NS::AddHFill(footer, spacer, 1.f, NS::kFill, NS::kFill);
-    void* box = nullptr;
-    g_join = NS::BuildSizedButton(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Join")).c_str(), kJoinPx,
-                                  kJoinW, kBtnH, &box);
-    if (!g_join) {
-        UE_LOGE("server_browser_actions: could not build the Join button -- the footer would ship with a hole");
-        return false;
-    }
-    NS::SetHSlot(NS::SlotOf(box), 0.f, NS::kRight, NS::kCenter);
-    return true;
+    g_direct = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by address")).c_str());
+    if (!g_direct) return false;
+    g_join = NS::BuildFooterPrimary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Join")).c_str());
+    return g_join != nullptr;
 }
 
 void Join() {

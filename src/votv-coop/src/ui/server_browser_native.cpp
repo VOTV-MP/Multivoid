@@ -14,6 +14,7 @@
 #include "ui/browser_input_screens.h"  // IsOpen: the screen whose hide this one waits for
 #include "ui/server_browser_page.h"    // what its parts ask of it, installed on its first tick
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
+#include "ui/native_screen_footer.h"   // Back, the one footer's button
 #include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // Join / Join by address / Refresh, its own TU
 #include "ui/server_browser_filter.h"    // the checkboxes of the include row
@@ -69,7 +70,7 @@ constexpr float kWindowH = 700.f;
 constexpr float kTitleH  = 52.f;
 constexpr float kStripH  = 40.f;
 constexpr float kIncludeH = 34.f;
-constexpr float kFooterH = 64.f;
+constexpr float kFooterH = ui::native_screen::kFooterBandH;
 // What is left of the window for the body: the shell's ring takes its width off both ends.
 constexpr float kBodyH   = kWindowH - 2.f * ui::native_screen::kNativeRingPx - kTitleH - kStripH - kIncludeH - kFooterH;
 // The table's list under its 32 px header.
@@ -326,11 +327,8 @@ bool BuildScreen(void* switcher) {
     // The footer: Back at the left, then the actions, Join at the right edge.
     void* footer = nullptr;
     if (!band(kFooterH, footer)) return false;
-    void* backBox = nullptr;
-    g_backBtn = NS::BuildSizedButton(footer, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                                     NS::kFooterBtnPx, 150.f, 44.f, &backBox);
+    g_backBtn = NS::BuildFooterBack(footer, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str());
     if (!g_backBtn) return false;
-    NS::SetSlotPadding(NS::SlotOf(backBox), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
     if (!ui::server_browser_actions::BuildFooter(footer, backDonor)) return false;
 
     // The last step that can fail before the screen is attached: a build abandoned after this point releases the rows.

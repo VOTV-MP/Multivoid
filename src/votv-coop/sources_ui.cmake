@@ -32,6 +32,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/scoreboard.cpp
     src/ui/link_format.cpp
     src/ui/native_screen.cpp
+    src/ui/native_screen_footer.cpp
     src/ui/native_screen_page.cpp
     src/ui/skin_thumbs.cpp
     src/ui/native_screen_picture_list.cpp

@@ -66,7 +66,7 @@ This section describes the Settings shape; a pick list differs where Metrics say
 Every panel in every capture is the same object: a framed box with sharp corners; a centred white
 title, larger than body text, on its own framed strip; rows of white label on the left and the
 interactive part right-aligned in its own inset cell; the scrollbar inside the frame; a footer
-with Back at the bottom left and the confirming or destructive actions at the bottom right.
+with Back at the bottom left and the confirming or destructive actions at the bottom right (the Footer below).
 
 1. Everything is boxed: windows, header strips, rows, value cells, buttons, description panes.
    No free-floating text anywhere.
@@ -103,7 +103,7 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 | Pick list | save slots | the server browser; the host window (it picks a save) |
 | Settings | Settings, Binds | the host's session settings |
 | Text window | Credits | none yet (the thanks roll is the main menu's ambient credits line, not a window) |
-| Prompt | the save screen's Attention pop-up | Join by address, the password and name prompts; the content-offer, end-reason and build dialogs when they leave Dear ImGui |
+| Prompt | the save screen's Attention pop-up | none: it is no longer ours (see Prompt below) |
 
 **Pick list** (save slots):
 - window 600 wide x 700 high, centred, the `inst_uiBorder` frame over a full-size
@@ -160,8 +160,21 @@ list column of buttons (labels 12 `#FF8900`) beside a text pane: body 14, wrappi
 line height 1.2, in a ScrollBox with the 16 px scrollbar.
 
 **Prompt** (the Attention pop-up): 800x500, a framed title band 60 high with the title 32 white,
-a button 200x100 with its label 20. A prompt that takes text uses the game's text entry, the
-Settings search box (40 high, font 16, left padding 7).
+a button 200x100 with its label 20. This shape is no longer ours: no window of ours is built on it.
+Join by address and the password prompt are small windows (620 wide, one label and one field, a
+second pair for the password box) under the one Footer below, and the dialogs that leave Dear
+ImGui take the same small window `[?]`. A window that takes text uses the Settings search box
+(40 high, font 16, left padding 7).
+
+**Footer** (the one footer of our windows; the server browser's is the standard):
+- a band 64 high, its buttons 44 high, 8 between neighbours;
+- Back at the bottom left, 150 wide, label 12, `#FF8900`;
+- any secondary action after Back at the same height, 150 wide, label 12;
+- the primary action (Join, Connect, the confirm) at the bottom right, 200 wide, label 16;
+- built by `ui/native_screen_footer` (`BuildFooterBack`, `BuildFooterSecondary`,
+  `BuildFooterPrimary`), used by the server browser and every window of `ui/browser_input_screens`.
+  The host windows (the hosting window and the session settings) keep their own footers until S3
+  moves them onto this one.
 
 **Everywhere:**
 - a button is the `inst_uiButton` 9-slice; its hover and press are a tint of the brush (the

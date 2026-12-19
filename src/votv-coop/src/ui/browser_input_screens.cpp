@@ -15,6 +15,7 @@
 #include "coop/dev/text_field_drill.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_footer.h"
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
 #include "ui/password_catcher.h"
@@ -48,18 +49,15 @@ namespace SB = ui::server_browser_page;
 
 using ue_wrap::FLinearColor;
 
-// Small: one label, one field and two buttons, about the shape of the Language window it
-// copies.
+// Small: one label, one field and the one footer (ui/native_screen_footer), about the shape of the Language window it
+// copies. The footer's buttons are 44 high, so the height has room for them.
 constexpr float kWindowW = 620.f;
-constexpr float kWindowH = 210.f;
+constexpr float kWindowH = 240.f;
 // What a second label and field cost, sized generously: the column ends in a spacer that
 // absorbs slack, so a window too tall is cosmetic while one too short pushes its footer past
 // the bottom edge. There is no fit probe on this window; the margin is the guard.
 constexpr float kSecondFieldH = 96.f;
 constexpr float kFieldW  = 560.f;
-// The Prompt shape: 800x500, buttons 200x100.
-constexpr float kPromptW = 800.f, kPromptH = 500.f, kPromptFieldW = 720.f;
-constexpr float kPromptBtnW = 200.f, kPromptBtnH = 100.f;
 
 const FLinearColor kText   = NS::Text();
 const FLinearColor kAccent = NS::Accent();
@@ -202,24 +200,20 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     const Spec& spec = kSpec[Idx(kind)];
 
     NS::WindowShell shell;
-    // The direct window takes the game's Prompt shape (docs/votv-ui-style.md, Metrics: Prompt).
-    const bool prompt = kind == Kind::DirectConnect;
-    const float windowW = prompt ? kPromptW : kWindowW;
-    const float windowH = prompt ? kPromptH : kWindowH + (spec.label2 ? kSecondFieldH : 0.f);
-    const float fieldW = prompt ? kPromptFieldW : kFieldW;
-    if (!NS::BuildWindowShell(switcher, windowW, windowH, coop::text::FromUtf8Lossy(l10n::T(spec.title)).c_str(),
+    const float windowH = kWindowH + (spec.label2 ? kSecondFieldH : 0.f);
+    if (!NS::BuildWindowShell(switcher, kWindowW, windowH, coop::text::FromUtf8Lossy(l10n::T(spec.title)).c_str(),
                               shell))
         return false;
     void* col = shell.column;
 
     NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     // The password prompt's box and the Join by address window's second box mask what is typed.
-    s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, fieldW,
+    s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, kFieldW,
                          kind == Kind::LobbyPassword);
     if (!s.field) return false;
     if (spec.label2) {
         NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label2)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-        s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, fieldW,
+        s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, kFieldW,
                               true);
         // The first field is released on the way out: this builder is retried from the menu tick,
         // and a bare return past a successful Create would leak a Field per retry.
@@ -235,29 +229,15 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     // leftover.
     if (void* spacer = NS::Spawn(L"Spacer", col)) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
 
-    // Footer: Back at the left, the confirm at the right, where every native VOTV window puts its confirm. The prompt shape's
-    // buttons are 200x100.
+    // The one footer: Back at the left, the confirm at the right (docs/votv-ui-style.md, Footer).
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
         const std::wstring backLabel = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back"));
         const std::wstring okLabel = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", spec.confirm));
-        void* backBox = nullptr;
-        void* okBox = nullptr;
-        if (prompt) {
-            s.backBtn = NS::BuildSizedButton(footRow, backDonor, backLabel.c_str(), NS::kPromptBtnPx, kPromptBtnW, kPromptBtnH, &backBox);
-            void* gap = NS::Spawn(L"Spacer", footRow);
-            if (gap) NS::AddHFill(footRow, gap, 1.f, NS::kFill, NS::kFill);
-            s.okBtn = NS::BuildSizedButton(footRow, backDonor, okLabel.c_str(), NS::kPromptBtnPx, kPromptBtnW, kPromptBtnH, &okBox);
-        } else {
-            s.backBtn = NS::BuildButton(footRow, backDonor, backLabel.c_str(), NS::kPromptBtnPx);
-            void* gap = NS::Spawn(L"Spacer", footRow);
-            if (gap) NS::AddHFill(footRow, gap, 1.f, NS::kFill, NS::kFill);
-            s.okBtn = NS::BuildButton(footRow, backDonor, okLabel.c_str(), NS::kPromptBtnPx);
-        }
+        s.backBtn = NS::BuildFooterBack(footRow, backDonor, backLabel.c_str());
+        s.okBtn = s.backBtn ? NS::BuildFooterPrimary(footRow, backDonor, okLabel.c_str()) : nullptr;
         // Released here too: the next tick rebuilds and mints a second Field, stranding this one in
         // the module's live list.
         if (!s.backBtn || !s.okBtn || !BindButtons(s)) { ReleaseScreen(s); return false; }
-        NS::SetHSlot(NS::SlotOf(prompt ? backBox : s.backBtn), 0.f, NS::kLeft, NS::kCenter);
-        NS::SetHSlot(NS::SlotOf(prompt ? okBox : s.okBtn), 0.f, NS::kRight, NS::kCenter);
         NS::AddVFill(col, footRow, 0.f, NS::kFill, NS::kBottom);
     }
 

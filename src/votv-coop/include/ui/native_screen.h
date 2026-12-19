@@ -173,8 +173,6 @@ void* SpawnScrollBox(void* parent, void* barDonor);
 inline constexpr int32_t kPickListBtnPx = 15;
 // The Settings footer's and Back's labels are 12.
 inline constexpr int32_t kFooterBtnPx = 12;
-// The Attention pop-up's button label is 20.
-inline constexpr int32_t kPromptBtnPx = 20;
 
 void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fontSize);
 
