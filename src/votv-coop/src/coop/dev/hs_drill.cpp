@@ -9,17 +9,12 @@
 #include "hs_drill_detail.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/host_intent.h"
-#include "coop/session/rig_ready.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/native_pointer.h"
 #include "ui/host_bar.h"
 #include "ui/host_session_settings.h"
 #include "ui/native_screen.h"
-#include "ue_wrap/core/call.h"
-#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/bound_event.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -27,7 +22,6 @@
 
 #include <windows.h>
 
-#include <atomic>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -38,7 +32,6 @@
 namespace coop::dev::hs_drill {
 namespace {
 
-namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace NS = ui::native_screen;
 namespace PC = coop::dev::posted_click;
@@ -56,7 +49,7 @@ constexpr uint64_t kCoverBoundMs = 10000;   // a target read covered at every po
 constexpr uint64_t kEffectBoundMs = 3000;   // a handled release is given this long for its page or selection to follow
 constexpr int      kStartPage = 9, kSlotPage = 4;   // ui_menu_C::switcher_widgets: the mode choice and the slot screen
 
-enum class Step { Boot, WaitMenu, Press, Notice, Measure, WaitWorld, AfterDrop, Done };
+enum class Step { Boot, WaitMenu, Press, Notice, Measure, WaitWorld, AfterDrop, NewSave, Return, Done };
 enum class PStep { Aim, Down, Up, Released };
 
 // What is pressed, in order.
@@ -79,7 +72,12 @@ bool    g_noticeBound = false;  // Proceed is pressed by its bound event: its po
 void*   g_row = nullptr;
 std::wstring g_slot;
 PC::Aim g_aim;
-std::optional<sg::Hold> g_hold;
+std::optional<sg::Hold> g_hold;   // the drill's own, taken only by the plain Play: a host walk leaves the gate to the product's hold
+uint64_t g_bootMs = 0;            // when the first tick ran: the bound of the wait on the script gate
+bool    g_afterGood = false;      // the walk selects hs_drill_slot_good's row for the plain Play after the version back
+bool    g_goodSelected = false;   // ... and has
+bool    g_watchSay = false;       // the host button was pressed: a failed notice is the verdict from here
+D::HostWalk g_walk;               // what the host walk's verdict keeps between ticks (hs_drill_host.cpp)
 
 bool RowOn() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill);
@@ -113,7 +111,6 @@ void End(RV::Outcome outcome, const char* reason) {
     // The menu-drill wait ends on PASS|FAIL|INVALID only: the same end, in the contract's words.
     RV::Say(kTag, outcome, "%s", reason);
     g_hold.reset();
-    sg::SetPerfCounting(false);
     Go(Step::Done);
 }
 
@@ -136,73 +133,18 @@ void FinishFail(const char* fmt, ...) {
     End(RV::Outcome::Fail, reason);
 }
 
-// The plain-Play red (hs_sp_red): the single-player arm arms the host intent on the slot before the game's plain Play, as if the
-// product left one standing; the world that loads then consumes it and the verdict is FAIL at that event.
-bool SpRed() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_sp_red);
-    return s;
-}
-
-// The drop arm (hs_force_early_return): the host intent's Play returns without loading, so the witness drops it; the drill expects
-// that drop (and no other), then plays the slot plain and judges it as single player.
-bool ForcedDrop() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_force_early_return);
-    return s;
-}
-
-// The host mode (hs_drill_host): after the slot row the walk presses the product's host bar and then the session window's Host, whose
-// values are the net.lobby_* rows; the verdict is the intent's end. Without it the Play is the game's plain one.
-bool HostMode() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_host);
-    return s;
-}
+using D::HostMode;   // the arms' rows, read once each (hs_drill_read.cpp)
+using D::SpRed;
+using D::VersionBack;
 
 // The plain Play is the single-player verdict: the host intent's tallies are judged against what they were when it was called (zero,
 // or the dropped intent's own counts after a forced drop), and a plain Play may arm, bind or consume nothing more.
 bool g_plain = false;
 coop::host_intent::Tally g_base{};
 
-std::atomic<bool> g_hostingReady{false};   // `rig: READY hosting` was said (any thread)
-void OnMilestone(const char* milestone) {
-    if (milestone && std::strcmp(milestone, "hosting") == 0) g_hostingReady.store(true, std::memory_order_release);
-}
-
-int ActiveIndex(void* menu) {
-    void* const sw = NS::DonorField(menu, L"switcher_widgets");
-    void* const cls = R::FindClass(L"WidgetSwitcher");
-    void* const fn = cls ? R::FindFunction(cls, L"GetActiveWidgetIndex") : nullptr;
-    if (!sw || !fn) return -1;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || !ue_wrap::Call(sw, f)) return -1;
-    return f.Get<int32_t>(L"ReturnValue");
-}
-
-// The slot screen's row for `slot`, from its allSaveSlots; `listed` collects the names the list holds.
-void* FindRow(void* screen, const std::wstring& slot, std::wstring& listed) {
-    const int32_t off = screen ? R::FindPropertyOffset(R::ClassOf(screen), L"allSaveSlots") : -1;
-    if (off < 0) return nullptr;
-    ue_wrap::field_io::TArrayView arr{};
-    std::memcpy(&arr, static_cast<const uint8_t*>(screen) + off, sizeof(arr));
-    listed.clear();
-    for (int32_t i = 0; i < arr.num && i < 256 && arr.data; ++i) {
-        void* const row = reinterpret_cast<void* const*>(arr.data)[i];
-        if (!row || !R::IsLive(row)) continue;
-        const int32_t nameOff = R::FindPropertyOffset(R::ClassOf(row), L"slotName");
-        const std::wstring name = nameOff >= 0 ? ue_wrap::field_io::ReadFStringAt(row, nameOff) : std::wstring();
-        listed += L"'" + name + L"' ";
-        if (name == slot) return row;
-    }
-    return nullptr;
-}
-
-// Whether the game's save notice (canvas_saveMessage of the slot screen: "Attention", the Proceed button) stands: its own
-// visibility reads Visible or SelfHitTestInvisible. nullopt when the canvas or its visibility cannot be read.
-std::optional<bool> NoticeOpen(void* menu) {
-    void* const canvas = NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"canvas_saveMessage");
-    const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(canvas);
-    if (!vis) return std::nullopt;
-    return *vis == 0 || *vis == 4;
-}
+using D::ActiveIndex;   // the screens' reads (hs_drill_read.cpp)
+using D::FindRow;
+using D::NoticeOpen;
 
 bool Effect(int target, void* menu) {
     switch (target) {
@@ -230,21 +172,9 @@ void* PostedTarget(void* menu) {
     }
 }
 
-// The one bound-event stub of `owner`'s class whose name starts with `prefix` and holds `needle` (ue_wrap::engine::
-// FindBoundEventStub, which the product's Play call uses too). `label` names the stub in the log.
-bool FindStub(void* owner, const wchar_t* prefix, const wchar_t* needle, const char* label, std::wstring& out, std::wstring& why) {
-    const ue_wrap::engine::BoundEventStub f = ue_wrap::engine::FindBoundEventStub(owner, prefix, needle);
-    out = f.name;
-    UE_LOGI("hs_drill: %s: the class declares %d BndEvt stubs; %d match '%ls' ... '%ls': '%ls'", label, f.declared, f.matches, prefix,
-            needle, out.c_str());
-    if (f.matches == 1) return true;
-    why = std::wstring(f.matches == 0 ? L"no bound-event stub matches " : L"more than one bound-event stub matches ") + prefix;
-    return false;
-}
-
 void DoPlay(void* screen) {
     std::wstring stub, why;
-    if (!FindStub(screen, L"BndEvt__", L"ComponentBoundEvent_9_OnButtonClickedEvent", "M1 the Play stub", stub, why)) {
+    if (!D::FindStub(screen, L"BndEvt__", L"ComponentBoundEvent_9_OnButtonClickedEvent", "M1 the Play stub", stub, why)) {
         Finish(false, "%ls", why.c_str());
         return;
     }
@@ -273,7 +203,8 @@ void DoPlay(void* screen) {
     D::LogState("after the Play call returned (same frame)", screen);
     D::GateLog("after the Play call returned", ::GetTickCount64());
     if (!called) {
-        if (SpRed()) FinishFail("the red's intent did not stand: %s", intentWhy.c_str());
+        // The red may FAIL only for its own cause (the armed intent consumed): a setup that did not stand is no verdict.
+        if (SpRed()) Finish(false, "the red's intent did not stand: %s", intentWhy.c_str());
         else Finish(false, "the Play stub could not be called");
         return;
     }
@@ -287,6 +218,13 @@ void Advance() {
     GoP(PStep::Aim);
     g_coverMs = 0;
     g_handledMs = 0;
+    if (g_afterGood && g_target == kRow) {
+        // The version arm's second slot is selected: the game's plain Play on it is the single-player check.
+        g_afterGood = false;
+        g_goodSelected = true;
+        Go(Step::AfterDrop);
+        return;
+    }
     if (g_target == kNotice) {
         UE_LOGI("hs_drill: the save notice closed");
         g_noticeBound = false;
@@ -295,12 +233,14 @@ void Advance() {
         return;
     }
     ++g_target;
-    if (g_target == kBar) {
+    if (g_target == kRow && D::NewSaveOn()) {
+        Go(Step::NewSave);   // the new-save arm stays on the slot screen and never selects a row
+    } else if (g_target == kBar) {
         // The slot row is selected: the slot screen is measured, then (host mode) the bar is pressed, after the game's own save
         // notice is answered when it stands open over the screen.
         Go(HostMode() ? Step::Notice : Step::Measure);
     } else if (g_target == kHostBtn) {
-        coop::rig_ready::milestones.Add(&OnMilestone);
+        g_watchSay = true;
         D::NotePlay(g_frame, ::GetTickCount64());
     } else if (g_target > kHostBtn) {
         Go(Step::WaitWorld);
@@ -355,7 +295,7 @@ void BoundPress(void* menu) {
         return;
     }
     std::wstring stub, why;
-    if (!FindStub(owner, prefix, L"_OnButtonClickedEvent", NameOf(g_target), stub, why)) {
+    if (!D::FindStub(owner, prefix, L"_OnButtonClickedEvent", NameOf(g_target), stub, why)) {
         Finish(false, "%ls", why.c_str());
         return;
     }
@@ -508,8 +448,14 @@ void Tick() {
     D::NoteFrame(g_frame);
     const uint64_t now = ::GetTickCount64();
 
+    if (std::string said; g_watchSay && g_step == Step::Press && D::HostStartFailed(said)) {
+        FinishFail("the host start said: %s", said.c_str());   // the window's Host was pressed and its start was refused
+        return;
+    }
+
     switch (g_step) {
         case Step::Boot: {
+            if (g_bootMs == 0) g_bootMs = now;
             const std::string slot = coop::config::ResolveString(::coop::config_registry::rows::hs_drill_slot);
             g_slot.assign(slot.begin(), slot.end());   // a slot name is ASCII
             if (g_slot.empty()) {
@@ -521,8 +467,19 @@ void Tick() {
                 Finish(false, "the drill cursor is not installed: run with drill_cursor=1");
                 return;
             }
-            if (!sg::IsInstalled()) return;
-            g_hold.emplace("hs_drill");
+            if (VersionBack() && coop::config::ResolveString(::coop::config_registry::rows::hs_drill_slot_good).empty()) {
+                Finish(false, "hs_drill_slot_good is empty");
+                return;
+            }
+            if (!sg::IsInstalled()) {
+                // Nothing announces a gate that never installs: the wait ends INVALID, with its reason, at the menu's own bound.
+                if (now - g_bootMs >= kMenuBoundMs) Finish(false, "the script gate was not installed within %llu s", static_cast<unsigned long long>(kMenuBoundMs / 1000));
+                return;
+            }
+            // The gate is the product's to hold on a host walk (and on the red that arms the intent), so that a leaked or missing hold
+            // of the host intent changes a verdict; the plain Play holds it for the loadLevel lines it logs.
+            if (!HostMode() && !SpRed()) g_hold.emplace("hs_drill");
+            if (HostMode()) D::HostBegin();
             D::GateBegin(now);
             if (!D::InstallWatches()) {
                 Finish(false, "the gate refused the watch on lib_C::loadLevel");
@@ -636,44 +593,38 @@ void Tick() {
             std::string summary;
             const coop::host_intent::Tally t = coop::host_intent::Tallies();
             if (!g_plain) {
-                D::WatchWorld(g_frame, now, summary);   // the world kinds still logged
-                // The intent's own end decides, at its event: a drop is the FAIL, the consumption plus the hosting milestone the PASS.
-                if (t.dropped > 0) {
-                    const char* const why = coop::host_intent::LastDropWhy();
-                    if (ForcedDrop() && std::strcmp(why, "witness") == 0) {
-                        UE_LOGI("hs_drill: the forced early return dropped the intent at the witness, as it must; playing the slot plain");
-                        Go(Step::AfterDrop);
-                        return;
-                    }
-                    FinishFail("intent dropped (%s)", why);
-                    return;
+                // The host walk's verdict (hs_drill_host.cpp) answers; the walk acts on its end.
+                const D::HostVerdict v = D::HostTick(g_walk, t, g_frame, now, g_stepMs);
+                switch (v.end) {
+                    case D::HostEnd::Wait:    break;
+                    case D::HostEnd::Pass:    Finish(true, "%s", v.reason.c_str()); break;
+                    case D::HostEnd::Fail:    FinishFail("%s", v.reason.c_str()); break;
+                    case D::HostEnd::Invalid: Finish(false, "%s", v.reason.c_str()); break;
+                    case D::HostEnd::Plain:   Go(Step::AfterDrop); break;
+                    case D::HostEnd::Return:  Go(Step::Return); break;
                 }
-                if (t.worldReadyNoIntent > 0) {
-                    FinishFail("a world became ready with no intent after the host walk");
-                    return;
-                }
-                if (t.consumed > 0 && g_hostingReady.load(std::memory_order_acquire)) {
-                    D::GateLog("at hosting", now);
-                    Finish(true, "the intent was consumed and the session is hosting (bound %u, armed %u)", t.bound, t.armed);
-                    return;
-                }
-                if (now - g_stepMs >= kWorldBoundMs)
-                    Finish(false, "the intent neither dropped nor reached hosting within the bound (state %d, consumed %u)",
-                           static_cast<int>(coop::host_intent::CurrentState()), t.consumed);
                 return;
             }
             // The plain Play is single player: any intent consumed, dropped, armed or bound since the Play call is the FAIL, said
-            // the moment it is counted.
+            // the moment it is counted. The plain-Play red (hs_sp_red) arms an intent itself, and may FAIL only for its own cause, the
+            // consume: any other end of it is INVALID.
+            const auto redElse = [](const char* what) {
+                if (!SpRed()) return false;
+                Finish(false, "the plain-Play red ended on %s, not on the consume of the intent it armed", what);
+                return true;
+            };
             if (t.consumed > g_base.consumed) {
                 FinishFail("intent consumed after a plain Play (armed %u, bound %u, consumed %u)", t.armed - g_base.armed,
                            t.bound - g_base.bound, t.consumed - g_base.consumed);
                 return;
             }
             if (t.dropped > g_base.dropped) {
+                if (redElse("a drop")) return;
                 FinishFail("intent dropped after a plain Play (%s)", coop::host_intent::LastDropWhy());
                 return;
             }
             if (D::WatchWorld(g_frame, now, summary)) {
+                if (redElse("the world's Gameplay edge")) return;
                 if (t.armed > g_base.armed || t.bound > g_base.bound) {
                     FinishFail("a plain Play armed or bound an intent (armed %u, bound %u)", t.armed - g_base.armed,
                                t.bound - g_base.bound);
@@ -702,7 +653,70 @@ void Tick() {
                 if (now - g_stepMs >= kEffectBoundMs) Finish(false, "the slot screen is gone after the dropped intent");
                 return;
             }
+            if (VersionBack() && !g_goodSelected) {
+                // The panel's Back cleared the game's slot and save but left the mismatched row selected: the plain Play is on the
+                // good slot, whose row is selected the way the walk selected the first.
+                const std::string good = coop::config::ResolveString(::coop::config_registry::rows::hs_drill_slot_good);
+                g_slot.assign(good.begin(), good.end());
+                g_row = nullptr;
+                g_afterGood = true;
+                g_target = kRow;
+                g_coverMs = 0;
+                g_handledMs = 0;
+                PC::Forget(g_aim);
+                GoP(PStep::Aim);
+                Go(Step::Press);
+                return;
+            }
             DoPlay(screen);
+            return;
+        }
+
+        case Step::NewSave: {
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) {
+                Finish(false, "the main menu went away during the walk");
+                return;
+            }
+            const D::ArmResult r = D::NewSaveTick(menu);
+            if (r.end == D::ArmEnd::Pass) Finish(true, "%s", r.reason.c_str());
+            else if (r.end == D::ArmEnd::Fail) FinishFail("%s", r.reason.c_str());
+            else if (r.end == D::ArmEnd::Invalid) Finish(false, "%s", r.reason.c_str());
+            return;
+        }
+
+        case Step::Return: {
+            // Round one is hosted: the walk leaves for the main menu through the pause menu's own Menu button, the game's quit to menu, and
+            // goes through the same screens again on the menu that is built fresh.
+            void* const pause = ue_wrap::ui_menu::PauseMenu();
+            if (!pause) {
+                if (++g_ticks >= kBoundTicks) Finish(false, "the pause menu was not there to leave for the menu");
+                return;
+            }
+            std::wstring stub, why;
+            if (!D::FindStub(pause, L"BndEvt__button_Menu_K2Node_ComponentBoundEvent_", L"_OnButtonClickedEvent", "the pause menu's Menu", stub,
+                             why)) {
+                Finish(false, "%ls", why.c_str());
+                return;
+            }
+            const bool called = ue_wrap::engine::CallBoundEvent(pause, stub.c_str());
+            UE_LOGI("hs_drill: round %u is hosted; the pause menu's Menu is pressed by the bound event '%ls' (the call returned %s)", g_walk.round,
+                    stub.c_str(), called ? "true" : "FALSE");
+            if (!called) {
+                Finish(false, "the bound event of the pause menu's Menu could not be called");
+                return;
+            }
+            ++g_walk.round;
+            g_target = kStart;
+            g_row = nullptr;
+            g_noticeBound = false;
+            g_windowFrame = 0;
+            g_watchSay = false;
+            g_coverMs = 0;
+            g_handledMs = 0;
+            PC::Forget(g_aim);
+            GoP(PStep::Aim);
+            Go(Step::WaitMenu);
             return;
         }
 

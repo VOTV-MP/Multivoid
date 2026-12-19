@@ -1,0 +1,123 @@
+// coop/dev/hs_drill_host.cpp -- the host walk's verdict of the host-start drill (see coop/dev/hs_drill.h): what each tick of the wait
+// after the window's Host reads of the host intent, the host notices and the session, and the one end it decides at the event.
+//
+// Every end is decided where its cause is said, never by the bound: a failed notice (a start refused, failed or discarded), a drop of
+// the intent, a world ready with no intent, the intent's script-gate hold read after its consume, or the consume plus `rig: READY
+// hosting`. The bound is the last arm and ends INVALID only. The walk itself (the presses, the steps) stays in hs_drill.cpp.
+
+#include "hs_drill_detail.h"
+
+#include "coop/session/host_intent.h"
+#include "coop/session/host_state.h"
+#include "coop/session/rig_ready.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/bound_event.h"
+#include "ue_wrap/engine/ui_menu.h"
+
+#include <atomic>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace coop::dev::hs_drill::detail {
+namespace {
+
+namespace NS = ui::native_screen;
+namespace HI = coop::host_intent;
+
+constexpr uint64_t kWorldBoundMs = 300000;   // the wait for the intent's end: INVALID past it
+
+std::atomic<unsigned> g_hostings{0};   // `rig: READY hosting` said so far (any thread)
+void OnMilestone(const char* milestone) {
+    if (milestone && std::strcmp(milestone, "hosting") == 0) g_hostings.fetch_add(1, std::memory_order_acq_rel);
+}
+
+HostVerdict Say(HostEnd end, const char* fmt, ...) {
+    char reason[300];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(reason, sizeof(reason), fmt, args);
+    va_end(args);
+    HostVerdict v;
+    v.end = end;
+    v.reason = reason;
+    return v;
+}
+
+// The version arm: the Launch-anyways panel is open, so the slot screen's Back button is pressed through its own bound event. The drop is
+// said by that call itself (the gate's POST of the Back's body), so an intent still standing after it is the FAIL.
+HostVerdict PressVersionBack(HostWalk& w, const HI::Tally& t) {
+    void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+    void* const screen = menu ? NS::DonorField(menu, L"umg_saveSlots") : nullptr;
+    std::wstring stub, why;
+    if (!screen) return Say(HostEnd::Invalid, "the slot screen is gone before the version panel's Back");
+    if (!FindStub(screen, L"BndEvt__button_back_K2Node_ComponentBoundEvent_", L"_OnButtonClickedEvent", "the version panel's Back", stub, why))
+        return Say(HostEnd::Invalid, "%ls", why.c_str());
+    w.backPressed = true;
+    const bool called = ue_wrap::engine::CallBoundEvent(screen, stub.c_str());
+    UE_LOGI("hs_drill: the version panel is open (intent PENDING-VERSION); its Back is pressed by the bound event '%ls' (the call "
+            "returned %s)", stub.c_str(), called ? "true" : "FALSE");
+    if (!called) return Say(HostEnd::Invalid, "the bound event of the version panel's Back could not be called");
+    if (HI::Tallies().dropped == t.dropped) return Say(HostEnd::Fail, "the version panel's Back ran and the host intent did not drop");
+    return {};
+}
+
+}  // namespace
+
+void HostBegin() { coop::rig_ready::milestones.Add(&OnMilestone); }
+
+bool HostStartFailed(std::string& text) {
+    const coop::host_notice::Said said = coop::host_notice::SaidSoFar();
+    if (said.failed == 0) return false;
+    text = said.lastFailed;
+    return true;
+}
+
+HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t now, uint64_t waitedSinceMs) {
+    std::string summary;
+    WatchWorld(frame, now, summary);   // the world kinds still logged
+    if (std::string said; HostStartFailed(said)) return Say(HostEnd::Fail, "the host start said: %s", said.c_str());
+    if (t.dropped > 0) {
+        const char* const why = HI::LastDropWhy();
+        const bool expected = (ForcedDrop() && std::strcmp(why, "witness") == 0) || (w.backPressed && std::strcmp(why, "version back") == 0);
+        if (!expected) return Say(HostEnd::Fail, "intent dropped (%s)", why);
+        if (HI::HoldsGate()) return Say(HostEnd::Fail, "the intent dropped (%s) and still holds the script gate", why);
+        UE_LOGI("hs_drill: the intent dropped at '%s', as it must, and released the script gate; playing a slot plain", why);
+        return Say(HostEnd::Plain, "%s", why);
+    }
+    if (VersionBack() && !w.backPressed) {
+        const HI::State st = HI::CurrentState();
+        if (st == HI::State::PendingVersion) return PressVersionBack(w, t);
+        if (st == HI::State::Bound || t.consumed > 0)
+            return Say(HostEnd::Fail, "the slot's version did not open the game's Launch-anyways panel (the intent %s)",
+                       st == HI::State::Bound ? "bound" : "was consumed");
+    }
+    if (t.worldReadyNoIntent > 0) return Say(HostEnd::Fail, "a world became ready with no intent after the host walk");
+    if (t.consumed > w.consumeChecked) {
+        // The drill holds no gate on a host walk, so the hold read here is the product's own.
+        w.consumeChecked = t.consumed;
+        const bool holds = HI::HoldsGate();
+        UE_LOGI("hs_drill: M7 the intent's gate hold after consume #%u: %s", t.consumed, holds ? "STILL HELD" : "released");
+        if (holds) return Say(HostEnd::Fail, "the host intent still holds the script gate after its consume");
+    }
+    if (t.consumed >= w.round && g_hostings.load(std::memory_order_acquire) >= w.round) {
+        GateLog("at hosting", now);
+        if (ExpectFallback() && coop::host_notice::SaidSoFar().unlisted == 0)
+            return Say(HostEnd::Fail, "the session is hosting and the announce's fallback notice (hosting by address) never came");
+        const bool holds = HI::HoldsGate();
+        UE_LOGI("hs_drill: M7 the intent's gate hold at the end of round %u: %s", w.round, holds ? "STILL HELD" : "released");
+        if (holds) return Say(HostEnd::Fail, "the host intent still holds the script gate with the session hosting");
+        if (w.round < (Rehost() ? 2u : 1u)) return Say(HostEnd::Return, "round %u is hosted", w.round);
+        return Say(HostEnd::Pass, "the intent was consumed and the session is hosting (round %u, bound %u, armed %u%s)", w.round, t.bound,
+                   t.armed, ExpectFallback() ? ", by address after the dead master" : "");
+    }
+    if (now - waitedSinceMs >= kWorldBoundMs)
+        return Say(HostEnd::Invalid, "the intent neither dropped nor reached hosting within the bound (state %d, consumed %u)",
+                   static_cast<int>(HI::CurrentState()), t.consumed);
+    return {};
+}
+
+}  // namespace coop::dev::hs_drill::detail

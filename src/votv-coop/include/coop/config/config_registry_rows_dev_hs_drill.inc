@@ -30,3 +30,27 @@ CFG_FLAG(hs_force_early_return, "hs_force_early_return", "dev", false, "VOTVCOOP
     "Play stub, so nothing loads and the witness drops the intent (`hs: intent dropped (witness)`). With hs_drill_host the drill "
     "expects that drop and then plays the slot with the game's plain Play, which must PASS as single player with no intent. "
     "Read once per process. Changes no setting.")
+CFG_FLAG(hs_drill_expect_fallback, "hs_drill_expect_fallback", "dev", false, "VOTVCOOP_HS_DRILL_EXPECT_FALLBACK",
+    "With hs_drill_host: the dead-master arm. The walk expects the announce to get no answer, so the session is hosted by address and "
+    "the host says so (host_notice's unlisted notice, after `host_start: the announce failed`): PASS needs that notice before "
+    "`rig: READY hosting`, and a run where it never came is FAIL. Run it with net.lobby_listed on, net.lobby_hosting automatic and "
+    "net.master_custom naming nothing that answers. Changes no setting.")
+CFG_STRING(hs_drill_slot_good, "hs_drill_slot_good", "dev", "", "VOTVCOOP_HS_DRILL_SLOT_GOOD", false,
+    "The slot the hs_drill plays after the version panel's Back (hs_drill_version_back): a slot whose version matches the game's, "
+    "named in full as the slot list holds it. Empty ends that arm at once.")
+CFG_FLAG(hs_drill_version_back, "hs_drill_version_back", "dev", false, "VOTVCOOP_HS_DRILL_VERSION_BACK",
+    "With hs_drill_host and hs_drill_slot naming a slot whose save carries another game version (tools/rig_oldversion_slot.py makes "
+    "one): the host's Play opens the game's Launch-anyways panel, the drill presses the panel's Back, the intent must drop with "
+    "`hs: intent dropped (version back)` and release the script gate, and the plain Play of hs_drill_slot_good must PASS as single "
+    "player. On a slot of the game's own version the panel never opens: FAIL. Changes no setting.")
+CFG_FLAG(hs_drill_rehost, "hs_drill_rehost", "dev", false, "VOTVCOOP_HS_DRILL_REHOST",
+    "With hs_drill_host: the walk hosts, leaves for the main menu through the pause menu's own Menu button, and hosts again on the new "
+    "menu. PASS at the second `rig: READY hosting`; a drop, or a start refused on the second round, is FAIL. Changes no setting.")
+CFG_FLAG(hs_drill_newsave, "hs_drill_newsave", "dev", false, "VOTVCOOP_HS_DRILL_NEWSAVE",
+    "The new-save arm (with hs_drill): after Start game and Story the drill opens the game's create form, types a fresh name, stands "
+    "a stale player profile in that name's profile folder and confirms: the profile must go (coop/save/new_save_forget); then it "
+    "confirms the same name again, which the game refuses as taken, and the stale profile must stay. It deletes the save it made. "
+    "Changes no setting.")
+CFG_FLAG(hs_drill_newsave_red, "hs_drill_newsave_red", "dev", false, "VOTVCOOP_HS_DRILL_NEWSAVE_RED",
+    "RED of the new-save arm: the stale profile is stood in a folder no forget of the new name reaches, so the first confirm must end "
+    "FAIL (`the stale profile of a new save was not removed`). Changes no setting.")

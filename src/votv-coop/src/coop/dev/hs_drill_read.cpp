@@ -2,8 +2,11 @@
 
 #include "hs_drill_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/game_thread.h"
@@ -12,6 +15,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/bound_event.h"
 #include "ue_wrap/engine/level_name.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -197,6 +201,9 @@ void OnWorldChange() noexcept {
             g_playCalled ? static_cast<long long>(now - g_playMs) : -1LL);
 }
 
+// M7 at the world's Gameplay edge, where a bound host intent is consumed: the figure of watched bodies from the arm to the consume.
+void OnGameplayEdge() noexcept { GateLog("at the Gameplay edge", ::GetTickCount64()); }
+
 }  // namespace
 
 const char* VisWord(int vis) {
@@ -222,7 +229,78 @@ bool InstallWatches() {
     g_group = ue_wrap::class_ready::Watch(kNames, 1, &OnConstructClassReady, &OnConstructClassGone, nullptr);
     if (!g_group) UE_LOGE("hs_drill: class_ready refused the ui_saveSlots_C watch -- Construct is not observed");
     UE_LOGI("hs_drill: world-change listener %s", WI::AddWorldChangeListener(&OnWorldChange) ? "added" : "REFUSED");
+    UE_LOGI("hs_drill: Gameplay listener %s", WI::AddGameplayListener(&OnGameplayEdge) ? "added" : "REFUSED");
     return g_loadLevelLive;
+}
+
+bool HostMode() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_host);
+    return s;
+}
+bool SpRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_sp_red);
+    return s;
+}
+bool ForcedDrop() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_force_early_return);
+    return s;
+}
+bool ExpectFallback() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_expect_fallback);
+    return s;
+}
+bool VersionBack() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_version_back);
+    return s;
+}
+bool Rehost() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_rehost);
+    return s;
+}
+
+int SwitcherIndex(void* switcher) {
+    void* const cls = R::FindClass(L"WidgetSwitcher");
+    void* const fn = cls ? R::FindFunction(cls, L"GetActiveWidgetIndex") : nullptr;
+    if (!switcher || !fn) return -1;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || !ue_wrap::Call(switcher, f)) return -1;
+    return f.Get<int32_t>(L"ReturnValue");
+}
+
+int ActiveIndex(void* menu) { return SwitcherIndex(NS::DonorField(menu, L"switcher_widgets")); }
+
+void* FindRow(void* screen, const std::wstring& slot, std::wstring& listed) {
+    const int32_t off = screen ? R::FindPropertyOffset(R::ClassOf(screen), L"allSaveSlots") : -1;
+    if (off < 0) return nullptr;
+    ue_wrap::field_io::TArrayView arr{};
+    std::memcpy(&arr, static_cast<const uint8_t*>(screen) + off, sizeof(arr));
+    listed.clear();
+    for (int32_t i = 0; i < arr.num && i < 256 && arr.data; ++i) {
+        void* const row = reinterpret_cast<void* const*>(arr.data)[i];
+        if (!row || !R::IsLive(row)) continue;
+        const int32_t nameOff = R::FindPropertyOffset(R::ClassOf(row), L"slotName");
+        const std::wstring name = nameOff >= 0 ? ue_wrap::field_io::ReadFStringAt(row, nameOff) : std::wstring();
+        listed += L"'" + name + L"' ";
+        if (name == slot) return row;
+    }
+    return nullptr;
+}
+
+std::optional<bool> NoticeOpen(void* menu) {
+    void* const canvas = NS::DonorField(NS::DonorField(menu, L"umg_saveSlots"), L"canvas_saveMessage");
+    const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(canvas);
+    if (!vis) return std::nullopt;
+    return *vis == 0 || *vis == 4;   // Visible or SelfHitTestInvisible
+}
+
+bool FindStub(void* owner, const wchar_t* prefix, const wchar_t* needle, const char* label, std::wstring& out, std::wstring& why) {
+    const ue_wrap::engine::BoundEventStub f = ue_wrap::engine::FindBoundEventStub(owner, prefix, needle);
+    out = f.name;
+    UE_LOGI("hs_drill: %s: the class declares %d BndEvt stubs; %d match '%ls' ... '%ls': '%ls'", label, f.declared, f.matches, prefix,
+            needle, out.c_str());
+    if (f.matches == 1) return true;
+    why = std::wstring(f.matches == 0 ? L"no bound-event stub matches " : L"more than one bound-event stub matches ") + prefix;
+    return false;
 }
 
 void LogState(const char* when, void* saveScreen) {
@@ -359,23 +437,18 @@ void LogLevel(const char* when) {
 }
 
 void GateBegin(uint64_t nowMs) {
-    sg::SetPerfCounting(true);
     g_base = sg::GetStats();
     g_baseMs = nowMs;
-    UE_LOGI("hs_drill: M7 gate held: installed=%d enabled=%d name watches=%d keyed=%d/%d, counting script calls from here",
+    UE_LOGI("hs_drill: M7 gate: installed=%d enabled=%d name watches=%d keyed=%d/%d, counting matched bodies from here",
             g_base.installed ? 1 : 0, g_base.enabled ? 1 : 0, g_base.nameWatches, g_base.nameKeyed, g_base.nameKeyedCap);
 }
 
 void GateLog(const char* when, uint64_t nowMs) {
     const sg::Stats s = sg::GetStats();
-    const unsigned long long sinceHold = s.calls - g_base.calls;
-    const unsigned long long sincePlay = g_havePlay ? s.calls - g_play.calls : 0;
-    UE_LOGI("hs_drill: M7 %s: script calls probed since the hold %llu (game thread %llu, matched bodies %llu) in %llu ms; since "
-            "the Play call %s%llu (game thread %llu, matched %llu) in %llu ms",
-            when, sinceHold, static_cast<unsigned long long>(s.callsGameThread - g_base.callsGameThread),
-            static_cast<unsigned long long>(s.matched - g_base.matched), static_cast<unsigned long long>(nowMs - g_baseMs),
-            g_havePlay ? "" : "(not called yet) ", sincePlay,
-            g_havePlay ? static_cast<unsigned long long>(s.callsGameThread - g_play.callsGameThread) : 0ULL,
+    UE_LOGI("hs_drill: M7 %s: gate enabled=%d, watched bodies run since the drill began %llu in %llu ms; since the Play call %s%llu "
+            "in %llu ms",
+            when, s.enabled ? 1 : 0, static_cast<unsigned long long>(s.matched - g_base.matched),
+            static_cast<unsigned long long>(nowMs - g_baseMs), g_havePlay ? "" : "(not called yet) ",
             g_havePlay ? static_cast<unsigned long long>(s.matched - g_play.matched) : 0ULL,
             g_havePlay ? static_cast<unsigned long long>(nowMs - g_playMs) : 0ULL);
 }

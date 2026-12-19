@@ -1,9 +1,12 @@
-// coop/dev/hs_drill_detail.h -- what hs_drill.cpp (the walk and the verdict) shares with hs_drill_read.cpp (the reads, the
-// callbacks and the log lines). Private to the probe.
+// coop/dev/hs_drill_detail.h -- what hs_drill.cpp (the walk) shares with hs_drill_read.cpp (the reads, the callbacks and the log
+// lines), hs_drill_host.cpp (the host walk's verdict) and hs_drill_newsave.cpp (the new-save arm). Private to the probe.
 
 #pragma once
 
+#include "coop/session/host_intent.h"
+
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace coop::dev::hs_drill::detail {
@@ -45,10 +48,69 @@ ModeLock LogModeLock(void* menu);
 // The game's own main-menu test, read where the probe stands: the level name, the world kind, the generation.
 void LogLevel(const char* when);
 
-// The script gate's call counter (M7): Begin takes the baseline when the hold is taken; Log says the calls, game-thread calls
-// and matched bodies since then and since the Play call, with the milliseconds.
+// The script gate's matched-body counter (M7), the one figure the gate counts always (the per-call counter runs only while the
+// perf probe asks it to, so it is not read here): Begin takes the baseline when the drill starts; Log says the watched bodies
+// that ran since then and since the Play call, with the milliseconds. The world's Gameplay edge, which is where the host intent
+// is consumed, is logged by the drill itself (InstallWatches), so the arm-to-consume figure is read at the consume.
 void GateBegin(uint64_t nowMs);
 void GateLog(const char* when, uint64_t nowMs);
+
+// The one bound-event stub of `owner`'s class whose name starts with `prefix` and holds `needle` (ue_wrap::engine::
+// FindBoundEventStub, which the product's Play call uses too), the stub's name in `out`; `label` names it in the log. False, with
+// `why`, when none or more than one matches.
+bool FindStub(void* owner, const wchar_t* prefix, const wchar_t* needle, const char* label, std::wstring& out, std::wstring& why);
+
+// How an arm that has its own tick (the new-save arm) answers the walk each frame: still going, or its verdict with the reason.
+// An INVALID is an arm that could not take its own steps; a FAIL is a decided answer of the product.
+enum class ArmEnd { Going, Pass, Fail, Invalid };
+struct ArmResult {
+    ArmEnd      end = ArmEnd::Going;
+    std::string reason;
+};
+
+// The arms' rows, each read once per process. HostMode: after the slot row the walk presses the product's host bar and the window's
+// Host, and the verdict is the intent's end (without it the Play is the game's plain one). SpRed: the plain-Play red arms an intent
+// before the game's plain Play, as if the product left one standing. ForcedDrop: the intent's Play returns without loading, so the
+// witness drops it, as the verdict expects. ExpectFallback: the dead-master arm. VersionBack: the Launch-anyways panel's Back.
+// Rehost: hosted, back to the menu through the pause menu's Menu, hosted again.
+bool HostMode();
+bool SpRed();
+bool ForcedDrop();
+bool ExpectFallback();
+bool VersionBack();
+bool Rehost();
+
+// The screens' reads. SwitcherIndex: a WidgetSwitcher's active index (-1 unread); ActiveIndex: the menu's `switcher_widgets` index.
+// FindRow: the slot screen's row for `slot` from its allSaveSlots, `listed` collecting the names the list holds. NoticeOpen: whether
+// the game's save notice (canvas_saveMessage of the slot screen) stands; nullopt when it cannot be read.
+int SwitcherIndex(void* switcher);
+int ActiveIndex(void* menu);
+void* FindRow(void* screen, const std::wstring& slot, std::wstring& listed);
+std::optional<bool> NoticeOpen(void* menu);
+
+// The host walk's verdict (hs_drill_host.cpp). `HostWalk` is what it keeps between ticks. HostTick answers each tick of the wait after
+// the window's Host: Wait, or an end the walk acts on (Pass, Fail, Invalid: the verdict; Plain: the intent dropped as the arm expects,
+// so the walk plays a slot plain; Return: a round is hosted and the rehost arm leaves for the menu). `waitedSinceMs` is when the wait
+// began, for the bound that ends INVALID only. HostStartFailed: a start was refused, failed or discarded (host_notice said a failure),
+// with its text. HostBegin: counts `rig: READY hosting` from here.
+struct HostWalk {
+    unsigned round = 1;           // the hosting round (hs_drill_rehost makes two)
+    unsigned consumeChecked = 0;  // the consumes whose gate hold was read
+    bool     backPressed = false; // the version panel's Back was pressed
+};
+enum class HostEnd { Wait, Pass, Fail, Invalid, Plain, Return };
+struct HostVerdict {
+    HostEnd     end = HostEnd::Wait;
+    std::string reason;
+};
+void HostBegin();
+bool HostStartFailed(std::string& text);
+HostVerdict HostTick(HostWalk& walk, const coop::host_intent::Tally& tally, uint64_t frame, uint64_t nowMs, uint64_t waitedSinceMs);
+
+// The new-save arm (hs_drill_newsave, hs_drill_newsave_red): whether it is on, and its one tick, asked with the main menu once the
+// walk stands on the slot screen after Story. Its cleanup (the stale files, the save it made) runs at every end.
+bool NewSaveOn();
+ArmResult NewSaveTick(void* menu);
 
 // The probe's frame count, told at every tick, so a world change the identity reports from inside its refresh is dated by it.
 void NoteFrame(uint64_t frame);
