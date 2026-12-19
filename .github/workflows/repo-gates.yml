@@ -153,6 +153,9 @@ jobs:
         shell: pwsh
         run: ./.github/ci/minhook_free_gate.ps1
 
+      - name: Master-contact gate drill
+        run: python3 .github/ci/master_contact_gate_drill.py
+
       - name: Master-contact gate (nothing tells an outside server where a player is, unasked)
         run: python3 .github/ci/master_contact_gate.py
 
