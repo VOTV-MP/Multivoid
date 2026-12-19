@@ -21,11 +21,14 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace coop::dev::hs_probe::detail {
 namespace {
@@ -238,6 +241,59 @@ void LogSlotScreen(void* saveScreen, void* playButton) {
     LogWidget("VerticalBox_54", NS::DonorChild(saveScreen, L"VerticalBox_54"));
     LogWidget("VerticalBox_108", NS::DonorChild(saveScreen, L"VerticalBox_108"));
     LogWidget("CanvasPanel_48", NS::DonorField(saveScreen, L"CanvasPanel_48"));
+}
+
+void LogCover(const char* what, void* target) {
+    ue_wrap::FVector2D tl{}, sz{};
+    if (!target || !ue_wrap::umg::WidgetScreenRect(target, tl, sz)) {
+        UE_LOGI("hs_probe: cover: the rect of %s (%p) cannot be read", what, target);
+        return;
+    }
+    const float px = tl.X + sz.X * 0.5f, py = tl.Y + sz.Y * 0.5f;
+    ue_wrap::umg::LogVisibilityChain("hs_probe cover", target);
+    void* ancestors[16] = {};
+    int nAnc = 0;
+    for (void* a = NS::DonorField(target, L"Parent"); a && nAnc < 16; a = NS::DonorField(a, L"Parent")) ancestors[nAnc++] = a;
+
+    struct Hit { float area; void* w; std::optional<uint8_t> vis; ue_wrap::FVector2D tl, sz; };
+    std::vector<Hit> hits;
+    void* const widgetBase = R::FindClass(L"Widget");
+    std::unordered_map<void*, int> isWidgetClass;
+    int scanned = 0;
+    const int32_t n = R::NumObjects();
+    for (int32_t i = 0; widgetBase && i < n; ++i) {
+        void* const o = R::ObjectAt(i);
+        if (!o || o == target || !R::IsLiveByIndex(o, i)) continue;
+        void* const cls = R::ClassOf(o);
+        if (!cls) continue;
+        auto it = isWidgetClass.find(cls);
+        if (it == isWidgetClass.end()) it = isWidgetClass.emplace(cls, R::IsDescendantOfAny(cls, &widgetBase, 1, 32) ? 1 : 0).first;
+        if (it->second == 0) continue;
+        ++scanned;
+        ue_wrap::FVector2D wtl{}, wsz{};
+        if (!ue_wrap::umg::WidgetScreenRect(o, wtl, wsz) || wsz.X < 1.f || wsz.Y < 1.f) continue;
+        if (px < wtl.X || px > wtl.X + wsz.X || py < wtl.Y || py > wtl.Y + wsz.Y) continue;
+        const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(o);
+        if (!vis || *vis != 0) continue;   // only a Visible widget takes a hit itself
+        bool related = false;
+        for (int k = 0; k < nAnc; ++k) related = related || ancestors[k] == o;
+        int hops = 0;
+        for (void* p = NS::DonorField(o, L"Parent"); p && !related && hops < 16; p = NS::DonorField(p, L"Parent"), ++hops)
+            related = (p == target);
+        if (related) continue;
+        hits.push_back({wsz.X * wsz.Y, o, vis, wtl, wsz});
+    }
+    std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.area < b.area; });
+    UE_LOGI("hs_probe: cover: %s at (%.0f,%.0f): %zu Visible widget(s) hold that point among %d scanned, smallest first:", what, px, py,
+            hits.size(), scanned);
+    for (size_t k = 0; k < hits.size() && k < 10; ++k) {
+        const Hit& h = hits[k];
+        // A widget's outer is its tree, whose outer is the screen that owns it.
+        void* const tree = R::OuterOf(h.w);
+        void* const owner = tree ? R::OuterOf(tree) : nullptr;
+        UE_LOGI("hs_probe: cover[%zu]: %ls '%ls' of %ls '%ls', abs (%.0f,%.0f %.0fx%.0f)", k, ClassOfObj(h.w).c_str(), NameOfObj(h.w).c_str(),
+                ClassOfObj(owner).c_str(), NameOfObj(owner).c_str(), h.tl.X, h.tl.Y, h.sz.X, h.sz.Y);
+    }
 }
 
 void LogLevel(const char* when) {

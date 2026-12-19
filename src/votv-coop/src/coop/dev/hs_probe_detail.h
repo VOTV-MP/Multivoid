@@ -21,6 +21,11 @@ void LogState(const char* when, void* saveScreen);
 // canvases, each with its slot's offsets and anchors when it is a canvas slot, and the Construct count.
 void LogSlotScreen(void* saveScreen, void* playButton);
 
+// What may cover `target` at its centre: the target's visibility chain, then the live widgets that read Visible, hold that point in
+// their cached rect and are not the target, its ancestors or its descendants, smallest first, each with its owning screen. A
+// scan of every live widget: said once a second at most, while a press waits on a covered target. `what` names the target.
+void LogCover(const char* what, void* target);
+
 // The game's own main-menu test, read where the probe stands: the level name, the world kind, the generation.
 void LogLevel(const char* when);
 

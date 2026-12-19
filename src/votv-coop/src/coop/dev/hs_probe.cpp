@@ -46,6 +46,7 @@ constexpr const char* kTag = "hs-probe";
 constexpr int      kBoundTicks = 600;
 constexpr uint64_t kMenuBoundMs = 180000;
 constexpr uint64_t kWorldBoundMs = 300000;
+constexpr uint64_t kCoverBoundMs = 10000;   // a target read covered at every point of its grid is asked again this long
 constexpr int      kStartPage = 9, kSlotPage = 4;   // ui_menu_C::switcher_widgets: the mode choice and the slot screen
 
 enum class Step { Boot, WaitMenu, Press, Measure, WaitWorld, Done };
@@ -61,6 +62,8 @@ int     g_ticks = 0;            // ticks in the current step
 uint64_t g_frame = 0;
 uint64_t g_stepMs = 0;          // when the current wait began
 bool    g_rowScrolled = false;
+uint64_t g_coverMs = 0;         // when the current target was first read covered (0 = not covered)
+uint64_t g_lastCoverLog = 0;
 void*   g_row = nullptr;
 std::wstring g_slot;
 PC::Aim g_aim;
@@ -203,11 +206,30 @@ void PressTick(void* menu) {
         case PStep::Aim:
             switch (PC::AimAtWidget(g_aim, w)) {
                 case PC::Aimed::NoWindow: Finish(false, "the game window was not found to post to"); return;
-                case PC::Aimed::Covered:  Finish(false, "%s: %s", NameOf(g_target), PC::kCoveredText); return;
+                case PC::Aimed::Covered: {
+                    // A page still coming in covers its buttons for a moment: a wait, bounded, and each second says what covers.
+                    const uint64_t now = ::GetTickCount64();
+                    if (g_coverMs == 0) g_coverMs = now;
+                    if (now - g_lastCoverLog >= 1000) {
+                        g_lastCoverLog = now;
+                        UE_LOGI("hs_probe: %s is covered at every point tried (+%llu ms); asking again", NameOf(g_target),
+                                static_cast<unsigned long long>(now - g_coverMs));
+                        D::LogCover(NameOf(g_target), w);
+                    }
+                    if (now - g_coverMs >= kCoverBoundMs) {
+                        Finish(false, "%s: %s for %llu s (hs_probe: cover lines name what covers it)", NameOf(g_target),
+                               PC::kCoveredText, static_cast<unsigned long long>(kCoverBoundMs / 1000));
+                        return;
+                    }
+                    PC::Forget(g_aim);   // the grid starts again from the centre
+                    g_ticks = 0;
+                    return;
+                }
                 case PC::Aimed::Wait:
                     if (++g_ticks >= kBoundTicks) Finish(false, "the pointer never reached %s", NameOf(g_target));
                     return;
                 case PC::Aimed::On:
+                    g_coverMs = 0;
                     UE_LOGI("hs_probe: the pointer is on %s (%p) at client (%ld,%ld) -- pressing", NameOf(g_target), w, g_aim.x, g_aim.y);
                     GoP(PStep::Down);
                     return;
@@ -238,6 +260,7 @@ void PressTick(void* menu) {
                 UE_LOGI("hs_probe: %s took its effect", NameOf(g_target));
                 PC::Forget(g_aim);
                 GoP(PStep::Aim);
+                g_coverMs = 0;
                 if (++g_target >= kTargets) Go(Step::Measure);
                 return;
             }
