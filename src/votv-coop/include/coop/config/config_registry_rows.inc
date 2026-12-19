@@ -199,11 +199,11 @@ CFG_INT(net_reliable_rate, "net.reliable_rate", "net", 8000, 0, 1000000, nullptr
 // The [player] section.
 CFG_IDENTITY(player_skin, "player_skin", "player",
     "Persisted body-skin choice, rolled from the starter list on first launch. Change it "
-    "in-game (F1 menu > skins).")
+    "in-game (the game's Settings screen, under Profile).")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
-    "Show nameplates over other players (also a row in the game's Settings screen, under Multiplayer interface).")
+    "Show nameplates over other players (also a row in the game's Settings screen, under Profile).")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
-    "Your nickname color as RRGGBB hex, or unset. Pick it in-game (F1 menu color picker).")
+    "Your nickname color as RRGGBB hex, or unset. Pick it in-game (the game's Settings screen, under Profile).")
 
 // The [ui] section. The scale range is the user-preference clamp; the scale module consumes
 // this row's range and default, a single source.

@@ -1005,7 +1005,7 @@ msgid "Your name"
 msgstr "你的名字"
 
 #, c-format
-msgid "Your name: %s"
+msgid "Your name: %s (change it in Settings > Profile)"
 msgstr ""
 
 #, c-format

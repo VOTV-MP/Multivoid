@@ -3554,7 +3554,7 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "Your name: %s"
+msgid "Your name: %s (change it in Settings > Profile)"
 msgstr ""
 
 #: src/coop/object_content/kinds/custom_picture_names.cpp

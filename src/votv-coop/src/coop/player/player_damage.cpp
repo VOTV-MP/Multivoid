@@ -72,7 +72,7 @@ uint32_t g_canceled = 0;   // rate-latched log counter
 std::atomic<void*> g_localPawn{nullptr};
 
 // PRE cancel: a physical impact dispatched on a mainPlayer BODY that is NOT the local possessed
-// player (a peer's puppet, or the F1 skin-preview mannequin) must not run the BP body -- it writes
+// player (a peer's puppet, or the skin-picture mannequin) must not run the BP body -- it writes
 // the PER-MACHINE saveSlot.health singleton, so lethal contact resolved against a puppet in the
 // host's world drained the HOST, and killing a player took the server down with them. The victim's
 // own machine computes the same contact on its own possessed player (self==local -> pass-through),

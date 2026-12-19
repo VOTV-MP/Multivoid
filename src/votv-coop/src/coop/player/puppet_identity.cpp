@@ -206,7 +206,7 @@ bool InScope(void* stub, void* cls, uint64_t listing) {
 
 // Every stub below tests IsPuppetBody (a deny-list), not a positive "is not this machine's player": Local() is
 // null for a moment across a travel or a respawn, and a positive test would refuse this machine's own player's
-// legitimate touch then. The cost is a known gap: an unregistered mainPlayer_C (the F1 skin-preview mannequin)
+// legitimate touch then. The cost is a known gap: an unregistered mainPlayer_C (the skin-picture mannequin)
 // is served as SP would serve it.
 sg::Verdict OnWholePre(const sg::Call& call) {
     const int index = call.tag - kPiTagBase;

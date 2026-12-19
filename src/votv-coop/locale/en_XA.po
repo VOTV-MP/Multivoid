@@ -2744,8 +2744,8 @@ msgid "Your name"
 msgstr "[[Your name]]"
 
 #, c-format
-msgid "Your name: %s"
-msgstr "[[Your name: %s]]"
+msgid "Your name: %s (change it in Settings > Profile)"
+msgstr "[[Your name: %s (change it in Settings > Profile)]]"
 
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
