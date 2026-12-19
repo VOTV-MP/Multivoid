@@ -244,7 +244,8 @@ net::lobby::AnsweredBeat LastAnsweredBeat();
 // not pollute the list), choose the session Config from the master's answer (a P2P host takes its
 // signaling token from it; a LanDirect host announces its listen port; no answer starts a
 // LanDirect listen on `env.port`), and queue the start the harness drains. `env` keeps every field
-// the environment set; only the transport fields come from the answer. On a worker; a master
+// the environment set; only the transport fields come from the answer. Posts to the game thread, where
+// host_start::StartHostingWorld runs; a master
 // that is down is logged and hosting continues.
 void HostFromEnv(const std::string& name, const std::string& world, const coop::net::Config& env);
 
