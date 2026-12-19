@@ -8,11 +8,9 @@
 #include "coop/net/protocol.h"
 #include "coop/version.h"
 #include "l10n/l10n.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ui/menu_sfx.h"  // native VOTV button click + rollover sounds
-#include "ui/scale.h"
-
-#include "imgui.h"
+#include "ui/native_dialog.h"
 
 #include <windows.h>
 #include <objbase.h>
@@ -21,32 +19,32 @@
 #include <atomic>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace ui::game_build_dialog {
-
-using ui::scale::S;
-
 namespace {
 
 namespace GB = coop::game_build;
+namespace ND = ui::native_dialog;
 
-std::atomic<bool> g_open{false};
-// [dev] game_build_dialog_continue: the first frame drawn answers Continue through the button's own handler.
+// Armed by the boot thread, opened on the game thread once Init has run: the boot thread arms the popup before the
+// interface language is loaded, and the text is composed in the player's language.
+std::atomic<bool> g_armed{false};
+std::atomic<bool> g_inited{false};
+// [dev] game_build_dialog_continue: the popup is answered Continue, through the answer's own handler, instead of shown.
 std::atomic<bool> g_autoContinue{false};
-// The body, composed on the first frame drawn: the catalogue is loaded by then and never changes in a session.
-// Render thread only.
-std::string g_body;
+bool g_answered = false;   // game thread: Continue ran, or the dev knob answered
 // One page-open in flight: a second click while the browser starts opens nothing more.
 std::atomic<bool> g_opening{false};
 
 void Continue() {
     GB::Acknowledge();
-    g_open.store(false, std::memory_order_release);
+    g_answered = true;
     UE_LOGI("game_build_dialog: answered Continue anyway -- not asked again for this game build");
 }
 
-// The releases page, on a worker of its own: a browser's start can take a moment, and the frame that drew the
-// button must not wait for it. ShellExecute wants COM initialized on its thread, apartment-threaded.
+// The releases page, on a worker of its own: a browser's start can take a moment, and the click that asked for it
+// must not wait for it. ShellExecute wants COM initialized on its thread, apartment-threaded.
 void OpenReleasesPage() {
     if (g_opening.exchange(true, std::memory_order_acq_rel)) return;
     std::thread([] {
@@ -122,71 +120,63 @@ std::string Body() {
     return body;
 }
 
+void Sync();
+ND::Spec Compose();
+
+// The kit closes a dialog before its handler runs; this popup stays up after "Check for an update" (the player may still
+// want Continue), so the answer puts it back.
+void CheckForUpdate() {
+    OpenReleasesPage();
+    ND::Open(Compose());
+}
+
+ND::Spec Compose() {
+    ND::Spec spec;
+    spec.tag = "game_build";
+    spec.title = l10n::T("UNTESTED GAME VERSION");
+    spec.body.push_back({Body(), ND::Tone::Body});
+    spec.body.push_back({l10n::T("You can play anyway. This message will not show again for this game version."),
+                         ND::Tone::Detail});
+    ND::Button cont;
+    cont.label = l10n::T("Continue anyway");
+    cont.role = ND::Role::Back;
+    cont.onClick = &Continue;
+    ND::Button update;
+    update.label = l10n::T("Check for an update");
+    update.role = ND::Role::Confirm;
+    update.onClick = &CheckForUpdate;
+    spec.buttons.push_back(std::move(cont));
+    spec.buttons.push_back(std::move(update));
+    // Taken away by a level travel or the menu going without an answer: the answer is still owed, so ask again.
+    spec.onDropped = &Sync;
+    return spec;
+}
+
+// Game thread: open the popup when it is armed, Init has run and it is not answered.
+void Sync() {
+    if (!g_armed.load(std::memory_order_acquire) || g_answered || ND::IsOpen("game_build")) return;
+    if (g_autoContinue.load(std::memory_order_relaxed)) {
+        UE_LOGI("game_build_dialog: [dev] game_build_dialog_continue answers for the player");
+        Continue();
+        return;
+    }
+    ND::Open(Compose());
+}
+
 }  // namespace
 
 void Arm() {
     if (!GB::AnswerOwed()) return;
     g_autoContinue.store(coop::config::ResolveFlag(coop::config_registry::rows::game_build_dialog_continue),
                          std::memory_order_relaxed);
-    g_open.store(true, std::memory_order_release);
+    g_armed.store(true, std::memory_order_release);
     UE_LOGI("game_build_dialog: armed -- the game running is %s", GB::Describe().c_str());
+    if (g_inited.load(std::memory_order_acquire)) ue_wrap::game_thread::Post([] { Sync(); });
 }
 
-bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
-
-void Clear() { g_open.store(false, std::memory_order_release); }
-
-void Render() {
-    if (!g_open.load(std::memory_order_acquire)) return;
-    ui::menu_sfx::FrameBegin();
-
-    const ImGuiIO& io = ImGui::GetIO();
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), io.DisplaySize, IM_COL32(0, 0, 0, 130));
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Appearing,
-                            ImVec2(0.5f, 0.5f));
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, S(8.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(18.0f), S(16.0f)));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.10f, 0.08f, 0.05f, 0.98f));
-
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
-                                   ImGuiWindowFlags_NoTitleBar;
-    if (ImGui::Begin("###coop_game_build", nullptr, flags)) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.78f, 0.35f, 1.0f));
-        ImGui::TextUnformatted(l10n::T("UNTESTED GAME VERSION"));
-        ImGui::PopStyleColor();
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        ImGui::PushTextWrapPos(S(460.0f));
-        if (g_body.empty()) g_body = Body();
-        ImGui::TextWrapped("%s", g_body.c_str());
-        ImGui::Spacing();
-        ImGui::TextDisabled(
-            "%s", l10n::T("You can play anyway. This message will not show again for this game version."));
-        ImGui::PopTextWrapPos();
-        ImGui::Spacing();
-        ImGui::Spacing();
-
-        const float bw = S(190.0f);
-        const float gap = S(12.0f);
-        ImGui::SetCursorPosX((ImGui::GetWindowWidth() - 2.0f * bw - gap) * 0.5f);
-        if (ui::menu_sfx::Button(l10n::Label(l10n::T("Check for an update"), "coop_gb_update"), ImVec2(bw, S(30.0f))))
-            OpenReleasesPage();
-        ImGui::SameLine(0.0f, gap);
-        const bool autoAnswer = g_autoContinue.exchange(false, std::memory_order_relaxed);
-        if (ui::menu_sfx::Button(l10n::Label(l10n::T("Continue anyway"), "coop_gb_continue"), ImVec2(bw, S(30.0f))) ||
-            autoAnswer) {
-            if (autoAnswer) UE_LOGI("game_build_dialog: [dev] game_build_dialog_continue answers for the player");
-            Continue();
-        }
-    }
-    ImGui::End();
-
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(2);
-    ui::menu_sfx::FrameEnd();
+void Init() {
+    g_inited.store(true, std::memory_order_release);
+    ue_wrap::game_thread::Post([] { Sync(); });
 }
 
 bool RunSelftest() {

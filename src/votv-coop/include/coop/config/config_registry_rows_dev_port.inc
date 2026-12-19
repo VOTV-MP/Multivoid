@@ -30,6 +30,6 @@ CFG_STRING(scan_ledger_red, "scan_ledger_red", "dev", "", "VOTVCOOP_SCAN_LEDGER_
     "stands the mod down. Empty: no red arm.")
 CFG_FLAG(game_build_dialog_continue, "game_build_dialog_continue", "dev", false,
     "VOTVCOOP_GAME_BUILD_DIALOG_CONTINUE",
-    "The version popup's drill arm: the first frame it draws answers 'Continue anyway' through the button's own "
-    "handler, so a run proves the draw and the remembered answer without a click, and a forced-build run is not "
+    "The version popup's drill arm: it is not shown, and 'Continue anyway' is answered through the button's own "
+    "handler, so a run proves the remembered answer without a click, and a forced-build run is not "
     "held at a modal that takes the input. Off by default.")
