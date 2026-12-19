@@ -80,6 +80,9 @@ enum class EndReason : uint8_t {
     ScriptHooksUnavailable,
     // LOCAL, while the host's Join is read: its chain is malformed or carries a value this build does not know.
     HostJoinUnreadable,
+    // LOCAL, before a session starts: the session's config came from our master's answer, and the online
+    // services switch is now off, so the relay it names is not to be used.
+    OnlineServicesOff,
 
     // H -- the host decided; rides the transport's application end reason. Values 40..89.
     WrongPassword = 40,
@@ -133,7 +136,7 @@ enum class EndReason : uint8_t {
     // Each family's bounds, for the table's completeness check: a family is contiguous from its
     // first enumerator, so the row count must equal the sum of the three spans.
     kJoinerFirst = MasterUnreachable,
-    kJoinerLast = HostJoinUnreadable,
+    kJoinerLast = OnlineServicesOff,
     kHostFirst = WrongPassword,
     kHostLast = MalformedJoin,
     kTransportFirst = Timeout,

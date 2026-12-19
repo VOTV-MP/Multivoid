@@ -365,6 +365,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-J31` | The game would not travel to the main menu: from a world a join starts in, or after a session ended (its game mode refused the travel, or it never dispatched or arrived); the player is still in that world |
 | `MV-J32` | The game's script loop could not be hooked at boot, or the prop key watches or the save-replay watch were refused, so a prop's key is never seen written or the world's save replay cannot be seen to return, and props cannot be matched between players by key; no session starts, a join or a host's own, the host's before its world loads, and a join from a world before the world is left |
 | `MV-J33` | The host's Join could not be read by this build: a field of its chain is missing, or a player choice in it has a value this build does not know; the detail says which |
+| `MV-J34` | A session whose config came from our master's answer is started while the online services switch (`net.online_services`) is off, so the relay it names is not used; checked in `Session::Start` beside the ICE policy `[?]` |
 | `MV-H01` | Wrong password |
 | `MV-H02` | This server needs a password |
 | `MV-H03` | Too many password attempts; try again in ten minutes |

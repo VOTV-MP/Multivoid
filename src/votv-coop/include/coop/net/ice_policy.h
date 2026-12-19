@@ -39,6 +39,11 @@ IcePolicy ResolveIcePolicy();
 // it governs; relay-only refuses a P2P session with no TURN server, and any direct dial.
 Refusal IcePolicyRefusal(const IcePolicy& policy, const Config& cfg);
 
+// The refusal for a session whose config came from our master's answer (Config::usesOnlineServices)
+// while the online services switch is off: OnlineServicesOff, else None. Read at every start, beside
+// IcePolicyRefusal; a session that already runs is not asked again.
+Refusal OnlineServicesRefusal(const Config& cfg);
+
 // The verdict's own check (ResolveIcePolicy runs it once per process): every arm, each against the
 // session kinds that must and must not reach it. Logs; true when every case passed.
 bool RunIcePolicySelftest();

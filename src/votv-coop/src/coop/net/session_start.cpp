@@ -129,6 +129,15 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
         if (why) *why = refusal;
         return false;
     }
+    // The latch of the online-services switch: a config that came from our master's answer is not
+    // started while the switch is off, whichever door it came through.
+    if (const Refusal refusal = OnlineServicesRefusal(cfg); refusal.code != EndReason::None) {
+        UE_LOGW("net: refusing to start -- [%s] %s", Describe(refusal.code).id,
+                Describe(refusal.code).text);
+        UE_LOGI("online: session not started: online services off");
+        if (why) *why = refusal;
+        return false;
+    }
     cfg_ = cfg;
     hooks_ = hooks;
     net_stats::ResetSession();  // a new session's traffic totals start at zero
