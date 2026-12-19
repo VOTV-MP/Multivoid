@@ -27,6 +27,10 @@ inline constexpr size_t kNickMaxChars = 20;
 // host and another on every client.
 bool RunNicknameSanitizerSelftest();
 
+// Each real builder's bytes of the player-choice packets, the roster row and the Join run through their own receive
+// check at boot: a check stricter than its builder would refuse an honest packet.
+bool RunBuilderRoundTripSelftest();
+
 // Set the local player's requested display name, what the person typed in the browser or the
 // ini, sanitized on the way in by the sanitizer that also runs on inbound peer names. Also sets
 // the displayed name: until a host says otherwise, what you asked for is what you are.

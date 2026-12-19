@@ -42,7 +42,8 @@ namespace coop::player_handshake {
 
 namespace pw = coop::player_prefs_wire;
 
-namespace {
+// The three builders are shared through player_handshake_detail.h: the boot selftest runs each one's bytes through its
+// receive check.
 
 // [u8 slot][u8 len][name ASCII] -- the SkinChange wire form; the host re-emits the same form
 // after its forgery guard.
@@ -68,6 +69,8 @@ std::vector<uint8_t> BuildNickColorChangePayload(uint8_t slot, uint32_t packed) 
              coop::nick_color::R(packed), coop::nick_color::G(packed),
              coop::nick_color::B(packed) };
 }
+
+namespace {
 
 // The "<nick> changed skin to <skin>" line, History: something a PEER did, the same family as a
 // peer-action line. The skin is its registry token, shown as the name it is. Shown only while both the
@@ -184,9 +187,9 @@ void AnswerSender(net::Session& session, Fam fam, int sender) {
     const uint8_t slot = static_cast<uint8_t>(sender);
     std::vector<uint8_t> p;
     if (fam == kSkin) {
-        const std::string& held = coop::roster_ledger::Get(sender).skin;
-        if (held.empty()) return;  // the native body has no name to say; a SkinChange names a skin
-        p = BuildSkinChangePayload(slot, held);
+        // Always answered with what the host holds: an empty name is a sender whose Join named no skin yet, and the frame
+        // check takes length 0.
+        p = BuildSkinChangePayload(slot, coop::roster_ledger::Get(sender).skin);
     } else if (fam == kPlate) {
         p = BuildNameplateChangePayload(slot, coop::nameplate::VisibleForSlot(sender));
     } else {

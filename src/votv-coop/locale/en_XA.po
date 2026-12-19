@@ -271,8 +271,8 @@ msgid "%1$s was turned away: Game version mismatch: server plays VOTV %2$s, clie
 msgstr "[[%1$s was turned away: Game version mismatch: server plays VOTV %2$s, client has VOTV %3$s. [%4$s]]]"
 
 #, c-format
-msgid "%1$s was turned away: malformed join (unknown preference bits) [%2$s]"
-msgstr "[[%1$s was turned away: malformed join (unknown preference bits) [%2$s]]]"
+msgid "%1$s was turned away: malformed join (a player choice out of range) [%2$s]"
+msgstr "[[%1$s was turned away: malformed join (a player choice out of range) [%2$s]]]"
 
 #, c-format
 msgid "%1$s was turned away: malformed join (version field missing) [%2$s]"
@@ -2204,6 +2204,9 @@ msgstr "[[The host runs an older build of the mod. They need to update.]]"
 msgid "The host sent an identity challenge this build cannot read."
 msgstr "[[The host sent an identity challenge this build cannot read.]]"
 
+msgid "The host sent join data this game could not read. Make sure you both run the same Multivoid build."
+msgstr "[[The host sent join data this game could not read. Make sure you both run the same Multivoid build.]]"
+
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr "[[The host stopped sending the world it owed, or the connection stopped delivering it.]]"
 
@@ -2709,6 +2712,9 @@ msgstr "[[Your game could not leave this world for the main menu.]]"
 
 msgid "Your game loaded the world but never finished settling into it."
 msgstr "[[Your game loaded the world but never finished settling into it.]]"
+
+msgid "Your game sent join data this server could not read. Make sure you both run the same Multivoid build."
+msgstr "[[Your game sent join data this server could not read. Make sure you both run the same Multivoid build.]]"
 
 msgid "Your identity changed during the exchange."
 msgstr "[[Your identity changed during the exchange.]]"

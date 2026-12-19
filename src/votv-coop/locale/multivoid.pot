@@ -329,7 +329,7 @@ msgstr ""
 
 #: src/coop/session/player_handshake_version.cpp
 #, c-format
-msgid "%1$s was turned away: malformed join (unknown preference bits) [%2$s]"
+msgid "%1$s was turned away: malformed join (a player choice out of range) [%2$s]"
 msgstr ""
 
 #: src/coop/session/player_handshake_version.cpp
@@ -2854,6 +2854,10 @@ msgid "The host sent an identity challenge this build cannot read."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The host sent join data this game could not read. Make sure you both run the same Multivoid build."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The host stopped sending the world it owed, or the connection stopped delivering it."
 msgstr ""
 
@@ -3509,6 +3513,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Your game loaded the world but never finished settling into it."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "Your game sent join data this server could not read. Make sure you both run the same Multivoid build."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

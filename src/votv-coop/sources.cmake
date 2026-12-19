@@ -160,6 +160,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/player_handshake_prefs.cpp
     src/coop/session/player_handshake_nick.cpp
     src/coop/session/player_handshake_roster.cpp
+    src/coop/session/player_handshake_selftest.cpp
     src/coop/session/player_handshake_version.cpp
     src/coop/session/player_prefs_wire.cpp
     src/coop/session/player_prefs_wire_selftest.cpp

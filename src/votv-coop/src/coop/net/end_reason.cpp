@@ -56,6 +56,7 @@ constexpr Row kRows[] = {
     {EndReason::RelayRefusesDirect,    {"MV-J30", L10N_MARK("This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.")}},
     {EndReason::WorldNotLeft,          {"MV-J31", L10N_MARK("Your game could not leave this world for the main menu.")}},
     {EndReason::ScriptHooksUnavailable, {"MV-J32", L10N_MARK("Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.")}},
+    {EndReason::HostJoinUnreadable,    {"MV-J33", L10N_MARK("The host sent join data this game could not read. Make sure you both run the same Multivoid build.")}},
     // H -- the host decided
     {EndReason::WrongPassword,           {"MV-H01", L10N_MARK("Wrong password.")}},
     {EndReason::PasswordRequired,        {"MV-H02", L10N_MARK("This server needs a password.")}},
@@ -96,6 +97,7 @@ constexpr Row kRows[] = {
     {EndReason::MalformedTransfer,       {"MV-H37", L10N_MARK("This machine sent the host a malformed transfer.")}},
     {EndReason::WorldNotSent,            {"MV-H38", L10N_MARK("The host could not send its world to this machine.")}},
     {EndReason::MalformedPicture,        {"MV-H39", L10N_MARK("This machine sent the host pictures an honest sender never makes.")}},
+    {EndReason::MalformedJoin,           {"MV-H40", L10N_MARK("Your game sent join data this server could not read. Make sure you both run the same Multivoid build.")}},
     // T -- the transport decided
     {EndReason::Timeout,            {"MV-T01", L10N_MARK("No answer from the host.")}},
     {EndReason::NoRoute,            {"MV-T02", L10N_MARK("No route to the host through its firewall or router.")}},

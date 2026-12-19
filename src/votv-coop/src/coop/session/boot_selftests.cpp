@@ -32,6 +32,8 @@ void RunOnce() {
     // And the player-choice packets' receive checks (a byte too many, a flag of 2, a slot past the last, a prefs bit no
     // build knows): no honest run sends any of them, so each refusal is asserted from a stated input.
     static const bool kPrefsWireOk = coop::player_prefs_wire::RunSelftest();
+    // And the builders' own bytes against those checks: no check may refuse what its builder writes.
+    static const bool kBuildersOk = coop::player_handshake::RunBuilderRoundTripSelftest();
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
@@ -40,6 +42,7 @@ void RunOnce() {
     (void)kKeepOk;
     (void)kNailLinkOk;
     (void)kPrefsWireOk;
+    (void)kBuildersOk;
 }
 
 }  // namespace coop::boot_selftests

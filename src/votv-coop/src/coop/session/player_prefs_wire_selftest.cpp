@@ -25,6 +25,9 @@ struct Case {
 };
 
 const char* PrefsByteOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckPrefsByte(p[0], mode) : "size"; }
+const char* ColorHasOf(const uint8_t* p, size_t n, Mode mode) { return n == 1 ? CheckColorHas(p[0], mode) : "size"; }
+// The row's tail has no Legacy mode, so the table's mode column does not reach it.
+const char* RosterTailOf(const uint8_t* p, size_t n, Mode) { return CheckRosterTail(p, n); }
 
 Bytes Skin(uint8_t slot, size_t declared, size_t actual) {
     Bytes b{slot, static_cast<uint8_t>(declared)};
@@ -32,14 +35,14 @@ Bytes Skin(uint8_t slot, size_t declared, size_t actual) {
     return b;
 }
 
-// A roster row's tail: nick of `nick` bytes, skin of `skin` bytes, the prefs byte, the colour field.
-Bytes Tail(size_t nick, size_t skin, uint8_t prefs) {
+// A roster row's tail: nick of `nick` bytes, skin of `skin` bytes, the prefs byte, the colour field (its `has` byte given).
+Bytes Tail(size_t nick, size_t skin, uint8_t prefs, uint8_t has = 0) {
     Bytes b{static_cast<uint8_t>(nick)};
     b.insert(b.end(), nick, 'n');
     b.push_back(static_cast<uint8_t>(skin));
     b.insert(b.end(), skin, 's');
     b.push_back(prefs);
-    b.insert(b.end(), {0, 0, 0, 0});
+    b.insert(b.end(), {has, 0, 0, 0});
     return b;
 }
 
@@ -95,13 +98,21 @@ bool RunSelftest() {
             {"prefs byte: 0x81", PrefsByteOf, E, {0x81}, "unknown bits"},
             {"prefs byte: legacy takes 0x80", PrefsByteOf, L, {0x80}, nullptr},
 
-            {"row tail: empty nick and skin", CheckRosterTail, E, Tail(0, 0, 1), nullptr},
-            {"row tail: a nick and a skin", CheckRosterTail, E, Tail(5, 12, 3), nullptr},
-            {"row tail: one byte long", CheckRosterTail, E, [] { Bytes b = Tail(5, 12, 1); b.push_back(0); return b; }(), "size"},
-            {"row tail: one byte short", CheckRosterTail, E, [] { Bytes b = Tail(5, 12, 1); b.pop_back(); return b; }(), "size"},
-            {"row tail: a nick length past the row", CheckRosterTail, E, {200, 'a'}, "size"},
-            {"row tail: prefs 0x04", CheckRosterTail, E, Tail(5, 12, 0x04), "unknown bits"},
-            {"row tail: legacy takes prefs 0x80", CheckRosterTail, L, Tail(5, 12, 0x80), nullptr},
+            {"colour has: 0", ColorHasOf, E, {0}, nullptr},
+            {"colour has: 1", ColorHasOf, E, {1}, nullptr},
+            {"colour has: 2", ColorHasOf, E, {2}, "flag"},
+            {"colour has: 255", ColorHasOf, E, {255}, "flag"},
+            {"colour has: legacy takes 2", ColorHasOf, L, {2}, nullptr},
+
+            {"row tail: empty nick and skin", RosterTailOf, E, Tail(0, 0, 1), nullptr},
+            {"row tail: a nick and a skin", RosterTailOf, E, Tail(5, 12, 3), nullptr},
+            {"row tail: a custom colour", RosterTailOf, E, Tail(5, 12, 3, 1), nullptr},
+            {"row tail: one byte long", RosterTailOf, E, [] { Bytes b = Tail(5, 12, 1); b.push_back(0); return b; }(), "size"},
+            {"row tail: one byte short", RosterTailOf, E, [] { Bytes b = Tail(5, 12, 1); b.pop_back(); return b; }(), "size"},
+            {"row tail: a nick length past the row", RosterTailOf, E, {200, 'a'}, "size"},
+            {"row tail: prefs 0x04", RosterTailOf, E, Tail(5, 12, 0x04), "unknown bits"},
+            {"row tail: colour flag 2", RosterTailOf, E, Tail(5, 12, 1, 2), "flag"},
+            {"row tail: colour flag 255", RosterTailOf, E, Tail(0, 0, 1, 255), "flag"},
         };
         int pass = 0;
         const char* firstFail = nullptr;

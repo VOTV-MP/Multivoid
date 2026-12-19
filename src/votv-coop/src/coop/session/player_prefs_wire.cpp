@@ -38,8 +38,12 @@ const char* CheckPrefsByte(uint8_t b, Mode mode) {
     return nullptr;
 }
 
-const char* CheckRosterTail(const uint8_t* p, size_t n, Mode mode) {
-    if (mode == Mode::Legacy) return nullptr;
+const char* CheckColorHas(uint8_t b, Mode mode) {
+    if (mode == Mode::Exact && b > 1) return "flag";
+    return nullptr;
+}
+
+const char* CheckRosterTail(const uint8_t* p, size_t n) {
     size_t off = 0;
     // [u8 len][bytes], twice: the nick, then the skin.
     for (int field = 0; field < 2; ++field) {
@@ -49,7 +53,8 @@ const char* CheckRosterTail(const uint8_t* p, size_t n, Mode mode) {
     // [u8 prefs][u8 has][r][g][b]
     constexpr size_t kTail = 1 + 4;
     if (off + kTail != n) return "size";
-    return CheckPrefsByte(p[off], mode);
+    if (const char* why = CheckPrefsByte(p[off])) return why;
+    return CheckColorHas(p[off + 1]);
 }
 
 }  // namespace coop::player_prefs_wire

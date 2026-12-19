@@ -45,12 +45,13 @@ std::vector<uint8_t> EncodeJoin(const JoinFields& f);
 
 // Pure pre-pass over a received Join, with no side effect: extracts the game target, the nick's
 // UTF-8 bytes (when a non-empty nick was sent; `outNickUtf8` may be null), the build claim (a
-// pointer into `payload` and its official bit), the game build key and the prefs flags byte (whose bits the caller
-// judges: this walk only reads it). False on a malformed chain,
+// pointer into `payload` and its official bit), the game build key, the prefs flags byte and the colour field's `has`
+// byte (whose values the caller judges: this walk only reads them). False on a malformed chain,
 // any length prefix overrunning the payload, so a caller refuses it; `len` must be at least 4
 // (checked by the caller). Whether the key has a key's shape is the caller's to judge.
 bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* outGame,
                               std::string* outNickUtf8, bool* outNickGiven, const uint8_t** outSha,
-                              bool* outOfficial, std::string* outGameBuild, uint8_t* outPrefsFlags);
+                              bool* outOfficial, std::string* outGameBuild, uint8_t* outPrefsFlags,
+                              uint8_t* outColorHas);
 
 }  // namespace coop::net

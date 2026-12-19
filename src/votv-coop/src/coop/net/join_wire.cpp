@@ -43,7 +43,8 @@ std::vector<uint8_t> EncodeJoin(const JoinFields& f) {
 
 bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* outGame,
                               std::string* outNickUtf8, bool* outNickGiven, const uint8_t** outSha,
-                              bool* outOfficial, std::string* outGameBuild, uint8_t* outPrefsFlags) {
+                              bool* outOfficial, std::string* outGameBuild, uint8_t* outPrefsFlags,
+                              uint8_t* outColorHas) {
     size_t off = 4;  // [u32 eid]
     // [u8 nicklen][nick]
     if (off + 1 > len) return false;
@@ -66,6 +67,7 @@ bool ExtractJoinVersionFields(const uint8_t* payload, size_t len, std::string* o
     // [u8 flags] + [u8 has][r][g][b]
     if (off + 1 + 4 > len) return false;
     *outPrefsFlags = payload[off];
+    *outColorHas = payload[off + 1];
     off += 1 + 4;
     // [u8 gamelen][game]
     if (off + 1 > len) return false;

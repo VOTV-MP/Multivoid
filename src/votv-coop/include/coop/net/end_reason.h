@@ -78,6 +78,8 @@ enum class EndReason : uint8_t {
     // refused, so a prop's key writes go unseen, or the world's save replay cannot be seen to return, and
     // props cannot be matched between players by key.
     ScriptHooksUnavailable,
+    // LOCAL, while the host's Join is read: its chain is malformed or carries a value this build does not know.
+    HostJoinUnreadable,
 
     // H -- the host decided; rides the transport's application end reason. Values 40..89.
     WrongPassword = 40,
@@ -119,6 +121,7 @@ enum class EndReason : uint8_t {
     MalformedTransfer,       // sent the host a bulk transfer an honest sender never makes (an id, a length, a field)
     WorldNotSent,            // the host's own transfer refused to send the world (no worker, no type, no link), so it never went
     MalformedPicture,        // sent the host a third picture an honest sender never makes (a layout, a size or a meta that is wrong)
+    MalformedJoin,           // sent the host a Join this build cannot read (a field missing, or a value it does not know)
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -130,9 +133,9 @@ enum class EndReason : uint8_t {
     // Each family's bounds, for the table's completeness check: a family is contiguous from its
     // first enumerator, so the row count must equal the sum of the three spans.
     kJoinerFirst = MasterUnreachable,
-    kJoinerLast = ScriptHooksUnavailable,
+    kJoinerLast = HostJoinUnreadable,
     kHostFirst = WrongPassword,
-    kHostLast = MalformedPicture,
+    kHostLast = MalformedJoin,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

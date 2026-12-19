@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "coop/net/link_kind.h"
 #include "coop/session/player_prefs_wire.h"
 
 #include <cstddef>
@@ -43,11 +44,28 @@ size_t ParseSkinField(const uint8_t* p, size_t remaining, std::string* out);
 void ClearPrefRefusals();
 
 // How the receive checks of the player-choice bytes run: Exact, but for the drill's red arm (dev.prefs_check_legacy). One
-// answer for the family's packets, the Join's prefs byte and the roster row (defined in player_handshake_prefs.cpp).
+// answer for the family's packets and the Join's prefs byte and colour flag (defined in player_handshake_prefs.cpp).
+// The roster row has no Legacy: its reader reads the checked tail as a fixed layout.
 coop::player_prefs_wire::Mode PrefsCheckMode();
 
 // A roster row refused whole at the receive check, said through the family's refusal log (the sender is the host).
 void RefuseRosterRow(const char* why);
+
+// The wire builders of the player-choice packets and the roster row (defined in player_handshake_prefs.cpp and
+// player_handshake_roster.cpp), shared so the boot selftest runs each one's bytes through its receive check.
+std::vector<uint8_t> BuildSkinChangePayload(uint8_t slot, const std::string& name);
+std::vector<uint8_t> BuildNameplateChangePayload(uint8_t slot, bool visible);
+std::vector<uint8_t> BuildNickColorChangePayload(uint8_t slot, uint32_t packed);
+std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint32_t eid,
+                                           coop::net::LinkKind linkKind, int16_t pingMs,
+                                           uint8_t originContext, const std::wstring& nick,
+                                           const std::string& skin, uint8_t prefsFlags, uint32_t packedColor);
+
+// A roster row's fixed prefix: slot, playerNo, eid, link kind, ping and the occupancy's context. The connection facts
+// and the context widened the prefix rather than the tail: the tail (where the nick field starts) is checked whole
+// (player_prefs_wire::CheckRosterTail) before the apply reads it, and the declared block that reads it is skipped for
+// exactly the host row and the receiver's own row, the two rows this lane exists to populate.
+inline constexpr size_t kRosterRowPrefixLen = 1 + 2 + 4 + 1 + 2 + 1;
 
 // A slot's Join carries its newest prefs: any change owed from before it is withdrawn, not applied after it
 // (defined in player_handshake_prefs.cpp).
