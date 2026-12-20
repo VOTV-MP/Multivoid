@@ -583,8 +583,9 @@ msgid "A second hello arrived on one connection."
 msgstr "По одному подключению пришло второе приветствие."
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "ABCD-2345"
-msgstr ""
+msgstr "ABCD-2345"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -867,8 +868,9 @@ msgid "Code %s -- include it in a bug report"
 msgstr "Код %s -- укажите его в отчёте об ошибке"
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "Codes need a secure server list address"
-msgstr ""
+msgstr "Для кодов нужен защищённый адрес списка серверов"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1319,12 +1321,14 @@ msgid "Game"
 msgstr "Игра"
 
 #: include/ui/browser_code_window.h
+#, fuzzy
 msgid "Game code (custom list)"
-msgstr ""
+msgstr "Код игры (свой список)"
 
 #: include/ui/browser_code_window.h
+#, fuzzy
 msgid "Game code (public list)"
-msgstr ""
+msgstr "Код игры (публичный список)"
 
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
@@ -1456,8 +1460,9 @@ msgid "Joining %s"
 msgstr "Подключение к %s"
 
 #: include/ui/browser_code_window.h
+#, fuzzy
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
-msgstr ""
+msgstr "Подключение по коду использует список серверов, а онлайн-сервисы выключены. Включите их в Настройки > Мультиплеер или подключитесь по IP."
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -1796,8 +1801,9 @@ msgid "No banned players."
 msgstr "Забаненных игроков нет."
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "No custom server list is set"
-msgstr ""
+msgstr "Свой список серверов не задан"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -1805,8 +1811,9 @@ msgid "No custom server list set. Set its address in %s."
 msgstr "Свой список серверов не задан. Укажите его адрес в разделе %s."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "No game with this code on the selected server list."
-msgstr ""
+msgstr "В выбранном списке серверов нет игры с таким кодом."
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -1859,8 +1866,9 @@ msgid "No safe place to land there."
 msgstr "Там нет безопасного места для приземления."
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "No server list address is set"
-msgstr ""
+msgstr "Адрес списка серверов не задан"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -2808,8 +2816,9 @@ msgid "That is busy right now."
 msgstr "Это сейчас занято."
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "That is not a game code: 8 letters and digits, like ABCD-2345"
-msgstr ""
+msgstr "Это не код игры: нужно 8 букв и цифр, например ABCD-2345"
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
@@ -2822,8 +2831,9 @@ msgid "That is not available right now."
 msgstr "Это сейчас недоступно."
 
 #: src/ui/password_catcher.cpp
+#, fuzzy
 msgid "That is your own game."
-msgstr ""
+msgstr "Это ваша собственная игра."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -2866,8 +2876,9 @@ msgid "That line is too long."
 msgstr "Эта строка слишком длинная."
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
-msgstr ""
+msgstr "Это похоже на код игры: используйте «Подключиться по коду». Если это имя компьютера, добавьте к нему порт: NAME:port."
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
@@ -3330,8 +3341,9 @@ msgid "The server list gave a bad address for this host."
 msgstr "Список серверов выдал неверный адрес этого хоста."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server list is busy, try again shortly."
-msgstr ""
+msgstr "Список серверов занят, попробуйте чуть позже."
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -3492,8 +3504,9 @@ msgid "This server is full."
 msgstr "Этот сервер заполнен."
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server list does not support game codes."
-msgstr ""
+msgstr "Этот список серверов не поддерживает коды игр."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3586,8 +3599,9 @@ msgid "Too many searches; wait a minute and press Enter again"
 msgstr "Слишком много поисков; подождите минуту и снова нажмите Enter"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Too many tries. Wait a minute, then try again."
-msgstr ""
+msgstr "Слишком много попыток. Подождите минуту и попробуйте снова."
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy

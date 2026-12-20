@@ -574,8 +574,9 @@ msgid "A second hello arrived on one connection."
 msgstr "同一个连接上收到了第二次问候。"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "ABCD-2345"
-msgstr ""
+msgstr "ABCD-2345"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -856,8 +857,9 @@ msgid "Code %s -- include it in a bug report"
 msgstr "代码 %s —— 请在 bug 报告中附上"
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "Codes need a secure server list address"
-msgstr ""
+msgstr "使用加入码需要安全的服务器列表地址"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1303,12 +1305,14 @@ msgid "Game"
 msgstr "游戏"
 
 #: include/ui/browser_code_window.h
+#, fuzzy
 msgid "Game code (custom list)"
-msgstr ""
+msgstr "加入码（自定义列表）"
 
 #: include/ui/browser_code_window.h
+#, fuzzy
 msgid "Game code (public list)"
-msgstr ""
+msgstr "加入码（公开列表）"
 
 #: src/ui/world_rules_panel.cpp
 msgid "Gamemode:"
@@ -1439,8 +1443,9 @@ msgid "Joining %s"
 msgstr "正在加入 %s"
 
 #: include/ui/browser_code_window.h
+#, fuzzy
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
-msgstr ""
+msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏 中开启，或通过 IP 加入。"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -1770,8 +1775,9 @@ msgid "No banned players."
 msgstr "暂无被封禁的玩家。"
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "No custom server list is set"
-msgstr ""
+msgstr "未设置自定义服务器列表"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -1779,8 +1785,9 @@ msgid "No custom server list set. Set its address in %s."
 msgstr "尚未设置自定义服务器列表。请在 %s 中设置它的地址。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "No game with this code on the selected server list."
-msgstr ""
+msgstr "所选服务器列表中没有使用此加入码的游戏。"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -1831,8 +1838,9 @@ msgid "No safe place to land there."
 msgstr "那里没有安全的落脚点。"
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "No server list address is set"
-msgstr ""
+msgstr "未设置服务器列表地址"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -2762,8 +2770,9 @@ msgid "That is busy right now."
 msgstr "那个现在正忙。"
 
 #: include/coop/net/lobby_code.h
+#, fuzzy
 msgid "That is not a game code: 8 letters and digits, like ABCD-2345"
-msgstr ""
+msgstr "这不是加入码：应为 8 位字母和数字，例如 ABCD-2345"
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
@@ -2776,8 +2785,9 @@ msgid "That is not available right now."
 msgstr "现在无法使用。"
 
 #: src/ui/password_catcher.cpp
+#, fuzzy
 msgid "That is your own game."
-msgstr ""
+msgstr "这是你自己的游戏。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -2820,8 +2830,9 @@ msgid "That line is too long."
 msgstr "这一行太长了。"
 
 #: src/ui/browser_input_screens.cpp
+#, fuzzy
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
-msgstr ""
+msgstr "这看起来像加入码：请使用「通过加入码加入」。如果这是一台计算机的名称，请加上它的端口，例如 NAME:port。"
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
@@ -3284,8 +3295,9 @@ msgid "The server list gave a bad address for this host."
 msgstr "服务器列表给出了这位房主的错误地址。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "The server list is busy, try again shortly."
-msgstr ""
+msgstr "服务器列表繁忙，请稍后再试。"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -3446,8 +3458,9 @@ msgid "This server is full."
 msgstr "这个服务器已满。"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "This server list does not support game codes."
-msgstr ""
+msgstr "此服务器列表不支持加入码。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3540,8 +3553,9 @@ msgid "Too many searches; wait a minute and press Enter again"
 msgstr "搜索次数太多；请等一分钟再按 Enter"
 
 #: src/coop/net/end_reason.cpp
+#, fuzzy
 msgid "Too many tries. Wait a minute, then try again."
-msgstr ""
+msgstr "尝试次数过多。请等待一分钟后再试。"
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
