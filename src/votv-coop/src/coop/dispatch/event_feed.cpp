@@ -128,6 +128,7 @@ void OnSessionStart() {
     coop::player_handshake::Reset();
     coop::seen_players::OnSessionStart();  // clear stale online marks (same discipline)
     coop::chat_feed::Reset();  // drop any prior session's lingering event lines
+    coop::hint_feed::Reset();  // and the hint rows held, delayed or waiting (posted to the game thread from this bringup thread)
     coop::chat_sync::Reset();  // and the chat record: a re-host in one process would otherwise seed the new lobby with the old talk
     coop::chat_bubbles::ResetSlots();  // no prior session's bubbles either
     coop::nick_color::ResetSlots();  // nor a prior peer's nick colour

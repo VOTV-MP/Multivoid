@@ -11,6 +11,7 @@
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/world/votv_lib.h"
 
+#include <atomic>
 #include <string>
 
 namespace harness::hint_feed_wiring {
@@ -50,21 +51,34 @@ bool Raise(const std::string& utf8, uint8_t level) {
     return ue_wrap::votv_lib::AddHint(wide, level, context);
 }
 
-// The switch row and the drill's reds, read per call (a cheap lookup); the reds are fixed for the process.
+// The player's switch, kept here and refreshed when its row changes (the config layer's notification, which Settings' write and a
+// reset both send): a Say never reads the ini. The drill's reds are fixed for the process and read once at Install.
+std::atomic<bool> g_switchOn{true};
+bool              g_ignoreSwitch = false;
+bool              g_ignorePopups = false;
+bool              g_noCoalesce = false;
+
+void OnSwitchChanged() {
+    g_switchOn.store(coop::config::ResolveFlag(CR::rows::ui_events_as_popups), std::memory_order_relaxed);
+}
+
 hf::Policy PolicyNow() {
-    static const bool ignoreSwitch = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_switch);
-    static const bool ignorePopups = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_popups);
-    static const bool noCoalesce = coop::config::ResolveFlag(CR::rows::hint_feed_no_coalesce);
     hf::Policy p;
-    p.popups = ignoreSwitch || coop::config::ResolveFlag(CR::rows::ui_events_as_popups);
-    p.ignoreGamePopups = ignorePopups;
-    p.noCoalesce = noCoalesce;
+    p.switchOn = g_switchOn.load(std::memory_order_relaxed);
+    p.popups = g_ignoreSwitch || p.switchOn;
+    p.ignoreGamePopups = g_ignorePopups;
+    p.noCoalesce = g_noCoalesce;
     return p;
 }
 
 }  // namespace
 
 void Install() {
+    g_ignoreSwitch = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_switch);
+    g_ignorePopups = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_popups);
+    g_noCoalesce = coop::config::ResolveFlag(CR::rows::hint_feed_no_coalesce);
+    coop::config::Subscribe(CR::rows::ui_events_as_popups, &OnSwitchChanged);   // before the first read, so a set in between is delivered
+    OnSwitchChanged();
     hf::Wiring w;
     w.chat = &Chat;
     w.canRaise = &CanRaise;

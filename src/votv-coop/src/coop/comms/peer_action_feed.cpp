@@ -97,13 +97,15 @@ const Row* RowOf(Action a) {
     return i < static_cast<size_t>(Action::kCount) ? &kRows[i] : nullptr;
 }
 
-// What each action is to the player: what another peer did (saved, deleted an email, caught a signal, sold) is a presence line; the
-// refusals of the player's own sale, order or device use are refusals.
+// What each action is to the player: what another peer did (saved, deleted an email, caught a signal) is a presence line; the
+// refusals of the player's own sale, order or device use are refusals; the player's own sale, told with the host's price, is a
+// confirmation, shown each time it happens.
 coop::hint_feed::Kind KindOf(Action a) {
     switch (a) {
+    case Action::SoldFor:
+        return coop::hint_feed::Kind::Confirm;
     case Action::DeletedEmail:
     case Action::CaughtSignal:
-    case Action::SoldFor:
     case Action::SavedGame:
     case Action::SaveBlockedByEvent:
     case Action::SaveMaybeNotTaken:

@@ -8,6 +8,7 @@
 #include "coop/config/config.h"       // the seams drill's red arm
 #include "coop/config/config_registry.h"
 #include "coop/comms/chat_feed.h"    // Reset() on the leave-world flee (session UI dies with the session)
+#include "coop/notice/hint_feed.h"   // Reset(): the rows still held for the game's hint feed die with the session too
 #include "coop/comms/chat_bubbles.h" // ResetSlots() on flee -- overhead bubbles are session UI too
 #include "coop/comms/chat_sync.h"   // Reset() -- the lobby's chat record dies with the session too
 #include "coop/player/nameplate.h"   // ResetSlots() on flee -- HasAny() keeps hud::IsActive() alive in the menu
@@ -312,6 +313,7 @@ void TearDownSession(coop::net::Session& session, const char* why) {
     // the menu, and one stale nameplate re-activates the whole HUD there through hud::IsActive(). Not
     // in DisconnectAll, which also runs on a host whose client left, and the host keeps its UI.
     coop::chat_feed::Reset();
+    coop::hint_feed::Reset();  // the hint rows waiting or delayed would otherwise be raised in the menu
     coop::chat_sync::Reset();  // the record + the applied range die with the session
     coop::chat_bubbles::ResetSlots();
     coop::nameplate::ResetSlots();

@@ -45,17 +45,25 @@ const char* KindName(Kind k) {
     case Kind::Presence:   return "presence";
     case Kind::Refusal:    return "refusal";
     case Kind::HostNotice: return "host-notice";
+    case Kind::Confirm:    return "confirm";
     case Kind::kCount:     break;
     }
     return "?";
 }
 
 // Whether the game would show a hint on this machine: its own enablePopups setting. A profile that does not answer (the main menu
-// holds none) is read as on, since the game's hints are shown there.
+// holds none) is read as the game's default, popups on, and said once; the line is never dropped for it.
 bool GamePopupsOn(const Policy& policy) {
     if (policy.ignoreGamePopups) return true;
     bool on = true;
-    ue_wrap::profile::ReadSettingsEnablePopups(on);
+    if (!ue_wrap::profile::ReadSettingsEnablePopups(on)) {
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGI("hint_feed: the game's profile does not answer enablePopups here (no world, as at the main menu); using its default, on");
+        }
+        return true;
+    }
     return on;
 }
 
@@ -64,9 +72,16 @@ uint8_t LevelOf(const Style& style, Kind kind) {
     return kind == Kind::Refusal ? 1 : 0;
 }
 
+// A row's turn: the hint feed's row, or, when the game's context is gone or the hint did not run, the chat line the row would
+// have been (the delay it waited is already served).
 bool Raise(void* /*ctx*/, const Row& row) {
     if (!g_wiring.canRaise() || !g_wiring.raise(row.text, row.level)) {
-        UE_LOGW("hint_feed: no row raised for \"%s\" (no local player and no menu, or lib_C::addHint did not run)", row.text.c_str());
+        UE_LOGW("hint_feed: no row raised (no local player and no menu, or lib_C::addHint did not run); in the chat instead: %s",
+                row.text.c_str());
+        Style style = row.style;
+        style.delayMs = 0;
+        ++g_toChat;
+        g_wiring.chat(row.text, row.kind, style);
         return false;
     }
     if (g_ring.size() >= kRingRows) g_ring.pop_front();
@@ -96,30 +111,44 @@ bool Say(const std::string& utf8, Kind kind, const Style& style) {
         return true;
     }
     ++g_said;
-    UE_LOGI("hint_feed: say kind=%s: %s", KindName(kind), utf8.c_str());
+    // Each line is logged once: here when it does not become a hint row, and by its row when it does.
     if (!g_wired) {
-        UE_LOGW("hint_feed: not wired yet -- the line is in the log only");
+        UE_LOGW("hint_feed: not wired yet -- the line is in the log only (%s): %s", KindName(kind), utf8.c_str());
         return false;
     }
     const Policy policy = g_wiring.policy();
     if (!policy.popups || !GamePopupsOn(policy)) {
+        UE_LOGI("hint_feed: say kind=%s, in the chat by the settings: %s", KindName(kind), utf8.c_str());
         ++g_toChat;
         g_wiring.chat(utf8, kind, style);
         return true;
     }
     if (!g_wiring.canRaise()) {
-        UE_LOGW("hint_feed: no local player and no menu to raise \"%s\" on -- the line is in the log only", utf8.c_str());
-        return false;
+        UE_LOGI("hint_feed: say kind=%s, no hint context (no local player and no menu), in the chat: %s", KindName(kind),
+                utf8.c_str());
+        ++g_toChat;
+        g_wiring.chat(utf8, kind, style);
+        return true;
     }
     l10n::sink_log::ObserveFeed(utf8.c_str(), _ReturnAddress());
     ++g_queued;
-    g_queue->Add(utf8, kind, LevelOf(style, kind), style.actor, NowMs(), style.delayMs);
+    g_queue->Add(utf8, kind, LevelOf(style, kind), style, NowMs());
     return true;
 }
 
 void Tick() {
     if (g_wired) g_queue->Tick(NowMs(), &Raise, nullptr);
 }
+
+void Reset() {
+    if (!ue_wrap::game_thread::IsGameThread()) {
+        ue_wrap::game_thread::Post([] { Reset(); });
+        return;
+    }
+    if (g_wired) g_queue->Clear();
+}
+
+Policy ReadPolicy() { return g_wired ? g_wiring.policy() : Policy{}; }
 
 Totals Read() {
     Totals out;

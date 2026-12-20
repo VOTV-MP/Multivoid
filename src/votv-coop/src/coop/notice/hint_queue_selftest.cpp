@@ -25,7 +25,10 @@ bool Take(void* ctx, const Row& row) {
 }
 
 void Add(Queue& q, const char* text, Kind kind, const char* actor, uint64_t now, uint64_t delay = 0) {
-    q.Add(text, kind, 0, actor, now, delay);
+    Style style;
+    style.actor = actor;
+    style.delayMs = delay;
+    q.Add(text, kind, 0, style, now);
 }
 
 bool RunChecks() {
@@ -91,17 +94,36 @@ bool RunChecks() {
         q.Tick(0, &Take, &s);
         ok(s.rows.size() == 3, "without a window three joins are three rows");
     }
-    {   // A presence text is not repeated while its row stands, and is said again after its life.
+    {   // Presence and Confirm lines are never merged and never deduped: each is its own row at once, whatever stands.
         Queue q;
         Sink s;
-        Add(q, "Server setting changed", Kind::Presence, "", 0);
+        Add(q, "Nameplate: shown", Kind::Presence, "", 0);
+        Add(q, "Nameplate: hidden", Kind::Presence, "", 0);
+        q.Tick(0, &Take, &s);
+        ok(s.rows.size() == 2 && s.rows[0].text == "Nameplate: shown" && s.rows[1].text == "Nameplate: hidden" &&
+               q.Tally().merged == 0,
+           "two presence lines of one tick are two rows");
+        Add(q, "Nameplate: shown", Kind::Presence, "", 100);
+        q.Tick(100, &Take, &s);
+        ok(s.rows.size() == 3 && q.Tally().deduped == 0, "the same presence text while its row stands is said again");
+        Add(q, "Sold for 5 points", Kind::Confirm, "", 200);
+        q.Tick(200, &Take, &s);
+        ok(s.rows.size() == 3 && q.Waiting() == 1, "a confirmation is a row at once, under the cap");
+        q.Tick(10100, &Take, &s);
+        Add(q, "Sold for 5 points", Kind::Confirm, "", 10100);
+        q.Tick(10100, &Take, &s);
+        ok(s.rows.size() == 5 && q.Tally().deduped == 0, "identical confirmations are each a row");
+    }
+    {   // A peer that leaves and rejoins inside the old dedupe time: the second join is told.
+        Queue q;
+        Sink s;
+        Add(q, "Ann joined the game", Kind::Join, "Ann", 0);
         q.Tick(1000, &Take, &s);
-        Add(q, "Server setting changed", Kind::Presence, "", 2000);
-        q.Tick(3000, &Take, &s);
-        ok(s.rows.size() == 1 && q.Tally().deduped == 1, "a standing text is not repeated");
-        Add(q, "Server setting changed", Kind::Presence, "", 12000);
-        q.Tick(13000, &Take, &s);
-        ok(s.rows.size() == 2, "the text is said again once its row's life is over");
+        Add(q, "Ann left the game", Kind::Leave, "Ann", 1500);
+        q.Tick(2500, &Take, &s);
+        Add(q, "Ann joined the game", Kind::Join, "Ann", 3000);
+        q.Tick(4000, &Take, &s);
+        ok(s.rows.size() == 3 && q.Tally().deduped == 0, "a rejoin after a leave is its own join row");
     }
     {   // A refusal and a host notice are raised at once, and the same text is not said again for five seconds only.
         Queue q;
@@ -147,16 +169,30 @@ bool RunChecks() {
         q.Tick(5000, &Take, &s);
         ok(s.rows.size() == 4 && q.Waiting() == 0, "the waiting row stood when a place freed");
     }
-    {   // A delayed line enters its window when due.
+    {   // A delayed line is a row on the tick it is due, with no window of its own: exactly its delay.
         Queue q;
         Sink s;
         Add(q, "Joined Ann's game", Kind::Presence, "", 0, 5000);
-        q.Tick(4000, &Take, &s);
+        q.Tick(4999, &Take, &s);
         ok(s.rows.empty() && q.Waiting() == 0, "a delayed line is not in the feed before it is due");
         q.Tick(5000, &Take, &s);
-        ok(s.rows.empty(), "...and opens its window when it is");
-        q.Tick(6000, &Take, &s);
-        ok(s.rows.size() == 1, "...and shows when the window is over");
+        ok(s.rows.size() == 1, "...and shows on the tick it is due");
+    }
+    {   // Clear forgets a held window, a delayed line, a waiting row and a standing one.
+        Queue q;
+        Sink s;
+        Add(q, "a", Kind::Join, "A", 0);
+        Add(q, "b", Kind::Presence, "", 0, 5000);
+        Add(q, "c", Kind::Presence, "", 0);
+        Add(q, "d", Kind::Presence, "", 0);
+        Add(q, "e", Kind::Presence, "", 0);
+        Add(q, "f", Kind::Presence, "", 0);
+        q.Tick(0, &Take, &s);
+        ok(q.Standing() == 3 && q.Waiting() == 1, "three stand and one waits before the session ends");
+        q.Clear();
+        q.Tick(1000, &Take, &s);
+        q.Tick(5000, &Take, &s);
+        ok(q.Standing() == 0 && q.Waiting() == 0 && s.rows.size() == 3, "nothing held, delayed or waiting survives a Clear");
     }
     {   // A row the feed could not show is counted and not retried.
         Queue q;
@@ -169,8 +205,8 @@ bool RunChecks() {
     {   // Lines of one window at different levels show at the highest.
         Queue q;
         Sink s;
-        q.Add("a", Kind::Presence, 0, "", 0);
-        q.Add("b", Kind::Presence, 2, "", 100);
+        q.Add("a", Kind::Join, 0, Style{}, 0);
+        q.Add("b", Kind::Join, 2, Style{}, 100);
         q.Tick(1000, &Take, &s);
         ok(s.rows.size() == 1 && s.rows[0].level == 2 && s.rows[0].text == "a\nb", "one row, the highest level, both lines");
     }

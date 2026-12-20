@@ -56,7 +56,7 @@ bool RunMix(void*, void* local, const PF::Verb& verb) {
     B::WriteBagUnits(held, units);
     coop::hint_feed::Style style;   // an info hint (level 0) told at once, as the game's own line is
     style.level = 0;
-    coop::hint_feed::Say(std::to_string(units) + " units left", coop::hint_feed::Kind::Refusal, style);
+    coop::hint_feed::Say(std::to_string(units) + " units left", coop::hint_feed::Kind::Confirm, style);
     if (units <= 0) E::DestroyActor(held);
     return true;
 }

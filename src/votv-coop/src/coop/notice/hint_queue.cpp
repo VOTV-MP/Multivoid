@@ -45,9 +45,10 @@ std::string LeftText(const std::vector<std::string>& who) {
 
 }  // namespace
 
-void Queue::Add(std::string text, Kind kind, uint8_t level, std::string actor, uint64_t nowMs, uint64_t delayMs) {
+void Queue::Add(std::string text, Kind kind, uint8_t level, const Style& style, uint64_t nowMs) {
     if (text.empty() || kind >= Kind::kCount) return;
-    Line line{std::move(text), kind, level, std::move(actor), nowMs + delayMs};
+    const uint64_t delayMs = style.delayMs;
+    Line line{std::move(text), kind, level, style, nowMs + delayMs};
     if (delayMs > 0) {
         delayed_.push_back(std::move(line));
         return;
@@ -56,9 +57,9 @@ void Queue::Add(std::string text, Kind kind, uint8_t level, std::string actor, u
 }
 
 void Queue::Admit(Line line, uint64_t nowMs) {
-    // A refusal answers what the player just did, so it is told at once; a window is for the lines that arrive in bursts.
-    if (cfg_.windowMs == 0 || line.kind == Kind::Refusal || line.kind == Kind::HostNotice) {
-        Row row{std::move(line.text), line.kind, line.level};
+    // Only the joins and the leaves arrive in bursts that read as one sentence; every other line is its own row at once.
+    if (cfg_.windowMs == 0 || (line.kind != Kind::Join && line.kind != Kind::Leave)) {
+        Row row{std::move(line.text), line.kind, line.level, std::move(line.style)};
         Enqueue(std::move(row), nowMs);
         return;
     }
@@ -70,8 +71,8 @@ void Queue::Admit(Line line, uint64_t nowMs) {
     w.lines.push_back(std::move(line));
 }
 
-// A window's lines as rows. Join and Leave lines that all name their actor read as one sentence; any other lines are one row
-// each in their first-seen order, joined by a newline when more than one, at the highest level any of them has.
+// A window's lines as one row. Lines that all name their actor read as one sentence; lines that do not are joined by a newline in
+// their first-seen order, at the highest level any of them has.
 void Queue::Close(Window& w, uint64_t nowMs) {
     std::vector<Line> lines = std::move(w.lines);
     w.lines.clear();
@@ -80,13 +81,12 @@ void Queue::Close(Window& w, uint64_t nowMs) {
     const Kind kind = lines.front().kind;
     uint8_t level = 0;
     for (const Line& l : lines) level = std::max(level, l.level);
-    const bool byActor = (kind == Kind::Join || kind == Kind::Leave) &&
-                         std::all_of(lines.begin(), lines.end(), [](const Line& l) { return !l.actor.empty(); });
+    const bool byActor = std::all_of(lines.begin(), lines.end(), [](const Line& l) { return !l.style.actor.empty(); });
     std::vector<std::string> texts;
     if (byActor) {
         std::vector<std::string> who;
         for (const Line& l : lines)
-            if (!Has(who, l.actor)) who.push_back(l.actor);
+            if (!Has(who, l.style.actor)) who.push_back(l.style.actor);
         if (who.size() == 1) texts.push_back(lines.front().text);
         else texts.push_back(kind == Kind::Join ? JoinedText(who) : LeftText(who));
     } else {
@@ -100,25 +100,24 @@ void Queue::Close(Window& w, uint64_t nowMs) {
         if (!text.empty()) text += '\n';
         text += t;
     }
-    if (!text.empty()) Enqueue(Row{std::move(text), kind, level}, nowMs);
+    if (!text.empty()) Enqueue(Row{std::move(text), kind, level, std::move(lines.front().style)}, nowMs);
 }
 
-uint64_t Queue::DedupeMs(Kind kind) const {
-    return kind == Kind::Refusal || kind == Kind::HostNotice ? cfg_.refusalDedupeMs : cfg_.lifeMs;
-}
-
+// The one dedupe: a refusal repeated while the same refusal stands (within refusalDedupeMs) or waits. A join, a leave, a presence
+// line, a host notice and a confirmation are real events, however alike their text, and are never eaten.
 void Queue::Enqueue(Row row, uint64_t nowMs) {
-    const uint64_t dedupeMs = DedupeMs(row.kind);
-    for (const StandRow& s : standing_)
-        if (s.text == row.text && nowMs - s.atMs < dedupeMs) {
-            ++tally_.deduped;
-            return;
-        }
-    for (const WaitRow& w : waiting_)
-        if (w.row.text == row.text) {
-            ++tally_.deduped;
-            return;
-        }
+    if (row.kind == Kind::Refusal) {
+        for (const StandRow& s : standing_)
+            if (s.kind == Kind::Refusal && s.text == row.text && nowMs - s.atMs < cfg_.refusalDedupeMs) {
+                ++tally_.deduped;
+                return;
+            }
+        for (const WaitRow& w : waiting_)
+            if (w.row.kind == Kind::Refusal && w.row.text == row.text) {
+                ++tally_.deduped;
+                return;
+            }
+    }
     waiting_.push_back(WaitRow{std::move(row), nowMs});
 }
 
@@ -144,7 +143,7 @@ void Queue::Tick(uint64_t nowMs, EmitFn emit, void* ctx) {
         waiting_.pop_front();
         if (emit && emit(ctx, row)) {
             ++tally_.emitted;
-            standing_.push_back(StandRow{std::move(row.text), nowMs});
+            standing_.push_back(StandRow{std::move(row.text), row.kind, nowMs});
         } else {
             ++tally_.refused;
         }
