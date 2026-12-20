@@ -26,6 +26,7 @@ CFG_SCOPE(net_online_services, Machine)
 CFG_STRING(net_nick, "net.nick", "net", kMyNameDefault, "VOTVCOOP_NET_NICK", true,
     "Your display name, shown to other players (nameplates, chat, the Players page).")
 CFG_SCOPE(net_nick, Player)
+CFG_ROWFLAGS(net_nick, kRowPersonName)
 CFG_BOUND(net_nick, Validated, "nick arbiter")
 // Client scope: this player's own say over the server list showing their name. It is sent in the Join, so a change
 // applies from the next join (never mid-session), and the host's net.list_names still applies on top of it.
@@ -73,7 +74,7 @@ CFG_SCOPE(net_lobby_locked, Host)
 CFG_STRING(net_lobby_name, "net.lobby_name", "net", "", "VOTVCOOP_NET_LOBBY_NAME", false,
     "The name of the sessions you host, as the server browser lists it. Empty means your display name plus 's game.")
 CFG_SCOPE(net_lobby_name, Host)
-CFG_ROWFLAGS(net_lobby_name, kRowLive)
+CFG_ROWFLAGS(net_lobby_name, kRowLive | kRowPersonText)
 CFG_FLAG(net_lobby_listed, "net.lobby_listed", "net", true, "VOTVCOOP_NET_LOBBY_LISTED",
     "Whether a game you host with an open port shows in the server browser. An automatic game is always listed: the server "
     "list is how friends find it. A game that is not shown still registers your address, the game's name and version, and how many "
@@ -88,6 +89,7 @@ CFG_STRING(net_server, "net.server", "net", "", "VOTVCOOP_NET_SERVER", false,
     "The server this install hosts: the name of its folder under multivoid_servers in the mod's folder. "
     "Set from your nickname the first time you host; empty means you have not hosted yet.")
 CFG_SCOPE(net_server, Host)
+CFG_ROWFLAGS(net_server, kRowPersonText)
 CFG_INT(net_port, "net.port", "net", ::coop::net::kDefaultPort, 1, 65535, "VOTVCOOP_NET_PORT",
     "UDP port a DIRECT host listens on: the lan topology, and a DIRECT game hosted from the menu.")
 CFG_SCOPE(net_port, Host)
@@ -367,9 +369,11 @@ CFG_BOUND(voice_mic_gain_db, Pending, "not built yet: the permission multivoid.m
 CFG_STRING(voice_mic_device, "voice.mic_device", "voice", "", nullptr, false,
     "Capture device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_mic_device, Machine)
+CFG_ROWFLAGS(voice_mic_device, kRowPersonText)
 CFG_STRING(voice_output_device, "voice.output_device", "voice", "", nullptr, false,
     "Playback device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_output_device, Machine)
+CFG_ROWFLAGS(voice_output_device, kRowPersonText)
 CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
     "Master playback volume multiplier for incoming voice.")
 CFG_SCOPE(voice_volume, Machine)
@@ -415,7 +419,7 @@ CFG_STRING(net_description, "net.description", "net", "", "VOTVCOOP_NET_DESCRIPT
     L10N_MARK("A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer "
     "text is cut. A change reaches the list within a minute."))
 CFG_SCOPE(net_description, Host)
-CFG_ROWFLAGS(net_description, kRowServer | kRowLive)
+CFG_ROWFLAGS(net_description, kRowServer | kRowLive | kRowPersonText)
 CFG_LABEL(net_description, L10N_MARK("Server description"))
 CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
     L10N_MARK("Let a player's clip through the world take them to the backrooms and the game's two secret maps, each "

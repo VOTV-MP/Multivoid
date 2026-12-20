@@ -124,6 +124,17 @@ std::wstring Folded(std::wstring w) {
     return w;
 }
 
+// The install the game runs from: the folder above `VotV\Binaries\Win64`, which holds the game's
+// files and the mod's; the exe's own folder when it is not laid out so.
+std::wstring GameFolder(const std::wstring& exeDir) {
+    constexpr wchar_t kTail[] = L"\\votv\\binaries\\win64";
+    constexpr size_t kTailLen = sizeof(kTail) / sizeof(kTail[0]) - 1;
+    const std::wstring folded = Folded(exeDir);
+    if (folded.size() > kTailLen + 3 && folded.compare(folded.size() - kTailLen, kTailLen, kTail) == 0)
+        return exeDir.substr(0, exeDir.size() - kTailLen);
+    return exeDir;
+}
+
 }  // namespace
 
 std::vector<Entry> ListEntries() {
@@ -173,6 +184,9 @@ RedactContext ReadThisMachine(std::string selfPlayerId, std::string selfKey) {
     if (!fromEnv.empty() && Folded(fromEnv) != Folded(localAppData))
         AddFolderForms(ctx.localAppDataForms, fromEnv);
     AddFolderForms(ctx.profileForms, profile);
+    std::wstring game = GameFolder(ue_wrap::paths::ExeDir());
+    StripTrailingSlash(game);
+    AddFolderForms(ctx.gameForms, game);
     return ctx;
 }
 

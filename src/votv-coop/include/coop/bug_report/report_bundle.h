@@ -7,7 +7,7 @@
 // entry streams in kChunkBytes chunks, twice: a first pass teaches the Redactor every player id,
 // a second applies it line by line into a temporary file that miniz deflates. Memory is a chunk,
 // the longest line (a line is carried whole, so a file with no '\n' is read whole), the
-// Redactor's tables (one entry per distinct id, key and address) and miniz's buffers, whatever
+// Redactor's tables (one entry per distinct id, key, address, name, text and account folder) and miniz's buffers, whatever
 // the log's size.
 
 #pragma once
@@ -47,7 +47,9 @@ inline constexpr size_t kUe4ssTailBytes = 256u << 10, kChunkBytes = 1u << 20;
 std::vector<Entry> ListEntries();
 
 // Starts a bundle. False for an invalid form or while one is being built. Any thread.
-bool Request(Form form);
+// `controlRun` is the bug-report drill's alone: it switches the name, text and path rules off (a
+// RedactContext field), for the second zip its judge compares the first against.
+bool Request(Form form, bool controlRun = false);
 
 // A copy of the latest status. Any thread.
 Status GetStatus();

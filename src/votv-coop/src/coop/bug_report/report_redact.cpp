@@ -1,15 +1,15 @@
-// coop/bug_report/report_redact.cpp -- see coop/bug_report/report_core.h.
-//
-// Apply scans a line left to right; at each position the first rule that matches wins, and every other byte is copied:
-//   1. the address mark (ue_wrap::log::Addr) -> the address token of its value; a mark with no
-//      close on the line -> addr#?(open) and the rest of the line dropped
+// coop/bug_report/report_redact.cpp -- see coop/bug_report/report_core.h. Apply scans a line left to right; at each position
+// the first rule that matches wins, and every other byte is copied:
+//   1. the marks (ue_wrap::log::Addr, Name, Text) -> addr#N(<class>), name#N (name#self for the
+//      reporter's own), text#N, N in order of first appearance; a mark with no close on the line
+//      -> addr#?(open) (name#?(open), text#?(open)) and the rest of the line dropped
 //   2. GNS's own render of an IP identity, `ip:` + the address, which no site can mark
-//   3. this machine's folders: local app data first -> %LOCALAPPDATA%, then the profile ->
-//      %USERPROFILE%, each only at a name's end
+//   3. this machine's folders, the longest form that matches: local app data -> %LOCALAPPDATA%,
+//      the profile -> %USERPROFILE%, the game's -> %GAME%, each only at a name's end; then any other
+//      `<sep>Users<sep>SEGMENT` -> user#N (Public, Default, Default User, All Users stay)
 //   4. `gen:` + lowercase hex of 8 or more -> key#N, keyed by its first 8
-//   5. a lowercase hex run of 32 (a player id), of 8 followed by `...` (a ShortId, which every
-//      `%.8s...` log format prints), or of 8 that is the first 8 of an id the bundle holds ->
-//      player#N, keyed by the first 8
+//   5. a lowercase hex run of 32 (a player id), of 8 followed by `...` (a ShortId), or of 8 that
+//      is the first 8 of an id the bundle holds -> player#N, keyed by the first 8
 //   6. a join code, a backstop (nothing logs one): `ABCD-2345` anywhere, or the value of a code / codeTag key -> code#
 // The reporter's own id and key print as player#self and key#self. The address token is
 // addr#N(<class>), N counting distinct host parts (coop::net::endpoint_log::HostPart).
@@ -26,6 +26,8 @@ namespace coop::bug_report {
 namespace {
 
 constexpr std::string_view kOpen = ue_wrap::log::kAddrOpen;
+constexpr std::string_view kNameOpen = ue_wrap::log::kNameOpen;
+constexpr std::string_view kTextOpen = ue_wrap::log::kTextOpen;
 constexpr std::string_view kClose = ue_wrap::log::kAddrClose;
 constexpr size_t kNone = std::string_view::npos;
 
@@ -166,23 +168,93 @@ size_t GnsValueEnd(std::string_view l, size_t b) {
     return colons >= 2 ? d : kNone;
 }
 
+// True when a slash comes before the next quote or the line's end: the path goes on there.
+bool SlashBeforeQuote(std::string_view l, size_t from) {
+    for (size_t k = from; k < l.size(); ++k) {
+        const char c = l[k];
+        if (c == '"' || c == '\'' || c == '\r' || c == '\n') return false;
+        if (IsSlash(c)) return true;
+    }
+    return false;
+}
+
+// `<sep>Users<sep>SEGMENT` with `at` on the first slash of the first separator, a separator being any run
+// of slashes of either kind (a path escaped twice has four) and "Users" in any ASCII case. The segment
+// ends at a slash, at a byte Windows forbids in a file name, at a control byte, at the line's end, at a
+// single quote only when that quote opened the path (`'C:\Users\O'Neil\x'` is a name with a quote in it),
+// and at `)`, `]`, `,` or `;` that a space or the line's end follows when no slash follows it before the
+// next quote ("Smith, John\x" stays whole). False when the text there is no such path.
+bool UsersSegment(std::string_view l, size_t at, size_t& begin, size_t& end) {
+    const size_t n = l.size();
+    if (at >= n || !IsSlash(l[at]) || (at > 0 && IsSlash(l[at - 1]))) return false;
+    const auto skipSeparator = [&](size_t p) {
+        size_t q = p;
+        while (q < n && IsSlash(l[q])) ++q;
+        return q;
+    };
+    size_t p = skipSeparator(at);
+    if (p + 5 > n) return false;
+    for (size_t k = 0; k < 5; ++k)
+        if (Lower(l[p + k]) != "users"[k]) return false;
+    p += 5;
+    const size_t segBegin = skipSeparator(p);
+    if (segBegin == p) return false;
+    const bool drive = at >= 2 && l[at - 1] == ':' && IsAsciiLetter(l[at - 2]);
+    const size_t pathStart = drive ? at - 2 : at;
+    const bool quoteOpened = pathStart > 0 && l[pathStart - 1] == '\'';
+    size_t e = segBegin;
+    while (e < n) {
+        const unsigned char c = static_cast<unsigned char>(l[e]);
+        if (IsSlash(l[e]) || c < 0x20 || (quoteOpened && c == '\'')) break;
+        if (c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') break;
+        if ((c == ')' || c == ']' || c == ',' || c == ';') && (e + 1 == n || l[e + 1] == ' ') &&
+            !SlashBeforeQuote(l, e + 1))
+            break;
+        ++e;
+    }
+    if (e == segBegin) return false;
+    begin = segBegin;
+    end = e;
+    return true;
+}
+
+// The folders of a Windows install that belong to no one.
+bool IsSharedUserFolder(std::string_view segment) {
+    std::string low(segment);
+    for (char& c : low) c = Lower(c);
+    return low == "public" || low == "default" || low == "default user" || low == "all users";
+}
+
+// The text a mark holds as the redactor compares it: the value the mark function writes.
+std::string MarkedValue(std::string_view mark) {
+    return std::string(mark.substr(kNameOpen.size(), mark.size() - kNameOpen.size() - kClose.size()));
+}
+
 }  // namespace
 
 Redactor::Redactor(RedactContext ctx) {
-    const auto add = [this](const std::vector<std::string>& forms, bool local) {
+    pathNameTextOff_ = ctx.nameTextPathRulesOff;
+    const auto add = [this](const std::vector<std::string>& forms, const char* token) {
         std::vector<std::string> kept;
         for (const std::string& f : forms)
             if (!f.empty() && std::find(kept.begin(), kept.end(), f) == kept.end()) kept.push_back(f);
         std::stable_sort(kept.begin(), kept.end(),
                          [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
-        for (std::string& f : kept) folders_.push_back({std::move(f), local});
+        for (std::string& f : kept) folders_.push_back({std::move(f), token});
     };
-    add(ctx.localAppDataForms, true);
-    add(ctx.profileForms, false);
+    if (!pathNameTextOff_) {
+        add(ctx.localAppDataForms, "%LOCALAPPDATA%");
+        add(ctx.profileForms, "%USERPROFILE%");
+        add(ctx.gameForms, "%GAME%");
+        startsRule_[static_cast<unsigned char>('\\')] = true;  // the \Users\ rule's first byte
+        startsRule_[static_cast<unsigned char>('/')] = true;
+    }
+    for (const std::string& n : ctx.selfNames)
+        if (!n.empty()) selfNames_.insert(MarkedValue(ue_wrap::log::Name(n)));
     if (ctx.selfPlayerId.size() == 32) selfPlayer8_ = ctx.selfPlayerId.substr(0, 8);
     if (ctx.selfKey.size() >= 12 && StartsWith(ctx.selfKey, "gen:")) selfKey8_ = ctx.selfKey.substr(4, 8);
 
-    startsRule_[0xE2] = true;  // the address mark's first byte
+    startsRule_[0xE2] = true;  // the marks' first byte
     startsRule_[static_cast<unsigned char>('i')] = true;
     startsRule_[static_cast<unsigned char>('g')] = true;
     for (int c = 0; c < 256; ++c)
@@ -236,6 +308,65 @@ std::string Redactor::KeyToken(std::string_view first8) {
     return "key#" + std::to_string(it->second);
 }
 
+// A name or a text counts in the order its value first appears, which is the order of the zip's
+// entries and of the lines in each; never a sort, a hash or a length, which would tell a reader
+// something about the name.
+std::string Redactor::NameToken(std::string_view value) {
+    if (selfNames_.count(std::string(value)) != 0) return "name#self";
+    const auto it = names_.emplace(std::string(value), static_cast<int>(names_.size()) + 1).first;
+    return "name#" + std::to_string(it->second);
+}
+
+std::string Redactor::TextToken(std::string_view value) {
+    const auto it = texts_.emplace(std::string(value), static_cast<int>(texts_.size()) + 1).first;
+    return "text#" + std::to_string(it->second);
+}
+
+std::string Redactor::UserToken(std::string_view segment) {
+    std::string key(segment);
+    for (char& c : key) c = Lower(c);
+    const auto it = users_.emplace(key, static_cast<int>(users_.size()) + 1).first;
+    return "user#" + std::to_string(it->second);
+}
+
+bool Redactor::ApplyMark(std::string_view line, size_t& at, std::string& out) {
+    enum class Kind { Addr, Name, Text } kind;
+    if (line.substr(at, kOpen.size()) == kOpen) kind = Kind::Addr;
+    else if (line.substr(at, kNameOpen.size()) == kNameOpen) kind = Kind::Name;
+    else if (line.substr(at, kTextOpen.size()) == kTextOpen) kind = Kind::Text;
+    else return false;
+    const size_t valueBegin = at + kOpen.size();  // the three opens are one length
+    const size_t close = line.find(kClose, valueBegin);
+    const bool keep = kind != Kind::Addr && pathNameTextOff_;
+    if (keep) {
+        // The control zip: the value stays, the mark goes.
+        out.append(line.substr(valueBegin, close == kNone ? kNone : close - valueBegin));
+        at = close == kNone ? line.size() : close + kClose.size();
+        return true;
+    }
+    unsigned& count = kind == Kind::Addr ? counts_.addresses : kind == Kind::Name ? counts_.names : counts_.texts;
+    ++count;
+    if (close == kNone) {
+        out += kind == Kind::Addr ? "addr#?(open)" : kind == Kind::Name ? "name#?(open)" : "text#?(open)";
+        at = line.size();
+        return true;
+    }
+    const std::string_view value = line.substr(valueBegin, close - valueBegin);
+    out += kind == Kind::Addr ? AddressToken(value) : kind == Kind::Name ? NameToken(value) : TextToken(value);
+    at = close + kClose.size();
+    return true;
+}
+
+bool Redactor::ApplyUsersPath(std::string_view line, size_t& at, std::string& out) {
+    size_t begin = 0, end = 0;
+    if (!UsersSegment(line, at, begin, end) || IsSharedUserFolder(line.substr(begin, end - begin))) return false;
+    out.append(line.data() + at, begin - at);
+    out += UserToken(line.substr(begin, end - begin));
+    ++counts_.users;
+    at = end;
+    return true;
+}
+
 void Redactor::Learn(std::string_view line) {
     const size_t n = line.size();
     size_t i = 0;
@@ -265,18 +396,7 @@ std::string Redactor::Apply(std::string_view line) {
         if (i >= n) break;
         const char c = line[i];
 
-        if (static_cast<unsigned char>(c) == 0xE2 && line.substr(i, kOpen.size()) == kOpen) {
-            const size_t valueBegin = i + kOpen.size();
-            const size_t close = line.find(kClose, valueBegin);
-            ++counts_.addresses;
-            if (close == kNone) {
-                out += "addr#?(open)";
-                return out;
-            }
-            out += AddressToken(line.substr(valueBegin, close - valueBegin));
-            i = close + kClose.size();
-            continue;
-        }
+        if (static_cast<unsigned char>(c) == 0xE2 && ApplyMark(line, i, out)) continue;
         if (c == 'i' && line.substr(i, 3) == "ip:" && (i == 0 || !IsWordChar(line[i - 1]))) {
             const size_t valueBegin = i + 3;
             const size_t valueEnd = GnsValueEnd(line, valueBegin);
@@ -287,16 +407,17 @@ std::string Redactor::Apply(std::string_view line) {
                 continue;
             }
         }
-        bool folder = false;
-        for (const Folder& f : folders_) {
-            if (!MatchFolder(line, i, f)) continue;
-            out += f.local ? "%LOCALAPPDATA%" : "%USERPROFILE%";
+        // The longest form that matches: the game's folder may sit inside the profile's, and its form says more.
+        const Folder* folder = nullptr;
+        for (const Folder& f : folders_)
+            if ((!folder || f.bytes.size() > folder->bytes.size()) && MatchFolder(line, i, f)) folder = &f;
+        if (folder) {
+            out += folder->token;
             ++counts_.profile;
-            i += f.bytes.size();
-            folder = true;
-            break;
+            i += folder->bytes.size();
+            continue;
         }
-        if (folder) continue;
+        if (!pathNameTextOff_ && IsSlash(c) && ApplyUsersPath(line, i, out)) continue;
         if (c == 'g' && line.substr(i, 4) == "gen:" && (i == 0 || !IsWordChar(line[i - 1]))) {
             const size_t hexBegin = i + 4;
             size_t e = hexBegin;

@@ -14,12 +14,17 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/build_trust/build_trust.h"
 #include "coop/game_build/game_build.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/config/config_report.h"
 #include "coop/net/peer_identity.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
+#include "coop/player/roster_ledger.h"
+#include "coop/session/player_handshake.h"
 #include "coop/session/shutdown.h"
+#include "coop/text/utf8_codec.h"
 #include "coop/version.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -31,6 +36,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -84,8 +90,24 @@ struct Capture {
     int slot = -1;              // -1 = none (solo, or not yet assigned)
     int players = 0;
     std::string gameMode, selfId, selfKey;
+    std::vector<std::string> selfNames;  // this player's name in every form the process used
+    bool controlRun = false;             // the drill's second zip: the name, text and path rules off
     std::string utc, stamp;     // ISO 8601 Z, and yyyymmdd-hhmmss for the zip's name
 };
+
+// The names this process called the local player, UTF-8 and distinct: the one it asked for, the one
+// the host assigned (the roster's), the one on screen, and the one in the ini.
+std::vector<std::string> SelfNames(int slot) {
+    std::vector<std::string> names;
+    const auto add = [&names](const std::string& n) {
+        if (!n.empty() && std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
+    };
+    add(coop::text::ToUtf8Exact(coop::player_handshake::RequestedNickname()));
+    add(coop::text::ToUtf8Exact(coop::player_handshake::LocalNickname()));
+    if (slot >= 0) add(coop::text::ToUtf8Exact(coop::roster_ledger::DisplayName(slot)));
+    add(coop::config::ResolveString(coop::config_registry::rows::net_nick));
+    return names;
+}
 
 Capture CaptureOnGameThread() {
     Capture c;
@@ -102,6 +124,7 @@ Capture CaptureOnGameThread() {
     if (ue_wrap::game_rules::ReadLocal(rules)) c.gameMode = rules.gamemodeName;
     c.selfId = coop::net::peer_identity::LocalGuid();
     c.selfKey = coop::net::peer_identity::LocalIdentityString();
+    c.selfNames = SelfNames(c.slot);
     const std::time_t now = std::time(nullptr);
     std::tm tm{};
     ::gmtime_s(&tm, &now);
@@ -352,6 +375,8 @@ Status Build(const Form& form, const Capture& cap) {
     RemoveLeftovers(fs::path(reports), fs::path(tmpDir));
 
     RedactContext ctx = ReadThisMachine(cap.selfId, cap.selfKey);
+    ctx.selfNames = cap.selfNames;
+    ctx.nameTextPathRulesOff = cap.controlRun;
     std::string iniText;
     const coop::config::IniReport iniRead = coop::config::IniTextForReport(iniText);
     const bool iniOk = iniRead == coop::config::IniReport::Ok;
@@ -430,7 +455,8 @@ Status Build(const Form& form, const Capture& cap) {
     meta["reporter"] = "player#self";
     const RedactCounts& counts = redactor.Counts();
     meta["redactions"] = {{"profile", counts.profile}, {"players", counts.players},
-                          {"keys", counts.keys}, {"addresses", counts.addresses}, {"codes", counts.codes}};
+                          {"keys", counts.keys}, {"addresses", counts.addresses}, {"codes", counts.codes},
+                          {"names", counts.names}, {"texts", counts.texts}, {"users", counts.users}};
     Json leftOut = Json::object();
     for (const Entry& e : entries)
         if (!e.leftOut.empty()) leftOut[e.name] = e.leftOut;
@@ -484,13 +510,14 @@ void WorkerMain(const Form& form, const Capture& cap) {
 
 }  // namespace
 
-bool Request(Form form) {
+bool Request(Form form, bool controlRun) {
     if (ValidateForm(form) != nullptr) return false;
     try {
         if (!ClaimBuilding()) return false;
-        ue_wrap::game_thread::Post([form = std::move(form)]() mutable {
+        ue_wrap::game_thread::Post([form = std::move(form), controlRun]() mutable {
             try {
                 Capture cap = CaptureOnGameThread();
+                cap.controlRun = controlRun;
                 ue_wrap::log::Flush();
                 std::thread([form = std::move(form), cap = std::move(cap)] { WorkerMain(form, cap); })
                     .detach();

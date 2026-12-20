@@ -11,6 +11,7 @@ CFG_FLAG(devkeys, "devkeys", "dev", false, nullptr,
     "Enable the developer hotkeys.")
 CFG_STRING(save, "save", "dev", "s_may2026", "VOTVCOOP_SAVE", false,
     "Test framework: the save slot name loaded at auto-start.")
+CFG_ROWFLAGS(save, kRowPersonText)
 CFG_STRING(public_master_override, "public_master_override", "dev", "", "VOTVCOOP_DEV_PUBLIC_MASTER", false,
     "Test framework: the address the Public tab's master answers at instead of the production one "
     "(host:port, TLS; http:// for a cleartext fixture), so a lab run never contacts the production "
@@ -204,8 +205,11 @@ CFG_ENUM(stats_probe, "stats_probe", "dev", "off", "off|on|red", "VOTVCOOP_STATS
 CFG_ENUM(stat_order_drill, "stat_order_drill", "dev", "off", "off|on|red|redjoin", "VOTVCOOP_STAT_ORDER_DRILL",
     "Drill (the HOST): order and query a client's stats and effects and check every answer -- red expects a wrong "
     "answer, redjoin the host's effect on the joiner.")
-CFG_ENUM(bug_report_drill, "bug_report_drill", "dev", "off", "off|on|red", "VOTVCOOP_BUG_REPORT_DRILL",
-    "The bug-report drill: plants values, saves a report, opens it and judges it (red: plants an address unmarked).")
+CFG_ENUM(bug_report_drill, "bug_report_drill", "dev", "off", "off|on|red|names|namesred", "VOTVCOOP_BUG_REPORT_DRILL",
+    "The bug-report drill: plants values, saves a report, opens it and judges it (red: plants an address unmarked). "
+    "names (BOTH peers, each with its own distinctive net.nick, the host with net.lobby_name and net.description set and a "
+    "save slot of a distinctive name): the host kicks the client with a reason, then each peer saves a report and a control "
+    "report with the name rules off, and prints where; judge_zips.py judges the four zips. namesred types the own name into the form.")
 // The cheat tools drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_cheat.inc"
 CFG_ENUM(grants_drill, "grants_drill", "dev", "off", "off|grant|none|hostdeny", "VOTVCOOP_GRANTS_DRILL",

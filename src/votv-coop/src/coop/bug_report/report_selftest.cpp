@@ -77,13 +77,13 @@ void FolderCases(Checker& check, bool breakIt) {
     Case(check, "profile", "UE4SS host: 'C:\\Users\\Pat Example\\Downloads\\a09n\\ue4ss.dll'",
          "UE4SS host: '%USERPROFILE%\\Downloads\\a09n\\ue4ss.dll'", fx);
     Case(check, "profile, other case", "c:\\users\\pat example\\x", "%USERPROFILE%\\x", fx);
-    Case(check, "a longer name is not the folder", "C:\\Users\\Pat Examples\\x",
-         "C:\\Users\\Pat Examples\\x", fx);
+    Case(check, "a longer name is not the folder, but it is a user's", "C:\\Users\\Pat Examples\\x",
+         "C:\\Users\\user#1\\x", fx);
     Case(check, "profile before a paren", "(C:\\Users\\Pat Example)", "(%USERPROFILE%)", fx);
     Case(check, "profile before a comma", "C:\\Users\\Pat Example, x", "%USERPROFILE%, x", fx);
     Case(check, "profile before a sentence's end", "at C:\\Users\\Pat Example.", "at %USERPROFILE%.", fx);
     Case(check, "a dot that continues the name", "C:\\Users\\Pat Example.old\\x",
-         "C:\\Users\\Pat Example.old\\x", fx);
+         "C:\\Users\\user#1\\x", fx);
     Case(check, "profile before CR", "C:\\Users\\Pat Example\r", "%USERPROFILE%\r", fx);
     Case(check, "LocalLow falls to the profile form",
          "C:\\Users\\Pat Example\\AppData\\LocalLow\\x", "%USERPROFILE%\\AppData\\LocalLow\\x", fx);
@@ -194,14 +194,27 @@ void ConfigCases(Checker& check) {
               A("home.example.org:10443"),
           "net.master_custom, a master of its own");
     check(CR::ValueForLog(nullptr, "x") == "<not shown>", "a null row");
+    check(CR::ValueForLog(row("net.nick"), "Bob") == ue_wrap::log::Name("Bob"), "net.nick, a name");
+    check(CR::ValueForLog(row("net.nick"), row("net.nick")->defS) == row("net.nick")->defS,
+          "net.nick, its default");
+    check(CR::ValueForLog(row("net.description"), "a few words") == ue_wrap::log::Text("a few words"),
+          "net.description, a text");
+    check(CR::ValueForLog(row("net.description"), "") == "", "net.description, its default");
+    check(CR::ValueForLog(row("net.lobby_name"), "Bob's game") == ue_wrap::log::Text("Bob's game"),
+          "net.lobby_name, a text");
+    check(CR::ValueForLog(row("net.server"), "bob") == ue_wrap::log::Text("bob"), "net.server, a text");
+    check(CR::ValueForLog(row("voice.mic_device"), "Headset") == ue_wrap::log::Text("Headset") &&
+              CR::ValueForLog(row("voice.output_device"), "Speakers") == ue_wrap::log::Text("Speakers"),
+          "the audio devices, texts");
 
     const std::vector<std::string> in = {"[net]", "; peer=203.0.113.5", "net.lobby_password=hunter2",
                                          "net.peer=203.0.113.5", "net.peer=127.0.0.1",
-                                         "net.lobby_pasword=hunter2", "=x", "voice.mode=activation",
+                                         "net.lobby_pasword=hunter2", "=x", "voice.mode=activation", "net.nick=Bob",
                                          "[net] ; free text 203.0.113.5"};
     const std::vector<std::string> want = {"[net]", "net.lobby_password=<set>",
                                            "net.peer=" + A("203.0.113.5"), "net.peer=127.0.0.1",
                                            "net.lobby_pasword=<not shown>", "voice.mode=activation",
+                                           "net.nick=" + ue_wrap::log::Name("Bob"),
                                            "[net]"};
     check(coop::config::IniLinesForReport(in) == want, "the ini's report form");
 }
@@ -257,10 +270,101 @@ void FormCases(Checker& check) {
     g.contact = "c";
     check(ReportText(g) == "What happened:\na\n\nWhat you expected:\nb\n\nContact: c\n", "the report's text");
 
-    check(IsReadableLogFormat("log format 1") && IsReadableLogFormat("log format 1\r"),
+    check(IsReadableLogFormat("log format 2") && IsReadableLogFormat("log format 2\r"),
           "this build's log format");
-    check(!IsReadableLogFormat("log format 2") && !IsReadableLogFormat("[12:00:00] [INFO ] x"),
-          "another log format");
+    check(!IsReadableLogFormat("log format 1") && !IsReadableLogFormat("log format 3") &&
+              !IsReadableLogFormat("[12:00:00] [INFO ] x"),
+          "another log format, an older one left out");
+}
+
+// The name and text marks as the redactor reads them, and the paths of other people's accounts.
+void NameCases(Checker& check) {
+    namespace L = ue_wrap::log;
+    RedactContext fx = Fixture();
+    fx.selfNames = {"Pat Example", "\xD0\x9F\xD0\xB0\xD1\x82"};
+    {
+        Redactor r(fx);
+        check(r.Apply("asked '" + L::Name("Ann") + "' -> '" + L::Name("Ann2") + "'") == "asked 'name#1' -> 'name#2'",
+              "names count in the order they first appear");
+        check(r.Apply(L::Name("Ann") + " left") == "name#1 left", "equal names share a number");
+        check(r.Apply(L::Name("Pat Example")) == "name#self", "the reporter's own name");
+        check(r.Apply(L::Name(std::wstring(L"\x041F\x0430\x0442"))) == "name#self", "the own name, wide and Cyrillic");
+        check(r.Apply(L::Name(std::wstring(L"\x0411\x043E\x0431"))) == "name#3", "another wide Cyrillic name");
+        check(r.Apply(L::Text("Ann") + " " + L::Text("a b") + " " + L::Text("Ann")) == "text#1 text#2 text#1",
+              "texts count apart from names");
+        check(r.Apply(L::Name(std::string("a") + L::kAddrClose + "b")) == "name#4", "a nested bracket stays inside its mark");
+        check(r.Apply(L::Name(std::string_view("a\0b\r\nc", 6))) == "name#5", "NUL, CR and LF stay inside the mark");
+        check(r.Counts().names == 8 && r.Counts().texts == 3, "names and texts counted by replacement");
+    }
+    Case(check, "a name mark with no close", "x " + L::Name("Ann").substr(0, 10), "x name#?(open)", fx);
+    Case(check, "a text mark with no close", "x " + L::Text("Ann").substr(0, 10) + " y", "x text#?(open)", fx);
+
+    RedactContext off = fx;
+    off.nameTextPathRulesOff = true;
+    Case(check, "the control run keeps names, texts and every path",
+         "n " + L::Name("Ann") + " t " + L::Text("a b") + " C:\\Users\\Pat Example\\x C:\\Users\\Bob\\y " + A("203.0.113.7"),
+         "n Ann t a b C:\\Users\\Pat Example\\x C:\\Users\\Bob\\y addr#1(v4,public)", off);
+
+    Redactor users(fx);
+    const auto user = [&](const std::string& in) { return users.Apply(in); };
+    check(user("C:\\Users\\Bob\\Desktop") == "C:\\Users\\user#1\\Desktop", "another account's folder");
+    check(user("C:/Users/bob/x") == "C:/Users/user#1/x", "slashes and the name's case");
+    check(user("\"C:\\\\USERS\\\\Bob\\\\x\"") == "\"C:\\\\USERS\\\\user#1\\\\x\"", "doubled backslashes and the word's case");
+    check(user("\\\\?\\C:\\Users\\Ann\\x") == "\\\\?\\C:\\Users\\user#2\\x", "a long path, the next number");
+    check(user("C:\\Users\\Public\\x C:\\Users\\Default\\x C:\\Users\\Default User\\x C:\\Users\\All Users\\x") ==
+              "C:\\Users\\Public\\x C:\\Users\\Default\\x C:\\Users\\Default User\\x C:\\Users\\All Users\\x",
+          "the folders every machine has");
+    check(user("at C:\\Users\\O'Neil\\x") == "at C:\\Users\\user#3\\x", "a quote in the name");
+    check(user("copy 'C:\\Users\\Bob' ok") == "copy 'C:\\Users\\user#1' ok", "the quote that opened the path ends it");
+    check(user("C:\\Users\\Bob:x C:\\Users\\Bob*y C:\\Users\\Bob?z") == "C:\\Users\\user#1:x C:\\Users\\user#1*y C:\\Users\\user#1?z",
+          "a byte Windows forbids ends the name");
+    check(user("D:\\Users\\Bob\\x") == "D:\\Users\\user#1\\x", "any drive");
+    check(user("C:\\Users\\Pat Example\\x") == "%USERPROFILE%\\x", "the reporter's own folder is still its token");
+    check(user("C:\\MyUsers\\Bob\\x") == "C:\\MyUsers\\Bob\\x", "a folder that only ends in Users");
+    check(users.Counts().users == 10, "users counted by replacement");
+
+    Redactor ends(fx);
+    const auto end = [&](const std::string& in) { return ends.Apply(in); };
+    check(end("C:\\\\\\\\Users\\\\\\\\Dan\\\\\\\\x") == "C:\\\\\\\\Users\\\\\\\\user#1\\\\\\\\x",
+          "a path escaped twice has four slashes at each separator");
+    check(end("(C:\\Users\\Eve) failed") == "(C:\\Users\\user#2) failed", "a paren and a space end the name");
+    check(end("[C:\\Users\\Eve] x") == "[C:\\Users\\user#2] x" && end("C:\\Users\\Eve; done") == "C:\\Users\\user#2; done",
+          "a bracket and a semicolon end it, and one person keeps one number");
+    check(end("C:\\Users\\Smith, John\\x ok") == "C:\\Users\\user#3\\x ok", "a comma with a separator after it stays in the name");
+    check(end("C:\\Users\\Dan, then") == "C:\\Users\\user#1, then", "a comma with none after it ends the name");
+
+    RedactContext game = fx;
+    game.gameForms = {"D:\\Games\\Pat's VotV", "C:\\Users\\Pat Example\\Games\\VotV"};
+    Case(check, "the game's folder", "D:\\Games\\Pat's VotV\\VotV\\Binaries\\x", "%GAME%\\VotV\\Binaries\\x", game);
+    Case(check, "the game's folder inside the profile, the longer form", "C:\\Users\\Pat Example\\Games\\VotV\\x",
+         "%GAME%\\x", game);
+}
+
+// The name and text marks beside the address mark, and the strip the console reads them through.
+void MarkCases(Checker& check) {
+    namespace L = ue_wrap::log;
+    const std::string close = L::kAddrClose;
+    const std::string nameOpen = L::kNameOpen, textOpen = L::kTextOpen;
+    check(L::Name("Pat") == nameOpen + "Pat" + close, "a name mark");
+    check(L::Text("a lobby") == textOpen + "a lobby" + close, "a text mark");
+    check(L::Name(std::string("a") + close + "b") == nameOpen + "a?b" + close, "a bracket in a value");
+    check(L::Name(std::string_view("a\0b\r\n\tc", 7)) == nameOpen + "a?b???c" + close,
+          "NUL, CR, LF and a tab in a value");
+    check(L::Addr(std::string_view("1\0", 2)) == std::string(L::kAddrOpen) + "1?" + close,
+          "an address mark replaces the same bytes");
+    check(L::Name(std::wstring(L"\x041F\x0430")) == nameOpen + "\xD0\x9F" "\xD0\xB0" + close,
+          "a wide Cyrillic name is UTF-8");
+    check(L::Text(std::wstring(L"a\xD800" L"b")) == textOpen + "a?b" + close, "a lone surrogate");
+    check(L::Name(std::wstring(L"\xD83D\xDE00")) == nameOpen + "\xF0\x9F\x98\x80" + close,
+          "a surrogate pair is one character");
+
+    char buf[64];
+    const std::string line = "x '" + L::Name("Pat") + "' " + L::Addr("1.2.3.4") + " " + L::Text("t u");
+    check(L::StripMarks(line, buf, sizeof(buf)) == 19 && std::strcmp(buf, "x 'Pat' 1.2.3.4 t u") == 0,
+          "the strip keeps the values");
+    check(L::StripMarks(nameOpen + "open", buf, sizeof(buf)) == 4 && std::strcmp(buf, "open") == 0,
+          "the strip of an unclosed mark");
+    check(L::StripMarks("abcdef", buf, 4) == 3 && std::strcmp(buf, "abc") == 0, "the strip stops at its buffer");
 }
 
 // A 1500-byte line, which the logger writes whole: the smoke looks for its last word.
@@ -285,6 +389,8 @@ bool RunSelftest() {
     ConfigCases(check);
     EndpointCases(check);
     FormCases(check);
+    NameCases(check);
+    MarkCases(check);
     LongLine();
 
     if (check.pass == check.total) {

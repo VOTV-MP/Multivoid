@@ -770,6 +770,11 @@ std::string ValueForLog(const Row* row, std::string_view value) {
         if (value == (row->defS ? row->defS : "")) return std::string(value);
         return ue_wrap::log::Addr(value);
     }
+    const unsigned flags = RowFlags(row);
+    if ((flags & (kRowPersonName | kRowPersonText)) != 0) {
+        if (value == (row->defS ? row->defS : "")) return std::string(value);
+        return (flags & kRowPersonName) != 0 ? ue_wrap::log::Name(value) : ue_wrap::log::Text(value);
+    }
     return std::string(value);
 }
 
