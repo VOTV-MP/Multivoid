@@ -21,8 +21,11 @@ void Show(std::vector<std::string> lines) {
     ND::Button ok;
     ok.label = l10n::Tc("hud", "OK");
     spec.buttons.push_back(std::move(ok));
-    // An install problem stays until it is answered: a travel that takes the dialog away brings it back.
-    spec.onDropped = [lines] { Show(lines); };
+    // An install problem stays until it is answered: a travel that takes the dialog away brings it back. A dialog the kit
+    // could not show is not opened again (the kit logged it): the same failure would come back at once.
+    spec.onDropped = [lines](ND::Dropped why) {
+        if (why == ND::Dropped::Taken) Show(lines);
+    };
     ND::Open(std::move(spec));
 }
 

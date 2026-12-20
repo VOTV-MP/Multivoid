@@ -22,6 +22,7 @@ std::atomic<int> g_nav[3];   // Up, Down, Enter: key-down messages not yet taken
 
 std::atomic<ModalKeySink> g_modalSink{nullptr};   // set while a modal native surface with a key handler is up
 std::atomic<uint32_t> g_keysSeen{0};
+std::atomic<uint32_t> g_pointerMoves{0};   // WM_MOUSEMOVE / WM_NCMOUSEMOVE messages the window procedure has seen
 
 int NavSlot(uintptr_t vk) {
     switch (vk) {
@@ -90,7 +91,13 @@ void SetModalKeySink(ModalKeySink sink) { g_modalSink.store(sink, std::memory_or
 
 uint32_t ModalKeysSeen() { return g_keysSeen.load(std::memory_order_acquire); }
 
+uint32_t PointerMoves() { return g_pointerMoves.load(std::memory_order_relaxed); }
+
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+    if (msg == WM_MOUSEMOVE || msg == WM_NCMOUSEMOVE) {
+        g_pointerMoves.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
     if (msg == WM_KILLFOCUS) {
         Drop(g_escape);
         return false;

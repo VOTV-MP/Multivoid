@@ -147,8 +147,11 @@ ND::Spec Compose() {
     update.onClick = &CheckForUpdate;
     spec.buttons.push_back(std::move(cont));
     spec.buttons.push_back(std::move(update));
-    // Taken away by a level travel or the menu going without an answer: the answer is still owed, so ask again.
-    spec.onDropped = &Sync;
+    // Taken away by a level travel or the menu going without an answer: the answer is still owed, so ask again. A dialog the
+    // kit could not show is not asked again (the kit logged it): the same failure would come back at once.
+    spec.onDropped = [](ND::Dropped why) {
+        if (why == ND::Dropped::Taken) Sync();
+    };
     return spec;
 }
 

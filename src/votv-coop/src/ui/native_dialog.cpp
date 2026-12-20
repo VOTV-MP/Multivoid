@@ -8,6 +8,7 @@
 #include "ui/native_dialog.h"
 
 #include "coop/text/utf8_codec.h"
+#include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/native_surface.h"
@@ -69,6 +70,8 @@ struct Shown {
     void* root = nullptr;
     std::vector<void*> buttons;      // the widgets, in the order they sit (Back first)
     std::vector<size_t> specIndex;     // buttons[k] answers spec.buttons[specIndex[k]]
+    uint32_t movesAtBuild = 0;       // native_keys::PointerMoves() when this dialog instance was built
+    bool warnedStray = false;        // the stray-click line was said for this instance
     std::vector<CheckParts> checks;  // checks[k] is spec.checks[k]
     SF::Handle surface;
 };
@@ -98,10 +101,25 @@ void Toggle(size_t k) {
     if (fn) fn(on);
 }
 
+// A click on a button answers only after the pointer has moved since this dialog instance was built: a dialog rebuilt under a
+// still pointer (a same-tag Open) can put a different button under it, and the click meant for the widget that was there
+// must not land on this one. Slate reads the new button hovered without any move, so the window's own move count is the
+// witness, not the hover.
 void OnClicked(void* widget, void*) {
     if (!g_active) return;
-    for (size_t k = 0; k < g_cur.buttons.size(); ++k)
-        if (g_cur.buttons[k] == widget) { Answer(g_cur.specIndex[k]); return; }
+    for (size_t k = 0; k < g_cur.buttons.size(); ++k) {
+        if (g_cur.buttons[k] != widget) continue;
+        if (ui::native_keys::PointerMoves() == g_cur.movesAtBuild) {
+            if (!g_cur.warnedStray) {
+                g_cur.warnedStray = true;
+                UE_LOGI("native_dialog: a click on a button of '%s' came before any pointer move since the dialog was built -- "
+                        "ignored", g_cur.spec.tag.c_str());
+            }
+            return;
+        }
+        Answer(g_cur.specIndex[k]);
+        return;
+    }
     for (size_t k = 0; k < g_cur.checks.size(); ++k)
         if (g_cur.checks[k].button == widget) { Toggle(k); return; }
 }
@@ -144,11 +162,11 @@ void Answer(size_t specIdx) {
 void OnSurfaceReleased() {
     if (!g_active) return;
     UnbindAll();
-    std::function<void()> dropped = std::move(g_cur.spec.onDropped);
+    std::function<void(Dropped)> dropped = std::move(g_cur.spec.onDropped);
     g_cur = Shown{};
     g_active = false;
     Recount();
-    if (dropped) dropped();
+    if (dropped) dropped(Dropped::Taken);
     Pump();
 }
 
@@ -196,6 +214,7 @@ void* AddHelpMark(void* hbox, const std::string& help, bool ghost) {
     }
     NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, kMarkGapPx, 0.f, 0.f, 0.f);
     E::SetWidgetVisibility(mark, 0);       // Visible: the hover must reach it
+    // Each tooltip mints an FText that is kept on purpose (ftext_utils.cpp:106-108), bounded by the dialog's lines.
     if (!E::SetWidgetToolTip(mark, W(help).c_str()))
         UE_LOGW("native_dialog: a tooltip did not set -- its (?) shows nothing on hover");
     return mark;
@@ -260,6 +279,8 @@ void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spe
         NS::SetSlotPadding(cslot, P::off::UButtonSlot_Padding, kLabelSidePx, 6.f, kLabelSidePx, 6.f);
     }
     U::SetContent(box, btn);
+    // A focused button is pressed by Space or Enter: the dialog's keys are the surface's, and the click counts only by pointer.
+    *(reinterpret_cast<uint8_t*>(btn) + P::off::UButton_IsFocusable) = 0;
     NS::AddHFill(row, box, 0.f, NS::kFill, NS::kFill);
     Passive(box);
     return btn;
@@ -398,6 +419,7 @@ bool Build(Shown& out) {
         out.specIndex.push_back(i);
     }
     out.root = root;
+    out.movesAtBuild = ui::native_keys::PointerMoves();
     return true;
 }
 
@@ -411,7 +433,7 @@ void Pump() {
             UE_LOGE("native_dialog: could not build dialog '%s' (%zu buttons) -- dropped", s.spec.tag.c_str(),
                     s.spec.buttons.size());
             Recount();
-            if (s.spec.onDropped) s.spec.onDropped();   // never answered: its owner is told once, as at a level travel
+            if (s.spec.onDropped) s.spec.onDropped(Dropped::Failed);   // told it failed: a reopen would fail again
             continue;
         }
         SF::Callbacks cb;
@@ -421,11 +443,12 @@ void Pump() {
         if (!s.surface.valid()) {
             UE_LOGE("native_dialog: the surface refused dialog '%s' -- dropped", s.spec.tag.c_str());
             Recount();
-            if (s.spec.onDropped) s.spec.onDropped();
+            if (s.spec.onDropped) s.spec.onDropped(Dropped::Failed);
             continue;
         }
         bool bound = true;
-        for (void* b : s.buttons) bound = WC::BindClicked(b, &OnClicked) && bound;
+        for (void* b : s.buttons)
+            bound = WC::BindClicked(b, &OnClicked) && bound;
         for (const CheckParts& c : s.checks) bound = WC::BindClicked(c.button, &OnClicked) && bound;
         if (!bound) UE_LOGE("native_dialog: a button of '%s' could not be bound -- only the keys answer it, and its checks do not flip",
                             s.spec.tag.c_str());

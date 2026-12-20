@@ -30,10 +30,12 @@ std::string KeyOf(const JP::Notice& n) {
 
 void Sync();
 
-// The dialog was removed by a level travel or the menu going without an answer: the notice still stands, so say it again.
-void OnDropped() {
+// The dialog was removed by a level travel or the menu going without an answer: the notice still stands, so say it again. A
+// dialog the kit could not show is not said again (the kit logged it): the same failure would come back at once; the next
+// announcement of the notice tries afresh.
+void OnDropped(ND::Dropped why) {
     g_shownKey.clear();
-    Sync();
+    if (why == ND::Dropped::Taken) Sync();
 }
 
 ND::Spec Compose(const JP::Notice& notice) {

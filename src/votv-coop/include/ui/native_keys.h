@@ -49,7 +49,12 @@ void SetModalKeySink(ModalKeySink sink);
 // event a drill waits on to know a posted key has been handled. Any thread.
 uint32_t ModalKeysSeen();
 
-// Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's navigation keys, and
+// How many pointer moves (WM_MOUSEMOVE, WM_NCMOUSEMOVE) the window procedure has seen: a hand's and a drill's posted one alike.
+// A screen that must not take a click made for what stood under a still pointer remembers it when it is built and answers
+// only after it has advanced. Any thread.
+uint32_t PointerMoves();
+
+// Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's navigation keys, counts the pointer's moves, and
 // drops a press in progress when the window loses the keyboard, whose release it will never see. True when a modal key sink consumed the
 // message (the caller drops it: the game must not see it).
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);

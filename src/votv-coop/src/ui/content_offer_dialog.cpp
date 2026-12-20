@@ -81,9 +81,10 @@ void PostChoices(const offer_prompt::Snapshot& snap, bool download) {
 
 void Sync();
 
-// The game took the dialog away unanswered (a level travel, the menu going): the question is still owed, so ask it again.
-void OnDropped() {
-    if (offer_prompt::IsOpen()) Sync();
+// The game took the dialog away unanswered (a level travel, the menu going): the question is still owed, so ask it again. A
+// dialog the kit could not show is not asked again: the same failure would come back at once.
+void OnDropped(ND::Dropped why) {
+    if (why == ND::Dropped::Taken && offer_prompt::IsOpen()) Sync();
 }
 
 ND::Spec Compose(const offer_prompt::Snapshot& snap) {

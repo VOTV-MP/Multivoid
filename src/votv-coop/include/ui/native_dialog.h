@@ -7,9 +7,10 @@
 // opens it; the kit builds the widget tree when the dialog's turn comes and a viewport exists, so Open is safe at boot and from
 // any thread. Texts arrive already in the player's language. One dialog is up at a time; the rest wait in the order they were
 // opened. A button's click, and Escape / Enter for the button of that role, close the dialog FIRST and then run the handler; a
-// dialog whose answer is consent turns Enter off (Spec::enterAnswers) so a stray key gives none.
-// A dialog removed by a level travel (or by the menu going) is not answered: its `onDropped` runs instead, so an owner whose
-// question is still owed opens it again.
+// dialog whose answer is consent turns Enter off (Spec::enterAnswers) so a stray key gives none. A button's click counts only
+// after the pointer has moved since the dialog was built (a same-tag Open rebuilds it under a still pointer).
+// A dialog removed by a level travel (or the menu going) is not answered: `onDropped` runs with Dropped::Taken, and an owner
+// whose question is owed opens it again. One the kit could not build or show runs it with Dropped::Failed: never reopen it.
 //
 // Game thread for everything except Open and IsOpen.
 
@@ -27,6 +28,10 @@ enum class Tone { Body, Detail };
 
 // Back sits at the left and answers Escape; Confirm sits at the right and answers Enter. A lone button is centred and answers both.
 enum class Role { Back, Confirm };
+
+// Why a dialog left unanswered: the game took its surface away (a level travel, the menu going), or the kit could not build or
+// show it (logged once, naming the tag).
+enum class Dropped { Taken, Failed };
 
 struct Line {
     std::string text;      // UTF-8; wrapped to the window's width
@@ -57,7 +62,7 @@ struct Spec {
     std::vector<Button> buttons;       // one or two
     bool enterAnswers = true;          // false: Enter answers nothing (a lone-button dialog included); Escape still answers Back
     int width = 512;                   // the window's width in Slate units
-    std::function<void()> onDropped;   // the dialog was taken away unanswered
+    std::function<void(Dropped)> onDropped;   // the dialog left unanswered; reopen only on Dropped::Taken
 };
 
 // Queues the dialog (any thread; from another thread than the game's it is posted). It shows when no other dialog is up and a

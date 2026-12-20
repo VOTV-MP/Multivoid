@@ -21,6 +21,8 @@
 #include "ue_wrap/engine/engine_save.h"
 #include "ue_wrap/engine/input_mode.h"
 #include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ui/boot_warning_dialog.h"
 #include "ui/native_dialog.h"
@@ -148,7 +150,9 @@ void OpenSample() {
     confirm.onClick = [] { g_confirm.fetch_add(1); };
     spec.buttons.push_back(std::move(back));
     spec.buttons.push_back(std::move(confirm));
-    spec.onDropped = [] { g_dropped.fetch_add(1); };
+    spec.onDropped = [](ND::Dropped why) {
+        if (why == ND::Dropped::Taken) g_dropped.fetch_add(1);
+    };
     ND::Open(std::move(spec));
 }
 
@@ -374,6 +378,159 @@ bool OfferLeg(int base, const wchar_t* shot) {
     return true;
 }
 
+// The pointer walked onto the widget `widgetOf` names and left there, with nothing pressed. The caller releases the pointer.
+bool WalkOnto(PC::Aim& aim, const std::function<void*()>& widgetOf) {
+    int outcome = 0;   // 0 going, 1 on it, 2 invalid
+    const char* text = "";
+    Q([] { ui::native_pointer::Hold(); return true; });
+    const uint64_t start = ::GetTickCount64();
+    while (outcome == 0) {
+        if (::GetTickCount64() - start > kBoundMs) {
+            outcome = 2;
+            text = "timed out waiting for the pointer to reach the dialog's button";
+            break;
+        }
+        Q([&] {
+            if (MovedNow()) { outcome = 2; text = kMovedText; return true; }
+            void* const btn = widgetOf();
+            if (!btn) { outcome = 2; text = "the dialog has no such widget to walk onto"; return true; }
+            switch (PC::AimAtWidget(aim, btn)) {
+            case PC::Aimed::Wait:     break;
+            case PC::Aimed::NoWindow: outcome = 2; text = "the game window was not found to post to"; break;
+            case PC::Aimed::Covered:  outcome = 2; text = PC::kCoveredText; break;
+            case PC::Aimed::On:       outcome = 1; break;
+            }
+            return true;
+        });
+        if (outcome == 0) ::Sleep(30);
+    }
+    return outcome == 1 || Say(RV::Outcome::Invalid, "%s", text);
+}
+
+// A press and a release posted at the pointer where it stands, with no move before them: the click of a hand that did not move
+// (the offer was rebuilt under it). True when the press landed on `widgetOf`'s widget and the click was handled to its end;
+// else the verdict is said (INVALID: the pointer was not on that widget, so there was no stale click to judge).
+bool ClickInPlace(PC::Aim& aim, const std::function<void*()>& widgetOf) {
+    enum class S { Down, Land, Handled };
+    S state = S::Down;
+    int outcome = 0;   // 0 going, 1 handled, 2 invalid
+    const char* text = "";
+    const uint64_t start = ::GetTickCount64();
+    while (outcome == 0) {
+        if (::GetTickCount64() - start > kBoundMs) {
+            outcome = 2;
+            text = "timed out waiting for the click in place";
+            break;
+        }
+        Q([&] {
+            if (MovedNow()) { outcome = 2; text = kMovedText; return true; }
+            void* const btn = widgetOf();
+            if (!btn) { outcome = 2; text = "the dialog has no such widget to press"; return true; }
+            switch (state) {
+            case S::Down:
+                if (PC::PostDown(aim, nullptr) == PC::Pressed::Sent) state = S::Land;
+                else { outcome = 2; text = "the game window was not found to post to"; }
+                break;
+            case S::Land:
+                switch (PC::AwaitPress(aim, btn, "the rebuilt button")) {
+                case PC::Landing::Wait:   break;
+                case PC::Landing::Landed:
+                    if (PC::PostUp(aim)) state = S::Handled;
+                    else { outcome = 2; text = "the game window was not found to post to"; }
+                    break;
+                case PC::Landing::Lost:
+                case PC::Landing::GaveUp:
+                    PC::PostUp(aim);   // the down is out: release it
+                    outcome = 2;
+                    text = "the pointer in place did not press the rebuilt button: the rebuild did not put the button under it";
+                    break;
+                }
+                break;
+            case S::Handled:
+                if (PC::ClickHandled(aim)) outcome = 1;
+                break;
+            }
+            return true;
+        });
+        if (outcome == 0) ::Sleep(30);
+    }
+    return outcome == 1 || Say(RV::Outcome::Invalid, "%s", text);
+}
+
+// A replace rebuilds the dialog (a Merge opens the same tag again), and a click made for what stood under a still pointer must
+// not land on the new button there. There is one content kind (kKindCount is 1), so no second kind can arrive: the Merge is the
+// same kind with a new tally. It shows that the player's untick survives the rebuild and that the dialog's pointer gate holds: a
+// click in place on the rebuilt Download, with no pointer move since the build, is ignored whatever Slate reads hovered, and a
+// walked click (it posts a move first) answers Pictures=No.
+bool MergeLeg(int base) {
+    const int no = static_cast<int>(SM::Answer::No);
+    g_offerPosts.store(0);
+    Q([] { OpenOffer(); return true; });
+    if (!WaitUntil("the content offer to show", [] { return ND::IsShown(); })) return false;
+    if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+    if (!ClickOn([] { return ND::CheckWidget(0); }, false)) return false;   // untick Pictures
+    if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+    if (Q([] { return !ND::IsOpen() || g_offerPosts.load() != 0; }))
+        return Say(RV::Outcome::Fail, "content_offer merge: a click on the Pictures check answered the offer");
+    // The pointer onto Download and left there: the rebuild below puts a new Download under it.
+    struct PointerGuard {
+        ~PointerGuard() { Q([] { ui::native_pointer::Release(); return true; }); }
+    } guard;
+    const auto download = [] { return ND::ButtonWidget(ND::Role::Confirm); };
+    PC::Aim aim;
+    if (!WalkOnto(aim, download)) return false;
+    Q([] {
+        coop::content_policy::offer::Entry entry;
+        entry.kind = coop::content_policy::Kind::Pictures;
+        entry.tally.count = 40;
+        entry.tally.bytes = 9100000;
+        OP::Merge(&entry, 1);
+        return true;
+    });
+    // The rebuilt dialog, laid out: its Download's rect is the same on two reads in a row.
+    ue_wrap::FVector2D prevTl{}, prevSz{};
+    bool havePrev = false;
+    if (!WaitUntil("the rebuilt offer to be laid out", [&] {
+            void* const btn = download();
+            ue_wrap::FVector2D tl{}, sz{};
+            if (!ND::IsShown() || !btn || !ue_wrap::umg::WidgetScreenRect(btn, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
+                havePrev = false;
+                return false;
+            }
+            const bool same = havePrev && tl.X == prevTl.X && tl.Y == prevTl.Y && sz.X == prevSz.X && sz.Y == prevSz.Y;
+            prevTl = tl;
+            prevSz = sz;
+            havePrev = true;
+            return same;
+        }))
+        return false;
+    if (!ClickInPlace(aim, download)) return false;
+    if (Q([] { return !ND::IsOpen() || g_offerPosts.load() != 0; }))
+        return Say(RV::Outcome::Fail, "content_offer merge: a click on the rebuilt Download with no pointer move since the build "
+                   "answered the offer");
+    UE_LOGI("native_dialog_drill: content_offer merge: the click in place on the rebuilt Download was ignored");
+    if (!ClickAnswer(ND::Role::Confirm)) return false;   // the walk enters it first
+    if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+    int posts = 0, pictures = -1, held = 0;
+    bool remember = true;
+    Q([&] {
+        posts = g_offerPosts.load();
+        pictures = g_offerPictures.load();
+        remember = g_offerRemember.load();
+        held = SF::HeldCount();
+        return true;
+    });
+    if (posts != 1)
+        return Say(RV::Outcome::Fail, "content_offer merge: the walked click on Download posted %d answers, expected 1", posts);
+    if (pictures != no || remember)
+        return Say(RV::Outcome::Fail, "content_offer merge: Download posted Pictures=%d remember=%d, expected Pictures=No (%d) "
+                   "remember=0: the untick did not survive the Merge", pictures, remember ? 1 : 0, no);
+    if (held != base)
+        return Say(RV::Outcome::Fail, "content_offer merge: %d surfaces still held after Download, expected %d", held, base);
+    UE_LOGI("native_dialog_drill: content_offer merge answered by Download -- the untick was kept, Pictures=No, closed");
+    return true;
+}
+
 bool WorldLeg(int base) {
     UE_LOGI("native_dialog_drill: loading the save from the menu");
     g_gen.store(0);   // the save load changes the world, and the drill asked for it
@@ -490,6 +647,7 @@ DWORD WINAPI Thread(LPVOID) {
         if (!RunCase(c, base)) return 0;
     OP::SetAnswerObserver(&OnOfferAnswer);
     if (!OfferLeg(base, nullptr)) return 0;
+    if (!MergeLeg(base)) return 0;
     if (!WorldLeg(base)) return 0;
     RV::Say(kTag, RV::Outcome::Pass);
     return 0;
