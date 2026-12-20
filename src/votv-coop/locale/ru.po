@@ -397,15 +397,15 @@ msgid "%d on the host's network"
 msgstr "%d в сети хоста"
 
 #: src/ui/pause_players/pause_players_status.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d player"
-msgstr ""
+msgstr "Игроков: %d"
 
 # draft before the English changed: "No players." -> "Игроков нет."
 #: src/ui/pause_players/pause_players_status.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d players"
-msgstr ""
+msgstr "Игроков: %d"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
@@ -694,8 +694,9 @@ msgid "Anyone"
 msgstr "Любой"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
-msgstr ""
+msgstr "Любой, у кого есть этот код, может найти вашу игру, а для игры с открытым портом — и её адрес. Давайте его только друзьям."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -748,8 +749,9 @@ msgid "Ban player"
 msgstr "Забанить игрока"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Ban..."
-msgstr ""
+msgstr "Забанить..."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -782,8 +784,9 @@ msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "Назначено: %s. Щёлкните, чтобы переназначить, правый щелчок -- сбросить."
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Bring them here"
-msgstr ""
+msgstr "Перенести ко мне"
 
 #: src/coop/building/building_inert.cpp
 #, fuzzy
@@ -866,12 +869,14 @@ msgid "Code %s -- include it in a bug report"
 msgstr "Код %s -- укажите его в отчёте об ошибке"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Code works until this game ends (Online services are off)"
-msgstr ""
+msgstr "Код действует до конца этой игры (онлайн-сервисы выключены)"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Code:"
-msgstr ""
+msgstr "Код:"
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -894,8 +899,9 @@ msgid "Confirm ban"
 msgstr "Подтвердить бан"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Confirm crematorium"
-msgstr ""
+msgstr "Подтвердить крематорий"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -938,12 +944,14 @@ msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administra
 msgstr "Настройки кооператива (лимит игроков, ускорение сна, читы) находятся в разделе Администрирование > Настройки сервера."
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Copied"
-msgstr ""
+msgstr "Скопировано"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Copy"
-msgstr ""
+msgstr "Копировать"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1344,8 +1352,9 @@ msgid "Gamemode:"
 msgstr "Режим игры:"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Getting a code..."
-msgstr ""
+msgstr "Получение кода..."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy, c-format
@@ -1368,8 +1377,9 @@ msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, 
 msgstr "HOME тоже переключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстро, колесо меняет скорость."
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Hide"
-msgstr ""
+msgstr "Скрыть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1386,8 +1396,9 @@ msgstr ""
 "Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "Host"
-msgstr ""
+msgstr "Хост"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1501,8 +1512,9 @@ msgstr "Команды керфуру сейчас недоступны."
 
 # draft before the English changed: "Kick %s?" -> "Исключить %s?"
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Kick"
-msgstr ""
+msgstr "Выгнать"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1791,8 +1803,9 @@ msgid "Network stats"
 msgstr "Статистика сети"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "New code"
-msgstr ""
+msgstr "Новый код"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1815,16 +1828,19 @@ msgid "No banned players."
 msgstr "Забаненных игроков нет."
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: Online services are off"
-msgstr ""
+msgstr "Кода нет: онлайн-сервисы выключены"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: the server list is unreachable"
-msgstr ""
+msgstr "Кода нет: список серверов недоступен"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: this server list does not support codes"
-msgstr ""
+msgstr "Кода нет: этот список серверов не поддерживает коды"
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -2356,8 +2372,9 @@ msgid "Restore my vitals"
 msgstr "Восстановить мои жизненные показатели"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Restore vitals"
-msgstr ""
+msgstr "Восстановить показатели"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -2462,8 +2479,9 @@ msgstr "Выбрано: %s"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "Отправить %s в крематорий?"
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Send to the crematorium..."
-msgstr ""
+msgstr "Отправить в крематорий..."
 
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
@@ -2526,8 +2544,9 @@ msgid "Settings > Multiplayer > Custom server list"
 msgstr "Настройки > Мультиплеер > Свой список серверов"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Show"
-msgstr ""
+msgstr "Показать"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2781,13 +2800,13 @@ msgstr "Телепортироваться к хосту"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
-#| msgid "Teleport to me"
 msgid "Teleport to them"
 msgstr "Телепортировать ко мне"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr ""
+msgstr "«Телепорт», «Выгнать» и «Забанить» видны по вашим правам. Бан и крематорий просят подтверждения."
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -3365,9 +3384,9 @@ msgid "The server list is out of reach. Refresh to try again"
 msgstr "Список серверов недоступен. Обновите, чтобы повторить попытку"
 
 #: src/ui/pause_players/pause_players_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
-msgstr ""
+msgstr "Громкость и заглушение действуют только для вас: %s и остальные не услышат никакой разницы."
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -3375,12 +3394,14 @@ msgid "The world clock is not available yet -- enter a world."
 msgstr "Мировые часы пока недоступны -- зайдите в мир."
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Their voice, for you"
-msgstr ""
+msgstr "Их голос — для вас"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Their volume, for you alone"
-msgstr ""
+msgstr "Их громкость — только для вас"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -3626,8 +3647,9 @@ msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is whe
 msgstr "Запустить игровое событие. 'day N' -- день, с которого оно доступно; синее время -- когда игра его планирует."
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Try again"
-msgstr ""
+msgstr "Повторить"
 
 #: src/coop/props/container_act_request.cpp
 #, fuzzy
@@ -3788,8 +3810,9 @@ msgid "Voice volume"
 msgstr "Громкость голоса"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Volume"
-msgstr ""
+msgstr "Громкость"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4352,8 +4375,9 @@ msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "попытка появления бессонника (внутреннее условие -- может ничего не сделать)"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "joining..."
-msgstr ""
+msgstr "подключается..."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4371,12 +4395,14 @@ msgid "measuring..."
 msgstr "измерение..."
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "mic muted"
-msgstr ""
+msgstr "микрофон выключен"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "mic on"
-msgstr ""
+msgstr "микрофон включён"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy
@@ -4419,8 +4445,9 @@ msgstr ""
 "по вашему нажатию. Это уведомление вернётся при следующем запуске, пока что-то остаётся не так."
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "muted for you"
-msgstr ""
+msgstr "заглушён для вас"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4683,8 +4710,9 @@ msgid "superEgger_C invasion"
 msgstr "вторжение superEgger_C"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "talking"
-msgstr ""
+msgstr "говорит"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4802,8 +4830,9 @@ msgid "verified"
 msgstr "проверен"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "voice off"
-msgstr ""
+msgstr "голос выключен"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy

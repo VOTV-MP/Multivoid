@@ -394,15 +394,15 @@ msgid "%d on the host's network"
 msgstr "%d 个在房主的网络中"
 
 #: src/ui/pause_players/pause_players_status.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d player"
-msgstr ""
+msgstr "%d 名玩家"
 
 # draft before the English changed: "No players." -> "没有玩家。"
 #: src/ui/pause_players/pause_players_status.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%d players"
-msgstr ""
+msgstr "%d 名玩家"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
@@ -685,8 +685,9 @@ msgid "Anyone"
 msgstr "任何人"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
-msgstr ""
+msgstr "任何拿到此加入码的人都能找到你的游戏；如果是开放端口游戏，还能得到它的地址。只给朋友。"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -739,8 +740,9 @@ msgid "Ban player"
 msgstr "封禁玩家"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Ban..."
-msgstr ""
+msgstr "封禁..."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -773,8 +775,9 @@ msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "已绑定到 %s。点击重新绑定，右键清除。"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Bring them here"
-msgstr ""
+msgstr "传送到我这里"
 
 #: src/coop/building/building_inert.cpp
 #, fuzzy
@@ -856,12 +859,14 @@ msgid "Code %s -- include it in a bug report"
 msgstr "代码 %s —— 请在 bug 报告中附上"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Code works until this game ends (Online services are off)"
-msgstr ""
+msgstr "加入码在本局游戏结束前有效（在线服务已关闭）"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Code:"
-msgstr ""
+msgstr "加入码："
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -884,8 +889,9 @@ msgid "Confirm ban"
 msgstr "确认封禁"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Confirm crematorium"
-msgstr ""
+msgstr "确认送去焚化炉"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -928,12 +934,14 @@ msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administra
 msgstr "联机设置（玩家上限、睡眠加速、作弊）在「管理」>「服务器设置」里。"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Copied"
-msgstr ""
+msgstr "已复制"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Copy"
-msgstr ""
+msgstr "复制"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1328,8 +1336,9 @@ msgid "Gamemode:"
 msgstr "游戏模式："
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Getting a code..."
-msgstr ""
+msgstr "正在获取加入码..."
 
 #: src/ui/dev_menu.cpp
 #, c-format
@@ -1352,8 +1361,9 @@ msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, 
 msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Hide"
-msgstr ""
+msgstr "隐藏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1370,8 +1380,9 @@ msgstr ""
 "房主的游戏进行事件期间，电台会被干扰：没有人能听到。"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "Host"
-msgstr ""
+msgstr "房主"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1485,8 +1496,9 @@ msgstr "Kerfur 指令目前不可用。"
 
 # draft before the English changed: "Kick %s?" -> "踢出 %s？"
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Kick"
-msgstr ""
+msgstr "踢出"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1768,8 +1780,9 @@ msgid "Network stats"
 msgstr "网络统计"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "New code"
-msgstr ""
+msgstr "新的加入码"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1790,16 +1803,19 @@ msgid "No banned players."
 msgstr "暂无被封禁的玩家。"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: Online services are off"
-msgstr ""
+msgstr "无加入码：在线服务已关闭"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: the server list is unreachable"
-msgstr ""
+msgstr "无加入码：无法连接服务器列表"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: this server list does not support codes"
-msgstr ""
+msgstr "无加入码：此服务器列表不支持加入码"
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -2327,8 +2343,9 @@ msgid "Restore my vitals"
 msgstr "恢复我的状态"
 
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Restore vitals"
-msgstr ""
+msgstr "恢复状态"
 
 #: src/ui/config_review_panel.cpp
 #, c-format
@@ -2424,8 +2441,9 @@ msgstr "已选择：%s"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "把 %s 送进焚化炉？"
 #: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
 msgid "Send to the crematorium..."
-msgstr ""
+msgstr "送去焚化炉..."
 
 #: src/ui/browser_input_screens.cpp
 msgid "Server address"
@@ -2486,8 +2504,9 @@ msgid "Settings > Multiplayer > Custom server list"
 msgstr "设置 > 多人游戏 > 自定义服务器列表"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Show"
-msgstr ""
+msgstr "显示"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2740,13 +2759,13 @@ msgstr "传送到房主身边"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
-#| msgid "Teleport to me"
 msgid "Teleport to them"
 msgstr "传送到我这里"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr ""
+msgstr "「传送」「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -3324,9 +3343,9 @@ msgid "The server list is out of reach. Refresh to try again"
 msgstr "无法连接服务器列表。点击刷新重试"
 
 #: src/ui/pause_players/pause_players_details.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
-msgstr ""
+msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -3334,12 +3353,14 @@ msgid "The world clock is not available yet -- enter a world."
 msgstr "世界时钟暂不可用 —— 请先进入世界。"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Their voice, for you"
-msgstr ""
+msgstr "对方的声音（仅你）"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Their volume, for you alone"
-msgstr ""
+msgstr "对方的音量（仅对你）"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -3585,8 +3606,9 @@ msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is whe
 msgstr "触发一个游戏事件。「day N」是它解锁的天数；蓝色的时间是游戏安排它发生的时间。"
 
 #: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "Try again"
-msgstr ""
+msgstr "重试"
 
 #: src/coop/props/container_act_request.cpp
 #, fuzzy
@@ -3744,8 +3766,9 @@ msgid "Voice volume"
 msgstr "语音音量"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Volume"
-msgstr ""
+msgstr "音量"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4306,8 +4329,9 @@ msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "失眠者生成尝试（内部有条件限制——可能无效果）"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "joining..."
-msgstr ""
+msgstr "加入中..."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4325,12 +4349,14 @@ msgid "measuring..."
 msgstr "测量中..."
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "mic muted"
-msgstr ""
+msgstr "麦克风已静音"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "mic on"
-msgstr ""
+msgstr "麦克风开启"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy
@@ -4366,8 +4392,9 @@ msgid ""
 msgstr "multivoid.ini 在启动时已与已知设置核对过。没有自动改动任何东西——出错的值本次会话回退到默认值，但那些「拒绝回退」的设置除外（%s）。下面的按钮只有在你点击时才编辑文件。只要还有问题，这条提示下次启动还会出现。"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "muted for you"
-msgstr ""
+msgstr "已为你静音"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4629,8 +4656,9 @@ msgid "superEgger_C invasion"
 msgstr "superEgger_C 入侵"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "talking"
-msgstr ""
+msgstr "正在说话"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4748,8 +4776,9 @@ msgid "verified"
 msgstr "已验证"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "voice off"
-msgstr ""
+msgstr "语音关闭"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
