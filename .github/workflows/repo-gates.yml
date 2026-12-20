@@ -159,6 +159,9 @@ jobs:
       - name: Master-contact gate (nothing tells an outside server where a player is, unasked)
         run: python3 .github/ci/master_contact_gate.py
 
+      - name: Log person gate (a log line that prints a person's name or written text marks it; the list of exceptions only shrinks)
+        run: python3 .github/ci/log_person_gate.py
+
       - name: Workflow expression gate (a run script reads its values through env, never a pasted expression)
         run: python3 .github/ci/workflow_expr_gate.py
 
