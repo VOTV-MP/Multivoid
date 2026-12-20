@@ -27,7 +27,6 @@
 #include "coop/shots/shot_show.h"
 #include "coop/shots/shot_wire.h"
 
-#include "ue_wrap/devices/fun_gun.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"

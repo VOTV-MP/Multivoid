@@ -6,6 +6,7 @@
 
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/net/session_rpg.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/hit_judge.h"
 #include "coop/player/players_registry.h"
@@ -172,7 +173,7 @@ SlotMask Viewers(net::Session& session, int shooter) {
 
 void Relay(net::Session& session, int shooter, const net::RpgPoseBody& body, SlotMask viewers) {
     viewers.ForEach([&](int viewer) {
-        if (viewer != kHostSlot) session.SendRpgPose(shooter, viewer, body);
+        if (viewer != kHostSlot) coop::net::RpgWire::Send(session, shooter, viewer, body);
     });
 }
 
@@ -275,7 +276,7 @@ void SampleRocket(void* actor, uint16_t seq, void* context) {
 
 void SampleOwn(net::Session& session, uint64_t now) {
     if (now < g_nextSampleMs) return;
-    g_nextSampleMs = now + static_cast<uint64_t>(session.RpgSampleIntervalMs());
+    g_nextSampleMs = now + static_cast<uint64_t>(coop::net::RpgWire::SampleIntervalMs(session));
     const bool host = session.role() == net::Role::Host;
     if (registry::WatchingRpgs()) {
         uint16_t retired[registry::kCap];
@@ -312,7 +313,7 @@ void SampleOwn(net::Session& session, uint64_t now) {
         pose.sample = g_sample;
         if (dev::rpg_guidance_drill::Measuring()) dev::rpg_guidance_drill::OwnSample(pose);
         if (host) JudgeAndRelay(session, kHostSlot, pose, now);
-        else session.SendRpgPose(0, kHostSlot, pose);
+        else coop::net::RpgWire::Send(session, 0, kHostSlot, pose);
     }
 }
 
@@ -337,7 +338,7 @@ void Tick(net::Session& session) {
         if (host && !session.IsSlotWorldReady(slot)) continue;
         for (int group = 0; group < net::kRpgPoseGroups; ++group) {
             net::RpgPoseBody pose{};
-            if (!session.TakeRpgPose(slot, group, pose)) continue;
+            if (!coop::net::RpgWire::Take(session, slot, group, pose)) continue;
             if (host) JudgeAndRelay(session, slot, pose, now);
             else Apply(slot, pose, now);
         }

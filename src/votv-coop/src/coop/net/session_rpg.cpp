@@ -1,4 +1,6 @@
 // RPG poses cross the game thread on the same per-occupant stores as hand poses, but relay only after judgement.
+#include "coop/net/session_rpg.h"
+
 #include "coop/net/session.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -106,38 +108,41 @@ dev::rpg_hardening_drill::Verdict CheckRpgPacketForDrill() {
     return accepts(bytes) ? Verdict::Pass : Verdict::Fail;
 }
 
-bool Session::SendRpgPose(int shooter, int to, const RpgPoseBody& pose) {
-    if (to < 0 || to >= kMaxPeers || !IsSlotWorldReady(to)) return false;
-    const uint32_t conn = peerConns_[to].load();
+int RpgWire::SampleIntervalMs(const Session& s) {
+    return s.cfg_.sendHz > 0 ? (1000 + s.cfg_.sendHz - 1) / s.cfg_.sendHz : 33;
+}
+
+bool RpgWire::Send(Session& s, int shooter, int to, const RpgPoseBody& pose) {
+    if (to < 0 || to >= kMaxPeers || !s.IsSlotWorldReady(to)) return false;
+    const uint32_t conn = s.peerConns_[to].load();
     auto* sockets = SteamNetworkingSockets();
     if (!conn || !sockets) return false;
     RpgPosePacket packet{};
-    WriteHeader(packet.header, MsgType::RpgPose, sendSeq_.fetch_add(1), ownEpoch_);
-    if (role() == Role::Host) {
+    WriteHeader(packet.header, MsgType::RpgPose, s.sendSeq_.fetch_add(1), s.ownEpoch_);
+    if (s.role() == Role::Host) {
         packet.header.senderSlot = static_cast<uint8_t>(shooter);
-        packet.header.originContext = originContext_.Stamp(shooter);
+        packet.header.originContext = s.originContext_.Stamp(shooter);
     }
     packet.body = pose;
     const int bytes = PacketSize(pose.count);
     if (sockets->SendMessageToConnection(conn, &packet, bytes, k_nSteamNetworkingSend_UnreliableNoDelay, nullptr) !=
         k_EResultOK) return false;
     net_stats::AddSent(static_cast<uint32_t>(bytes));
-    net_stats::AddStreamBytes(static_cast<uint8_t>(MsgType::RpgPose), static_cast<uint32_t>(bytes));
-    admission_.NoteHanded(to, bytes);
-    rateControl_.NoteUnreliableQueued(to, bytes);
+    s.admission_.NoteHanded(to, bytes);
+    s.rateControl_.NoteUnreliableQueued(to, bytes);
     return true;
 }
 
-void Session::StoreRpgPose(int shooter, const void* data, int len, uint32_t seq) {
-    const bool onHost = role() == Role::Host;
-    if (onHost && (shooter == 0 || !IsSlotWorldReady(shooter))) return;
+void RpgWire::Store(Session& s, int shooter, const void* data, int len, uint32_t seq) {
+    const bool onHost = s.role() == Role::Host;
+    if (onHost && (shooter == 0 || !s.IsSlotWorldReady(shooter))) return;
     RpgPosePacket packet{};
     if (len >= kFixedBytes && len <= static_cast<int>(sizeof(packet))) {
         std::memcpy(&packet, data, static_cast<size_t>(len));
         if (Valid(packet.body, len, onHost)) {
-            std::lock_guard<std::mutex> lock(remoteMutex_);
-            if (onHost || originContext_.Accepts(shooter, packet.header.originContext)) {
-                auto& store = origin_[shooter].rpg[packet.body.group];
+            std::lock_guard<std::mutex> lock(s.remoteMutex_);
+            if (onHost || s.originContext_.Accepts(shooter, packet.header.originContext)) {
+                auto& store = s.origin_[shooter].rpg[packet.body.group];
                 if (!onHost && shooter == 0 && packet.body.count && InjectDrillFaults())
                     OfferDrillPose(store, seq, packet.body);
                 else
@@ -152,9 +157,9 @@ void Session::StoreRpgPose(int shooter, const void* data, int len, uint32_t seq)
         UE_LOGW("rpg: refused malformed pose from slot %d (#%u)", shooter, count);
 }
 
-bool Session::TakeRpgPose(int shooter, int group, RpgPoseBody& out) {
-    std::lock_guard<std::mutex> lock(remoteMutex_);
-    return origin_[shooter].rpg[group].Take(out);
+bool RpgWire::Take(Session& s, int shooter, int group, RpgPoseBody& out) {
+    std::lock_guard<std::mutex> lock(s.remoteMutex_);
+    return s.origin_[shooter].rpg[group].Take(out);
 }
 
 }  // namespace coop::net
