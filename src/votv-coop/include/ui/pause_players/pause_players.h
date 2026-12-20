@@ -1,4 +1,4 @@
-// ui/pause_players.h -- the Players page of the pause menu: a list of the session's players in the game's own save-slot shape,
+// ui/pause_players/pause_players.h -- the Players page of the pause menu: a list of the session's players in the game's own save-slot shape,
 // opened from a Players button in the pause menu's column.
 //
 // Four events drive it: the pause menu opening (a script-gate watch of ui_menu_C::enterPause), its closing (a watch of
@@ -8,7 +8,7 @@
 // built at the first press per menu instance and shown by writing the switcher's index; a level travel makes a new menu, and
 // every entry point (the watches, the presses, the observers, the pause tick, the session end) first checks that the menu and
 // the page root are still the ones it built in, dropping the widget side when they are not. The page's widgets are the root's
-// descendants, so a live root means live widgets. The rows and the pick live in ui/pause_players_model, which
+// descendants, so a live root means live widgets. The rows and the pick live in ui/pause_players/pause_players_model, which
 // the roster, voice and skin observers keep current while the page is shown.
 //
 // Game thread only.
@@ -28,7 +28,7 @@ namespace dev { struct VolumeView; struct HighlightView; }   // pause_players_de
 // session-end surface. Boot, once; idempotent.
 void Install();
 
-// The pause menu's own tick (ui/multiplayer_menu): steps the picture bake while the page is shown and a picture is pending.
+// The pause menu's own tick, registered by Install on coop::multiplayer_menu::pauseFrame: steps the picture bake while the page is shown and a picture is pending.
 // Otherwise a pointer compare and a return. Game thread.
 void OnPauseFrame(void* menu);
 
@@ -49,7 +49,7 @@ void SetJoinCode(const JoinCodeView& view);
 
 namespace detail {
 
-// ui/pause_players_button.cpp: the Players button in the pause menu's column and the highlight it wears.
+// ui/pause_players/pause_players_button.cpp: the Players button in the pause menu's column and the highlight it wears.
 bool EnsureButton(void* menu, ue_wrap::widget_click::Handler onPressed);   // injected once per menu, press bound
 void ShowButton(bool on);
 bool ButtonShown();                  // shown now
@@ -81,7 +81,7 @@ struct Page {
     void* detailsColumn = nullptr;  // its vertical box
 };
 
-// ui/pause_players_page.cpp: resolves the donors from the menu's switcher children, builds the page's widget tree and binds its
+// ui/pause_players/pause_players_page.cpp: resolves the donors from the menu's switcher children, builds the page's widget tree and binds its
 // events. False, with an [ERROR] naming what is missing, when a donor is absent, a widget did not spawn or a bind was refused;
 // the page is then not built and the press does nothing. Not attached to the switcher: the caller does that and reads the
 // page's index.
@@ -90,7 +90,7 @@ bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& o
 // The page's widgets died with their menu: forgets the pool, the donors and the events.
 void ForgetPage(const Page& page);
 
-// ui/pause_players_band.cpp: the action buttons under the list, the Ban and crematorium arms, the reply line.
+// ui/pause_players/pause_players_band.cpp: the action buttons under the list, the Ban and crematorium arms, the reply line.
 bool BuildBand(void* column, void* donorBtn);
 bool BuildReplyLine(void* column);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
@@ -103,7 +103,7 @@ std::wstring BandLabelNow(int which);  // [dev] a band button's label as the wid
 void ReplyOpen();             // registers the reply observer (per open)
 void ReplyClose();
 
-// ui/pause_players_status.cpp: the count line, the listed toggle, the join code line.
+// ui/pause_players/pause_players_status.cpp: the count line, the listed toggle, the join code line.
 bool BuildStatus(void* column, void* donorBtn);
 void StatusRefresh();
 void StatusClose();           // the close work: the Copy label is restored
@@ -119,7 +119,7 @@ void VolumeStateNow(dev::VolumeView& out);   // [dev] the volume row's widgets a
 int JoinCodeStateNow();               // [dev] the stored code state, a CodeState
 std::wstring CountTextNow();          // [dev] the count line as the widget holds it
 
-// ui/pause_players_details.cpp: the details column's content, the voice volume and mute.
+// ui/pause_players/pause_players_details.cpp: the details column's content, the voice volume and mute.
 bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn);
 void DetailsRefresh();        // follows the pick: collapsed with none
 void ForgetDetails();

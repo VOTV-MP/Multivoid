@@ -1,4 +1,4 @@
-// ui/pause_players_details.cpp -- the Players page's details column. See ui/pause_players.h.
+// ui/pause_players/pause_players_details.cpp -- the Players page's details column. See ui/pause_players/pause_players.h.
 //
 // Shown while a player is picked: their name, the connection, ping and skin, and "Their voice, for you": a volume and a mute
 // that are the viewer's alone (voice_chat::SetSlotVolume, no host, no wire). The volume is the game's own settings row
@@ -6,7 +6,7 @@
 // game's; its value box is collapsed, since a typed value moves the slider by SetValue, which broadcasts nothing, and the
 // volume would never reach the voice. The page shows the percent in its own text.
 
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
@@ -15,10 +15,10 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
-#include "ui/pause_players_cache.h"
-#include "ui/pause_players_pool.h"
-#include "ui/pause_players_dev.h"
-#include "ui/pause_players_model.h"
+#include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_pool.h"
+#include "ui/pause_players/pause_players_dev.h"
+#include "ui/pause_players/pause_players_model.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -76,7 +76,7 @@ struct Widgets {
 Widgets g_w;
 bool    g_rebinding = false;
 
-// What the column's widgets hold now (ui/pause_players_cache.h): a refresh writes a field only when it moved, and the volume row's
+// What the column's widgets hold now (ui/pause_players/pause_players_cache.h): a refresh writes a field only when it moved, and the volume row's
 // slider, which costs the game's own `upd`, moves only when the picked slot or its volume did.
 struct Held {
     int                         boxVis = -1;

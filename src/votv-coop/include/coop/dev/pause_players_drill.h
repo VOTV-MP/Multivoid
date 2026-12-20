@@ -1,4 +1,4 @@
-// coop/dev/pause_players_drill.h -- [dev] the proof of the pause menu's Players page (ui/pause_players.h), one arm per run.
+// coop/dev/pause_players_drill.h -- [dev] the proof of the pause menu's Players page (ui/pause_players/pause_players.h), one arm per run.
 //
 // The single-peer arms run on the host, in a session of a fresh world (menu_autoload, `rig: READY hosting`); the two-peer arms
 // run on both peers, each reading the same row, and start on the client at `rig: READY joined`. With drill_cursor on and an

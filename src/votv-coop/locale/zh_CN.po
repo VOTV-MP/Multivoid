@@ -393,13 +393,13 @@ msgstr "%d 个物品"
 msgid "%d on the host's network"
 msgstr "%d 个在房主的网络中"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%d player"
 msgstr ""
 
 # draft before the English changed: "No players." -> "没有玩家。"
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%d players"
 msgstr ""
@@ -515,7 +515,7 @@ msgstr "（非官方版本）"
 msgid "(untested game version)"
 msgstr "（未经测试的游戏版本）"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "(you)"
 msgstr "（你）"
 
@@ -684,7 +684,7 @@ msgstr "另一名玩家正在使用那件物品。"
 msgid "Anyone"
 msgstr "任何人"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr ""
 
@@ -728,7 +728,7 @@ msgstr "在你身处别人的游戏、且设置为「询问我」时可用。"
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "黑色雾 + eyer_C 幽灵（mainGamemode）"
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players_page.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -738,7 +738,7 @@ msgstr "返回"
 msgid "Ban player"
 msgstr "封禁玩家"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Ban..."
 msgstr ""
 
@@ -772,7 +772,7 @@ msgstr "身体皮肤未保存"
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "已绑定到 %s。点击重新绑定，右键清除。"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
 msgstr ""
 
@@ -855,11 +855,11 @@ msgstr "关闭"
 msgid "Code %s -- include it in a bug report"
 msgstr "代码 %s —— 请在 bug 报告中附上"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Code works until this game ends (Online services are off)"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Code:"
 msgstr ""
 
@@ -878,12 +878,12 @@ msgstr "为所有其他玩家（包括之后加入的玩家）给你的名字上
 msgid "Complete now"
 msgstr "立即完成"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Confirm ban"
 msgstr "确认封禁"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Confirm crematorium"
 msgstr ""
 
@@ -902,7 +902,7 @@ msgstr "正在连接到 %1$s 的游戏..."
 msgid "Connecting to %s"
 msgstr "正在连接到 %s"
 
-#: src/ui/pause_players_details.cpp src/ui/server_browser_pane.cpp
+#: src/ui/pause_players/pause_players_details.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Connection"
 msgstr "连接"
@@ -927,11 +927,11 @@ msgstr "仍然继续"
 msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
 msgstr "联机设置（玩家上限、睡眠加速、作弊）在「管理」>「服务器设置」里。"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Copied"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
 msgstr ""
 
@@ -1112,7 +1112,7 @@ msgstr "危险"
 msgid "Day %d"
 msgstr "第 %d 天"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players_details.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Default"
 msgstr "默认"
@@ -1327,7 +1327,7 @@ msgstr "加入码（公开列表）"
 msgid "Gamemode:"
 msgstr "游戏模式："
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
 msgstr ""
 
@@ -1351,7 +1351,7 @@ msgstr "灰色"
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Hide"
 msgstr ""
 
@@ -1369,7 +1369,7 @@ msgstr ""
 "按住按键，即可在任意距离通过杂音向所有玩家喊话。\n"
 "房主的游戏进行事件期间，电台会被干扰：没有人能听到。"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "Host"
 msgstr ""
 
@@ -1484,7 +1484,7 @@ msgid "Kerfur commands are not available right now."
 msgstr "Kerfur 指令目前不可用。"
 
 # draft before the English changed: "Kick %s?" -> "踢出 %s？"
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Kick"
 msgstr ""
 
@@ -1682,7 +1682,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法在这个游戏版本中挂接脚本运行的位置，因此无法在玩家之间匹配物体，也无法开始任何会话。请检查是否有适配你游戏版本的 Multivoid 更新。"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
 msgstr "为我静音"
 
@@ -1767,7 +1767,7 @@ msgstr "网络"
 msgid "Network stats"
 msgstr "网络统计"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "New code"
 msgstr ""
 
@@ -1789,15 +1789,15 @@ msgstr "房主没有回应。"
 msgid "No banned players."
 msgstr "暂无被封禁的玩家。"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: Online services are off"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: the server list is unreachable"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: this server list does not support codes"
 msgstr ""
 
@@ -2083,7 +2083,7 @@ msgstr "图片（海报、地毯、旗帜、画作）"
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr "服务器房主制作的图片和打印模型。选「询问」会在你加入时列出服务器提供的内容，在你选择之前不会下载任何东西。房主始终能看到自己的内容。"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Ping"
 msgstr "延迟"
@@ -2132,7 +2132,7 @@ msgstr "这个服务器隐藏了玩家名字"
 msgid "Player tools"
 msgstr "玩家工具"
 
-#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp
+#: src/ui/dev_menu.cpp src/ui/pause_players/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
 msgstr "玩家"
@@ -2326,7 +2326,7 @@ msgstr "恢复所有人的状态"
 msgid "Restore my vitals"
 msgstr "恢复我的状态"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Restore vitals"
 msgstr ""
 
@@ -2423,7 +2423,7 @@ msgid "Selected: %s"
 msgstr "已选择：%s"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "把 %s 送进焚化炉？"
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Send to the crematorium..."
 msgstr ""
 
@@ -2485,7 +2485,7 @@ msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所
 msgid "Settings > Multiplayer > Custom server list"
 msgstr "设置 > 多人游戏 > 自定义服务器列表"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr ""
 
@@ -2499,7 +2499,7 @@ msgstr "有人更换皮肤时，向每个玩家显示一条聊天消息。关闭
 msgid "Show in folder"
 msgstr "在文件夹中显示"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Show in server browser"
 msgstr "显示在服务器浏览器中"
 
@@ -2593,7 +2593,7 @@ msgstr "显示除房主外没有其他人的服务器。"
 msgid "Signal"
 msgstr "信号"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players_details.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Skin"
 msgstr "皮肤"
@@ -2738,13 +2738,13 @@ msgstr "把所有人传送到我这里"
 msgid "Teleport to the host"
 msgstr "传送到房主身边"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 #| msgid "Teleport to me"
 msgid "Teleport to them"
 msgstr "传送到我这里"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr ""
 
@@ -3323,7 +3323,7 @@ msgstr "服务器列表繁忙，请稍后再试。"
 msgid "The server list is out of reach. Refresh to try again"
 msgstr "无法连接服务器列表。点击刷新重试"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 #, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr ""
@@ -3333,11 +3333,11 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr "世界时钟暂不可用 —— 请先进入世界。"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Their voice, for you"
 msgstr ""
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Their volume, for you alone"
 msgstr ""
 
@@ -3584,7 +3584,7 @@ msgstr "房主授予的工具"
 msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
 msgstr "触发一个游戏事件。「day N」是它解锁的天数；蓝色的时间是游戏安排它发生的时间。"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"
 msgstr ""
 
@@ -3743,7 +3743,7 @@ msgstr "语音范围：%s（你服务器的设置；在设置页面做好前请�
 msgid "Voice volume"
 msgstr "语音音量"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Volume"
 msgstr ""
 
@@ -4305,7 +4305,7 @@ msgstr "房主"
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "失眠者生成尝试（内部有条件限制——可能无效果）"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "joining..."
 msgstr ""
 
@@ -4324,11 +4324,11 @@ msgstr "分"
 msgid "measuring..."
 msgstr "测量中..."
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "mic muted"
 msgstr ""
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "mic on"
 msgstr ""
 
@@ -4365,7 +4365,7 @@ msgid ""
 "them. This notice returns next launch while anything is still off."
 msgstr "multivoid.ini 在启动时已与已知设置核对过。没有自动改动任何东西——出错的值本次会话回退到默认值，但那些「拒绝回退」的设置除外（%s）。下面的按钮只有在你点击时才编辑文件。只要还有问题，这条提示下次启动还会出现。"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "muted for you"
 msgstr ""
 
@@ -4628,7 +4628,7 @@ msgstr "生成 ventCrawler_C"
 msgid "superEgger_C invasion"
 msgstr "superEgger_C 入侵"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
 msgstr ""
 
@@ -4747,7 +4747,7 @@ msgstr "刚刚更新"
 msgid "verified"
 msgstr "已验证"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "voice off"
 msgstr ""
 

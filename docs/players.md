@@ -186,7 +186,7 @@ ping, voice badge and a health bar, faded with distance (`coop/player/nameplate`
 A per-player preference hides your own plate from others, and a nickname colour is a per-player
 preference that every surface (plate, chat, the Players page) reads from one store
 (`coop/player/nick_color`). The Players page renders a game-thread snapshot of the roster
-(`coop/player/roster`, `ui/pause_players_model`).
+(`coop/player/roster`, `ui/pause_players/pause_players_model`).
 
 ### Skins
 
@@ -429,7 +429,7 @@ hunger multiplier, `mainPlayer_C::foodDraining` (`coop/player/hunger_share`); st
 
 ### Roster and moderation
 
-The roster is read and acted on from the pause menu's Players page (`ui/pause_players`, described in ui.md).
+The roster is read and acted on from the pause menu's Players page (`ui/pause_players/`, described in ui.md).
 Slots are recycled, so who is in a slot is a token, never a boolean (`coop/player/roster_ledger`).
 A row carries a session-unique player number, zero when the slot is empty, the host's number for
 the occupancy that its relay stamps, and everything true of the person while they are there:

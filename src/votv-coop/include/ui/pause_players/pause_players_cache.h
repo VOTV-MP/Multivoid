@@ -1,4 +1,4 @@
-// ui/pause_players_cache.h -- the Players page writes a widget field only when its value moved. A page part keeps beside its
+// ui/pause_players/pause_players_cache.h -- the Players page writes a widget field only when its value moved. A page part keeps beside its
 // widgets what they hold now (an optional text, a colour, a visibility), and these helpers compare before they dispatch: a ping
 // tick on one row then costs the ping text and nothing else. The held value is unset until the first write. Game thread only.
 

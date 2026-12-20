@@ -69,7 +69,7 @@
 #include "ui/imgui_overlay.h"
 #include "ui/console.h"
 #include "ui/multiplayer_menu.h"
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"

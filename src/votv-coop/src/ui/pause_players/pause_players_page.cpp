@@ -1,10 +1,10 @@
-// ui/pause_players_page.cpp -- the Players page's widget tree. See ui/pause_players.h.
+// ui/pause_players/pause_players_page.cpp -- the Players page's widget tree. See ui/pause_players/pause_players.h.
 //
 // A user widget whose overlay holds two things: the list panel's column (a framed 600 x 700 box over Back's band, centred on
 // the screen) and the details column, a 600 x 700 box that sits at the panel's right edge. The donors are the browser's: the
 // fill and Back from ui_saveSlots_C, the scroll bar and the frame from ui_settings_C.
 
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -12,7 +12,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ui/native_screen_footer.h"
-#include "ui/pause_players_pool.h"
+#include "ui/pause_players/pause_players_pool.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"

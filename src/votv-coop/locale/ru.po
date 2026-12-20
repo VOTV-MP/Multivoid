@@ -396,13 +396,13 @@ msgstr "предметов: %d"
 msgid "%d on the host's network"
 msgstr "%d в сети хоста"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%d player"
 msgstr ""
 
 # draft before the English changed: "No players." -> "Игроков нет."
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%d players"
 msgstr ""
@@ -523,7 +523,7 @@ msgstr "(неофициальная сборка)"
 msgid "(untested game version)"
 msgstr "(непроверенная версия игры)"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
 msgid "(you)"
 msgstr "(вы)"
@@ -693,7 +693,7 @@ msgstr "Другой игрок использует этот предмет."
 msgid "Anyone"
 msgstr "Любой"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr ""
 
@@ -737,7 +737,7 @@ msgstr "Доступно, пока вы в чужой игре, а настро�
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players_page.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -747,7 +747,7 @@ msgstr "Назад"
 msgid "Ban player"
 msgstr "Забанить игрока"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Ban..."
 msgstr ""
 
@@ -781,7 +781,7 @@ msgstr "Скин тела не сохранён"
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "Назначено: %s. Щёлкните, чтобы переназначить, правый щелчок -- сбросить."
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
 msgstr ""
 
@@ -865,11 +865,11 @@ msgstr "Закрыть"
 msgid "Code %s -- include it in a bug report"
 msgstr "Код %s -- укажите его в отчёте об ошибке"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Code works until this game ends (Online services are off)"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Code:"
 msgstr ""
 
@@ -888,12 +888,12 @@ msgstr "Окрашивает ваше имя везде, где оно пока�
 msgid "Complete now"
 msgstr "Завершить сейчас"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Confirm ban"
 msgstr "Подтвердить бан"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Confirm crematorium"
 msgstr ""
 
@@ -912,7 +912,7 @@ msgstr "Подключение к игре %1$s..."
 msgid "Connecting to %s"
 msgstr "Подключение к %s"
 
-#: src/ui/pause_players_details.cpp src/ui/server_browser_pane.cpp
+#: src/ui/pause_players/pause_players_details.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Connection"
 msgstr "Подключение"
@@ -937,11 +937,11 @@ msgstr "Всё равно продолжить"
 msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
 msgstr "Настройки кооператива (лимит игроков, ускорение сна, читы) находятся в разделе Администрирование > Настройки сервера."
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Copied"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
 msgstr ""
 
@@ -1125,7 +1125,7 @@ msgstr "Опасно"
 msgid "Day %d"
 msgstr "День %d"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players_details.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Default"
 msgstr "По умолчанию"
@@ -1343,7 +1343,7 @@ msgstr "Код игры (публичный список)"
 msgid "Gamemode:"
 msgstr "Режим игры:"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
 msgstr ""
 
@@ -1367,7 +1367,7 @@ msgstr "Серый"
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME тоже переключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстро, колесо меняет скорость."
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Hide"
 msgstr ""
 
@@ -1385,7 +1385,7 @@ msgstr ""
 "Удерживайте клавишу, чтобы говорить со всеми игроками сразу, на любом расстоянии, через помехи.\n"
 "Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "Host"
 msgstr ""
 
@@ -1500,7 +1500,7 @@ msgid "Kerfur commands are not available right now."
 msgstr "Команды керфуру сейчас недоступны."
 
 # draft before the English changed: "Kick %s?" -> "Исключить %s?"
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Kick"
 msgstr ""
 
@@ -1699,7 +1699,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог перехватить эту версию игры там, где работают её скрипты, поэтому не может сопоставлять объекты между игроками, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Mute for me"
 msgstr "Заглушить для меня"
@@ -1790,7 +1790,7 @@ msgstr "Сеть"
 msgid "Network stats"
 msgstr "Статистика сети"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "New code"
 msgstr ""
 
@@ -1814,15 +1814,15 @@ msgstr "Хост не отвечает."
 msgid "No banned players."
 msgstr "Забаненных игроков нет."
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: Online services are off"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: the server list is unreachable"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: this server list does not support codes"
 msgstr ""
 
@@ -2111,7 +2111,7 @@ msgstr "Картинки (плакаты, ковры, флаги, картины
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr "Картинки и напечатанные модели, сделанные хостом сервера. «Спрашивать при подключении к серверу» показывает список того, что предлагает сервер, и ничего не загружается, пока вы не выберете. Хост всегда видит собственный контент."
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Ping"
 msgstr "Пинг"
@@ -2160,7 +2160,7 @@ msgstr "Этот сервер скрывает имена игроков"
 msgid "Player tools"
 msgstr "Инструменты игрока"
 
-#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp
+#: src/ui/dev_menu.cpp src/ui/pause_players/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
 msgstr "Игроки"
@@ -2355,7 +2355,7 @@ msgstr "Восстановить жизненные показатели все�
 msgid "Restore my vitals"
 msgstr "Восстановить мои жизненные показатели"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Restore vitals"
 msgstr ""
 
@@ -2461,7 +2461,7 @@ msgid "Selected: %s"
 msgstr "Выбрано: %s"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "Отправить %s в крематорий?"
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Send to the crematorium..."
 msgstr ""
 
@@ -2525,7 +2525,7 @@ msgstr "Устанавливает собственные часы игры. П�
 msgid "Settings > Multiplayer > Custom server list"
 msgstr "Настройки > Мультиплеер > Свой список серверов"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr ""
 
@@ -2539,7 +2539,7 @@ msgstr "Показывать всем игрокам строку в чате, �
 msgid "Show in folder"
 msgstr "Показать в папке"
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
 msgid "Show in server browser"
 msgstr "Показывать в списке серверов"
@@ -2634,7 +2634,7 @@ msgstr "Показывает серверы, на которых никого н
 msgid "Signal"
 msgstr "Сигнал"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players_details.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Skin"
 msgstr "Скин"
@@ -2779,13 +2779,13 @@ msgstr "Телепортировать всех ко мне"
 msgid "Teleport to the host"
 msgstr "Телепортироваться к хосту"
 
-#: src/ui/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 #| msgid "Teleport to me"
 msgid "Teleport to them"
 msgstr "Телепортировать ко мне"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr ""
 
@@ -3364,7 +3364,7 @@ msgstr "Список серверов занят, попробуйте чуть 
 msgid "The server list is out of reach. Refresh to try again"
 msgstr "Список серверов недоступен. Обновите, чтобы повторить попытку"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 #, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr ""
@@ -3374,11 +3374,11 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr "Мировые часы пока недоступны -- зайдите в мир."
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Their voice, for you"
 msgstr ""
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Their volume, for you alone"
 msgstr ""
 
@@ -3625,7 +3625,7 @@ msgstr "Инструменты, которые выдаёт хост"
 msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
 msgstr "Запустить игровое событие. 'day N' -- день, с которого оно доступно; синее время -- когда игра его планирует."
 
-#: src/ui/pause_players_status.cpp
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"
 msgstr ""
 
@@ -3787,7 +3787,7 @@ msgstr "Дальность голоса: %s (вашего сервера; multiv
 msgid "Voice volume"
 msgstr "Громкость голоса"
 
-#: src/ui/pause_players_details.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Volume"
 msgstr ""
 
@@ -4351,7 +4351,7 @@ msgstr "хост"
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "попытка появления бессонника (внутреннее условие -- может ничего не сделать)"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "joining..."
 msgstr ""
 
@@ -4370,11 +4370,11 @@ msgstr "мин"
 msgid "measuring..."
 msgstr "измерение..."
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "mic muted"
 msgstr ""
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "mic on"
 msgstr ""
 
@@ -4418,7 +4418,7 @@ msgstr ""
 "вместо этого отказываются работать (%s). Кнопки ниже правят файл только\n"
 "по вашему нажатию. Это уведомление вернётся при следующем запуске, пока что-то остаётся не так."
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "muted for you"
 msgstr ""
 
@@ -4682,7 +4682,7 @@ msgstr "спавнит ventCrawler_C"
 msgid "superEgger_C invasion"
 msgstr "вторжение superEgger_C"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
 msgstr ""
 
@@ -4801,7 +4801,7 @@ msgstr "только что обновлено"
 msgid "verified"
 msgstr "проверен"
 
-#: src/ui/pause_players_pool.cpp
+#: src/ui/pause_players/pause_players_pool.cpp
 msgid "voice off"
 msgstr ""
 

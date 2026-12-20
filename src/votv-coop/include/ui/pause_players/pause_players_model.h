@@ -1,4 +1,4 @@
-// ui/pause_players_model.h -- the rows of the pause menu's Players page: what each player shows, their ranking, the pick, and
+// ui/pause_players/pause_players_model.h -- the rows of the pause menu's Players page: what each player shows, their ranking, the pick, and
 // the volumes the player muted from. It holds no widget. The page seeds it once at each open from one roster snapshot and
 // one voice read, and the observers (a row, a mic, a skin) keep it current while the page is shown; every change returns
 // what the page must redraw. A row is located by its slot, but the pick and every action are the occupant's playerNo, which a

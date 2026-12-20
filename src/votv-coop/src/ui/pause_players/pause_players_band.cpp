@@ -1,4 +1,4 @@
-// ui/pause_players_band.cpp -- the Players page's action buttons and its reply line. See ui/pause_players.h.
+// ui/pause_players/pause_players_band.cpp -- the Players page's action buttons and its reply line. See ui/pause_players/pause_players.h.
 //
 // Six buttons in three rows of two cells: Teleport to them | Bring them here; Restore vitals | Send to the crematorium...
 // (host only); Kick | Ban.... A hidden button leaves its cell empty and a row with both hidden collapses; with nothing picked the
@@ -8,7 +8,7 @@
 // crematorium need two presses: the first arms the picked player's number; any other press, a pick change, the close, or the
 // picked player's row going or being taken by another player drops the arm. A change of the row's ping or mic does not.
 
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 
 #include "coop/commands/command_sync.h"
 #include "coop/dev/restore_vitals.h"
@@ -17,10 +17,10 @@
 #include "l10n/l10n.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
-#include "ui/pause_players_cache.h"
-#include "ui/pause_players_dev.h"
-#include "ui/pause_players_model.h"
-#include "ui/pause_players_pool.h"
+#include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_dev.h"
+#include "ui/pause_players/pause_players_model.h"
+#include "ui/pause_players/pause_players_pool.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -62,7 +62,7 @@ unsigned short g_armCremate = 0;
 bool  g_anyShown = false;
 int   g_enabled[kBtnCount] = {-1, -1, -1, -1, -1, -1};   // the enabled state last written to each button; -1 = none yet
 // The visibility each cell and row holds and whether the Ban and crematorium labels read as armed (-1 = none written yet), so a
-// refresh that changes nothing dispatches nothing (ui/pause_players_cache.h).
+// refresh that changes nothing dispatches nothing (ui/pause_players/pause_players_cache.h).
 int   g_visCell[kBtnCount] = {-1, -1, -1, -1, -1, -1};
 int   g_visRow[kRows] = {-1, -1, -1};
 int   g_armedLabel[2] = {-1, -1};

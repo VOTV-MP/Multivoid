@@ -37,14 +37,14 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/native_screen_page.cpp
     src/ui/skin_thumbs.cpp
     src/ui/native_screen_picture_list.cpp
-    src/ui/pause_players.cpp
-    src/ui/pause_players_band.cpp
-    src/ui/pause_players_button.cpp
-    src/ui/pause_players_details.cpp
-    src/ui/pause_players_page.cpp
-    src/ui/pause_players_status.cpp
-    src/ui/pause_players_model.cpp
-    src/ui/pause_players_pool.cpp
+    src/ui/pause_players/pause_players.cpp
+    src/ui/pause_players/pause_players_band.cpp
+    src/ui/pause_players/pause_players_button.cpp
+    src/ui/pause_players/pause_players_details.cpp
+    src/ui/pause_players/pause_players_page.cpp
+    src/ui/pause_players/pause_players_status.cpp
+    src/ui/pause_players/pause_players_model.cpp
+    src/ui/pause_players/pause_players_pool.cpp
     src/ui/mod_settings/mod_settings_binds_gate.cpp
     src/ui/mod_settings/mod_settings_binds_keys.cpp
     src/ui/mod_settings/mod_settings_binds_rows.cpp

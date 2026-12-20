@@ -1,6 +1,6 @@
-// ui/pause_players_model.cpp -- see ui/pause_players_model.h.
+// ui/pause_players/pause_players_model.cpp -- see ui/pause_players/pause_players_model.h.
 
-#include "ui/pause_players_model.h"
+#include "ui/pause_players/pause_players_model.h"
 
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"

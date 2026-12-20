@@ -1,6 +1,6 @@
-// ui/pause_players_pool.cpp -- see ui/pause_players_pool.h.
+// ui/pause_players/pause_players_pool.cpp -- see ui/pause_players/pause_players_pool.h.
 
-#include "ui/pause_players_pool.h"
+#include "ui/pause_players/pause_players_pool.h"
 
 #include "coop/player/nick_color.h"
 #include "coop/text/utf8_codec.h"
@@ -9,8 +9,8 @@
 #include "ui/link_format.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
-#include "ui/pause_players_cache.h"
-#include "ui/pause_players_model.h"
+#include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_model.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -99,7 +99,7 @@ void* Pfp() {
     return tex;
 }
 
-// The widget writes of a bind, each skipped when the card already holds the value (ui/pause_players_cache.h).
+// The widget writes of a bind, each skipped when the card already holds the value (ui/pause_players/pause_players_cache.h).
 using cache::PutColor;
 using cache::PutText;
 

@@ -1,4 +1,4 @@
-// ui/pause_players_button.cpp -- the Players button in the pause menu's column, and the highlight it wears. See ui/pause_players.h.
+// ui/pause_players/pause_players_button.cpp -- the Players button in the pause menu's column, and the highlight it wears. See ui/pause_players/pause_players.h.
 //
 // The button is a clone of the game's Settings button, injected below it once per menu instance. It is highlighted on purpose, in
 // Help & Info's own colours, while players learn the new entry; that goes in a later release, by a product decision. The tint is
@@ -6,12 +6,12 @@
 // actor (ticker_paused_C) writes tex_btnhelp's colour at its tick while the menu is visible, and FollowHelpBlink, called from the
 // post of a script-gate watch on that tick, carries each write over.
 
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/native_screen.h"
-#include "ui/pause_players_dev.h"
+#include "ui/pause_players/pause_players_dev.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"

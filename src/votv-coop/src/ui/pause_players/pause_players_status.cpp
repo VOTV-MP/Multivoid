@@ -1,10 +1,10 @@
-// ui/pause_players_status.cpp -- the Players page's status lines under the band. See ui/pause_players.h.
+// ui/pause_players/pause_players_status.cpp -- the Players page's status lines under the band. See ui/pause_players/pause_players.h.
 //
 // Line 1: the player count and, for the host, the "Show in server browser" toggle. Line 2, host only: the join code, masked by
 // default, with Show, Copy and New code. The code's states are one stored value (SetJoinCode) applied at each build and open;
 // no character of a code reaches a log line. The reply line under these is the band's.
 
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 
 #include "coop/input/clipboard.h"
 #include "coop/session/host_state.h"
@@ -13,8 +13,8 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
-#include "ui/pause_players_dev.h"
-#include "ui/pause_players_model.h"
+#include "ui/pause_players/pause_players_dev.h"
+#include "ui/pause_players/pause_players_model.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"

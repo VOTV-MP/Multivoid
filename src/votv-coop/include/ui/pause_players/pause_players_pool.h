@@ -1,4 +1,4 @@
-// ui/pause_players_pool.h -- the Players page's list, virtualized. A ScrollBox holds one SizeBox of `rows x 64` over a
+// ui/pause_players/pause_players_pool.h -- the Players page's list, virtualized. A ScrollBox holds one SizeBox of `rows x 64` over a
 // CanvasPanel; on it sit kEntries card widgets (the rows that fit the list, 7, plus 2), each a Button at `rank x 64`, so a
 // hundred rows cost the widgets of nine. A card is bound to the row it shows by rank: the entry of rank r is r % kEntries,
 // so a scroll step rebinds only the entries whose row changed. The card's look is the game's save-slot card: a 64 px picture,

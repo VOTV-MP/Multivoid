@@ -1,10 +1,10 @@
-// ui/pause_players.cpp -- the Players page's edges and identity. See ui/pause_players.h.
+// ui/pause_players/pause_players.cpp -- the Players page's edges and identity. See ui/pause_players/pause_players.h.
 
-#include "ui/pause_players.h"
+#include "ui/pause_players/pause_players.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "ui/pause_players_dev.h"
+#include "ui/pause_players/pause_players_dev.h"
 
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
@@ -14,10 +14,11 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "l10n/l10n.h"
+#include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
-#include "ui/pause_players_model.h"
-#include "ui/pause_players_pool.h"
+#include "ui/pause_players/pause_players_model.h"
+#include "ui/pause_players/pause_players_pool.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -369,7 +370,7 @@ void OnEnterPausePost(const sg::Call& c) {
     Reconcile();
 }
 
-// The game's own pause ticker has written Help & Info's label colour this frame: the Players label follows (ui/pause_players_button.cpp).
+// The game's own pause ticker has written Help & Info's label colour this frame: the Players label follows (ui/pause_players/pause_players_button.cpp).
 void OnTickerPost(const sg::Call&) {
     if (!detail::ButtonShown()) return;
     detail::FollowHelpBlink(g_menu.Get());
@@ -455,6 +456,7 @@ void Install() {
     coop::roster_ledger::SubscribeSkin(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
     coop::session_ended::surfaces.Add(&OnSessionEnd);
+    coop::multiplayer_menu::pauseFrame.Add(&OnPauseFrame);
     coop::rig_ready::milestones.Add(&OnMilestone);
     RegisterWatches();
 }

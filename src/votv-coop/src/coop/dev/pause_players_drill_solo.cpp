@@ -11,9 +11,9 @@
 #include "coop/session/host_state.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/native_screen.h"
-#include "ui/pause_players.h"
-#include "ui/pause_players_dev.h"
-#include "ui/pause_players_model.h"
+#include "ui/pause_players/pause_players.h"
+#include "ui/pause_players/pause_players_dev.h"
+#include "ui/pause_players/pause_players_model.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 
@@ -435,7 +435,7 @@ Res ListedSecond() {
 }
 
 // ---- highlight -------------------------------------------------------------------------------------------------------------
-// The Players label follows Help & Info's blink at the game's own write (ui/pause_players.cpp, OnTickerPost). The page tells the
+// The Players label follows Help & Info's blink at the game's own write (ui/pause_players/pause_players.cpp, OnTickerPost). The page tells the
 // arm, in each followed change, the view it read in that same call; the arm judges the first kBlinkChanges of them and decides
 // at the last, or at the first mismatch. The pause menu's own ticker is the clock: this arm counts changes, not time.
 

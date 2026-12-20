@@ -1,4 +1,4 @@
-// ui/pause_players_dev.h -- [dev] what the Players page's drill (coop/dev/pause_players_drill.h) reads and drives: the page's
+// ui/pause_players/pause_players_dev.h -- [dev] what the Players page's drill (coop/dev/pause_players_drill.h) reads and drives: the page's
 // counters, its widgets to aim a posted press at, synthetic rows through the model's own entry, and the red knobs, each a
 // switch on one production path (probes are exempt from RULE 2, as the browser-state drill's are). Game thread only.
 
