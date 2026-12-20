@@ -101,9 +101,9 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 | Shape | The game's screen | Ours |
 |---|---|---|
 | Pick list | save slots | the server browser |
-| Settings | Settings, Binds | the Host this game window |
+| Settings | Settings, Binds | the Host this game window's rows, in the Prompt's frame (`ui/native_window_frame`) |
 | Text window | Credits | none yet (the thanks roll is the main menu's ambient credits line, not a window) |
-| Prompt | the save screen's Attention pop-up | the native dialogs (`ui/native_dialog`) |
+| Prompt | the save screen's Attention pop-up | the native dialogs (`ui/native_dialog`) and the Host this game window, both in `ui/native_window_frame` |
 
 **Pick list** (save slots):
 - window 600 wide x 700 high, centred, the `inst_uiBorder` frame over a full-size
@@ -161,8 +161,9 @@ line height 1.2, in a ScrollBox with the 16 px scrollbar.
 
 **Prompt** (the Attention pop-up): 800x500, a framed title band 60 high with the title 32 white,
 a button 200x100 with its label 24 in linear (1,0.2,0), its upper half behind the window. Our native
-dialogs take this shape, 800 wide with the height of their text; a check about the dialog itself
-(Remember for this server) is the framed bar at the bottom, as the game's is.
+dialogs and the Host this game window take this shape (`ui/native_window_frame`), 800 wide with the
+height of their content; a check about the dialog itself (Remember for this server) is the framed bar at
+the bottom, as the game's is.
 Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
 second pair for the password box) under the one Footer below. With Online services off the Join by code window drops its boxes for one
 sentence and two secondary buttons, Join by IP and Open Settings (the game's Settings at Online services, its Back or Escape returning to the window) `[?]`. A window that takes text uses the Settings search box
@@ -185,7 +186,8 @@ sentence and two secondary buttons, Join by IP and Open Settings (the game's Set
   the first `[?]`;
 - built by `ui/native_screen_footer` (`BuildFooterBack`, `BuildFooterSecondary`, `BuildFooterStatus`,
   `BuildFooterPrimary`, in that order), used by the server browser and every window of `ui/browser_input_screens`.
-  The Host this game window keeps its own footer.
+  The Host this game window is built in the dialogs' frame (`ui/native_window_frame`), with its two buttons hanging below the
+  frame, and uses no footer.
 
 **Everywhere:**
 - a button is the `inst_uiButton` 9-slice; its hover and press are a tint of the brush (the

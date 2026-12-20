@@ -1055,6 +1055,11 @@ msgstr "无法列出这个游戏 —— 服务器列表连不上。朋友仍然�
 msgid "Could not load the players"
 msgstr "无法加载玩家"
 
+#: src/ui/host_session_settings.cpp
+#, fuzzy
+msgid "Could not open the Host this game window."
+msgstr "无法打开“创建游戏”窗口。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Could not reach the server list."
@@ -2592,8 +2597,8 @@ msgstr "保存报告"
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy, c-format
-msgid "Save: %s. Friends join from Multiplayer > Join a game."
-msgstr "存档：%s。好友通过 多人游戏 > 加入游戏 加入。"
+msgid "Save: %s. Friends join with Join a game in the main menu."
+msgstr "存档：%s。好友在主菜单的「加入游戏」中加入。"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -2688,7 +2693,7 @@ msgstr "服务器设置"
 msgid "Server:"
 msgstr "服务器："
 
-#: src/ui/host_session_settings_build.cpp src/ui/net_stats_panel.cpp
+#: src/ui/net_stats_panel.cpp
 #, fuzzy
 msgid "Session"
 msgstr "会话"

@@ -744,6 +744,9 @@ msgstr "[[Could not list the game -- the server list is unreachable. Friends can
 msgid "Could not load the players"
 msgstr "[[Could not load the players]]"
 
+msgid "Could not open the Host this game window."
+msgstr "[[Could not open the Host this game window.]]"
+
 msgid "Could not reach the server list."
 msgstr "[[Could not reach the server list.]]"
 
@@ -1721,8 +1724,8 @@ msgid "Save report"
 msgstr "[[Save report]]"
 
 #, c-format
-msgid "Save: %s. Friends join from Multiplayer > Join a game."
-msgstr "[[Save: %s. Friends join from Multiplayer > Join a game.]]"
+msgid "Save: %s. Friends join with Join a game in the main menu."
+msgstr "[[Save: %s. Friends join with Join a game in the main menu.]]"
 
 #, c-format
 msgid "Saved keybind for %1$s removed: %2$s"

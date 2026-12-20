@@ -3,7 +3,7 @@
 // the bottom right, 200 wide with its label at 16. Back and a secondary are 150 wide with the label at 12, and 8 px lies
 // between neighbours. Between the secondary and the primary sits the status slot, which takes the rest of the row. The server
 // browser's footer and every window of `ui/browser_input_screens` are built from these four calls, in that order, into a
-// HorizontalBox; the host windows keep their own until they are moved onto it. Game thread only.
+// HorizontalBox. Game thread only.
 
 #pragma once
 

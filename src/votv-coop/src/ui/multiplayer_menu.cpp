@@ -298,13 +298,11 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
 
     // Drive the native server browser from this observer rather than a second one on the same
     // UFunction: one owner of the menu tick. The switcher index is read once, before any screen:
-    // all four compare the switcher's active index against their own, and asking the engine per
-    // screen is four dispatches and four frame allocations per menu frame for one answer.
+    // each compares the switcher's active index against their own, and asking the engine per
+    // screen is a dispatch and a frame allocation each, per menu frame, for one answer.
     ui::native_screen::BeginMenuTick(ReadPtr(self, g_switcherOff));
     ui::server_browser_native::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     ui::server_browser_surface::OnMenuTick();   // the dev autoopen, which opens through the door
-    // The host session window, a sibling in the same switcher, opened from the host bar; the same observer for the same reason.
-    ui::host_session_settings::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     // The two small input windows (the address and the name typed in their own sub-windows, the
     // game's Language-window shape); the same observer. They build unconditionally and are only
     // shown by the browser's action grid.
@@ -395,7 +393,6 @@ void OnMenuGone(void*) {
     g_buttonStartOff = g_txtVersionOff = g_switcherOff = -1;
     g_join.Forget();
     ui::host_bar::Forget();
-    ui::host_session_settings::OnMenuGone();
 }
 
 }  // namespace
@@ -409,6 +406,7 @@ void Init() {
     }
     // The thanks list the menu rolls: the embedded copy or the cached one, read once here.
     coop::thanks_list::Init();
+    ui::host_session_settings::Init();
     // The menu class may not be loaded the instant Init runs at boot, and how long the game takes to show its menu is not
     // ours to bound: class_ready installs when it is loaded (at once when it already is), on the game thread, and again for
     // each listing of the class after it.

@@ -59,8 +59,12 @@ and the lobby password are typed in their own small windows rather than inline
 Hosting starts from the game's own Start game, which lists the save slots. Above the game's buttons sits one
 full-width bar, Host this game (multiplayer) (`ui/host_bar`), put on the main menu's slot screen only, never on the
 pause menu's. With no save picked it answers "Pick a save first". With one picked it opens the Host this game window
-(`ui/host_session_settings`), an overlay above the slot page whose rows come from a shared kit
-(`ui/native_screen_rows`: a settings row, a value button and a check drawn with the game's own checkbox textures):
+(`ui/host_session_settings`), a modal native surface (`ui/native_surface`) above the slot page, in the same window as the
+dialogs (`ui/native_window_frame`: the scrim, the title band, the two buttons hanging below the frame, Back at the left and
+Host at the right). It is built when the bar is clicked and released with a level travel. Its rows come from a shared kit
+(`ui/native_screen_rows`: a settings row, a value button and a check drawn with the game's own checkbox textures).
+Escape or Enter in a text box only leaves the box and keeps its text; with no box focused Escape is Back and Enter does
+nothing, so only the Host button hosts:
 
 - Session name, which the server list shows; empty means the player's name and "'s game".
 - Who may join: Anyone or Password, with the password field.

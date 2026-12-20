@@ -213,9 +213,9 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
                       WindowShell& out, float rightReservePx = 0.f);
 
 // The switcher's active index, read once per menu tick: umg::SwitcherIndex is a ParamFrame
-// allocation plus a ProcessEvent dispatch, and four screens compare the live index against
+// allocation plus a ProcessEvent dispatch, and the screens compare the live index against
 // their own in both directions at the menu's ~117 Hz. BeginMenuTick and EndMenuTick bracket the
-// four screens' ticks in the menu observer that drives them; ActiveIndex answers nullopt outside that
+// screens' ticks in the menu observer that drives them; ActiveIndex answers nullopt outside that
 // bracket or on a failed read (umg::SwitcherIndex counts and logs each failure), and the cursor
 // conversion below is kept only inside it. "No reading" is not "another page".
 void    BeginMenuTick(void* switcher);

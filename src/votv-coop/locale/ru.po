@@ -1069,6 +1069,11 @@ msgstr "Не удалось добавить игру в список -- спи�
 msgid "Could not load the players"
 msgstr "Не удалось загрузить игроков"
 
+#: src/ui/host_session_settings.cpp
+#, fuzzy
+msgid "Could not open the Host this game window."
+msgstr "Не удалось открыть окно «Открыть эту игру»."
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Could not reach the server list."
@@ -2633,8 +2638,8 @@ msgstr "Сохранить отчёт"
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy, c-format
-msgid "Save: %s. Friends join from Multiplayer > Join a game."
-msgstr "Сохранение: %s. Друзья подключаются через Мультиплеер > Присоединиться к игре."
+msgid "Save: %s. Friends join with Join a game in the main menu."
+msgstr "Сохранение: %s. Друзья подключаются через «Присоединиться к игре» в главном меню."
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -2732,7 +2737,7 @@ msgstr "Настройки сервера"
 msgid "Server:"
 msgstr "Сервер:"
 
-#: src/ui/host_session_settings_build.cpp src/ui/net_stats_panel.cpp
+#: src/ui/net_stats_panel.cpp
 #, fuzzy
 msgid "Session"
 msgstr "Сессия"

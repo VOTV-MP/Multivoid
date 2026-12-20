@@ -1,6 +1,6 @@
 // ui/native_screen_page.h -- who owns a native screen's page in the menu's switcher.
 //
-// The screens that live in the menu's WidgetSwitcher (the server browser, the hosting window
+// The screens that live in the menu's WidgetSwitcher (the server browser
 // and the two small input windows) each need the same state: whether the
 // screen is up, the page it came from, a hide that could not read the switcher yet, and the rule that
 // a failed read of the switcher's index is "no reading", not "the switcher moved". PageOwner is that

@@ -2,32 +2,32 @@
 // runs, asked on the game's Start game screen.
 //
 // THE FLOW. The player picks a save on the game's Start game screen and presses the host bar on it (ui/host_bar). This window
-// stands over that screen, on the viewport, with the five answers: the session's name, who may join (anyone, or with a password),
-// whether an Open port game shows in the server browser, and how it is hosted (Automatic, or an Open port). The menu's switcher
-// is never written, so the Start game screen stays as it was under the window. Host checks what can be refused, arms the host
-// intent (coop/session/host_intent), closes the window and runs the game's own Play on the selected save; Back closes the
-// window and leaves the Start game screen as it was. The answers are fixed for the session's life: the master is told what
-// the session has, and re-hosting is how they change. Each is a Host-scope config row (net.lobby_*), written when Host is
-// pressed and read back when the window opens.
+// stands over that screen, in the dialogs' frame (ui/native_window_frame) on the viewport through ui/native_surface, with the
+// five answers: the session's name, who may join (anyone, or with a password), whether an Open port game shows in the server
+// browser, and how it is hosted (Automatic, or an Open port). The menu's switcher is never written, so the Start game screen
+// stays as it was under the window. The window is modal: the scrim takes every click, and Escape and Enter reach the window
+// first. Escape or Enter in a text box only leaves the box (its text stays); with no box focused Escape is Back and Enter does
+// nothing, so the Host button is the only way to host. Host checks what can be refused, arms the host intent
+// (coop/session/host_intent), closes the window and runs the game's own Play on the selected save; Back closes the window and
+// leaves the Start game screen as it was. A level travel or the menu going releases the window; nothing opens it again.
+// The answers are fixed for the session's life: the master is told what the session has, and re-hosting is how they change.
+// Each is a Host-scope config row (net.lobby_*), written when Host is pressed and read back when the window opens.
 
 #pragma once
 
 namespace ui::host_session_settings {
 
-// Ask for the window. The next main-menu tick shows it (the switcher is driven through ProcessEvent, which is game-thread only,
-// and needs the menu), so the call only records the request. Game thread.
+// Registers the window's side of the host notices (coop/session/host_state): while the window is open an outcome of hosting
+// reads on its status line. Once, at boot.
+void Init();
+
+// Opens the window: builds the tree and shows it. Game thread (the host bar's click). Does nothing while the window is up. A
+// build or a show that fails is logged and told to the player as a notice.
 void Open();
 
 bool IsOpen();
 
 // The Host button, for a drill to aim at.
 void* HostButton();
-
-// Driven from the main-menu tick observer, beside the browser's.
-void OnMenuTick(void* menu, void* switcher);
-
-// The menu's class left: the window is released at once (it is pinned, and a pin must not outlive the menu it was built on). The
-// window also goes at the host press and at every level travel.
-void OnMenuGone();
 
 }  // namespace ui::host_session_settings

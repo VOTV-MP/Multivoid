@@ -948,6 +948,10 @@ msgstr ""
 msgid "Could not load the players"
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+msgid "Could not open the Host this game window."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Could not reach the server list."
 msgstr ""
@@ -2220,7 +2224,7 @@ msgstr ""
 
 #: src/ui/host_session_settings.cpp
 #, c-format
-msgid "Save: %s. Friends join from Multiplayer > Join a game."
+msgid "Save: %s. Friends join with Join a game in the main menu."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2303,7 +2307,7 @@ msgstr ""
 msgid "Server:"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp src/ui/net_stats_panel.cpp
+#: src/ui/net_stats_panel.cpp
 msgid "Session"
 msgstr ""
 

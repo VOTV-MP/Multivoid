@@ -1,8 +1,8 @@
 // ui/native_surface.h -- the ONE owner of "a native widget tree shown over the menu or over gameplay": a root widget put on
 // the viewport (not a page of the menu's switcher), pinned for as long as it can show, with the input a modal needs and
 // the release every such surface owes the level travel. An owner builds its tree, hands the root to Show, calls Hide when
-// it is done; the hosts that move onto it are ui/native_dialog and the menu's "Host this game" window (whose own viewport
-// code retires into Show and Hide). Game thread only (asserted), except where a function says otherwise.
+// it is done; its owners are ui/native_dialog and the menu's "Host this game" window (ui/host_session_settings). Game thread only
+// (asserted), except where a function says otherwise.
 
 #pragma once
 
