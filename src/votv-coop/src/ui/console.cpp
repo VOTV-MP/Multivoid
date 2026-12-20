@@ -45,9 +45,8 @@ void OnLog(Level level, const char* msg) {
     std::lock_guard<std::mutex> lk(g_mu);
     CLine& l = g_ring[g_count % kRingCap];
     l.level = level;
-    size_t n = 0;
-    for (; msg[n] && n < sizeof(l.text) - 1; ++n) l.text[n] = msg[n];
-    l.text[n] = '\0';
+    // The marks are for the bug report; the player reads the values.
+    ue_wrap::log::StripMarks(msg, l.text, sizeof(l.text));
     ++g_count;
     g_scrollToBottom.store(true, std::memory_order_relaxed);
 }
@@ -66,7 +65,7 @@ ImVec4 ColorFor(Level l) {
 void RunCommand(const char* cmd) {
     while (*cmd == ' ') ++cmd;
     if (*cmd == '\0') return;
-    UE_LOGI("console> %s", cmd);
+    UE_LOGI("console> %s", ue_wrap::log::Text(cmd).c_str());
     if (std::strcmp(cmd, "clear") == 0) {
         std::lock_guard<std::mutex> lk(g_mu);
         g_count = 0;
@@ -76,7 +75,7 @@ void RunCommand(const char* cmd) {
         UE_LOGI("console: commands -- help, clear. (host/client game commands coming soon)");
         return;
     }
-    UE_LOGI("console: unknown command '%s' (try 'help')", cmd);
+    UE_LOGI("console: unknown command '%s' (try 'help')", ue_wrap::log::Text(cmd).c_str());
 }
 
 }  // namespace

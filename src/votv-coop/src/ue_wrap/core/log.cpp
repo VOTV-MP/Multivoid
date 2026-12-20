@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdint>
 #include <cstdarg>
 #include <cstdio>
 #include <fcntl.h>
@@ -246,13 +247,14 @@ std::wstring PreviousPath() {
     return copy;
 }
 
-// The mark is for the bug-report redactor, which replaces every marked span with a token; the
-// callers are the log sites that print a peer's address, a dial text or a non-project endpoint.
-// The delimiters are replaced inside the value so no value can close its own mark early.
-std::string Addr(std::string_view value) {
+// The marks are for the bug-report redactor, which replaces every marked span with a token; the
+// callers are the log sites that print a peer's address or name, a dial text, a non-project
+// endpoint or text a person wrote. The delimiters, and the bytes that end a line or a C string,
+// are replaced inside the value so no value can close its own mark early or cut the line short.
+static std::string Mark(const char* open, std::string_view value) {
     std::string out;
-    out.reserve(sizeof(kAddrOpen) + value.size() + sizeof(kAddrClose));
-    out += kAddrOpen;
+    out.reserve(std::strlen(open) + value.size() + sizeof(kAddrClose));
+    out += open;
     for (size_t i = 0; i < value.size(); ++i) {
         const unsigned char c = static_cast<unsigned char>(value[i]);
         const bool bracket = c == 0xE2 && i + 2 < value.size() &&
@@ -262,7 +264,7 @@ std::string Addr(std::string_view value) {
         if (bracket) {
             out += '?';
             i += 2;
-        } else if (c == '\r' || c == '\n') {
+        } else if (c < 0x20) {
             out += '?';
         } else {
             out += static_cast<char>(c);
@@ -270,6 +272,67 @@ std::string Addr(std::string_view value) {
     }
     out += kAddrClose;
     return out;
+}
+
+// UTF-16 as UTF-8; a surrogate with no partner is '?', which no encoder may write.
+static std::string Utf8Of(std::wstring_view w) {
+    std::string out;
+    out.reserve(w.size());
+    for (size_t i = 0; i < w.size(); ++i) {
+        uint32_t cp = static_cast<uint16_t>(w[i]);
+        if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < w.size() &&
+            static_cast<uint16_t>(w[i + 1]) >= 0xDC00 && static_cast<uint16_t>(w[i + 1]) <= 0xDFFF) {
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (static_cast<uint16_t>(w[i + 1]) - 0xDC00);
+            ++i;
+        } else if (cp >= 0xD800 && cp <= 0xDFFF) {
+            out += '?';
+            continue;
+        }
+        if (cp < 0x80) {
+            out += static_cast<char>(cp);
+        } else if (cp < 0x800) {
+            out += static_cast<char>(0xC0 | (cp >> 6));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else if (cp < 0x10000) {
+            out += static_cast<char>(0xE0 | (cp >> 12));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (cp >> 18));
+            out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+    }
+    return out;
+}
+
+std::string Addr(std::string_view value) { return Mark(kAddrOpen, value); }
+std::string Name(std::string_view value) { return Mark(kNameOpen, value); }
+std::string Name(std::wstring_view value) { return Mark(kNameOpen, Utf8Of(value)); }
+std::string Text(std::string_view value) { return Mark(kTextOpen, value); }
+std::string Text(std::wstring_view value) { return Mark(kTextOpen, Utf8Of(value)); }
+
+size_t StripMarks(std::string_view line, char* out, size_t cap) {
+    if (cap == 0) return 0;
+    constexpr size_t kOpenLen = sizeof(kAddrOpen) - 1, kCloseLen = sizeof(kAddrClose) - 1;
+    size_t n = 0;
+    bool inside = false;
+    for (size_t i = 0; i < line.size() && n + 1 < cap;) {
+        const std::string_view rest = line.substr(i);
+        if (rest.substr(0, kOpenLen) == kAddrOpen || rest.substr(0, kOpenLen) == kNameOpen ||
+            rest.substr(0, kOpenLen) == kTextOpen) {
+            inside = true;
+            i += kOpenLen;
+        } else if (inside && rest.substr(0, kCloseLen) == kAddrClose) {
+            inside = false;
+            i += kCloseLen;
+        } else {
+            out[n++] = line[i++];
+        }
+    }
+    out[n] = '\0';
+    return n;
 }
 
 // The line the formatter would write, as a string, for the capture that holds it instead. A line the formatter cannot

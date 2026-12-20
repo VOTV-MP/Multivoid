@@ -104,21 +104,38 @@ std::wstring PreviousPath();
 // it ("process <PID>"), so an overlapped launch can tell whose file the usual name is. Any thread.
 std::wstring BasePath();
 
-// The address mark. A log line that prints a peer's address, a typed dial text, or an endpoint
-// that is not the project's own wraps the value in Addr(): it writes kAddrOpen + value +
-// kAddrClose, so the bug-report redactor finds the span by its delimiters, since an address has
-// no shape a scanner can tell from a version string. kLogFormatLine is line 2 of every log; bump
-// the number when what is marked changes, so a report never trusts an older log's marks.
+// The marks. A log line that prints a peer's address, a typed dial text, or an endpoint that is
+// not the project's own wraps the value in Addr(); one that prints a player's name wraps it in
+// Name(); one that prints text a person wrote or named (a lobby, a save slot, a reason, a hint
+// sentence) wraps it in Text(). Each writes its open mark + value + kAddrClose, so the bug-report
+// redactor finds the span by its delimiters, since none of the three has a shape a scanner can
+// tell from the words around it. kLogFormatLine is line 2 of every log; bump the number when what
+// is marked changes (a site that was unmarked and now marks), so a report never trusts an older
+// log's marks.
 inline constexpr char kAddrOpen[] = "\xE2\x9F\xA8" "addr:";  // U+27E8 + "addr:"
-inline constexpr char kAddrClose[] = "\xE2\x9F\xA9";          // U+27E9
-inline constexpr char kLogFormatLine[] = "log format 1";
+inline constexpr char kNameOpen[] = "\xE2\x9F\xA8" "name:";  // U+27E8 + "name:"
+inline constexpr char kTextOpen[] = "\xE2\x9F\xA8" "text:";  // U+27E8 + "text:"
+inline constexpr char kAddrClose[] = "\xE2\x9F\xA9";          // U+27E9, the close of all three
+inline constexpr char kLogFormatLine[] = "log format 2";
 // MTA and Source print a peer's address raw in the server's own log (CGame.cpp:1411,
 // EventLog.cpp:73), and MTA's client log, uploaded with a crash (CCrashDumpWriter.cpp:2450), holds
-// the server it dialled (CConnectManager.cpp:157). Ours holds every peer's address and leaves in
-// a report, so the site marks it.
-// Pure, any thread, no lock, no log call. The value's own U+27E8 / U+27E9, CR and LF become
-// '?', so a value cannot end its own mark or its line. Used as Addr(x).c_str() in a varargs.
+// the server it dialled (CConnectManager.cpp:157). Ours holds every peer's address and name and
+// leaves in a report, so the site marks them.
+// Pure, any thread, no lock, no log call. In the value, the marks' own U+27E8 / U+27E9, every C0
+// control (CR, LF and NUL among them) and, in a wide value, a lone surrogate become '?', so a
+// value cannot end its own mark or its line. A wide value is written as UTF-8. Used as
+// Name(x).c_str() with %s in a varargs: the mark goes on the value as printed, never on a copy a
+// field width or a buffer has cut.
 std::string Addr(std::string_view value);
+std::string Name(std::string_view value);
+std::string Name(std::wstring_view value);
+std::string Text(std::string_view value);
+std::string Text(std::wstring_view value);
+
+// `line` with every mark's open and close removed and its value kept, written into out[0..cap)
+// and NUL-terminated; returns the bytes written, without the NUL. For a reader that shows the line
+// to a person (the in-game console). Never allocates, never logs, any thread.
+size_t StripMarks(std::string_view line, char* out, size_t cap);
 
 }  // namespace ue_wrap::log
 
