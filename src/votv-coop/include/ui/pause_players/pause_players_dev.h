@@ -43,7 +43,6 @@ struct HighlightView {
     float   ourLabel[4] = {};
     uint8_t ourRule = 0;
 };
-void HighlightNow(HighlightView& out);
 // Told, in the tick watch's post, after each change of Help & Info's label colour the Players label follows (or, in the red,
 // does not): the view read in that same call. Null clears it.
 using BlinkObserver = void (*)(const HighlightView&);

@@ -12,6 +12,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ui/native_screen_footer.h"
+#include "ui/pause_players/pause_players_page.h"
 #include "ui/pause_players/pause_players_pool.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"

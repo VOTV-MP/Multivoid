@@ -2,8 +2,6 @@
 
 #include "ui/pause_players/pause_players.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "ui/pause_players/pause_players_dev.h"
 
 #include "coop/player/roster.h"
@@ -18,7 +16,9 @@
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/pause_players/pause_players_model.h"
+#include "ui/pause_players/pause_players_page.h"
 #include "ui/pause_players/pause_players_pool.h"
+#include "ui/pause_players/pause_players_state.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -398,6 +398,17 @@ void OnMilestone(const char* milestone) {
     }
 }
 
+// The two reads the parts take through ui/pause_players/pause_players_state.h: the identity check first, then the page's own facts.
+bool PageLive() {
+    Validate();
+    return g_pageBuilt;
+}
+
+bool PageShown() {
+    Validate();
+    return g_pageBuilt && g_owner.Shown();
+}
+
 }  // namespace
 
 // A skin's picture is a render job timed across frames (one skin a frame while a surface that shows pictures is up), not a
@@ -434,25 +445,12 @@ void OnSessionEnd() {
     CaptureEnd();
 }
 
-namespace detail {
-
-bool PageLive() {
-    Validate();
-    return g_pageBuilt;
-}
-
-bool PageShown() {
-    Validate();
-    return g_pageBuilt && g_owner.Shown();
-}
-
-}  // namespace detail
-
 void Install() {
     static bool installed = false;
     if (installed) return;
     installed = true;
     M::Install();
+    page_state::SetPageProbes(&PageLive, &PageShown);
     coop::roster_ledger::SubscribeSkin(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
     coop::session_ended::surfaces.Add(&OnSessionEnd);
@@ -463,14 +461,9 @@ void Install() {
 
 namespace dev {
 
-bool Red(const char* arm) {
-    static const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::pause_players_drill);
-    return v == std::string(arm) + "_red";
-}
-
 const Counts& Seen() { return g_seen; }
 bool WatchesLive() { return ::ui::pause_players::WatchesLive(); }
-bool PageShownNow() { return detail::PageShown(); }
+bool PageShownNow() { return PageShown(); }
 int  PageIndex() { return g_pageIndex; }
 void* PlayersButton() { return detail::ButtonNow(); }
 void* CardButton(int rank) { return pool::ButtonOfRank(rank); }
@@ -481,14 +474,12 @@ std::wstring CountLine() { return detail::CountTextNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
 int LiveCards() { return pool::LiveCards(); }
 const EndView& LastEnd() { return g_end; }
-bool BandAnyShown() { return detail::BandAnyShown(); }
+bool BandAnyShown() { return page_state::BandAnyShown(); }
 void* VolumeSlider() { return detail::VolumeSliderNow(); }
 void* MuteButton() { return detail::MuteButtonNow(); }
 bool SliderValue(float& out) { return detail::SliderValueNow(out); }
 unsigned VolumeWrites() { return detail::VolumeWritesNow(); }
 void VolumeViewNow(VolumeView& out) { detail::VolumeStateNow(out); }
-
-void HighlightNow(HighlightView& out) { detail::HighlightRead(g_menu.Get(), out); }
 
 void SetSynthetic(int count) {
     Validate();

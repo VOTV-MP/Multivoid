@@ -13,8 +13,10 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
+#include "ui/pause_players/pause_players_code.h"
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
+#include "ui/pause_players/pause_players_state.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
@@ -77,25 +79,25 @@ void SetLabelOf(void* btn, const char* msgid) {
 }
 
 void OnListedClicked(void*, void*) {
-    if (!detail::PageShown()) return;
+    if (!page_state::PageShown()) return;
     if (!dev::Red("listed")) coop::host_state::SetListed(!coop::host_state::ListedState());   // the drill's red writes nothing
     detail::StatusRefresh();
 }
 
 void OnShowClicked(void*, void*) {
-    if (!detail::PageShown()) return;
+    if (!page_state::PageShown()) return;
     g_show = !g_show;
     detail::StatusRefresh();
 }
 
 // The 2 s label restore of a successful copy, fired by the clipboard's tick.
 void OnCopyLabelDue() {
-    if (!detail::PageLive() || !g_w.copyBtn) return;
+    if (!page_state::PageLive() || !g_w.copyBtn) return;
     SetLabelOf(g_w.copyBtn, l10n::T("Copy"));
 }
 
 void OnCopyClicked(void*, void*) {
-    if (!detail::PageShown() || g_view.state != CodeState::Code || g_view.code.empty()) return;
+    if (!page_state::PageShown() || g_view.state != CodeState::Code || g_view.code.empty()) return;
     // The drill's red says Ok without writing the clipboard.
     const CB::CopyResult r = dev::Red("clipboard") ? CB::CopyResult::Ok : CB::CopyText(Wide(g_view.code.c_str()), &OnCopyLabelDue);
     SetLabelOf(g_w.copyBtn, r == CB::CopyResult::Ok ? l10n::T("Copied") : l10n::T("Try again"));
@@ -104,7 +106,7 @@ void OnCopyClicked(void*, void*) {
 }
 
 void OnNewCodeClicked(void*, void*) {
-    if (!detail::PageShown() || !g_view.renew) return;
+    if (!page_state::PageShown() || !g_view.renew) return;
     g_view.renew();
 }
 
@@ -242,7 +244,7 @@ void ForgetStatus() {
 void SetJoinCode(const JoinCodeView& view) {
     g_view = view;
     UE_LOGI("pause_players: join code state %d", static_cast<int>(view.state));
-    if (detail::PageLive()) detail::StatusRefresh();
+    if (page_state::PageLive()) detail::StatusRefresh();
 }
 
 }  // namespace ui::pause_players

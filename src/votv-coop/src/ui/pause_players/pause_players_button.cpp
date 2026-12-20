@@ -176,7 +176,7 @@ void FollowHelpBlink(void* menu) {
     }
     if (g_blinkObserver) {
         dev::HighlightView v;
-        dev::HighlightNow(v);
+        HighlightRead(menu, v);
         g_blinkObserver(v);
     }
 }

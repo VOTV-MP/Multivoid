@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "ui/pause_players/pause_players_code.h"
 #include "ue_wrap/engine/widget_click.h"
 
 #include <cstdint>
@@ -35,16 +36,9 @@ void OnPauseFrame(void* menu);
 // The session ended: the button collapses, an open page closes and hands the switcher back, the model clears.
 void OnSessionEnd();
 
-// The host's join code, as the status line shows it. The page stores one value and applies it at each build and open; a
-// session end clears it. Nothing in this package calls SetJoinCode: the join-code lane's client does. No character of a code
-// is ever logged: the page logs state names only.
-enum class CodeState : uint8_t { Empty, Getting, ServicesOff, Unreachable, Unsupported, Code };
-struct JoinCodeView {
-    CodeState   state = CodeState::Empty;
-    std::string code;                  // the code's characters, for state Code
-    bool        untilGameEnds = false; // the code works until this game ends (online services are off)
-    void      (*renew)() = nullptr;    // New code is offered only when this is set
-};
+// The host's join code, as the status line shows it (the types: ui/pause_players/pause_players_code.h). The page stores one value
+// and applies it at each build and open; a session end clears it. Nothing in this package calls SetJoinCode: the join-code
+// lane's client does.
 void SetJoinCode(const JoinCodeView& view);
 
 namespace detail {
@@ -58,43 +52,10 @@ void* ButtonNow();                   // [dev] the injected button, null before t
 void FollowHelpBlink(void* menu);    // the pause ticker's tick has run: the label takes Help & Info's colour if it moved
 void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four colours as the widgets hold them
 
-// The page, validated: false when it is not built or its menu died (the widget side is then dropped first).
-bool PageLive();
-// The page, validated, and shown.
-bool PageShown();
-
-// What the page's build is given by the edges: the handlers each widget family reports to.
-struct PageHandlers {
-    ue_wrap::widget_click::Handler back = nullptr;
-    ue_wrap::widget_click::Handler cardClicked = nullptr;
-    ue_wrap::widget_click::Handler cardHovered = nullptr;
-    ue_wrap::widget_click::Handler cardUnhovered = nullptr;
-    ue_wrap::widget_click::Handler scrolled = nullptr;
-};
-
-// The widgets of a built page, per menu instance.
-struct Page {
-    void* root = nullptr;           // the UUserWidget the switcher takes
-    void* column = nullptr;         // the list panel's vertical box, under the list
-    void* backButton = nullptr;
-    void* details = nullptr;        // the details column's box, collapsed until a pick
-    void* detailsColumn = nullptr;  // its vertical box
-};
-
-// ui/pause_players/pause_players_page.cpp: resolves the donors from the menu's switcher children, builds the page's widget tree and binds its
-// events. False, with an [ERROR] naming what is missing, when a donor is absent, a widget did not spawn or a bind was refused;
-// the page is then not built and the press does nothing. Not attached to the switcher: the caller does that and reads the
-// page's index.
-bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& out);
-
-// The page's widgets died with their menu: forgets the pool, the donors and the events.
-void ForgetPage(const Page& page);
-
 // ui/pause_players/pause_players_band.cpp: the action buttons under the list, the Ban and crematorium arms, the reply line.
 bool BuildBand(void* column, void* donorBtn);
 bool BuildReplyLine(void* column);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
-bool BandAnyShown();          // some button is on screen now
 void BandClearArms();         // a Ban or crematorium arm is dropped (another press, or the pick changed)
 void BandClose();             // the close work: arms off, the reply line empty
 void ForgetBand();

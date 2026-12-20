@@ -21,6 +21,7 @@
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_pool.h"
+#include "ui/pause_players/pause_players_state.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -59,7 +60,6 @@ void* g_row[kRows] = {};
 void* g_reply = nullptr;
 unsigned short g_armBan = 0;       // the playerNo a first Ban press armed, 0 = none
 unsigned short g_armCremate = 0;
-bool  g_anyShown = false;
 int   g_enabled[kBtnCount] = {-1, -1, -1, -1, -1, -1};   // the enabled state last written to each button; -1 = none yet
 // The visibility each cell and row holds and whether the Ban and crematorium labels read as armed (-1 = none written yet), so a
 // refresh that changes nothing dispatches nothing (ui/pause_players/pause_players_cache.h).
@@ -134,7 +134,7 @@ void OnReply(std::string_view line) {
 }
 
 void OnBandClicked(void* widget, void*) {
-    if (!PageShown()) return;
+    if (!page_state::PageShown()) return;
     const Btn b = ButtonOf(widget);
     if (b == kBtnCount) return;
     // The drill's stale-index red resolves the target by the first row of the window instead of by the pick.
@@ -215,14 +215,15 @@ void BandRefresh() {
     // An arm outlives neither its button nor its target.
     if (!shown[kBan] || !e || g_armBan != e->playerNo) g_armBan = 0;
     if (!shown[kCremate] || !e || g_armCremate != e->playerNo) g_armCremate = 0;
-    g_anyShown = false;
+    bool any = false;
     for (int i = 0; i < kBtnCount; ++i) {
         if (!g_cell[i].box) continue;
         cache::PutVisible(g_cell[i].box, g_visCell[i], shown[i] ? 0 : 1);
-        g_anyShown = g_anyShown || (shown[i] && e);
+        any = any || (shown[i] && e);
         const int enabled = (shown[i] && e) ? 1 : 0;
         if (g_cell[i].btn && g_enabled[i] != enabled && U::SetWidgetEnabled(g_cell[i].btn, enabled != 0)) g_enabled[i] = enabled;
     }
+    page_state::SetBandAnyShown(any);
     const int armed[2] = {g_armBan != 0 ? 1 : 0, g_armCremate != 0 ? 1 : 0};
     const Btn armable[2] = {kBan, kCremate};
     for (int i = 0; i < 2; ++i) {
@@ -233,8 +234,6 @@ void BandRefresh() {
     for (int r = 0; r < kRows; ++r)
         if (g_row[r]) cache::PutVisible(g_row[r], g_visRow[r], (shown[2 * r] || shown[2 * r + 1]) ? 0 : 1);
 }
-
-bool BandAnyShown() { return g_anyShown; }
 
 void BandClearArms() {
     g_armBan = 0;
@@ -254,7 +253,7 @@ void ForgetBand() {
     for (void*& r : g_row) r = nullptr;
     g_reply = nullptr;
     g_armBan = g_armCremate = 0;
-    g_anyShown = false;
+    page_state::SetBandAnyShown(false);
     for (int& s : g_enabled) s = -1;
     for (int& v : g_visCell) v = -1;
     for (int& v : g_visRow) v = -1;

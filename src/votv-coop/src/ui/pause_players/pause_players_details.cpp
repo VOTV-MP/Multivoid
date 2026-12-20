@@ -17,6 +17,7 @@
 #include "ui/native_screen_rows.h"
 #include "ui/pause_players/pause_players_cache.h"
 #include "ui/pause_players/pause_players_pool.h"
+#include "ui/pause_players/pause_players_state.h"
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ue_wrap/core/field_io.h"
@@ -149,7 +150,7 @@ void AfterWrite(int slot, float v) {
 // The slider's own event: its value is the viewer's new volume for that slot, written only when it differs from the last
 // written. A rebind moves the slider with SetValue, which does not broadcast, and the flag guards the same path.
 void OnVolume(void*, void* params) {
-    if (g_rebinding || !params || !PageShown()) return;
+    if (g_rebinding || !params || !page_state::PageShown()) return;
     const M::Entry* e = VoiceTarget();
     if (!e) return;
     const float v = std::clamp(Round2(*reinterpret_cast<const float*>(params)), 0.f, kVolMax);
@@ -161,7 +162,7 @@ void OnVolume(void*, void* params) {
 // Mute for me: derived from the volume, one truth. Pressed at a volume above 0 it remembers the volume and sets 0; at 0 it
 // sets the remembered value (1.0 until remembered, never 0).
 void OnMuteClicked(void*, void*) {
-    if (!PageShown()) return;
+    if (!page_state::PageShown()) return;
     const M::Entry* e = VoiceTarget();
     if (!e) return;
     const float cur = coop::voice_chat::SlotVolume(e->slot);
@@ -321,7 +322,7 @@ void DetailsRefresh() {
     l10n::Fmt(text, sizeof(text), l10n::T("The volume and the mute are yours alone: %s and the others hear no change."),
               e->nick.c_str());
     std::wstring body = voice ? Wide(text) : std::wstring();
-    if (BandAnyShown()) {
+    if (page_state::BandAnyShown()) {
         if (!body.empty()) body += L"\n\n";
         body += Wide(l10n::T("Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."));
     }
