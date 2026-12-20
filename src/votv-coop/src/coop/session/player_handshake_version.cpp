@@ -14,6 +14,7 @@
 
 #include "coop/build_trust/build_trust.h"
 #include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/game_build/game_build.h"
@@ -133,8 +134,11 @@ void PushRefuseFeedLineDeduped(const std::wstring& nick, const std::string& reas
     g_lastRefuseFeedMs = now;
     char text[256];
     if (FormatRefuseLine(text, sizeof(text), nickUtf8, line, code) < 0) return;
-    // History: a refused join is an EVENT in this lobby, not a passing notice.
-    coop::chat_feed::Push(std::string(text), coop::chat_feed::Keep::History);
+    // A warning of the host's own: a refused join is an EVENT in this lobby, so it keeps the chat's History tier when it goes there.
+    coop::hint_feed::Style st;
+    st.level = 1;
+    st.keep = coop::chat_feed::Keep::History;
+    coop::hint_feed::Say(std::string(text), coop::hint_feed::Kind::HostNotice, st);
 }
 
 }  // namespace

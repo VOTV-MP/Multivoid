@@ -12,6 +12,7 @@
 #include "coop/world/balance_sync.h"
 #include "coop/comms/chat_bubbles.h"
 #include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"  // ResolveFlag, ReadEnv
 #include "coop/content_policy/offer.h"  // OnJoined: the custom-content window's event
@@ -86,9 +87,12 @@ void OnSlotReplaced_LeaveLine(int slot, const coop::roster_ledger::Row& outgoing
         const std::string nickUtf8 = outgoing.nick.empty() ? std::string(l10n::T("Remote player"))
                                                            : coop::chat_feed::ToUtf8(outgoing.nick);
         char line[256];
-        if (l10n::Fmt(line, sizeof(line), l10n::T("%1$s left the game"), nickUtf8.c_str()) >= 0)
-            coop::chat_feed::Push(std::string(line),
-                                  coop::chat_feed::Keep::History);  // a departure is part of the lobby's record
+        if (l10n::Fmt(line, sizeof(line), l10n::T("%1$s left the game"), nickUtf8.c_str()) >= 0) {
+            // A departure is part of the lobby's record, so it keeps the chat tier when the line goes to the chat.
+            coop::hint_feed::Style st;
+            st.actor = nickUtf8;
+            coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Leave, st);
+        }
     }
     coop::seen_players::OnSlotDisconnected(slot);  // stamp last-seen (host registry)
 }

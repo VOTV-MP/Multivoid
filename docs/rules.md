@@ -25,7 +25,7 @@ player.
 | Setting | ini key | What it does |
 |---|---|---|
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
-| Skin change messages | `chat.skin_changes` | Whether the chat announces when a player changes their skin. Off, nobody sees those lines. |
+| Skin change messages | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |
 | (no label; set in chat) | `world.holidays` | The holidays the world is in: `auto` (the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |

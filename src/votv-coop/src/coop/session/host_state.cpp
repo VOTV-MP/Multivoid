@@ -5,16 +5,13 @@
 #include "coop/net/announce_facts.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/master_slots.h"
-#include "coop/player/players_registry.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/session/shutdown.h"
-#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/engine/save_slots_screen.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <exception>
 #include <mutex>
@@ -198,13 +195,11 @@ void Say(const std::string& text, host_state::HostStatusKind kind) {
     ue_wrap::game_thread::Post([text, failed] {
         // While the host window is open the outcome is read on its status line, where the player is looking.
         if (const WindowSink paint = g_windowSink.load(std::memory_order_acquire); paint && paint(text, failed)) return;
-        // The hint's world context is the local player in a world and the Start game screen at the main menu, where no player
-        // exists: the game's own slot-screen hints ("Could not load the slot") reach its hint feed from that screen.
-        void* const local = coop::players::Registry::Get().Local();
-        void* const context = local ? local : ue_wrap::save_slots_screen::MainMenuScreen();
-        std::wstring wide;
-        if (!context || !coop::text::FromUtf8Strict(text.data(), text.size(), &wide)) return;
-        ue_wrap::votv_lib::AddHint(wide, failed ? 1 : 0, context);
+        // Otherwise the hint feed says it: in the game's hint on the local player or, at the main menu where no player exists, on
+        // the Start game screen; in the chat when the player's settings route it there.
+        coop::hint_feed::Style st;
+        st.level = failed ? 2 : 0;
+        coop::hint_feed::Say(text, coop::hint_feed::Kind::HostNotice, st);
     });
 }
 

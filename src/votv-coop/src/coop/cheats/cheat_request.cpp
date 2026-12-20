@@ -4,7 +4,7 @@
 
 #include "coop/cheats/cheat_limits.h"
 #include "coop/cheats/cheat_run.h"
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/dev_gate.h"
@@ -128,7 +128,7 @@ void NoticeToFeed(CheatReason r) {
     Status s;
     s.valid = true;
     s.reason = r;
-    coop::chat_feed::Push(StatusLine(s), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(StatusLine(s), coop::hint_feed::Kind::Refusal);
 }
 
 // What a request draws from the bucket, on the host's judge and on a client's mirror alike. The red arm (dev row
@@ -214,7 +214,7 @@ void TellHost(const std::string& nick, const Request& r, int done) {
             break;
         default: return;
     }
-    coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
 }
 
 bool PrintableAscii(const char* s, size_t n) {

@@ -107,9 +107,8 @@ void EndHostedLobby();
 namespace coop::host_notice {
 
 // One outcome of hosting, said in one place: the log, then the host window's status line while the window is open, otherwise
-// the game's own hint feed, which reads at the main menu as well as in a world (the hint's context is the local player, or the
-// Start game screen where no player exists). Any thread; the window and the hint are reached on the game thread. `text` is in
-// the player's language already.
+// the hint feed (coop/notice/hint_feed, as a HostNotice row: a failure is an error hint), which reads at the main menu as well as in
+// a world. Any thread; the window and the hint are reached on the game thread. `text` is in the player's language already.
 void Say(const std::string& text, host_state::HostStatusKind kind = host_state::HostStatusKind::Info);
 
 // The window's side of Say: `paint` is asked on the game thread with each notice and returns true when it showed `text` on its

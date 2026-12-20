@@ -2,7 +2,7 @@
 
 #include "coop/player/sleep_sync.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/latest_wins.h"
@@ -136,7 +136,9 @@ void PushHostAsleepLine() {
                                               : l10n::T("%1$s is asleep -- the world speeds up once everyone sleeps");
     if (l10n::Fmt(buf, sizeof(buf), fmt, name.c_str()) < 0) return;
     // A status readout of a state that ends: reading it back hours later would be noise, not history.
-    coop::chat_feed::Push(std::string(buf), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Style st;
+    st.keep = coop::chat_feed::Keep::Transient;
+    coop::hint_feed::Say(std::string(buf), coop::hint_feed::Kind::Presence, st);
 }
 
 // CLIENT: the row's session value changed (the host set it mid-sleep, or its value reached this client after the host's

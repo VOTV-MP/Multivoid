@@ -16,6 +16,7 @@
 #include "player_handshake_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/intent_bucket.h"
@@ -94,7 +95,7 @@ void PushSkinChangedLine(uint8_t describedSlot, const std::string& skin) {
     char line[256];
     if (l10n::Fmt(line, sizeof(line), l10n::T("%1$s changed skin to %2$s"), nickUtf8.c_str(),
                   skin.c_str()) >= 0)
-        coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::History);
+        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence);
 }
 
 // The family's three kinds, in the order of every per-kind column below: [0] skin, [1] plate, [2] colour. The fourth

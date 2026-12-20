@@ -5,7 +5,7 @@
 
 #include "coop/session/server_settings_sync.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
@@ -79,7 +79,7 @@ void PushAnnouncementLine(const reg::Row* row) {
     char line[256];
     if (l10n::Fmt(line, sizeof(line), l10n::T("Server setting changed: %1$s is now %2$s."),
                   l10n::T(reg::RowLabel(row)), value) >= 0)
-        coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::History);
+        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence);
 }
 
 // One row to one slot. The value is printed through the registry's one printed form.

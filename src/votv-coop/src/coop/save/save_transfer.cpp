@@ -10,6 +10,7 @@
 #include "save_receive.h"  // co-located: the client's end, the Save sink, the Begin's meta
 
 #include "coop/comms/chat_feed.h"  // the join-window cue, behind the pile_delta_probe flag
+#include "coop/notice/hint_feed.h"
 #include "coop/element/element.h"   // Element::GetActor
 #include "coop/element/registry.h"  // the host's eid-to-actor lookup
 #include "coop/config/config.h"  // the test-cue flag
@@ -244,8 +245,11 @@ void RefuseTooLarge_(int slot, HostStream& hs) {
     if (l10n::Fmt(line, sizeof(line),
                   l10n::T("Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). "
                           "Players can't join this world. Remove some placed objects or start a new world to host."),
-                  static_cast<uint32_t>((size + (1u << 20) - 1) >> 20)) >= 0)
-        coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
+                  static_cast<uint32_t>((size + (1u << 20) - 1) >> 20)) >= 0) {
+        coop::hint_feed::Style st;
+        st.level = 2;
+        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice, st);
+    }
     hs = HostStream{};
     g_session->Kick(slot, coop::net::EndReason::WorldTooLarge, "the host's world is too large to download");
 }
