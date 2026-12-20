@@ -2616,7 +2616,8 @@ msgstr "Показывать только то, что у меня уже ест
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show other players' actions in chat"
+#| msgid "Show other players' actions in chat"
+msgid "Show other players' actions"
 msgstr "Показывать действия других игроков в чате"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2630,7 +2631,8 @@ msgstr "Показывать имена игроков в списке серв�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show skin changes in chat"
+#| msgid "Show skin changes in chat"
+msgid "Show skin changes"
 msgstr "Показывать смену скинов в чате"
 
 #: src/ui/server_browser_panels.cpp
@@ -2645,12 +2647,14 @@ msgstr "Показан список серверов: %s."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+#| msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
 msgstr "Показывает строку в чате, когда другой игрок меняет скин. Хост также может отключить эти строки для всех."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+#| msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
 msgstr "Показывает строку в чате, когда другой игрок совершает общее действие, например удаляет письмо."
 
 #: include/ui/mod_settings/mod_settings_rows.inc

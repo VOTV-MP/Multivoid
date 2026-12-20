@@ -2571,7 +2571,8 @@ msgstr "只显示我已有的"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show other players' actions in chat"
+#| msgid "Show other players' actions in chat"
+msgid "Show other players' actions"
 msgstr "在聊天中显示其他玩家的操作"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2585,7 +2586,8 @@ msgstr "在服务器列表和搜索中显示玩家名字"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show skin changes in chat"
+#| msgid "Show skin changes in chat"
+msgid "Show skin changes"
 msgstr "在聊天中显示皮肤更换"
 
 #: src/ui/server_browser_panels.cpp
@@ -2600,12 +2602,14 @@ msgstr "正在显示 %s 服务器列表。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+#| msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
 msgstr "其他玩家更换皮肤时显示一条聊天消息。房主也可以为所有人关闭这些消息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+#| msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
 msgstr "其他玩家执行共享操作（例如删除邮件）时显示一条聊天消息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc

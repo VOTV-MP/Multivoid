@@ -2208,7 +2208,7 @@ msgid "Show only what I already have"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Show other players' actions in chat"
+msgid "Show other players' actions"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2220,7 +2220,7 @@ msgid "Show player names in the server list and search"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Show skin changes in chat"
+msgid "Show skin changes"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -2234,11 +2234,11 @@ msgid "Showing the %s server list."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

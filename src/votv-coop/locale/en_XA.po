@@ -1713,8 +1713,8 @@ msgstr "[[Show network stats]]"
 msgid "Show only what I already have"
 msgstr "[[Show only what I already have]]"
 
-msgid "Show other players' actions in chat"
-msgstr "[[Show other players' actions in chat]]"
+msgid "Show other players' actions"
+msgstr "[[Show other players' actions]]"
 
 msgid "Show player events as popups"
 msgstr "[[Show player events as popups]]"
@@ -1722,8 +1722,8 @@ msgstr "[[Show player events as popups]]"
 msgid "Show player names in the server list and search"
 msgstr "[[Show player names in the server list and search]]"
 
-msgid "Show skin changes in chat"
-msgstr "[[Show skin changes in chat]]"
+msgid "Show skin changes"
+msgstr "[[Show skin changes]]"
 
 #, c-format
 msgid "Showing %1$d of %2$d; refine the search"
@@ -1733,11 +1733,11 @@ msgstr "[[Showing %1$d of %2$d; refine the search]]"
 msgid "Showing the %s server list."
 msgstr "[[Showing the %s server list.]]"
 
-msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
-msgstr "[[Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone.]]"
+msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
+msgstr "[[Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone.]]"
 
-msgid "Shows a chat line when another player does a shared action, such as deleting an email."
-msgstr "[[Shows a chat line when another player does a shared action, such as deleting an email.]]"
+msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
+msgstr "[[Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off.]]"
 
 msgid "Shows a small box with the connection's ping and packet counts."
 msgstr "[[Shows a small box with the connection's ping and packet counts.]]"

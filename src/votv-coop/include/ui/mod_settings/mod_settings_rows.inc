@@ -40,11 +40,12 @@ MS_CHECK(net_online_services, kMultiplayer, L10N_MARK("Online services"),
                    "credits checks, and its relay for joining across the internet without port forwarding. When off, no new "
                    "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game "
                    "already in progress keeps its connections until it ends."))
-MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions in chat"),
-         L10N_MARK("Shows a chat line when another player does a shared action, such as deleting an email."))
-MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes in chat"),
-         L10N_MARK("Shows a chat line when another player changes their skin. The host can also turn these lines off for "
-                   "everyone."))
+MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions"),
+         L10N_MARK("Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat "
+                   "line when Show player events as popups is off."))
+MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes"),
+         L10N_MARK("Shows a line when another player changes their skin. It is a popup, or a chat line when Show player "
+                   "events as popups is off. The host can also turn these lines off for everyone."))
 MS_CHECK(ui_events_as_popups, kMultiplayer, L10N_MARK("Show player events as popups"),
          L10N_MARK("Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own "
                    "popups. Off: they appear in the chat instead."))

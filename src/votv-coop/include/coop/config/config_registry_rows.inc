@@ -222,11 +222,12 @@ CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
     "Show the network statistics overlay.")
 CFG_SCOPE(ui_netstats, Machine)
 CFG_FLAG(ui_chat_peer_actions, "ui.chat.peer_actions", "ui", true, nullptr,
-    "Show peer action lines (joins, pickups, device use) in the chat feed.")
+    "Show peer action lines (joins, pickups, device use) as the game's own popups, or in the chat feed when "
+    "ui.events_as_popups is off.")
 CFG_SCOPE(ui_chat_peer_actions, Machine)
 CFG_FLAG(ui_chat_skin_changes, "ui.chat.skin_changes", "ui", true, nullptr,
-    "Show a chat line when another player changes their skin. This player's own view; the host's "
-    "chat.skin_changes turns the lines off for everyone.")
+    "Show a line when another player changes their skin, as the game's own popup or in the chat feed when "
+    "ui.events_as_popups is off. This player's own view; the host's chat.skin_changes turns the lines off for everyone.")
 CFG_SCOPE(ui_chat_skin_changes, Machine)
 CFG_FLAG(ui_events_as_popups, "ui.events_as_popups", "ui", true, nullptr,
     "Show other players' joins and leaves, the host's notices and the game's refusals of your own actions as the game's own "
