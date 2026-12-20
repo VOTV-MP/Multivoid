@@ -526,6 +526,9 @@ CFG_FLAG(drone_call_drill, "drone_call_drill", "dev", false, "VOTVCOOP_DRONE_CAL
     "second press, and the client's DONE line says whether the drone flew on its copy; the host logs its "
     "drone's changes. "
     "Lines tagged [DRONE-CALL-DRILL].")
+CFG_FLAG(sat_console_solo_off, "sat_console_solo_off", "dev", false, "VOTVCOOP_SAT_CONSOLE_SOLO_OFF",
+    "Developer red arm of the SAT console drill (solo, the host): never set. The host drains its consoles' lines only while a "
+    "peer is connected, as before, so with no one joined its tw.check never shows and the drill must say FAIL.")
 CFG_STRING(sat_console_drill, "sat_console_drill", "dev", "", "VOTVCOOP_SAT_CONSOLE_DRILL", false,
     "Drill (BOTH peers): run -- a client types sd.cal, sauce.get and sv.hash at its SAT console; the host runs "
     "them on the terminal it keeps for that console and sends the lines back. rejoin -- the client leaves in the "
@@ -536,7 +539,8 @@ CFG_STRING(sat_console_drill, "sat_console_drill", "dev", "", "VOTVCOOP_SAT_CONS
     "the host's console must be refused with the host's hold kept (red: sat_console_one_key=1 on both). conflict -- "
     "the host zeroes five dishes, the client types sd.calall at its console, and the host's own sd.calall at another "
     "console must be refused with the running console's name; conflict_red -- the client types a line that ends at "
-    "once, so the host's must run and the drill must FAIL. Lines tagged [SAT-DRILL].")
+    "once, so the host's must run and the drill must FAIL. solo (the host alone, no client) -- the host enters a console "
+    "and types tw.check, which must show on that console within 15 s. Lines tagged [SAT-DRILL].")
 CFG_FLAG(sat_console_one_key, "sat_console_one_key", "dev", false, "VOTVCOOP_SAT_CONSOLE_ONE_KEY",
     "Developer red arm: never set (BOTH peers). 1 makes every SAT console claim the one key \"sat\", as before each "
     "had its own, so the SAT console drill's holds arm must FAIL: the second console is refused.")
