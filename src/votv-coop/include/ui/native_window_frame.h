@@ -1,0 +1,67 @@
+// ui/native_window_frame.h -- the window of the game's "Attention" screen (the save screen's canvas_saveMessage in ui_saveSlots_C),
+// as a frame any native window of ours is built in: a 0.5-black scrim, a window filled with inst_uiBackground and framed by
+// inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner frame), a content column under it, and plain
+// 200x100 buttons whose tops sit 50 above the window's bottom edge, so only their lower half shows, hanging 50 below the frame.
+// The window and the button row are two slots of one overlay: the row is the first slot, bottom-aligned, so the window paints
+// over its upper half. The window's fill image is Visible, so it takes the pointer everywhere inside the window and the hidden
+// half of a button is never hovered or pressed; the lower half, outside the window's rect, takes it. The owner fills `column`
+// and adds its buttons into `buttonRow`, then gives `root` to ui/native_surface. Game thread only.
+
+#pragma once
+
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/slate_brush.h"
+
+#include <cstdint>
+#include <string>
+
+namespace ui::native_window_frame {
+
+constexpr float kFrameInsetPx = 4.f;    // the inner frames' inset from the window's edge (the title's frame, the body)
+constexpr float kButtonGapPx = 16.f;    // between the two buttons
+constexpr float kMarkGapPx = 6.f;       // between a line's text and its (?)
+constexpr float kMarkWidthPx = 32.f;    // the "(?)" at kBodyPx, rounded up
+constexpr float kEndPx = 10.f;          // under the last line of a window's content, so the window's bottom edge keeps its room
+constexpr int32_t kBodyPx = 16;         // the window's text size, and the (?) mark's
+
+struct Spec {
+    std::string title;                  // UTF-8
+    int width = 800;                    // the window's width in Slate units (the Attention window's); its height follows the content
+    const char* tag = "";               // names the window in the frame's log lines
+    // False builds the fill Inert, which a drill does to show that a click on the window then reaches the button under it.
+    bool fillTakesPointer = true;
+};
+
+struct Frame {
+    ue_wrap::slate_brush::Art art;      // the game's brushes; `haveArt` false: the window is drawn flat
+    bool haveArt = false;
+    void* root = nullptr;               // the UUserWidget (outer: the game instance), what ui/native_surface takes
+    void* column = nullptr;             // the VerticalBox under the title band, for the owner's content
+    void* buttonRow = nullptr;          // the HorizontalBox the buttons go into (AddButton)
+    void* fill = nullptr;               // the window's fill image: its rect is the window's, and it takes every click inside it
+};
+
+// Builds the scrim, the stack, the fill and border, the content column and the title band. False when a widget did not spawn
+// or the fill could not be made Visible (logged); the window is then not shown. The tree is unreferenced until its root is shown.
+bool Build(const Spec& spec, Frame& out);
+
+// One plain button of the game's Attention window into `frame.buttonRow`: 200 wide at least (a long label widens it, with 16 of
+// padding each side), 100 high, the label at the engine's default size 24 with a 25 top padding. `gapAfter` is the room kept to
+// the next button's left. A button takes no keyboard focus: Space and Enter do not press it. Null when it did not spawn.
+void* AddButton(const Frame& frame, const std::string& label, float gapAfter);
+
+// A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
+// (UTF-8) through the widget's own tooltip. Null when it did not spawn.
+void* AddHelpMark(void* hbox, const std::string& help);
+
+// What the owner's own lines are made of. A container that is not a button: it takes no hit itself, the widgets under it still do.
+void* Passive(void* container);
+// A leaf that is not a button (image, text): it takes no hit.
+void* Inert(void* leaf);
+void CenterSlot(void* widget, uint8_t h, uint8_t v);
+// One 9-slice image filling `overlay`, from `material`; with no material a flat tint (the assets did not load). Inert.
+void* FillImage(void* overlay, void* material, const ue_wrap::FLinearColor& flat);
+// The game's typeface on a text block that StyleTextBlock dressed; before the tree is shown, as the style is.
+void Face(void* textBlock);
+
+}  // namespace ui::native_window_frame

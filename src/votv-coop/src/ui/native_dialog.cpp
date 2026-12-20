@@ -1,14 +1,9 @@
-// ui/native_dialog.cpp -- see ui/native_dialog.h. The look is the game's "Attention" window, the save screen's
-// canvas_saveMessage in ui_saveSlots_C (measured from its widget tree): a 0.5-black scrim, a window filled with
-// inst_uiBackground and framed by inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner frame), the
-// message in font_ui 16, and plain 200x100 buttons whose tops sit 50 above the window's bottom edge, so only their lower half
-// shows, hanging 50 below the frame. The window and the button row are two slots of one overlay: the row is the first slot,
-// bottom-aligned, so the window paints over its upper half. The window's fill image is Visible, so it takes the pointer
-// everywhere inside the window and the hidden half of a button is never hovered or pressed (a click on the window's bottom,
-// over a text or a check's label, would otherwise reach a button, which can be Download); the lower half, outside the
-// window's rect, takes it. Above the fill only the check buttons, the (?) marks and the scroll box take the pointer; every
-// other part of the window is Passive or Inert. A check with `bar` is drawn last, in one framed band at the window's bottom,
-// as the game's check row is; the others stand under the message.
+// ui/native_dialog.cpp -- see ui/native_dialog.h. The window is ui/native_window_frame's (the game's "Attention" window: its
+// scrim, frame, title band and hanging buttons); this file puts the message in font_ui 16 into the frame's column, the checks
+// under it, and the two buttons into its row. A click on the window's bottom, over a text or a check's label, would reach a
+// button (which can be Download) were the frame's fill not Visible. Above the fill only the check buttons, the (?) marks and the
+// scroll box take the pointer; every other part of the window is Passive or Inert. A check with `bar` is drawn last, in one
+// framed band at the window's bottom, as the game's check row is; the others stand under the message.
 
 #include "ui/native_dialog.h"
 
@@ -18,13 +13,13 @@
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/native_surface.h"
+#include "ui/native_window_frame.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/size_box_limits.h"
-#include "ue_wrap/engine/slate_brush.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/engine/widget_click.h"
@@ -44,43 +39,40 @@ namespace {
 namespace NS = ui::native_screen;
 namespace NR = ui::native_screen_rows;
 namespace SF = ui::native_surface;
-namespace SB = ue_wrap::slate_brush;
+namespace WF = ui::native_window_frame;
 namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
 namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 namespace GT = ue_wrap::game_thread;
 
-constexpr float kTitleBandPx = 60.f;   // Attention: the title band's height
-constexpr float kTitleMarginPx = 10.f; // the title's margin
-constexpr float kFrameInsetPx = 4.f;   // the inner frames' inset from the window's edge (the title's frame, the body)
-constexpr float kButtonW = 200.f;      // Attention: the button is 200 x 100 ...
-constexpr float kButtonH = 100.f;
-constexpr float kOverhangPx = 50.f;    // ... its top 50 above the window's bottom edge, so it hangs 50 below
-constexpr float kButtonGapPx = 16.f;   // between the two buttons
-constexpr float kLabelTopPx = 25.f;    // a button label's top padding
+using WF::kBodyPx;
+using WF::kButtonGapPx;
+using WF::kFrameInsetPx;
+using WF::kMarkGapPx;
+using WF::kEndPx;
+using WF::kMarkWidthPx;
+using WF::AddHelpMark;
+using WF::CenterSlot;
+using WF::Face;
+using WF::FillImage;
+using WF::Inert;
+using WF::Passive;
+
 constexpr float kBodyCapPx = 400.f;    // the message scrolls past this height
 constexpr float kBodyMarginPx = 6.f;   // the message's margin
-constexpr float kEndPx = 10.f;         // under the last line of a window that has no bar
-constexpr float kButtonLabelSidePx = 16.f;  // a button label's padding left and right
 constexpr float kBarGapPx = 8.f;       // between the checks above and the bar
 constexpr float kBarEdgePx = 4.f;      // the bar's inset from the window's bottom edge (left and right come from the column)
 constexpr float kBarPadPx = 9.f;       // above the bar's first line and below its last: 50 around the 32 px picture
-constexpr uint8_t kHitTestInvisible = 3;      // ESlateVisibility: this widget and its children take no pointer
-constexpr uint8_t kSelfHitTestInvisible = 4;  // ... this widget takes none, its children still do
 constexpr float kCheckLeftPx = 7.f;    // a check line's left edge past the body's inset (the game's checkbox sits at x 11)
 constexpr float kCheckGapPx = 8.f;     // above each check line, and between a check's parts
-constexpr float kMarkGapPx = 6.f;      // between a line's text and its (?)
-constexpr float kMarkWidthPx = 32.f;   // the "(?)" at kBodyPx, rounded up
 // What a check line gives up of the window's width, so its label's width is the room that is left: the column's two insets, the
 // line's left edge, the picture, the gap before the label, the gap before the (?), the (?) and the right margin (99).
 constexpr float kChecksReservePx = 2.f * kFrameInsetPx + kCheckLeftPx + NR::kCheckPx + kCheckGapPx + kMarkGapPx + kMarkWidthPx +
                                    kBodyMarginPx;
-constexpr int32_t kTitlePx = 32, kBodyPx = 16, kLabelPx = 16;
-constexpr int32_t kButtonLabelPx = 24;     // the engine's default text size: Attention's button label sets none
+constexpr int32_t kLabelPx = 16;
 
-// Attention's own colours, linear as authored: the button label and the check label.
-const ue_wrap::FLinearColor kButtonLabelTone{1.f, 0.2f, 0.f, 1.f};
+// Attention's own colour, linear as authored: the check label.
 const ue_wrap::FLinearColor kCheckLabelTone{1.f, 0.5f, 0.f, 1.f};
 
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
@@ -217,52 +209,6 @@ void OnSurfaceReleased() {
 
 void* Spawn(const wchar_t* cls, void* outer) { return NS::Spawn(cls, outer); }
 
-// A container that is not a button: it takes no hit itself, the widgets under it still do.
-void* Passive(void* container) {
-    if (container) E::SetWidgetVisibility(container, kSelfHitTestInvisible);
-    return container;
-}
-
-// A leaf that is not a button (image, text): it takes no hit.
-void* Inert(void* leaf) {
-    if (leaf) E::SetWidgetVisibility(leaf, kHitTestInvisible);
-    return leaf;
-}
-
-void CenterSlot(void* widget, uint8_t h, uint8_t v) {
-    U::SetSlotAlign(NS::SlotOf(widget), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, h, v);
-}
-
-// One 9-slice image filling `overlay`, from `material`; with no material a flat tint (the assets did not load).
-void* FillImage(void* overlay, void* material, const ue_wrap::FLinearColor& flat) {
-    void* img = Spawn(L"Image", overlay);
-    if (!img) return nullptr;
-    Inert(img);
-    if (material) SB::SetImageBox(img, material);
-    else U::SetImageTintRaw(img, flat);
-    U::AddChild(overlay, img);
-    CenterSlot(img, NS::kFill, NS::kFill);
-    return img;
-}
-
-// The game's typeface on a text block that StyleTextBlock dressed; before the tree is shown, as the style is.
-void Face(void* textBlock) { U::SetTextTypeface(textBlock, P::name::MenuFontTypeface); }
-
-// A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
-// through the widget's own tooltip.
-void* AddHelpMark(void* hbox, const std::string& help) {
-    void* mark = NS::AddText(hbox, L"(?)", kBodyPx, NS::Dim(), NS::kJustCenter, 0.f);
-    if (!mark) return nullptr;
-    Face(mark);
-    NS::SetHSlot(NS::SlotOf(mark), 0.f, NS::kCenter, NS::kCenter);
-    NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, kMarkGapPx, 0.f, 0.f, 0.f);
-    E::SetWidgetVisibility(mark, 0);       // Visible: the hover must reach it
-    // Each tooltip mints an FText that is kept on purpose (ftext_utils.cpp:106-108), bounded by the dialog's lines.
-    if (!E::SetWidgetToolTip(mark, W(help).c_str()))
-        UE_LOGW("native_dialog: a tooltip did not set -- its (?) shows nothing on hover");
-    return mark;
-}
-
 // A text in `hbox` that takes the room of its content (an Auto slot) and wraps at `maxW`, so what sits after it in the row
 // sits right after the text. `leftGap` is the padding before it. Null when it did not spawn.
 void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_wrap::FLinearColor& tone, uint8_t justify,
@@ -300,126 +246,17 @@ bool BuildCheck(void* col, const Check& check, float labelMaxW, float above, flo
     return true;
 }
 
-// One plain button of the game's Attention window: 200 wide at least (a long label widens it, with 16 of padding each side),
-// 100 high, the label at the engine's default size 24 with a 25 top padding. `gapAfter` is the room kept to the next button's left.
-void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spec, float gapAfter) {
-    void* box = Spawn(L"SizeBox", row);
-    void* btn = box ? Spawn(P::name::ButtonClass, box) : nullptr;
-    void* label = btn ? Spawn(P::name::TextBlockClass, btn) : nullptr;
-    if (!box || !btn || !label) return nullptr;
-    U::SetSizeBoxMinWidth(box, kButtonW);
-    U::SetSizeBoxHeight(box, kButtonH);
-    if (haveArt) {
-        SB::ButtonLook look;
-        look.face = art.button;
-        look.clickSound = art.clickSound;
-        look.rolloverSound = art.rolloverSound;
-        SB::SetButtonStyle(btn, look);
-    }
-    U::StyleTextBlock(label, kButtonLabelPx, kButtonLabelTone, NS::kJustCenter);
-    Face(label);
-    E::SetWidgetText(label, W(spec.label).c_str());
-    U::SetContent(btn, label);
-    if (void* cslot = NS::SlotOf(label)) {
-        auto* cs = reinterpret_cast<uint8_t*>(cslot);
-        *(cs + P::off::UButtonSlot_HAlign) = NS::kCenter;
-        *(cs + P::off::UButtonSlot_VAlign) = NS::kCenter;
-        NS::SetSlotPadding(cslot, P::off::UButtonSlot_Padding, kButtonLabelSidePx, kLabelTopPx, kButtonLabelSidePx, 0.f);
-    }
-    U::SetContent(box, btn);
-    // A focused button is pressed by Space or Enter: the dialog's keys are the surface's, and the click counts only by pointer.
-    *(reinterpret_cast<uint8_t*>(btn) + P::off::UButton_IsFocusable) = 0;
-    void* slot = NS::AddHFill(row, box, 0.f, NS::kFill, NS::kFill);
-    NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, gapAfter, 0.f);
-    Passive(box);
-    return btn;
-}
-
 bool Build(Shown& out) {
     const Spec& spec = out.spec;
-    SB::Art art;
-    const bool haveArt = SB::LoadArt(art);
-    if (!haveArt)
-        UE_LOGW("native_dialog: the game's brushes did not load (named above) -- '%s' is drawn flat", spec.tag.c_str());
-
-    void* root = nullptr;
-    void* ovl = nullptr;
-    if (!NS::SpawnTreeRoot(E::GetWorldContext(), root, ovl)) return false;
-
-    // The scrim: it dims what is behind and takes the clicks that miss the window.
-    void* scrim = Spawn(L"Image", ovl);
-    if (!scrim) return false;
-    U::SetImageTintRaw(scrim, ue_wrap::FLinearColor{0.f, 0.f, 0.f, 0.5f});
-    E::SetWidgetVisibility(scrim, 0);
-    U::AddChild(ovl, scrim);
-    CenterSlot(scrim, NS::kFill, NS::kFill);
-
-    // The stack: a fixed width, in the middle of the screen, an Overlay of two slots: the button row FIRST, then the window,
-    // so the window paints over the row's upper half (the game's button sits under its window's parts the same way). The
-    // window's fill image is Visible and takes the pointer over that half: the button's hidden half is never hit.
-    // The window's slot keeps the overhang's room above and below, so the window sits where it would with nothing hanging.
-    void* winBox = Spawn(L"SizeBox", ovl);
-    void* stack = winBox ? Spawn(L"Overlay", winBox) : nullptr;
-    void* row = stack ? Spawn(L"HorizontalBox", stack) : nullptr;
-    void* win = stack ? Spawn(L"Overlay", stack) : nullptr;
-    if (!winBox || !stack || !row || !win) return false;
-    U::SetSizeBoxWidth(winBox, static_cast<float>(spec.width));
-    U::SetContent(winBox, stack);
-    U::AddChild(ovl, winBox);
-    CenterSlot(winBox, NS::kCenter, NS::kCenter);
-    // The buttons: centred and bottom-aligned, 100 high, so the row's top is 50 above the window's bottom edge and 50 of it
-    // hangs below. The Back button sits left of the Confirm one.
-    U::AddChild(stack, row);
-    CenterSlot(row, NS::kCenter, NS::kBottom);
-    Passive(row);
-    U::AddChild(stack, win);
-    CenterSlot(win, NS::kFill, NS::kFill);
-    NS::SetSlotPadding(NS::SlotOf(win), P::off::UOverlaySlot_Padding, 0.f, kOverhangPx, 0.f, kOverhangPx);
-    Passive(winBox);
-    Passive(stack);
-    Passive(win);
-
-    // The fill is Visible, so it takes the pointer inside the window (the drill's control press builds one Inert, to show that a
-    // click on the window then reaches the button under it); with no material it is the flat tint, the same image.
-    void* fill = FillImage(win, haveArt ? art.background : nullptr, NS::Panel());
-    if (!fill) return false;
-    if (coop::dev::native_dialog_drill::WindowTakesPointer() && !E::SetWidgetVisibility(fill, 0)) {
-        UE_LOGE("native_dialog: the window's fill of '%s' could not be made Visible -- its buttons' hidden halves would take "
-                "the pointer, so the dialog is not shown", spec.tag.c_str());
-        return false;
-    }
-    out.window = fill;
-    if (haveArt) FillImage(win, art.border, NS::Border());
-
-    void* col = Spawn(L"VerticalBox", win);
-    if (!col) return false;
-    U::AddChild(win, col);
-    Passive(col);
-    CenterSlot(col, NS::kFill, NS::kFill);
-    NS::SetSlotPadding(NS::SlotOf(col), P::off::UOverlaySlot_Padding, kFrameInsetPx, 0.f, kFrameInsetPx, 0.f);
-
-    // The title band: 60 high at the window's top, the title centred with its margin, an inner frame inset 4 from the left,
-    // top and right over it. The window's own fill shows through; the band has none.
-    void* band = Spawn(L"SizeBox", col);
-    void* bandOvl = band ? Spawn(L"Overlay", band) : nullptr;
-    if (!band || !bandOvl) return false;
-    U::SetSizeBoxHeight(band, kTitleBandPx);
-    U::SetContent(band, bandOvl);
-    Passive(bandOvl);
-    if (haveArt) {
-        void* titleFrame = FillImage(bandOvl, art.border, NS::Border());
-        if (titleFrame)
-            NS::SetSlotPadding(NS::SlotOf(titleFrame), P::off::UOverlaySlot_Padding, 0.f, kFrameInsetPx, 0.f, 0.f);
-    }
-    if (void* title = NS::AddText(bandOvl, W(spec.title).c_str(), kTitlePx, NS::Text(), NS::kJustCenter, 0.f)) {
-        Face(title);
-        Inert(title);
-        CenterSlot(title, NS::kFill, NS::kCenter);
-        NS::SetSlotPadding(NS::SlotOf(title), P::off::UOverlaySlot_Padding, kTitleMarginPx, kTitleMarginPx, kTitleMarginPx,
-                           kTitleMarginPx);
-    }
-    NS::AddVFill(col, band, 0.f, NS::kFill, NS::kTop);
-    Passive(band);
+    WF::Spec fs;
+    fs.title = spec.title;
+    fs.width = spec.width;
+    fs.tag = spec.tag.c_str();
+    fs.fillTakesPointer = coop::dev::native_dialog_drill::WindowTakesPointer();
+    WF::Frame frame;
+    if (!WF::Build(fs, frame)) return false;
+    void* const col = frame.column;
+    out.window = frame.fill;
 
     // The message: lines in a scroll box that grows with its text up to the cap.
     void* cap = Spawn(L"SizeBox", col);
@@ -485,7 +322,7 @@ bool Build(Shown& out) {
         NS::SetSlotPadding(NS::AddVFill(col, bar, 0.f, NS::kFill, NS::kTop), P::off::UVerticalBoxSlot_Padding, 0.f,
                            kBarGapPx, 0.f, kBarEdgePx);
         Passive(bar);
-        if (haveArt) FillImage(bar, art.border, NS::Border());
+        if (frame.haveArt) FillImage(bar, frame.art.border, NS::Border());
         void* barLines = Spawn(L"VerticalBox", bar);
         if (!barLines) return false;
         U::AddChild(bar, barLines);
@@ -507,12 +344,12 @@ bool Build(Shown& out) {
                      [&](size_t a, size_t b) { return spec.buttons[a].role == Role::Back && spec.buttons[b].role != Role::Back; });
     for (size_t k = 0; k < order.size(); ++k) {
         const size_t i = order[k];
-        void* btn = BuildButton(row, art, haveArt, spec.buttons[i], k + 1 < order.size() ? kButtonGapPx : 0.f);
+        void* btn = WF::AddButton(frame, spec.buttons[i].label, k + 1 < order.size() ? kButtonGapPx : 0.f);
         if (!btn) return false;
         out.buttons.push_back(btn);
         out.specIndex.push_back(i);
     }
-    out.root = root;
+    out.root = frame.root;
     return true;
 }
 
