@@ -901,7 +901,7 @@ msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
 #: src/coop/session/host_state.cpp
-msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp

@@ -1,4 +1,4 @@
-// coop/dev/direct_password_drill.h -- [dev] DOES A REFUSED DIRECT JOIN BRING THE PLAYER BACK TO THE JOIN BY ADDRESS WINDOW?
+// coop/dev/direct_password_drill.h -- [dev] DOES A REFUSED DIRECT JOIN BRING THE PLAYER BACK TO THE JOIN BY IP WINDOW?
 // Run on the CLIENT at the main menu, with the `drill_cursor` row on, no net.role and the browser not auto-opened, against a
 // host locked with a password. The drill opens the Join by IP window the way a player does, empties the address box
 // (it holds the remembered address), types net.peer:net.port, Tabs to the password box, empties it, types nothing (`missing`)

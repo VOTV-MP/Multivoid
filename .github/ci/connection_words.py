@@ -32,7 +32,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 POT = ROOT / "src" / "votv-coop" / "locale" / "multivoid.pot"
 
 # Lower-case; a msgid is lower-cased before the substring test.
-FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "master server", "net.ice")
+FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "master server", "net.ice", "join by address")
 
 # The player docs, relative to the repository root, and the words they may not carry. The site has its own repository
 # and is not scanned here. Every translated README in docs/readme is read, so a new language is scanned from its first
@@ -63,6 +63,7 @@ OLD_PHRASINGS = (
     "connect directly by IP", "direkt per IP", "directamente por IP", "directement par IP", "diretamente por IP",
     "\u043d\u0430\u043f\u0440\u044f\u043c\u0443\u044e \u043f\u043e IP",  # directly by IP, Russian
     "peer-to-peer", "P2P", "Direct connect", "the signaling relay", "connection route", "net.ice",
+    "Friends can still use Join by address.",
 )
 
 # The exact msgid that may name the ini key (the J28 end reason).

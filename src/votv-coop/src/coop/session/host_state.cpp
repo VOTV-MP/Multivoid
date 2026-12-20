@@ -120,7 +120,7 @@ void SetListed(bool listed) {
                     UE_LOGW("host_state: deferred announce FAILED (master unreachable) -- the lobby stays hidden and joinable by IP");
                     g_listedState.store(false, std::memory_order_relaxed);
                     coop::host_notice::Say(l10n::T("Could not list the game -- the server list is unreachable. "
-                                                   "Friends can still use Join by address."));
+                                                   "Friends can still use Join by IP."));
                     return;
                 }
                 UE_LOGI("host_state: deferred announce done -- lobby=%s is now listed (the master learns this host's address at "

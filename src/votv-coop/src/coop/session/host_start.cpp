@@ -234,7 +234,7 @@ net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uin
     // AUTO with no answer from the master falls back to a LanDirect listen, unconditionally: a joiner needs the host's `gen:`
     // identity to dial a P2P host, that identity is published by /v1/join alone, and nothing else writes net.host_identity, so
     // an unlisted P2P host is unreachable even with a healthy signaling server. LanDirect stays reachable with no master
-    // alive, through the Join by address box that ships.
+    // alive, through the Join by IP box that ships.
     net::Config cfg;
     cfg.role = net::Role::Host;
     cfg.topology = net::Topology::LanDirect;

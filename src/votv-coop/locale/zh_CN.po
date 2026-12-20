@@ -997,8 +997,9 @@ msgstr "无法在这个系统上生成密码 —— 锁保持关闭。"
 
 #: src/coop/session/host_state.cpp
 #, fuzzy
-msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
-msgstr "无法列出这个游戏 —— 服务器列表连不上。朋友仍然可以使用「通过地址加入」。"
+#| msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
+msgstr "无法列出这个游戏 —— 服务器列表连不上。朋友仍然可以使用「通过 IP 加入」。"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy

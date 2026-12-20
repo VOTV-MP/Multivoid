@@ -1011,7 +1011,8 @@ msgstr "Не удалось создать пароль в этой систем
 
 #: src/coop/session/host_state.cpp
 #, fuzzy
-msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
+#| msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
 msgstr "Не удалось добавить игру в список -- список серверов недоступен. Друзья всё равно могут воспользоваться пунктом «Подключиться по IP»."
 
 #: src/ui/server_browser_pane.cpp

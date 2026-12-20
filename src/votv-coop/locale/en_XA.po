@@ -708,8 +708,8 @@ msgstr "[[Could not find the log.]]"
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 
-msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
-msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by address.]]"
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
+msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by IP.]]"
 
 msgid "Could not load the players"
 msgstr "[[Could not load the players]]"
