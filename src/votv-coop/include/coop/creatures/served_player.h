@@ -18,6 +18,8 @@
 
 #include <cstdint>
 
+#include "ue_wrap/core/types.h"
+
 namespace coop::net { class Session; }
 
 namespace coop::served_player {
@@ -45,10 +47,19 @@ bool SeamsRefused(uint8_t seams);
 // then reads player 0 through all of them. Game thread.
 bool Serve(void* robot, uint8_t slot, uint8_t seams);
 
+// What ServedSlot says of a nearest record.
+constexpr uint8_t kNearestSlot = 0xFF;
+
+// HOST: from now on `robot`'s reads through `seams` answer the player nearest `anchor` at each read: the host's own
+// body (the read left as written) or a posed client puppet. For a fixture that reads "the player" only at its rare
+// moment and measures it from a point of its own (the shrimp ritual's spawner, from its middle shrimp): nothing is
+// re-picked between reads, and the record names no slot, so it outlives a leaver. False as Serve. Game thread.
+bool ServeNearest(void* robot, const ue_wrap::FVector& anchor, uint8_t seams);
+
 // HOST: `robot`'s reads answer player 0 again. Game thread.
 void Unserve(void* robot);
 
-// The slot a live `robot` serves, or 0 (the host, no record, or a dead robot's).
+// The slot a live `robot` serves, or 0 (the host, no record, or a dead robot's); kNearestSlot for a nearest record.
 uint8_t ServedSlot(void* robot);
 
 // Drop dead robots' records and arm each seam while a record needs it. Every pump tick; nothing to do on a

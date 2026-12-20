@@ -119,6 +119,14 @@ the host roll (a shop delivery time, a signal catch, a device claim), and a shar
 the game already uses a seeded stream. Cosmetic-local randomness (view bob, flicker, exhaust)
 is left alone.
 
+The shrimp ritual's spawner (`NewBlueprint11_C`) is the host's. Its tick checks five shrimp on fixed spots, the hour 0,
+that the middle shrimp is not recently rendered and that player 0 is within 10 m of it, then spawns `prop_argy` facing
+that player and destroys the shrimp and itself. A client's tick is refused (`spawn_authority`), and at each client's
+world-ready the host serves the spawner the nearest player (`coop/world/argy_spawner`, `served_player`'s nearest
+record): its read of player 0 answers whichever player, host or client, stands nearest the middle shrimp, so a client
+at the ritual sets it off as the host would. The argy and the destroys cross on the prop lanes. Drill:
+`coop/dev/argy_drill` (`run`; reds `argy_spawner_off` on the host, `no_row` on both).
+
 The gamemode's night roll is the host's. It is a one-shot timer, re-armed every two to five minutes, that in a
 night from the fourth day rolls a three-percent chance of a visitor: a Geom Octa four times in ten, else a night
 egg. A client's body of it is refused at the script gate, which also ends its own re-arm, so a client never mints

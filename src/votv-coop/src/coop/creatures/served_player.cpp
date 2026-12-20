@@ -14,15 +14,18 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
 #include <cstdint>
+#include <limits>
 #include <unordered_map>
 
 namespace coop::served_player {
 namespace {
 
+namespace E  = ue_wrap::engine;
 namespace GT = ue_wrap::game_thread;
 namespace K  = ue_wrap::kerfur;
 namespace P  = ue_wrap::profile;
@@ -41,6 +44,7 @@ struct Rec {
     int32_t idx;
     uint8_t slot;
     uint8_t seams;
+    ue_wrap::FVector anchor{};  // a nearest record's point (slot kNearestSlot)
 };
 std::unordered_map<void*, Rec> g_records;
 unsigned long long g_answered = 0;
@@ -74,6 +78,25 @@ void* PawnOf(uint8_t slot) {
     return (rp && rp->valid() && rp->HasPose()) ? rp->GetActor() : nullptr;
 }
 
+float Dist2(void* a, const ue_wrap::FVector& p) {
+    ue_wrap::FVector q{};
+    if (!a || !E::TryGetActorLocation(a, q)) return std::numeric_limits<float>::max();
+    return (p.X - q.X) * (p.X - q.X) + (p.Y - q.Y) * (p.Y - q.Y) + (p.Z - q.Z) * (p.Z - q.Z);
+}
+
+// A nearest record's answer, picked at the read: the posed client puppet nearer `at` than the host's own body, or
+// null when the host's is the nearest (the read then stays as written).
+void* NearestPawn(const ue_wrap::FVector& at) {
+    float best = Dist2(coop::players::Registry::Get().Local(), at);
+    void* pawn = nullptr;
+    for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {
+        void* p = PawnOf(static_cast<uint8_t>(slot));
+        const float d = Dist2(p, at);
+        if (p && d < best) { best = d; pawn = p; }
+    }
+    return pawn;
+}
+
 // Whether `robot` is served through `seam`; `pawn` is its client's body, null while that body is absent (a
 // puppet respawning, not yet posed). Drops a dead robot's record.
 bool Served(void* robot, uint8_t seam, void*& pawn) {
@@ -84,7 +107,7 @@ bool Served(void* robot, uint8_t seam, void*& pawn) {
         g_records.erase(it);
         return false;
     }
-    pawn = PawnOf(it->second.slot);
+    pawn = it->second.slot == kNearestSlot ? NearestPawn(it->second.anchor) : PawnOf(it->second.slot);
     return true;
 }
 
@@ -243,7 +266,7 @@ bool SeamsReady(uint8_t seams) {
 bool SeamsRefused(uint8_t seams) { return (seams & RefusedSeams()) != 0; }
 
 bool Serve(void* robot, uint8_t slot, uint8_t seams) {
-    if (!robot || !OnHost()) return false;
+    if (!robot || !OnHost() || slot == kNearestSlot) return false;  // a nearest record is ServeNearest's, with its point
     if (slot == coop::players::kPeerIdHost || !SeamsReady(seams)) {
         Unserve(robot);
         return false;
@@ -251,6 +274,17 @@ bool Serve(void* robot, uint8_t slot, uint8_t seams) {
     g_records[robot] = Rec{R::InternalIndexOf(robot), slot, seams};
     UpdateArm();
     return g_records.count(robot) != 0;  // a watch refused here drops the record it was for
+}
+
+bool ServeNearest(void* robot, const ue_wrap::FVector& anchor, uint8_t seams) {
+    if (!robot || !OnHost()) return false;
+    if (!SeamsReady(seams)) {
+        Unserve(robot);
+        return false;
+    }
+    g_records[robot] = Rec{R::InternalIndexOf(robot), kNearestSlot, seams, anchor};
+    UpdateArm();
+    return g_records.count(robot) != 0;
 }
 
 void Unserve(void* robot) {
