@@ -1839,6 +1839,11 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог перехватить эту версию игры там, где работают её скрипты, поэтому не может сопоставлять объекты между игроками, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
+#: src/ui/bug_report_pane.cpp
+#, fuzzy
+msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
+msgstr "Multivoid заменяет имена других игроков, адреса и написанный ими текст в своём логе. UE4SS.log пишут и другие моды: просмотрите файл, прежде чем публиковать его. То, что вы вводите здесь, сохраняется."
+
 #: src/ui/server_browser_native.cpp
 #, fuzzy
 msgid "Multivoid: the multiplayer screen could not be built."

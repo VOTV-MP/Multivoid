@@ -141,6 +141,9 @@ void Render() {
     g_lastFrame = frame;
 
     ImGui::TextWrapped("%s", l10n::T("Saves a report file on this PC. Nothing is sent."));
+    ImGui::TextWrapped("%s", l10n::T("Multivoid replaces other players' names, addresses and written text in its own log. "
+                                     "UE4SS.log comes from other mods too: look through the file before you post it. "
+                                     "What you type here is kept."));
     ui::f1_search::Anchor("report");
     ImGui::Spacing();
     DrawField(l10n::T("What happened"), "##happened", g_happened, sizeof(g_happened));
