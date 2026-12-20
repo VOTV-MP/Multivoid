@@ -183,3 +183,5 @@
 #include "coop/config/config_registry_rows_dev_native_dialog.inc"
 // The settings-opener drill's rows: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_settings_opener.inc"
+// The fakeGrays trigger drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_fake_trigger.inc"
