@@ -19,6 +19,7 @@
 #include "coop/props/photo_flash_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
+#include "coop/world/arir_ship_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/obelisk_sync.h"
 #include "coop/world/flyover_sync.h"
@@ -287,6 +288,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (s_sendOff) return;
     if (coop::vent_crawler_sync::OnCue(payload)) return;  // a crawl's start
     if (coop::host_event_presence::OnCue(payload)) return;  // a host-only event's count
+    if (coop::arir_ship_sync::OnCue(payload)) return;  // the Ariral ship story event
     if (coop::arir_tower_ship_sync::OnCue(payload)) return;  // the tower's Ariral ship
     if (coop::obelisk_sync::OnCue(payload)) return;  // the warning obelisk's fall
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter

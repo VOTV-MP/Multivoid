@@ -4,6 +4,7 @@
 # appends VOTVCOOP_WORLD_SOURCES to VOTVCOOP_SOURCES.
 
 set(VOTVCOOP_WORLD_SOURCES
+    src/coop/world/arir_ship_sync.cpp
     src/coop/world/arir_tower_ship_sync.cpp
     src/coop/world/balance_sync.cpp
     src/coop/world/daily_task_sync.cpp

@@ -100,6 +100,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"analogdscreentest_c", L"unscrewpanel", L"analogdscreentest_c.unscrewpanel", 0x6a2d5d90ab51fa2dull, 0x4925323572b43d99ull},
     {L"analogdscreentest_c", L"updpanels", L"analogdscreentest_c.updpanels", 0x6a2d5d90ab51fa2dull, 0x73ff011ee1b23354ull},
     {L"analogdscreentest_c", L"writetocoordlog_2", L"analogdscreentest_c.writetocoordlog_2", 0x8bae14149c3955a1ull, 0xacac12c5c54cbd78ull},
+    {L"arirship_c", L"receivebeginplay", L"arirship_c.receivebeginplay", 0x0ull, 0x0ull},
+    {L"arirshipappear_c", L"runtrigger", L"arirshipappear_c.runtrigger", 0x0ull, 0x0ull},
     {L"arirship_tower_c", L"appear", L"arirship_tower_c.appear", 0xedaeaffd1a5772c9ull, 0x130d716ea99aa621ull},
     {L"arirtrasher_c", L"trash", L"arirtrasher_c.trash", 0x6a2d5d90ab51fa2dull, 0x0ce79f081d01ded1ull},
     {L"atv_c", L"actionoptionindex", L"atv_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x5957e85813cb15b7ull},
