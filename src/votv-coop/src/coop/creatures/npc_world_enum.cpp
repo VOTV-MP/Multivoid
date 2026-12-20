@@ -185,6 +185,9 @@ constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
 // The fireball gun's fire spawns a fireball_C; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
+// The body saucer's drop (its `drop`, the falling flesh body), on the host: a world-actor mirror on a client, whose park
+// stops its tick and its physics, so the impact's blood and props are the host's alone and cross on their own lanes.
+constexpr const wchar_t* kBodyDropOutputs[] = {L"fallingBody_C", nullptr};
 // The evil Erie hold's 100th hit leaves its drag-off; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
 // A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
@@ -215,6 +218,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"blackballSpawner_C",      nullptr},          // the orb event: its ubergraph mints npc_orborb_C
     {L"prop_notebook_busterSpawner_C", kBusterNoteOutputs},  // the lantern prank's notepad: arirSlapper_C
     {L"prop_funGun_fireballgun_C", kFireballGunOutputs},  // the fireball gun's fireball
+    {L"ufoDropper_body_C",       kBodyDropOutputs}, // fallbody: the saucer's falling body
     {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
     {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
 };
@@ -281,6 +285,9 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     // [dev] prop_act_ariral_off, the act drill's red arm: the notepad's row is left out of the catch.
     static const bool s_noNotepadSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
     if (s_noNotepadSource && _wcsicmp(srcName.c_str(), L"prop_notebook_busterSpawner_C") == 0) return;
+    // [dev] falling_body_off, the falling body drill's red arm: the body saucer's row is left out of the catch.
+    static const bool s_noBodySource = coop::config::ResolveFlag(::coop::config_registry::rows::falling_body_off);
+    if (s_noBodySource && _wcsicmp(srcName.c_str(), L"ufoDropper_body_C") == 0) return;
     void* cls = R::ClassOf(spawned);
     if (!cls) return;
     // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.

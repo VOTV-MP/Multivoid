@@ -173,3 +173,5 @@
 #include "coop/config/config_registry_rows_dev_hs_drill.inc"
 // The offline drill's rows: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_offline.inc"
+// The falling body drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_fallbody.inc"
