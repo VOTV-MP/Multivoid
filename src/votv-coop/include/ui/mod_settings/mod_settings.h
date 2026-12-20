@@ -1,6 +1,6 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Four sections ("Profile", "Multiplayer", "Voice chat", "Multiplayer interface"), each a header cloned from the game's Misc section over rows
+// Four sections ("Multiplayer: Profile", "Multiplayer: General", "Multiplayer: Voice chat", "Multiplayer: Interface"), each a header cloned from the game's Misc section over rows
 // that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
 // the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
 // writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to

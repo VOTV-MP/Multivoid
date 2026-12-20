@@ -80,7 +80,7 @@ void DoCode() {
     g_lastOutcome = "code";
     ui::browser_input_screens::Open(ui::browser_input_screens::Kind::JoinCode);
 }
-// The off notice names Settings > Multiplayer > Online services; this button goes there, and the game's Back returns here.
+// The off notice names Settings > Multiplayer: General > Online services; this button goes there, and the game's Back returns here.
 void DoSettings() {
     g_lastOutcome = "settings";
     ui::settings_door::OpenAt(*::coop::config_registry::rows::net_online_services.row, &SB::Open);

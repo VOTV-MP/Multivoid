@@ -4,7 +4,7 @@
 // until V / the window's X closes it.
 //
 // What it holds: the mic meter, the mute toggle, the radio key (shown, not set) and the voice range. Each player's volume is on the pause menu's Players page.
-// The voice settings (activation, threshold, gain, volume, devices) are rows of Settings > Voice chat in the game's own settings
+// The voice settings (activation, threshold, gain, volume, devices) are rows of Settings > Multiplayer: Voice chat in the game's own settings
 // screen, and the four voice keys are rows of its Binds screen. Render thread only.
 
 #pragma once

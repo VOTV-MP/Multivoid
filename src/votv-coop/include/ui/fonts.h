@@ -36,7 +36,7 @@ inline constexpr int kFamilyCount = 4;
 // are pushed by their consumers.
 //
 // Persisted per role as multivoid.ini ui.font.<menu|chat|net|toast>, each one of
-// fixedsys, roboto, jetbrains or cascadia, and switchable live in Settings > Multiplayer interface. The
+// fixedsys, roboto, jetbrains or cascadia, and switchable live in Settings > Multiplayer: Interface. The
 // defaults are Fixedsys for menu, chat and toast, and Roboto for net. Fixedsys is the
 // game's own terminal pixel font (FSEX300, font_terminal), taken from the VOTV assets and
 // embedded as RCDATA like the rest.

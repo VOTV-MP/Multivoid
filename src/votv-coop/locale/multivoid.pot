@@ -1314,7 +1314,7 @@ msgid "Joining %s"
 msgstr ""
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -1485,7 +1485,7 @@ msgid "Multiplayer may not work: you may not see other players, and some feature
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Multiplayer voice"
+msgid "Multiplayer: Voice chat"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1747,11 +1747,11 @@ msgid "Online services"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
+msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2184,7 +2184,7 @@ msgid "Sets the game's own clock. Jumping the day forward runs every event sched
 msgstr ""
 
 #: include/coop/net/master_slots.h
-msgid "Settings > Multiplayer > Custom server list"
+msgid "Settings > Multiplayer: General > Custom server list"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -3163,7 +3163,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/multiplayer_menu.cpp
-msgid "Update check off (Settings > Multiplayer > Online services)"
+msgid "Update check off (Settings > Multiplayer: General > Online services)"
 msgstr ""
 
 #: src/ui/fonts.cpp
@@ -3197,7 +3197,7 @@ msgid "Voice chat"
 msgstr ""
 
 #: src/ui/voice_panel.cpp
-msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
+msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
 msgstr ""
 
 #: src/ui/voice_icons.cpp
@@ -3393,7 +3393,7 @@ msgid "Your address"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -4245,22 +4245,22 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer"
+msgid "Multiplayer: General"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer interface"
+msgid "Multiplayer: Interface"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Profile"
+msgid "Multiplayer: Profile"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Voice chat"
+msgid "Multiplayer: Voice chat"
 msgstr ""
 
 #: src/ui/thanks_msgids.inc

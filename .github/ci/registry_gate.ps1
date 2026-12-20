@@ -65,8 +65,8 @@ $violations = New-Object System.Collections.Generic.List[string]
 $controlFailures = New-Object System.Collections.Generic.List[string]
 
 # ---- WRITE-ONLY allowlist (job 2). Review reason required per entry. -------
-# No row is write-only today: player_skin, the last entry, gained a reader (the Settings
-# Profile section's table row names it), and player_guid went with its row (b144). The gate's
+# No row is write-only today: player_skin, the last entry, gained a reader (the Settings >
+# Multiplayer: Profile section's table row names it), and player_guid went with its row (b144). The gate's
 # reap arm removes an entry whose row gained a reader or went.
 $writeOnlyAllow = @{
 }

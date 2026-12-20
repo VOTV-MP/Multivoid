@@ -51,12 +51,12 @@ default or by a level threshold, with a gain and a rolling-peak limiter
 (`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
 and sorts the rest, a small gap is concealed by the decoder and a large one resets it, a channel
 prebuffers about a hundred milliseconds after silence (`coop/voice/voice_playback`). The decoded
-voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in Settings > Voice chat,
+voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in Settings > Multiplayer: Voice chat,
 on by default). On, the game's own audio plays it (`coop/voice/voice_engine_play`): one streaming
 sound wave and one audio component per talk spurt, attached to the speaker's head, panned by the
 engine, with our distance gain as the component's volume. The game's video camera records the
 master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
-ours mixes the slots to the output device chosen in Settings > Voice chat, with the same distance gain
+ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
 (`coop/voice/voice_gain`): linear distance attenuation and a vertical fade. Whispering halves the radius. The voice range is the host's
 setting (`voice.distance_cm`, in centimetres: `/set` or F1's Administration > Server settings,
@@ -75,7 +75,7 @@ heard in 2D at full gain, as before. The Players page's details set each other p
 ### The radio
 
 A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off; set in the game's Binds screen,
-where the four voice keys have rows under Multiplayer voice and a key Multivoid already uses is refused; the voice panel shows
+where the four voice keys have rows under Multiplayer: Voice chat and a key Multivoid already uses is refused; the voice panel shows
 it), sends the voice marked as
 radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
 settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,

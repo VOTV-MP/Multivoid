@@ -177,7 +177,7 @@ void Render() {
         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus |
         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize;
     if (ImGui::Begin("##coop_netstats", nullptr, flags)) {
-        ImFont* nf = ui::fonts::FontFor(ui::fonts::Role::Net);  // per-role font (Settings > Multiplayer interface)
+        ImFont* nf = ui::fonts::FontFor(ui::fonts::Role::Net);  // per-role font (Settings > Multiplayer: Interface)
         if (nf) ImGui::PushFont(nf);
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float rowW = S(196.f);

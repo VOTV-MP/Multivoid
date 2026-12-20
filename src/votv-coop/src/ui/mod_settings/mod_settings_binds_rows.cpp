@@ -33,7 +33,7 @@ namespace CR  = coop::config_registry;
 namespace CF  = coop::config;
 namespace OH  = ui::overlay_hotkeys;
 
-constexpr const char* kHeader = L10N_MARK("Multiplayer voice");
+constexpr const char* kHeader = L10N_MARK("Multiplayer: Voice chat");
 
 // A key the player pressed that a voice key cannot be: the row says so beside its name until the next key is given.
 constexpr const char* kNoteOwned    = L10N_MARK("That key is one Multivoid already uses.");

@@ -107,7 +107,7 @@ void Render() {
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings)) {
         if (!s.enabled) {
-            ImGui::TextWrapped("%s", l10n::T("Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."));
+            ImGui::TextWrapped("%s", l10n::T("Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."));
             ImGui::End();
             return;  // closeOnX writes the X back on the way out
         }

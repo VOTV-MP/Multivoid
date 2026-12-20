@@ -1023,8 +1023,8 @@ msgstr "[[Joined %1$s's game]]"
 msgid "Joining %s"
 msgstr "[[Joining %s]]"
 
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
-msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP.]]"
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
+msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP.]]"
 
 #, c-format
 msgid "Keep line %1$d: %2$s"
@@ -1152,8 +1152,8 @@ msgstr "[[Multiplayer may not work: you may not see other players, and some feat
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s."
 msgstr "[[Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s.]]"
 
-msgid "Multiplayer voice"
-msgstr "[[Multiplayer voice]]"
+msgid "Multiplayer: Voice chat"
+msgstr "[[Multiplayer: Voice chat]]"
 
 msgid "Multivoid"
 msgstr "[[Multivoid]]"
@@ -1351,11 +1351,11 @@ msgstr "[[On the radio]]"
 msgid "Online services"
 msgstr "[[Online services]]"
 
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
-msgstr "[[Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services.]]"
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
+msgstr "[[Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services.]]"
 
-msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
-msgstr "[[Online services are off. Turn them on in Settings > Multiplayer to use the relay.]]"
+msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
+msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay.]]"
 
 msgid "Online services: server list, hosting list, relay"
 msgstr "[[Online services: server list, hosting list, relay]]"
@@ -1695,8 +1695,8 @@ msgstr "[[Set clock]]"
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr "[[Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once.]]"
 
-msgid "Settings > Multiplayer > Custom server list"
-msgstr "[[Settings > Multiplayer > Custom server list]]"
+msgid "Settings > Multiplayer: General > Custom server list"
+msgstr "[[Settings > Multiplayer: General > Custom server list]]"
 
 msgid "Show"
 msgstr "[[Show]]"
@@ -2439,8 +2439,8 @@ msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] "[[Up:    %1$s now,  %2$s total,  %3$llu packet]]"
 msgstr[1] "[[Up:    %1$s now,  %2$s total,  %3$llu packets]]"
 
-msgid "Update check off (Settings > Multiplayer > Online services)"
-msgstr "[[Update check off (Settings > Multiplayer > Online services)]]"
+msgid "Update check off (Settings > Multiplayer: General > Online services)"
+msgstr "[[Update check off (Settings > Multiplayer: General > Online services)]]"
 
 msgid "Update notice"
 msgstr "[[Update notice]]"
@@ -2465,8 +2465,8 @@ msgstr "[[Voice activation level]]"
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
 
-msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
-msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat.]]"
+msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
+msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat.]]"
 
 msgid "Voice disconnected"
 msgstr "[[Voice disconnected]]"
@@ -2613,8 +2613,8 @@ msgstr "[[You were sent to the crematorium.]]"
 msgid "Your address"
 msgstr "[[Your address]]"
 
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
-msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address.]]"
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
+msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address.]]"
 
 #, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
@@ -3269,20 +3269,20 @@ msgid "on"
 msgstr "[[on]]"
 
 msgctxt "settings section"
-msgid "Multiplayer"
-msgstr "[[Multiplayer]]"
+msgid "Multiplayer: General"
+msgstr "[[Multiplayer: General]]"
 
 msgctxt "settings section"
-msgid "Multiplayer interface"
-msgstr "[[Multiplayer interface]]"
+msgid "Multiplayer: Interface"
+msgstr "[[Multiplayer: Interface]]"
 
 msgctxt "settings section"
-msgid "Profile"
-msgstr "[[Profile]]"
+msgid "Multiplayer: Profile"
+msgstr "[[Multiplayer: Profile]]"
 
 msgctxt "settings section"
-msgid "Voice chat"
-msgstr "[[Voice chat]]"
+msgid "Multiplayer: Voice chat"
+msgstr "[[Multiplayer: Voice chat]]"
 
 msgctxt "thanks section"
 msgid "Contributors"

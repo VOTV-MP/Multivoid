@@ -11,10 +11,10 @@
 //   MS_COLOUR_TEXT(row, section, label, desc)     the name colour as #RRGGBB, the config row's only writer; the pair stay in step
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
-// game's Reset sends every row to its default EXCEPT the text rows and the Profile's skin and colour: what the player typed or
+// game's Reset sends every row to its default EXCEPT the text rows and the skin and colour of Multiplayer: Profile: what the player typed or
 // chose is theirs and Reset asks no confirmation, so those rows keep their value and say so in their desc.
 
-MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
+MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
         L10N_MARK("The name other players see. It applies the next time you join or host a game. Reset keeps your name."))
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
@@ -34,7 +34,7 @@ MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists and
                    "server's own setting still applies: your name shows only when both allow it. It is sent when you "
                    "join, so a change applies from your next join."))
 
-MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer"))
+MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer: General"))
 MS_CHECK(net_online_services, kMultiplayer, L10N_MARK("Online services"),
          L10N_MARK("When on, Multivoid contacts its server list for public games, listing your hosted game and update and "
                    "credits checks, and its relay for joining across the internet without port forwarding. When off, no new "
@@ -69,7 +69,7 @@ MS_PICK(ui_language, kMultiplayer, L10N_MARK("Mod language"),
                   "time you start the game."),
         OptionsLanguage)
 
-MS_SECTION(kVoice, L10N_MARK_C("settings section", "Voice chat"))
+MS_SECTION(kVoice, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))
 MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),
          L10N_MARK("Turns voice chat on or off. It applies the next time you start the game."))
 MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
@@ -93,7 +93,7 @@ MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's s
          L10N_MARK("Mainly for the in-game video camera: with this on, the camera records other players' voices, and each "
                    "voice comes from where its player stands. Turn it off to play voices on a separate device."))
 
-MS_SECTION(kInterface, L10N_MARK_C("settings section", "Multiplayer interface"))
+MS_SECTION(kInterface, L10N_MARK_C("settings section", "Multiplayer: Interface"))
 MS_FLOAT(ui_scale, kInterface, L10N_MARK("Mod interface size"),
          L10N_MARK("Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your "
                    "screen."),

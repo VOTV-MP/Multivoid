@@ -160,9 +160,9 @@ through the same `/set` and `/reset` commands a person types).
 A search box heads the tree: typing lists the controls whose label, help or player words match every word typed, in the
 player's language or in English, and a click opens that pane, scrolls to the control and flashes it once. Each pane
 declares its own entries beside its drawing code (`ui/f1_search`); nothing lists every control in one place `[?]`.
-The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer, beside the peer
+The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer: General, beside the peer
 action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
-Joins, leaves, the host's notices, server-setting changes and the game's refusals of your own actions show as the game's own hint popups, a burst of joins as one row and at most three standing at once; `ui.events_as_popups` (Settings > Multiplayer, "Show player events as popups") off, or the game's own popups setting off, sends them to the chat instead. Chat itself stays in the chat. `[?]`
+Joins, leaves, the host's notices, server-setting changes and the game's refusals of your own actions show as the game's own hint popups, a burst of joins as one row and at most three standing at once; `ui.events_as_popups` (Settings > Multiplayer: General, "Show player events as popups") off, or the game's own popups setting off, sends them to the chat instead. Chat itself stays in the chat. `[?]`
 
 The host, and a solo player, also see **Host tools**, with no developer switch: Items (every prop the
 game lists, from its own prop renderer's name table, searchable, with a count, spawned in front of the host
@@ -218,9 +218,10 @@ out and must FAIL) puts a camera in the hand and takes it away, and reads the st
 ### The mod's settings, in the game's Settings screen
 
 The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in four sections after the game's:
-Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex, the nameplate), Multiplayer
-(chat lines, custom content, custom server list, your address, the menu button, language), Voice chat, and
-Multiplayer interface (size, network stats, the fonts). Each row is one of the game's own settings slots, so it
+Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex, the nameplate),
+Multiplayer: General (chat lines, custom content, custom server list, your address, the menu button, language), Multiplayer: Voice
+chat, and Multiplayer: Interface (size, network stats, the fonts). Every header starts with "Multiplayer: ", which
+`.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a
 `ui_menu_C` with a screen of its own), and filled from the config at every press; the presses of the rows and of Apply, Back and
@@ -229,12 +230,12 @@ below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
 and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin and the colour preset, which keep what the player chose. The skin row is the
 game slot's button page: a picture of the skin (drawn from the skin on the preview mannequin and kept in the mod's data folder) beside its name, and
-a click opens the kit's picture list; the pictures bake one a tick only while the Profile section is on screen `[?]`. A
+a click opens the kit's picture list; the pictures bake one a tick only while the Multiplayer: Profile section is on screen `[?]`. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
 drill is `mod_settings_drill` (`menu`, `pause`, `binds`, `binds_pause` and `profile`).
 
 The four voice keys (push to talk, radio push to talk, whisper, mute microphone) are rows of the game's Binds screen, under a
-header "Multiplayer voice" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the
+header "Multiplayer: Voice chat" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the
 game's key arrays. The game's `setBind` and `gen` are called by name inside its graphs, so the script gate is held from the
 Settings screen's Binds button until the Binds screen's Back, the game's Escape (the settings screen's `resume` and the menu's
 own `resume`, each watched by name: the pause menu's closes it, the main menu's leaves the Binds page shown and the hold taken;

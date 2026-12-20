@@ -66,7 +66,7 @@ void ApplyView(const Widgets& w) {
 bool LooksLikeCode(const std::string& text) { return LC::NormaliseForSend(text).has_value(); }
 
 void OpenSettings(ui::settings_door::BackFn back) {
-    UE_LOGI("browser_code_window: the window sends the player to Settings > Multiplayer > Online services");
+    UE_LOGI("browser_code_window: the window sends the player to Settings > Multiplayer: General > Online services");
     ui::settings_door::OpenAt(*coop::config_registry::rows::net_online_services.row, back);
 }
 

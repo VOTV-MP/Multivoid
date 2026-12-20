@@ -100,10 +100,10 @@ rows are not listed one by one here.
 ## Where they live
 
 - **Settings** (the game's own screen, from the main menu or the pause menu), the mod's four
-  sections. Profile: your name, skin, name colour, the two name toggles. Multiplayer: custom content,
-  your address, language and the chat toggles. Voice chat: talk mode, microphone and volumes.
-  Multiplayer interface: size, network stats, fonts. These hold your player choices and your own
-  machine settings.
+  sections. Multiplayer: Profile: your name, skin, name colour, the two name toggles. Multiplayer:
+  General: custom content, your address, language and the chat toggles. Multiplayer: Voice chat: talk
+  mode, microphone and volumes. Multiplayer: Interface: size, network stats, fonts. These hold your
+  player choices and your own machine settings.
 - **F1 > Administration > Server settings**, while you host: every server rule that has a label,
   and the Allow other builds, Player limit, Show player names in the server list and search and
   Server description host settings. The same changes can be typed in chat as `/set <key> <value>`

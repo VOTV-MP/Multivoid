@@ -201,7 +201,7 @@ folder, where a single-skin pak's file stem is the skin's name. The starter bund
 scientists, and a new identity rolls one of them at random. The local first-person body wears the
 same skin as the puppet and is re-applied across pawn generations (`coop/player/local_body`).
 A peer without a pak sees the stock body, by design; nothing is downloaded from another peer.
-The Settings Profile section lists the skins with a picture of each, shot from a live mannequin
+The Settings > Multiplayer: Profile section lists the skins with a picture of each, shot from a live mannequin
 (`coop/player/skin_preview`, `ui/skin_thumbs`). Making a skin from a GoldSrc model, without the editor, is
 a converter that needs no editor; the starter bundle is `assets/paks/README.md`.
 

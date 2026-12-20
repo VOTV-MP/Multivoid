@@ -1,4 +1,4 @@
-// coop/player/skin_registry.h -- the installed body-skin catalog behind the Settings Profile section.
+// coop/player/skin_registry.h -- the installed body-skin catalog behind the Settings > Multiplayer: Profile section.
 //
 // Three sources, one namespace: "dr_kel" (entry 0) is the native stock body and loads
 // no asset; the builtin skins are the game's own kerfurOmegaV1_Skeleton bodies, addressed

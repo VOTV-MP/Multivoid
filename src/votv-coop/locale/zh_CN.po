@@ -1499,8 +1499,8 @@ msgstr "正在加入 %s"
 
 #: include/ui/browser_code_window.h
 #, fuzzy
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
-msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏 中开启，或通过 IP 加入。"
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
+msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏：常规 中开启，或通过 IP 加入。"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -1709,8 +1709,8 @@ msgstr "多人游戏可能无法正常工作：你可能看不到其他玩家，
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "Multiplayer voice"
-msgstr "多人语音"
+msgid "Multiplayer: Voice chat"
+msgstr "多人游戏：语音聊天"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -2021,13 +2021,13 @@ msgstr "在线服务"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
-msgstr "在线服务已关闭。除非你开启它们，Multivoid 不会联系任何服务器：设置 > 多人游戏 > 在线服务。"
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
+msgstr "在线服务已关闭。除非你开启它们，Multivoid 不会联系任何服务器：设置 > 多人游戏：常规 > 在线服务。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
-msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏 中开启。"
+msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
+msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏：常规 > 在线服务 中开启。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2543,8 +2543,8 @@ msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所
 
 #: include/coop/net/master_slots.h
 #, fuzzy
-msgid "Settings > Multiplayer > Custom server list"
-msgstr "设置 > 多人游戏 > 自定义服务器列表"
+msgid "Settings > Multiplayer: General > Custom server list"
+msgstr "设置 > 多人游戏：常规 > 自定义服务器列表"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -3746,8 +3746,8 @@ msgstr[0] "上行：%1$s 当前，%2$s 累计，%3$llu 个数据包"
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
-msgid "Update check off (Settings > Multiplayer > Online services)"
-msgstr "更新检查已关闭（设置 > 多人游戏 > 在线服务）"
+msgid "Update check off (Settings > Multiplayer: General > Online services)"
+msgstr "更新检查已关闭（设置 > 多人游戏：常规 > 在线服务）"
 
 #: src/ui/fonts.cpp
 #, fuzzy
@@ -3786,8 +3786,8 @@ msgstr "语音聊天"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
-msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
-msgstr "语音聊天已关闭。请在设置的「语音聊天」下开启语音聊天。"
+msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
+msgstr "语音聊天已关闭。请在 设置 > 多人游戏：语音聊天 中开启语音聊天。"
 
 #: src/ui/voice_icons.cpp
 #, fuzzy
@@ -4025,8 +4025,8 @@ msgstr "你的地址"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
-msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏 > 你的地址 中设置好。"
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
+msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏：常规 > 你的地址 中设置好。"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -5059,26 +5059,26 @@ msgstr "开"
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Multiplayer"
-msgstr "多人游戏"
+msgid "Multiplayer: General"
+msgstr "多人游戏：常规"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Multiplayer interface"
-msgstr "多人游戏界面"
+msgid "Multiplayer: Interface"
+msgstr "多人游戏：界面"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Profile"
-msgstr "个人资料"
+msgid "Multiplayer: Profile"
+msgstr "多人游戏：个人资料"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Voice chat"
-msgstr "语音聊天"
+msgid "Multiplayer: Voice chat"
+msgstr "多人游戏：语音聊天"
 
 #: src/ui/thanks_msgids.inc
 #, fuzzy

@@ -200,16 +200,16 @@ CFG_SCOPE(net_reliable_rate, Host)
 // The [player] section.
 CFG_IDENTITY(player_skin, "player_skin", "player",
     "Persisted body-skin choice, rolled from the starter list on first launch. Change it "
-    "in-game (the game's Settings screen, under Profile).")
+    "in-game (Settings > Multiplayer: Profile).")
 CFG_SCOPE(player_skin, Player)
 CFG_BOUND(player_skin, Validated, "IsValidSkinName")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "Show my name above my head. Off: other players no longer see the floating name and health bar over your "
-    "head, including players who join later (also a row in the game's Settings screen, under Profile).")
+    "head, including players who join later (also a row in Settings > Multiplayer: Profile).")
 CFG_SCOPE(nameplate, Player)
 CFG_BOUND(nameplate, Pending, "not built yet: the permission multivoid.plate.hide")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
-    "Your nickname color as RRGGBB hex, or unset. Pick it in-game (the game's Settings screen, under Profile).")
+    "Your nickname color as RRGGBB hex, or unset. Pick it in-game (Settings > Multiplayer: Profile).")
 CFG_SCOPE(nick_color, Player)
 CFG_BOUND(nick_color, Unbounded, "none by design: kick and ban are the host's tool")
 
@@ -320,10 +320,10 @@ CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullpt
 CFG_SCOPE(voice_mic_gain_db, Player)
 CFG_BOUND(voice_mic_gain_db, Pending, "not built yet: the permission multivoid.mute")
 CFG_STRING(voice_mic_device, "voice.mic_device", "voice", "", nullptr, false,
-    "Capture device name; empty = system default. Pick it in the game's Settings screen, under Voice chat.")
+    "Capture device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_mic_device, Machine)
 CFG_STRING(voice_output_device, "voice.output_device", "voice", "", nullptr, false,
-    "Playback device name; empty = system default. Pick it in the game's Settings screen, under Voice chat.")
+    "Playback device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_output_device, Machine)
 CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
     "Master playback volume multiplier for incoming voice.")
@@ -426,8 +426,8 @@ CFG_INT(voice_prebuffer_frames, "voice.prebuffer_frames", "voice", 5, 0, 60, nul
 CFG_SCOPE(voice_prebuffer_frames, Machine)
 CFG_FLAG(voice_through_game, "voice.through_game", "voice", true, "VOTVCOOP_VOICE_THROUGH_GAME",
     "Play other players' voices through the game's own sound (on, the default): the game's video camera records them and each voice "
-    "comes from where its player stands. Off, the voices go to the output device chosen in the game's Settings screen, under "
-    "Voice chat, instead.")
+    "comes from where its player stands. Off, the voices go to the output device chosen in "
+    "Settings > Multiplayer: Voice chat, instead.")
 CFG_SCOPE(voice_through_game, Machine)
 
 // The [content] section: this client's own say over what the host's custom content does here. A local pref, live.

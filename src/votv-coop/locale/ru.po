@@ -1519,8 +1519,8 @@ msgstr "Подключение к %s"
 
 #: include/ui/browser_code_window.h
 #, fuzzy
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer, or join by IP."
-msgstr "Подключение по коду использует список серверов, а онлайн-сервисы выключены. Включите их в Настройки > Мультиплеер или подключитесь по IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
+msgstr "Подключение по коду использует список серверов, а онлайн-сервисы выключены. Включите их в Настройки > Мультиплеер: Основное или подключитесь по IP."
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -1730,8 +1730,8 @@ msgstr "Мультиплеер может не работать: вы может
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
-msgid "Multiplayer voice"
-msgstr "Голос в мультиплеере"
+msgid "Multiplayer: Voice chat"
+msgstr "Мультиплеер: Голосовой чат"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -2051,13 +2051,13 @@ msgstr "Онлайн-сервисы"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer > Online services."
-msgstr "Онлайн-сервисы выключены. Multivoid не обращается ни к одному серверу, пока вы их не включите: Настройки > Мультиплеер > Онлайн-сервисы."
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
+msgstr "Онлайн-сервисы выключены. Multivoid не обращается ни к одному серверу, пока вы их не включите: Настройки > Мультиплеер: Основное > Онлайн-сервисы."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Online services are off. Turn them on in Settings > Multiplayer to use the relay."
-msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их в Настройки > Мультиплеер."
+msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
+msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их в Настройки > Мультиплеер: Основное > Онлайн-сервисы."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2587,8 +2587,8 @@ msgstr "Устанавливает собственные часы игры. П�
 
 #: include/coop/net/master_slots.h
 #, fuzzy
-msgid "Settings > Multiplayer > Custom server list"
-msgstr "Настройки > Мультиплеер > Свой список серверов"
+msgid "Settings > Multiplayer: General > Custom server list"
+msgstr "Настройки > Мультиплеер: Основное > Свой список серверов"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -3793,8 +3793,8 @@ msgstr[2] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакет
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
-msgid "Update check off (Settings > Multiplayer > Online services)"
-msgstr "Проверка обновлений выключена (Настройки > Мультиплеер > Онлайн-сервисы)"
+msgid "Update check off (Settings > Multiplayer: General > Online services)"
+msgstr "Проверка обновлений выключена (Настройки > Мультиплеер: Основное > Онлайн-сервисы)"
 
 #: src/ui/fonts.cpp
 #, fuzzy
@@ -3833,8 +3833,8 @@ msgstr "Голосовой чат"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
-msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
-msgstr "Голосовой чат выключен. Включите «Голосовой чат» в Настройках, в разделе «Голосовой чат»."
+msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
+msgstr "Голосовой чат выключен. Включите «Голосовой чат» в Настройки > Мультиплеер: Голосовой чат."
 
 #: src/ui/voice_icons.cpp
 #, fuzzy
@@ -4073,8 +4073,8 @@ msgstr "Ваш адрес"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
-msgstr "Ваш адрес в multivoid.ini (net.ice) не равен all или relay, либо файл не удаётся прочитать, поэтому интернет-сессии отклоняются, пока он не задан в Настройки > Мультиплеер > Ваш адрес."
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
+msgstr "Ваш адрес в multivoid.ini (net.ice) не равен all или relay, либо файл не удаётся прочитать, поэтому интернет-сессии отклоняются, пока он не задан в Настройки > Мультиплеер: Основное > Ваш адрес."
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -5124,26 +5124,26 @@ msgstr "вкл"
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Multiplayer"
-msgstr "Мультиплеер"
+msgid "Multiplayer: General"
+msgstr "Мультиплеер: Основное"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Multiplayer interface"
-msgstr "Интерфейс мультиплеера"
+msgid "Multiplayer: Interface"
+msgstr "Мультиплеер: Интерфейс"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Profile"
-msgstr "Профиль"
+msgid "Multiplayer: Profile"
+msgstr "Мультиплеер: Профиль"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Voice chat"
-msgstr "Голосовой чат"
+msgid "Multiplayer: Voice chat"
+msgstr "Мультиплеер: Голосовой чат"
 
 #: src/ui/thanks_msgids.inc
 #, fuzzy
