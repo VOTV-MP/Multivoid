@@ -228,6 +228,7 @@ bool InstallWatches() {
     static const wchar_t* const kNames[] = {L"ui_saveSlots_C"};
     g_group = ue_wrap::class_ready::Watch(kNames, 1, &OnConstructClassReady, &OnConstructClassGone, nullptr);
     if (!g_group) UE_LOGE("hs_drill: class_ready refused the ui_saveSlots_C watch -- Construct is not observed");
+    if (HostMode()) InstallKeyWatch();   // the host walk's window steps count the menu's Escapes
     UE_LOGI("hs_drill: world-change listener %s", WI::AddWorldChangeListener(&OnWorldChange) ? "added" : "REFUSED");
     UE_LOGI("hs_drill: Gameplay listener %s", WI::AddGameplayListener(&OnGameplayEdge) ? "added" : "REFUSED");
     return g_loadLevelLive;

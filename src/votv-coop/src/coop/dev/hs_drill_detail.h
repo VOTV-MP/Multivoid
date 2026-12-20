@@ -107,6 +107,28 @@ void HostBegin();
 bool HostStartFailed(std::string& text);
 HostVerdict HostTick(HostWalk& walk, const coop::host_intent::Tally& tally, uint64_t frame, uint64_t nowMs, uint64_t waitedSinceMs);
 
+// The host window's key steps (hs_drill_window.cpp), run once with the window open before the Host press: a posted Enter and a
+// posted Escape in the name box leave the box, keep its text and the window, and host nothing; an Escape with no box focused closes
+// the window and does not reach the game's menu (a count of the menu's ui_menu_C::OnKeyDown calls with Escape; the main menu's save
+// page answers Escape with nothing, so the count is what is read). With the menu's keyboard give-back skipped once (ui/native_surface's
+// drill seam) a posted Escape must not reach the menu (the control); the walk presses the bar again (Press), Escape leaves the name
+// box, Escape closes the window with the give-back made, and one more Escape must reach the menu exactly once; the bar is pressed
+// a last time and the window opened again reads the answers it first opened with. Going: asked again next tick. Press: the window is
+// closed and the walk presses the bar again. Done: on to the Host press. Fail is a decided answer of the product, Invalid a step
+// that could not be taken. `WindowDone` is true once Done was said. InstallKeyWatch registers the count's observer (drill on only). SurfaceHeld: whether ui/native_surface holds more surfaces
+// than the other owners held (`before`) when the Host window first stood; the walk asks after the travel, when the window's own
+// must be gone.
+enum class WindowEnd { Going, Done, Press, Fail, Invalid };
+struct WindowVerdict {
+    WindowEnd   end = WindowEnd::Going;
+    std::string reason;
+};
+bool WindowStarted();
+bool WindowDone();
+WindowVerdict WindowTick(void* menu);
+void InstallKeyWatch();
+bool SurfaceHeld(int& held, int& before);
+
 // The new-save arm (hs_drill_newsave, hs_drill_newsave_red): whether it is on, and its one tick, asked with the main menu once the
 // walk stands on the slot screen after Story. Its cleanup (the stale files, the save it made) runs at every end.
 bool NewSaveOn();

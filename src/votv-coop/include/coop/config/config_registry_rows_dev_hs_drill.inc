@@ -14,8 +14,10 @@ CFG_STRING(hs_drill_slot, "hs_drill_slot", "dev", "", "VOTVCOOP_HS_DRILL_SLOT", 
     "Empty ends the drill at once.")
 CFG_FLAG(hs_drill_host, "hs_drill_host", "dev", false, "VOTVCOOP_HS_DRILL_HOST",
     "With hs_drill: the walk to the slot screen goes on through the product's own controls: after the slot row it answers the game's "
-    "save notice, presses the Host this game bar (ui/host_bar) and then the session window's Host (ui/host_session_settings), whose "
-    "values are the net.lobby_* rows. PASS when the intent is consumed and `rig: READY hosting` follows, FAIL the moment it is "
+    "save notice, presses the Host this game bar (ui/host_bar), puts the session window's keys through their steps (Enter and Escape "
+    "in the name box, Escape closing it without reaching the game's menu, the menu's keyboard given back at the close, shown by a "
+    "control with the give-back skipped once) and then presses the window's Host "
+    "(ui/host_session_settings), whose values are the net.lobby_* rows. PASS when the intent is consumed and `rig: READY hosting` follows, FAIL the moment it is "
     "dropped. With net.lobby_hosting automatic, net.lobby_listed on and the master down, the same walk is the dead-master arm.")
 CFG_FLAG(hs_bind_red, "hs_bind_red", "dev", false, "VOTVCOOP_HS_BIND_RED",
     "RED of the host intent (coop/session/host_intent): the bind of an armed intent to the game's lib_C::loadLevel refuses, as if "
@@ -54,3 +56,7 @@ CFG_FLAG(hs_drill_newsave, "hs_drill_newsave", "dev", false, "VOTVCOOP_HS_DRILL_
 CFG_FLAG(hs_drill_newsave_red, "hs_drill_newsave_red", "dev", false, "VOTVCOOP_HS_DRILL_NEWSAVE_RED",
     "RED of the new-save arm: the stale profile is stood in a folder no forget of the new name reaches, so the first confirm must end "
     "FAIL (`the stale profile of a new save was not removed`). Changes no setting.")
+CFG_FLAG(hs_drill_window_red, "hs_drill_window_red", "dev", false, "VOTVCOOP_HS_DRILL_WINDOW_RED",
+    "RED of the host window's keys (with hs_drill_host): the window's handler for Escape and Enter does nothing, so the posted Enter "
+    "in the name box leaves the box on the keyboard, and the walk must end FAIL (`Enter was handled and the name box still holds "
+    "the keyboard`). Changes no setting.")

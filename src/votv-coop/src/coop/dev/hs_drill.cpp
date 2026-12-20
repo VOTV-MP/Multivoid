@@ -328,6 +328,28 @@ bool Shooting(const char* name, bool& said, uint64_t now) {
     return now < g_shotHoldUntil;
 }
 
+// One tick of the window's key steps (hs_drill_window.cpp): its verdict is acted on here, the walk's own state is this file's.
+void WindowStep(void* menu) {
+    const D::WindowVerdict v = D::WindowTick(menu);
+    switch (v.end) {
+        case D::WindowEnd::Going:
+        case D::WindowEnd::Done:    return;
+        case D::WindowEnd::Fail:    FinishFail("%s", v.reason.c_str()); return;
+        case D::WindowEnd::Invalid: Finish(false, "%s", v.reason.c_str()); return;
+        case D::WindowEnd::Press:
+            // The window is closed: the walk presses the bar again, and the window's steps go on when it opens.
+            UE_LOGI("hs_drill: %s", v.reason.c_str());
+            g_target = kBar;
+            g_windowFrame = 0;
+            g_watchSay = false;
+            g_coverMs = 0;
+            g_handledMs = 0;
+            PC::Forget(g_aim);
+            GoP(PStep::Aim);
+            return;
+    }
+}
+
 // One tick of one press. Start game is a posted click: aim, down, up (once Slate took the press), then the effect or, when the
 // click has been handled with none, the end. The others are a bound event and then the effect.
 void PressTick(void* menu) {
@@ -348,10 +370,19 @@ void PressTick(void* menu) {
         return;
     }
     void* const w = PostedTarget(menu);
+    // From its first step to the window opened again, the window's key steps own the ticks (the window is closed in between).
+    if (g_target == kHostBtn && D::WindowStarted() && !D::WindowDone()) {
+        WindowStep(menu);
+        return;
+    }
     if (g_target == kHostBtn && w) {
         if (g_windowFrame == 0) g_windowFrame = g_frame;
         if (g_frame - g_windowFrame < kWindowSettleFrames) return;
-        if (Shooting("hs-window", g_shotWin, ::GetTickCount64())) return;
+        if (Shooting("host-window", g_shotWin, ::GetTickCount64())) return;
+        if (!D::WindowDone()) {
+            WindowStep(menu);   // the window's keys are put through their steps once, before the Host press
+            return;
+        }
     }
     if (!w) {
         if (++g_ticks >= kBoundTicks) Finish(false, "the widget for %s never resolved", NameOf(g_target));
@@ -608,6 +639,13 @@ void Tick() {
             if (!g_plain) {
                 // The host walk's verdict (hs_drill_host.cpp) answers; the walk acts on its end.
                 const D::HostVerdict v = D::HostTick(g_walk, t, g_frame, now, g_stepMs);
+                // A hosted round is over the travel: the Host window's surface must be gone (released with the level, or closed
+                // before the Play); only a count above what the other owners held before it fails.
+                int held = 0, before = 0;
+                if ((v.end == D::HostEnd::Pass || v.end == D::HostEnd::Return) && D::SurfaceHeld(held, before)) {
+                    FinishFail("%d native surface(s) held after the travel to the hosted world, %d before the Host window", held, before);
+                    return;
+                }
                 switch (v.end) {
                     case D::HostEnd::Wait:    break;
                     case D::HostEnd::Pass:    Finish(true, "%s", v.reason.c_str()); break;

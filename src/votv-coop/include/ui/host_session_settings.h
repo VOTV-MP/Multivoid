@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::host_session_settings {
 
 // Registers the window's side of the host notices (coop/session/host_state): while the window is open an outcome of hosting
@@ -29,5 +31,11 @@ bool IsOpen();
 
 // The Host button, for a drill to aim at.
 void* HostButton();
+
+// For a drill, game thread: the session name's box (what a pointer aims at; null while the window is not open), whether it holds
+// the keyboard, and its text.
+void* NameBox();
+bool NameFocused();
+std::string NameText();
 
 }  // namespace ui::host_session_settings

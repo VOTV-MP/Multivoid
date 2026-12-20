@@ -5,7 +5,9 @@
 // click; Story and the slot row go through their own OnClicked stubs, never past the game's lock on Story (tutorial09). Then:
 //   plain Play (hs_drill alone)  single player: PASS at `hs: world ready, no intent`; FAIL at the first intent armed, bound,
 //                                dropped or consumed since the call (hs_sp_red arms one: FAIL only at `intent consumed`).
-//   host walk (hs_drill_host)    the save notice, the host bar, the window's Host: PASS at consumed plus `rig: READY hosting`;
+//   host walk (hs_drill_host)    the save notice, the host bar, the window's key steps (hs_drill_window.cpp: Enter and Escape in the
+//                                name box, Escape closing the window and the menu's keyboard given back, shown with a control),
+//                                the window's Host: PASS at consumed plus `rig: READY hosting` with no surface held;
 //                                FAIL at a drop, a failed host notice or a gate hold left after the consume (hs_drill_host.cpp).
 //   arms of the host walk        hs_force_early_return, hs_drill_version_back, hs_drill_rehost, hs_drill_expect_fallback.
 //   new save (hs_drill_newsave)  the game's create form: hs_drill_newsave.cpp.
@@ -18,5 +20,8 @@ namespace coop::dev::hs_drill {
 
 // The frame tail's entry (harness::pump::TickFrameTail): one latched read when the row is off. Game thread.
 void Tick();
+
+// RED of the host window's keys (hs_drill_window_red): the window's Escape and Enter handler is to do nothing. One latched read.
+bool WindowKeysOff();
 
 }  // namespace coop::dev::hs_drill

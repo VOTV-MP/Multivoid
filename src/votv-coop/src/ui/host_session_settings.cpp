@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hs_drill.h"          // the drill's red-arm seam
 #include "coop/net/lobby_password.h"    // the password the lock mints
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
@@ -244,6 +245,7 @@ void OnPasswordChanged(void* /*ctx*/) {
 // Enter does nothing: only the Host button hosts.
 void OnKey(SF::Key key) {
     if (!g_surface.valid()) return;
+    if (coop::dev::hs_drill::WindowKeysOff()) return;   // the drill's red arm: the keys reach nobody
     const bool typing = TF::Focused(g_nameField) || TF::Focused(g_pwField);
     TF::Blur(g_nameField);
     TF::Blur(g_pwField);
@@ -363,5 +365,11 @@ void Open() {
 bool IsOpen() { return g_surface.valid() && SF::IsShown(g_surface); }
 
 void* HostButton() { return g_hostBtn; }
+
+void* NameBox() { return TF::Box(g_nameField); }
+
+bool NameFocused() { return TF::Focused(g_nameField); }
+
+std::string NameText() { return TF::Text(g_nameField); }
 
 }  // namespace ui::host_session_settings
