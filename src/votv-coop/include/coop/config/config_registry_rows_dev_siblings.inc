@@ -183,3 +183,5 @@
 #include "coop/config/config_registry_rows_dev_native_dialog.inc"
 // The settings-opener drill's rows: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_settings_opener.inc"
+// The host's join code state and its drill: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_host_code.inc"

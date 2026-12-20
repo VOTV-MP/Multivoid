@@ -9,6 +9,7 @@
 #include "coop/net/lobby_code.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
+#include "coop/session/shutdown.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
 
@@ -82,38 +83,79 @@ bool WriteAtomically(const std::string& path, const std::string& content) {
     return false;
 }
 
+// What one look at the hand-off file found: its text, nothing yet, or a file too large to be a code.
+struct FileLook {
+    std::optional<std::string> text;
+    bool tooLarge = false;
+};
+
 // At most one byte more than the cap is read, so a file that is not a code costs no more than one that is.
-std::optional<std::string> ReadSmallFile(const std::string& path) {
+FileLook ReadSmallFile(const std::string& path) {
+    FileLook look;
     std::ifstream f(coop::text::FromUtf8Lossy(path.c_str()), std::ios::binary);
-    if (!f) return std::nullopt;
+    if (!f) return look;
     std::string text(kMaxFileBytes + 1, '\0');
     f.read(&text[0], static_cast<std::streamsize>(text.size()));
     text.resize(static_cast<size_t>(f.gcount()));
-    if (text.size() > kMaxFileBytes) return std::nullopt;
-    return text;
+    if (text.size() > kMaxFileBytes) look.tooLarge = true;
+    else look.text = std::move(text);
+    return look;
+}
+
+// The file, waited for: the host announces beside its start, so its code can reach the file after this peer is ready to dial.
+// This is a poll of a file another process writes: nothing announces it across processes. Bounded, and a shutdown ends it. A file
+// larger than a code is not waited on: no later write of the host makes it one, so the wait ends at once.
+constexpr unsigned kWaitForFileMs = 120000;
+constexpr unsigned kWaitStepMs = 500;
+FileLook WaitForFile(const std::string& path) {
+    for (unsigned waited = 0;; waited += kWaitStepMs) {
+        FileLook look = ReadSmallFile(path);
+        if (look.text || look.tooLarge) return look;
+        if (waited >= kWaitForFileMs || coop::shutdown::IsShuttingDown()) return look;
+        ::Sleep(kWaitStepMs);
+    }
 }
 
 bool IsClient() {
     return !coop::config::ResolveString(::coop::config_registry::rows::join_code_file).empty();
 }
 
-// The announcer's held-code observer: one writer at a time, whichever thread read the master's answer.
-void OnHostCode(const std::string& code) {
-    static std::mutex sWriter;
-    std::lock_guard<std::mutex> one(sWriter);
+// One writer at a time, whichever thread read the master's answer; and the drill's hold, which keeps the file empty until the drill
+// hands over the code it means the client to join by.
+std::mutex g_writer;
+bool g_hold = false;   // guarded by g_writer
+
+// The file as the host's rows say it: nothing with no path, the held code, or under the red arm its wrong twin.
+bool WriteHeld(const std::string& code) {
     const std::string path = coop::config::ResolveString(::coop::config_registry::rows::join_code_handoff);
-    if (path.empty()) return;
+    if (path.empty()) return false;
     const bool red = coop::config::ResolveEnum(::coop::config_registry::rows::join_code_handoff_red) == "wrong";
     const std::optional<std::string> content = ContentFor(path, red, code);
     if (!content) {
         UE_LOGW("join-code handoff: the master gave no usable code, nothing written");
-        return;
+        return false;
     }
     if (!WriteAtomically(path, *content)) {
         UE_LOGW("join-code handoff: could not write the hand-off file");
-        return;
+        return false;
     }
     UE_LOGI("join-code handoff: wrote the %s code to the hand-off file", red ? "WRONG (red arm)" : "held");
+    return true;
+}
+
+// The announcer's held-code list. A cleared pair (a lost renew's answer), a change of the reach word and a failed re-create carry no
+// code: they write nothing and say nothing. Of two events that arrive in the other order than they were made, the older is dropped,
+// so the file ends on the newest code.
+void OnHostCode(const coop::net::lobby::HeldCodeEvent& ev) {
+    if (!ev.answerOk || ev.reachOnly || ev.failure != coop::net::lobby::HeldFailure::None) return;
+    static uint64_t sLastSeq = 0;
+    std::lock_guard<std::mutex> one(g_writer);
+    if (g_hold) return;
+    if (ev.seq != 0) {
+        if (ev.seq < sLastSeq) return;
+        sLastSeq = ev.seq;
+    }
+    WriteHeld(ev.code);
 }
 
 // What a code join's end means to the rig: the outcome and the reason text after the dash.
@@ -172,20 +214,35 @@ void OnCodeJoinEnd(const sm::CodeJoinEnd& end) {
 
 }  // namespace
 
+void HoldWrites() {
+    std::lock_guard<std::mutex> one(g_writer);
+    g_hold = true;
+}
+
+bool Deliver(const std::string& code) {
+    std::lock_guard<std::mutex> one(g_writer);
+    g_hold = false;
+    return WriteHeld(code);
+}
+
 void Install() {
-    coop::net::lobby::LobbyAnnouncer::SetHeldCodeObserver(&OnHostCode);
+    coop::net::lobby::heldCodeEvents.Add(&OnHostCode);
     sm::AddCodeJoinEndObserver(&OnCodeJoinEnd);
 }
 
 bool DialFromFile() {
     const std::string path = coop::config::ResolveString(::coop::config_registry::rows::join_code_file);
     if (path.empty()) return false;
-    const std::optional<std::string> text = ReadSmallFile(path);
-    if (!text) {
-        V::Say(kTag, V::Outcome::Invalid, "the hand-off file is missing or too large");
+    const FileLook look = WaitForFile(path);
+    if (look.tooLarge) {
+        V::Say(kTag, V::Outcome::Invalid, "the hand-off file is larger than a code (more than 64 bytes)");
         return true;
     }
-    const std::optional<std::string> sendable = LC::NormaliseForSend(*text);
+    if (!look.text) {
+        V::Say(kTag, V::Outcome::Invalid, "the hand-off file did not appear within 120 s");
+        return true;
+    }
+    const std::optional<std::string> sendable = LC::NormaliseForSend(*look.text);
     if (!sendable) {
         V::Say(kTag, V::Outcome::Invalid, "the hand-off file holds no code");
         return true;

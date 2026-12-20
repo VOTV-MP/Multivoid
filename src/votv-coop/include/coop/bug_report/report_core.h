@@ -25,7 +25,7 @@ struct RedactContext {
 
 // One count per replacement, by class.
 struct RedactCounts {
-    unsigned profile = 0, players = 0, keys = 0, addresses = 0;
+    unsigned profile = 0, players = 0, keys = 0, addresses = 0, codes = 0;
 };
 
 // Deterministic per bundle: a token means the same thing everywhere in one zip. Learn is pass 1

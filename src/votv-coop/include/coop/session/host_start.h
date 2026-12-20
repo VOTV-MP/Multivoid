@@ -38,17 +38,19 @@ net::Refusal PreArmRefusal(bool direct, bool listed);
 
 // Start hosting in the world that is up now. Game thread, once per world: it names `slot` the world this process serves
 // (save_transfer::SetHostSlot; empty for a New Game that has no file yet), then:
-//   - `direct` and not `listed`: no announce, nothing leaves the machine; a LanDirect start is queued at once;
+//   - `direct` and not `listed`: the start is queued at once on a LanDirect listen, and the lobby is announced HIDDEN on a worker
+//     beside it, so the master holds a record and gives the host a join code (host_code). The announce never gates the start: an
+//     Open port host whose announce is not made (online services off, the master unreachable or refusing) plays on, joinable by
+//     address, and the announce is kept for a Retry, for Online services coming on, or for a Show tick;
 //   - otherwise the announce runs on a worker, the master's answer chooses the Config (HostSessionConfig, with the dead-master
 //     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`.
-// `announceHidden` makes an unlisted DIRECT host announce hidden all the same: the rig's env host does, so the master holds its
-// lobby (and a hidden host that wants a join code announces so it can have one). `locked` with an empty `password` hosts open and says so. The start is queued with the world's generation
-// (QueueStart), so a player who left the world meanwhile starts nothing. A refusal (this build's substrate, a lobby action in
-// flight, the ICE policy on the chosen Config) is said through host_notice and ends any lobby it announced; the world stays
-// single player. With online services off the announce is not made and the host falls back to a LanDirect listen, saying so
-// (the window refused that case earlier, in PreArmRefusal; the env and rehost callers reach it). False when refused or busy
-// before anything was announced.
+// `locked` with an empty `password` hosts open and says so. The start is queued with the world's generation (QueueStart), so a
+// player who left the world meanwhile starts nothing. A refusal (this build's substrate, a lobby action in flight, the ICE policy on
+// the chosen Config) is said through host_notice and ends any lobby it announced; the world stays single player. With online
+// services off the announce is not made and the host falls back to a LanDirect listen, saying so (the window refused that case
+// earlier, in PreArmRefusal; the env and rehost callers reach it). False when refused or busy before anything was announced.
 bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
-                       bool direct, bool announceHidden = false);
+                       bool direct);
+
 
 }  // namespace coop::host_start

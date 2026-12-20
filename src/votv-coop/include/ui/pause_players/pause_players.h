@@ -37,8 +37,8 @@ void OnPauseFrame(void* menu);
 void OnSessionEnd();
 
 // The host's join code, as the status line shows it (the types: ui/pause_players/pause_players_code.h). The page stores one value
-// and applies it at each build and open; a session end clears it. Nothing in this package calls SetJoinCode: the join-code
-// lane's client does.
+// and applies it at each build and open; a session end clears it. Install hands every change of coop::host_code here, and the
+// Players-page drill injects its own.
 void SetJoinCode(const JoinCodeView& view);
 
 namespace detail {
@@ -78,6 +78,7 @@ unsigned VolumeWritesNow();           // [dev] every volume write the page made
 bool SliderValueNow(float& out);      // [dev] the slider's own value
 void VolumeStateNow(dev::VolumeView& out);   // [dev] the volume row's widgets and the pick's answer
 int JoinCodeStateNow();               // [dev] the stored code state, a CodeState
+bool JoinCodeIsNow(const std::string& code);   // [dev] the page holds this code as its Code state
 std::wstring CountTextNow();          // [dev] the count line as the widget holds it
 
 // ui/pause_players/pause_players_details.cpp: the details column's content, the voice volume and mute.

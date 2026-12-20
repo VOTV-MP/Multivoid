@@ -54,8 +54,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOWED_HTTP = {
     # `/v1/host/challenge` is the nonce a create signs: the same host action as `/v1/host`, one call
     # earlier, so it is sent only when the player hosts through a master.
-    "coop/net/lobby_announcer.cpp": {"/v1/host/challenge", "/v1/host", "/v1/heartbeat", "/v1/visibility",
-                                     "/v1/leave"},
+    "coop/net/lobby_announcer.cpp": {"/v1/host/challenge", "/v1/host", "/v1/heartbeat", "/v1/visibility", "/v1/leave"},
+    # `/v1/code/renew` is the host's New code button on the Players page: the host asked for it, and it is the running
+    # lobby's own request, as the heartbeat is.
+    "coop/net/lobby_announcer_code.cpp": {"/v1/code/renew"},
     # `<computed>` is the /v1/lobbies fetch: the path is assembled with query
     # parameters, so it reaches http::Get as a variable rather than a literal.
     # Declared explicitly so an unreadable endpoint still has to be admitted.

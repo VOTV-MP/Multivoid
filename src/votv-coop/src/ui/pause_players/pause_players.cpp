@@ -6,6 +6,7 @@
 
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/session/host_code.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
@@ -445,11 +446,38 @@ void OnSessionEnd() {
     CaptureEnd();
 }
 
+namespace {
+
+// The host's join code state (coop::host_code, on the game thread) as the status line's view.
+void OnHostCodeChanged(const coop::host_code::View& v) {
+    JoinCodeView view;
+    switch (v.state) {
+    case coop::host_code::State::Getting:     view.state = CodeState::Getting;     break;
+    case coop::host_code::State::ServicesOff: view.state = CodeState::ServicesOff; break;
+    case coop::host_code::State::Unreachable: view.state = CodeState::Unreachable; break;
+    case coop::host_code::State::Unsupported: view.state = CodeState::Unsupported; break;
+    case coop::host_code::State::Insecure:    view.state = CodeState::Insecure;    break;
+    case coop::host_code::State::Code:        view.state = CodeState::Code;        break;
+    case coop::host_code::State::Refused:     view.state = CodeState::Refused;     break;
+    case coop::host_code::State::Empty:       break;
+    }
+    view.code = v.code;
+    view.refusedWord = v.refusedWord;
+    view.untilGameEnds = v.untilGameEnds;
+    view.renewBusy = v.renewBusy;
+    if (v.canRenew) view.renew = [] { coop::host_code::Renew(); };
+    if (v.canRetry) view.retry = [] { coop::host_code::Retry(); };
+    SetJoinCode(view);
+}
+
+}  // namespace
+
 void Install() {
     static bool installed = false;
     if (installed) return;
     installed = true;
     M::Install();
+    coop::host_code::changed.Add(&OnHostCodeChanged);
     page_state::SetPageProbes(&PageLive, &PageShown);
     coop::roster_ledger::SubscribeSkin(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
@@ -470,6 +498,7 @@ void* CardButton(int rank) { return pool::ButtonOfRank(rank); }
 void* BandButton(int which) { return detail::BandButtonOf(which); }
 void* ListedButton() { return detail::ListedButtonNow(); }
 void* CopyButton() { return detail::CopyButtonNow(); }
+bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
 int LiveCards() { return pool::LiveCards(); }

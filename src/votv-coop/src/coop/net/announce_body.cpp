@@ -8,8 +8,18 @@ namespace coop::net::lobby {
 
 namespace J = coop::net::jsonu;
 
-std::string DumpWithFacts(J::Json& body, const LobbyFacts& facts, int64_t nowMs, BodyCuts& cuts) {
+std::string DumpWithFacts(J::Json& body, const LobbyFacts& facts, bool listed, int64_t nowMs, BodyCuts& cuts) {
     cuts = BodyCuts{};
+    // A row that is not listed carries only what a code join needs: no names, no description, no facts but `started`. A hidden game
+    // tells the master its address, its game's name and version and how many play, and never who plays in it. `names` false and an
+    // empty description make the master empty both it held from a listed beat (a Hide after a Show). `started` is the master's
+    // clock for its reachability check, so a hidden row says it as a listed one does.
+    if (!listed) {
+        body["started"] = facts.started;
+        body["names"] = false;
+        body["desc"] = "";
+        return J::Dump(body);
+    }
     if (facts.day > 0) body["day"] = facts.day;
     if (facts.mode >= 0) body["mode"] = facts.mode;
     body["names"] = facts.namesOn;

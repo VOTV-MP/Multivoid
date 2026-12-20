@@ -290,6 +290,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/session_join.cpp
     src/coop/session/code_join_end.cpp
     src/coop/session/session_manager.cpp
+    src/coop/session/host_code.cpp
     src/coop/session/host_start.cpp
     src/coop/session/host_state.cpp
     src/coop/session/host_intent.cpp
@@ -705,6 +706,8 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/lobby_detail.cpp
     src/coop/net/lobby_find.cpp
     src/coop/net/lobby_announcer.cpp
+    src/coop/net/lobby_announcer_code.cpp
+    src/coop/net/lobby_announcer_events.cpp
     src/coop/net/announce_body.cpp
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp

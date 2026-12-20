@@ -4,6 +4,7 @@
 
 #include "host_session_settings_state.h"
 
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen_footer.h"
 #include "ui/native_screen_rows.h"
 
@@ -39,6 +40,16 @@ void* BuildStatusBox(void* col) {
     void* const text = NS::AddText(inner, L"", 16, NS::Text(), NS::kJustLeft, 0.f);
     if (text) U::SetAutoWrapText(text, true);
     return text;
+}
+
+// A "(?)" at the head of a row's controls: hovering it shows `help` as the engine's own tooltip, which needs a widget that takes the
+// pointer (Visible). The tooltip function is the game's, set by name as the Players page sets its code line's.
+void AddHelpMark(void* controls, const char* help) {
+    void* const mark = NS::AddText(controls, L"(?)", 14, NS::Dim(), NS::kJustLeft, 0.f);
+    if (!mark) return;
+    NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
+    E::SetWidgetVisibility(mark, 0);
+    ui::mod_settings::calls::SetText(mark, L"Widget", L"SetToolTipText", L"InToolTipText", Wide(help).c_str());  // deslop: allow raw-string -- a reflected name of the game's own function, never shown
 }
 
 }  // namespace
@@ -82,6 +93,9 @@ bool BuildScreen(void* switcher) {
     // "(none)" in grey: the foreground is what the hint is drawn from.
     const ue_wrap::FLinearColor quiet = NS::Srgb(0xA0, 0xA0, 0xA0);
     g_pwField = TF::Create(password.controls, Wide(l10n::Tc("field hint", "(none)")).c_str(), 64, kFieldW, false, &quiet);
+    AddHelpMark(listed.controls, l10n::T("Off: your game is not listed, but it still registers your address, the game's name and "
+                                         "version, and how many are playing (no player names) with the server list, so friends with "
+                                         "your code can join. Online services off: nothing registers."));
     g_listedBtn = NR::BuildCheckButton(listed, &g_listedImage);
     g_hostingBtn = NR::BuildValueButton(hosting, L"");
     if (!g_pwField || !g_whoBtn || !g_listedBtn || !g_hostingBtn) { ReleaseScreen(); return false; }

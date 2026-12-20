@@ -8,6 +8,7 @@
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
 #include "coop/session/code_join_end.h"
+#include "coop/session/host_code.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_prefs_wire.h"
@@ -42,6 +43,9 @@ void RunOnce() {
     // And how a join by code ends: the once-only gate (a second ending of the same join is dropped), the observer list and the
     // map from join_progress's endings. No honest run ends one join twice.
     static const bool kCodeJoinEndOk = coop::session_manager::RunCodeJoinEndSelftest();
+    // And the host's join code state: every state's transition and the notices it asks for, from stated inputs, and that no state's
+    // log line carries a piece of a code. The live master's answers are the rig's.
+    static const bool kHostCodeOk = coop::host_code::RunSelftest();
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
@@ -53,6 +57,7 @@ void RunOnce() {
     (void)kBuildersOk;
     (void)kJoinCodeHandoffOk;
     (void)kCodeJoinEndOk;
+    (void)kHostCodeOk;
 }
 
 }  // namespace coop::boot_selftests

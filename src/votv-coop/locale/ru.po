@@ -1012,6 +1012,10 @@ msgstr "Не удалось найти журнал."
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "Не удалось создать пароль в этой системе -- защита остаётся выключенной."
 
+#: src/coop/session/host_code.cpp
+msgid "Could not get a new code"
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 #, fuzzy
 #| msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
@@ -1360,6 +1364,10 @@ msgstr "Свободная камера"
 #, fuzzy
 msgid "Free camera: the host has not allowed this."
 msgstr "Свободная камера: хост этого не разрешил."
+
+#: src/coop/session/host_code.cpp
+msgid "Friends outside your network cannot reach your game (check the port)"
+msgstr ""
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1874,18 +1882,23 @@ msgstr "Забаненных игроков нет."
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
+#| msgid "No code: the server list is unreachable"
+msgid "No code yet: the server list is unreachable (retrying)"
+msgstr "Кода пока нет: список серверов недоступен (повторяю попытки)"
+
+#: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: Online services are off"
 msgstr "Кода нет: онлайн-сервисы выключены"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
-msgid "No code: the server list is unreachable"
-msgstr "Кода нет: список серверов недоступен"
-
-#: src/ui/pause_players/pause_players_status.cpp
-#, fuzzy
 msgid "No code: this server list does not support codes"
 msgstr "Кода нет: этот список серверов не поддерживает коды"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "No code: this server list is not on a secure connection"
+msgstr ""
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -2036,6 +2049,12 @@ msgstr "Выкл.: упавший игрок падает в собственн�
 #, fuzzy
 msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
 msgstr "Выкл.: другие игроки больше не видят над вашей головой плавающие имя и полосу здоровья, включая тех, кто подключится позже."
+
+#: src/ui/host_session_settings_build.cpp
+#, fuzzy
+#| msgid "Off: your game is not listed, but it still registers your address and game name with the server list (no player names), so friends with your code can join. Online services off: nothing registers."
+msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
+msgstr "Выкл.: игра не показывается в списке, но всё равно регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков) в списке серверов, чтобы друзья с вашим кодом могли подключиться. Онлайн-сервисы выключены: ничего не регистрируется."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2346,6 +2365,11 @@ msgstr "Причина"
 msgid "Receiving world from the host"
 msgstr "Получение мира от хоста"
 
+#: src/coop/session/host_code.cpp
+#, fuzzy
+msgid "Reconnecting to the server list, try again in a moment"
+msgstr "Повторное подключение к списку серверов, повторите чуть позже"
+
 #: src/ui/hud.cpp
 #, fuzzy
 msgid "Recording: the camera keeps recording when dropped."
@@ -2425,6 +2449,10 @@ msgstr "Восстановить мои жизненные показатели"
 #, fuzzy
 msgid "Restore vitals"
 msgstr "Восстановить показатели"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Retry"
+msgstr ""
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -3443,6 +3471,11 @@ msgstr "Список серверов занят, попробуйте чуть 
 msgid "The server list is out of reach. Refresh to try again"
 msgstr "Список серверов недоступен. Обновите, чтобы повторить попытку"
 
+#: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
+#, fuzzy, c-format
+msgid "The server list refused to list this game (%s)."
+msgstr "Список серверов отказался публиковать эту игру (%s)."
+
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
@@ -3936,8 +3969,8 @@ msgstr "Когда"
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "Когда включено, Multivoid обращается к своему списку серверов (публичные игры, публикация вашей игры, проверка обновлений и благодарностей) и к своему ретранслятору, чтобы подключаться через интернет без проброса портов. Когда выключено, новые соединения не открываются: играйте в вашей собственной сети, через Подключение по IP или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет свои соединения до конца."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr "Когда включено, Multivoid обращается к своему списку серверов за публичными играми, проверкой обновлений и благодарностей и к своему ретранслятору, чтобы подключаться через интернет без проброса портов. Ваша размещённая игра попадает в список; скрытая игра всё равно регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков). Когда выключено, новые соединения не открываются: играйте в вашей собственной сети, через Подключение по IP или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет свои соединения до конца."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -4118,6 +4151,14 @@ msgstr "Ваша личность изменилась во время обме�
 #, fuzzy
 msgid "Your identity proof did not verify."
 msgstr "Ваше подтверждение личности не прошло проверку."
+
+#: src/coop/session/host_code.cpp
+msgid "Your join code changed"
+msgstr ""
+
+#: src/coop/session/host_code.cpp
+msgid "Your join code is in the pause menu (Players)"
+msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy

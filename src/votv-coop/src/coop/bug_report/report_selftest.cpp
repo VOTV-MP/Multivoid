@@ -132,6 +132,25 @@ void AddressCases(Checker& check) {
          "skip:1.2.3.4 and zip:1.2.3.4", fx);
 }
 
+// The join code's backstop: planted in both forms, in the places a code could ever reach a log, and nothing near it harmed.
+void CodeCases(Checker& check) {
+    const RedactContext fx = Fixture();
+    const std::string plain = "KQ7MX2WD", dashed = "KQ7M-X2WD";
+    Case(check, "a dashed code, anywhere", "your code is " + dashed + ", keep it", "your code is code#, keep it", fx);
+    Case(check, "a dashed code at the line's edges", dashed, "code#", fx);
+    Case(check, "a dashed code inside a longer word is not one", "xKQ7M-X2WDx", "xKQ7M-X2WDx", fx);
+    Case(check, "a plain code in a JSON body", "{\"code\":\"" + plain + "\",\"x\":1}", "{\"code\":\"code#\",\"x\":1}", fx);
+    Case(check, "a plain code tag in a JSON body", "\"codeTag\":\"" + std::string(64, 'a') + "\"", "\"codeTag\":\"code#\"", fx);
+    Case(check, "a plain code after code=", "join code=" + plain + " ok", "join code=code# ok", fx);
+    Case(check, "a plain code in an escaped JSON body", "\\\"code\\\":\\\"" + plain + "\\\"", "\\\"code\\\":\\\"code#\\\"", fx);
+    Case(check, "a plain code with no key is not one", "the id " + plain + " is a word", "the id " + plain + " is a word", fx);
+    Case(check, "a status named code is not one", "exit code=404, code: 12", "exit code=404, code: 12", fx);
+    Case(check, "a key that only ends in code is not one", "zipcode=" + plain, "zipcode=" + plain, fx);
+    Redactor r(fx);
+    r.Apply("a " + dashed + " and code=" + plain);
+    check(r.Counts().codes == 2, "each code counted once");
+}
+
 void IdCases(Checker& check) {
     const RedactContext fx = Fixture();
     {
@@ -262,6 +281,7 @@ bool RunSelftest() {
     FolderCases(check, breakIt);
     AddressCases(check);
     IdCases(check);
+    CodeCases(check);
     ConfigCases(check);
     EndpointCases(check);
     FormCases(check);

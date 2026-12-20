@@ -1,7 +1,6 @@
 // coop/bug_report/report_redact.cpp -- see coop/bug_report/report_core.h.
 //
-// Apply scans a line left to right; at each position the first rule that matches wins, and every
-// other byte is copied:
+// Apply scans a line left to right; at each position the first rule that matches wins, and every other byte is copied:
 //   1. the address mark (ue_wrap::log::Addr) -> the address token of its value; a mark with no
 //      close on the line -> addr#?(open) and the rest of the line dropped
 //   2. GNS's own render of an IP identity, `ip:` + the address, which no site can mark
@@ -11,6 +10,7 @@
 //   5. a lowercase hex run of 32 (a player id), of 8 followed by `...` (a ShortId, which every
 //      `%.8s...` log format prints), or of 8 that is the first 8 of an id the bundle holds ->
 //      player#N, keyed by the first 8
+//   6. a join code, a backstop (nothing logs one): `ABCD-2345` anywhere, or the value of a code / codeTag key -> code#
 // The reporter's own id and key print as player#self and key#self. The address token is
 // addr#N(<class>), N counting distinct host parts (coop::net::endpoint_log::HostPart).
 
@@ -38,6 +38,30 @@ bool IsWordChar(char c) {
 bool IsSlash(char c) { return c == '\\' || c == '/'; }
 bool IsAsciiLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 char Lower(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+bool IsUpperOrDigit(char c) { return IsDigit(c) || (c >= 'A' && c <= 'Z'); }
+bool IsAlnum(char c) { return IsDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+// The dashed form of a join code at `at`: `ABCD-2345`, on word edges, 9 bytes.
+bool DashedCodeAt(std::string_view l, size_t at) {
+    if (at + 9 > l.size() || (at > 0 && IsWordChar(l[at - 1])) || (at + 9 < l.size() && IsWordChar(l[at + 9]))) return false;
+    for (size_t k = 0; k < 9; ++k)
+        if (k == 4 ? l[at + k] != '-' : !IsUpperOrDigit(l[at + k])) return false;
+    return true;
+}
+
+// Where the value of a `code` or `codeTag` key begins when `at` is that key's first byte: after the optional Tag, any quotes,
+// backslashes and spaces, one `:` or `=`, and any quotes, backslashes and spaces again. kNone when it is not such a key.
+size_t CodeValueBegin(std::string_view l, size_t at) {
+    if (l.substr(at, 4) != "code" || (at > 0 && IsWordChar(l[at - 1]))) return kNone;
+    size_t p = at + 4;
+    if (l.substr(p, 3) == "Tag") p += 3;
+    const auto skip = [&] { while (p < l.size() && (l[p] == '"' || l[p] == '\\' || l[p] == ' ')) ++p; };
+    skip();
+    if (p >= l.size() || (l[p] != ':' && l[p] != '=')) return kNone;
+    ++p;
+    skip();
+    return p;
+}
 
 // A byte after a folder form that does not continue a folder's name: a line's end, one of
 // `\ / ' " ) ] , ; : space tab CR`, or a `.` that ends a sentence (then the end, a space or CR).
@@ -163,6 +187,7 @@ Redactor::Redactor(RedactContext ctx) {
     startsRule_[static_cast<unsigned char>('g')] = true;
     for (int c = 0; c < 256; ++c)
         if (IsHex(static_cast<char>(c))) startsRule_[static_cast<size_t>(c)] = true;
+    for (char c = 'G'; c <= 'Z'; ++c) startsRule_[static_cast<unsigned char>(c)] = true;   // the dashed code's letters ('c' is hex)
     for (const Folder& f : folders_) {
         const char c = f.bytes[0];
         startsRule_[static_cast<unsigned char>(c)] = true;
@@ -282,6 +307,26 @@ std::string Redactor::Apply(std::string_view line) {
                 i = e;
                 continue;
             }
+        }
+        if (c == 'c') {
+            const size_t valueBegin = CodeValueBegin(line, i);
+            if (valueBegin != kNone) {
+                size_t e = valueBegin;
+                while (e < n && IsAlnum(line[e])) ++e;
+                if (e - valueBegin >= 8) {
+                    out.append(line.data() + i, valueBegin - i);
+                    out += "code#";
+                    ++counts_.codes;
+                    i = e;
+                    continue;
+                }
+            }
+        }
+        if (IsUpperOrDigit(c) && DashedCodeAt(line, i)) {
+            out += "code#";
+            ++counts_.codes;
+            i += 9;
+            continue;
         }
         if (IsHex(c) && (i == 0 || !IsHex(line[i - 1]))) {
             size_t e = i;

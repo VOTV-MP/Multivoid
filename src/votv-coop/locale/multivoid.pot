@@ -900,6 +900,10 @@ msgstr ""
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
+#: src/coop/session/host_code.cpp
+msgid "Could not get a new code"
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
 msgstr ""
@@ -1182,6 +1186,10 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Free camera: the host has not allowed this."
+msgstr ""
+
+#: src/coop/session/host_code.cpp
+msgid "Friends outside your network cannot reach your game (check the port)"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1600,15 +1608,19 @@ msgid "No banned players."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
+msgid "No code yet: the server list is unreachable (retrying)"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: Online services are off"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "No code: the server list is unreachable"
+msgid "No code: this server list does not support codes"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
-msgid "No code: this server list does not support codes"
+msgid "No code: this server list is not on a secure connection"
 msgstr ""
 
 #: include/coop/net/lobby_code.h
@@ -1732,6 +1744,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1988,6 +2004,10 @@ msgstr ""
 msgid "Receiving world from the host"
 msgstr ""
 
+#: src/coop/session/host_code.cpp
+msgid "Reconnecting to the server list, try again in a moment"
+msgstr ""
+
 #: src/ui/hud.cpp
 msgid "Recording: the camera keeps recording when dropped."
 msgstr ""
@@ -2051,6 +2071,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Restore vitals"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Retry"
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -2875,6 +2899,11 @@ msgstr ""
 msgid "The server list is out of reach. Refresh to try again"
 msgstr ""
 
+#: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
+#, c-format
+msgid "The server list refused to list this game (%s)."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
@@ -3281,7 +3310,7 @@ msgid "When"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
-msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3427,6 +3456,14 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Your identity proof did not verify."
+msgstr ""
+
+#: src/coop/session/host_code.cpp
+msgid "Your join code changed"
+msgstr ""
+
+#: src/coop/session/host_code.cpp
+msgid "Your join code is in the pause menu (Players)"
 msgstr ""
 
 #: src/coop/props/printer_job_client.cpp

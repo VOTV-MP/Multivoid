@@ -31,6 +31,8 @@ void* CardButton(int rank);  // the card showing `rank` in the window, null outs
 void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban
 void* ListedButton();
 void* CopyButton();
+// Whether the page holds `code` as its Code state: what the host's join code reads on the page, compared in memory and never logged.
+bool JoinCodeIs(const std::string& code);
 
 // What reads on screen is a button's tint times its label's colour: the live values of Help & Info's button (button_Help,
 // tex_btnhelp) and of the Players button and its label, each colour as r, g, b, a, the label's use rule beside it.

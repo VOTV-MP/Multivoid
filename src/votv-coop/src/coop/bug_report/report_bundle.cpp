@@ -430,7 +430,7 @@ Status Build(const Form& form, const Capture& cap) {
     meta["reporter"] = "player#self";
     const RedactCounts& counts = redactor.Counts();
     meta["redactions"] = {{"profile", counts.profile}, {"players", counts.players},
-                          {"keys", counts.keys}, {"addresses", counts.addresses}};
+                          {"keys", counts.keys}, {"addresses", counts.addresses}, {"codes", counts.codes}};
     Json leftOut = Json::object();
     for (const Entry& e : entries)
         if (!e.leftOut.empty()) leftOut[e.name] = e.leftOut;

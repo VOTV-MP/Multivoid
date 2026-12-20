@@ -65,7 +65,7 @@ pause menu's. With no save picked it answers "Pick a save first". With one picke
 - Session name, which the server list shows; empty means the player's name and "'s game".
 - Who may join: Anyone or Password, with the password field.
 - Show in the server browser, a choice only for an Open port game; an Automatic game is always listed, since the
-  server list is how friends find it.
+  server list is how friends find it. Not listed is not unregistered: the game still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so a friend with the join code can join `[?]`. With Online services off nothing registers.
 - Hosted with: Automatic, where the server list introduces friends with no setup, or Open port, where friends
   connect straight to a forwarded port.
 

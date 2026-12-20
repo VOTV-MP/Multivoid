@@ -538,8 +538,8 @@ void RunProbe() {
             auto done = std::make_shared<std::atomic<int>>(0);
             auto ok   = std::make_shared<int>(0);
             // The host arm (VOTVCOOP_RELOAD_HOST=1): the save is loaded again and hosted at its world's Gameplay edge
-            // (OnRehostWorld), unlisted and direct so nothing leaves the machine. A rehost in one process is what this
-            // arm measures (Ghezra/Multivoid#36).
+            // (OnRehostWorld), unlisted and direct: the start does not wait on the master, and with Online services off nothing
+            // leaves the machine. A rehost in one process is what this arm measures (Ghezra/Multivoid#36).
             GT::Post([done, ok, wslot, rehost] {
                 if (rehost) {
                     g_rehostSlot = wslot;

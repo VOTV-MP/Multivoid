@@ -61,6 +61,7 @@
 #include "coop/net/session.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/host_code.h"  // Install: the host's join code state follows the announcer's list
 #include "coop/session/host_intent.h"
 #include "coop/session/server_settings_sync.h"
 #include "coop/session/shutdown.h"
@@ -614,6 +615,7 @@ void Start() {
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict
+    coop::host_code::Install();  // the host's join code as one state: the page and the notices follow it
     GT::Post([] { harness::hint_feed_wiring::Install(); });   // the hint feed's chat sink, world context and switches: game-thread state, wired before its first line
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();

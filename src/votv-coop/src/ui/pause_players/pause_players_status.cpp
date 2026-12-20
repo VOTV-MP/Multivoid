@@ -57,7 +57,10 @@ struct Widgets {
     void* copyBtn = nullptr;
     void* newBox = nullptr;
     void* newBtn = nullptr;
+    void* msgRow = nullptr;        // the sentence and, when the state offers it, Retry
     void* message = nullptr;       // a state's sentence, in place of the row
+    void* retryBox = nullptr;
+    void* retryBtn = nullptr;
     void* until = nullptr;         // the second line of an until-the-game-ends code
 };
 Widgets g_w;
@@ -106,8 +109,13 @@ void OnCopyClicked(void*, void*) {
 }
 
 void OnNewCodeClicked(void*, void*) {
-    if (!page_state::PageShown() || !g_view.renew) return;
+    if (!page_state::PageShown() || !g_view.renew || g_view.renewBusy) return;
     g_view.renew();
+}
+
+void OnRetryClicked(void*, void*) {
+    if (!page_state::PageShown() || !g_view.retry) return;
+    g_view.retry();
 }
 
 void* SmallButton(void* hbox, void* donor, const char* label, float w, void** outBox, void (*onClick)(void*, void*)) {
@@ -120,12 +128,20 @@ void* SmallButton(void* hbox, void* donor, const char* label, float w, void** ou
     return btn;
 }
 
-const char* Sentence(CodeState s) {
-    switch (s) {
+// Unreachable is retried by the announcer on its own schedule; the sentence says so. A refusal is the master's own word, said as the
+// refusal notice says it.
+std::string Sentence(const JoinCodeView& v) {
+    switch (v.state) {
     case CodeState::Getting:     return l10n::T("Getting a code...");
     case CodeState::ServicesOff: return l10n::T("No code: Online services are off");
-    case CodeState::Unreachable: return l10n::T("No code: the server list is unreachable");
+    case CodeState::Unreachable: return l10n::T("No code yet: the server list is unreachable (retrying)");
     case CodeState::Unsupported: return l10n::T("No code: this server list does not support codes");
+    case CodeState::Insecure:    return l10n::T("No code: this server list is not on a secure connection");
+    case CodeState::Refused: {
+        char text[256];
+        l10n::Fmt(text, sizeof(text), l10n::T("The server list refused to list this game (%s)."), v.refusedWord.c_str());
+        return text;
+    }
     default:                     return "";
     }
 }
@@ -168,9 +184,13 @@ bool BuildStatus(void* column, void* donorBtn) {
     g_w.showBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("Show"), 60.f, &g_w.showBox, &OnShowClicked);
     g_w.copyBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("Copy"), 70.f, &g_w.copyBox, &OnCopyClicked);
     g_w.newBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("New code"), 90.f, &g_w.newBox, &OnNewCodeClicked);
-    g_w.message = NS::AddText(g_w.codeBox, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
+    g_w.msgRow = NS::Spawn(L"HorizontalBox", g_w.codeBox);
+    if (!g_w.msgRow) return false;
+    NS::AddVFill(g_w.codeBox, g_w.msgRow, 0.f, NS::kFill, NS::kCenter);
+    g_w.message = NS::AddText(g_w.msgRow, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
+    g_w.retryBtn = SmallButton(g_w.msgRow, donorBtn, l10n::T("Retry"), 70.f, &g_w.retryBox, &OnRetryClicked);
     g_w.until = NS::AddText(g_w.codeBox, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
-    if (!g_w.showBtn || !g_w.copyBtn || !g_w.newBtn || !g_w.message || !g_w.until) {
+    if (!g_w.showBtn || !g_w.copyBtn || !g_w.newBtn || !g_w.message || !g_w.retryBtn || !g_w.until) {
         UE_LOGE("pause_players: the join code line did not build or bind");
         ForgetStatus();
         return false;
@@ -201,21 +221,24 @@ void StatusRefresh() {
     if (!codeLine) return;
     const bool code = g_view.state == CodeState::Code;
     E::SetWidgetVisibility(g_w.codeRow, code ? 0 : 1);
-    E::SetWidgetVisibility(g_w.message, code ? 1 : 0);
+    E::SetWidgetVisibility(g_w.msgRow, code ? 1 : 0);
+    E::SetWidgetVisibility(g_w.retryBox, g_view.retry ? 0 : 1);
     E::SetWidgetVisibility(g_w.until, code && g_view.untilGameEnds ? 0 : 1);
     E::SetWidgetVisibility(g_w.newBox, g_view.renew ? 0 : 1);
     if (code) {
+        U::SetWidgetEnabled(g_w.newBtn, !g_view.renewBusy);   // one New code in flight at a time
         E::SetWidgetText(g_w.codeText, Shown().c_str());
         SetLabelOf(g_w.showBtn, g_show ? l10n::T("Hide") : l10n::T("Show"));
         E::SetWidgetText(g_w.until, Wide(l10n::T("Code works until this game ends (Online services are off)")).c_str());
     } else {
-        E::SetWidgetText(g_w.message, Wide(Sentence(g_view.state)).c_str());
+        E::SetWidgetText(g_w.message, Wide(Sentence(g_view).c_str()).c_str());
     }
 }
 
 void* ListedButtonNow() { return g_w.listed; }
 void* CopyButtonNow() { return g_w.copyBtn; }
 int JoinCodeStateNow() { return static_cast<int>(g_view.state); }
+bool JoinCodeIsNow(const std::string& code) { return g_view.state == CodeState::Code && !code.empty() && g_view.code == code; }
 
 std::wstring CountTextNow() {
     std::wstring out;
@@ -234,7 +257,7 @@ void StatusSessionEnd() {
 }
 
 void ForgetStatus() {
-    for (void* b : {g_w.listed, g_w.showBtn, g_w.copyBtn, g_w.newBtn})
+    for (void* b : {g_w.listed, g_w.showBtn, g_w.copyBtn, g_w.newBtn, g_w.retryBtn})
         if (b) WC::Unbind(b);
     g_w = Widgets{};
 }

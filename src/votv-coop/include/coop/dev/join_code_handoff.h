@@ -16,15 +16,23 @@
 
 #pragma once
 
+#include <string>
+
 namespace coop::dev::join_code_handoff {
 
-// Registers both halves, once, at boot: the host half on the announcer's held-code observer (it writes the file) and the client
+// Registers both halves, once, at boot: the host half on the announcer's held-code list (it writes the file) and the client
 // half on the code join's end (it says the verdict). Each acts only when its row is set, so a peer with neither is untouched.
 void Install();
 
+// The host drill's two hands (coop/dev/host_code_drill, `k2_drill=all`): HoldWrites keeps the file empty, whatever codes the master
+// gives, and Deliver writes the one code the drill means the client to join by (the file's red arm applies) and lets later codes write
+// again. Deliver is false when the host's `join_code_handoff` row is empty or the write failed. Any thread.
+void HoldWrites();
+bool Deliver(const std::string& code);
+
 // The client half, from the env client's dial: true when this peer is a code joiner (join_code_file is set), in which case the
-// join was started, or INVALID was said and nothing was dialed; false when the row is empty and the caller dials as before.
-// Timeline thread.
+// join was started, or INVALID was said and nothing was dialed; false when the row is empty and the caller dials as before. The
+// file is read at this moment, and waited for up to 120 s: the host's code can arrive after this peer is ready. Timeline thread.
 bool DialFromFile();
 
 // The pure parts: a code in the right shape that is not `code`, the off-by-default writer, and the verdict each ending means.

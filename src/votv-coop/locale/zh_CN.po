@@ -998,6 +998,10 @@ msgstr "找不到日志。"
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "无法在这个系统上生成密码 —— 锁保持关闭。"
 
+#: src/coop/session/host_code.cpp
+msgid "Could not get a new code"
+msgstr ""
+
 #: src/coop/session/host_state.cpp
 #, fuzzy
 #| msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
@@ -1341,6 +1345,10 @@ msgstr "自由相机"
 #, fuzzy
 msgid "Free camera: the host has not allowed this."
 msgstr "自由相机：房主不允许这样做。"
+
+#: src/coop/session/host_code.cpp
+msgid "Friends outside your network cannot reach your game (check the port)"
+msgstr ""
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1845,18 +1853,23 @@ msgstr "暂无被封禁的玩家。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
+#| msgid "No code: the server list is unreachable"
+msgid "No code yet: the server list is unreachable (retrying)"
+msgstr "暂无加入码：无法连接服务器列表（正在重试）"
+
+#: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
 msgid "No code: Online services are off"
 msgstr "无加入码：在线服务已关闭"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
-msgid "No code: the server list is unreachable"
-msgstr "无加入码：无法连接服务器列表"
-
-#: src/ui/pause_players/pause_players_status.cpp
-#, fuzzy
 msgid "No code: this server list does not support codes"
 msgstr "无加入码：此服务器列表不支持加入码"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "No code: this server list is not on a secure connection"
+msgstr ""
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -2006,6 +2019,12 @@ msgstr "关闭：倒下的玩家倒在自己的身体里。开启：变成毛绒
 #, fuzzy
 msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
 msgstr "关闭：其他玩家不再看到你头顶悬浮的名字和血条，之后加入的玩家也看不到。"
+
+#: src/ui/host_session_settings_build.cpp
+#, fuzzy
+#| msgid "Off: your game is not listed, but it still registers your address and game name with the server list (no player names), so friends with your code can join. Online services off: nothing registers."
+msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
+msgstr "关闭：你的游戏不会列出，但仍会向服务器列表登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名），这样有你加入码的朋友可以加入。在线服务关闭：不会登记任何内容。"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2313,6 +2332,11 @@ msgstr "原因"
 msgid "Receiving world from the host"
 msgstr "正在从房主接收世界"
 
+#: src/coop/session/host_code.cpp
+#, fuzzy
+msgid "Reconnecting to the server list, try again in a moment"
+msgstr "正在重新连接服务器列表，请稍后再试"
+
 #: src/ui/hud.cpp
 #, fuzzy
 msgid "Recording: the camera keeps recording when dropped."
@@ -2392,6 +2416,10 @@ msgstr "恢复我的状态"
 #, fuzzy
 msgid "Restore vitals"
 msgstr "恢复状态"
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Retry"
+msgstr ""
 
 #: src/ui/config_review_panel.cpp
 #, c-format
@@ -3398,6 +3426,11 @@ msgstr "服务器列表繁忙，请稍后再试。"
 msgid "The server list is out of reach. Refresh to try again"
 msgstr "无法连接服务器列表。点击刷新重试"
 
+#: src/coop/session/host_state.cpp src/ui/pause_players/pause_players_status.cpp
+#, fuzzy, c-format
+msgid "The server list refused to list this game (%s)."
+msgstr "服务器列表拒绝列出这款游戏（%s）。"
+
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
@@ -3888,8 +3921,8 @@ msgstr "时间"
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "开启时，Multivoid 会联系它的服务器列表（公开游戏、列出你创建的游戏、更新和鸣谢检查），并使用它的中继，让你无需端口转发即可通过互联网加入。关闭时，不会建立任何新的连接：在你自己的网络中游玩，使用通过 IP 加入，或使用像 Radmin 这样的 VPN 组网。正在进行的游戏会保持连接直到结束。"
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr "开启时，Multivoid 会联系它的服务器列表（获取公开游戏，以及更新和鸣谢检查），并使用它的中继，让你无需端口转发即可通过互联网加入。你创建的游戏会列在其中；你隐藏的游戏仍会登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名）。关闭时，不会建立任何新的连接：在你自己的网络中游玩，使用通过 IP 加入，或使用像 Radmin 这样的 VPN 组网。正在进行的游戏会保持连接直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -4070,6 +4103,14 @@ msgstr "你的身份在交换过程中发生了变化。"
 #, fuzzy
 msgid "Your identity proof did not verify."
 msgstr "你的身份证明验证未通过。"
+
+#: src/coop/session/host_code.cpp
+msgid "Your join code changed"
+msgstr ""
+
+#: src/coop/session/host_code.cpp
+msgid "Your join code is in the pause menu (Players)"
+msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy

@@ -34,6 +34,8 @@ struct BodyCuts {
 // again by the next beat. Each player is {"n", "s"} (seconds in the game), the host's with "h": 1; a guest whose name has
 // not arrived is left out. Past the budget the description goes first, then players from the end one at a time; the
 // count `players_cur` is the caller's and stays true. `nowMs` is the steady-clock time the seconds are measured to.
-std::string DumpWithFacts(jsonu::Json& body, const LobbyFacts& facts, int64_t nowMs, BodyCuts& cuts);
+// A body that is not `listed` adds only `started`, `names` false and an empty `desc`, and no day, mode, custom or players: the master
+// holds the row for its code and its address, learns no player's name and no description from it, and empties both it held.
+std::string DumpWithFacts(jsonu::Json& body, const LobbyFacts& facts, bool listed, int64_t nowMs, BodyCuts& cuts);
 
 }  // namespace coop::net::lobby

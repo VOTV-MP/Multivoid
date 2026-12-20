@@ -15,8 +15,9 @@
 
 // The [net] section.
 CFG_FLAG(net_online_services, "net.online_services", "net", false, "VOTVCOOP_NET_ONLINE_SERVICES",
-    L10N_MARK("When on, Multivoid contacts its server list for public games, listing your hosted game and update "
-    "and credits checks, and its relay for joining across the internet without port forwarding. When off, no new "
+    L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
+    "joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, "
+    "the game's name and version, and how many are playing (no player names). When off, no new "
     "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already "
     "in progress keeps its connections until it ends."))
 CFG_ROWFLAGS(net_online_services, kRowLive)
@@ -75,7 +76,8 @@ CFG_SCOPE(net_lobby_name, Host)
 CFG_ROWFLAGS(net_lobby_name, kRowLive)
 CFG_FLAG(net_lobby_listed, "net.lobby_listed", "net", true, "VOTVCOOP_NET_LOBBY_LISTED",
     "Whether a game you host with an open port shows in the server browser. An automatic game is always listed: the server "
-    "list is how friends find it.")
+    "list is how friends find it. A game that is not shown still registers your address, the game's name and version, and how many "
+    "are playing (no player names) with the server list; that is how its join code works.")
 CFG_SCOPE(net_lobby_listed, Host)
 CFG_ROWFLAGS(net_lobby_listed, kRowLive)
 CFG_ENUM(net_lobby_hosting, "net.lobby_hosting", "net", "auto", "auto|direct", "VOTVCOOP_NET_LOBBY_HOSTING",

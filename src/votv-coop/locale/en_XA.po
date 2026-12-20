@@ -708,6 +708,9 @@ msgstr "[[Could not find the log.]]"
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 
+msgid "Could not get a new code"
+msgstr "[[Could not get a new code]]"
+
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
 msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by IP.]]"
 
@@ -922,6 +925,9 @@ msgstr "[[Free camera]]"
 
 msgid "Free camera: the host has not allowed this."
 msgstr "[[Free camera: the host has not allowed this.]]"
+
+msgid "Friends outside your network cannot reach your game (check the port)"
+msgstr "[[Friends outside your network cannot reach your game (check the port)]]"
 
 msgid "From servers"
 msgstr "[[From servers]]"
@@ -1240,14 +1246,17 @@ msgstr "[[No answer from the host.]]"
 msgid "No banned players."
 msgstr "[[No banned players.]]"
 
+msgid "No code yet: the server list is unreachable (retrying)"
+msgstr "[[No code yet: the server list is unreachable (retrying)]]"
+
 msgid "No code: Online services are off"
 msgstr "[[No code: Online services are off]]"
 
-msgid "No code: the server list is unreachable"
-msgstr "[[No code: the server list is unreachable]]"
-
 msgid "No code: this server list does not support codes"
 msgstr "[[No code: this server list does not support codes]]"
+
+msgid "No code: this server list is not on a secure connection"
+msgstr "[[No code: this server list is not on a secure connection]]"
 
 msgid "No custom server list is set"
 msgstr "[[No custom server list is set]]"
@@ -1341,6 +1350,9 @@ msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, th
 
 msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
 msgstr "[[Off: other players no longer see the floating name and health bar over your head, including players who join later.]]"
+
+msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
+msgstr "[[Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers.]]"
 
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
@@ -1537,6 +1549,9 @@ msgstr "[[Reason]]"
 msgid "Receiving world from the host"
 msgstr "[[Receiving world from the host]]"
 
+msgid "Reconnecting to the server list, try again in a moment"
+msgstr "[[Reconnecting to the server list, try again in a moment]]"
+
 msgid "Recording: the camera keeps recording when dropped."
 msgstr "[[Recording: the camera keeps recording when dropped.]]"
 
@@ -1585,6 +1600,9 @@ msgstr "[[Restore my vitals]]"
 
 msgid "Restore vitals"
 msgstr "[[Restore vitals]]"
+
+msgid "Retry"
+msgstr "[[Retry]]"
 
 #, c-format
 msgid ""
@@ -2217,6 +2235,10 @@ msgid "The server list is out of reach. Refresh to try again"
 msgstr "[[The server list is out of reach. Refresh to try again]]"
 
 #, c-format
+msgid "The server list refused to list this game (%s)."
+msgstr "[[The server list refused to list this game (%s).]]"
+
+#, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "[[The volume and the mute are yours alone: %s and the others hear no change.]]"
 
@@ -2529,8 +2551,8 @@ msgstr "[[What you expected]]"
 msgid "When"
 msgstr "[[When]]"
 
-msgid "When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "[[When on, Multivoid contacts its server list for public games, listing your hosted game and update and credits checks, and its relay for joining across the internet without port forwarding. When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
 
 msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
 msgstr "[[Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds.]]"
@@ -2640,6 +2662,12 @@ msgstr "[[Your identity changed during the exchange.]]"
 
 msgid "Your identity proof did not verify."
 msgstr "[[Your identity proof did not verify.]]"
+
+msgid "Your join code changed"
+msgstr "[[Your join code changed]]"
+
+msgid "Your join code is in the pause menu (Players)"
+msgstr "[[Your join code is in the pause menu (Players)]]"
 
 msgid "Your last print is still running."
 msgstr "[[Your last print is still running.]]"

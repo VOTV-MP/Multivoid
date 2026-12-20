@@ -9,6 +9,7 @@
 #include "coop/net/ice_policy.h"
 #include "coop/net/master_slots.h"
 #include "coop/save/save_transfer.h"
+#include "coop/session/host_code.h"
 #include "coop/session/shutdown.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -56,7 +57,8 @@ net::Refusal PreArmRefusal(bool direct, bool listed) {
     UE_ASSERT_GAME_THREAD("host_start::PreArmRefusal");
     if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) return r;
     // An Automatic host, or a listed Open port host, asks our master: refused here while online services are off and the chosen
-    // master is the Public one. An unlisted Open port host contacts nobody and is never refused.
+    // master is the Public one. An unlisted Open port host starts anyway: its hidden announce is made beside the start and, with
+    // services off, is kept for Online services coming on.
     if ((!direct || listed) && slots::ServicesOffFor(slots::Selected().url)) return {net::EndReason::OnlineServicesOff, {}};
     net::Config cfg;
     cfg.role = net::Role::Host;
@@ -67,9 +69,26 @@ net::Refusal PreArmRefusal(bool direct, bool listed) {
 
 namespace {
 
+// An Open port host that is not listed: the start does not wait on the master. The announce is armed and made on a worker through
+// host_state::AnnounceFromArm. The lobby's end does not wait for it: the end cancels it, and an announce that finishes after the
+// session is over applies nothing and leaves no lobby behind. Its failure leaves the arm for a Retry, for Online services coming on
+// and for a Show tick, and the announcer retries by itself while the master may still answer.
+void AnnounceHiddenInBackground() {
+    std::thread([] {
+        if (coop::shutdown::IsShuttingDown()) return;
+        // The drill's control-announce defect: the announce is never made, so the step ends with no code.
+        if (coop::config::ResolveFlag(coop::config_registry::rows::k2_red_no_announce)) {
+            host_code::AnnounceStepFinished(/*skipped=*/true);
+            return;
+        }
+        hs::AnnounceFromArm(false);
+        host_code::AnnounceStepFinished(/*skipped=*/false);
+    }).detach();
+}
+
 // The start once the one-action latch is the caller's: released on every path, here or by the worker that takes it over.
 bool StartLatched(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
-                  bool direct, bool announceHidden) {
+                  bool direct) {
     using hs::g_actionBusy;
     coop::dev::world_kind_probe::CensusIfOn("at the host session start");
     coop::save_transfer::SetHostSlot(slot);
@@ -87,9 +106,13 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         locked = false;
     }
 
-    // A DIRECT session the master is never told about: nothing leaves the machine, and the Config is built from the listen
-    // port alone. The announce is stashed; the Players page's "Show in server browser" performs it if the host asks.
-    if (direct && !listed && !announceHidden) {
+    // A DIRECT session that is not listed: its Config is built from the listen port alone and queued at once. The master still
+    // holds a hidden record of it, which is how the host has a join code, and the Show tick lists that record. Hide = told to the
+    // master but not shown: MTA's `ase 0` and Source's hide_server both leave the master untold
+    // (reference/mtasa-blue/Server/mods/deathmatch/logic/CMainConfig.h:71-73, reference/source-sdk-2013/src/public/steam/isteamgameserver.h:147),
+    // TF2's `hidden` tag registers and hides (reference/source-sdk-2013/src/game/server/tf/tf_gc_server.cpp:2647); a join code is a
+    // lookup in the master, so it must hold the row (host_state.h SetListed).
+    if (direct && !listed) {
         net::Config cfg;
         cfg.role = net::Role::Host;
         cfg.topology = net::Topology::LanDirect;
@@ -102,18 +125,23 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
             return false;
         }
         hs::g_listedState.store(false, std::memory_order_relaxed);
-        hs::g_hostIsDirect.store(true, std::memory_order_relaxed);
-        hs::ArmDeferredAnnounce(name, world, locked, static_cast<int>(port));
+        host_code::BeginSession(masterUrl, /*direct=*/true);
+        hs::ArmDeferredAnnounce(name, world, locked, static_cast<int>(port), /*listed=*/false, /*direct=*/true);
         hs::QueueStart(cfg, generation);
-        UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- NOT announced (the master is never told; the Players page's "
-                "Show-in-browser tick announces it later if the host asks)", name.c_str(), static_cast<unsigned>(port));
+        UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- the hidden announce runs beside the start", name.c_str(),
+                static_cast<unsigned>(port));
         SayOpenPort(port);
+        AnnounceHiddenInBackground();
         g_actionBusy.store(false);
         return true;
     }
 
+    // The announcer's generation as of this session's beginning: a session end before the worker's Host() moves it, and Host() then
+    // asks the master nothing (the same stamp AnnounceArmed carries for the kept announce).
+    const uint64_t announcerGen = hs::Announcer().Generation();
+    host_code::BeginSession(masterUrl, direct);
     host_notice::Say(l10n::T("Starting multiplayer..."));
-    std::thread([masterUrl, name, world, locked, listed, direct, lobbyPw, port, generation] {
+    std::thread([masterUrl, name, world, locked, listed, direct, lobbyPw, port, generation, announcerGen] {
         // An exception escaping a detached thread is std::terminate; the store(false) is outside the try so the latch clears on
         // every path.
         bool announced = false;
@@ -124,8 +152,9 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         };
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            const lobby::HostInfo info =
-                hs::Announcer().Host(masterUrl, name, world, locked, listed, 8000, direct ? static_cast<int>(port) : 0);
+            host_code::AnnounceBegin(masterUrl, direct);
+            const lobby::HostInfo info = hs::Announcer().Host(masterUrl, name, world, locked, listed, 8000,
+                                                              direct ? static_cast<int>(port) : 0, announcerGen);
             announced = info.ok;
             if (coop::shutdown::IsShuttingDown()) {
                 // The lobby the announce just made is withdrawn with the process, not left to the master's timeout.
@@ -142,14 +171,30 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 UE_LOGI("host_start: announced HIDDEN -- lobby=%s world='%s'", lobby::LogId(info.lobbyId, false).c_str(),
                         world.c_str());
             } else if (!info.ok) {
-                // The announce answered nothing: the fallback is a LanDirect listen, joinable by address.
-                hs::g_listedState.store(false, std::memory_order_relaxed);
-                UE_LOGW("host_start: the announce failed (master '%s' unreachable) -- hosting by address on port %u",
-                        slots::LogName(masterUrl).c_str(), static_cast<unsigned>(port));
-                if (info.servicesOff)
-                    host_notice::Say(l10n::T(net::Describe(net::EndReason::OnlineServicesOff).text), hs::HostStatusKind::Unlisted);
-                else if (listed)
-                    host_notice::Say(l10n::T("Server list unreachable: hosting by address."), hs::HostStatusKind::Unlisted);
+                // The announce answered nothing: the fallback is a LanDirect listen, joinable by address, and the announce is kept
+                // for a Retry. A host that fell back from Automatic is armed as the Direct listener it now is. Armed only while the
+                // session it was made for is still the current one: an end that came meanwhile (Host() then asked nothing, or its
+                // create was cancelled) has run its disarm, and an arm after it would outlive the session.
+                if (!hs::ArmDeferredAnnounceIfCurrent(name, world, locked, static_cast<int>(port), listed, /*direct=*/true, announcerGen,
+                                                      info.gen)) {
+                    UE_LOGI("host_start: the session ended while the announce was made -- nothing is kept");
+                } else {
+                    hs::g_listedState.store(false, std::memory_order_relaxed);
+                    UE_LOGW("host_start: the announce to '%s' was not made (%s) -- hosting by address on port %u",
+                            slots::LogName(masterUrl).c_str(),
+                            info.servicesOff ? "services off" : info.refusedStatus != 0 ? "refused" : "unreachable",
+                            static_cast<unsigned>(port));
+                    host_code::BecameDirect();
+                    host_code::AnnounceFailed(info);
+                    // What may clear is retried by the announcer itself, with the Direct request just armed.
+                    hs::KeepTryingArmed(info, masterUrl);
+                    if (info.servicesOff)
+                        host_notice::Say(l10n::T(net::Describe(net::EndReason::OnlineServicesOff).text), hs::HostStatusKind::Unlisted);
+                    else if (info.refusedStatus != 0)
+                        host_notice::SayRefused(info);
+                    else if (listed)
+                        host_notice::Say(l10n::T("Server list unreachable: hosting by address."), hs::HostStatusKind::Unlisted);
+                }
             } else {
                 hs::g_listedState.store(true, std::memory_order_relaxed);
                 UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", lobby::LogId(info.lobbyId, true).c_str(), world.c_str(),
@@ -157,12 +202,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 if (direct) SayOpenPort(port);
                 else host_notice::Say(l10n::T("Listed: friends find you in Join a game."));
             }
-            // Hiding a DIRECT lobby retracts it, so a Hide then Show cycle needs something to re-announce from. AUTO stays
-            // un-hideable at host time: the master is a relay game's only rendezvous.
-            hs::g_hostIsDirect.store(listed && cfg.topology == net::Topology::LanDirect, std::memory_order_relaxed);
-            // A listed Open port host whose announce online services refused is armed too: turning them on and ticking Show
-            // then lists it.
-            if (listed && direct && (info.ok || info.servicesOff)) hs::ArmDeferredAnnounce(name, world, locked, static_cast<int>(port));
+            host_code::AnnounceStepFinished(/*skipped=*/false);
 
             if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
                 UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text,
@@ -189,8 +229,9 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
 
 }  // namespace
 
+
 bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,
-                       bool direct, bool announceHidden) {
+                       bool direct) {
     UE_ASSERT_GAME_THREAD("host_start::StartHostingWorld");
     if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) {
         UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text, r.detail.c_str());
@@ -212,7 +253,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
         return false;
     };
     try {
-        return StartLatched(slot, name, listed, locked, password, direct, announceHidden);
+        return StartLatched(slot, name, listed, locked, password, direct);
     } catch (const std::exception& e) {
         return failed(e.what());
     } catch (...) {

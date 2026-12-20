@@ -4,6 +4,8 @@
 #include "coop/game_build/game_build.h"
 
 #include "coop/build_trust/build_trust.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/http_client.h"
 #include "coop/net/lobby_proof.h"
 #include "coop/net/master_slots.h"  // ServicesOffFor -- no new listing while online services are off
@@ -15,6 +17,7 @@
 #include "announce_body.h"  // co-located: the facts of a body and its byte budget
 #include "ice_config.h"  // co-located: AppliedTurnUser, QueueTurnRenewal
 #include "json_util.h"  // internal, co-located in src/coop/net/ (not a public API header)
+#include "lobby_announcer_internal.h"  // co-located: IsUnknownSession
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
@@ -53,6 +56,11 @@ BuildClaim ReadBuildClaim() {
     return c;
 }
 
+// The shape of a body: a hidden row's is the short one, except under the drill's control-fields defect, which sends the listed body for it.
+bool ListedShape(bool listed) {
+    return listed || coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_hidden_sends);
+}
+
 int64_t SteadyNowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -61,11 +69,46 @@ int64_t SteadyNowMs() {
 // for the log. Reset by each Host(), which begins a hosting.
 std::atomic<bool> g_cutSaid{false};
 
-std::atomic<LobbyAnnouncer::HeldCodeObserver> g_heldCodeObserver{nullptr};
+// How many requests carried a join code or its tag to a cleartext master off this machine (CodeFieldsSentToCleartext).
+std::atomic<uint32_t> g_codeToCleartext{0};
 
-void NotifyHeldCode(const std::string& code) {
-    const LobbyAnnouncer::HeldCodeObserver fn = g_heldCodeObserver.load(std::memory_order_acquire);
-    if (fn) fn(code);
+// The field names of the last create ("host") and the last beat ("beat") this process sent, as NoteFields saw them; a name only, so
+// a drill reads what a body carried without a value reaching a log or a record.
+std::mutex g_fieldsMu;
+std::string g_fieldsHost;
+std::string g_fieldsBeat;
+
+// The field NAMES of a request body (never a value), as one log line, and the count of those that carried a code to a master that must
+// not have one. This is what a hidden row's "no names, no description" and an insecure master's "no code" are read from, in the log and
+// by the drill. `lastFields` (a beat's own, kept by the caller) says a repeated set once, so a beat every 30 s is not a line every 30 s.
+void NoteFields(const char* route, const std::string& masterUrl, const std::string& body, std::string* lastFields) {
+    J::Json j;
+    if (!J::ParseObject(body, j)) return;
+    std::string names, said;   // `said` is what the record keeps: an empty description says nothing, and is not a name in it
+    bool code = false;
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (it.key() == "code" || it.key() == "codeTag") code = true;
+        if (!names.empty()) names += ",";
+        names += it.key();
+        if (it.key() == "desc" && it.value().is_string() && it.value().get<std::string>().empty()) continue;
+        if (!said.empty()) said += ",";
+        said += it.key();
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_fieldsMu);
+        if (std::string(route) == "host") g_fieldsHost = said;
+        else if (std::string(route) == "beat") g_fieldsBeat = said;
+    }
+    if (code && !CodesAllowedFor(masterUrl)) {
+        g_codeToCleartext.fetch_add(1, std::memory_order_relaxed);
+        UE_LOGE("lobby: a %s request carried a join code to a cleartext master off this machine", route);
+    }
+    if (names.empty()) return;   // the challenge's "{}": nothing to name
+    if (lastFields) {
+        if (*lastFields == names) return;
+        *lastFields = names;
+    }
+    UE_LOGI("lobby: sent %s fields: %s", route, names.c_str());
 }
 
 void NoteCuts(const BodyCuts& cuts) {
@@ -89,7 +132,8 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
     b["game"] = coop::version::kGameTarget;      // join gate tier 1
     b["game_build"] = coop::game_build::Running().id.key;  // the game this host runs, for the browser's mark
     b["proto"] = static_cast<int>(coop::net::kProtocolVersion);  // the build number (tier 2)
-    b["world"] = r.world;
+    // The world's name is a listing's: a hidden row's join needs the address and the game, and no list shows it.
+    if (ListedShape(listed)) b["world"] = r.world;
     // The identity joiners dial. It is this install's durable PUBLIC KEY rendered `gen:<64 hex>` --
     // the same value the admission challenge proves possession of, so the rendezvous name and the
     // provable name are one thing (RULE 2). It is REQUIRED: the master mints no per-session name to
@@ -113,13 +157,20 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
         b["code"] = r.heldCode;
         b["codeTag"] = r.heldCodeTag;
     }
+    // The drill's control-insecure defect: a pair in the create for a cleartext master, which no real announce sends (two fixed words, not a code the
+    // master gave).
+    if (!CodesAllowedFor(r.masterUrl) && coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_insecure_sends)) {
+        b["code"] = "K2REDARM";
+        b["codeTag"] = "k2redarm";
+    }
     if (!proof.empty()) {
         b["nonce"] = nonce;
         b["proof"] = proof;
     }
     BodyCuts cuts;
-    std::string out = DumpWithFacts(b, facts, SteadyNowMs(), cuts);
+    std::string out = DumpWithFacts(b, facts, ListedShape(listed), SteadyNowMs(), cuts);
     NoteCuts(cuts);
+    NoteFields("host", r.masterUrl, out, nullptr);
     return out;
 }
 
@@ -135,11 +186,12 @@ Reach ReachOf(const J::Json& answer) {
 }
 
 // Keeps the word and says each change once, so a run reads when the master reached the host. The word is a state, not a
-// secret: no id, no address.
-void TakeReach(std::atomic<Reach>& slot, Reach now) {
+// secret: no id, no address. True when the word changed.
+bool TakeReach(std::atomic<Reach>& slot, Reach now) {
     static const char* const kWords[] = {"unknown", "checking", "reached", "unreachable", "not_registered"};
-    if (slot.exchange(now, std::memory_order_acq_rel) != now)
-        UE_LOGI("lobby: the master's check of this host: %s", kWords[static_cast<int>(now)]);
+    if (slot.exchange(now, std::memory_order_acq_rel) == now) return false;
+    UE_LOGI("lobby: the master's check of this host: %s", kWords[static_cast<int>(now)]);
+    return true;
 }
 
 // What the challenge came to: a nonce to sign, a master that has no such route (an old master),
@@ -167,23 +219,25 @@ Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::strin
     return Challenge::Nonce;
 }
 
-// The master's own error word of a refusal ("proof-required"), empty when the body has none.
+// The master's own error word of a refusal ("proof-required"), empty when the body has none. A word reaches the page and the hint, so it
+// is cut to the length of the words a master speaks (32, as the join by code reads them) and drawn as any master text is.
 std::string ErrorWord(const http::Response& resp) {
     J::Json j;
-    return J::ParseObject(resp.body, j) ? J::Str(j, "error") : std::string();
+    return J::ParseObject(resp.body, j) ? J::ShownText(J::StrN(j, "error", 32)) : std::string();
 }
 
-// The word of a refusal that waiting cannot clear: a proof the master will not accept, a build
-// below its floor, an identity it blocks. Empty for anything else, which may clear. MTA retries
-// only a timeout (CMasterServerAnnouncer.h:154) and gives up on every other answer (:169-180); we
-// also retry what the host's own clock or the master's restart can clear (410, 409, 5xx).
+// The word of a refusal that waiting cannot clear: every 4xx but 408, 409, 410 and 429 (a proof the master will not accept, a build
+// below its floor, an identity it blocks, a route it does not have). The master's own error word, or the status as text when it gave
+// none; empty for anything else, which may clear: those four, a 5xx and a network failure.
+// MTA differs: it retries a timeout only (reference/mtasa-blue/Server/mods/deathmatch/utils/CMasterServerAnnouncer.h:154) and, after
+// five tries five minutes apart, gives up until its 24 h reminder (:169-180). Ours never gives up on what may clear, because a host
+// the master does not hold has no join code and is not in the browser; it also retries what the master's restart or this host's clock
+// can clear (408, 409, 410).
 std::string PermanentRefusal(const http::Response& resp) {
-    if (!resp.ok) return {};
+    if (!resp.ok || resp.status < 400 || resp.status >= 500) return {};
+    if (resp.status == 408 || resp.status == 409 || resp.status == 410 || resp.status == 429) return {};
     const std::string why = ErrorWord(resp);
-    if ((resp.status == 400 && why == "bad-proof") ||
-        (resp.status == 403 && (why == "build-too-old" || why == "blocked")))
-        return why;
-    return {};
+    return why.empty() ? std::to_string(resp.status) : why;
 }
 
 // What ends a create early, besides the process shutdown. The heartbeat thread's re-announce is
@@ -294,7 +348,7 @@ std::string LogId(const std::string& lobbyId, bool listed) {
 
 HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& name,
                               const std::string& world,
-                              bool locked, bool listed, int timeoutMs, int directPort) {
+                              bool locked, bool listed, int timeoutMs, int directPort, uint64_t sinceGen) {
     HostInfo info;
     // First, before the prior lobby is retired: a new listing on our servers while online services are off. Every
     // way to host and the deferred announce come through here.
@@ -304,8 +358,13 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
         return info;
     }
     // The generation is read BEFORE our own Stop(), so a Stop() that finishes while that one is
-    // still joining and leaving is counted (see `gen` below).
+    // still joining and leaving is counted (see `gen` below). One that moved since the caller decided to announce is a session
+    // that ended in between: nothing is asked, so no lobby is made for it.
     const uint64_t entryGen = gen_.load();
+    if (entryGen != sinceGen) {
+        UE_LOGI("lobby: host announce -- the session ended before it began; nothing asked");
+        return info;
+    }
     Stop();  // retire any prior lobby first (sends /leave, joins) -- on a worker, safe
 
     const AnnounceRequest req{masterUrl, name, world, locked, timeoutMs, directPort};
@@ -321,12 +380,22 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     const uint64_t gen = entryGen + 1;
     g_cutSaid.store(false);  // a new hosting says its first cut again
     reach_.store(Reach::Unknown, std::memory_order_release);  // a new hosting is told nothing yet
+    info.gen = gen;
     const http::Response resp =
         CreateLobby(req, listed, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts(), false);
     // No master address in these lines: they reach the console, and which master was asked is the
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
-    if (resp.status != 200) { UE_LOGW("lobby: host announce -- master returned %d", resp.status); return info; }
+    if (resp.status != 200) {
+        UE_LOGW("lobby: host announce -- master returned %d", resp.status);
+        // Told as a refusal only when the master's answer is one waiting cannot clear (PermanentRefusal). A 408, 409, 410 or 429 (the
+        // master's rate, or a NAT-shared lobby cap) and a 5xx may clear: they read as unreachable and are retried.
+        if (const std::string word = PermanentRefusal(resp); !word.empty()) {
+            info.refusedStatus = resp.status;
+            info.refusedWord = word;
+        }
+        return info;
+    }
 
     J::Json j;
     if (!J::ParseObject(resp.body, j)) { UE_LOGW("lobby: host announce -- malformed response"); return info; }
@@ -350,6 +419,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
 
     // Stash the creds + (re)start the heartbeat under threadMu_ so a concurrent Host
     // can never move-assign over a joinable hbThread_ (which would std::terminate).
+    bool stored = false;
     {
         std::lock_guard<std::mutex> tl(threadMu_);
         // A Stop() bumps the generation before it takes threadMu_, so an unchanged generation here
@@ -361,9 +431,10 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
                 std::lock_guard<std::mutex> lk(mu_);
                 request_   = req;
                 // What the master said, kept for the next create (a restart of the master must not cost the code); an
-                // answer with no code (an old master) leaves none held.
+                // answer with no code (an old master) leaves none held, and so does a cleartext master's, off this machine.
                 const std::string code = J::Str(j, "code"), codeTag = J::Str(j, "codeTag");
-                if (!code.empty() && !codeTag.empty()) {
+                codeless_ = code.empty() || codeTag.empty();
+                if (!code.empty() && !codeTag.empty() && CodesAllowedFor(masterUrl)) {
                     request_.heldCode = code;
                     request_.heldCodeTag = codeTag;
                 }
@@ -377,15 +448,19 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             TakeReach(reach_, ReachOf(j));
             stop_.store(false);
             active_.store(true);
-            // Before the heartbeat thread exists, so the first code is told by this thread alone.
-            NotifyHeldCode(HeldCode());
+            loopRunning_.store(true);
             hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
             // The master checks a row only from a started beat, and this lobby's session may be running already (a
             // lobby announced late): the first beat goes now and says so.
             RequestBeat();
             UE_LOGI("lobby: announced '%s' lobbyId=%s -- heartbeating", name.c_str(), LogId(info.lobbyId, listed).c_str());
-            return info;
+            stored = true;
         }
+    }
+    if (stored) {
+        // Told after threadMu_ is released, so no subscriber runs under a lock of this class.
+        PublishHeld(true);
+        return info;
     }
     // The POST runs outside threadMu_, like Stop()'s.
     UE_LOGI("lobby: host announce -- stopped while it was made; leaving lobbyId=%s", LogId(info.lobbyId, listed).c_str());
@@ -398,13 +473,23 @@ std::string LobbyAnnouncer::OwnLobbyId() const {
     return active_.load() ? lobbyId_ : std::string();
 }
 
-std::string LobbyAnnouncer::HeldCode() const {
-    std::lock_guard<std::mutex> lk(mu_);
-    return active_.load() ? request_.heldCode : std::string();
+bool CodesAllowedFor(const std::string& masterUrl) {
+    if (http::IsCleartextOffLoopback(masterUrl)) return false;
+    return !(masterUrl.rfind("http://", 0) == 0 && coop::config::ResolveFlag(::coop::config_registry::rows::k2_insecure_local));
 }
 
-void LobbyAnnouncer::SetHeldCodeObserver(HeldCodeObserver observer) {
-    g_heldCodeObserver.store(observer, std::memory_order_release);
+subscription::SubscriberList<const HeldCodeEvent&> heldCodeEvents{"lobby_announcer.heldCode"};
+
+uint32_t CodeFieldsSentToCleartext() { return g_codeToCleartext.load(std::memory_order_relaxed); }
+
+std::string SentFieldNames(const std::string& route) {
+    std::lock_guard<std::mutex> lk(g_fieldsMu);
+    return route == "host" ? g_fieldsHost : route == "beat" ? g_fieldsBeat : std::string();
+}
+
+void ClearSentFields(const std::string& route) {
+    std::lock_guard<std::mutex> lk(g_fieldsMu);
+    (route == "host" ? g_fieldsHost : g_fieldsBeat).clear();
 }
 
 ReannounceResult LobbyAnnouncer::Reannounce() {
@@ -412,16 +497,25 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     if (stop_.load() || coop::shutdown::IsShuttingDown()) { out.stopped = true; return out; }  // before any POST
     AnnounceRequest req;
     bool listed;
+    bool first;
     {
         std::lock_guard<std::mutex> lk(mu_);
         req = request_;
         listed = listed_;
+        first = sessionId_.empty();   // no lobby was ever made (KeepTrying): this create is a new contact, not the lobby's own
     }
     out.listed = listed;
+    out.created = first;
+    // The offline switch ends a new contact: a first create asks nothing of a master that services are off for. A lobby that exists
+    // re-creates itself whatever the switch says, as its beat does.
+    if (first && master_slots::ServicesOffFor(req.masterUrl)) {
+        out.servicesOff = true;
+        return out;
+    }
     // Outside mu_: a POST never runs under it. The claim is read again, so the re-announced lobby
     // carries the same one.
     const http::Response resp =
-        CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts(), true);
+        CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts(), !first);
     out.reached = resp.ok;
     out.status = resp.status;
     out.refused = PermanentRefusal(resp);
@@ -442,12 +536,18 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
         sessionId_ = std::move(sessionId);
         token_ = std::move(token);
         lobbyId_ = lobbyId;
+        // A lobby made here for the first time is held from now on (Stop() reads the id, so its /leave retracts this one too).
+        active_.store(true);
         // The code the master now holds for this host: the one carried back, or a fresh one when it could not keep it.
-        request_.heldCode = J::Str(j, "code");
-        request_.heldCodeTag = J::Str(j, "codeTag");
+        // A cleartext master off this machine holds no code of ours: the answer's is ignored.
+        const bool keep = CodesAllowedFor(request_.masterUrl);
+        request_.heldCode = keep ? J::Str(j, "code") : std::string();
+        request_.heldCodeTag = keep ? J::Str(j, "codeTag") : std::string();
+        codeless_ = J::Str(j, "code").empty() || J::Str(j, "codeTag").empty();
     }
     TakeReach(reach_, ReachOf(j));
-    NotifyHeldCode(HeldCode());
+    failing_.store(false, std::memory_order_release);
+    PublishHeld(true, /*reachOnly=*/false, /*created=*/first);
     out.ok = true;
     out.lobbyId = std::move(lobbyId);
     return out;
@@ -458,25 +558,54 @@ void LobbyAnnouncer::HeartbeatLoop() {
     // 30 s: three beats to the master's 90 s lobby expiry, so one lost beat does not delist.
     // Sleep in 0.5s slices so Stop()/shutdown is responsive; bail on global shutdown so
     // we never issue HTTP into a tearing-down process.
+    struct Alive {   // set by whoever started this thread, cleared as it ends, so RetryNow knows whether to start it again
+        std::atomic<bool>& flag;
+        ~Alive() { flag.store(false, std::memory_order_release); }
+    } alive{loopRunning_};
     bool forgotten = false;  // the master answered a beat that it holds no such session
     int retryS = 0;          // seconds the next re-announce waits after a failure; 0: at once
     int waitS = 30;          // seconds before the next beat or re-announce
+    std::string lastFields;  // the field names of the last beat, said again only when they change
     while (!stop_.load() && !coop::shutdown::IsShuttingDown()) {
         for (int i = 0; i < waitS * 2 && !stop_.load() && !coop::shutdown::IsShuttingDown() && !beatNow_.load(); ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         if (stop_.load() || coop::shutdown::IsShuttingDown()) break;
         // A beat asked for by RequestBeat: this one goes now, and the 30 s cadence restarts after it.
         const bool requested = beatNow_.exchange(false);
+        // A renew whose answer was lost dropped the held pair: the lobby is created again now, and the master names the code
+        // it holds for this host.
+        if (recreate_.exchange(false)) { forgotten = true; retryS = 0; }
 
         if (forgotten) {
             const ReannounceResult r = Reannounce();
             if (r.stopped) break;
+            if (r.servicesOff) {
+                // Online services went off for a lobby that was never made: no new contact starts. The failure stays kept, so
+                // the host's Retry, or the switch coming on again, starts this thread again.
+                UE_LOGI("lobby: announcing stopped -- Online services are off");
+                break;
+            }
+            // A failure that may clear is told only while no code is held (a first create, or a lost renew's re-create): with a code
+            // held the lobby is still the host's and the code is what it carries back, so nothing is said until it is made. A master
+            // that gives no code (an old one) has none to lose: its lobby's state stays Unsupported. A refusal is told always, below.
+            const auto heldNothing = [this] {
+                std::lock_guard<std::mutex> lk(mu_);
+                return request_.heldCode.empty() && !codeless_;
+            };
             if (!r.refused.empty()) {
-                // The one line for this hosting; the game goes on, unlisted. A host that wants the
-                // listing back hosts again.
+                // The game goes on, unlisted. A host that wants the listing back presses Retry (RetryNow), which starts this thread
+                // again, or hosts again.
                 UE_LOGW("lobby: the master refused announcing again (%s) and waiting cannot change "
-                        "that -- no more tries for this hosting, the game stays unlisted",
-                        r.refused.c_str());
+                        "that -- no more tries until the host asks", r.refused.c_str());
+                // The master no longer holds this lobby, so a code held for it is dead: dropped, and the refusal is told whatever it was.
+                {
+                    std::lock_guard<std::mutex> lk(mu_);
+                    request_.heldCode.clear(); request_.heldCodeTag.clear();
+                }
+                failing_.store(true, std::memory_order_release);
+                // The thread is over from here: cleared before the event, so the Retry that follows the event starts a new one.
+                loopRunning_.store(false, std::memory_order_release);
+                PublishFailure(HeldFailure::Refused, r.refused);
                 break;
             }
             retryS = (retryS == 0) ? 30 : std::min(retryS * 2, 300);
@@ -493,6 +622,8 @@ void LobbyAnnouncer::HeartbeatLoop() {
                                                           : "a malformed answer";
                 UE_LOGW("lobby: announcing again failed (%s) -- next try in %d s", why.c_str(), retryS);
                 waitS = retryS;
+                failing_.store(true, std::memory_order_release);
+                if (heldNothing() && !stop_.load()) PublishFailure(HeldFailure::Unreachable, std::string());
             }
             continue;
         }
@@ -522,14 +653,16 @@ void LobbyAnnouncer::HeartbeatLoop() {
         b["players_cur"] = pc;
         b["players_max"] = player_limit::Max();  // the host's row, so a change reaches the browser
         b["listed"] = listed;
-        if (LobbyLinks (*const linksFn)() = linksFn_.load(std::memory_order_acquire)) {
+        const bool shape = ListedShape(listed);
+        if (LobbyLinks (*const linksFn)() = linksFn_.load(std::memory_order_acquire); linksFn && shape) {
             const LobbyLinks l = linksFn();
             b["links"] = J::Json{{"relayed", l.relayed}, {"direct", l.direct}, {"lan", l.lan}};
         }
         if (ours) b["turn_user"] = held;
         BodyCuts cuts;
-        const std::string beatBody = DumpWithFacts(b, facts, SteadyNowMs(), cuts);
+        const std::string beatBody = DumpWithFacts(b, facts, shape, SteadyNowMs(), cuts);
         NoteCuts(cuts);
+        NoteFields("beat", url, beatBody, &lastFields);
         const http::Response resp = http::Post({"heartbeat", true}, url, "/v1/heartbeat", beatBody, 8000);
         // The master's own answer to a session it does not hold (h_heartbeat, server/src/lobby.rs)
         // is "unknown session or bad token"; the match is on "unknown session", and the local fake
@@ -543,8 +676,7 @@ void LobbyAnnouncer::HeartbeatLoop() {
         // master forgot has no row to replace, so the re-announce mints a new one. We retry on the
         // 30/60/120/240/300 s schedule until the master answers, because a lobby the master forgot
         // is missing from the browser.
-        if (resp.ok && resp.status == 403 &&
-            resp.body.find("unknown session") != std::string::npos) {
+        if (IsUnknownSession(resp)) {
             UE_LOGW("lobby: the master no longer knows lobbyId=%s (403) -- announcing again",
                     LogId(heldLobby, listed).c_str());
             forgotten = true;
@@ -559,16 +691,19 @@ void LobbyAnnouncer::HeartbeatLoop() {
         }
         retryS = 0;
         waitS = 30;
-        UE_LOGI("announce: beat sent day=%d", facts.day);
+        // What the beat carried: a hidden row's carries no day, mode or custom.
+        const int sentDay = listed ? facts.day : 0;
+        UE_LOGI("announce: beat sent day=%d", sentDay);
         {
             std::lock_guard<std::mutex> lk(mu_);
-            answered_ = AnsweredBeat{answered_.count + 1, facts.day, facts.mode, facts.custom};
+            answered_ = AnsweredBeat{answered_.count + 1, sentDay, listed ? facts.mode : -1, listed && facts.custom};
         }
         if (requested) requestedBeats_.fetch_add(1, std::memory_order_release);
         // The reach word rides every answer, the TURN-only ones too, so it is read before the early end below.
         J::Json j;
         const bool parsed = J::ParseObject(resp.body, j);
-        if (parsed) TakeReach(reach_, ReachOf(j));
+        // A change of the word is told to the list, with the code as held: the notice of a closed port rides on it.
+        if (parsed && TakeReach(reach_, ReachOf(j))) PublishHeld(true, /*reachOnly=*/true);
         // A renewal in the answer goes to the net thread, which writes it where no accept runs.
         if (!ours || stop_.load() || !parsed) continue;
         const TurnCredential fresh = J::ParseTurnCredential(j);
@@ -602,7 +737,11 @@ void LobbyAnnouncer::SetListed(bool listed) {
     std::string url, pub, tok;
     {
         std::lock_guard<std::mutex> lk(mu_);
-        if (!active_.load() || lobbyId_.empty()) return;
+        // No lobby yet, and the retry loop holds the request: the lobby it makes will have the visibility the host has now.
+        if (!active_.load() || lobbyId_.empty()) {
+            if (failing_.load(std::memory_order_acquire)) listed_ = listed;
+            return;
+        }
         listed_ = listed;
         url = request_.masterUrl; pub = lobbyId_; tok = token_;
     }
@@ -619,8 +758,9 @@ void LobbyAnnouncer::SetListed(bool listed) {
                 resp.ok ? "ok" : "unreachable", resp.status);
     }).detach();
     // A row shown is checked at once, not at the next 30 s beat: the beat carries `listed` and the master
-    // brings the row's next check forward for a listed one.
-    if (listed) RequestBeat();
+    // brings the row's next check forward for a listed one. A row hidden says so at once as well: that beat carries no names and no
+    // description, and the master empties what it held of both.
+    RequestBeat();
 }
 
 void LobbyAnnouncer::StopHeartbeatLocked() {
@@ -635,21 +775,25 @@ void LobbyAnnouncer::Stop() {
     // session it announces for has ended (its own leading Stop() adds one, which it counts for;
     // any further bump cancels it).
     gen_.fetch_add(1);
-    bool was;
     std::string url, sid, tok;
     {
         std::lock_guard<std::mutex> tl(threadMu_);
-        was = active_.exchange(false);
+        active_.store(false);
         StopHeartbeatLocked();
+        // After the join: the thread being joined may set it as it ends, and a retry of a session that is over must find it false.
+        failing_.store(false, std::memory_order_release);
         // Copy + clear the creds INSIDE threadMu_: Host() writes them under threadMu_
         // too, so a concurrent Host() re-host is fully serialized against this Stop() --
         // its fresh sessionId can never be consumed by THIS call's /leave below. The heartbeat
         // thread's Reannounce() has already ended at the join above.
         std::lock_guard<std::mutex> lk(mu_);
+        // The retry loop may have made the lobby while the join above waited for it: it is retracted below, and not held.
+        active_.store(false);
         url = request_.masterUrl; sid = sessionId_; tok = token_;
         sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear();
+        request_.heldCode.clear(); request_.heldCodeTag.clear();   // a code never outlives its lobby
     }
-    if (!was) return;  // nothing was announced -> no /leave to send
+    // No session id: no lobby was made (or none is left), so there is no /leave to send.
     if (!url.empty() && !sid.empty()) SendLeave(url, sid, tok);
 }
 

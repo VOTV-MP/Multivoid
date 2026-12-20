@@ -36,8 +36,9 @@ MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists and
 
 MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer: General"))
 MS_CHECK(net_online_services, kMultiplayer, L10N_MARK("Online services"),
-         L10N_MARK("When on, Multivoid contacts its server list for public games, listing your hosted game and update and "
-                   "credits checks, and its relay for joining across the internet without port forwarding. When off, no new "
+         L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
+                   "joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, "
+                   "the game's name and version, and how many are playing (no player names). When off, no new "
                    "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game "
                    "already in progress keeps its connections until it ends."))
 MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions"),
