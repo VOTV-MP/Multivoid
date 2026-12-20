@@ -60,7 +60,7 @@ constexpr uint64_t kBoundMs = 120000;
 constexpr uint64_t kLoadBoundMs = 300000;
 constexpr const char* kSampleTag = "drill_sample";
 
-enum class Arm { Off, Green, RedKeys, RedRelease, RedOfferEnter };
+enum class Arm { Off, Green, RedKeys, RedRelease, RedOfferEnter, RedHiddenHalf };
 
 Arm WhichArm() {
     static const Arm a = [] {
@@ -69,6 +69,7 @@ Arm WhichArm() {
         if (s == "red_keys") return Arm::RedKeys;
         if (s == "red_release") return Arm::RedRelease;
         if (s == "red_offer_enter") return Arm::RedOfferEnter;
+        if (s == "red_hidden_half") return Arm::RedHiddenHalf;
         return Arm::Off;
     }();
     return a;
@@ -607,7 +608,7 @@ bool WorldLeg(int base) {
 bool Disabled(Fix fix) {
     const Arm a = WhichArm();
     return (fix == Fix::Keys && a == Arm::RedKeys) || (fix == Fix::Release && a == Arm::RedRelease) ||
-           (fix == Fix::OfferEnter && a == Arm::RedOfferEnter);
+           (fix == Fix::OfferEnter && a == Arm::RedOfferEnter) || (fix == Fix::HiddenHalf && a == Arm::RedHiddenHalf);
 }
 
 DWORD WINAPI Thread(LPVOID) {

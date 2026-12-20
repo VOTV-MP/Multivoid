@@ -3,12 +3,16 @@
 // inst_uiBackground and framed by inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner frame), the
 // message in font_ui 16, and plain 200x100 buttons whose tops sit 50 above the window's bottom edge, so only their lower half
 // shows, hanging 50 below the frame. The window and the button row are two slots of one overlay: the row is the first slot,
-// bottom-aligned, so the window paints over its upper half, and every part of the window over that half is hit-test invisible
-// (Passive or Inert), so a click on the visible half reaches the button. Only the buttons, the check buttons, the (?) marks,
-// the scroll box and the scrim take the pointer.
+// bottom-aligned, so the window paints over its upper half. The window's fill image is Visible, so it takes the pointer
+// everywhere inside the window and the hidden half of a button is never hovered or pressed (a click on the window's bottom,
+// over a text or a check's label, would otherwise reach a button, which can be Download); the lower half, outside the
+// window's rect, takes it. Above the fill only the check buttons, the (?) marks and the scroll box take the pointer; every
+// other part of the window is Passive or Inert. A check with `bar` is drawn last, in one framed band at the window's bottom,
+// as the game's check row is; the others stand under the message.
 
 #include "ui/native_dialog.h"
 
+#include "coop/dev/native_dialog_drill.h"   // the drill's red-arm seam
 #include "coop/text/utf8_codec.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
@@ -55,13 +59,21 @@ constexpr float kButtonGapPx = 16.f;   // between the two buttons
 constexpr float kLabelTopPx = 25.f;    // a button label's top padding
 constexpr float kBodyCapPx = 400.f;    // the message scrolls past this height
 constexpr float kBodyMarginPx = 6.f;   // the message's margin
-constexpr float kBottomRoomPx = 50.f;  // under the message: the button's hidden upper half
+constexpr float kEndPx = 10.f;         // under the last line of a window that has no bar
+constexpr float kButtonLabelSidePx = 16.f;  // a button label's padding left and right
+constexpr float kBarGapPx = 8.f;       // between the checks above and the bar
+constexpr float kBarEdgePx = 4.f;      // the bar's inset from the window's bottom edge (left and right come from the column)
+constexpr float kBarPadPx = 9.f;       // above the bar's first line and below its last: 50 around the 32 px picture
 constexpr uint8_t kHitTestInvisible = 3;      // ESlateVisibility: this widget and its children take no pointer
 constexpr uint8_t kSelfHitTestInvisible = 4;  // ... this widget takes none, its children still do
 constexpr float kCheckLeftPx = 7.f;    // a check line's left edge past the body's inset (the game's checkbox sits at x 11)
 constexpr float kCheckGapPx = 8.f;     // above each check line, and between a check's parts
 constexpr float kMarkGapPx = 6.f;      // between a line's text and its (?)
-constexpr float kChecksReservePx = 120.f;  // a check's picture, its (?) and the margins: what its label's width gives up
+constexpr float kMarkWidthPx = 32.f;   // the "(?)" at kBodyPx, rounded up
+// What a check line gives up of the window's width, so its label's width is the room that is left: the column's two insets, the
+// line's left edge, the picture, the gap before the label, the gap before the (?), the (?) and the right margin (99).
+constexpr float kChecksReservePx = 2.f * kFrameInsetPx + kCheckLeftPx + NR::kCheckPx + kCheckGapPx + kMarkGapPx + kMarkWidthPx +
+                                   kBodyMarginPx;
 constexpr int32_t kTitlePx = 32, kBodyPx = 16, kLabelPx = 16;
 constexpr int32_t kButtonLabelPx = 24;     // the engine's default text size: Attention's button label sets none
 
@@ -83,7 +95,8 @@ struct Shown {
     std::vector<size_t> specIndex;     // buttons[k] answers spec.buttons[specIndex[k]]
     uint32_t movesAtBuild = 0;       // native_keys::PointerMoves() when this dialog instance was built
     bool warnedStray = false;        // the stray-click line was said for this instance
-    std::vector<CheckParts> checks;  // checks[k] is spec.checks[k]
+    std::vector<CheckParts> checks;  // checks[k] is spec.checks[k], drawn in the bar or not
+    void* window = nullptr;          // the window's fill image: what takes the pointer inside the window
     SF::Handle surface;
 };
 
@@ -248,12 +261,13 @@ void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_w
     return box;
 }
 
-// One check's line: [the game's checkbox picture, 32 px][label][(?)], at the left of `col`. False when a widget did not spawn.
-bool BuildCheck(void* col, const Check& check, float labelMaxW, CheckParts& out) {
+// One check's line: [the game's checkbox picture, 32 px][label][(?)], at the left of `col`, `above` px under what is over it
+// and `below` px over what follows. False when a widget did not spawn.
+bool BuildCheck(void* col, const Check& check, float labelMaxW, float above, float below, CheckParts& out) {
     void* hb = Spawn(L"HorizontalBox", col);
     if (!hb) return false;
     void* vslot = NS::AddVFill(col, hb, 0.f, NS::kLeft, NS::kTop);
-    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kCheckLeftPx, kCheckGapPx, kBodyMarginPx, 0.f);
+    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kCheckLeftPx, above, kBodyMarginPx, below);
     Passive(hb);
     NR::Row row;
     row.controls = hb;
@@ -265,8 +279,8 @@ bool BuildCheck(void* col, const Check& check, float labelMaxW, CheckParts& out)
     return true;
 }
 
-// One plain button of the game's Attention window: 200 wide at least (a long label widens it), 100 high, the label at the
-// engine's default size 24 with a 25 top padding. `gapAfter` is the room kept to the next button's left.
+// One plain button of the game's Attention window: 200 wide at least (a long label widens it, with 16 of padding each side),
+// 100 high, the label at the engine's default size 24 with a 25 top padding. `gapAfter` is the room kept to the next button's left.
 void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spec, float gapAfter) {
     void* box = Spawn(L"SizeBox", row);
     void* btn = box ? Spawn(P::name::ButtonClass, box) : nullptr;
@@ -289,7 +303,7 @@ void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spe
         auto* cs = reinterpret_cast<uint8_t*>(cslot);
         *(cs + P::off::UButtonSlot_HAlign) = NS::kCenter;
         *(cs + P::off::UButtonSlot_VAlign) = NS::kCenter;
-        NS::SetSlotPadding(cslot, P::off::UButtonSlot_Padding, 0.f, kLabelTopPx, 0.f, 0.f);
+        NS::SetSlotPadding(cslot, P::off::UButtonSlot_Padding, kButtonLabelSidePx, kLabelTopPx, kButtonLabelSidePx, 0.f);
     }
     U::SetContent(box, btn);
     // A focused button is pressed by Space or Enter: the dialog's keys are the surface's, and the click counts only by pointer.
@@ -320,8 +334,8 @@ bool Build(Shown& out) {
     CenterSlot(scrim, NS::kFill, NS::kFill);
 
     // The stack: a fixed width, in the middle of the screen, an Overlay of two slots: the button row FIRST, then the window,
-    // so the window paints over the row's upper half (the game's button sits under its window's parts the same way). Every
-    // window widget over that half is Passive or Inert, so the pointer reaches the button's visible half.
+    // so the window paints over the row's upper half (the game's button sits under its window's parts the same way). The
+    // window's fill image is Visible and takes the pointer over that half: the button's hidden half is never hit.
     // The window's slot keeps the overhang's room above and below, so the window sits where it would with nothing hanging.
     void* winBox = Spawn(L"SizeBox", ovl);
     void* stack = winBox ? Spawn(L"Overlay", winBox) : nullptr;
@@ -344,7 +358,12 @@ bool Build(Shown& out) {
     Passive(stack);
     Passive(win);
 
-    FillImage(win, haveArt ? art.background : nullptr, NS::Panel());
+    // The fill is Visible (the drill's red arm leaves it Inert, so a click on the window reaches the button under it); with no
+    // material it is the flat tint, the same image.
+    void* fill = FillImage(win, haveArt ? art.background : nullptr, NS::Panel());
+    if (!fill) return false;
+    if (!coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::HiddenHalf)) E::SetWidgetVisibility(fill, 0);
+    out.window = fill;
     if (haveArt) FillImage(win, art.border, NS::Border());
 
     void* col = Spawn(L"VerticalBox", win);
@@ -385,7 +404,15 @@ bool Build(Shown& out) {
     U::SetSizeBoxMaxHeight(cap, kBodyCapPx);
     U::SetContent(cap, scroll);
     U::AddChild(scroll, lines);
-    NS::AddVFill(col, cap, 0.f, NS::kFill, NS::kTop);
+    size_t plainChecks = 0;
+    bool anyBar = false;
+    for (const Check& check : spec.checks) {
+        if (check.bar) anyBar = true;
+        else ++plainChecks;
+    }
+    // The message ends kEndPx over the window's bottom edge unless a check or the bar follows it.
+    void* capSlot = NS::AddVFill(col, cap, 0.f, NS::kFill, NS::kTop);
+    NS::SetSlotPadding(capSlot, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, plainChecks == 0 && !anyBar ? kEndPx : 0.f);
     Passive(cap);    // the scroll box itself stays Visible: it takes the wheel when the message is taller than the cap
     Passive(lines);
     const float labelMaxW = static_cast<float>(spec.width) - kChecksReservePx;   // a text's widest: the (?) and margins stay free
@@ -416,17 +443,37 @@ bool Build(Shown& out) {
         NS::SetVSlot(slot, 0.f, line.help.empty() ? NS::kFill : NS::kLeft, NS::kTop);
         NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kBodyMarginPx, above, kBodyMarginPx, 0.f);
     }
-    // The checks: lines under the message, outside the scroll box so they stay in view.
-    for (const Check& check : spec.checks) {
-        CheckParts parts;
-        if (!BuildCheck(col, check, labelMaxW, parts)) return false;
-        out.checks.push_back(parts);
+    // The checks: lines under the message, outside the scroll box so they stay in view; the last of those ends kEndPx over the
+    // window's edge when no bar follows. A check with `bar` is drawn after them (checks[k] still follows spec.checks[k]).
+    out.checks.assign(spec.checks.size(), CheckParts{});
+    size_t drawn = 0;
+    for (size_t k = 0; k < spec.checks.size(); ++k) {
+        if (spec.checks[k].bar) continue;
+        const bool last = ++drawn == plainChecks;
+        if (!BuildCheck(col, spec.checks[k], labelMaxW, kCheckGapPx, last && !anyBar ? kEndPx : 0.f, out.checks[k])) return false;
     }
-    void* room = Spawn(L"SizeBox", col);
-    if (!room) return false;
-    U::SetSizeBoxHeight(room, kBottomRoomPx);
-    NS::AddVFill(col, room, 0.f, NS::kFill, NS::kTop);
-    Inert(room);    // a childless leaf: nothing in it is a button
+    if (anyBar) {
+        // The bar: the inner frame over a column of its lines, inset 4 from the window's left, right and bottom edges, kBarPadPx
+        // above the first line and below the last. The frame is Inert; the lines are what takes the pointer.
+        void* bar = Spawn(L"Overlay", col);
+        if (!bar) return false;
+        NS::SetSlotPadding(NS::AddVFill(col, bar, 0.f, NS::kFill, NS::kTop), P::off::UVerticalBoxSlot_Padding, 0.f,
+                           kBarGapPx, 0.f, kBarEdgePx);
+        Passive(bar);
+        if (haveArt) FillImage(bar, art.border, NS::Border());
+        void* barLines = Spawn(L"VerticalBox", bar);
+        if (!barLines) return false;
+        U::AddChild(bar, barLines);
+        Passive(barLines);
+        CenterSlot(barLines, NS::kFill, NS::kCenter);
+        NS::SetSlotPadding(NS::SlotOf(barLines), P::off::UOverlaySlot_Padding, 0.f, kBarPadPx, 0.f, kBarPadPx);
+        bool first = true;
+        for (size_t k = 0; k < spec.checks.size(); ++k) {
+            if (!spec.checks[k].bar) continue;
+            if (!BuildCheck(barLines, spec.checks[k], labelMaxW, first ? 0.f : kCheckGapPx, 0.f, out.checks[k])) return false;
+            first = false;
+        }
+    }
 
     // The buttons, into the row the stack holds first: Back at the left, Confirm at the right, kButtonGapPx apart.
     std::vector<size_t> order(spec.buttons.size());

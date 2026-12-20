@@ -45,6 +45,7 @@ struct Check {
     std::string label;     // UTF-8; wraps when the line is too wide
     std::string help;      // UTF-8; as Line::help
     bool on = false;       // the state it opens with
+    bool bar = false;      // drawn after the others, in the framed band at the window's bottom (the game's check row)
     std::function<void(bool)> onToggle;
 };
 

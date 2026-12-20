@@ -2,7 +2,7 @@
 // Included by config_registry_rows_dev_siblings.inc at its end, as _dev_solo_tilde.inc is, so the row keeps its place in every
 // expansion of the list. The entry form is config_registry_rows.inc's.
 
-CFG_ENUM(native_dialog_drill, "native_dialog_drill", "dev", "off", "off|green|red_keys|red_release|red_offer_enter", "VOTVCOOP_NATIVE_DIALOG_DRILL",
+CFG_ENUM(native_dialog_drill, "native_dialog_drill", "dev", "off", "off|green|red_keys|red_release|red_offer_enter|red_hidden_half", "VOTVCOOP_NATIVE_DIALOG_DRILL",
     "Drill (solo, one peer launched to the main menu, with the save slot row naming a save it may load): opens the end-of-session "
     "dialog and the install-problem dialog through their owners and a two-button sample, and answers each by a posted click "
     "on its button and by Escape and Enter through the window, judging that it closed, that the right handler ran once and "

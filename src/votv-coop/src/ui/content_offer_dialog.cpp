@@ -118,6 +118,7 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     remember.help = l10n::T("Kept in content_servers.txt in the game folder, under this server's key. Change it any time in "
                             "F1 > Custom content > From servers.");
     remember.on = g_choices.remember;
+    remember.bar = true;    // the game's check row: one framed band at the window's bottom
     remember.onToggle = [](bool on) { g_choices.remember = on; };
     spec.checks.push_back(std::move(remember));
 

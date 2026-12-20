@@ -20,7 +20,7 @@
 namespace coop::dev::native_dialog_drill {
 
 // Which production site a red arm switches off.
-enum class Fix { Keys, Release, OfferEnter };
+enum class Fix { Keys, Release, OfferEnter, HiddenHalf };
 
 // True when the run's red arm names `fix`. Latched on first call; false in every other arm and with the row off.
 bool Disabled(Fix fix);
