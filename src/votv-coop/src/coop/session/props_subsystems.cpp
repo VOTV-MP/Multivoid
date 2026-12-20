@@ -45,6 +45,7 @@
 #include "coop/props/prop_act_health.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/roomba_sync.h"
+#include "coop/props/rdrone_sync.h"
 #include "coop/props/snack_act.h"
 #include "coop/props/trash_channel.h"
 #include "coop/props/trash_clump_pose_stream.h"
@@ -96,6 +97,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_fire_ask::OnDisconnect());  // the light queues and the ask counters
     COOP_CLEANUP_STEP("disconnect", coop::object_content::custom_picture::OnDisconnect());  // the counts said
     COOP_CLEANUP_STEP("disconnect", coop::roomba_sync::OnDisconnect());  // the cleaners known, the presses and states queued
+    COOP_CLEANUP_STEP("disconnect", coop::rdrone_sync::OnDisconnect());  // the recon drones known, the intents, controls and states queued
     COOP_CLEANUP_STEP("disconnect", coop::fireext_thrust_sync::OnDisconnect());  // the thrusting extinguishers it held
     COOP_CLEANUP_STEP("disconnect", coop::dingus_sync::OnDisconnect());  // the found set, the births queued, the judge's budgets and tallies
     COOP_CLEANUP_STEP("disconnect", coop::bucket_sync::OnDisconnect());  // what it knew of the buckets, and its counters

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 367;
+inline constexpr uint16_t kProtocolVersion = 368;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1501,6 +1501,17 @@ enum class ReliableKind : uint16_t {
     // The host judges the sender's reach and presses its own cleaner, whose RoombaState answers. Never relayed.
     // RoombaPayload.
     RoombaIntent = 246,
+    // HOST->ALL: a recon drone (prop_rdrone_C) state snapshot (active, charging, lightActive, energy)
+    // sent on change, at 1 Hz while active/charging, and to late joiners (coop/props/rdrone_sync).
+    // While active, its pose rides PropDrivePose. Never relayed; not pre-world. RdroneStatePayload.
+    RdroneState = 447,
+    // CLIENT->HOST: a client toggled a recon drone's power switch (op 0, action 8) or camera light
+    // (op 1, alight). The host judges reach or laptop claim and runs the verb on its copy. Never relayed.
+    // RdroneIntentPayload.
+    RdroneIntent = 448,
+    // CLIENT->HOST: a client holding the laptop claim forwards recon drone flight inputs (forward, rot, up)
+    // to the host, which runs prop_rdrone_C::move on its copy. Never relayed. RdroneControlPayload.
+    RdroneControl = 449,
     // HOST->ALL: a state family's prop (coop/props/prop_act_state: the treasure chest, the bee box, the switches) whose state a verb or its
     // own tick changed, or that the host expressed with a state past its class's default; to a joiner, every live prop of
     // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted or of a press that changed nothing,
@@ -2721,6 +2732,36 @@ struct RoombaPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(RoombaPayload) == 8, "RoombaPayload must be 8 bytes");
+
+// A recon drone's state (RdroneState): prop element id, flags (bit 0 active, bit 1 charging, bit 2 lightActive),
+// and battery energy [0, 100].
+struct RdroneStatePayload {
+    uint32_t eid;
+    uint8_t  flags;
+    uint8_t  pad[3];
+    float    energy;
+};
+static_assert(sizeof(RdroneStatePayload) == 12, "RdroneStatePayload must be 12 bytes");
+
+// A recon drone's discrete intent (RdroneIntent): op 0 power toggle (action 8), op 1 light toggle (alight).
+struct RdroneIntentPayload {
+    uint32_t eid;
+    uint8_t  op;
+    uint8_t  value;
+    uint8_t  pad[2];
+};
+static_assert(sizeof(RdroneIntentPayload) == 8, "RdroneIntentPayload must be 8 bytes");
+
+// A recon drone's continuous flight control (RdroneControl): forward/up thrust and yaw rate from ui_laptop::moveRC.
+inline constexpr float kMaxRdroneThrust = 7000.f;
+inline constexpr float kMaxRdroneRot    = 250.f;
+struct RdroneControlPayload {
+    uint32_t eid;
+    float    forward;
+    float    rot;
+    float    up;
+};
+static_assert(sizeof(RdroneControlPayload) == 16, "RdroneControlPayload must be 16 bytes");
 
 // A craft a client's player picked (CraftAsk): the workbench by host element id, and the crafting menu's pick, a
 // list_craftrecipes row name and a 0 or 1, in ASCII, zero-terminated.

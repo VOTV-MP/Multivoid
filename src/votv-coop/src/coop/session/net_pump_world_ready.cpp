@@ -25,6 +25,7 @@
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
 #include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
+#include "coop/props/rdrone_sync.h"  // OnClientWorldReady: the recon drone states held and pilot input
 #include "coop/player/peer_ragdoll_asset.h"  // PrepareForSession: the fallen peer's body asset
 #include "coop/session/rig_ready.h"
 #include "coop/props/prop_element_tracker.h"
@@ -232,6 +233,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
                 coop::content_policy::offer::OnWorldReady();  // one of the three events that open the custom-content window
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
+                coop::rdrone_sync::OnClientWorldReady();  // the recon drone states held and pilot input for the old world go
                 coop::peer_ragdoll_asset::PrepareForSession();  // the fallen peer's body asset: loaded, checked, patched and pinned for this world
                 coop::element::bind_wait::Clear("the world changed");  // the messages held for the old world's binds
                 coop::props::bracket_position_wait::Reset();  // and the spawns a bracket of the old world kept
