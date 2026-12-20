@@ -20,6 +20,7 @@
 #include "coop/dev/dependency_dump.h"
 #include "coop/dev/f1_search_drill.h"
 #include "coop/dev/f1_tour_drill.h"
+#include "coop/dev/hint_feed_drill.h"
 #include "coop/dev/flashlight_setup.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/offline_drill.h"
@@ -33,7 +34,7 @@
 namespace coop::rig_ready {
 
 // Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
-// body drill, the connection words drill (peer-world-ready), the solo tilde drill (solo-world), the offline drill (joined), the Players page drill (hosting, joined), the F1 tour (hosting, joined) and the F1 search drill (hosting, joined, solo-world),
+// body drill, the connection words drill (peer-world-ready), the solo tilde drill (solo-world), the offline drill (joined), the Players page drill (hosting, joined), the F1 tour (hosting, joined), the F1 search drill (hosting, joined, solo-world) and the hint feed drill (solo-world, hosting, joined),
 // called directly (test code), and then the milestone list.
 //
 // The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
@@ -58,6 +59,7 @@ inline void Say(const char* milestone) {
     coop::dev::connwords_drill::OnMilestone(milestone);
     coop::dev::offline_drill::OnMilestone(milestone);
     coop::dev::pause_players_drill::OnMilestone(milestone);
+    coop::dev::hint_feed_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -73,6 +75,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::connwords_drill::OnMilestone(milestone);
     coop::dev::offline_drill::OnMilestone(milestone);
     coop::dev::pause_players_drill::OnMilestone(milestone);
+    coop::dev::hint_feed_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

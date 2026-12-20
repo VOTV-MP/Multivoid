@@ -10,6 +10,7 @@
 #include "coop/dev/class_load_probe.h"
 #include "coop/dev/class_ready_drill.h"
 #include "coop/dev/pause_players_drill.h"
+#include "coop/dev/hint_feed_drill.h"
 #include "coop/dev/nameplate_probe.h"
 #include "coop/dev/skin_thumb_probe.h"
 #include "coop/element/class_load_wait.h"
@@ -138,6 +139,7 @@ void TickFrameTail() {
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();
     coop::hint_feed::Tick();   // the rows our system lines wait in, for the game's hint feed
+    coop::dev::hint_feed_drill::Tick();   // [dev] the hint feed drill, after the feed's own tick (a no-op when off)
     // The prop key index's watches' names, driven to resolve (the install itself is harness::Start's first
     // game-thread task); a latched read after that.
     coop::prop_key_index::Install();
