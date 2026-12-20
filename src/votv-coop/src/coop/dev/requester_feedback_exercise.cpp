@@ -37,6 +37,7 @@ void Install(coop::net::Session* session) {
     bool raised = false;
     {
         coop::requester_feedback::Scope scope(kRequesterSlot, 0);
+        // Direct, not through the hint feed: this probe tests that a hint raised inside a requester_feedback::Scope is routed.
         raised = ue_wrap::votv_lib::AddHint(kHintText, kHintType, local);
     }
     const uint64_t routed = coop::requester_feedback::CountsNow().hintsSent - before;

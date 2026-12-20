@@ -11,9 +11,8 @@
 
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/props/printer_models.h"
-#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "printer_internal.h"
 #include "ue_wrap/core/call.h"
@@ -21,7 +20,6 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_component.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <algorithm>
 #include <chrono>
@@ -88,10 +86,10 @@ const char* ReplyLine(uint8_t reason) {
 
 bool ShowHint(uint8_t reason) {
     const char* const line = ReplyLine(reason);
-    void* const local = coop::players::Registry::Get().Local();
-    std::wstring text;
-    return line && local && coop::text::FromUtf8Strict(line, std::strlen(line), &text) &&
-           ue_wrap::votv_lib::AddHint(text, reason == N::kPrintReplyPrinting ? kHintNotify : kHintRefusal, local);
+    if (!line) return false;
+    coop::hint_feed::Style style;
+    style.level = reason == N::kPrintReplyPrinting ? kHintNotify : kHintRefusal;
+    return coop::hint_feed::Say(line, coop::hint_feed::Kind::Refusal, style);
 }
 
 // ---- the mirror of the host's job -----------------------------------------------------------------------------

@@ -23,7 +23,7 @@
 #include "coop/object_content/content.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/player/players_registry.h"
-#include "coop/text/utf8_codec.h"
+#include "coop/notice/hint_feed.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/actors/notebook.h"
 #include "ue_wrap/actors/whiteboard.h"
@@ -32,7 +32,6 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/desk/device_screen.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <cstring>
 #include <string>
@@ -57,7 +56,6 @@ constexpr int kWatchTag = 0x5044;   // "PD": the tag of this lane's watch
 // and 5 s past it, so the host's bound ends a stuck row first.
 constexpr uint32_t kKeepMaxMs = (10 + 5) * 1000;
 // The game's own refusal hint type (the colour the other lanes' refusals use).
-constexpr uint8_t kRefusalHint = 1;
 // The reads of a picture that fails with the render target in place, before the baseline is given up (the encode fails for a
 // reason that stays, so a read each tick would only repeat it).
 constexpr uint8_t kBaselineTries = 8;
@@ -96,10 +94,7 @@ bool Live() {
 }
 
 void Hint(const char* line) {
-    void* const local = coop::players::Registry::Get().Local();
-    std::wstring text;
-    if (!local || !line || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
-    ue_wrap::votv_lib::AddHint(text, kRefusalHint, local);
+    if (line) coop::hint_feed::Say(line, coop::hint_feed::Kind::Refusal);
 }
 
 // The paper's picture as it is now, hashed, for the baseline. False when its render target does not exist yet.

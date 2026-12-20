@@ -11,12 +11,12 @@
 #include "coop/props/prop_act_bucket.h"
 
 #include "coop/player/hand_spend.h"
+#include "coop/notice/hint_feed.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <cmath>
 #include <string>
@@ -54,7 +54,9 @@ bool RunMix(void*, void* local, const PF::Verb& verb) {
     if (!B::ReadBag(held, units, maxUnits) || units - need < 0) return false;
     units -= need;
     B::WriteBagUnits(held, units);
-    ue_wrap::votv_lib::AddHint(std::to_wstring(units) + L" units left", 0, local);
+    coop::hint_feed::Style style;   // an info hint (level 0) told at once, as the game's own line is
+    style.level = 0;
+    coop::hint_feed::Say(std::to_string(units) + " units left", coop::hint_feed::Kind::Refusal, style);
     if (units <= 0) E::DestroyActor(held);
     return true;
 }

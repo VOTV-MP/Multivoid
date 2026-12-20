@@ -180,6 +180,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         if (!ue_wrap::economy::AddPoints(kGoldPoints)) return false;
         WriteFlag(chest, s_hasGold, false);
         CallNamed(chest, L"upd");
+        // Direct, not through the hint feed: the caller holds a requester_feedback::Scope, which sends this call to the asker.
         ue_wrap::votv_lib::AddHint(L"+5000 points", 0, chest);
     }
     UE_LOGI("prop_act: slot %u's %s of a treasure chest ran on the host", static_cast<unsigned>(slot), op == kOpOpen ? "open" : "gold");

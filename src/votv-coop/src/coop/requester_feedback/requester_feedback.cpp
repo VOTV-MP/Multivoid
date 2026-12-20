@@ -7,6 +7,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/text/utf8_codec.h"
 
@@ -331,10 +332,14 @@ void OnFeedback(const RequesterFeedbackPayload& p) {
     }
     switch (p.op) {
     case RF::kOpHint:
-        if (!ue_wrap::votv_lib::AddHint(text, p.hintType, local)) {
-            ++g_counts.lost;
-            UE_LOGW("[REQUESTER-FEEDBACK] the host's hint (#%u) did not run here", p.seq);
-            return;
+        {   // Told through the hint feed: this machine's own settings and pacing decide where and when the row shows.
+            coop::hint_feed::Style style;
+            style.level = static_cast<int8_t>(p.hintType);
+            if (!coop::hint_feed::Say(std::string(p.text, p.textLen), coop::hint_feed::Kind::Refusal, style)) {
+                ++g_counts.lost;
+                UE_LOGW("[REQUESTER-FEEDBACK] the host's hint (#%u) did not run here", p.seq);
+                return;
+            }
         }
         g_lastHintSeq = p.seq;
         if (++g_counts.hintsShown <= kLinesPerKind)

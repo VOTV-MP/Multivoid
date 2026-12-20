@@ -24,13 +24,12 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_record_claims.h"
-#include "coop/text/utf8_codec.h"   // FromUtf8Strict: the hint
 #include "l10n/l10n.h"
 #include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/core/call.h"
@@ -42,7 +41,6 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"   // AddHint
 
 #include <cstddef>
 #include <cstdint>
@@ -261,10 +259,7 @@ void SayNotShared(Pick why) {
     if (N::NowMs() < g_notSharedSayMs) return;
     g_notSharedSayMs = N::NowMs() + kRefusalSayMs;
     if (why == Pick::Own) {
-        const char* const line = l10n::T("Your own pictures are not shared: pick one from the host's.");
-        std::wstring text;
-        void* const local = coop::players::Registry::Get().Local();
-        if (local && coop::text::FromUtf8Strict(line, std::strlen(line), &text)) ue_wrap::votv_lib::AddHint(text, 1, local);
+        coop::hint_feed::Say(l10n::T("Your own pictures are not shared: pick one from the host's."), coop::hint_feed::Kind::Refusal);
         UE_LOGI("custom_picture: CLIENT picked a picture of its own folder -- refused here (only the host's pictures are shared)");
     } else {
         UE_LOGW("custom_picture: CLIENT picked a picture the host no longer offers -- refused here");

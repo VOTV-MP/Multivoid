@@ -6,7 +6,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_carry.h"
 #include "coop/player/players_registry.h"
-#include "coop/text/utf8_codec.h"
+#include "coop/notice/hint_feed.h"
 
 #include "l10n/l10n.h"
 
@@ -17,7 +17,6 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/dirthole_hole.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <atomic>
 #include <cstdint>
@@ -39,7 +38,6 @@ UE_FACT_FN(kRowRake, "bury", L"prop_rake_C", L"OnNotifyBegin_0F7346AF4815D1B767E
 constexpr int kTagShovel = 0x42524453;  // 'BRDS'
 constexpr int kTagRake   = 0x42524452;  // 'BRDR'
 
-constexpr uint8_t kHintRefusal = 1;     // the colour the other lanes' refusals use
 constexpr size_t kPendingMax = 16;      // the asks whose answer may still come
 
 std::atomic<N::Session*> g_session{nullptr};
@@ -222,10 +220,7 @@ uint32_t NextRequestId() { return NextRequest(); }
 
 void SayReason(uint8_t reason) {
     const char* const line = ReasonLine(reason);
-    void* const local = coop::players::Registry::Get().Local();
-    std::wstring text;
-    if (!line || !local || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
-    ue_wrap::votv_lib::AddHint(text, kHintRefusal, local);
+    if (line) coop::hint_feed::Say(line, coop::hint_feed::Kind::Refusal);
 }
 
 void OnAnswer(const coop::bury_wire::Answer& answer) {

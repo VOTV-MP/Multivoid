@@ -6,8 +6,7 @@
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_watch.h"
 #include "coop/dev/building_state_drill.h"
-#include "coop/player/players_registry.h"
-#include "coop/text/utf8_codec.h"
+#include "coop/notice/hint_feed.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -15,11 +14,9 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <string>
 
 namespace coop::building_inert {
@@ -74,12 +71,9 @@ void SayHint(const char* row) {
     if (!ue_wrap::engine::TryGetWorldTimeSeconds(now)) return;
     // A world's clock starting over (a new world, a rejoin) opens a new window.
     if (g_haveHint && now >= g_lastHintAt && now - g_lastHintAt < kHintGapS) return;
-    void* const local = coop::players::Registry::Get().Local();
-    const char* const line = l10n::T("Building is done by the host for now.");
-    std::wstring text;
-    if (!local || !coop::text::FromUtf8Strict(line, std::strlen(line), &text) ||
-        !ue_wrap::votv_lib::AddHint(text, 0, local))
-        return;
+    coop::hint_feed::Style style;
+    style.level = 0;
+    if (!coop::hint_feed::Say(l10n::T("Building is done by the host for now."), coop::hint_feed::Kind::Refusal, style)) return;
     g_haveHint = true;
     g_lastHintAt = now;
     UE_LOGI("building_inert: hint said (%s)", row);

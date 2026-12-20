@@ -74,7 +74,8 @@ void HostRefuse(coop::net::Session& session, uint8_t slot, uint16_t requestId, u
     if (!local || !coop::text::FromUtf8Strict(said.line, std::strlen(said.line), &text)) return;
     {
         RF::Scope feedback(slot, RefusalSeq(requestId));
-        // A scope that did not open would put the hint on the host's own screen: only a scope for this slot carries it.
+        // Direct, not through the hint feed: inside this requester_feedback::Scope the call goes to the asker. A scope that did not
+        // open would put the hint on the host's own screen: only a scope for this slot carries it.
         if (RF::CurrentSlot() == slot) ue_wrap::votv_lib::AddHint(text, 0, local);
     }
     RF::Deny(session, slot);

@@ -7,6 +7,7 @@
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/props/container_break.h"
 #include "coop/world/spawn_authority.h"
 
@@ -22,7 +23,6 @@
 #include "ue_wrap/engine/engine_physics.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <cstdint>
 #include <string>
@@ -43,8 +43,7 @@ constexpr int kTagTick     = 0x4853544B;   // 'HSTK'
 constexpr int kTagComplete = 0x48534344;   // 'HSCD'
 constexpr int kTagBroken   = 0x48534B42;   // 'HSKB'
 constexpr int kTagUse      = 0x48535553;   // 'HSUS'
-constexpr uint8_t kHintRefusal = 1;
-constexpr const wchar_t* kHintText = L"Cannot saw this prop!";   // the Blueprint's own text for a prop it will not take
+constexpr const char* kHintText = "Cannot saw this prop!";   // the Blueprint's own text for a prop it will not take
 
 // The one cut this client's saw has asked about: its prop's Key, and the saw (a slot and serial, never a bare pointer).
 struct Cut {
@@ -70,7 +69,7 @@ bool OnActiveClient() { return coop::spawn_authority::IsActiveClientSession(); }
 // The game's own answer for a cut it will not make: its hint, then the saw's own end of the cut, which clears its tick,
 // its target, its timer, its bar and its widget, so the saw rests and nothing asks again.
 void AnswerRefusal(void* saw) {
-    ue_wrap::votv_lib::AddHint(kHintText, kHintRefusal, saw);
+    coop::hint_feed::Say(kHintText, coop::hint_feed::Kind::Refusal);
     ue_wrap::component_calls::CallParamlessNamed(saw, L"completeSaw");
 }
 

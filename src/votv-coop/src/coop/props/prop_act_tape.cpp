@@ -9,6 +9,7 @@
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
@@ -27,7 +28,6 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <algorithm>
 #include <cmath>
@@ -120,9 +120,8 @@ sg::Verdict PreTape(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
-void Hint(const wchar_t* text) {
-    void* const local = coop::players::Registry::Get().Local();
-    if (local && ue_wrap::votv_lib::AddHint(text, 1, local)) ++g_counts.hints;
+void Hint(const char* text) {
+    if (coop::hint_feed::Say(text, coop::hint_feed::Kind::Refusal)) ++g_counts.hints;
 }
 
 // CLIENT: the host's answer. The tape's `uses` takes the host's count, a repair plays the tape's own Audio and the game's own "Uses
@@ -162,8 +161,8 @@ void OnReplyBytes(uint32_t eid, const PF::Verb&, bool granted, uint8_t detail, u
             }
         }
         break;
-    case kFine: Hint(L"The object is fine"); break;
-    case kNoProp: Hint(L"No prop"); break;
+    case kFine: Hint("The object is fine"); break;
+    case kNoProp: Hint("No prop"); break;
     default:
         UE_LOGW("prop_act_tape: CLIENT the host's answer for eid %u carries outcome %u, which this build does not know", eid,
                 static_cast<unsigned>(detail));
