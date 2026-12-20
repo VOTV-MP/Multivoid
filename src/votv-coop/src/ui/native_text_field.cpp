@@ -17,6 +17,7 @@
 #include "ue_wrap/engine/text_box_style.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_focus.h"
 
 #include <windows.h>
 
@@ -105,19 +106,6 @@ bool WriteBool(void* edit, const wchar_t* name, bool value) {
     uint8_t* b = static_cast<uint8_t*>(edit) + off;
     *b = value ? static_cast<uint8_t>(*b | mask) : static_cast<uint8_t>(*b & ~mask);
     return true;
-}
-
-// GameplayStatics::GetPlayerController(0): the local controller, which exists at the menu.
-void* LocalController(void* worldFallback) {
-    void* cdo = R::FindClassDefaultObject(L"GameplayStatics");
-    void* cls = cdo ? R::ClassOf(cdo) : nullptr;
-    void* fn  = cls ? R::FindFunction(cls, L"GetPlayerController") : nullptr;
-    if (!fn) return nullptr;
-    void* ctx = E::GetWorldContext();
-    if (!ctx) ctx = worldFallback;
-    ue_wrap::ParamFrame frame(fn);
-    if (!frame.Set<void*>(L"WorldContextObject", ctx) || !frame.Set<int32_t>(L"PlayerIndex", 0)) return nullptr;
-    return ue_wrap::Call(cdo, frame) ? frame.Get<void*>(L"ReturnValue") : nullptr;
 }
 
 // ---- the look -----------------------------------------------------------------------------------------------------
@@ -279,24 +267,12 @@ void SetOnChange(Field* f, Callback cb, void* ctx) {
 bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_tookPress; }
 
 void Focus(Field* f) {
-    if (!f) return;
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(f->edit), L"SetUserFocus");
-    void* pc = LocalController(f->edit);
-    if (!fn || !pc) {
-        UE_LOGE("[native_text_field] Focus: SetUserFocus=%d controller=%d -- the box is not focused", fn ? 1 : 0,
-                pc ? 1 : 0);
-        return;
-    }
-    ue_wrap::ParamFrame frame(fn);
-    if (frame.Set<void*>(L"PlayerController", pc)) ue_wrap::Call(f->edit, frame);
+    if (f) U::SetUserFocus(f->edit);
 }
 
 bool Focused(const Field* f) {
-    if (!f) return false;
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(f->edit), L"HasKeyboardFocus");
-    if (!fn) return false;
-    ue_wrap::ParamFrame frame(fn);
-    return ue_wrap::Call(f->edit, frame) && frame.Get<bool>(L"ReturnValue");
+    bool focused = false;
+    return f && U::HasKeyboardFocus(f->edit, focused) && focused;
 }
 
 void Blur(Field* f) {
