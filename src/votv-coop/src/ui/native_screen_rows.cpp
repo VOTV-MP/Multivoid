@@ -98,14 +98,14 @@ void SetValueText(void* valueButton, const wchar_t* text) {
     if (void* const answer = U::ChildAt(parts.content, 0)) ue_wrap::engine::SetWidgetText(answer, text);
 }
 
-void* BuildCheckButton(const Row& row, void** outImage, float sizePx) {
+void* BuildCheckButton(const Row& row, void** outImage) {
     if (outImage) *outImage = nullptr;
     void* const box = row.controls ? NS::Spawn(L"SizeBox", row.controls) : nullptr;
     void* const btn = box ? NS::Spawn(L"Button", box) : nullptr;
     void* const image = btn ? NS::Spawn(L"Image", btn) : nullptr;
     if (!image || !U::WrapFlat(btn, image)) return nullptr;
-    U::SetSizeBoxWidth(box, sizePx);
-    U::SetSizeBoxHeight(box, sizePx);
+    U::SetSizeBoxWidth(box, kCheckPx);
+    U::SetSizeBoxHeight(box, kCheckPx);
     U::SetContent(box, btn);
     NS::AddHFill(row.controls, box, 0.f, NS::kRight, NS::kCenter);
     if (outImage) *outImage = image;

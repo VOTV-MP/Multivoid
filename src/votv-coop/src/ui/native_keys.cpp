@@ -22,7 +22,11 @@ std::atomic<int> g_nav[3];   // Up, Down, Enter: key-down messages not yet taken
 
 std::atomic<ModalKeySink> g_modalSink{nullptr};   // set while a modal native surface with a key handler is up
 std::atomic<uint32_t> g_keysSeen{0};
-std::atomic<uint32_t> g_pointerMoves{0};   // WM_MOUSEMOVE / WM_NCMOUSEMOVE messages the window procedure has seen
+// The left button's presses. The window procedure writes them and runs on the game thread (gate3 measured it), as does every
+// reader (the dialog's click handler and the drill's queries); the atomics only keep another reader's view whole.
+std::atomic<bool>     g_leftSeen{false};   // a press has been seen
+std::atomic<uint32_t> g_lastPressMs{0};    // GetMessageTime of the last press
+std::atomic<uint32_t> g_burstStartMs{0};   // GetMessageTime of the press that began the current burst
 
 int NavSlot(uintptr_t vk) {
     switch (vk) {
@@ -91,11 +95,25 @@ void SetModalKeySink(ModalKeySink sink) { g_modalSink.store(sink, std::memory_or
 
 uint32_t ModalKeysSeen() { return g_keysSeen.load(std::memory_order_acquire); }
 
-uint32_t PointerMoves() { return g_pointerMoves.load(std::memory_order_relaxed); }
+bool LeftPressSeen() { return g_leftSeen.load(std::memory_order_relaxed); }
+
+uint32_t LeftBurstStartMs() { return g_burstStartMs.load(std::memory_order_relaxed); }
+
+uint32_t MsSinceLeftPress() {
+    if (!g_leftSeen.load(std::memory_order_relaxed)) return UINT32_MAX;
+    return static_cast<uint32_t>(::GetTickCount()) - g_lastPressMs.load(std::memory_order_relaxed);
+}
 
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    if (msg == WM_MOUSEMOVE || msg == WM_NCMOUSEMOVE) {
-        g_pointerMoves.fetch_add(1, std::memory_order_relaxed);
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
+        // The time the message carries is the time of the press, not of the moment this procedure handles it: a press made
+        // before a hitch and handled after it still reads as made before.
+        const uint32_t now = static_cast<uint32_t>(::GetMessageTime());
+        const uint32_t gap = now - g_lastPressMs.load(std::memory_order_relaxed);   // unsigned: the clock may wrap
+        if (!g_leftSeen.load(std::memory_order_relaxed) || gap >= ::GetDoubleClickTime())
+            g_burstStartMs.store(now, std::memory_order_relaxed);
+        g_lastPressMs.store(now, std::memory_order_relaxed);
+        g_leftSeen.store(true, std::memory_order_relaxed);
         return false;
     }
     if (msg == WM_KILLFOCUS) {

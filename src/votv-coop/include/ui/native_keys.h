@@ -49,14 +49,21 @@ void SetModalKeySink(ModalKeySink sink);
 // event a drill waits on to know a posted key has been handled. Any thread.
 uint32_t ModalKeysSeen();
 
-// How many pointer moves (WM_MOUSEMOVE, WM_NCMOUSEMOVE) the window procedure has seen: a hand's and a drill's posted one alike.
-// A screen that must not take a click made for what stood under a still pointer remembers it when it is built and answers
-// only after it has advanced. Any thread.
-uint32_t PointerMoves();
+// The left-button presses the window procedure has seen (WM_LBUTTONDOWN and WM_LBUTTONDBLCLK: a window class with CS_DBLCLKS
+// delivers the second press of a double click as the latter): a hand's and a drill's posted one alike, each with the time
+// the message carries (GetMessageTime, the clock of GetTickCount), which is the time of the press and not of its handling. A
+// press is in a BURST with the one before it when it came less than the system's double-click time after it.
+// LeftPressSeen says whether any press was seen; LeftBurstStartMs is the message time of the press that began the current
+// burst, so a screen shown at a tick knows that a click whose burst began before that tick, or within a window of it, is the tail
+// of a click aimed at what stood there before. MsSinceLeftPress is the age of the last press, the largest value before any.
+// The window procedure writes these on the game thread, where the screens' click handlers read them. Any thread.
+bool LeftPressSeen();
+uint32_t LeftBurstStartMs();
+uint32_t MsSinceLeftPress();
 
-// Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's navigation keys, counts the pointer's moves, and
-// drops a press in progress when the window loses the keyboard, whose release it will never see. True when a modal key sink consumed the
-// message (the caller drops it: the game must not see it).
+// Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's
+// navigation keys and the left button's presses, and drops a press in progress when the window loses the keyboard, whose release
+// it will never see. True when a modal key sink consumed the message (the caller drops it: the game must not see it).
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 
 // A screen's reading of Escape: the release edge of a press that began while the screen was live. A press held as the

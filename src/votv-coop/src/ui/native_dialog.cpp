@@ -29,6 +29,8 @@
 #include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/engine/widget_click.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -93,8 +95,8 @@ struct Shown {
     void* root = nullptr;
     std::vector<void*> buttons;      // the widgets, in the order they sit (Back first)
     std::vector<size_t> specIndex;     // buttons[k] answers spec.buttons[specIndex[k]]
-    uint32_t movesAtBuild = 0;       // native_keys::PointerMoves() when this dialog instance was built
-    bool warnedStray = false;        // the stray-click line was said for this instance
+    uint32_t appearedMs = 0;         // GetTickCount() right after the surface showed this dialog instance
+    bool warnedEarly = false;        // the early-click line was said for this instance
     std::vector<CheckParts> checks;  // checks[k] is spec.checks[k], drawn in the bar or not
     void* window = nullptr;          // the window's fill image: what takes the pointer inside the window
     SF::Handle surface;
@@ -106,6 +108,7 @@ bool g_active = false;
 bool g_listening = false;
 std::atomic<int> g_count{0};           // the dialog up plus the ones waiting
 std::atomic<int> g_posted{0};          // Opens from another thread not yet queued
+uint32_t g_ignored = 0;                // game thread: clicks on a button that the appearance rule ignored
 
 void Recount() { g_count.store(static_cast<int>(g_queue.size()) + (g_active ? 1 : 0), std::memory_order_relaxed); }
 
@@ -125,19 +128,37 @@ void Toggle(size_t k) {
     if (fn) fn(on);
 }
 
-// A click on a button answers only after the pointer has moved since this dialog instance was built: a dialog rebuilt under a
-// still pointer (a same-tag Open) can put a different button under it, and the click meant for the widget that was there
-// must not land on this one. Slate reads the new button hovered without any move, so the window's own move count is the
-// witness, not the hover.
+// The window a click's burst must begin after the dialog's appearance: the system's double-click time, which the drill
+// overrides in its own steps. Signed, so that a press made before the appearance (a negative lead) is below any window.
+int32_t Window() { return coop::dev::native_dialog_drill::ClickWindowMs(); }
+
+// Whether a click comes too soon: its burst of presses began less than `windowMs` after the dialog appeared. Both times are in
+// the clock of GetTickCount (the burst's is the message time of its first press), and the difference is signed, so a press made
+// before the dialog and handled after it is too soon, and so is one the hook never saw (an older burst start).
+constexpr bool ComesTooSoon(uint32_t burstStartMs, uint32_t appearedMs, int32_t windowMs) {
+    return static_cast<int32_t>(burstStartMs - appearedMs) < windowMs;
+}
+static_assert(ComesTooSoon(900, 1000, 500), "a press made before the dialog answers nothing, whenever it is handled");
+static_assert(ComesTooSoon(1499, 1000, 500), "a press within the window answers nothing");
+static_assert(!ComesTooSoon(1500, 1000, 500), "a press after the window answers");
+static_assert(ComesTooSoon(0xFFFFFF00u, 0x10u, 500), "a press made before the dialog, the clock wrapped between them");
+static_assert(!ComesTooSoon(0x200u, 0xFFFFFFF0u, 500), "a press after the window, the clock wrapped between them");
+
+// A click on a button answers only when its burst of presses began at least the window after this dialog instance appeared.
+// A dialog replaced under a still pointer (a same-tag Open) can put a different button under a press that was made for the
+// widget that stood there, and the order the window procedure handled the messages in cannot say which came first; the press's
+// own time can.
 void OnClicked(void* widget, void*) {
     if (!g_active) return;
     for (size_t k = 0; k < g_cur.buttons.size(); ++k) {
         if (g_cur.buttons[k] != widget) continue;
-        if (ui::native_keys::PointerMoves() == g_cur.movesAtBuild) {
-            if (!g_cur.warnedStray) {
-                g_cur.warnedStray = true;
-                UE_LOGI("native_dialog: a click on a button of '%s' came before any pointer move since the dialog was built -- "
-                        "ignored", g_cur.spec.tag.c_str());
+        if (!ui::native_keys::LeftPressSeen() ||
+            ComesTooSoon(ui::native_keys::LeftBurstStartMs(), g_cur.appearedMs, Window())) {
+            ++g_ignored;
+            if (!g_cur.warnedEarly) {
+                g_cur.warnedEarly = true;
+                UE_LOGI("native_dialog: a click on a button of '%s' came within the double-click time of the dialog's "
+                        "appearance -- ignored", g_cur.spec.tag.c_str());
             }
             return;
         }
@@ -358,11 +379,15 @@ bool Build(Shown& out) {
     Passive(stack);
     Passive(win);
 
-    // The fill is Visible (the drill's red arm leaves it Inert, so a click on the window reaches the button under it); with no
-    // material it is the flat tint, the same image.
+    // The fill is Visible, so it takes the pointer inside the window (the drill's control press builds one Inert, to show that a
+    // click on the window then reaches the button under it); with no material it is the flat tint, the same image.
     void* fill = FillImage(win, haveArt ? art.background : nullptr, NS::Panel());
     if (!fill) return false;
-    if (!coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::HiddenHalf)) E::SetWidgetVisibility(fill, 0);
+    if (coop::dev::native_dialog_drill::WindowTakesPointer() && !E::SetWidgetVisibility(fill, 0)) {
+        UE_LOGE("native_dialog: the window's fill of '%s' could not be made Visible -- its buttons' hidden halves would take "
+                "the pointer, so the dialog is not shown", spec.tag.c_str());
+        return false;
+    }
     out.window = fill;
     if (haveArt) FillImage(win, art.border, NS::Border());
 
@@ -488,7 +513,6 @@ bool Build(Shown& out) {
         out.specIndex.push_back(i);
     }
     out.root = root;
-    out.movesAtBuild = ui::native_keys::PointerMoves();
     return true;
 }
 
@@ -515,6 +539,7 @@ void Pump() {
             if (s.spec.onDropped) s.spec.onDropped(Dropped::Failed);
             continue;
         }
+        s.appearedMs = static_cast<uint32_t>(::GetTickCount());
         bool bound = true;
         for (void* b : s.buttons)
             bound = WC::BindClicked(b, &OnClicked) && bound;
@@ -588,5 +613,15 @@ void* ButtonWidget(Role role) {
 }
 
 void* CheckWidget(size_t index) { return g_active && index < g_cur.checks.size() ? g_cur.checks[index].button : nullptr; }
+
+void* WindowWidget() { return g_active ? g_cur.window : nullptr; }
+
+bool TakesClicks() {
+    if (!g_active) return false;
+    if (ComesTooSoon(static_cast<uint32_t>(::GetTickCount()), g_cur.appearedMs, Window())) return false;
+    return ui::native_keys::MsSinceLeftPress() >= ::GetDoubleClickTime();
+}
+
+uint32_t ClicksIgnored() { return g_ignored; }
 
 }  // namespace ui::native_dialog

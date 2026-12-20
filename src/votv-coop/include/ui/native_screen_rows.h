@@ -35,9 +35,9 @@ bool BuildRow(void* section, const wchar_t* label, Row& out);
 void* BuildValueButton(const Row& row, const wchar_t* text);
 void SetValueText(void* valueButton, const wchar_t* text);
 
-// A check button in `row`: a flat button around an image, `sizePx` square (a settings row's is kCheckPx; a dialog's line of text
-// takes a smaller one). `outImage` is what SetCheck paints. Null when a widget did not spawn.
-void* BuildCheckButton(const Row& row, void** outImage, float sizePx = kCheckPx);
+// A check button in `row`: a flat button around an image, kCheckPx square. `outImage` is what SetCheck paints. Null when a widget
+// did not spawn.
+void* BuildCheckButton(const Row& row, void** outImage);
 
 // Paints the check button's image as ticked or not: the game's ui_checkbox_check or ui_checkbox_uncheck. When the game's
 // pictures cannot be loaded the box is a flat amber square when ticked and a dark one when not.

@@ -2,13 +2,14 @@
 // in ui_saveSlots_C): a dim scrim, a framed window with a white title band and left-aligned text, and one or two plain buttons
 // behind the window that hang below its bottom edge, Back at the left and Confirm at the right. Drawn from the game's own
 // materials, font and sounds (ue_wrap/slate_brush), shown over the menu or the world through ui/native_surface.
-//
+
 // An owner (the end-of-session notice, the game-build check, the install-problem warning) states the dialog as a Spec and
 // opens it; the kit builds the widget tree when the dialog's turn comes and a viewport exists, so Open is safe at boot and from
 // any thread. Texts arrive already in the player's language. One dialog is up at a time; the rest wait in the order they were
 // opened. A button's click, and Escape / Enter for the button of that role, close the dialog FIRST and then run the handler; a
-// dialog whose answer is consent turns Enter off (Spec::enterAnswers) so a stray key gives none. A button's click counts only
-// after the pointer has moved since the dialog was built (a same-tag Open rebuilds it under a still pointer).
+// dialog whose answer is consent turns Enter off (Spec::enterAnswers). A click on a button answers only when its burst of
+// presses (each within the double-click time of the last) began at least that time after the dialog appeared, so a click aimed
+// at what stood there before answers nothing, in whatever order the presses were handled.
 // A dialog removed by a level travel (or the menu going) is not answered: `onDropped` runs with Dropped::Taken, and an owner
 // whose question is owed opens it again. One the kit could not build or show runs it with Dropped::Failed: never reopen it.
 //
@@ -79,9 +80,17 @@ void Close();
 void Close(const std::string& tag);
 
 // For a drill, game thread: the dialog up now is on the viewport; the widget of its button of this role (a lone button
-// answers both roles) and the widget of its check at this index in Spec::checks, null when none is up.
+// answers both roles), the widget of its check at this index in Spec::checks, and the window's fill image (its rect is the
+// window's: it takes every click inside it, so a button is pressed only by its half outside), null when none is up.
 bool IsShown();
 void* ButtonWidget(Role role);
 void* CheckWidget(size_t index);
+void* WindowWidget();
+
+// For a drill, game thread: whether a click would answer now (the dialog is up, the window since its appearance has passed, and
+// the last press is older than the double-click time, so the next one begins a burst of its own); and how many clicks on a
+// button the rule has ignored, over every dialog since the process began.
+bool TakesClicks();
+uint32_t ClicksIgnored();
 
 }  // namespace ui::native_dialog
