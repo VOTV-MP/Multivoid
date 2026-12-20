@@ -437,6 +437,13 @@ latest one and retries it each second, and drops it if its world changes first; 
 task's state and pay no reward. The rewards land in the shared balance, on
 [base-computer.md](base-computer.md).
 
+The angry church (`outsideChurch_C`) keeps `angry` and `harvests`, its saved state, which its herb roll grows and its
+quartz check spends; only the host's church rolls (`spawn_authority` refuses a client's `trySpawnHerb`). Each run of the
+host's `updEyes`, the church's own show of both, sends them when they changed (`coop/world/church_state_sync`, EventCue
+147: x the anger, y the harvests); a client writes them into its church and runs its own `updEyes`, so its eyes show the
+host's. A joiner's world is the host's save, which carries both. Drill: `coop/dev/church_drill` (`host`, red
+`church_sync_off`; `join`, the save's).
+
 ### Plants
 
 A `growingPlant_C`, a player's planted seed or a winter bush alike, is a saved actor that a tick grows on its water, sun and rain. The
