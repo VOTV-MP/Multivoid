@@ -33,9 +33,9 @@ Multivoid 免费,发布在两个地方:
 
 - **主持:** 点击 Multiplayer,然后主持你的存档。你可以设置玩家上限(包括你自己):2(默认)、4、8 或 16。
 - **加入:** 在内置的**服务器浏览器**中选择一局游戏,或使用 **Join by IP** 输入主持者的地址。
-- **默认离线:** 在你于 Settings > Multiplayer: General 中开启 **Online services** 之前,Multivoid 不会联系任何服务器,无论是我们的还是别人的。在你自己的网络中游玩、使用 Join by IP,或通过 Radmin 之类的 VPN LAN 游玩,都不需要别的。开启后可使用公开服务器列表、在列表中显示你主持的游戏、通过我们的中继加入而无需转发端口,以及更新和鸣谢检查。正在进行的游戏会保持连接,直到结束。Join by code 同样使用服务器列表,因此需要开启 Online services。
+- **默认离线:** 在你于 Settings > Multiplayer: General 中开启 **Online services** 之前,Multivoid 不会联系任何服务器,无论是我们的还是别人的。在你自己的网络中游玩、使用 Join by IP,或通过 Radmin 之类的 VPN LAN 游玩,都不需要别的。开启后可使用公开服务器列表、在列表中显示你主持的游戏(主持的游戏无论隐藏还是公开都会在列表中登记,因此列表会知道它的地址;加入码就是这样工作的)、通过我们的中继加入而无需转发端口,以及更新和鸣谢检查。正在进行的游戏会保持连接,直到结束。Join by code 同样使用服务器列表,因此需要开启 Online services。
 - **端口:** **Automatic** 模式的游戏只需开启 Online services,无需其他设置:服务器列表会为你们牵线,因此无需任何人转发端口。在 **Open port** 模式的游戏中,朋友直接连接到主持者的电脑:主持者为它转发一个 UDP 端口,或者大家在自己的网络中游玩,那样无需转发。
-- **不使用服务器列表:** 以 **Hidden** 设置主持一局 Open port 游戏;朋友在你自己的网络中或通过 Radmin 之类的 VPN LAN 使用 Join by IP。主持隐藏的 Open port 游戏不会向我们的服务器发送任何数据。
+- **不使用服务器列表:** 以 **Hidden** 设置主持一局 Open port 游戏;朋友在你自己的网络中或通过 Radmin 之类的 VPN LAN 使用 Join by IP。开启 Online services 时,隐藏的 Open port 游戏仍会向服务器列表登记它的地址、名称、版本和玩家人数(不含玩家名字),以便朋友通过加入码加入;关闭 Online services 时,不会向我们的服务器发送任何数据。
 - 按 **F1** 打开 Multivoid 菜单(设置、玩家、主持工具)。按 **T** 打开聊天。内置语音聊天。
 - 出问题了?按 **F1**,然后选择 **Report a bug**:它会保存一个日志 zip 包,其中其他玩家的地址和你的用户文件夹已被替换为占位符。请在 GitHub 上提交 [issue](https://github.com/VOTV-MP/Multivoid/issues/new) 并附上该 zip 包。错误报告只在 GitHub 上受理。优质的报告会被列入致谢。
 

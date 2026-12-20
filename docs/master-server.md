@@ -163,6 +163,40 @@ locally for a scripted run, and serves a synthetic lobby list to the browser in 
 | `/v1/thanks` | the client, on opening the browser | the thanks list's text |
 | the signaling lines | both peers | the greeting, the challenge and its proof, the forwarded candidates |
 
+### What a hosted game tells the server list
+
+What a game sends while it is hosted, whether it is shown in the browser (listed) or not (hidden). The create is sent once when hosting
+starts, and again if the server list forgot the game; the beat is sent every 30 seconds. The server list also sees the address the
+request came from. Showing or hiding the game, asking for a new join code and ending the game each send one short request with the game's
+own id and token, and nothing about the game or its players. A hidden game is still registered: that is how its join code works. [?]
+
+| What | Fields | Sent with | Hidden | Listed |
+|---|---|---|---|---|
+| The game's name | `name` | create | yes | yes |
+| The game and the Multivoid build it runs | `game`, `game_build`, `proto` | create | yes | yes |
+| The build's signature, when this install has one | `build_sha`, `build_key`, `build_sig` | create | yes | yes |
+| Whether it asks for a password (never the password) | `locked` | create | yes | yes |
+| How friends connect, for an Open port game | `conn`, `direct_port` | create | yes | yes |
+| The host's key: this install's public key, the same for every game this install hosts | `identity` | create | yes | yes |
+| Proof that the host holds that key | `nonce`, `proof` | create | yes | yes |
+| The join code and its tag, once the game holds them, so the code survives a restart of the server list (never sent over plain http to another machine) | `code`, `codeTag` | create | yes | yes |
+| How many players it seats | `players_max` | both | yes | yes |
+| How many are in now | `players_cur` | beat | yes | yes |
+| Whether it is shown | `listed` | both | yes (false) | yes (true) |
+| Whether the game has started | `started` | both | yes | yes |
+| The game's id and token from the server list, and the name of its relay credential when it holds one | `sessionId`, `token`, `turn_user` | beat | yes | yes |
+| The name of the world | `world` | create | no | yes |
+| The day and the mode, once they are known | `day`, `mode` | both | no | yes |
+| Whether it runs custom content | `custom` | both | no | yes |
+| Who is playing, with how long each has played | `players` | both | no | when the host shows names |
+| Whether names are shown | `names` | both | yes (false) | yes |
+| The description (left out when the request has no room for it) | `desc` | both | sent empty | yes |
+| How the players reach the host (counts of relayed, direct and LAN) | `links` | beat | no | yes |
+
+Hiding a game later sends the same hidden beat, which empties the names and the description the server list held. A change of the
+description is taken by the server list once a minute, so a game hidden and shown again within that minute may show no description for up
+to a minute. [?]
+
 ## Late join
 
 Not applicable: the servers act before a session exists. A lobby whose host died lingers at
