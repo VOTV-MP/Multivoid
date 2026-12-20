@@ -3,7 +3,7 @@
 #include "coop/props/container_act_request.h"
 #include "coop/props/container_act_request_internal.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/element/registry.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/net_clock.h"
@@ -112,7 +112,8 @@ std::deque<QueuedCommit> g_commits;
 
 // ---- the lines ------------------------------------------------------------------------------------------------
 
-// A line is shown at most once per kind per window.
+// A line is shown at most once per kind per window: the hint feed's own dedupe holds only while its row stands, and a player whose
+// popups are off reads these in the chat, which has none.
 enum Line : size_t { kLineGone, kLineReach, kLineNoSpace, kLineLocked, kLineRefused, kLineQueueFull, kLineCantNow,
                      kLineNotAsked, kLineNotReady, kLineLapsed, kLineBusy,
                      kLineEmptyFirst, kLineCount };
@@ -125,7 +126,7 @@ void Show(Line which, const char* line) {
     if (g_shown[which] && now - g_shownAt[which] < kShowEveryMs) return;
     g_shown[which] = true;
     g_shownAt[which] = now;
-    coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);
 }
 
 // The reply refused the open act: when it is a put, dev::LastPut says so.

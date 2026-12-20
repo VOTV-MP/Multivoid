@@ -2,7 +2,7 @@
 
 #include "coop/props/prop_act_lines.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -20,7 +20,8 @@
 namespace coop::prop_act_lines {
 namespace {
 
-// A line is shown at most once per kind per window (D1's shape, remover_request.cpp).
+// A line is shown at most once per kind per window (D1's shape, remover_request.cpp): the hint feed's own dedupe holds only while
+// its row stands, and a player whose popups are off reads these in the chat, which has none.
 enum Line : size_t { kLineGone, kLineWrongFamily, kLineHeld, kLineReach, kLineQueueFull, kLineBadReason,
                      kLineNotAsked, kLineNotReady, kLineBusy, kLineDead, kLineCount };
 constexpr uint64_t kShowEveryMs = 5000;
@@ -32,7 +33,7 @@ void Show(Line which, const char* line) {
     if (g_shown[which] && now - g_shownAt[which] < kShowEveryMs) return;
     g_shown[which] = true;
     g_shownAt[which] = now;
-    coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);
 }
 
 // The line a reason says, and the window kind it is shown under; none for a reason that has no line.

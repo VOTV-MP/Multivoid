@@ -4,6 +4,7 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_nick_color.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/player_handshake.h"
 
@@ -96,6 +97,37 @@ const Row* RowOf(Action a) {
     return i < static_cast<size_t>(Action::kCount) ? &kRows[i] : nullptr;
 }
 
+// What each action is to the player: what another peer did (saved, deleted an email, caught a signal, sold) is a presence line; the
+// refusals of the player's own sale, order or device use are refusals.
+coop::hint_feed::Kind KindOf(Action a) {
+    switch (a) {
+    case Action::DeletedEmail:
+    case Action::CaughtSignal:
+    case Action::SoldFor:
+    case Action::SavedGame:
+    case Action::SaveBlockedByEvent:
+    case Action::SaveMaybeNotTaken:
+    case Action::kCount:
+        return coop::hint_feed::Kind::Presence;
+    case Action::UsingDevice:
+    case Action::SellNoSuchProp:
+    case Action::SellAlreadySold:
+    case Action::SellNoGun:
+    case Action::SellNotSellable:
+    case Action::SellHostInternal:
+    case Action::SellTooFarAway:
+    case Action::SellRefused:
+    case Action::OrderTooMany:
+    case Action::OrderUnknownItem:
+    case Action::OrderUnaffordable:
+    case Action::OrderNoCatalog:
+    case Action::OrderCommitFailed:
+    case Action::OrderRefused:
+        return coop::hint_feed::Kind::Refusal;
+    }
+    return coop::hint_feed::Kind::Presence;
+}
+
 // The actor is ALWAYS a nickname (the Minecraft feed principle): the local actor's own line renders
 // its own nick, as every other peer sees it. Roster's resolution pattern (coop/player/roster.cpp).
 std::string NickOf(uint8_t slot) {
@@ -134,9 +166,14 @@ void Say(uint8_t slot, const Row& row, const std::wstring& arg, long long n) {
     // An out-of-range slot (a local actor before slot assignment) clamps to 0 for the colour only.
     const uint8_t colorSlot = slot < coop::players::kMaxPeers ? slot : 0;
     const bool hasSpan = span.begin >= 0 && span.len > 0;
-    coop::chat_feed::PushAction(line, static_cast<uint8_t>(hasSpan ? span.begin : 0),
-                                static_cast<uint8_t>(hasSpan ? span.len : 0),
-                                coop::chat_nick_color::ForSlot(colorSlot));
+    // The line is the hint feed's: a hint row is plain text, so the nick span and its colour matter only when the player's settings
+    // send the line to the chat.
+    coop::hint_feed::Style style;
+    style.peerAction = true;
+    style.nickBegin = static_cast<uint8_t>(hasSpan ? span.begin : 0);
+    style.nickLen = static_cast<uint8_t>(hasSpan ? span.len : 0);
+    style.nickArgb = coop::chat_nick_color::ForSlot(colorSlot);
+    coop::hint_feed::Say(line, KindOf(row.action), style);
 }
 
 // A caller that names an action with the wrong argument shape is a defect at that call site.

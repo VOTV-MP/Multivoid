@@ -1,5 +1,5 @@
-// coop/comms/peer_action_feed.h -- announce a peer's shared-world action to the local chat feed
-// (gameplay layer, principle 7).
+// coop/comms/peer_action_feed.h -- announce a peer's shared-world action to the local player: a row of the game's hint feed
+// (coop/notice/hint_feed), or a line of the chat feed when the player's settings send it there (gameplay layer, principle 7).
 //
 // The extensible home for "a player did a shared thing everyone should see". Email deletion
 // (coop::email_sync) is one caller: each peer renders the line LOCALLY from the existing

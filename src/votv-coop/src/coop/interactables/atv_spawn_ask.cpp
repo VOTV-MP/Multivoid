@@ -9,6 +9,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/requester_feedback/requester_feedback.h"  // a refusal's hint goes to the asker
@@ -108,9 +109,10 @@ const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, char* detail, size_t 
     return nullptr;
 }
 
-// The game's own hint, the refusal's colour (the type the other lanes' refusals use). On the host, inside a requester's
-// Scope, the same call is sent to that requester and not shown here.
-void SayHint(const char* line) {
+// The game's own hint, raised directly and only inside a requester's Scope: the scope sends the call to that requester and it is not
+// shown here, which a row paced by the hint feed (made after the scope has closed) could not do. The local player's refusals say their
+// line through the hint feed.
+void SayHintInScope(const char* line) {
     constexpr uint8_t kHintRefusal = 1;
     void* const local = coop::players::Registry::Get().Local();
     std::wstring text;
@@ -136,7 +138,7 @@ void TellAsker(int slot, const char* hint) {
         return;
     }
     const coop::requester_feedback::Scope scope(static_cast<uint8_t>(slot), 0);
-    SayHint(hint);
+    SayHintInScope(hint);
 }
 
 }  // namespace
@@ -177,7 +179,7 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     if (!g_session->connected()) {
         // No host to ask, and this client's own spawn would be the duplicate the ask exists to prevent.
         ++g_refusedHere;
-        SayHint(l10n::T("Not connected to the host."));
+        coop::hint_feed::Say(l10n::T("Not connected to the host."), coop::hint_feed::Kind::Refusal);
         UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV while not connected to the host -- not asked; this "
                 "client's own spawn %s", CancelOff() ? "left to run (the red arm)" : "cancelled");
         return CancelOff() ? sg::Verdict::Run : sg::Verdict::Cancel;
@@ -190,7 +192,7 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     char detail[160] = {};
     if (const char* why = WhyRefusedHere(p, detail, sizeof(detail))) {
         ++g_refusedHere;
-        SayHint(why);
+        coop::hint_feed::Say(why, coop::hint_feed::Kind::Refusal);
         UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- not asked, refused here: %s (%s); "
                 "this client's own spawn %s", p.x, p.y, p.z, why, detail, cancel ? "cancelled" : "left to run (the red arm)");
         return cancel ? sg::Verdict::Cancel : sg::Verdict::Run;

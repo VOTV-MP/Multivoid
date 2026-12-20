@@ -6,13 +6,12 @@
 #include "coop/player/hand_carry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/text/utf8_codec.h"
 
 #include "l10n/l10n.h"
 
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -34,8 +33,6 @@ constexpr size_t kHeld = coop::kerfur_command::kMaxPending +
                          static_cast<size_t>(coop::kerfur_command::kBudget.burst);
 // A line per kind for the first few, then the counts at the session's end say the rest.
 constexpr uint64_t kLinesPerKind = 20;
-// The game's own refusal hint type ("You need to hold a proper floppy disc", "This kerfur is active").
-constexpr uint8_t kRefusalHintType = 1;
 
 uint32_t g_nextId = 0;
 // A command sent and not yet answered, and the disc it pledged: the pledge is evicted with its id.
@@ -83,11 +80,10 @@ const char* LineFor(uint8_t result, uint8_t reason) {
     return result == KA::kResultRefused ? RefusalLine(reason) : nullptr;
 }
 
-// The line as the game's refusal hint on this machine's player; false when it could not be shown.
+// The line as a refusal of the hint feed on this machine's player; false when it could not be shown.
 bool ShowLine(const char* line, std::wstring& text) {
-    void* local = coop::players::Registry::Get().Local();
-    return local && coop::text::FromUtf8Strict(line, std::strlen(line), &text) &&
-           ue_wrap::votv_lib::AddHint(text, kRefusalHintType, local);
+    return coop::text::FromUtf8Strict(line, std::strlen(line), &text) &&
+           coop::hint_feed::Say(line, coop::hint_feed::Kind::Refusal);
 }
 
 // True when the answer was accepted, or none was owed (no id, not a client's slot); false when the link refused it.

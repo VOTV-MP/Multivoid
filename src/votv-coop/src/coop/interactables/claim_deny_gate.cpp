@@ -5,7 +5,7 @@
 
 #include "device_occupancy_internal.h"  // co-located private header (src tree, not include/)
 
-#include "coop/comms/chat_feed.h"         // the host-ended and refused notices
+#include "coop/notice/hint_feed.h"          // the host-ended and refused notices
 #include "coop/comms/peer_action_feed.h"  // the busy-notice chat line (AnnounceDirect)
 #include "coop/interactables/atv_sync.h"  // IsOccupiedByOther -> ATV seating deny gate
 #include "coop/net/session.h"
@@ -184,7 +184,7 @@ void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& devi
     if (l10n::Fmt(line, sizeof(line), fmt, utf8.c_str()) < 0) return;
     // "this device can't be used now." opens the sentence.
     if (why == LoseWhy::Refused && deviceName.empty() && line[0] >= 'a' && line[0] <= 'z') line[0] = static_cast<char>(line[0] - 'a' + 'A');
-    coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);
 }
 
 void InstallObservers() {

@@ -2,7 +2,7 @@
 
 #include "coop/cheats/self_teleport.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/teleport_client.h"
@@ -31,7 +31,7 @@ std::atomic<unsigned> g_refused{0};
 std::atomic<float> g_targetX{0.f}, g_targetY{0.f}, g_targetZ{0.f};   // where the last landing put the body's centre
 
 void NoSafePlace() {
-    coop::chat_feed::Push(std::string(l10n::T("No safe place to land there.")), coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(std::string(l10n::T("No safe place to land there.")), coop::hint_feed::Kind::Refusal);
 }
 
 // Teleport this machine's body onto the NavMesh point nearest `want`, facing `yaw`, keeping the view's pitch and roll.

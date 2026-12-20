@@ -26,14 +26,13 @@
 #include "coop/object_content/content_dev.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_sound.h"  // PlayDenyClick
-#include "coop/text/utf8_codec.h"
+#include "coop/notice/hint_feed.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <cstring>
 #include <string>
@@ -54,8 +53,6 @@ constexpr int kWatchTag = 0x5742;   // "WB": the tag of this lane's watches
 // The longest the lane's driver may stand on a record: the class's age cap (300 s), the bound the holder has to answer an end
 // request in (10 s), and 5 s past it so the host's bound ends a stuck row first.
 constexpr uint32_t kKeepMaxMs = (300 + 10 + 5) * 1000;
-// The game's own refusal hint type (the colour the other lanes' refusals use).
-constexpr uint8_t kRefusalHint = 1;
 
 DO::LaneId g_lane = DO::kNoLane;
 bool g_ending = false;         // the lane's own initDraw(false): the watch lets it pass
@@ -106,11 +103,8 @@ const char* TextOf(Say what) {
 }
 
 void SayHint(Say what) {
-    void* const local = coop::players::Registry::Get().Local();
     const char* const line = TextOf(what);
-    std::wstring text;
-    if (!local || !line || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
-    ue_wrap::votv_lib::AddHint(text, kRefusalHint, local);
+    if (line) coop::hint_feed::Say(line, coop::hint_feed::Kind::Refusal);
 }
 
 // The busy line: "<nick> is using the whiteboard" and the deny click, for a board another peer holds. The class's display name

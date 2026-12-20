@@ -2,6 +2,7 @@
 
 #include "coop/comms/chat_bubbles.h"
 #include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -202,10 +203,12 @@ void OnNameplateRowChanged() {
             visible ? "VISIBLE" : "HIDDEN");
     if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
         coop::player_handshake::AnnounceLocalNameplate(*s, visible);
-    // Transient: this player's own UI confirmation, not the lobby's record.
-    coop::chat_feed::Push(std::string(visible ? l10n::T("Nameplate: shown to other players")
-                                              : l10n::T("Nameplate: hidden from other players")),
-                          coop::chat_feed::Keep::Transient);
+    // This player's own UI confirmation, not the lobby's record (Transient, in the chat).
+    coop::hint_feed::Style st;
+    st.keep = coop::chat_feed::Keep::Transient;
+    coop::hint_feed::Say(std::string(visible ? l10n::T("Nameplate: shown to other players")
+                                             : l10n::T("Nameplate: hidden from other players")),
+                         coop::hint_feed::Kind::Presence, st);
 }
 
 }  // namespace

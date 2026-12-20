@@ -15,7 +15,7 @@
 
 #include "coop/player/run_end_travel.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
@@ -23,7 +23,6 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
-#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/game_thread.h"
@@ -191,8 +190,7 @@ void RefuseSubLevelTravel(const R::FName& level, void* author) {
         }
         if (!tell) return;
         const char* text = l10n::T("That way is closed while playing together.");
-        coop::chat_feed::Push(coop::text::FromUtf8Lossy(text, std::strlen(text)),
-                              coop::chat_feed::Keep::Transient);
+        coop::hint_feed::Say(std::string(text), coop::hint_feed::Kind::Refusal);
     });
 }
 

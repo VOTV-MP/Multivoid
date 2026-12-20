@@ -2,7 +2,7 @@
 
 #include "coop/props/remover_request.h"
 
-#include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/creatures/kerfur_entity.h"
@@ -62,7 +62,8 @@ constexpr size_t kReasons = static_cast<size_t>(RemoverReason::Count);
 // ---- client ---------------------------------------------------------------------------------------------------
 
 // A notice is shown at most once per reason per window; the slot after the host's reasons is the client's own
-// "cannot place this press" line.
+// "cannot place this press" line. The hint feed's own dedupe holds only while its row stands, and a player whose popups are off
+// reads these in the chat, which has none.
 constexpr uint64_t kShowEveryMs = 5000;
 constexpr size_t   kNotRemovable = kReasons;
 uint64_t g_shownAt[kReasons + 1] = {};
@@ -73,7 +74,7 @@ void Show(size_t slot, const std::string& line) {
     if (g_shown[slot] && now - g_shownAt[slot] < kShowEveryMs) return;
     g_shown[slot] = true;
     g_shownAt[slot] = now;
-    coop::chat_feed::Push(line, coop::chat_feed::Keep::Transient);
+    coop::hint_feed::Say(line, coop::hint_feed::Kind::Refusal);
 }
 
 void ShowReason(RemoverReason r) {
