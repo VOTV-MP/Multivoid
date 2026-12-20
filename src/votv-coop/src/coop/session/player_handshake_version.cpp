@@ -137,7 +137,7 @@ void PushRefuseFeedLineDeduped(const std::wstring& nick, const std::string& reas
     // A warning of the host's own: a refused join is an EVENT in this lobby, so it keeps the chat's History tier when it goes there.
     coop::hint_feed::Style st;
     st.level = 1;
-    st.keep = coop::chat_feed::Keep::History;
+    st.keep = coop::hint_feed::Keep::History;
     coop::hint_feed::Say(std::string(text), coop::hint_feed::Kind::HostNotice, st);
 }
 

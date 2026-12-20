@@ -5,6 +5,7 @@
 
 #include "device_occupancy_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/comms/chat_feed.h"          // ToUtf8 of the device's name
 #include "coop/notice/hint_feed.h"          // the host-ended and refused notices
 #include "coop/comms/peer_action_feed.h"  // the busy-notice chat line (AnnounceDirect)
 #include "coop/interactables/atv_sync.h"  // IsOccupiedByOther -> ATV seating deny gate

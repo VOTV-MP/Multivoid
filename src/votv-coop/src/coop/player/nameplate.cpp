@@ -205,7 +205,7 @@ void OnNameplateRowChanged() {
         coop::player_handshake::AnnounceLocalNameplate(*s, visible);
     // This player's own UI confirmation, not the lobby's record (Transient, in the chat).
     coop::hint_feed::Style st;
-    st.keep = coop::chat_feed::Keep::Transient;
+    st.keep = coop::hint_feed::Keep::Transient;
     coop::hint_feed::Say(std::string(visible ? l10n::T("Nameplate: shown to other players")
                                              : l10n::T("Nameplate: hidden from other players")),
                          coop::hint_feed::Kind::Presence, st);

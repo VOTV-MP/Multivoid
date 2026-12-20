@@ -91,17 +91,31 @@ bool RunChecks() {
         q.Tick(0, &Take, &s);
         ok(s.rows.size() == 3, "without a window three joins are three rows");
     }
-    {   // The same text is not repeated while it stands, and is said again after its life.
+    {   // A presence text is not repeated while its row stands, and is said again after its life.
+        Queue q;
+        Sink s;
+        Add(q, "Server setting changed", Kind::Presence, "", 0);
+        q.Tick(1000, &Take, &s);
+        Add(q, "Server setting changed", Kind::Presence, "", 2000);
+        q.Tick(3000, &Take, &s);
+        ok(s.rows.size() == 1 && q.Tally().deduped == 1, "a standing text is not repeated");
+        Add(q, "Server setting changed", Kind::Presence, "", 12000);
+        q.Tick(13000, &Take, &s);
+        ok(s.rows.size() == 2, "the text is said again once its row's life is over");
+    }
+    {   // A refusal and a host notice are raised at once, and the same text is not said again for five seconds only.
         Queue q;
         Sink s;
         Add(q, "Too far", Kind::Refusal, "", 0);
-        q.Tick(1000, &Take, &s);
-        Add(q, "Too far", Kind::Refusal, "", 2000);
-        q.Tick(3000, &Take, &s);
-        ok(s.rows.size() == 1 && q.Tally().deduped == 1, "a standing text is not repeated");
-        Add(q, "Too far", Kind::Refusal, "", 11000);
-        q.Tick(12000, &Take, &s);
-        ok(s.rows.size() == 2, "the text is said again once its row's life is over");
+        Add(q, "Host is asleep", Kind::HostNotice, "", 0);
+        q.Tick(0, &Take, &s);
+        ok(s.rows.size() == 2, "a refusal and a host notice are not held in a window");
+        Add(q, "Too far", Kind::Refusal, "", 4999);
+        q.Tick(4999, &Take, &s);
+        ok(s.rows.size() == 2 && q.Tally().deduped == 1, "the same refusal inside five seconds is not repeated");
+        Add(q, "Too far", Kind::Refusal, "", 5000);
+        q.Tick(5000, &Take, &s);
+        ok(s.rows.size() == 3, "...and is said again at five seconds, while the first row still stands");
     }
     {   // The cap: five different kinds leave three standing and two waiting; with the three still standing, a wait past its
         // bound is dropped and counted.
@@ -155,8 +169,8 @@ bool RunChecks() {
     {   // Lines of one window at different levels show at the highest.
         Queue q;
         Sink s;
-        q.Add("a", Kind::Refusal, 0, "", 0);
-        q.Add("b", Kind::Refusal, 2, "", 100);
+        q.Add("a", Kind::Presence, 0, "", 0);
+        q.Add("b", Kind::Presence, 2, "", 100);
         q.Tick(1000, &Take, &s);
         ok(s.rows.size() == 1 && s.rows[0].level == 2 && s.rows[0].text == "a\nb", "one row, the highest level, both lines");
     }

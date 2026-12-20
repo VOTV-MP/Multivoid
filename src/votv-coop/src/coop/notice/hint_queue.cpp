@@ -56,7 +56,8 @@ void Queue::Add(std::string text, Kind kind, uint8_t level, std::string actor, u
 }
 
 void Queue::Admit(Line line, uint64_t nowMs) {
-    if (cfg_.windowMs == 0) {   // no coalescing: the line is its own row
+    // A refusal answers what the player just did, so it is told at once; a window is for the lines that arrive in bursts.
+    if (cfg_.windowMs == 0 || line.kind == Kind::Refusal || line.kind == Kind::HostNotice) {
         Row row{std::move(line.text), line.kind, line.level};
         Enqueue(std::move(row), nowMs);
         return;
@@ -102,9 +103,14 @@ void Queue::Close(Window& w, uint64_t nowMs) {
     if (!text.empty()) Enqueue(Row{std::move(text), kind, level}, nowMs);
 }
 
+uint64_t Queue::DedupeMs(Kind kind) const {
+    return kind == Kind::Refusal || kind == Kind::HostNotice ? cfg_.refusalDedupeMs : cfg_.lifeMs;
+}
+
 void Queue::Enqueue(Row row, uint64_t nowMs) {
+    const uint64_t dedupeMs = DedupeMs(row.kind);
     for (const StandRow& s : standing_)
-        if (s.text == row.text) {
+        if (s.text == row.text && nowMs - s.atMs < dedupeMs) {
             ++tally_.deduped;
             return;
         }

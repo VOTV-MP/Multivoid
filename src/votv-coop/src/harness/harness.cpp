@@ -4,6 +4,7 @@
 // or runs an autonomous derisk. The session lifecycle lives in harness/session_runtime.cpp.
 
 #include "harness/harness.h"
+#include "harness/hint_feed_wiring.h"
 #include "harness/browser_click_arm.h"
 
 #include "harness/pump.h"
@@ -608,6 +609,7 @@ void Start() {
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict
+    harness::hint_feed_wiring::Install();   // the hint feed's chat sink, world context and switches, before its first line
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
     // The interface language, chosen before the overlay's first frame and fixed for the process: the

@@ -137,7 +137,7 @@ void PushHostAsleepLine() {
     if (l10n::Fmt(buf, sizeof(buf), fmt, name.c_str()) < 0) return;
     // A status readout of a state that ends: reading it back hours later would be noise, not history.
     coop::hint_feed::Style st;
-    st.keep = coop::chat_feed::Keep::Transient;
+    st.keep = coop::hint_feed::Keep::Transient;
     coop::hint_feed::Say(std::string(buf), coop::hint_feed::Kind::Presence, st);
 }
 

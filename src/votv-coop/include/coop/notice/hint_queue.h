@@ -1,8 +1,9 @@
 // coop/notice/hint_queue.h -- the pacing of our rows in the game's hint feed, as pure arithmetic over a clock the caller
 // passes in (no engine, no config, no thread). lib_C::addHint has no row cap and no dedupe: each call stacks a widget for ten
-// seconds (lib.cpp:1616-1640), so what we add to that feed is ours to pace. Lines of one Kind arriving inside a window become
-// one row; a row whose text still stands is not said again; at most `cap` rows stand at once and the rest wait, a waiting row
-// older than its bound being dropped and counted. The glue that owns the engine side is coop/notice/hint_feed.
+// seconds (lib.cpp:1616-1640), so what we add to that feed is ours to pace. Join, Leave and Presence lines of one Kind arriving
+// inside a window become one row; a Refusal or HostNotice line is never held back, and the same text is not said again for
+// refusalDedupeMs; any other row whose text still stands is not said again. At most `cap` rows stand at once and the rest wait, a
+// waiting row older than its bound being dropped and counted. The glue that owns the engine side is coop/notice/hint_feed.
 
 #pragma once
 
@@ -24,8 +25,9 @@ struct Row {
 };
 
 struct QueueConfig {
-    uint64_t windowMs = 1000;    // lines of one Kind this close to the first one become one row; 0 = every line its own row
+    uint64_t windowMs = 1000;    // Join, Leave and Presence lines this close to the first one become one row; 0 = every line its own row
     uint64_t lifeMs = 10000;     // a row's life in the feed, which is also how long its text is not repeated
+    uint64_t refusalDedupeMs = 5000;   // a Refusal or HostNotice text is not said again this long after its row was raised
     uint64_t maxWaitMs = 10000;  // a waiting row older than this is dropped
     int      cap = 3;            // rows standing at once
 };
@@ -79,6 +81,9 @@ private:
         std::string text;
         uint64_t    atMs;
     };
+
+    // How long a row's text, once raised, is not said again: a Refusal or HostNotice by refusalDedupeMs, any other by its life.
+    uint64_t DedupeMs(Kind kind) const;
 
     void Admit(Line line, uint64_t nowMs);
     void Enqueue(Row row, uint64_t nowMs);
