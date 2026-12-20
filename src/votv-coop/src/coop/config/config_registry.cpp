@@ -672,12 +672,13 @@ constexpr bool ServerScopeIsServerAndReplicated() {
             return false;
     return true;
 }
-// A Host row is the hosting machine's own call and is never sent to the players, but for one: a joiner is shown
-// whether other builds may join, so the row is replicated for display (R5, the admission rule).
+// A Host row is the hosting machine's own call and is never sent to the players, but for two: the session layer of a joiner
+// holds whether other builds may join (R5, the admission rule) and how many players the server seats, so those rows are
+// replicated. No screen of a joiner shows either today.
 constexpr bool HostScopeIsNotReplicated() {
     for (size_t i = 0; i < kRowCount; ++i)
         if (ScopeAt(i) == RowScope::Host && (kRowFlags[i] & kRowReplicated) &&
-            i != RowIndex_net_allow_other_builds)
+            i != RowIndex_net_allow_other_builds && i != RowIndex_net_max_players)
             return false;
     return true;
 }
@@ -714,7 +715,7 @@ static_assert(ReplicatedDefaultsFitTheWire(),
 static_assert(EveryRowHasAScope(), "a product row has no CFG_SCOPE line");
 static_assert(ServerScopeIsServerAndReplicated(), "a Server-scope row must carry kRowServer and kRowReplicated");
 static_assert(HostScopeIsNotReplicated(),
-              "a Host-scope row must not be kRowReplicated (net_allow_other_builds is the one exception)");
+              "a Host-scope row must not be kRowReplicated (net_allow_other_builds and net_max_players are the exceptions)");
 static_assert(OnlyServerAndHostCarryServerFlags(),
               "a Player, Machine or Dev row must carry neither kRowServer nor kRowReplicated");
 static_assert(PlayerRowsAreBoundedAlone(), "every Player-scope row needs one CFG_BOUND, and no other row may have one");

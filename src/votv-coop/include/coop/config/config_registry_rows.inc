@@ -399,10 +399,11 @@ CFG_ENUM(net_max_players, "net.max_players", "net", "2", "2|4|8|16", "VOTVCOOP_N
     L10N_MARK("How many players this server seats, you included. Applies to the next joins; players already in "
     "stay, and a lower number never removes anyone."))
 CFG_SCOPE(net_max_players, Host)
-// Server-scope and live, but not replicated: nothing in a session reads the limit on a client (the browser
-// gets it from the master, and the host's admission reads it), so no row is sent. MTA tells its joined clients
-// the new maximum (CStaticFunctionDefinitions.cpp:10483); replicate this row when a client-side reader exists.
-CFG_ROWFLAGS(net_max_players, kRowServer | kRowLive)
+// Replicated for display, as net.allow_other_builds is: the host's admission is the only reader of the limit. A joined player's
+// session layer holds the host's value; no screen shows it to a joiner today (the settings screen hides every Server row from
+// a client). MTA tells its joined clients the new maximum (CStaticFunctionDefinitions.cpp:10483). A client's own value never
+// reaches the session.
+CFG_ROWFLAGS(net_max_players, kRowServer | kRowReplicated | kRowLive)
 CFG_LABEL(net_max_players, L10N_MARK("Player limit"))
 // The two rows the host tells the master (coop/net/announce_facts): server-scope and live, not replicated, since
 // nothing in a session reads either on a client; the browser gets both from the master.
