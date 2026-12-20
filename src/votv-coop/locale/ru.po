@@ -38,6 +38,22 @@ msgstr "%1$d/%2$d"
 msgid "%1$d/%2$d full"
 msgstr "заполнено %1$d/%2$d"
 
+#: src/coop/notice/hint_queue.cpp
+#, c-format
+msgid "%1$llu player joined the game"
+msgid_plural "%1$llu players joined the game"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: src/coop/notice/hint_queue.cpp
+#, c-format
+msgid "%1$llu player left the game"
+msgid_plural "%1$llu players left the game"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
 msgid "%1$s  |  %2$s"
@@ -144,6 +160,11 @@ msgstr "%1$s > %2$s: %3$s"
 #, fuzzy, c-format
 msgid "%1$s added %2$d points"
 msgstr "%1$s: добавлено очков: %2$d"
+
+#: src/coop/notice/hint_queue.cpp
+#, c-format
+msgid "%1$s and %2$s joined the game"
+msgstr ""
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -375,6 +396,11 @@ msgstr "%1$s%2$s  -- вам нужно обновиться"
 #, fuzzy, c-format
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "%1$s, скрыто вашими фильтрами: %2$d"
+
+#: src/coop/notice/hint_queue.cpp
+#, c-format
+msgid "%1$s, %2$s and %3$s joined the game"
+msgstr ""
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -2593,6 +2619,10 @@ msgstr "Показывать только то, что у меня уже ест
 msgid "Show other players' actions in chat"
 msgstr "Показывать действия других игроков в чате"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show player events as popups"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Show player names in the server list and search"
@@ -2627,6 +2657,10 @@ msgstr "Показывает строку в чате, когда другой �
 #, fuzzy
 msgid "Shows a small box with the connection's ping and packet counts."
 msgstr "Показывает небольшое окно с пингом соединения и счётчиками пакетов."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
+msgstr ""
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy

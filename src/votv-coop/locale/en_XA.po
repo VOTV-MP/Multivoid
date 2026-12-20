@@ -33,6 +33,18 @@ msgid "%1$d/%2$d full"
 msgstr "[[%1$d/%2$d full]]"
 
 #, c-format
+msgid "%1$llu player joined the game"
+msgid_plural "%1$llu players joined the game"
+msgstr[0] "[[%1$llu player joined the game]]"
+msgstr[1] "[[%1$llu players joined the game]]"
+
+#, c-format
+msgid "%1$llu player left the game"
+msgid_plural "%1$llu players left the game"
+msgstr[0] "[[%1$llu player left the game]]"
+msgstr[1] "[[%1$llu players left the game]]"
+
+#, c-format
 msgid "%1$s  |  %2$s"
 msgstr "[[%1$s  |  %2$s]]"
 
@@ -117,6 +129,10 @@ msgstr "[[%1$s > %2$s: %3$s]]"
 #, c-format
 msgid "%1$s added %2$d points"
 msgstr "[[%1$s added %2$d points]]"
+
+#, c-format
+msgid "%1$s and %2$s joined the game"
+msgstr "[[%1$s and %2$s joined the game]]"
 
 #, c-format
 msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
@@ -301,6 +317,10 @@ msgstr "[[%1$s%2$s  -- you must update]]"
 #, c-format
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "[[%1$s, %2$d hidden by your filters]]"
+
+#, c-format
+msgid "%1$s, %2$s and %3$s joined the game"
+msgstr "[[%1$s, %2$s and %3$s joined the game]]"
 
 #, c-format
 msgid "%1$u / %2$u objects"
@@ -1696,6 +1716,9 @@ msgstr "[[Show only what I already have]]"
 msgid "Show other players' actions in chat"
 msgstr "[[Show other players' actions in chat]]"
 
+msgid "Show player events as popups"
+msgstr "[[Show player events as popups]]"
+
 msgid "Show player names in the server list and search"
 msgstr "[[Show player names in the server list and search]]"
 
@@ -1718,6 +1741,9 @@ msgstr "[[Shows a chat line when another player does a shared action, such as de
 
 msgid "Shows a small box with the connection's ping and packet counts."
 msgstr "[[Shows a small box with the connection's ping and packet counts.]]"
+
+msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
+msgstr "[[Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead.]]"
 
 msgid "Shows servers that ask for a password."
 msgstr "[[Shows servers that ask for a password.]]"
