@@ -310,11 +310,11 @@ void BoundPress(void* menu) {
     GoP(PStep::Released);
 }
 
-// The host mode's two looks for the rig (`mp.py menudrill --shot-dir` captures the window on each `rig: SHOT <name>` line): the slot
-// screen with the bar, and the session window. The line is said once, the walk waits out the capture, then goes on.
+// The walk's looks for the rig (`mp.py menudrill --shot-dir` captures the window on each `rig: SHOT <name>` line): the game's
+// save notice, the slot screen with the bar, and the session window. The line is said once, the walk waits out the capture, then goes on.
 constexpr uint64_t kShotHoldMs = 2500;
 constexpr uint64_t kWindowSettleFrames = 30;   // the window's layout is given this many frames after it opens
-bool     g_shotSlot = false, g_shotWin = false;
+bool     g_shotNotice = false, g_shotSlot = false, g_shotWin = false;
 uint64_t g_shotHoldUntil = 0, g_windowFrame = 0;
 
 // True while the walk waits for the capture named `name`; says the line the first time it is asked.
@@ -558,6 +558,8 @@ void Tick() {
                 Go(Step::Measure);
                 return;
             }
+            // Shot first: the game's own modal, which the native dialogs take their look from.
+            if (Shooting("hs-notice", g_shotNotice, ::GetTickCount64())) return;
             UE_LOGI("hs_drill: the save notice is open; pressing Proceed");
             g_target = kNotice;
             g_noticeBound = false;
