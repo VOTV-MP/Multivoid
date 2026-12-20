@@ -3,6 +3,7 @@
 #include "harness/pump.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/dev/class_lifetime_probe.h"
@@ -136,6 +137,7 @@ void TickFrameTail() {
     coop::vidcam_hint::Install();  // the watch on the video camera overlay's state, for the HUD's hint line
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();
+    coop::hint_feed::Tick();   // the rows our system lines wait in, for the game's hint feed
     // The prop key index's watches' names, driven to resolve (the install itself is harness::Start's first
     // game-thread task); a latched read after that.
     coop::prop_key_index::Install();

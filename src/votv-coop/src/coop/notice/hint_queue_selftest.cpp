@@ -1,0 +1,176 @@
+// coop/notice/hint_queue_selftest.cpp -- the un-gated selftest of the hint pacing (coop/notice/hint_queue.h): its arithmetic is
+// pure, so each rule is driven against a clock the test moves and a recording emit. Run once per process (shape:
+// coop/comms/chat_rich_selftest.cpp). The English catalogue answers: a lookup that misses returns its msgid.
+
+#include "coop/notice/hint_queue.h"
+
+#include "ue_wrap/core/log.h"
+
+#include <string>
+#include <vector>
+
+namespace coop::hint_feed {
+namespace {
+
+struct Sink {
+    std::vector<Row> rows;
+    bool             show = true;
+};
+
+bool Take(void* ctx, const Row& row) {
+    Sink& s = *static_cast<Sink*>(ctx);
+    if (!s.show) return false;
+    s.rows.push_back(row);
+    return true;
+}
+
+void Add(Queue& q, const char* text, Kind kind, const char* actor, uint64_t now, uint64_t delay = 0) {
+    q.Add(text, kind, 0, actor, now, delay);
+}
+
+bool RunChecks() {
+    int checks = 0, failed = 0;
+    auto ok = [&](bool cond, const char* what) {
+        ++checks;
+        if (!cond) {
+            ++failed;
+            UE_LOGE("hint_queue selftest: FAIL -- %s", what);
+        }
+    };
+
+    {   // Three joins inside the window are one row naming all three; nothing shows before the window is over.
+        Queue q;
+        Sink s;
+        Add(q, "Ann joined the game", Kind::Join, "Ann", 0);
+        Add(q, "Bob joined the game", Kind::Join, "Bob", 300);
+        Add(q, "Cy joined the game", Kind::Join, "Cy", 600);
+        q.Tick(900, &Take, &s);
+        ok(s.rows.empty(), "a window still open shows nothing");
+        q.Tick(1000, &Take, &s);
+        ok(s.rows.size() == 1, "three joins in one window are one row");
+        const std::string& t = s.rows.empty() ? std::string() : s.rows[0].text;
+        ok(t.find("Ann") != std::string::npos && t.find("Bob") != std::string::npos && t.find("Cy") != std::string::npos,
+           "the row names the three");
+        ok(q.Tally().merged == 2, "two lines were folded into the first");
+    }
+    {   // A fourth name becomes a count; leavers are counted; a lone line keeps its own text.
+        Queue q;
+        Sink s;
+        for (const char* n : {"A", "B", "C", "D"}) Add(q, "x", Kind::Join, n, 0);
+        Add(q, "Ann left the game", Kind::Leave, "Ann", 0);
+        Add(q, "Bob left the game", Kind::Leave, "Bob", 0);
+        Add(q, "Cy left the game", Kind::Presence, "", 0);
+        q.Tick(1000, &Take, &s);
+        ok(s.rows.size() == 3, "a window per kind");
+        bool four = false, two = false, solo = false;
+        for (const Row& r : s.rows) {
+            four = four || (r.kind == Kind::Join && r.text.find('4') != std::string::npos);
+            two = two || (r.kind == Kind::Leave && r.text.find('2') != std::string::npos);
+            solo = solo || r.text == "Cy left the game";
+        }
+        ok(four, "four joiners are a count");
+        ok(two, "two leavers are a count");
+        ok(solo, "a line without an actor keeps its text");
+    }
+    {   // A second line from the same actor is not a second player; one line stays as the caller wrote it.
+        Queue q;
+        Sink s;
+        Add(q, "Ann joined the game", Kind::Join, "Ann", 0);
+        Add(q, "Ann joined the game", Kind::Join, "Ann", 100);
+        q.Tick(1000, &Take, &s);
+        ok(s.rows.size() == 1 && s.rows[0].text == "Ann joined the game", "one actor twice is one line as said");
+    }
+    {   // No coalescing: every line its own row.
+        QueueConfig cfg;
+        cfg.windowMs = 0;
+        Queue q(cfg);
+        Sink s;
+        Add(q, "Ann joined the game", Kind::Join, "Ann", 0);
+        Add(q, "Bob joined the game", Kind::Join, "Bob", 0);
+        Add(q, "Cy joined the game", Kind::Join, "Cy", 0);
+        q.Tick(0, &Take, &s);
+        ok(s.rows.size() == 3, "without a window three joins are three rows");
+    }
+    {   // The same text is not repeated while it stands, and is said again after its life.
+        Queue q;
+        Sink s;
+        Add(q, "Too far", Kind::Refusal, "", 0);
+        q.Tick(1000, &Take, &s);
+        Add(q, "Too far", Kind::Refusal, "", 2000);
+        q.Tick(3000, &Take, &s);
+        ok(s.rows.size() == 1 && q.Tally().deduped == 1, "a standing text is not repeated");
+        Add(q, "Too far", Kind::Refusal, "", 11000);
+        q.Tick(12000, &Take, &s);
+        ok(s.rows.size() == 2, "the text is said again once its row's life is over");
+    }
+    {   // The cap: five different kinds leave three standing and two waiting; with the three still standing, a wait past its
+        // bound is dropped and counted.
+        QueueConfig cfg;
+        cfg.lifeMs = 30000;
+        Queue q(cfg);
+        Sink s;
+        Add(q, "a", Kind::Join, "", 0);
+        Add(q, "b", Kind::Leave, "", 0);
+        Add(q, "c", Kind::Presence, "", 0);
+        Add(q, "d", Kind::Refusal, "", 0);
+        Add(q, "e", Kind::HostNotice, "", 0);
+        q.Tick(1000, &Take, &s);
+        ok(q.Standing() == 3 && q.Waiting() == 2 && s.rows.size() == 3, "five lines: three stand, two wait");
+        q.Tick(11001, &Take, &s);
+        ok(q.Tally().dropped == 2 && q.Waiting() == 0 && s.rows.size() == 3, "a wait past its bound is dropped and counted");
+    }
+    {   // A waiting row takes a place when one frees inside its bound.
+        QueueConfig cfg;
+        cfg.lifeMs = 4000;
+        Queue q(cfg);
+        Sink s;
+        Add(q, "a", Kind::Join, "", 0);
+        Add(q, "b", Kind::Leave, "", 0);
+        Add(q, "c", Kind::Presence, "", 0);
+        Add(q, "d", Kind::Refusal, "", 0);
+        q.Tick(1000, &Take, &s);
+        ok(q.Standing() == 3 && q.Waiting() == 1, "four lines: three stand, one waits");
+        q.Tick(5000, &Take, &s);
+        ok(s.rows.size() == 4 && q.Waiting() == 0, "the waiting row stood when a place freed");
+    }
+    {   // A delayed line enters its window when due.
+        Queue q;
+        Sink s;
+        Add(q, "Joined Ann's game", Kind::Presence, "", 0, 5000);
+        q.Tick(4000, &Take, &s);
+        ok(s.rows.empty() && q.Waiting() == 0, "a delayed line is not in the feed before it is due");
+        q.Tick(5000, &Take, &s);
+        ok(s.rows.empty(), "...and opens its window when it is");
+        q.Tick(6000, &Take, &s);
+        ok(s.rows.size() == 1, "...and shows when the window is over");
+    }
+    {   // A row the feed could not show is counted and not retried.
+        Queue q;
+        Sink s;
+        s.show = false;
+        Add(q, "a", Kind::Join, "", 0);
+        q.Tick(1000, &Take, &s);
+        ok(q.Tally().refused == 1 && q.Standing() == 0 && q.Waiting() == 0, "a refused row is counted and gone");
+    }
+    {   // Lines of one window at different levels show at the highest.
+        Queue q;
+        Sink s;
+        q.Add("a", Kind::Refusal, 0, "", 0);
+        q.Add("b", Kind::Refusal, 2, "", 100);
+        q.Tick(1000, &Take, &s);
+        ok(s.rows.size() == 1 && s.rows[0].level == 2 && s.rows[0].text == "a\nb", "one row, the highest level, both lines");
+    }
+
+    if (failed == 0) UE_LOGI("hint_queue selftest: ALL PASS (%d checks)", checks);
+    else UE_LOGE("hint_queue selftest: %d/%d checks FAILED", failed, checks);
+    return failed == 0;
+}
+
+}  // namespace
+
+bool RunSelftest() {
+    static const bool s_passed = RunChecks();
+    return s_passed;
+}
+
+}  // namespace coop::hint_feed

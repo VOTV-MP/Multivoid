@@ -228,6 +228,11 @@ CFG_FLAG(ui_chat_skin_changes, "ui.chat.skin_changes", "ui", true, nullptr,
     "Show a chat line when another player changes their skin. This player's own view; the host's "
     "chat.skin_changes turns the lines off for everyone.")
 CFG_SCOPE(ui_chat_skin_changes, Machine)
+CFG_FLAG(ui_events_as_popups, "ui.events_as_popups", "ui", true, nullptr,
+    "Show other players' joins and leaves, the host's notices and the game's refusals of your own actions as the game's own "
+    "popups. Off, or while the game's own popups setting is off, they appear in the chat instead.")
+CFG_SCOPE(ui_events_as_popups, Player)
+CFG_BOUND(ui_events_as_popups, Unbounded, "none by design: it changes only where this player is shown the lines")
 CFG_STRING(ui_language, "ui.language", "ui", "auto", "VOTVCOOP_UI_LANGUAGE", false,
     "The language of the mod's own interface: auto follows the Windows display language, or name "
     "a locale such as zh_CN. A language without a catalogue shows English. Takes effect at the "

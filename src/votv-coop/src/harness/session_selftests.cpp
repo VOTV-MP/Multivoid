@@ -29,6 +29,7 @@
 #include "coop/net/peer_identity.h"
 #include "coop/net/receive_budget.h"
 #include "coop/net/stream_slot.h"
+#include "coop/notice/hint_queue.h"
 #include "coop/object_content/content.h"
 #include "coop/permissions/permissions_selftest.h"
 #include "coop/player/hand_history.h"
@@ -160,6 +161,9 @@ void RunAll() {
     coop::ban_list::RunSelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
+    // And the pacing of our rows in the game's hint feed: a burst is one row, a standing text is not repeated, three stand at once
+    // and the rest wait. Pure arithmetic over a clock the test moves; a wrong rule floods the screen without crashing.
+    coop::hint_feed::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

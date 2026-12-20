@@ -170,6 +170,7 @@ static bool SettingByte(SettingBit& s, uint8_t*& byte, uint8_t& mask) {
 
 static SettingBit g_autoGetup{L"autoGetup_", 10, "autoGetup", -1, 0, false};
 static SettingBit g_autoScreenshot{L"autoscreenshot_", 15, "autoscreenshot", -1, 0, false};
+static SettingBit g_enablePopups{L"M_enablePopups_", 15, "enablePopups", -1, 0, false};
 
 static bool ReadSetting(SettingBit& s, bool& on) {
     uint8_t* b = nullptr;
@@ -191,6 +192,8 @@ bool ReadSettingsAutoGetup(bool& on) { return ReadSetting(g_autoGetup, on); }
 bool SetSettingsAutoGetup(bool on) { return WriteSetting(g_autoGetup, on); }
 bool ReadSettingsAutoscreenshot(bool& on) { return ReadSetting(g_autoScreenshot, on); }
 bool SetSettingsAutoscreenshot(bool on) { return WriteSetting(g_autoScreenshot, on); }
+bool ReadSettingsEnablePopups(bool& on) { return ReadSetting(g_enablePopups, on); }
+bool SetSettingsEnablePopups(bool on) { return WriteSetting(g_enablePopups, on); }
 
 bool KeybindDisplayName(const wchar_t* name, std::wstring& out) {
     void* p = Profile();
