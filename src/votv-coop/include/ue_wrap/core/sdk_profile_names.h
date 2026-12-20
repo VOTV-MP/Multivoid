@@ -405,6 +405,7 @@ inline constexpr const wchar_t* AddChildToVerticalBoxFn = L"AddChildToVerticalBo
 inline constexpr const wchar_t* SetWidgetFn = L"SetWidget";            // UWidgetComponent::SetWidget(UUserWidget*)
 inline constexpr const wchar_t* FontName = L"Roboto";                  // /Engine/EngineFonts/Roboto.Roboto
 inline constexpr const wchar_t* FontClassName = L"Font";
+inline constexpr const wchar_t* MenuFontTypeface = L"Font";            // font_ui's one typeface (FSlateFontInfo::TypefaceFontName), named by every text of the save screen's Attention window
 inline constexpr const wchar_t* MenuFontName = L"font_ui";             // /Game/main/fonts/font_ui (Share Tech Mono), the game's menu and subtitle font, size 16 on the menu labels
 // The screen-space HUD feed (a UUserWidget added to the viewport, not a world WidgetComponent).
 inline constexpr const wchar_t* AddToViewportFn = L"AddToViewport";        // UUserWidget::AddToViewport(int32 ZOrder)

@@ -199,6 +199,7 @@ inline constexpr size_t UTextBlock_ShadowColorAndOpacity = 0x0270;  // FLinearCo
 inline constexpr size_t UTextLayoutWidget_Justification = 0x010B;  // TEnumAsByte<ETextJustify> (1=Center)
 inline constexpr size_t FSlateFontInfo_Size = 0x48;            // within UTextBlock_Font
 inline constexpr size_t FSlateFontInfo_OutlineSettings = 0x10; // FFontOutlineSettings (size 0x20) within FSlateFontInfo. SlateCore.hpp:313
+inline constexpr size_t FSlateFontInfo_TypefaceFontName = 0x40; // FName within FSlateFontInfo. SlateCore.hpp:314
 inline constexpr size_t FFontOutlineSettings_OutlineSize  = 0x00; // int32 within FFontOutlineSettings. SlateCore.hpp:161
 inline constexpr size_t FFontOutlineSettings_OutlineColor = 0x10; // FLinearColor within FFontOutlineSettings. SlateCore.hpp:165
 inline constexpr size_t FSlateColor_ColorUseRule = 0x10;       // within UTextBlock_ColorAndOpacity (0=UseColor_Specified)

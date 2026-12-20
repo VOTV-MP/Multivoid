@@ -593,9 +593,6 @@ msgstr "[[Bring them here]]"
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
 
-msgid "COULD NOT CONNECT"
-msgstr "[[COULD NOT CONNECT]]"
-
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
@@ -699,6 +696,9 @@ msgstr "[[Cosmetic]]"
 msgid "Could not compute the password proof on this machine."
 msgstr "[[Could not compute the password proof on this machine.]]"
 
+msgid "Could not connect"
+msgstr "[[Could not connect]]"
+
 msgid "Could not connect to that address -- check it, or another action is already in flight."
 msgstr "[[Could not connect to that address -- check it, or another action is already in flight.]]"
 
@@ -795,9 +795,6 @@ msgstr "[[Custom server list]]"
 msgid "Cyan"
 msgstr "[[Cyan]]"
 
-msgid "DISCONNECTED"
-msgstr "[[DISCONNECTED]]"
-
 msgid "Dangerous"
 msgstr "[[Dangerous]]"
 
@@ -819,6 +816,9 @@ msgstr "[[Direct]]"
 
 msgid "Disabled"
 msgstr "[[Disabled]]"
+
+msgid "Disconnected"
+msgstr "[[Disconnected]]"
 
 msgid "Don't show custom content"
 msgstr "[[Don't show custom content]]"
@@ -1091,9 +1091,6 @@ msgstr "[[Locked]]"
 msgid "Looking up %s"
 msgstr "[[Looking up %s]]"
 
-msgid "MOD INSTALL PROBLEM"
-msgstr "[[MOD INSTALL PROBLEM]]"
-
 msgid "MULTIPLAYER"
 msgstr "[[MULTIPLAYER]]"
 
@@ -1126,6 +1123,9 @@ msgstr "[[Microphone]]"
 
 msgid "Microphone boost"
 msgstr "[[Microphone boost]]"
+
+msgid "Mod install problem"
+msgstr "[[Mod install problem]]"
 
 msgid "Mod interface size"
 msgstr "[[Mod interface size]]"
@@ -2424,14 +2424,14 @@ msgstr "[[UFO drops a car (ufoDropper_car_C)]]"
 msgid "UFO drops a tank + pig"
 msgstr "[[UFO drops a tank + pig]]"
 
-msgid "UNTESTED GAME VERSION"
-msgstr "[[UNTESTED GAME VERSION]]"
-
 msgid "Unknown settings (nothing reads these)"
 msgstr "[[Unknown settings (nothing reads these)]]"
 
 msgid "Unstuck"
 msgstr "[[Unstuck]]"
+
+msgid "Untested game version"
+msgstr "[[Untested game version]]"
 
 #, c-format
 msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"

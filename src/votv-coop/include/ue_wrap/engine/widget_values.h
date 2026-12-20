@@ -39,6 +39,13 @@ bool IsInViewport(void* userWidget, bool& out);
 // is null.
 bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba);
 
+// A text block's typeface: the named face of its font (font_ui has one, "Font"), where a fresh block carries the engine's own
+// default face name. A raw write into the block's font info, so call it before the block is attached, as StyleTextBlock is.
+// The member's offset is asked of reflection and checked against the dump's (the profile); a mismatch refuses every write,
+// said once. A name the font does not hold draws the font's default face. False when refused, the name is empty or the block
+// is null.
+bool SetTextTypeface(void* textBlock, const wchar_t* faceName);
+
 // UWidget::ForceLayoutPrepass: the widget's desired size is worked out now, from its built Slate widget (a widget that is in
 // no live panel has none: this does nothing and its desired size reads zero). Read the size with umg::WidgetDesiredSize.
 bool ForceLayoutPrepass(void* widget);

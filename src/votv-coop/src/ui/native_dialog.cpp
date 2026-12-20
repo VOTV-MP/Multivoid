@@ -1,9 +1,11 @@
-// ui/native_dialog.cpp -- see ui/native_dialog.h. The layout is ui_mess_C's (measured from the game's own widget): a
-// 0.5-black scrim, a window filled with inst_uiBackground and framed by inst_uiBorder, a 32-high title band, the message,
-// and 128x64 buttons whose tops sit 32 above the window's bottom edge. The window and the button row are two slots of one
-// overlay: the row is bottom-aligned, so it overlaps the window by layout, and a later overlay slot paints above all of
-// the earlier one, so the row is hit-tested first. Only the buttons, the check buttons, the (?) marks, the scroll box and the
-// scrim take the pointer; every other widget is hit-test invisible.
+// ui/native_dialog.cpp -- see ui/native_dialog.h. The look is the game's "Attention" window, the save screen's
+// canvas_saveMessage in ui_saveSlots_C (measured from its widget tree): a 0.5-black scrim, a window filled with
+// inst_uiBackground and framed by inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner frame), the
+// message in font_ui 16, and plain 200x100 buttons whose tops sit 50 above the window's bottom edge, so only their lower half
+// shows, hanging 50 below the frame. The window and the button row are two slots of one overlay: the row is the first slot,
+// bottom-aligned, so the window paints over its upper half, and every part of the window over that half is hit-test invisible
+// (Passive or Inert), so a click on the visible half reaches the button. Only the buttons, the check buttons, the (?) marks,
+// the scroll box and the scrim take the pointer.
 
 #include "ui/native_dialog.h"
 
@@ -20,6 +22,7 @@
 #include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/slate_brush.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/engine/widget_click.h"
 
 #include <algorithm>
@@ -42,21 +45,29 @@ namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 namespace GT = ue_wrap::game_thread;
 
-constexpr float kTitleBandPx = 32.f;   // ui_mess: the title band's height
-constexpr float kButtonW = 128.f;      // ui_mess: each button is 128 x 64 ...
-constexpr float kButtonH = 64.f;
-constexpr float kOverhangPx = 32.f;    // ... and hangs this far below the window's bottom edge
+constexpr float kTitleBandPx = 60.f;   // Attention: the title band's height
+constexpr float kTitleMarginPx = 10.f; // the title's margin
+constexpr float kFrameInsetPx = 4.f;   // the inner frames' inset from the window's edge (the title's frame, the body)
+constexpr float kButtonW = 200.f;      // Attention: the button is 200 x 100 ...
+constexpr float kButtonH = 100.f;
+constexpr float kOverhangPx = 50.f;    // ... its top 50 above the window's bottom edge, so it hangs 50 below
+constexpr float kButtonGapPx = 16.f;   // between the two buttons
+constexpr float kLabelTopPx = 25.f;    // a button label's top padding
 constexpr float kBodyCapPx = 400.f;    // the message scrolls past this height
-constexpr float kSidePx = 14.f;        // the message's side margin, as in the approved frames
-constexpr float kLabelSidePx = 28.f;   // a button label's side margin in ui_mess
-constexpr float kBottomRoomPx = 48.f;  // under the message: the buttons' overhang and a gap
+constexpr float kBodyMarginPx = 6.f;   // the message's margin
+constexpr float kBottomRoomPx = 50.f;  // under the message: the button's hidden upper half
 constexpr uint8_t kHitTestInvisible = 3;      // ESlateVisibility: this widget and its children take no pointer
 constexpr uint8_t kSelfHitTestInvisible = 4;  // ... this widget takes none, its children still do
-constexpr float kCheckBoxPx = 20.f;    // a check's picture: a line of 12 px text, not a settings row's 32
+constexpr float kCheckLeftPx = 7.f;    // a check line's left edge past the body's inset (the game's checkbox sits at x 11)
 constexpr float kCheckGapPx = 8.f;     // above each check line, and between a check's parts
 constexpr float kMarkGapPx = 6.f;      // between a line's text and its (?)
 constexpr float kChecksReservePx = 120.f;  // a check's picture, its (?) and the margins: what its label's width gives up
-constexpr int32_t kTitlePx = 16, kBodyPx = 12, kLabelPx = 12;
+constexpr int32_t kTitlePx = 32, kBodyPx = 16, kLabelPx = 16;
+constexpr int32_t kButtonLabelPx = 24;     // the engine's default text size: Attention's button label sets none
+
+// Attention's own colours, linear as authored: the button label and the check label.
+const ue_wrap::FLinearColor kButtonLabelTone{1.f, 0.2f, 0.f, 1.f};
+const ue_wrap::FLinearColor kCheckLabelTone{1.f, 0.5f, 0.f, 1.f};
 
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
 
@@ -200,18 +211,16 @@ void* FillImage(void* overlay, void* material, const ue_wrap::FLinearColor& flat
     return img;
 }
 
+// The game's typeface on a text block that StyleTextBlock dressed; before the tree is shown, as the style is.
+void Face(void* textBlock) { U::SetTextTypeface(textBlock, P::name::MenuFontTypeface); }
+
 // A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
-// through the widget's own tooltip; `ghost` is its twin that draws nothing and only keeps the room (the gap on its other
-// side), so a line of text between the two stays centred.
-void* AddHelpMark(void* hbox, const std::string& help, bool ghost) {
+// through the widget's own tooltip.
+void* AddHelpMark(void* hbox, const std::string& help) {
     void* mark = NS::AddText(hbox, L"(?)", kBodyPx, NS::Dim(), NS::kJustCenter, 0.f);
     if (!mark) return nullptr;
+    Face(mark);
     NS::SetHSlot(NS::SlotOf(mark), 0.f, NS::kCenter, NS::kCenter);
-    if (ghost) {
-        NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kMarkGapPx, 0.f);
-        E::SetWidgetVisibility(mark, 2);   // Hidden: no pixels, the same width
-        return mark;
-    }
     NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, kMarkGapPx, 0.f, 0.f, 0.f);
     E::SetWidgetVisibility(mark, 0);       // Visible: the hover must reach it
     // Each tooltip mints an FText that is kept on purpose (ftext_utils.cpp:106-108), bounded by the dialog's lines.
@@ -228,6 +237,7 @@ void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_w
     void* t = box ? Spawn(P::name::TextBlockClass, box) : nullptr;
     if (!box || !t) return nullptr;
     U::StyleTextBlock(t, px, tone, justify);
+    Face(t);
     E::SetWidgetText(t, W(text).c_str());
     U::SetAutoWrapText(t, true);
     U::SetSizeBoxMaxWidth(box, maxW);
@@ -238,24 +248,26 @@ void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_w
     return box;
 }
 
-// One check's line: [the game's checkbox picture][label][(?)], centred in `col`. False when a widget did not spawn.
+// One check's line: [the game's checkbox picture, 32 px][label][(?)], at the left of `col`. False when a widget did not spawn.
 bool BuildCheck(void* col, const Check& check, float labelMaxW, CheckParts& out) {
     void* hb = Spawn(L"HorizontalBox", col);
     if (!hb) return false;
-    void* vslot = NS::AddVFill(col, hb, 0.f, NS::kCenter, NS::kTop);
-    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kSidePx, kCheckGapPx, kSidePx, 0.f);
+    void* vslot = NS::AddVFill(col, hb, 0.f, NS::kLeft, NS::kTop);
+    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kCheckLeftPx, kCheckGapPx, kBodyMarginPx, 0.f);
     Passive(hb);
     NR::Row row;
     row.controls = hb;
-    out.button = NR::BuildCheckButton(row, &out.image, kCheckBoxPx);
+    out.button = NR::BuildCheckButton(row, &out.image);
     if (!out.button) return false;
     NR::SetCheck(out.image, check.on);
-    if (!AddWrappedText(hb, check.label, kLabelPx, NS::BtnLabel(), NS::kJustLeft, labelMaxW, kCheckGapPx)) return false;
-    if (!check.help.empty() && !AddHelpMark(hb, check.help, false)) return false;
+    if (!AddWrappedText(hb, check.label, kLabelPx, kCheckLabelTone, NS::kJustLeft, labelMaxW, kCheckGapPx)) return false;
+    if (!check.help.empty() && !AddHelpMark(hb, check.help)) return false;
     return true;
 }
 
-void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spec) {
+// One plain button of the game's Attention window: 200 wide at least (a long label widens it), 100 high, the label at the
+// engine's default size 24 with a 25 top padding. `gapAfter` is the room kept to the next button's left.
+void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spec, float gapAfter) {
     void* box = Spawn(L"SizeBox", row);
     void* btn = box ? Spawn(P::name::ButtonClass, box) : nullptr;
     void* label = btn ? Spawn(P::name::TextBlockClass, btn) : nullptr;
@@ -269,19 +281,21 @@ void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spe
         look.rolloverSound = art.rolloverSound;
         SB::SetButtonStyle(btn, look);
     }
-    U::StyleTextBlock(label, kLabelPx, NS::BtnLabel(), NS::kJustCenter);
+    U::StyleTextBlock(label, kButtonLabelPx, kButtonLabelTone, NS::kJustCenter);
+    Face(label);
     E::SetWidgetText(label, W(spec.label).c_str());
     U::SetContent(btn, label);
     if (void* cslot = NS::SlotOf(label)) {
         auto* cs = reinterpret_cast<uint8_t*>(cslot);
         *(cs + P::off::UButtonSlot_HAlign) = NS::kCenter;
         *(cs + P::off::UButtonSlot_VAlign) = NS::kCenter;
-        NS::SetSlotPadding(cslot, P::off::UButtonSlot_Padding, kLabelSidePx, 6.f, kLabelSidePx, 6.f);
+        NS::SetSlotPadding(cslot, P::off::UButtonSlot_Padding, 0.f, kLabelTopPx, 0.f, 0.f);
     }
     U::SetContent(box, btn);
     // A focused button is pressed by Space or Enter: the dialog's keys are the surface's, and the click counts only by pointer.
     *(reinterpret_cast<uint8_t*>(btn) + P::off::UButton_IsFocusable) = 0;
-    NS::AddHFill(row, box, 0.f, NS::kFill, NS::kFill);
+    void* slot = NS::AddHFill(row, box, 0.f, NS::kFill, NS::kFill);
+    NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, gapAfter, 0.f);
     Passive(box);
     return btn;
 }
@@ -305,18 +319,24 @@ bool Build(Shown& out) {
     U::AddChild(ovl, scrim);
     CenterSlot(scrim, NS::kFill, NS::kFill);
 
-    // The stack: a fixed width, in the middle of the screen, an Overlay of two slots: the window and the button row. An
-    // Overlay paints each later slot above everything the earlier one drew, so the row is above the window's deep
-    // descendants for the pointer (a box panel paints its children from one layer and the deepest wins the hit).
+    // The stack: a fixed width, in the middle of the screen, an Overlay of two slots: the button row FIRST, then the window,
+    // so the window paints over the row's upper half (the game's button sits under its window's parts the same way). Every
+    // window widget over that half is Passive or Inert, so the pointer reaches the button's visible half.
     // The window's slot keeps the overhang's room above and below, so the window sits where it would with nothing hanging.
     void* winBox = Spawn(L"SizeBox", ovl);
     void* stack = winBox ? Spawn(L"Overlay", winBox) : nullptr;
+    void* row = stack ? Spawn(L"HorizontalBox", stack) : nullptr;
     void* win = stack ? Spawn(L"Overlay", stack) : nullptr;
-    if (!winBox || !stack || !win) return false;
+    if (!winBox || !stack || !row || !win) return false;
     U::SetSizeBoxWidth(winBox, static_cast<float>(spec.width));
     U::SetContent(winBox, stack);
     U::AddChild(ovl, winBox);
     CenterSlot(winBox, NS::kCenter, NS::kCenter);
+    // The buttons: centred and bottom-aligned, 100 high, so the row's top is 50 above the window's bottom edge and 50 of it
+    // hangs below. The Back button sits left of the Confirm one.
+    U::AddChild(stack, row);
+    CenterSlot(row, NS::kCenter, NS::kBottom);
+    Passive(row);
     U::AddChild(stack, win);
     CenterSlot(win, NS::kFill, NS::kFill);
     NS::SetSlotPadding(NS::SlotOf(win), P::off::UOverlaySlot_Padding, 0.f, kOverhangPx, 0.f, kOverhangPx);
@@ -332,20 +352,27 @@ bool Build(Shown& out) {
     U::AddChild(win, col);
     Passive(col);
     CenterSlot(col, NS::kFill, NS::kFill);
-    NS::SetSlotPadding(NS::SlotOf(col), P::off::UOverlaySlot_Padding, NS::kNativeRingPx, NS::kNativeRingPx,
-                       NS::kNativeRingPx, NS::kNativeRingPx);
+    NS::SetSlotPadding(NS::SlotOf(col), P::off::UOverlaySlot_Padding, kFrameInsetPx, 0.f, kFrameInsetPx, 0.f);
 
-    // The title band.
+    // The title band: 60 high at the window's top, the title centred with its margin, an inner frame inset 4 from the left,
+    // top and right over it. The window's own fill shows through; the band has none.
     void* band = Spawn(L"SizeBox", col);
     void* bandOvl = band ? Spawn(L"Overlay", band) : nullptr;
     if (!band || !bandOvl) return false;
     U::SetSizeBoxHeight(band, kTitleBandPx);
     U::SetContent(band, bandOvl);
     Passive(bandOvl);
-    FillImage(bandOvl, haveArt ? art.background : nullptr, NS::Panel());
-    if (void* title = NS::AddText(bandOvl, W(spec.title).c_str(), kTitlePx, NS::Hover(), NS::kJustCenter, 0.f)) {
+    if (haveArt) {
+        void* titleFrame = FillImage(bandOvl, art.border, NS::Border());
+        if (titleFrame)
+            NS::SetSlotPadding(NS::SlotOf(titleFrame), P::off::UOverlaySlot_Padding, 0.f, kFrameInsetPx, 0.f, 0.f);
+    }
+    if (void* title = NS::AddText(bandOvl, W(spec.title).c_str(), kTitlePx, NS::Text(), NS::kJustCenter, 0.f)) {
+        Face(title);
         Inert(title);
         CenterSlot(title, NS::kFill, NS::kCenter);
+        NS::SetSlotPadding(NS::SlotOf(title), P::off::UOverlaySlot_Padding, kTitleMarginPx, kTitleMarginPx, kTitleMarginPx,
+                           kTitleMarginPx);
     }
     NS::AddVFill(col, band, 0.f, NS::kFill, NS::kTop);
     Passive(band);
@@ -367,26 +394,27 @@ bool Build(Shown& out) {
         const ue_wrap::FLinearColor tone = line.tone == Tone::Body ? NS::Text() : NS::Dim();
         void* slot = nullptr;
         if (line.help.empty()) {
-            void* t = NS::AddText(lines, W(line.text).c_str(), kBodyPx, tone, NS::kJustCenter, 0.f);
+            void* t = NS::AddText(lines, W(line.text).c_str(), kBodyPx, tone, NS::kJustLeft, 0.f);
             if (!t) return false;
+            Face(t);
             Inert(t);
             U::SetAutoWrapText(t, true);
             slot = NS::SlotOf(t);
         } else {
-            // One centred group: [a hidden twin of the (?)][the text][the (?)]. The text takes its content's width and wraps
-            // at the dialog width less the margins, so the (?) sits right after it and the text stays centred.
+            // One left-aligned group: [the text][the (?)]. The text takes its content's width and wraps at the dialog width
+            // less the margins, so the (?) sits right after it.
             void* hb = Spawn(L"HorizontalBox", lines);
             if (!hb) return false;
-            slot = NS::AddVFill(lines, hb, 0.f, NS::kCenter, NS::kTop);
+            slot = NS::AddVFill(lines, hb, 0.f, NS::kLeft, NS::kTop);
             Passive(hb);
-            if (!AddHelpMark(hb, line.help, true)) return false;
-            if (!AddWrappedText(hb, line.text, kBodyPx, tone, NS::kJustCenter, labelMaxW, 0.f)) return false;
-            if (!AddHelpMark(hb, line.help, false)) return false;
+            if (!AddWrappedText(hb, line.text, kBodyPx, tone, NS::kJustLeft, labelMaxW, 0.f)) return false;
+            if (!AddHelpMark(hb, line.help)) return false;
         }
-        // A gap where the tone changes and above the first line; lines of one tone sit together.
-        const bool gap = i == 0 || spec.body[i - 1].tone != line.tone;
-        NS::SetVSlot(slot, 0.f, line.help.empty() ? NS::kFill : NS::kCenter, NS::kTop);
-        NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kSidePx, gap ? 10.f : 0.f, kSidePx, 0.f);
+        // The body's margin above the first line, a gap where the tone changes; lines of one tone sit together.
+        const bool gap = i > 0 && spec.body[i - 1].tone != line.tone;
+        const float above = i == 0 ? kBodyMarginPx : (gap ? 10.f : 0.f);
+        NS::SetVSlot(slot, 0.f, line.help.empty() ? NS::kFill : NS::kLeft, NS::kTop);
+        NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kBodyMarginPx, above, kBodyMarginPx, 0.f);
     }
     // The checks: lines under the message, outside the scroll box so they stay in view.
     for (const Check& check : spec.checks) {
@@ -400,20 +428,14 @@ bool Build(Shown& out) {
     NS::AddVFill(col, room, 0.f, NS::kFill, NS::kTop);
     Inert(room);    // a childless leaf: nothing in it is a button
 
-    // The buttons: the stack's second slot, centred and bottom-aligned, taller than the window's bottom margin so it
-    // covers the window's last overhang px and hangs the rest below. A later slot, it is drawn over the window and
-    // hit-tested before it. The Back button sits left of the Confirm one.
-    void* row = Spawn(L"HorizontalBox", stack);
-    if (!row) return false;
-    U::AddChild(stack, row);
-    CenterSlot(row, NS::kCenter, NS::kBottom);
-    Passive(row);
+    // The buttons, into the row the stack holds first: Back at the left, Confirm at the right, kButtonGapPx apart.
     std::vector<size_t> order(spec.buttons.size());
     for (size_t i = 0; i < order.size(); ++i) order[i] = i;
     std::stable_sort(order.begin(), order.end(),
                      [&](size_t a, size_t b) { return spec.buttons[a].role == Role::Back && spec.buttons[b].role != Role::Back; });
-    for (size_t i : order) {
-        void* btn = BuildButton(row, art, haveArt, spec.buttons[i]);
+    for (size_t k = 0; k < order.size(); ++k) {
+        const size_t i = order[k];
+        void* btn = BuildButton(row, art, haveArt, spec.buttons[i], k + 1 < order.size() ? kButtonGapPx : 0.f);
         if (!btn) return false;
         out.buttons.push_back(btn);
         out.specIndex.push_back(i);

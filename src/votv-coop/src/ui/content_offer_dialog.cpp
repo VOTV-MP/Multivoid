@@ -91,7 +91,6 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     ND::Spec spec;
     spec.tag = kTag;
     spec.title = l10n::T("This server has custom content");
-    spec.width = 560;
     // A download is consent: a stray Enter must not give it. Escape is Not now. The native_dialog_drill's red arm leaves
     // Enter on, as the kit's default has it, so the drill's Enter check must fail.
     spec.enterAnswers = coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::OfferEnter);

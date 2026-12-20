@@ -824,11 +824,6 @@ msgstr "Перенести ко мне"
 msgid "Building is done by the host for now."
 msgstr "Пока строит только хост."
 
-#: src/ui/end_reason_dialog.cpp
-#, fuzzy
-msgid "COULD NOT CONNECT"
-msgstr "НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ"
-
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -994,6 +989,11 @@ msgstr "Косметическое"
 msgid "Could not compute the password proof on this machine."
 msgstr "Не удалось вычислить подтверждение пароля на этом компьютере."
 
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy
+msgid "Could not connect"
+msgstr "Не удалось подключиться"
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Could not connect to that address -- check it, or another action is already in flight."
@@ -1150,11 +1150,6 @@ msgstr "Свой список серверов"
 msgid "Cyan"
 msgstr "Голубой"
 
-#: src/ui/end_reason_dialog.cpp
-#, fuzzy
-msgid "DISCONNECTED"
-msgstr "ОТКЛЮЧЕНО"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Dangerous"
@@ -1188,6 +1183,11 @@ msgstr "Напрямую"
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Disabled"
+msgstr "Отключено"
+
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy
+msgid "Disconnected"
 msgstr "Отключено"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1628,11 +1628,6 @@ msgstr "Заблокировано"
 msgid "Looking up %s"
 msgstr "Поиск %s"
 
-#: src/ui/boot_warning_dialog.cpp
-#, fuzzy
-msgid "MOD INSTALL PROBLEM"
-msgstr "ПРОБЛЕМА С УСТАНОВКОЙ МОДА"
-
 #: src/ui/loading_screen.cpp
 #, fuzzy
 msgid "MULTIPLAYER"
@@ -1687,6 +1682,11 @@ msgstr "Микрофон"
 #, fuzzy
 msgid "Microphone boost"
 msgstr "Усиление микрофона"
+
+#: src/ui/boot_warning_dialog.cpp
+#, fuzzy
+msgid "Mod install problem"
+msgstr "Проблема с установкой мода"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3768,11 +3768,6 @@ msgstr "НЛО сбрасывает машину (ufoDropper_car_C)"
 msgid "UFO drops a tank + pig"
 msgstr "НЛО сбрасывает танк и свинью"
 
-#: src/ui/game_build_dialog.cpp
-#, fuzzy
-msgid "UNTESTED GAME VERSION"
-msgstr "НЕПРОВЕРЕННАЯ ВЕРСИЯ ИГРЫ"
-
 #: src/ui/config_review_panel.cpp
 #, fuzzy
 msgid "Unknown settings (nothing reads these)"
@@ -3782,6 +3777,11 @@ msgstr "Неизвестные настройки (их ничто не чита
 #, fuzzy
 msgid "Unstuck"
 msgstr "Освободиться"
+
+#: src/ui/game_build_dialog.cpp
+#, fuzzy
+msgid "Untested game version"
+msgstr "Непроверенная версия игры"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format

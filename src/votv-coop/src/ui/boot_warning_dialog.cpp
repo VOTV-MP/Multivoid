@@ -16,7 +16,7 @@ namespace ND = ui::native_dialog;
 void Show(std::vector<std::string> lines) {
     ND::Spec spec;
     spec.tag = "boot_warning";
-    spec.title = l10n::T("MOD INSTALL PROBLEM");
+    spec.title = l10n::T("Mod install problem");
     for (const std::string& line : lines) spec.body.push_back({l10n::T(line.c_str()), ND::Tone::Body});
     ND::Button ok;
     ok.label = l10n::Tc("hud", "OK");

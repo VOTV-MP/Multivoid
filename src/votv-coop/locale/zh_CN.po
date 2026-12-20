@@ -811,11 +811,6 @@ msgstr "传送到我这里"
 msgid "Building is done by the host for now."
 msgstr "目前建造由房主负责。"
 
-#: src/ui/end_reason_dialog.cpp
-#, fuzzy
-msgid "COULD NOT CONNECT"
-msgstr "无法连接"
-
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -980,6 +975,11 @@ msgstr "装饰"
 msgid "Could not compute the password proof on this machine."
 msgstr "无法在这台电脑上计算密码证明。"
 
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy
+msgid "Could not connect"
+msgstr "无法连接"
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Could not connect to that address -- check it, or another action is already in flight."
@@ -1133,11 +1133,6 @@ msgstr "自定义服务器列表"
 msgid "Cyan"
 msgstr "青色"
 
-#: src/ui/end_reason_dialog.cpp
-#, fuzzy
-msgid "DISCONNECTED"
-msgstr "已断开连接"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Dangerous"
@@ -1172,6 +1167,11 @@ msgstr "直连"
 #, fuzzy
 msgid "Disabled"
 msgstr "已禁用"
+
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy
+msgid "Disconnected"
+msgstr "已断开连接"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1608,11 +1608,6 @@ msgstr "已锁定"
 msgid "Looking up %s"
 msgstr "正在查找 %s"
 
-#: src/ui/boot_warning_dialog.cpp
-#, fuzzy
-msgid "MOD INSTALL PROBLEM"
-msgstr "模组安装问题"
-
 #: src/ui/loading_screen.cpp
 #, fuzzy
 msgid "MULTIPLAYER"
@@ -1666,6 +1661,11 @@ msgstr "麦克风"
 #, fuzzy
 msgid "Microphone boost"
 msgstr "麦克风增益"
+
+#: src/ui/boot_warning_dialog.cpp
+#, fuzzy
+msgid "Mod install problem"
+msgstr "模组安装问题"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3723,11 +3723,6 @@ msgstr "UFO 投下一辆汽车 (ufoDropper_car_C)"
 msgid "UFO drops a tank + pig"
 msgstr "UFO 投下一个油罐 + 猪"
 
-#: src/ui/game_build_dialog.cpp
-#, fuzzy
-msgid "UNTESTED GAME VERSION"
-msgstr "未测试的游戏版本"
-
 #: src/ui/config_review_panel.cpp
 #, fuzzy
 msgid "Unknown settings (nothing reads these)"
@@ -3737,6 +3732,11 @@ msgstr "未知设置（没有任何东西读取它们）"
 #, fuzzy
 msgid "Unstuck"
 msgstr "脱困"
+
+#: src/ui/game_build_dialog.cpp
+#, fuzzy
+msgid "Untested game version"
+msgstr "未测试的游戏版本"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format

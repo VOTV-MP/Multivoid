@@ -79,7 +79,7 @@ struct View {
 };
 
 // What the end-reason dialog shows: the code, the site's own text beside it, and whether the
-// join had completed when the link ended (the title says COULD NOT CONNECT or DISCONNECTED).
+// join had completed when the link ended (the title says "Could not connect" or "Disconnected").
 struct Notice {
     coop::net::EndReason code = coop::net::EndReason::None;
     std::string detail;
@@ -197,7 +197,7 @@ void SetEndListener(EndListener listener);
 // the host quitting, the connection lost): the same dialog. No gate, like RefuseJoin; the pump
 // raises it on the aggregate-disconnect edge when the session captured a close reason, which a
 // stop the player initiated never leaves. `afterJoin` says the join had completed: then the
-// title is DISCONNECTED and this replaces whatever was there; a link that ended while the join
+// title is "Disconnected" and this replaces whatever was there; a link that ended while the join
 // was still in flight (the world loading or being received) fails the join instead, COULD NOT
 // CONNECT with the first notice of the attempt standing, the way Fail keeps it.
 void NoteDisconnect(coop::net::EndReason code, const std::string& detail, bool afterJoin);

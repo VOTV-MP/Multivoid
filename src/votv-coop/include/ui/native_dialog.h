@@ -1,7 +1,7 @@
-// ui/native_dialog.h -- the one dialog kit, in the shape of the game's own message box (ui_mess_C): a full-screen dim scrim, a
-// framed window with a yellow title band and centred text, and one or two chrome buttons that straddle the window's bottom edge,
-// the Back button at the left and the Confirm button at the right. Drawn from the game's own materials and sounds
-// (ue_wrap/slate_brush), shown over the menu or over the world through ui/native_surface.
+// ui/native_dialog.h -- the one dialog kit, in the look of the game's "Attention" window (the save screen's canvas_saveMessage
+// in ui_saveSlots_C): a dim scrim, a framed window with a white title band and left-aligned text, and one or two plain buttons
+// behind the window that hang below its bottom edge, Back at the left and Confirm at the right. Drawn from the game's own
+// materials, font and sounds (ue_wrap/slate_brush), shown over the menu or the world through ui/native_surface.
 //
 // An owner (the end-of-session notice, the game-build check, the install-problem warning) states the dialog as a Spec and
 // opens it; the kit builds the widget tree when the dialog's turn comes and a viewport exists, so Open is safe at boot and from
@@ -61,7 +61,7 @@ struct Spec {
     std::vector<Check> checks;         // between the body and the buttons, in this order
     std::vector<Button> buttons;       // one or two
     bool enterAnswers = true;          // false: Enter answers nothing (a lone-button dialog included); Escape still answers Back
-    int width = 512;                   // the window's width in Slate units
+    int width = 800;                   // the window's width in Slate units (the Attention window's); its height follows the content
     std::function<void(Dropped)> onDropped;   // the dialog left unanswered; reopen only on Dropped::Taken
 };
 

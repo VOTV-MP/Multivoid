@@ -133,7 +133,7 @@ void CheckForUpdate() {
 ND::Spec Compose() {
     ND::Spec spec;
     spec.tag = "game_build";
-    spec.title = l10n::T("UNTESTED GAME VERSION");
+    spec.title = l10n::T("Untested game version");
     spec.body.push_back({Body(), ND::Tone::Body});
     spec.body.push_back({l10n::T("You can play anyway. This message will not show again for this game version."),
                          ND::Tone::Detail});

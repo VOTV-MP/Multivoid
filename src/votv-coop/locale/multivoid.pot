@@ -748,10 +748,6 @@ msgstr ""
 msgid "Building is done by the host for now."
 msgstr ""
 
-#: src/ui/end_reason_dialog.cpp
-msgid "COULD NOT CONNECT"
-msgstr ""
-
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -888,6 +884,10 @@ msgstr ""
 msgid "Could not compute the password proof on this machine."
 msgstr ""
 
+#: src/ui/end_reason_dialog.cpp
+msgid "Could not connect"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "Could not connect to that address -- check it, or another action is already in flight."
 msgstr ""
@@ -1015,10 +1015,6 @@ msgstr ""
 msgid "Cyan"
 msgstr ""
 
-#: src/ui/end_reason_dialog.cpp
-msgid "DISCONNECTED"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "Dangerous"
 msgstr ""
@@ -1046,6 +1042,10 @@ msgstr ""
 
 #: src/ui/world_rules_panel.cpp
 msgid "Disabled"
+msgstr ""
+
+#: src/ui/end_reason_dialog.cpp
+msgid "Disconnected"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1403,10 +1403,6 @@ msgstr ""
 msgid "Looking up %s"
 msgstr ""
 
-#: src/ui/boot_warning_dialog.cpp
-msgid "MOD INSTALL PROBLEM"
-msgstr ""
-
 #: src/ui/loading_screen.cpp
 msgid "MULTIPLAYER"
 msgstr ""
@@ -1449,6 +1445,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone boost"
+msgstr ""
+
+#: src/ui/boot_warning_dialog.cpp
+msgid "Mod install problem"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3143,16 +3143,16 @@ msgstr ""
 msgid "UFO drops a tank + pig"
 msgstr ""
 
-#: src/ui/game_build_dialog.cpp
-msgid "UNTESTED GAME VERSION"
-msgstr ""
-
 #: src/ui/config_review_panel.cpp
 msgid "Unknown settings (nothing reads these)"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Unstuck"
+msgstr ""
+
+#: src/ui/game_build_dialog.cpp
+msgid "Untested game version"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp

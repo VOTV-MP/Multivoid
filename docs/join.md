@@ -315,7 +315,7 @@ loop owns its cap.
 ### When a join ends early
 
 A join that cannot be established, and a session that ends after it, both close with a modal:
-COULD NOT CONNECT or DISCONNECTED, one sentence, the site's own words, and a stable code to paste
+"Could not connect" or "Disconnected", one sentence, the site's own words, and a stable code to paste
 into a report; a cancel is silent (`coop/net/end_reason`, `ui/end_reason_dialog`). The letter says
 who decided: `J` the joiner; `H` the host, whose refusal travels as the transport's application
 end reason, so both ends log one code; `T` the transport. `MV-J28`, `MV-J29` and `MV-J32` also refuse

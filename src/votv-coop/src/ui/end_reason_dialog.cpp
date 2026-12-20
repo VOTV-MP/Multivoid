@@ -43,7 +43,7 @@ ND::Spec Compose(const JP::Notice& notice) {
     ND::Spec spec;
     spec.tag = kTag;
     // A join that never completed could not connect; a link that ended after it disconnected.
-    spec.title = notice.afterJoin ? l10n::T("DISCONNECTED") : l10n::T("COULD NOT CONNECT");
+    spec.title = notice.afterJoin ? l10n::T("Disconnected") : l10n::T("Could not connect");
     // The code's own sentence first; the site's text under it when it adds something (the two builds, the host's own
     // words), never the same line twice.
     spec.body.push_back({l10n::T(info.text), ND::Tone::Body});

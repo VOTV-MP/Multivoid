@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/widget_values.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -103,7 +104,36 @@ bool ResolveOutline() {
     return true;
 }
 
+// Where a text block's typeface name sits: the block's Font plus the font info's TypefaceFontName. Resolved once; set only
+// when reflection agrees with the dump.
+int32_t g_typefaceAt = -1;
+bool    g_typefaceTried = false;
+
+bool ResolveTypeface() {
+    if (g_typefaceTried) return g_typefaceAt >= 0;
+    void* const tb = R::FindClass(P::name::TextBlockClass);
+    void* const font = tb ? R::PropertyInnerStruct(tb, L"Font") : nullptr;
+    if (!font) return false;   // a class not listed yet is not an answer: asked again at the next write
+    g_typefaceTried = true;
+    const int32_t fontAt = R::FindPropertyOffset(tb, L"Font");
+    const int32_t nameAt = R::FindPropertyOffset(font, L"TypefaceFontName");
+    if (fontAt != static_cast<int32_t>(P::off::UTextBlock_Font) ||
+        nameAt != static_cast<int32_t>(P::off::FSlateFontInfo_TypefaceFontName)) {
+        UE_LOGE("widget_values: the text typeface's layout differs from the dump (Font 0x%X, TypefaceFontName 0x%X) -- no "
+                "typeface is written", fontAt, nameAt);
+        return false;
+    }
+    g_typefaceAt = fontAt + nameAt;
+    return true;
+}
+
 }  // namespace
+
+bool SetTextTypeface(void* textBlock, const wchar_t* faceName) {
+    if (!textBlock || !faceName || !*faceName || !ResolveTypeface()) return false;
+    *reinterpret_cast<R::FName*>(static_cast<uint8_t*>(textBlock) + g_typefaceAt) = fname_utils::StringToFName(faceName);
+    return true;
+}
 
 bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba) {
     if (!textBlock || !ResolveOutline()) return false;
