@@ -69,6 +69,7 @@
 #include "ui/dev_menu.h"
 #include "ui/imgui_overlay.h"
 #include "ui/console.h"
+#include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/pause_players/pause_players.h"
 #include "ui/native_surface.h"
@@ -638,6 +639,9 @@ void Start() {
     ui::native_surface::Init();
     ui::end_reason_dialog::Init();
     ui::game_build_dialog::Init();
+    // The door the browser and the code window press Open Settings through: the opener listens for the settings sections and their
+    // Back, and fills it.
+    ui::mod_settings::settings_opener::Install();
 
     // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before
     // any session can exist.

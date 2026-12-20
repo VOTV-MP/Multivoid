@@ -198,5 +198,8 @@ void OnOpen();
 // The observers (mod_settings_watch.cpp) the Binds screen's hold relies on: its button, its Back, and the settings screen's Back and
 // the menu's Settings button. Null when every one is live, else the label of the first that is not.
 const char* BindsObserverMissing();
+// The menu's Settings button pressed as the player presses it: its bound event, run on `menu`. False when the call was refused.
+// (mod_settings_watch.cpp, which holds the stub's name once.)
+bool PressSettings(void* menu);
 
 }  // namespace ui::mod_settings::detail

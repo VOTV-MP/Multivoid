@@ -4,11 +4,15 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config_registry.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/lobby_code.h"
 #include "coop/net/master_slots.h"
 #include "coop/session/session_manager.h"
+#include "coop/text/utf8_codec.h"
+#include "ui/native_screen_footer.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine_widget.h"
 
 #include <optional>
 
@@ -31,7 +35,40 @@ View CurrentView() {
     return ViewFor(LC::CodeJoinRefusalReason() == coop::net::EndReason::OnlineServicesOff, MS::SelectedIndex());
 }
 
+// The selected list's name over the code box, or what holds a join by code back in its place with the boxes gone and nothing to
+// confirm. With no code to type, the Join that would confirm it is gone; Join by IP stands where the boxes are gone (the address
+// window is the way on), and so does Open Settings (the switch that took the boxes away is one press off).
+void ApplyView(const Widgets& w) {
+    namespace E = ue_wrap::engine;
+    namespace NS = ui::native_screen;
+    const View view = CurrentView();
+    if (w.label)
+        E::SetWidgetText(w.label, coop::text::FromUtf8Lossy(l10n::T(view.label.c_str())).c_str());
+    const uint8_t vis = view.boxes ? 0 : 1;   // Visible, or Collapsed
+    if (w.box1)   E::SetWidgetVisibility(w.box1, vis);
+    if (w.label2) E::SetWidgetVisibility(w.label2, vis);
+    if (w.box2)   E::SetWidgetVisibility(w.box2, vis);
+    // A refused visibility write leaves the disabled Join in the row and the footer wider than the window: said once.
+    bool shown = true;
+    if (w.okBtn) {
+        NS::SetFooterButtonEnabled(w.okBtn, view.boxes);
+        shown = NS::SetFooterButtonShown(w.okBtn, view.boxes) && shown;
+    }
+    if (w.altBtn) shown = NS::SetFooterButtonShown(w.altBtn, !view.boxes) && shown;
+    if (w.settingsBtn) shown = NS::SetFooterButtonShown(w.settingsBtn, !view.boxes) && shown;
+    static bool said = false;
+    if (!shown && !said) {
+        said = true;
+        UE_LOGW("browser_code_window: a footer button's visibility could not be written: the footer may be wider than the window");
+    }
+}
+
 bool LooksLikeCode(const std::string& text) { return LC::NormaliseForSend(text).has_value(); }
+
+void OpenSettings(ui::settings_door::BackFn back) {
+    UE_LOGI("browser_code_window: the window sends the player to Settings > Multiplayer > Online services");
+    ui::settings_door::OpenAt(*coop::config_registry::rows::net_online_services.row, back);
+}
 
 // The refusal is asked again before anything else: the window is only set up at its showing, and with the switch off no code
 // helps, so the answer is the services-off view, never a text about the list's address. Then what is typed is classified

@@ -2044,6 +2044,11 @@ msgstr "只有房主能这样做。"
 msgid "Only the sun's angle; the clock above is what events and the save follow."
 msgstr "这只改变太阳的角度；上面的时钟才是事件和存档所依据的时间。"
 
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
+msgid "Open Settings"
+msgstr "打开设置"
+
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
 msgid "Open it now"

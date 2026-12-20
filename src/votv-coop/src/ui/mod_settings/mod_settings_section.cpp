@@ -358,6 +358,25 @@ void* Control(const coop::config_registry::Row* row, size_t nth) {
     return nullptr;
 }
 
+void* RowWidget(const coop::config_registry::Row* row, size_t nth) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].row == row && nth-- == 0) return detail::Sec().row[i].Get();
+    return nullptr;
+}
+
+bool ExpandAreaOf(const coop::config_registry::Row* row) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].row == row) {
+            void* const area = detail::Sec().area[entries[i].section].Get();
+            return area && calls::SetBool(area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", true);
+        }
+    return false;
+}
+
 bool WidgetValue(const coop::config_registry::Row* row, std::string& token, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);

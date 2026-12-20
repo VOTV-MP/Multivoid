@@ -583,9 +583,9 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
     return true;
 }
 
-// The one containment space: raw GetCursorPos (desktop pixels) against WidgetScreenRect (Slate absolute) are two
-// spaces that agree only with the window unscaled at the origin; at any other scale a posted click's aim missed by
-// the offset. The cursor goes through CursorInWidgetSpace first.
+// The one containment space: raw GetCursorPos (desktop pixels) against WidgetScreenRect (Slate absolute) are one
+// space where that was measured (an unscaled UI, the window off the origin); at another scale a posted click's aim
+// missed by the offset. The cursor goes through CursorInWidgetSpace first.
 bool WidgetContains(void* w, long hx, long hy) {
     if (!w) return false;
     ue_wrap::FVector2D tl{}, sz{};

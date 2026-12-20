@@ -7,6 +7,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 namespace ui::native_screen {
 namespace {
@@ -61,6 +62,13 @@ bool SetFooterButtonEnabled(void* button, bool enabled) {
     if (void* label = U::ChildAt(button, 0))
         ue_wrap::engine::SetTextBlockColorDispatch(label, enabled ? BtnLabel() : Dim());
     return true;
+}
+
+bool SetFooterButtonShown(void* button, bool shown) {
+    // BuildSizedButton's tree: the button sits in a HorizontalBox inside the SizeBox that carries the width and the gap.
+    void* const box = U::WidgetParent(U::WidgetParent(button));
+    // ESlateVisibility::SelfHitTestInvisible is the layout boxes' own, Collapsed leaves the row.
+    return box && ue_wrap::engine::SetWidgetVisibility(box, shown ? 4 : 1);
 }
 
 }  // namespace ui::native_screen

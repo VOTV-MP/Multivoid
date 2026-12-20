@@ -181,3 +181,5 @@
 #include "coop/config/config_registry_rows_dev_hint_feed.inc"
 // The native dialog drill's row and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_native_dialog.inc"
+// The settings-opener drill's rows: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_settings_opener.inc"

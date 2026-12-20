@@ -229,15 +229,16 @@ std::optional<int32_t> ActiveIndex();
 bool SetPage(void* switcher, int32_t index);
 
 // Where the cursor is, in the space WidgetScreenRect reports in: the one conversion both hit
-// tests go through (GetCursorPos gives desktop pixels; between them and Slate's absolute space
-// sit the window's client origin and the viewport's UI scale). False means Slate's inverse would
+// tests go through (GetCursorPos gives desktop pixels; the rects are desktop pixels with the
+// client origin included, measured with the window off the origin and the UI unscaled, and the
+// conversion is Slate's own inverse so no scale is assumed). False means Slate's inverse would
 // not resolve, a refusal: the caller reports no hit and never falls back to another space.
 bool CursorInWidgetSpace(long& outX, long& outY);
 
 // Whether a point in widget space lies inside one widget's rect, by geometry. The cursor is resolved
 // once with CursorInWidgetSpace (the conversion is the expensive half: a reflected dispatch and an
 // allocation), then this per widget. The coordinates must come from that conversion; raw desktop
-// pixels are a second space that agrees only at scale 1.
+// pixels are the same space only where that was measured (an unscaled UI), not at another scale.
 bool WidgetContains(void* w, long hx, long hy);
 
 // Whether a window's content fits its frame, measured rather than eyeballed: content taller than

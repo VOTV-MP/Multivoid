@@ -58,6 +58,8 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_section.cpp
     src/ui/mod_settings/mod_settings_stage.cpp
     src/ui/mod_settings/mod_settings_watch.cpp
+    src/ui/mod_settings/settings_opener.cpp
+    src/ui/settings_door.cpp
     src/ui/native_text_field.cpp
     src/ui/host_session_settings.cpp
     src/ui/host_session_settings_build.cpp

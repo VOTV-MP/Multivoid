@@ -2074,6 +2074,11 @@ msgstr "Это может сделать только хост."
 msgid "Only the sun's angle; the clock above is what events and the save follow."
 msgstr "Только угол солнца; события и сохранение следуют за часами выше."
 
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#, fuzzy
+msgid "Open Settings"
+msgstr "Открыть настройки"
+
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
 msgid "Open it now"

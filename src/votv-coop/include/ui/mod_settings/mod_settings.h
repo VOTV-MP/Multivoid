@@ -34,7 +34,28 @@ void OnFrameTail();
 // mannequin runs and the thumbnails take a world change; the rest is a few flag reads while no screen is up.
 void TickProfile();
 
+// ---- for the opener (ui/mod_settings/settings_opener) ----
+
+// A callback with no arguments, on the game thread.
+using Observer = void (*)();
+// Told after the game's Settings button was pressed and the sections stand in the screen it shows (built then, or refilled, at
+// that press): the moment a row can be scrolled to. A press that built nothing tells nobody. A fixed small list: a function is
+// kept once, and a full list refuses the rest, said once.
+void OnSectionsBuilt(Observer fn);
+// Told when the settings screen was left: after its own Back ran (whichever screen's sections stand in it), or when a key given to
+// the menu took the player off it (the game's Escape). The same list shape.
+void OnSettingsLeft(Observer fn);
+// The area of the mod's sections that holds `row` is opened, as the player's click on its header does; true when the call was made.
+// The areas are opened once at the build and the player may fold one, so a caller that scrolls to a row opens its area first.
+bool ExpandAreaOf(const coop::config_registry::Row* row);
+// The row's slot widget (the label, the description and the control together), or null; `nth` as Control's.
+void* RowWidget(const coop::config_registry::Row* row, size_t nth = 0);
+
 // ---- for the drill ----
+
+// Runs the settings screen's Back as its button does (the bound event), on the screen the sections stand in. False when no screen
+// is built or the call was refused.
+bool DevPressBack();
 
 enum class WatchState { Pending, Live, Dead };
 // Pending until every observer has settled, Live when all are live, Dead with the first dead one named.

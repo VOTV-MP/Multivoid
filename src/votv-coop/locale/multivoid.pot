@@ -1766,6 +1766,10 @@ msgstr ""
 msgid "Only the sun's angle; the clock above is what events and the save follow."
 msgstr ""
 
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+msgid "Open Settings"
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 msgid "Open it now"
 msgstr ""

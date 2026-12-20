@@ -164,7 +164,7 @@ a button 200x100 with its label 20. This shape is no longer ours: no window of o
 Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
 second pair for the password box) under the one Footer below, and the dialogs that leave Dear
 ImGui take the same small window `[?]`. With Online services off the Join by code window drops its boxes for one
-sentence and a secondary Join by IP button. A window that takes text uses the Settings search box
+sentence and two secondary buttons, Join by IP and Open Settings (the game's Settings at Online services, its Back or Escape returning to the window) `[?]`. A window that takes text uses the Settings search box
 (40 high, font 16, left padding 7).
 
 **Footer** (the one footer of our windows; the server browser's is the standard):

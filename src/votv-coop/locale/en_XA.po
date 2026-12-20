@@ -1366,6 +1366,9 @@ msgstr "[[Only the host can do this.]]"
 msgid "Only the sun's angle; the clock above is what events and the save follow."
 msgstr "[[Only the sun's angle; the clock above is what events and the save follow.]]"
 
+msgid "Open Settings"
+msgstr "[[Open Settings]]"
+
 msgid "Open it now"
 msgstr "[[Open it now]]"
 

@@ -18,6 +18,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/bound_event.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <chrono>
@@ -66,6 +67,30 @@ constexpr uint8_t kSelectDirect = 3;
 
 const char* g_failure = nullptr;
 
+// The functions told of an event of the settings screen, each kept once.
+struct Observers {
+    static constexpr int kMax = 4;
+    Observer fns[kMax] = {};
+    int      count = 0;
+    bool     saidFull = false;
+
+    void Add(Observer fn) {
+        if (!fn) return;
+        for (int i = 0; i < count; ++i)
+            if (fns[i] == fn) return;
+        if (count < kMax) fns[count++] = fn;
+        else if (!saidFull) {
+            saidFull = true;
+            UE_LOGE("%s: the observer list is full (%d): a registration was refused", kTag, kMax);
+        }
+    }
+    void Tell() const {
+        for (int i = 0; i < count; ++i) fns[i]();
+    }
+};
+Observers g_built;
+Observers g_left;
+
 // Where the combo handler's SelectionType parameter sits in the frame; read when the observer is registered, and an observer whose
 // handler has no such parameter is not registered at all (it would stage every fill).
 int32_t g_selectionOff = -1;
@@ -84,6 +109,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     if (s.built && s.settings.Is(screen)) {
         OnOpen();   // start() copied the game's saved settings in again; our rows are filled from theirs
         profile::OnScreenUp(self);
+        g_built.Tell();
         return;
     }
     s = Section();
@@ -103,6 +129,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     g_failure = nullptr;
     OnOpen();
     profile::OnScreenUp(self);
+    g_built.Tell();
 }
 
 void OnRowPost(void* self, void* /*function*/, void* /*params*/) {
@@ -122,13 +149,18 @@ void OnApplyPost(void* self, void* /*function*/, void* /*params*/) {
 }
 void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
     binds::OnSettingsMoved("the settings screen's Back was pressed");
+    // Told whichever screen it is; a listener acts only on what it asked for itself.
+    g_left.Tell();
     if (!Sec().settings.Is(self)) return;
     profile::OnScreenGone(self);
     OnBack();
 }
 // A key reached a menu: the game's Escape leaves the settings screen with no Back handler (ui_settings_C.resume ends in the same
-// body as the Back button but is called by name inside Blueprint, which no observer sees).
-void OnKeyPost(void* self, void* /*function*/, void* /*params*/) { profile::OnMenuKey(self); }
+// body as the Back button but is called by name inside Blueprint, which no observer sees). The key's own post sees the departure,
+// and tells the same list the Back does.
+void OnKeyPost(void* self, void* /*function*/, void* /*params*/) {
+    if (profile::OnMenuKey(self)) g_left.Tell();
+}
 // The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
 void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(BindsObserverMissing()); }
 void OnBindsExitPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsExit(); }
@@ -247,10 +279,20 @@ const char* BindsObserverMissing() {
     }
     return nullptr;
 }
+
+bool PressSettings(void* menu) { return ue_wrap::engine::CallBoundEvent(menu, kMsOpen.Name()); }
 }  // namespace detail
 
 void OnFrameTail() {
     if (!detail::g_installed) detail::TryInstall();
+}
+
+void OnSectionsBuilt(Observer fn) { detail::g_built.Add(fn); }
+void OnSettingsLeft(Observer fn) { detail::g_left.Add(fn); }
+
+bool DevPressBack() {
+    void* const screen = Screen();
+    return screen && ue_wrap::engine::CallBoundEvent(screen, detail::kMsExit.Name());
 }
 
 WatchState Watches(const char** deadWhich) {

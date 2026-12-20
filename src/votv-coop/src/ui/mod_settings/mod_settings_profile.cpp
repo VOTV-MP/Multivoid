@@ -434,16 +434,18 @@ void OnScreenGone(void* screen) {
     g_expanded = false;
 }
 
-void OnMenuKey(void* menu) {
-    if (!g_screenUp) return;
+bool OnMenuKey(void* menu) {
+    if (!g_screenUp) return false;
     void* const settings = Sec().settings.Get();
-    if (!settings || NS::DonorField(menu, L"umg_settings") != settings) return;
+    if (!settings || NS::DonorField(menu, L"umg_settings") != settings) return false;
     void* const switcher = NS::DonorField(menu, kMenuSwitcher);
     const std::optional<int32_t> page = U::SwitcherIndex(switcher);
-    if (!page) return;   // not readable says nothing of the screen
+    if (!page) return false;   // not readable says nothing of the screen
     // The settings screen, or the Binds screen over it (its Back returns to the settings screen), is the page.
-    if (*page == U::IndexOfChild(switcher, settings) || *page == U::IndexOfChild(switcher, NS::DonorField(menu, L"umg_keybinds"))) return;
+    if (*page == U::IndexOfChild(switcher, settings) || *page == U::IndexOfChild(switcher, NS::DonorField(menu, L"umg_keybinds")))
+        return false;
     OnScreenGone(settings);
+    return true;
 }
 
 void OnUnmade() {

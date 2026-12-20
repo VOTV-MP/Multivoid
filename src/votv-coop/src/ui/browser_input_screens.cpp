@@ -73,6 +73,7 @@ struct Screen {
     void*      backBtn = nullptr;
     void*      okBtn   = nullptr;
     void*      altBtn  = nullptr;   // a secondary action the Spec asks for (the code window's Join by IP), nullptr otherwise
+    void*      settingsBtn = nullptr;   // the code window's Open Settings, after Join by IP, nullptr otherwise
     void*      status  = nullptr;
     void*      label   = nullptr;   // the first box's label, which the code window rewrites at every showing
     void*      label2  = nullptr;   // the second box's label, nullptr unless the Spec asks for one
@@ -152,6 +153,7 @@ struct Spec {
     // An optional secondary button after Back. The code window's is Join by IP, shown only while Online services hold the code
     // box away (ApplyCodeView).
     const char* altLabel = nullptr;
+    const char* settingsLabel = nullptr;   // an Open Settings button after it, shown with it (ApplyCodeView)
 };
 const Spec kSpec[kScreens] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
@@ -168,7 +170,8 @@ const Spec kSpec[kScreens] = {
     // host's ask uses, shown and empty as the IP window's is.
     {Door::Code, L10N_MARK("Join by code"), CW::kLabelPublic, L10N_MARK("ABCD-2345"),
      L10N_MARK_C("server_browser", "Join"), 16,
-     L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64, true, L10N_MARK("Join by IP")},
+     L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64, true, L10N_MARK("Join by IP"),
+     L10N_MARK("Open Settings")},
 };
 static_assert(sizeof(kSpec) / sizeof(kSpec[0]) == kScreens, "one Spec row per window");
 
@@ -194,6 +197,7 @@ void ReleaseScreen(Screen& s) {
     ue_wrap::widget_click::Unbind(s.backBtn);
     ue_wrap::widget_click::Unbind(s.okBtn);
     ue_wrap::widget_click::Unbind(s.altBtn);
+    ue_wrap::widget_click::Unbind(s.settingsBtn);
 }
 
 void SetStatus(Screen& s, const std::string& utf8, const FLinearColor& col) {
@@ -226,7 +230,8 @@ bool BindButtons(Screen& s) {
     }
     namespace WC = ue_wrap::widget_click;
     return WC::BindClicked(s.backBtn, &OnButtonClicked) && WC::BindClicked(s.okBtn, &OnButtonClicked) &&
-           (!s.altBtn || WC::BindClicked(s.altBtn, &OnButtonClicked));
+           (!s.altBtn || WC::BindClicked(s.altBtn, &OnButtonClicked)) &&
+           (!s.settingsBtn || WC::BindClicked(s.settingsBtn, &OnButtonClicked));
 }
 
 bool BuildOne(void* switcher, Kind kind, void* backDonor) {
@@ -278,6 +283,10 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
             const std::wstring altLabel = coop::text::FromUtf8Lossy(l10n::T(spec.altLabel));
             s.altBtn = NS::BuildFooterSecondary(footRow, backDonor, altLabel.c_str());
             altOk = s.altBtn != nullptr;
+            if (altOk && spec.settingsLabel) {
+                const std::wstring settingsLabel = coop::text::FromUtf8Lossy(l10n::T(spec.settingsLabel));
+                altOk = (s.settingsBtn = NS::BuildFooterSecondary(footRow, backDonor, settingsLabel.c_str())) != nullptr;
+            }
         }
         // The footer's status slot stays empty here: this window's status line is above the footer, wrapping.
         s.okBtn = s.backBtn && altOk && NS::BuildFooterStatus(footRow)
@@ -347,20 +356,18 @@ void ConfirmLobbyPassword(Screen& s) {
     Hide("joining");
 }
 
-// The code window's label, boxes and confirm for the moment it shows: the selected list's name over the code box, or what holds
-// a join by code back in its place with the boxes gone and nothing to confirm. Set at every showing, since the selected list
-// can change between two, and again when a confirm finds Online services gone off under the open window.
+// The code window's view for the moment it shows (ui/browser_code_window writes it). Set at every showing, since the selected
+// list can change between two, and again when a confirm finds Online services gone off under the open window.
 void ApplyCodeView(Screen& s) {
-    const CW::View view = CW::CurrentView();
-    if (s.label)
-        E::SetWidgetText(s.label, coop::text::FromUtf8Lossy(l10n::T(view.label.c_str())).c_str());
-    const uint8_t vis = view.boxes ? 0 : 1;   // Visible, or Collapsed
-    if (s.field)  E::SetWidgetVisibility(TF::Box(s.field), vis);
-    if (s.label2) E::SetWidgetVisibility(s.label2, vis);
-    if (s.field2) E::SetWidgetVisibility(TF::Box(s.field2), vis);
-    if (s.okBtn)  NS::SetFooterButtonEnabled(s.okBtn, view.boxes);
-    // Join by IP stands where the boxes are gone: with no code to type, the address window is the way on.
-    if (s.altBtn) E::SetWidgetVisibility(s.altBtn, view.boxes ? 1 : 0);
+    CW::Widgets w;
+    w.label = s.label;
+    w.box1 = TF::Box(s.field);
+    w.label2 = s.label2;
+    w.box2 = TF::Box(s.field2);
+    w.okBtn = s.okBtn;
+    w.altBtn = s.altBtn;
+    w.settingsBtn = s.settingsBtn;
+    CW::ApplyView(w);
 }
 
 // The Join by code window's confirm (ui/browser_code_window decides). The code lives in this window's masked box and nowhere
@@ -514,6 +521,9 @@ void OnFieldSubmit(void* ctx) {
     if (OpenIdx() == idx) Confirm(KindOf(idx));
 }
 
+// Where the settings screen's Back leads from the code window's Open Settings: the window itself, which decides its view anew.
+void ReopenCodeWindow() { Open(Kind::JoinCode); }
+
 // Back's and the confirm's own click, caught as the engine completes it (ue_wrap/widget_click): Slate delivers it only to
 // the window it happened in, so no foreground test is needed. The screen acts only while it is the one on screen, since
 // a click delivered as the screen closed is stale.
@@ -529,7 +539,7 @@ void OnButtonClicked(void* button, void* /*params*/) {
         UE_LOGI("browser_input_screens: the code window sends the player to Join by IP");
         ui::password_catcher::ForgetAsk();
         RequestOpen(Kind::DirectConnect);
-    }
+    } else if (s.settingsBtn && button == s.settingsBtn) CW::OpenSettings(&ReopenCodeWindow);
 }
 
 void PollChrome() {
@@ -593,6 +603,8 @@ void* FieldBox(Kind kind) {
 void* ConfirmButton(Kind kind) {
     return g_screen[Idx(kind)].okBtn;
 }
+
+void* SettingsButton() { return g_screen[Idx(Kind::JoinCode)].settingsBtn; }
 
 bool FieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field);
@@ -760,8 +772,8 @@ bool RunSelftest() {
           "the two join windows carry the host's password box");
     // Only the code window offers a way to the IP window, for the moment Online services take its boxes away.
     check(kSpec[Idx(Kind::JoinCode)].altLabel != nullptr && kSpec[Idx(Kind::DirectConnect)].altLabel == nullptr &&
-              kSpec[Idx(Kind::LobbyPassword)].altLabel == nullptr,
-          "the code window alone carries a Join by IP button");
+              kSpec[Idx(Kind::LobbyPassword)].altLabel == nullptr && kSpec[Idx(Kind::JoinCode)].settingsLabel != nullptr,
+          "the code window alone carries a Join by IP button, and an Open Settings beside it");
     // The code window's label names the selected list, and a refusal takes the boxes' place.
     check(CW::RunSelftest(), "the code window's view");
     // And what the end of a code join does with the code the window holds.

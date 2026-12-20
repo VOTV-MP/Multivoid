@@ -733,6 +733,7 @@ void OnMenuTick(void* menu, void* switcher) {
     // The panes carry two seconds counters, so they repaint on their own 1 Hz cadence between
     // fetches; a line writes only when its text changed.
     panels::Sync(false);
+    ui::server_browser_actions::SyncSettings();   // the paint can raise or clear the off notice, which Open Settings follows
     ui::server_browser_pane::SyncAge();
 }
 

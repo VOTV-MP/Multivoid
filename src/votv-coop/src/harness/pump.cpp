@@ -28,6 +28,7 @@
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/mod_settings_drill.h"
+#include "coop/dev/settings_opener_drill.h"
 #include "coop/dev/widget_event_probe.h"
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
@@ -45,6 +46,7 @@
 #include "coop/session/shutdown.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/mod_settings/mod_settings.h"
+#include "ui/mod_settings/settings_opener.h"
 #include "ui/nameplate_widget.h"
 
 #include <windows.h>
@@ -193,12 +195,17 @@ void TickFrameTail() {
     coop::dev::join_minimized_drill::OnFrameTail();
     // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
     ui::mod_settings::OnFrameTail();
+    // The opener's one cursor move onto the row it showed, once the row's painted rect has settled; a bool read with no request.
+    ui::mod_settings::settings_opener::OnFrameTail();
     // The Profile section's skin pictures and list, while that section is on screen; a few flag reads when no screen is up.
     ui::mod_settings::TickProfile();
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
     coop::dev::mod_settings_drill::OnFrameTail();
     coop::dev::pause_players_drill::OnFrameTail();
+    // [dev] The settings-opener drill: presses Open Settings on the browser and the code window and judges where the row lands; a
+    // latched read when the row is off.
+    coop::dev::settings_opener_drill::OnFrameTail();
     // [dev] The widget event probe: a page with a slider and a scroll box, driven by posted input; a latched read when the row
     // is off.
     coop::dev::widget_event_probe::OnFrameTail();

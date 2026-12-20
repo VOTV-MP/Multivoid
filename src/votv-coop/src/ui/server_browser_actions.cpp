@@ -6,6 +6,7 @@
 
 #include "ui/server_browser_page.h"     // whether the browser is the screen on show, and how it is closed
 #include "ui/server_browser_panels.h"   // the notice line
+#include "ui/settings_door.h"           // where Open Settings goes
 #include "ui/browser_input_screens.h"   // where the two input doors lead
 #include "ui/native_screen.h"
 #include "ui/native_screen_footer.h"   // the one footer's buttons
@@ -14,6 +15,7 @@
 
 #include "coop/dev/multiplayer_click_drill.h"      // the red arm that leaves the clicks unbound
 
+#include "coop/config/config_registry.h"   // the Online services row Open Settings names
 #include "coop/net/lobby_client.h"
 #include "coop/net/master_slots.h"         // whether the chosen slot has a master to act on
 #include "coop/session/session_manager.h"
@@ -44,8 +46,14 @@ void* g_join    = nullptr;
 void* g_refresh = nullptr;
 void* g_direct  = nullptr;
 void* g_code    = nullptr;
+void* g_settings = nullptr;
 // What Join was last set to (1 enabled, 0 not), -1 for not yet: the screen is built enabled, and a rebuilt one starts over.
 int g_enabledFor = -1;
+// The same for Open Settings, shown (1) while the list says Online services are off and gone (0) otherwise; a built footer has it
+// shown, so the first sync writes it.
+int g_settingsFor = -1;
+// A failed write of it is said once per built footer; the next tick asks again.
+bool g_settingsWriteSaid = false;
 
 // The last decision a handled click reached (see the header). A pointer to a string literal, so it needs no storage and cannot
 // dangle.
@@ -72,8 +80,13 @@ void DoCode() {
     g_lastOutcome = "code";
     ui::browser_input_screens::Open(ui::browser_input_screens::Kind::JoinCode);
 }
+// The off notice names Settings > Multiplayer > Online services; this button goes there, and the game's Back returns here.
+void DoSettings() {
+    g_lastOutcome = "settings";
+    ui::settings_door::OpenAt(*::coop::config_registry::rows::net_online_services.row, &SB::Open);
+}
 
-// The four buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the window
+// The five buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the window
 // it happened in, so no foreground test is needed, and a button the chosen slot disables raises none. The browser acts only
 // while it is the screen on show, since a click delivered as it closed is stale.
 void OnClicked(void* button, void* /*params*/) {
@@ -82,6 +95,7 @@ void OnClicked(void* button, void* /*params*/) {
     else if (button == g_refresh) DoRefresh();
     else if (button == g_direct)  DoDirect();
     else if (button == g_code)    DoCode();
+    else if (button == g_settings) DoSettings();
 }
 
 }  // namespace
@@ -102,6 +116,8 @@ bool BuildFooter(void* footer, void* donorBtn) {
     if (!g_direct) return false;
     g_code = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by code")).c_str());
     if (!g_code) return false;
+    g_settings = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Open Settings")).c_str());
+    if (!g_settings) return false;
     void* status = NS::BuildFooterStatus(footer);
     if (!status || !ui::server_browser_panels::BuildStatus(status)) return false;
     g_join = NS::BuildFooterPrimary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Join")).c_str());
@@ -174,12 +190,29 @@ bool BindEvents() {
         UE_LOGW("server_browser_actions: the buttons' click bind is switched off by browser_actions_bind_off");
         return true;
     }
-    return g_join && g_refresh && g_direct && g_code && WC::BindClicked(g_join, &OnClicked) &&
+    return g_join && g_refresh && g_direct && g_code && g_settings && WC::BindClicked(g_join, &OnClicked) &&
            WC::BindClicked(g_refresh, &OnClicked) && WC::BindClicked(g_direct, &OnClicked) &&
-           WC::BindClicked(g_code, &OnClicked);
+           WC::BindClicked(g_code, &OnClicked) && WC::BindClicked(g_settings, &OnClicked);
+}
+
+void SyncSettings() {
+    // Open Settings stands only where the list says Online services are off: the notice names the switch, the button goes to it.
+    // A flag read and an int compare per call; the engine is asked on a change only, and the latch is set when the write landed.
+    const int offState = ui::server_browser_panels::ServicesOffNoticeShown() ? 1 : 0;
+    if (!g_settings || g_settingsFor == offState) return;
+    if (NS::SetFooterButtonShown(g_settings, offState == 1)) {
+        g_settingsFor = offState;
+        return;
+    }
+    if (!g_settingsWriteSaid) {
+        g_settingsWriteSaid = true;
+        UE_LOGW("server_browser_actions: Open Settings could not be %s; it is asked again at the next menu tick",
+                offState == 1 ? "shown" : "hidden");
+    }
 }
 
 void SyncEnabled() {
+    SyncSettings();
     const bool hasMaster = !coop::net::master_slots::Selected().url.empty();
     // Like the game's Play, Join waits for a picked row.
     const char* picked = ui::server_browser_rows::SelectedId();
@@ -197,12 +230,16 @@ void Forget() {
     WC::Unbind(g_refresh);
     WC::Unbind(g_direct);
     WC::Unbind(g_code);
-    g_join = g_refresh = g_direct = g_code = nullptr;
+    WC::Unbind(g_settings);
+    g_join = g_refresh = g_direct = g_code = g_settings = nullptr;
     g_enabledFor = -1;
+    g_settingsFor = -1;
+    g_settingsWriteSaid = false;
 }
 
 void* JoinButton()    { return g_join; }
 void* RefreshButton() { return g_refresh; }
+void* SettingsButton() { return g_settings; }
 
 const char* LastOutcome() { return g_lastOutcome; }
 

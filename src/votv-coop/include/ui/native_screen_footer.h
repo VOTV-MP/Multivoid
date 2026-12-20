@@ -38,4 +38,8 @@ void* BuildFooterPrimary(void* footer, void* donorBtn, const wchar_t* label);
 // recolour it. False when the engine call was refused (nothing changed, ask again).
 bool SetFooterButtonEnabled(void* button, bool enabled);
 
+// Shows or hides a footer button with the room it takes: the sized box that holds its width and the gap after it goes with it,
+// so a hidden button leaves no hole in the row. False when the box could not be found or the engine call was refused.
+bool SetFooterButtonShown(void* button, bool shown);
+
 }  // namespace ui::native_screen
