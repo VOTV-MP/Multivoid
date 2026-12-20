@@ -215,6 +215,13 @@ host, which runs it on its own copy as it converts a raw patty (`coop/props/prop
 notepad mints is caught at its spawn and mirrored (`coop/creatures/npc_world_enum`). `[V]` on the fork's build of the
 same change: slot 1's use was granted and converted on the host, and the Ariral stood on all three peers; before, on
 slot 1 alone, with the notepad gone everywhere.
+The eventer's salt pile (`saltpile_C`) and jumping alien (`alienJump_C`) are its catch outputs, and the oil prank's
+spawners (`oilStainSpawn_C`) a catch source for their stains (`grime_oil_C`), so each crosses on the world-actor lane
+(`coop/creatures/npc_world_enum`). A client's copy of the alien runs none of its begin play, box or throw
+(`spawn_authority`), so its hidden flag is the host's: each run of the host's box, begin play or throw sends a change of
+it (`coop/world/prank_sync`, EventCue 148 a show, 149 a hide, at its place), and a joiner is sent every shown alien at its
+world-ready; a client's copy there shows, humming, or hides, and a cue that comes before its copy is made waits for it. Drill: `coop/dev/prank_drill` (`alien`, `join`, `salt`,
+`oil`; reds `prank_alien_off`, `prank_alien_row_off`, `prank_join_off`, `prank_catch_off`).
 The picnic's two Ariral warp arrows (day 8, `arirShipVanishing_C`) are not world actors either: the picnic is a
 `trigger_spawnProp_C`, which spawns its prop row's class, and an arrow is a saved actor that stands where it is put and
 fades for whoever comes near. It ran on the host alone, so a client saw only arrows its save already held, and kept them

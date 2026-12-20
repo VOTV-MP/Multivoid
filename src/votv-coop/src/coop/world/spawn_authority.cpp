@@ -118,6 +118,13 @@ UE_FACT_FN(kRowAttemptExplodePuffball, "spawn_authority", L"prop_puffballMature_
 UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
+// The eventer's jumping alien: its begin play owns this machine's camera and arms its throw, its box shows it, and its
+// throw flings props at that camera. A client's mirror runs none of them; the host's show crosses (coop/world/prank_sync)
+// and its throw's props the prop lane.
+UE_FACT_FN(kRowAlienJumpBeginPlay, "spawn_authority", L"alienJump_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowAlienJumpThrow, "spawn_authority", L"alienJump_C", L"throw", Declared);
+UE_FACT_FN(kRowAlienJumpBox, "spawn_authority", L"alienJump_C",
+           L"BndEvt__hillRollerSpawner_Box_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
 
@@ -254,6 +261,9 @@ constexpr Row kRows[] = {
     // crosses on the world-actor lane and its blast with the explosion capture, so a client's copy, a mirror or the shooter's
     // own held one, flies and blasts none.
     {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
+    {&kRowAlienJumpBeginPlay,             "alienJump.ReceiveBeginPlay"},
+    {&kRowAlienJumpThrow,                 "alienJump.throw"},
+    {&kRowAlienJumpBox,                   "alienJump.box"},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
     {&kRowDisappearWendussy,              "wendussy.disappear"},
 
@@ -317,6 +327,8 @@ bool LeftOutByRedArm(const char* tag) {
     static const bool fieldArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_field_red) == "no_rows";
     static const bool mannequinArm = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_row";
     static const std::string mushroomArm = coop::config::ResolveEnum(::coop::config_registry::rows::mushroom_red);
+    static const bool alienArm = coop::config::ResolveFlag(::coop::config_registry::rows::prank_alien_row_off);
+    if (alienArm && std::strncmp(tag, "alienJump.", 10) == 0) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow);
 }

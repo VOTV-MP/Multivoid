@@ -192,6 +192,9 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // (npc_mirror.cpp), so on the host alone: enrolled here as the gun's are
     L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
                                    // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
+    L"alienJump_C",                // the eventer's jumping alien prank; its show rides coop/world/prank_sync
+    L"saltpile_C",                 // the salt event's pile, its heart a prop
+    L"grime_oil_C",                // the oil prank's stains, minted by its spawners (oilStainSpawn_C)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

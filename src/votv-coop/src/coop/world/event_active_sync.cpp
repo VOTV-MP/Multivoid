@@ -98,6 +98,7 @@ const ClassRow kClassRowMap[] = {
     { "tentacleBallsFollower_C", "tentacleBalls" },
     { "soltomiaCleaning_C", "soltoClean" },
     { "morningUfo_C", "morningGay" },
+    { "alienJump_C", "alienJump" },
     { "rozitBorg_C", "borgRozital" },
     { "event_bottomHoleController_C", "rozitalHole" },
     { "ventCrawler_C", "ventCrawler" },

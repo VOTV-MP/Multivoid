@@ -158,7 +158,10 @@ struct ExSpawnSource {
 };
 // The sixth week's flyovers are mirrored with a lane for what their actor pose does not carry (coop/world/flyover_sync).
 constexpr const wchar_t* kEventerOutputs[] = {L"ventCrawler_C",     L"superEgger_C",     L"morningUfo_C", L"rozitBorg_C",
-                                              L"ufoDropper_body_C", L"ufoDropper_car_C", nullptr};
+                                              L"ufoDropper_body_C", L"ufoDropper_car_C", L"alienJump_C",  L"saltpile_C",
+                                              nullptr};
+// The oil prank's spawners mint its stains.
+constexpr const wchar_t* kOilOutputs[] = {L"grime_oil_C", nullptr};
 // The lantern prank's notepad mints the Ariral that bashes the door (a follower child) when it is used, on the host.
 constexpr const wchar_t* kBusterNoteOutputs[] = {L"arirSlapper_C", nullptr};
 // The gamemode mints many classes besides these, and most of its other spawners are not refused on a client yet,
@@ -215,6 +218,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"blackballSpawner_C",      nullptr},          // the orb event: its ubergraph mints npc_orborb_C
     {L"prop_notebook_busterSpawner_C", kBusterNoteOutputs},  // the lantern prank's notepad: arirSlapper_C
     {L"prop_funGun_fireballgun_C", kFireballGunOutputs},  // the fireball gun's fireball
+    {L"oilStainSpawn_C",         kOilOutputs},      // the oil prank's stains
     {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
     {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
 };
@@ -281,6 +285,11 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     // [dev] prop_act_ariral_off, the act drill's red arm: the notepad's row is left out of the catch.
     static const bool s_noNotepadSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
     if (s_noNotepadSource && _wcsicmp(srcName.c_str(), L"prop_notebook_busterSpawner_C") == 0) return;
+    // [dev] prank_catch_off, the prank drill's red arm: the salt pile and the oil stains are left out of the catch.
+    static const bool s_noPrankCatch = coop::config::ResolveFlag(::coop::config_registry::rows::prank_catch_off);
+    if (s_noPrankCatch && (_wcsicmp(srcName.c_str(), L"oilStainSpawn_C") == 0 ||
+                           (spawned && R::ClassNameOf(spawned) == L"saltpile_C")))
+        return;
     void* cls = R::ClassOf(spawned);
     if (!cls) return;
     // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.
