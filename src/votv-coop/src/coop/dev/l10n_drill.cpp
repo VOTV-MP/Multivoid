@@ -3,6 +3,7 @@
 #include "coop/dev/l10n_drill.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
@@ -54,7 +55,7 @@ void CloseMenu() {
     g_menuOpened = false;
 }
 
-// Which form of the join line the feed holds: the line is an event line, one colour, so a row's text
+// Which form of the join line the hint feed raised: the line is a presence row of its own, so a row's text
 // is the whole line. Waiting for either exact form is the readiness (the "connecting" line names the
 // same peer and must not count), and which one arrived is the verdict on the line's composition.
 enum class Line : uint8_t { None, English, Translated };
@@ -65,9 +66,9 @@ Line JoinLineInFeed(const char* msgid, const std::string& nick) {
     const bool differs = tr != msgid && l10n::Fmt(translated, sizeof(translated), tr, nick.c_str()) >= 0 &&
                          std::strcmp(translated, english) != 0;
     Line seen = Line::None;
-    coop::chat_feed::ForEachRow([&](const coop::chat_feed::RowView& r) {
-        if (differs && r.line == translated) seen = Line::Translated;
-        else if (seen == Line::None && r.line == english) seen = Line::English;
+    coop::hint_feed::ForEachEmitted([&](const coop::hint_feed::EmittedRow& r) {
+        if (differs && r.text == translated) seen = Line::Translated;
+        else if (seen == Line::None && r.text == english) seen = Line::English;
     });
     return seen;
 }

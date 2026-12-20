@@ -10,6 +10,7 @@
 #include "coop/dev/remover_drill_layout.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/remote_prop.h"  // ResolveLiveActorByEid
@@ -124,8 +125,11 @@ void LegPass(const char* name, Step next) {
     Next(next);
 }
 
-// How many lines of this client's feed carry `text`.
-int NoticeCount(const char* text) {
+// How many refusal rows the hint feed raised on this client that carry `text` (the remover's refusals are the hint feed's).
+int NoticeCount(const char* text) { return coop::hint_feed::CountEmitted(text); }
+
+// How many lines of this client's chat feed carry `text` (the host's typed lines).
+int ChatCount(const char* text) {
     int n = 0;
     coop::chat_feed::ForEachRow([&](const coop::chat_feed::RowView& r) {
         if (r.line.find(text) != std::string_view::npos) ++n;
@@ -500,9 +504,9 @@ void ClientTick(coop::net::Session* s) {
         return;
     case Step::Relay:
         // The host lays the layout again and says so; or it has no further direction.
-        if (NoticeCount(("remover-drill laid n=" + std::to_string(g_relay) + ";").c_str()) > 0) {
+        if (ChatCount(("remover-drill laid n=" + std::to_string(g_relay) + ";").c_str()) > 0) {
             Next(Step::Cleared);
-        } else if (NoticeCount("remover-drill relay-failed;") > 0) {
+        } else if (ChatCount("remover-drill relay-failed;") > 0) {
             Abandon(("the host has no direction left that its own trace clears; every one it laid was blocked from this "
                      "camera -- " + g_relayWhy).c_str());
         } else if (Expired(kFindBoundMs)) {
@@ -635,7 +639,7 @@ void ClientTick(coop::net::Session* s) {
             UE_LOGI("[REMOVER-DRILL] client: its own hook is planted on the second crowbar (hook %p)", hook);
             return;
         }
-        if (NoticeCount(HookedLine(kSelfHookedSaid, g_relay).c_str()) == 0) {
+        if (ChatCount(HookedLine(kSelfHookedSaid, g_relay).c_str()) == 0) {
             if (Expired(kFindBoundMs)) Fail("the host never said this client's hook pulls the second crowbar within 60 s");
             return;
         }

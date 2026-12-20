@@ -9,6 +9,7 @@
 #include "drive_drill_verbs.h"  // Pocket: the host player's own verb (co-located private header)
 
 #include "coop/dev/drill_chat.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -85,6 +86,7 @@ uint64_t g_hNextMs = 0;      // the host checks four times a second, not every f
 int      g_hSub = 0;         // the interleave's own step
 uint32_t g_hP2Base = 0;      // putowed phase 2: restore_owed when the put was given up
 uint64_t g_hSubMs = 0;       // and the time it was entered (the grant's, for putdeadline and putowed)
+uint64_t g_hHintsFrom = 0;   // putreserved: the hint feed's newest row before the host's press; the busy line is one raised after it
 ue_wrap::CachedObjRef g_hTarget, g_hItem, g_hItem2, g_hItem3;
 int      g_hCount0 = -1;     // the target's record count at the fixture line
 int      g_hClientOk = -1;
@@ -366,21 +368,34 @@ void HostReserved() {
             return;
         }
         const int own0 = ue_wrap::inventory::LivePersonalStoreCount();
+        g_hHintsFrom = coop::hint_feed::NewestSeq();
         if (!CV::RunPut(ui)) {
             Fail("em_take did not dispatch");
             return;
         }
-        const bool busy = DC::ChatHasLive(kBusyLine);
         const int own1 = ue_wrap::inventory::LivePersonalStoreCount();
-        UE_LOGI("[CI-DRILL] host putreserved: the host presses em_take on the reserved target after %llu ms: busy line=%d "
-                "own %d -> %d", static_cast<unsigned long long>(now - g_hSubMs), busy ? 1 : 0, own0, own1);
-        AH::dev::ReleaseReplies();
-        AH::dev::HoldReplies(false);
-        if (own1 != own0 || !busy) {
-            Fail("the host's own put was not refused under the client's reservation: busy line=%d, own %d -> %d",
-                 busy ? 1 : 0, own0, own1);
+        UE_LOGI("[CI-DRILL] host putreserved: the host presses em_take on the reserved target after %llu ms: own %d -> %d",
+                static_cast<unsigned long long>(now - g_hSubMs), own0, own1);
+        if (own1 != own0) {
+            AH::dev::ReleaseReplies();
+            AH::dev::HoldReplies(false);
+            Fail("the host's own put was not refused under the client's reservation: own %d -> %d", own0, own1);
             return;
         }
+        g_hSub = 3;
+        return;
+    }
+    case 3: {  // the refusal's row: the hint feed raises it when its window closes, so the replies stay held until it is up
+        const bool busy = coop::hint_feed::CountEmitted(kBusyLine, g_hHintsFrom) > 0;
+        if (!busy && now - g_hSubMs < kHostReplyMs) return;
+        AH::dev::ReleaseReplies();
+        AH::dev::HoldReplies(false);
+        if (!busy) {
+            Fail("the host's own put was refused without the busy line %llu ms after the grant, when the held reply goes out",
+                 static_cast<unsigned long long>(now - g_hSubMs));
+            return;
+        }
+        UE_LOGI("[CI-DRILL] host putreserved: the busy line is up %llu ms after the grant", static_cast<unsigned long long>(now - g_hSubMs));
         if (now - g_hSubMs >= kHostReplyMs) {
             Fail("the held reply went out %llu ms after the grant, past the client's reply wait", static_cast<unsigned long long>(now - g_hSubMs));
             return;
