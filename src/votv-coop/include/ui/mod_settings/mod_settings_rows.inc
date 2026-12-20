@@ -45,6 +45,9 @@ MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' acti
 MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes in chat"),
          L10N_MARK("Shows a chat line when another player changes their skin. The host can also turn these lines off for "
                    "everyone."))
+MS_CHECK(ui_events_as_popups, kMultiplayer, L10N_MARK("Show player events as popups"),
+         L10N_MARK("Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own "
+                   "popups. Off: they appear in the chat instead."))
 MS_FAILCLOSED(content_custom, kMultiplayer, L10N_MARK("Custom content from servers"),
               L10N_MARK("Pictures and printed models that a server's host made. Ask lists what the server offers when you "
                         "join, and nothing downloads before you choose. The host always sees its own content."),
