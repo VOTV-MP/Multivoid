@@ -23,6 +23,7 @@
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/rehost_rejoin.h"
 #include "coop/dev/solo_tilde_drill.h"
+#include "coop/input/clipboard.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/dispatch/event_feed.h"
 #include "coop/items/hotbar_icon_edge.h"
@@ -636,6 +637,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
             if (running || inGameplayWorld) {
                 coop::roster::Refresh();
             }
+            // The copied join code's label and clear clocks: one compare while none is pending.
+            coop::input::clipboard::Tick();
             // Always: the tail every composite runs, the menu-mode join's included.
             harness::pump::TickFrameTail();
         });
