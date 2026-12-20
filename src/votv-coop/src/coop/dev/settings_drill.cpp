@@ -129,9 +129,11 @@ const char* SetResultName(coop::config::SetResult r) {
     return "Refused";
 }
 
+void OnCommandReply(std::string_view line);
+
 void Done() {
     g_phase = 3;
-    if (IsCommandToken()) CS::SetReplyObserver(nullptr);
+    if (IsCommandToken()) CS::RemoveReplyObserver(&OnCommandReply);
     UE_LOGI("[SETTINGS-DRILL] host DONE (cycle %d)", ++g_cycle);
 }
 
@@ -372,18 +374,11 @@ void OnCommandReply(std::string_view line) {
     ue_wrap::game_thread::Post(setStep ? &ProbeAfterSet : &ProbeAfterReset);
 }
 
-// A command token's SET: the reply observer is one slot, shared with the command drill, so the
-// step refuses to start while that drill is on. The red arm submits a local row's name, which the
-// command refuses.
+// A command token's SET. The red arm submits a local row's name, which the command refuses.
 void SetByCommand() {
-    if (coop::config::ResolveEnum(::coop::config_registry::rows::command_drill) != "off") {
-        UE_LOGW("[SETTINGS-DRILL] FAIL: command_drill is on; the reply observer is one slot");
-        Done();
-        return;
-    }
     const char* line = (g_token == Token::ServerCmdRed) ? kRedLine : kSetLine;
     UE_LOGI("[SETTINGS-DRILL] host: servercmd submits '%s'", line);
-    CS::SetReplyObserver(&OnCommandReply);
+    CS::AddReplyObserver(&OnCommandReply);
     g_phase = 1;
     CS::Submit(line);
 }
@@ -482,7 +477,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    if (IsCommandToken()) CS::SetReplyObserver(nullptr);
+    if (IsCommandToken()) CS::RemoveReplyObserver(&OnCommandReply);
     g_phase = 0;
 }
 

@@ -10,7 +10,7 @@
 // listener and speaker positions for the mixer, and walks the mute-key and VoiceState edges.
 // The rest of the surface is the wire and teardown entries declared below.
 //
-// The icon surfaces (nameplate, scoreboard, HUD) read PeerVoiceStateFor and LocalVoiceState,
+// The icon surfaces (nameplate, Players page, HUD) read PeerVoiceStateFor and LocalVoiceState,
 // derived client-side from decoded frames. Game thread throughout: the audio threads live
 // inside capture and playback and see only PODs.
 
@@ -28,7 +28,7 @@ namespace coop::net { class Session; }
 namespace coop::voice_chat {
 
 // The one-icon-per-surface priority enum, ported from Simple Voice Chat's render events.
-// Shared by the nameplate, the scoreboard and the local HUD.
+// Shared by the nameplate, the Players page and the local HUD.
 enum class VoiceIcon : uint8_t {
     None = 0,
     Talking,
@@ -55,6 +55,12 @@ void SubscribeRows();
 
 // Wire ingest (display-only state).
 void OnVoiceState(const coop::net::VoiceStatePayload& p, uint8_t senderSlot);
+
+// One observer of a slot's mic state, for the open Players page; nullptr clears. Game thread, a function pointer.
+// Called after a slot's muted or voice-disabled flag is written (OnVoiceState, a slot or the session leaving), when the
+// local player's own mute or voice switch changes, and from Tick when a peer's talking or whispering flag changes (a
+// 250 ms clock with nothing written: a stated poll, 16 slots, only while an observer is set).
+void SetMicObserver(void (*fn)(int slot));
 
 // Host: replay known peer voice states to a late joiner.
 void ReplayPeerStatesToSlot(int peerSlot);
@@ -85,7 +91,7 @@ float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
 uint32_t Reopens();
 
-// ---- render-thread surface (scoreboard column / voice panel / HUD) ----
+// ---- render-thread surface (voice panel / HUD) ----
 // A POD snapshot rebuilt each game tick under a small mutex (the roster
 // snapshot pattern); the mute and per-player volume setters write atomics and are safe from the render thread directly. A
 // setting changes through its config row, whose subscriber applies it on the game tick (a device change reopens the devices
@@ -105,8 +111,8 @@ struct UiSnapshot {
     uint8_t onRadio[coop::players::kMaxPeers] = {};  // 1: another player is heard here over the radio now
 };
 void GetUiSnapshot(UiSnapshot& out);
-// The per-player voice volume, 0..2: the ONE action every view of it (the scoreboard popup, the voice panel's Players pane, a later
-// pause-menu list) reads and writes, so none stores a volume of its own. "Mute for me" is the volume 0. Any thread (an atomic); it resets
+// The per-player voice volume, 0..2: the ONE value the Players page's volume row reads and writes, so no view stores
+// a volume of its own. "Mute for me" is the volume 0. Any thread (an atomic); it resets
 // to 1 where the person leaves.
 void  SetSlotVolume(int slot, float v);
 float SlotVolume(int slot);

@@ -60,8 +60,12 @@ void ReplyTo(const coop::commands::Caller& to, std::string_view line);
 // CLIENT: the host's answer line, shown as a private feed line. Game thread.
 void OnReply(const coop::net::CommandReplyPayload& p);
 
-// One observer of every delivered reply line, for the dev drill; nullptr clears. Game thread.
-void SetReplyObserver(void (*fn)(std::string_view line));
+// The observers of every delivered reply line: the Players page, which shows the answer to its own press, and the dev
+// drills. A fixed list of kMaxReplyObservers, game thread. Add is idempotent by function and returns false for a full list
+// (an [ERROR] says so); Remove of a function not held is a no-op.
+inline constexpr unsigned kMaxReplyObservers = 4;
+bool AddReplyObserver(void (*fn)(std::string_view line));
+void RemoveReplyObserver(void (*fn)(std::string_view line));
 
 // A slot's occupant left: its rate bucket and notice clocks start over. Game thread.
 void OnSlotDisconnected(int slot);

@@ -117,9 +117,11 @@ void DropWalk() {
     g_walk.reset();
 }
 
+void OnReply(std::string_view line);
+
 void Cleanup() {
     DropWalk();
-    CS::SetReplyObserver(nullptr);
+    CS::RemoveReplyObserver(&OnReply);
     g_at = g_n;
 }
 
@@ -381,7 +383,7 @@ bool Begin(coop::net::Session* s, Arm arm) {
     g_phase = Phase::Enter;
     g_began = true;
     g_stepAt = std::chrono::steady_clock::now();
-    CS::SetReplyObserver(&OnReply);
+    CS::AddReplyObserver(&OnReply);
     UE_LOGI("[CMD-DRILL] %s: slot %d runs %zu steps", ArmName(), g_self, g_n);
     return true;
 }

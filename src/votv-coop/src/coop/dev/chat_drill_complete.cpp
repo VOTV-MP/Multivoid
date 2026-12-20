@@ -83,9 +83,11 @@ void Enter(Phase p, const char* what) {
 
 bool BudgetOut(uint64_t now) { return now - g_phaseStartMs >= static_cast<uint64_t>(g_budgetS) * 1000; }
 
+void Observe(std::string_view line);
+
 // Every exit path ends here: the reply observer is cleared and a bar still open is closed.
 void Finish() {
-    CS::SetReplyObserver(nullptr);
+    CS::RemoveReplyObserver(&Observe);
     if (ui::chat_input::IsOpen()) ui::chat_input::Close();
     g_phase = Phase::Done;
 }
@@ -224,7 +226,7 @@ void Tick(coop::net::Session* session) {
         }
         g_stage = 0;
         g_posted = 0;
-        CS::SetReplyObserver(&Observe);
+        CS::AddReplyObserver(&Observe);
         g_opened = false;
         Enter(Phase::OpenBar, "the chat bar open");
         return;
@@ -370,7 +372,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    CS::SetReplyObserver(nullptr);
+    CS::RemoveReplyObserver(&Observe);
     if (g_phase != Phase::Ready && g_phase != Phase::Done && ui::chat_input::IsOpen())
         ui::chat_input::Close();
     g_phase = Phase::Ready;

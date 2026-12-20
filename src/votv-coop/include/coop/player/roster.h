@@ -1,6 +1,6 @@
-// coop/player/roster.h -- thread-safe player-roster snapshot for the player-list scoreboard.
+// coop/player/roster.h -- thread-safe player-roster snapshot for the Players page.
 //
-// Gameplay/network layer (principle 7). The scoreboard renders on the RENDER
+// Gameplay/network layer (principle 7). The page renders on the RENDER
 // thread but the roster facts live in game-thread-owned state (Session connection
 // slots + player_handshake's std::wstring nicknames). Reading those directly off
 // the render thread would race the game thread, so this module snapshots them on
@@ -56,6 +56,10 @@ struct Row {
     // roster_ledger::DisplayLink owns that, in one place.
     int  ping = -1;   // RTT ms to the SESSION (-1 = not sampled / not applicable, 0 = sub-ms)
     coop::net::LinkKind linkKind = coop::net::LinkKind::Unknown;
+    // HOST only: the occupant's world is up, so world-mutating sends reach it
+    // (Session::IsSlotWorldReady; the host's own row reads true). A client leaves it false: it
+    // cannot know another player's state, and a row shows "joining" only where it is known.
+    bool worldReady = false;
 };
 
 struct Snapshot {
@@ -75,6 +79,15 @@ void Refresh();
 
 // Copy the latest snapshot. Safe from ANY thread (the render thread reads it).
 void GetSnapshot(Snapshot& out);
+
+// One observer of row changes, for the open Players page; nullptr clears. Game thread, a function
+// pointer, no allocation. Setting it samples the current snapshot as the baseline; while set,
+// each Refresh on a running session compares every row with the previous sample (nick, playerNo,
+// isHost, isLocal, linkKind, ping, worldReady and the slot's nick colour) and calls the observer
+// once per slot that differs, a row that appeared or went included. The call is made after the
+// snapshot is published, so the observer may call GetSnapshot. The comparison is a stated poll:
+// an RTT announces nothing, and Refresh runs at 160 ms.
+void SetRowObserver(void (*fn)(int slot));
 
 // Lock-free read of "am I the HOST OF A LIVE SESSION?" -- the ROLE question, which every caller
 // asks to decide whether a host-only surface or a host-only key binding is theirs. Deliberately

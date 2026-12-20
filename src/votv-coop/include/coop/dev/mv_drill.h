@@ -10,8 +10,7 @@
 // unbans an absent id; the client waits for the host's grant and notice,
 // then sends its own lines, one of which is a delegate edit the host's feed is told of. No step
 // waits on a clock: a budget only fails a hung step. `red` expects a wrong reply at the host's
-// step 5.1, so it must fail. The drill refuses to start when command_drill or settings_drill is on
-// (the reply observer is one slot).
+// step 5.1, so it must fail.
 // [MV-DRILL]: '<role> PASS' or '<role> FAIL: step <item>.<k>: ...'; <role> is `host` or `c<slot>`.
 
 #pragma once

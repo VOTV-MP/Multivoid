@@ -171,7 +171,7 @@ void Observe(std::string_view line) {
 
 void Finish() {
     g_phase = Phase::Done;
-    if (g_installed) CS::SetReplyObserver(nullptr);
+    if (g_installed) CS::RemoveReplyObserver(&Observe);
     g_installed = false;
 }
 
@@ -341,11 +341,6 @@ void WaitHost(coop::net::Session* s) {
     StartScript();
 }
 
-bool OtherDrillOn() {
-    return coop::config::ResolveEnum(::coop::config_registry::rows::command_drill) != "off" ||
-           coop::config::ResolveEnum(::coop::config_registry::rows::settings_drill) != "off";
-}
-
 void ClearLists() {
     g_notices.clear();
     g_replies.clear();
@@ -364,12 +359,8 @@ void Tick(coop::net::Session* session) {
     switch (g_phase) {
     case Phase::Init:
         SetRole(session->role() == coop::net::Role::Host);
-        if (OtherDrillOn()) {
-            FailPlain("another drill holds the reply observer");
-            return;
-        }
         ClearLists();
-        CS::SetReplyObserver(&Observe);
+        CS::AddReplyObserver(&Observe);
         g_installed = true;
         g_phase = Phase::Waiting;
         return;
@@ -391,7 +382,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    if (g_installed) CS::SetReplyObserver(nullptr);
+    if (g_installed) CS::RemoveReplyObserver(&Observe);
     g_installed = false;
     g_phase = Phase::Init;
     ClearLists();

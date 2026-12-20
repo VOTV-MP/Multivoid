@@ -140,9 +140,11 @@ bool StartsWith(std::string_view s, std::string_view prefix) {
     return s.substr(0, prefix.size()) == prefix;
 }
 
+void Observe(std::string_view line);
+
 void Finish() {
     g_phase = Phase::Done;
-    CS::SetReplyObserver(nullptr);
+    CS::RemoveReplyObserver(&Observe);
 }
 
 void Fail(int n, std::string_view got, const char* want) {
@@ -248,7 +250,7 @@ void Tick(coop::net::Session* session) {
         if (!g_isHost && !ClientReady(session)) return;
         g_replies = 0;
         g_accepted = 0;
-        CS::SetReplyObserver(&Observe);
+        CS::AddReplyObserver(&Observe);
         if (ModeNow() == Mode::HostDeny || IsGrantMode()) {
             g_phase = Phase::WaitFirst;
             CS::Submit(ModeNow() == Mode::GrantRed ? kBanidLine : kUnbanLine);
@@ -288,7 +290,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     command_drill_goto::OnDisconnect();
     command_drill_perm::OnDisconnect();
-    CS::SetReplyObserver(nullptr);
+    CS::RemoveReplyObserver(&Observe);
     g_phase = Phase::Ready;
     g_replies = 0;
     g_accepted = 0;

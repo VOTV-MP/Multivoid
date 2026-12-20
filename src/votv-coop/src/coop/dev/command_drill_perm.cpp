@@ -78,9 +78,11 @@ void SendPermission(bool grant) {
     CS::Submit(line);
 }
 
+void OnReply(std::string_view line);
+
 void Cleanup() {
     SetStale(false);
-    CS::SetReplyObserver(nullptr);
+    CS::RemoveReplyObserver(&OnReply);
     g_phase = Phase::Done;
 }
 
@@ -240,7 +242,7 @@ bool Begin(coop::net::Session* s, Arm arm) {
     g_granted = g_judging = g_sawOn = g_sawOff = false;
     g_began = true;
     if (g_host) {
-        CS::SetReplyObserver(&OnReply);
+        CS::AddReplyObserver(&OnReply);
         EnterPhase(Phase::WaitPeer);
     } else if (g_self != 1) {
         UE_LOGI("[CMD-DRILL] %s: slot %d stands by", ArmName(), g_self);

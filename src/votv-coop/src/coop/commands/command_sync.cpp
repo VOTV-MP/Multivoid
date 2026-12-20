@@ -94,7 +94,8 @@ uint64_t g_nextSayMs[kMaxPeers] = {};
 uint64_t g_nextBadMs[kMaxPeers] = {};
 
 bool g_warnedUnreadableReply = false;
-void (*g_observer)(std::string_view line) = nullptr;
+using ReplyObserver = void (*)(std::string_view line);
+ReplyObserver g_observers[kMaxReplyObservers] = {};
 
 // The permission system's check. Outside a running hosted session the store is not consulted: the
 // console passes every node and nobody else exists. Inside one, the caller's proved id is checked
@@ -258,7 +259,8 @@ struct RegistryHolder {
 void Deliver(std::string_view utf8, const std::wstring& wide) {
     coop::chat_feed::Push(wide, coop::chat_feed::Keep::Transient);
     UE_LOGI("command_sync: reply '%s'", std::string(utf8).c_str());
-    if (g_observer) g_observer(utf8);
+    for (const ReplyObserver fn : g_observers)
+        if (fn) fn(utf8);
 }
 
 // The chat form of a line this peer composes for itself, in its language; the log and the
@@ -524,7 +526,26 @@ void OnReply(const coop::net::CommandReplyPayload& p) {
     Deliver(line, wide);
 }
 
-void SetReplyObserver(void (*fn)(std::string_view line)) { g_observer = fn; }
+bool AddReplyObserver(void (*fn)(std::string_view line)) {
+    UE_ASSERT_GAME_THREAD("command_sync::AddReplyObserver");
+    if (!fn) return false;
+    for (const ReplyObserver held : g_observers)
+        if (held == fn) return true;
+    for (ReplyObserver& slot : g_observers) {
+        if (slot) continue;
+        slot = fn;
+        return true;
+    }
+    UE_LOGE("command_sync: the reply observer list is full (%u) -- an observer was refused", kMaxReplyObservers);
+    return false;
+}
+
+void RemoveReplyObserver(void (*fn)(std::string_view line)) {
+    UE_ASSERT_GAME_THREAD("command_sync::RemoveReplyObserver");
+    if (!fn) return;
+    for (ReplyObserver& slot : g_observers)
+        if (slot == fn) slot = nullptr;
+}
 
 void OnSlotDisconnected(int slot) {
     if (slot < 0 || slot >= kMaxPeers) return;

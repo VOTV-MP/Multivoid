@@ -163,6 +163,12 @@ void SubscribeSlotReplaced(SlotReplacedFn fn);
 using NickChangedFn = void (*)(int slot, const std::wstring& nick);
 void SubscribeNick(NickChangedFn fn);
 
+// A slot's skin changed while its occupant stayed: SetSkin and the host's own re-skin in EnsureRowZeroSeeded go
+// through one private store, which tells these subscribers when the value moved. Row 0's birth is the
+// SlotReplaced fanout's. Registered once per function, game thread; called on the game thread.
+using SkinChangedFn = void (*)(int slot, const std::string& skin);
+void SubscribeSkin(SkinChangedFn fn);
+
 // A slot's showName changed while its occupant stayed (SetShowName), told the same way.
 using ShowNameChangedFn = void (*)(int slot, bool show);
 void SubscribeShowName(ShowNameChangedFn fn);

@@ -68,6 +68,39 @@ WireState g_peerState[coop::net::kMaxPeers];
 bool g_sentMuted = false;
 bool g_sentDisabled = false;
 bool g_sentOnce = false;
+// The own row's mic word follows these two, told whether or not a link is up: a host with nobody joined toggles its mute key
+// with the page open and sees the word change. The wire send keeps its own edge above.
+bool g_toldMuted = false;
+bool g_toldDisabled = false;
+
+// The open Players page's observer of a slot's mic state, and the talking and whispering flags it was
+// last told, so Tick can tell the edge. Game thread only.
+void (*g_micObserver)(int slot) = nullptr;
+bool g_lastTalking[coop::net::kMaxPeers] = {};
+bool g_lastWhispering[coop::net::kMaxPeers] = {};
+
+void NotifyMic(int slot) {
+    if (g_micObserver && slot >= 0 && slot < coop::net::kMaxPeers) g_micObserver(slot);
+}
+
+// The local player's own row: its mic word reads Muted() and Enabled(), which no wire message carries.
+void NotifyLocalMic() {
+    const uint8_t local = coop::players::Registry::Get().LocalPeerId();
+    if (local != coop::players::kPeerIdUnknown) NotifyMic(local);
+}
+
+// The talking edge: a peer stops being heard 250 ms after its last frame, which nothing announces, so
+// this is the one poll of the observer (16 slots, only while an observer is set).
+void PollTalkingEdges() {
+    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
+        bool whisper = false;
+        const bool talking = g_playback.IsTalking(slot, &whisper);
+        if (talking == g_lastTalking[slot] && whisper == g_lastWhispering[slot]) continue;
+        g_lastTalking[slot] = talking;
+        g_lastWhispering[slot] = whisper;
+        NotifyMic(slot);
+    }
+}
 
 // Session-start grace for the HUD "disconnected" icon (SVC's 5 s startup grace).
 Clock::time_point g_installAt{};
@@ -277,6 +310,8 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
+    // Before the early return: a peer's talking flag falls on a clock whatever this process's own voice does.
+    if (g_micObserver) PollTalkingEdges();
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || !g_started || !g_enabled) return;
 
@@ -371,14 +406,27 @@ void Tick() {
     // voiceDisabled is part of the edge. It is constant inside this gate today, since Tick
     // early-returns when disabled, but the edge must stay correct if a runtime enable toggle
     // ever lands.
-    if (s->connected()) {
-        const bool muted = g_capture.Muted();
-        const bool disabled = !g_enabled;
-        if (!g_sentOnce || muted != g_sentMuted || disabled != g_sentDisabled)
-            SendLocalState(s);
+    const bool muted = g_capture.Muted();
+    const bool disabled = !g_enabled;
+    if (muted != g_toldMuted || disabled != g_toldDisabled) {
+        g_toldMuted = muted;
+        g_toldDisabled = disabled;
+        NotifyLocalMic();
     }
+    if (s->connected() && (!g_sentOnce || muted != g_sentMuted || disabled != g_sentDisabled)) SendLocalState(s);
 
     PublishUiSnapshot(s);
+}
+
+void SetMicObserver(void (*fn)(int slot)) {
+    g_micObserver = fn;
+    if (!fn) return;
+    // The baseline of the talking edge is what is true now, so the first Tick tells nothing stale.
+    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
+        bool whisper = false;
+        g_lastTalking[slot] = g_playback.IsTalking(slot, &whisper);
+        g_lastWhispering[slot] = whisper;
+    }
 }
 
 void OnVoiceState(const coop::net::VoiceStatePayload& p, uint8_t senderSlot) {
@@ -386,6 +434,7 @@ void OnVoiceState(const coop::net::VoiceStatePayload& p, uint8_t senderSlot) {
     g_peerState[senderSlot].micMuted = p.micMuted != 0;
     g_peerState[senderSlot].voiceDisabled = p.voiceDisabled != 0;
     g_peerState[senderSlot].known = true;
+    NotifyMic(senderSlot);
 }
 
 void ReplayPeerStatesToSlot(int peerSlot) {
@@ -415,6 +464,7 @@ void OnDisconnectSlot(int slot) {
     // which also runs at a device reopen (Tick) for people who stay.
     g_playback.SetSlotVolume(slot, 1.0f);
     g_peerState[slot] = WireState{};
+    NotifyMic(slot);
 }
 
 void OnDisconnect() {
@@ -427,7 +477,11 @@ void OnDisconnect() {
     g_installed = false;   // the next session's Install must decide again
     g_sentOnce = false;
     g_sendSeq = 0;
-    for (auto& st : g_peerState) st = WireState{};
+    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
+        const bool had = g_peerState[slot].known;
+        g_peerState[slot] = WireState{};
+        if (had) NotifyMic(slot);
+    }
 }
 
 // ---- UI surface ----

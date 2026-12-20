@@ -5,6 +5,7 @@
 #include "coop/net/peer_identity.h"
 #include "coop/net/session.h"
 #include "coop/session/player_handshake.h"
+#include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 
@@ -26,10 +27,58 @@ Snapshot   g_snap;            // guarded by g_mutex
 // The lock-free ROLE answer, which is not the snapshot's display field: `localIsHost` is true out
 // of session too, because the board synthesises the row you would occupy once you started one. The
 // three consumers of the accessor ask a different question -- am I the host of a live session --
-// and a solo player answering yes to that was offered the host administration pane and had the
-// scoreboard key change behaviour under them. Session AND host, so the two never diverge again.
+// and a solo player answering yes to that was offered the host administration pane. Session AND host, so the two never
+// diverge again.
 std::atomic<bool> g_localIsHost{false};
 unsigned long long g_lastMs = 0;  // throttle stamp (game thread only)
+
+// The row observer and the sample it compares against; game thread only. The colour is part of
+// the sample because it is shown on the row and arrives on its own wire path.
+void (*g_rowObserver)(int slot) = nullptr;
+bool     g_havePrev = false;
+Snapshot g_prev;
+uint32_t g_prevColor[coop::players::kMaxPeers] = {};
+
+void SampleColors(uint32_t (&out)[coop::players::kMaxPeers]) {
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot)
+        out[slot] = coop::nick_color::PackedForSlot(slot);
+}
+
+bool SameRow(const Row& a, const Row& b) {
+    return std::strcmp(a.nick, b.nick) == 0 && a.playerNo == b.playerNo && a.isHost == b.isHost &&
+           a.isLocal == b.isLocal && a.linkKind == b.linkKind && a.ping == b.ping &&
+           a.worldReady == b.worldReady;
+}
+
+// Compares `cur` with the previous sample, makes `cur` the sample, and calls the observer for each slot
+// that differs. Called after the snapshot is published, outside its lock.
+void NotifyRowChanges(const Snapshot& cur) {
+    void (*const observer)(int) = g_rowObserver;
+    uint32_t color[coop::players::kMaxPeers];
+    SampleColors(color);
+    // No sample yet (the session's first running sample after one that was not running): this one
+    // is the baseline, and nothing differs from nothing.
+    if (!g_havePrev) {
+        g_prev = cur;
+        g_havePrev = true;
+        std::memcpy(g_prevColor, color, sizeof(color));
+        return;
+    }
+    const Row* now[coop::players::kMaxPeers] = {};
+    const Row* before[coop::players::kMaxPeers] = {};
+    for (int i = 0; i < cur.count; ++i) now[cur.rows[i].slot] = &cur.rows[i];
+    for (int i = 0; i < g_prev.count; ++i) before[g_prev.rows[i].slot] = &g_prev.rows[i];
+    bool changed[coop::players::kMaxPeers] = {};
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        if (!now[slot] && !before[slot]) continue;
+        changed[slot] = !now[slot] || !before[slot] || !SameRow(*now[slot], *before[slot]) ||
+                        color[slot] != g_prevColor[slot];
+    }
+    g_prev = cur;
+    std::memcpy(g_prevColor, color, sizeof(color));
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot)
+        if (changed[slot]) observer(slot);
+}
 
 }  // namespace
 
@@ -73,6 +122,8 @@ void Refresh() {
         // Publish the lock-free mirror AFTER the snapshot is visible: a reader that
         // observes the new role via acquire then also sees the matching snapshot.
         g_localIsHost.store(snap.inSession && snap.localIsHost, std::memory_order_release);
+        // No session, no sample: the next running Refresh starts a baseline.
+        g_havePrev = false;
         return;
     }
 
@@ -99,6 +150,8 @@ void Refresh() {
             const std::string& id = slot == 0 ? localId : led.guid;
             std::snprintf(r.playerId, sizeof(r.playerId), "%s", id.c_str());
             r.otherBuild = led.otherBuild;
+            // The host's own row is in its own world; every other slot is the host's gate.
+            r.worldReady = (slot == 0) || s->IsSlotWorldReady(slot);
         }
         r.isLocal = rowIsLocal;
         r.isHost = (slot == 0);
@@ -130,11 +183,28 @@ void Refresh() {
         g_snap = snap;
     }
     g_localIsHost.store(snap.inSession && snap.localIsHost, std::memory_order_release);
+    // After the unlock: an observer's own GetSnapshot would deadlock under it.
+    if (g_rowObserver) NotifyRowChanges(snap);
 }
 
 void GetSnapshot(Snapshot& out) {
     std::lock_guard<std::mutex> lk(g_mutex);
     out = g_snap;
+}
+
+void SetRowObserver(void (*fn)(int slot)) {
+    g_rowObserver = fn;
+    if (!fn) {
+        g_havePrev = false;
+        return;
+    }
+    // The baseline is the snapshot the opener seeds its rows from, copied under the same lock.
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        g_prev = g_snap;
+    }
+    SampleColors(g_prevColor);
+    g_havePrev = true;
 }
 
 bool LocalIsHost() { return g_localIsHost.load(std::memory_order_acquire); }
