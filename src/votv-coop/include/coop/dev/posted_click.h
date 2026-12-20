@@ -27,6 +27,10 @@ struct Aim {
     int      hoverTicks = 0;             // ticks the pointer has stood on that point reading the target unhovered
     int      pressTicks = 0;             // AwaitPress: ticks since the last PostDown that the button has read unpressed
     int      pressAttempts = 0;          // AwaitPress: presses of this button that did not register (not cleared by Forget)
+    // The dev instrument (see AimAtWidget): what the aim said once about a cover and about a wait past 2 s.
+    bool     loggedCover = false;
+    bool     loggedWait = false;
+    uint64_t waitSince = 0;      // GetTickCount64 at the first Wait of the current run of Waits; 0 = not waiting
 };
 
 enum class Aimed {
@@ -50,6 +54,9 @@ inline constexpr const char* kCoveredText = "the target is covered by another wi
 // frame, takes the hover from the centre. The pointer then walks a fixed grid in the rect (the centre, the centres of the
 // lower, upper, left and right thirds, the four quarter-corners), two ticks at each point for Slate to update the hover,
 // and Covered says none of the nine was hovered. A hover that cannot be read leaves the old rule (no hover check).
+// [dev] instrument: on Covered the widgets that read hovered are logged once (class, name, visibility, rect) with the target's own
+// visibility, hover and rect; a run of Waits past 2 s logs its reason once (rect under 1 px, rect unsettled, viewport
+// mismatch, pointer not arrived). Both lines are instruments: they decide nothing.
 Aimed AimAtWidget(Aim& aim, void* widget);
 
 // The same onto a point in widget space, to within two pixels: a target that is no widget (one row above a list).

@@ -395,6 +395,16 @@ msgstr ""
 msgid "%d online"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+#, c-format
+msgid "%d player"
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+#, c-format
+msgid "%d players"
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%d relayed"
@@ -505,7 +515,7 @@ msgstr ""
 msgid "(untested game version)"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
+#: src/ui/pause_players_pool.cpp src/ui/scoreboard.cpp
 msgid "(you)"
 msgstr ""
 
@@ -642,6 +652,10 @@ msgstr ""
 msgid "Anyone"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Ariral"
 msgstr ""
@@ -674,7 +688,7 @@ msgstr ""
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players_page.cpp
 msgid "Back"
 msgstr ""
 
@@ -684,6 +698,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Ban player"
+msgstr ""
+
+#: src/ui/pause_players_band.cpp
+msgid "Ban..."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -709,6 +727,10 @@ msgstr ""
 #: src/ui/cheat_events_pane.cpp
 #, c-format
 msgid "Bound to %s. Click to rebind, right-click to clear."
+msgstr ""
+
+#: src/ui/pause_players_band.cpp
+msgid "Bring them here"
 msgstr ""
 
 #: src/coop/building/building_inert.cpp
@@ -781,6 +803,14 @@ msgstr ""
 msgid "Code %s -- include it in a bug report"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "Code works until this game ends (Online services are off)"
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+msgid "Code:"
+msgstr ""
+
 #: include/coop/net/lobby_code.h
 msgid "Codes need a secure server list address"
 msgstr ""
@@ -793,8 +823,12 @@ msgstr ""
 msgid "Complete now"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
+#: src/ui/pause_players_band.cpp src/ui/scoreboard.cpp
 msgid "Confirm ban"
+msgstr ""
+
+#: src/ui/pause_players_band.cpp
+msgid "Confirm crematorium"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -811,7 +845,7 @@ msgstr ""
 msgid "Connecting to %s"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
 msgid "Connection"
 msgstr ""
 
@@ -829,6 +863,14 @@ msgstr ""
 
 #: src/ui/world_rules_panel.cpp
 msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+msgid "Copied"
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+msgid "Copy"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -979,7 +1021,7 @@ msgstr ""
 msgid "Day %d"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players_details.cpp
 msgid "Default"
 msgstr ""
 
@@ -1163,6 +1205,10 @@ msgstr ""
 msgid "Gamemode:"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "Getting a code..."
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 #, c-format
 msgid "Graphics API: %s"
@@ -1184,6 +1230,10 @@ msgstr ""
 msgid "HOST"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "Hide"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Hide the Multiplayer menu button"
 msgstr ""
@@ -1192,6 +1242,10 @@ msgstr ""
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
+msgstr ""
+
+#: src/ui/pause_players_pool.cpp
+msgid "Host"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1283,6 +1337,10 @@ msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Kerfur commands are not available right now."
+msgstr ""
+
+#: src/ui/pause_players_band.cpp
+msgid "Kick"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1449,7 +1507,7 @@ msgstr ""
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr ""
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
 msgid "Mute for me"
 msgstr ""
 
@@ -1527,6 +1585,10 @@ msgstr ""
 msgid "Network stats"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "New code"
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgid "No"
 msgstr ""
@@ -1541,6 +1603,18 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "No banned players."
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+msgid "No code: Online services are off"
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+msgid "No code: the server list is unreachable"
+msgstr ""
+
+#: src/ui/pause_players_status.cpp
+msgid "No code: this server list does not support codes"
 msgstr ""
 
 #: include/coop/net/lobby_code.h
@@ -1798,7 +1872,7 @@ msgstr ""
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp
 msgid "Ping"
 msgstr ""
 
@@ -1838,7 +1912,7 @@ msgstr ""
 msgid "Player tools"
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
+#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp src/ui/voice_panel_players.cpp
 msgid "Players"
 msgstr ""
 
@@ -1997,6 +2071,10 @@ msgstr ""
 msgid "Restore my vitals"
 msgstr ""
 
+#: src/ui/pause_players_band.cpp
+msgid "Restore vitals"
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 #, c-format
 msgid ""
@@ -2083,6 +2161,10 @@ msgstr ""
 msgid "Send %s to the crematorium?"
 msgstr ""
 
+#: src/ui/pause_players_band.cpp
+msgid "Send to the crematorium..."
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "Server address"
 msgstr ""
@@ -2132,6 +2214,10 @@ msgstr ""
 msgid "Settings > Multiplayer > Custom server list"
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "Show"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr ""
@@ -2140,7 +2226,7 @@ msgstr ""
 msgid "Show in folder"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
+#: src/ui/pause_players_status.cpp src/ui/scoreboard.cpp
 msgid "Show in server browser"
 msgstr ""
 
@@ -2218,7 +2304,7 @@ msgstr ""
 msgid "Signal"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players_details.cpp
 msgid "Skin"
 msgstr ""
 
@@ -2340,6 +2426,14 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Teleport to the host"
+msgstr ""
+
+#: src/ui/pause_players_band.cpp
+msgid "Teleport to them"
+msgstr ""
+
+#: src/ui/pause_players_details.cpp
+msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -2804,12 +2898,25 @@ msgstr ""
 msgid "The server list is out of reach. Refresh to try again"
 msgstr ""
 
+#: src/ui/pause_players_details.cpp
+#, c-format
+msgid "The volume and the mute are yours alone: %s and the others hear no change."
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 msgid "The world clock is not available yet -- enter a world."
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Their identity is not proved yet."
+msgstr ""
+
+#: src/ui/pause_players_details.cpp
+msgid "Their voice, for you"
+msgstr ""
+
+#: src/ui/pause_players_details.cpp
+msgid "Their volume, for you alone"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -3019,6 +3126,10 @@ msgstr ""
 msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
 msgstr ""
 
+#: src/ui/pause_players_status.cpp
+msgid "Try again"
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp
 msgid "Try again in a moment."
 msgstr ""
@@ -3157,6 +3268,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice volume"
+msgstr ""
+
+#: src/ui/pause_players_details.cpp
+msgid "Volume"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -3624,6 +3739,10 @@ msgstr ""
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr ""
 
+#: src/ui/pause_players_pool.cpp
+msgid "joining..."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr ""
@@ -3634,6 +3753,14 @@ msgstr ""
 
 #: src/ui/link_format.cpp
 msgid "measuring..."
+msgstr ""
+
+#: src/ui/pause_players_pool.cpp
+msgid "mic muted"
+msgstr ""
+
+#: src/ui/pause_players_pool.cpp
+msgid "mic on"
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -3664,6 +3791,10 @@ msgid ""
 "their defaults for this session, except the settings that refuse\n"
 "instead (%s). The buttons below edit the file only when you click\n"
 "them. This notice returns next launch while anything is still off."
+msgstr ""
+
+#: src/ui/pause_players_pool.cpp
+msgid "muted for you"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -3884,6 +4015,10 @@ msgstr ""
 msgid "superEgger_C invasion"
 msgstr ""
 
+#: src/ui/pause_players_pool.cpp
+msgid "talking"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "teleports the triggering player"
 msgstr ""
@@ -3979,6 +4114,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "verified"
+msgstr ""
+
+#: src/ui/pause_players_pool.cpp
+msgid "voice off"
 msgstr ""
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp

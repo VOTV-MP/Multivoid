@@ -21,6 +21,7 @@
 #include "ui/native_screen.h"   // Begin/EndMenuTick -- one index read per menu tick
 #include "ui/browser_input_screens.h"
 #include "ui/host_bar.h"
+#include "ui/pause_players.h"
 #include "ui/host_session_settings.h"
 #include "ui/server_browser_native.h"
 #include "ui/thanks_roll.h"
@@ -265,6 +266,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // applies.
     if (ue_wrap::ui_menu::IsPauseInstance(self)) {
         g_pauseTickMs.store(::GetTickCount64(), std::memory_order_relaxed);
+        ui::pause_players::OnPauseFrame(self);
         return;
     }
     // No update check runs on entering the title screen: that is not a request to talk to the

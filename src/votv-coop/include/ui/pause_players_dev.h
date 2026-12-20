@@ -1,0 +1,105 @@
+// ui/pause_players_dev.h -- [dev] what the Players page's drill (coop/dev/pause_players_drill.h) reads and drives: the page's
+// counters, its widgets to aim a posted press at, synthetic rows through the model's own entry, and the red knobs, each a
+// switch on one production path (probes are exempt from RULE 2, as the browser-state drill's are). Game thread only.
+
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace ui::pause_players::dev {
+
+// The run's red knob for `arm`: true when the pause_players_drill row reads "<arm>_red". Latched on first call.
+bool Red(const char* arm);
+
+struct Counts {
+    unsigned enter = 0;     // enterPause watch fires on the pause instance
+    unsigned resume = 0;    // resume watch fires on a menu this page holds
+    unsigned built = 0;     // page builds that succeeded (every delegate bound)
+    unsigned opened = 0;    // shows that ran the open work
+    unsigned closed = 0;    // close works that ran with the page shown
+    unsigned menuDrops = 0; // menus the page dropped because they died or were replaced
+};
+const Counts& Seen();
+
+bool WatchesLive();
+bool PageShownNow();
+int  PageIndex();            // the page's index in the menu's switcher, -1 before it is built
+
+void* PlayersButton();       // the injected button, null before the first enterPause in a session
+void* CardButton(int rank);  // the card showing `rank` in the window, null outside it
+void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban
+void* ListedButton();
+void* CopyButton();
+
+// What reads on screen is a button's tint times its label's colour: the live values of Help & Info's button (button_Help,
+// tex_btnhelp) and of the Players button and its label, each colour as r, g, b, a, the label's use rule beside it.
+struct HighlightView {
+    bool    read = false;          // all four colours could be read
+    float   helpTint[4] = {};
+    float   helpLabel[4] = {};
+    uint8_t helpRule = 0;
+    float   ourTint[4] = {};
+    float   ourLabel[4] = {};
+    uint8_t ourRule = 0;
+};
+void HighlightNow(HighlightView& out);
+// Told, in the tick watch's post, after each change of Help & Info's label colour the Players label follows (or, in the red,
+// does not): the view read in that same call. Null clears it.
+using BlinkObserver = void (*)(const HighlightView&);
+void SetBlinkObserver(BlinkObserver observer);
+
+// The count line's text and a band button's label (0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban), read back from the widgets.
+std::wstring CountLine();
+std::wstring BandLabel(int which);
+
+// Synthetic rows through the model's entry (replacing earlier ones; 0 removes them), redrawn as the observers redraw.
+void SetSynthetic(int count);
+// One row's ping changes through the same entry (a perf sample); true when a card in the window showed that row and was bound
+// again, false when `rank` is not a row or is outside the window.
+bool TouchRow(int rank);
+// The list scrolled to `offset` as a player's wheel does: the box's offset set and the window rebound. True when the window
+// moved (a step to the first rank it already had changes nothing).
+bool ScrollList(float offset);
+// The mic word of the card showing `rank` as its text block holds it ("muted for you", "talking"...); empty with no such card.
+std::wstring CardMic(int rank);
+// What the last session end left, read inside the end itself: whether the Players button is shown, whether the page is shown,
+// the menu switcher's index (-1 unread) against the page's, and the stored join code state (0 = none).
+struct EndView {
+    unsigned count = 0;
+    bool     buttonOn = false;
+    bool     pageShown = false;
+    int      switcherIndex = -1;
+    int      pageIndex = -1;
+    int      codeState = -1;
+};
+const EndView& LastEnd();
+
+// Some action button is on screen.
+bool BandAnyShown();
+// The volume slider, the mute check, the slider's own value, and how many volume writes the page made.
+void* VolumeSlider();
+void* MuteButton();
+bool SliderValue(float& out);
+unsigned VolumeWrites();
+// The volume row's widgets and the pick's answer, for the drill's account of a row that did not lay out.
+struct VolumeView {
+    void* box = nullptr;         // the details box
+    void* voiceHead = nullptr;   // the sub-head above the volume row
+    void* volumeBox = nullptr;   // the horizontal box holding the game's row and the percent text
+    void* muteBox = nullptr;
+    void* row = nullptr;         // the game's uicomp_settingsSlot_C
+    void* slider = nullptr;      // its slider_v_flo, a USlider
+    void* valueBox = nullptr;    // its textbox_value, which the page keeps collapsed
+    bool  haveEntry = false;     // the pick names a row of the model
+    int   slot = -1;
+    bool  isLocal = false;
+    bool  synthetic = false;
+    bool  voiceTarget = false;   // VoiceTarget() answered: the volume rows are shown
+};
+void VolumeViewNow(VolumeView& out);
+
+// How many card widgets exist.
+int LiveCards();
+
+}  // namespace ui::pause_players::dev

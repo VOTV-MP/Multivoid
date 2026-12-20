@@ -285,15 +285,16 @@ bool SetTextBlockColor(void* textBlock, const FLinearColor& color) {
     return true;
 }
 
-bool SetTextBlockColorDispatch(void* textBlock, const FLinearColor& color) {
+bool SetTextBlockColorDispatch(void* textBlock, const FLinearColor& color, uint8_t useRule) {
     if (!textBlock || !ResolveNameplateFns() || !g_npTbClass) return false;
     static void* s_setColorFn = nullptr;  // UTextBlock::SetColorAndOpacity (never moves)
     if (!s_setColorFn) s_setColorFn = R::FindFunction(g_npTbClass, P::name::TextBlockSetColorFn);
     if (!s_setColorFn) return false;
-    // The slate colour: the specified colour at 0, the use rule at 0x10 (0 is specified), the
+    // The slate colour: the specified colour at 0, the use rule at 0x10 (0 is specified; a caller's), the
     // trailing bytes zeroed.
     uint8_t sc[0x28] = {};
     std::memcpy(sc, &color, sizeof(FLinearColor));
+    sc[P::off::FSlateColor_ColorUseRule] = useRule;
     ParamFrame f(s_setColorFn);
     f.SetRaw(L"InColorAndOpacity", sc, sizeof(sc));
     return Call(textBlock, f);

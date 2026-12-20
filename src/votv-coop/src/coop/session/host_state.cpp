@@ -95,7 +95,7 @@ bool PeekDeferredAnnounce(DeferredAnnounce& out) {
 
 void SetListed(bool listed) {
     g_listedState.store(listed, std::memory_order_relaxed);  // the UI mirror, immediately
-    // Everything else on a worker: the scoreboard calls this on the game thread, and lobby_announcer.h says Stop() must not run
+    // Everything else on a worker: the Players page calls this on the game thread, and lobby_announcer.h says Stop() must not run
     // there.
     std::thread([listed] {
         if (coop::shutdown::IsShuttingDown()) return;
@@ -154,7 +154,7 @@ void SetListed(bool listed) {
 bool ListedState() { return g_listedState.load(std::memory_order_relaxed); }
 
 void EndHostedLobby() {
-    // Beside a scoreboard Show or Hide worker, which holds this for its blocking Host or Stop: the end waits for it, so a Show
+    // Beside a Players page Show or Hide worker, which holds this for its blocking Host or Stop: the end waits for it, so a Show
     // finishing after the end cannot re-create a lobby for a session that is over.
     std::lock_guard<std::mutex> lk(g_listingMu);
     g_listedState.store(true, std::memory_order_relaxed);  // back to the no-lobby default

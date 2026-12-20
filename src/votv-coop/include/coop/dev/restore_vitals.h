@@ -43,4 +43,13 @@ void SetStaminaLow();
 // by Restore() locally. Game thread only.
 void ApplyLocally();
 
+// The RestoreVitals reliable arrived: the refill, on the game thread (event_feed posts it). Game thread only.
+void OnReceived();
+
+// [dev] The page drill's two ends of the receiver: `DevSkipApply` makes OnReceived leave the vitals alone (the drill's red), and
+// the observer is told once at the end of each OnReceived, at the point the refill has or has not been made. Game thread.
+void DevSkipApply(bool skip);
+using ReceivedFn = void (*)();
+void DevSetReceivedObserver(ReceivedFn fn);
+
 }  // namespace coop::dev::restore_vitals

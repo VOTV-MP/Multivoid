@@ -323,6 +323,14 @@ msgid "%d online"
 msgstr "[[%d online]]"
 
 #, c-format
+msgid "%d player"
+msgstr "[[%d player]]"
+
+#, c-format
+msgid "%d players"
+msgstr "[[%d players]]"
+
+#, c-format
 msgid "%d relayed"
 msgstr "[[%d relayed]]"
 
@@ -511,6 +519,9 @@ msgstr "[[Another player is using that item.]]"
 msgid "Anyone"
 msgstr "[[Anyone]]"
 
+msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
+msgstr "[[Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends.]]"
+
 msgid "Ariral"
 msgstr "[[Ariral]]"
 
@@ -544,6 +555,9 @@ msgstr "[[Ban (permanent)]]"
 msgid "Ban player"
 msgstr "[[Ban player]]"
 
+msgid "Ban..."
+msgstr "[[Ban...]]"
+
 msgid "Banned"
 msgstr "[[Banned]]"
 
@@ -562,6 +576,9 @@ msgstr "[[Body skin not saved]]"
 #, c-format
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
+
+msgid "Bring them here"
+msgstr "[[Bring them here]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
@@ -616,6 +633,12 @@ msgstr "[[Close it]]"
 msgid "Code %s -- include it in a bug report"
 msgstr "[[Code %s -- include it in a bug report]]"
 
+msgid "Code works until this game ends (Online services are off)"
+msgstr "[[Code works until this game ends (Online services are off)]]"
+
+msgid "Code:"
+msgstr "[[Code:]]"
+
 msgid "Codes need a secure server list address"
 msgstr "[[Codes need a secure server list address]]"
 
@@ -627,6 +650,9 @@ msgstr "[[Complete now]]"
 
 msgid "Confirm ban"
 msgstr "[[Confirm ban]]"
+
+msgid "Confirm crematorium"
+msgstr "[[Confirm crematorium]]"
 
 msgid "Connect directly when possible"
 msgstr "[[Connect directly when possible]]"
@@ -653,6 +679,12 @@ msgstr "[[Continue anyway]]"
 
 msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
 msgstr "[[Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings.]]"
+
+msgid "Copied"
+msgstr "[[Copied]]"
+
+msgid "Copy"
+msgstr "[[Copy]]"
 
 msgid "Cosmetic"
 msgstr "[[Cosmetic]]"
@@ -905,6 +937,9 @@ msgstr "[[Game code (public list)]]"
 msgid "Gamemode:"
 msgstr "[[Gamemode:]]"
 
+msgid "Getting a code..."
+msgstr "[[Getting a code...]]"
+
 #, c-format
 msgid "Graphics API: %s"
 msgstr "[[Graphics API: %s]]"
@@ -921,6 +956,9 @@ msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fas
 msgid "HOST"
 msgstr "[[HOST]]"
 
+msgid "Hide"
+msgstr "[[Hide]]"
+
 msgid "Hide the Multiplayer menu button"
 msgstr "[[Hide the Multiplayer menu button]]"
 
@@ -930,6 +968,9 @@ msgid ""
 msgstr ""
 "[[Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it.]]"
+
+msgid "Host"
+msgstr "[[Host]]"
 
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr "[[Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host.]]"
@@ -999,6 +1040,9 @@ msgstr "[[Kept in content_servers.txt in the game folder, under this server's ke
 
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
+
+msgid "Kick"
+msgstr "[[Kick]]"
 
 #, c-format
 msgid "Kick %s?"
@@ -1184,6 +1228,9 @@ msgstr "[[Network]]"
 msgid "Network stats"
 msgstr "[[Network stats]]"
 
+msgid "New code"
+msgstr "[[New code]]"
+
 msgid "No"
 msgstr "[[No]]"
 
@@ -1195,6 +1242,15 @@ msgstr "[[No answer from the host.]]"
 
 msgid "No banned players."
 msgstr "[[No banned players.]]"
+
+msgid "No code: Online services are off"
+msgstr "[[No code: Online services are off]]"
+
+msgid "No code: the server list is unreachable"
+msgstr "[[No code: the server list is unreachable]]"
+
+msgid "No code: this server list does not support codes"
+msgstr "[[No code: this server list does not support codes]]"
 
 msgid "No custom server list is set"
 msgstr "[[No custom server list is set]]"
@@ -1542,6 +1598,9 @@ msgstr "[[Restore everyone's vitals]]"
 msgid "Restore my vitals"
 msgstr "[[Restore my vitals]]"
 
+msgid "Restore vitals"
+msgstr "[[Restore vitals]]"
+
 #, c-format
 msgid ""
 "Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
@@ -1618,6 +1677,9 @@ msgstr "[[Selected: %s]]"
 msgid "Send %s to the crematorium?"
 msgstr "[[Send %s to the crematorium?]]"
 
+msgid "Send to the crematorium..."
+msgstr "[[Send to the crematorium...]]"
+
 msgid "Server address"
 msgstr "[[Server address]]"
 
@@ -1654,6 +1716,9 @@ msgstr "[[Sets the game's own clock. Jumping the day forward runs every event sc
 
 msgid "Settings > Multiplayer > Custom server list"
 msgstr "[[Settings > Multiplayer > Custom server list]]"
+
+msgid "Show"
+msgstr "[[Show]]"
 
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr "[[Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting.]]"
@@ -1813,6 +1878,12 @@ msgstr "[[Teleport to me]]"
 
 msgid "Teleport to the host"
 msgstr "[[Teleport to the host]]"
+
+msgid "Teleport to them"
+msgstr "[[Teleport to them]]"
+
+msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr "[[Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
 
 msgid "That can't be done right now."
 msgstr "[[That can't be done right now.]]"
@@ -2161,11 +2232,21 @@ msgstr "[[The server list is busy, try again shortly.]]"
 msgid "The server list is out of reach. Refresh to try again"
 msgstr "[[The server list is out of reach. Refresh to try again]]"
 
+#, c-format
+msgid "The volume and the mute are yours alone: %s and the others hear no change."
+msgstr "[[The volume and the mute are yours alone: %s and the others hear no change.]]"
+
 msgid "The world clock is not available yet -- enter a world."
 msgstr "[[The world clock is not available yet -- enter a world.]]"
 
 msgid "Their identity is not proved yet."
 msgstr "[[Their identity is not proved yet.]]"
+
+msgid "Their voice, for you"
+msgstr "[[Their voice, for you]]"
+
+msgid "Their volume, for you alone"
+msgstr "[[Their volume, for you alone]]"
 
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
@@ -2329,6 +2410,9 @@ msgstr "[[Tools the host grants]]"
 msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
 msgstr "[[Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it.]]"
 
+msgid "Try again"
+msgstr "[[Try again]]"
+
 msgid "Try again in a moment."
 msgstr "[[Try again in a moment.]]"
 
@@ -2435,6 +2519,9 @@ msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)
 
 msgid "Voice volume"
 msgstr "[[Voice volume]]"
+
+msgid "Volume"
+msgstr "[[Volume]]"
 
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
@@ -2786,6 +2873,9 @@ msgstr "[[host]]"
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
 
+msgid "joining..."
+msgstr "[[joining...]]"
+
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "[[lights turn off (event_lightsTurnoffer_C)]]"
 
@@ -2794,6 +2884,12 @@ msgstr "[[m]]"
 
 msgid "measuring..."
 msgstr "[[measuring...]]"
+
+msgid "mic muted"
+msgstr "[[mic muted]]"
+
+msgid "mic on"
+msgstr "[[mic on]]"
 
 msgid "multivoid.ini could not be read"
 msgstr "[[multivoid.ini could not be read]]"
@@ -2823,6 +2919,9 @@ msgstr ""
 "their defaults for this session, except the settings that refuse\n"
 "instead (%s). The buttons below edit the file only when you click\n"
 "them. This notice returns next launch while anything is still off.]]"
+
+msgid "muted for you"
+msgstr "[[muted for you]]"
 
 msgid "muting the microphone"
 msgstr "[[muting the microphone]]"
@@ -2988,6 +3087,9 @@ msgstr "[[spawns ventCrawler_C]]"
 msgid "superEgger_C invasion"
 msgstr "[[superEgger_C invasion]]"
 
+msgid "talking"
+msgstr "[[talking]]"
+
 msgid "teleports the triggering player"
 msgstr "[[teleports the triggering player]]"
 
@@ -3060,6 +3162,9 @@ msgstr "[[updated just now]]"
 
 msgid "verified"
 msgstr "[[verified]]"
+
+msgid "voice off"
+msgstr "[[voice off]]"
 
 #, c-format
 msgid "volume %.2fx"

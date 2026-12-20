@@ -88,7 +88,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     }
 
     // A DIRECT session the master is never told about: nothing leaves the machine, and the Config is built from the listen
-    // port alone. The announce is stashed; the scoreboard's "Show in server browser" performs it if the host asks.
+    // port alone. The announce is stashed; the Players page's "Show in server browser" performs it if the host asks.
     if (direct && !listed && !announceHidden) {
         net::Config cfg;
         cfg.role = net::Role::Host;
@@ -105,7 +105,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         hs::g_hostIsDirect.store(true, std::memory_order_relaxed);
         hs::ArmDeferredAnnounce(name, world, locked, static_cast<int>(port));
         hs::QueueStart(cfg, generation);
-        UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- NOT announced (the master is never told; the scoreboard's "
+        UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- NOT announced (the master is never told; the Players page's "
                 "Show-in-browser tick announces it later if the host asks)", name.c_str(), static_cast<unsigned>(port));
         SayOpenPort(port);
         g_actionBusy.store(false);

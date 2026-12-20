@@ -9,6 +9,7 @@
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
@@ -20,7 +21,9 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <optional>
 
 namespace coop::dev::posted_click {
 namespace {
@@ -74,6 +77,8 @@ bool MoveToWidgetPoint(Aim& aim, long cx, long cy) {
     return Move(aim, cx - ox, cy - oy);
 }
 
+const char* g_walkWhy = "";   // [dev] why the last Walk returned Wait
+
 // Walks the pointer to (cx, cy) in widget space; on target when `widget` contains it (and, with `exact`, the pointer is
 // within two pixels of that point), or, with no widget, when it is within two pixels.
 Aimed Walk(Aim& aim, long cx, long cy, void* widget, bool exact = false) {
@@ -81,14 +86,22 @@ Aimed Walk(Aim& aim, long cx, long cy, void* widget, bool exact = false) {
         coop::dev::drill_cursor::EnsureInstalled();   // the row decides; Slate's hover then follows the held point
         ui::native_pointer::Hold();
     }
-    if (!aim.posted) return MoveToWidgetPoint(aim, cx, cy) ? Aimed::Wait : Aimed::NoWindow;
+    if (!aim.posted) {
+        g_walkWhy = "pointer not yet posted";
+        return MoveToWidgetPoint(aim, cx, cy) ? Aimed::Wait : Aimed::NoWindow;
+    }
     long px = 0, py = 0, hx = 0, hy = 0;
+    g_walkWhy = "pointer not arrived at the posted point";
     if (!ui::native_pointer::Client(px, py) || px != aim.x || py != aim.y) return Aimed::Wait;   // not delivered yet
-    if (!NS::CursorInWidgetSpace(hx, hy)) return Aimed::Wait;
+    if (!NS::CursorInWidgetSpace(hx, hy)) {
+        g_walkWhy = "the cursor could not be converted to widget space";
+        return Aimed::Wait;
+    }
     const bool near2 = std::labs(hx - cx) <= 2 && std::labs(hy - cy) <= 2;
     const bool on = widget ? NS::WidgetContains(widget, hx, hy) && (!exact || near2) : near2;
     if (on) return Aimed::On;
     Move(aim, aim.x + (cx - hx), aim.y + (cy - hy));
+    g_walkWhy = "pointer corrected toward the point";
     return Aimed::Wait;
 }
 
@@ -126,6 +139,46 @@ bool DropsThisPress() {
     return true;
 }
 
+
+// [dev] why the last Wait of AimBody waited; read by AimAtWidget when a run of Waits passes 2 s.
+const char* g_why = "";
+char        g_whyBuf[160];
+
+Aimed Waiting(const char* why) {
+    g_why = why;
+    return Aimed::Wait;
+}
+
+void LogHovered(void* ctx, void* obj, int32_t) {
+    int& shown = *static_cast<int*>(ctx);
+    bool hovered = false;
+    if (shown >= 8 || !ue_wrap::umg::WidgetIsHovered(obj, hovered) || !hovered) return;
+    ++shown;
+    ue_wrap::FVector2D tl{}, sz{};
+    const bool rect = ue_wrap::umg::WidgetScreenRect(obj, tl, sz);
+    const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(obj);
+    UE_LOGI("posted_click: covered by %ls %ls: visibility %d, rect %.0f,%.0f %.0fx%.0f", ue_wrap::reflection::ClassNameOf(obj).c_str(),
+            ue_wrap::reflection::ToString(ue_wrap::reflection::NameOf(obj)).c_str(), vis ? static_cast<int>(*vis) : -1,
+            rect ? tl.X : 0.f, rect ? tl.Y : 0.f, rect ? sz.X : 0.f, rect ? sz.Y : 0.f);
+}
+
+// [dev] The Covered verdict said nothing of what covered. One walk of the live widgets, once per aim (a dev instrument, never
+// in a steady state): the target's own reading, then every widget that reads hovered, at most eight.
+void LogCover(const Aim& aim, void* widget) {
+    ue_wrap::FVector2D tl{}, sz{};
+    const bool rect = ue_wrap::umg::WidgetScreenRect(widget, tl, sz);
+    bool hovered = false;
+    const bool haveHover = ue_wrap::umg::WidgetIsHovered(widget, hovered);
+    const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(widget);
+    UE_LOGW("posted_click: covered: target %ls %ls visibility %d, IsHovered %d, rect %.0f,%.0f %.0fx%.0f, pointer at client (%ld,%ld)",
+            ue_wrap::reflection::ClassNameOf(widget).c_str(), ue_wrap::reflection::ToString(ue_wrap::reflection::NameOf(widget)).c_str(),
+            vis ? static_cast<int>(*vis) : -1, haveHover ? (hovered ? 1 : 0) : -1, rect ? tl.X : 0.f, rect ? tl.Y : 0.f,
+            rect ? sz.X : 0.f, rect ? sz.Y : 0.f, aim.x, aim.y);
+    int shown = 0;
+    void* const base = ue_wrap::reflection::FindClass(L"Widget");
+    if (base) ue_wrap::object_index::ForEachInstanceOfKind(base, &LogHovered, &shown);
+    if (shown == 0) UE_LOGW("posted_click: covered: no live widget reads hovered");
+}
 }  // namespace
 
 bool Move(Aim& aim, long x, long y) {
@@ -135,10 +188,16 @@ bool Move(Aim& aim, long x, long y) {
     return coop::dev::game_window::PostMouse(WM_MOUSEMOVE, static_cast<int>(x), static_cast<int>(y), kMouse);
 }
 
-Aimed AimAtWidget(Aim& aim, void* widget) {
+namespace {
+
+Aimed AimBody(Aim& aim, void* widget) {
     if (aim.grid >= kGridPoints) return Aimed::Covered;
     ue_wrap::FVector2D tl{}, sz{};
-    if (!widget || !U::WidgetScreenRect(widget, tl, sz) || sz.X < 1.f || sz.Y < 1.f) return Aimed::Wait;   // not laid out yet
+    if (!widget || !U::WidgetScreenRect(widget, tl, sz)) return Waiting("no widget rect to read");
+    if (sz.X < 1.f || sz.Y < 1.f) {   // not laid out yet
+        std::snprintf(g_whyBuf, sizeof(g_whyBuf), "rect under 1 px (%.1fx%.1f)", sz.X, sz.Y);
+        return Waiting(g_whyBuf);
+    }
     long cw = 0, ch = 0;
     const bool haveClient = ClientSize(cw, ch);
     const bool settled = SameRect(aim, tl, sz) && haveClient && cw == aim.clientW && ch == aim.clientH;
@@ -152,19 +211,30 @@ Aimed AimAtWidget(Aim& aim, void* widget) {
     const Aimed a = Walk(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz), widget, aim.grid > 0);
     if (a != Aimed::On) {
         aim.hoverTicks = 0;
-        return a;
+        return a == Aimed::Wait ? Waiting(g_walkWhy) : a;
     }
-    if (!settled || !ViewportIsClient(cw, ch)) {
+    if (!settled) {
         aim.hoverTicks = 0;
-        return Aimed::Wait;
+        return Waiting("rect unsettled between two reads");
+    }
+    if (!ViewportIsClient(cw, ch)) {
+        aim.hoverTicks = 0;
+        return Waiting("viewport size differs from the window's client");
     }
     if (!TargetHovered(widget)) {
         // Slate reads another widget under this point (a window frame drawn above the target's edge): after the hover had its
         // ticks to update, the next point of the grid.
-        if (++aim.hoverTicks < kHoverTicks) return Aimed::Wait;
+        if (++aim.hoverTicks < kHoverTicks) return Waiting("the target reads unhovered; giving Slate its ticks");
         aim.hoverTicks = 0;
-        if (++aim.grid >= kGridPoints) return Aimed::Covered;
-        return MoveToWidgetPoint(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz)) ? Aimed::Wait : Aimed::NoWindow;
+        if (++aim.grid >= kGridPoints) {
+            if (!aim.loggedCover) {
+                aim.loggedCover = true;
+                LogCover(aim, widget);
+            }
+            return Aimed::Covered;
+        }
+        return MoveToWidgetPoint(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz)) ? Waiting("pointer moving to the next grid point")
+                                                                                        : Aimed::NoWindow;
     }
     if (!aim.loggedOn) {
         aim.loggedOn = true;
@@ -174,6 +244,25 @@ Aimed AimAtWidget(Aim& aim, void* widget) {
                     ue_wrap::reflection::ClassNameOf(widget).c_str(), aim.grid);
     }
     return Aimed::On;
+}
+
+}  // namespace
+
+Aimed AimAtWidget(Aim& aim, void* widget) {
+    g_why = "";
+    const Aimed a = AimBody(aim, widget);
+    if (a != Aimed::Wait) {
+        aim.waitSince = 0;
+        return a;
+    }
+    const uint64_t now = ::GetTickCount64();
+    if (aim.waitSince == 0) {
+        aim.waitSince = now;
+    } else if (now - aim.waitSince > 2000 && !aim.loggedWait) {
+        aim.loggedWait = true;
+        UE_LOGW("posted_click: still waiting after 2 s (target %p, grid point %d): %s", widget, aim.grid, g_why);
+    }
+    return a;
 }
 
 bool StillOn(Aim& aim, void* widget) {
@@ -208,6 +297,9 @@ void Forget(Aim& aim) {
     aim.grid = 0;
     aim.hoverTicks = 0;
     aim.upGone = false;
+    aim.loggedCover = false;
+    aim.loggedWait = false;
+    aim.waitSince = 0;
 }
 
 Pressed PostDown(Aim& aim, void* widget) {

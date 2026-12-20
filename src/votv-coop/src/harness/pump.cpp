@@ -8,6 +8,7 @@
 #include "coop/dev/class_lifetime_probe.h"
 #include "coop/dev/class_load_probe.h"
 #include "coop/dev/class_ready_drill.h"
+#include "coop/dev/pause_players_drill.h"
 #include "coop/dev/nameplate_probe.h"
 #include "coop/dev/skin_thumb_probe.h"
 #include "coop/element/class_load_wait.h"
@@ -193,6 +194,7 @@ void TickFrameTail() {
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
     coop::dev::mod_settings_drill::OnFrameTail();
+    coop::dev::pause_players_drill::OnFrameTail();
     // [dev] The widget event probe: a page with a slider and a scroll box, driven by posted input; a latched read when the row
     // is off.
     coop::dev::widget_event_probe::OnFrameTail();

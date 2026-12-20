@@ -1,0 +1,37 @@
+// coop/dev/pause_players_drill.h -- [dev] the proof of the pause menu's Players page (ui/pause_players.h), one arm per run.
+//
+// The single-peer arms run on the host, in a session of a fresh world (menu_autoload, `rig: READY hosting`); the two-peer arms
+// run on both peers, each reading the same row, and start on the client at `rig: READY joined`. With drill_cursor on and an
+// English interface, the drill opens the pause menu as the player does (the Escape event), presses the Players button and the page's
+// buttons with posted mouse messages, and judges each arm on the event it names.
+//
+// The lines are `rig: VERDICT pause-players-<arm> PASS|FAIL|INVALID`. A FAIL is said at the read that decides it and runs no
+// later leg; a time bound only says INVALID.
+
+#pragma once
+
+// The arms:
+//   open       enterPause fired once; the page built with every delegate bound; the menu's resume closed it
+//   perf       100 synthetic rows: at most ten card widgets live; the cost of a row change and of a scroll step
+//   stale      a card is picked, the list scrolled, Kick pressed: the host's reply names the picked player
+//   armtwice   the first Ban press arms, survives a ping change of the row and the host says nothing; the second acts
+//              (armtwice_crem: the same for the crematorium; armkeep is armtwice's script, its red drops the arm at the ping change)
+//   reconcile  Players, the game's Settings, its Back, Players shows the page
+//   resume     the menu's resume with the page up closes it and drops the pick; the next open starts clean
+//   joinleave  synthetic rows joining and leaving move the count line and drop the pick
+//   clipboard  Copy of a stored test code reads back from the clipboard with the history and cloud exclusions present; the
+//              60 s clear empties it; a clipboard changed meanwhile is left alone
+//   listed     the toggle hides and re-lists the game
+//   highlight  the Players button's tint and its label's colour equal Help & Info's at each of 20 label changes
+// The two-peer arms (restore, volume, valuebox, perm, sessionend, identity, look) are told in pause_players_drill_peers.cpp.
+// Each `<arm>_red` switches off the production path the arm tests and must say FAIL at the event that decides it.
+
+namespace coop::dev::pause_players_drill {
+
+// `rig: READY <milestone>`: the host starts at `hosting`, a client at `joined` (a second `joined` of one process counts).
+void OnMilestone(const char* milestone);
+
+// Once per frame tail. A no-op unless an arm is set, and once the verdict is said. Game thread.
+void OnFrameTail();
+
+}  // namespace coop::dev::pause_players_drill

@@ -37,8 +37,9 @@ void SetTextSinkObserver(TextSinkObserver observer);
 bool SetTextBlockColor(void* textBlock, const FLinearColor& color);
 
 // UTextBlock::SetColorAndOpacity, the setter: required in a constructed UMG tree, where UMG bakes
-// properties into Slate at attach. Game thread.
-bool SetTextBlockColorDispatch(void* textBlock, const FLinearColor& color);
+// properties into Slate at attach. `useRule` is the slate colour's ColorUseRule (0 specified, 1 use foreground, 2 use subdued
+// foreground). Game thread.
+bool SetTextBlockColorDispatch(void* textBlock, const FLinearColor& color, uint8_t useRule = 0);
 
 // UUserWidget::AddToViewport / RemoveFromViewport: re-attach the HUD feed after a level load (the
 // object survives; its Slate tree does not). Game thread.

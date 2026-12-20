@@ -212,7 +212,7 @@ void Update(net::Session& session, void* localPlayer) {
             // The dev refill of food, sleep and health (coffeePower is deliberately excluded). No
             // payload; idempotent, so an echo is harmless. Host-only origin, or any peer could
             // nullify the survival tension: the host's receive edge refuses a client's copy.
-            ue_wrap::game_thread::Post([] { ::coop::dev::restore_vitals::ApplyLocally(); });
+            ue_wrap::game_thread::Post([] { ::coop::dev::restore_vitals::OnReceived(); });
             break;
         }
         case net::ReliableKind::PlayerHit: {

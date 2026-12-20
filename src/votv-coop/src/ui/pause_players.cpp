@@ -1,0 +1,512 @@
+// ui/pause_players.cpp -- the Players page's edges and identity. See ui/pause_players.h.
+
+#include "ui/pause_players.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "ui/pause_players_dev.h"
+
+#include "coop/player/roster.h"
+#include "coop/player/roster_ledger.h"
+#include "coop/session/local_grants.h"
+#include "coop/session/rig_ready.h"
+#include "coop/session/session_ended.h"
+#include "coop/text/utf8_codec.h"
+#include "coop/voice/voice_chat.h"
+#include "l10n/l10n.h"
+#include "ui/native_screen.h"
+#include "ui/native_screen_page.h"
+#include "ui/pause_players_model.h"
+#include "ui/pause_players_pool.h"
+#include "ui/skin_thumbs.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
+#include "ue_wrap/engine/widget_values.h"
+#include "ue_wrap/facts/function_row.h"
+
+#include <cstring>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace ui::pause_players {
+namespace {
+
+namespace U  = ue_wrap::umg;
+namespace NS = ui::native_screen;
+namespace M  = ui::pause_players::model;
+namespace sg = ue_wrap::script_gate;
+
+constexpr const char* kTag = "pause_players";
+
+UE_FACT_FN(kRowEnterPause, "pause_players", L"ui_menu_C", L"enterPause", Declared);
+UE_FACT_FN(kRowResume, "pause_players", L"ui_menu_C", L"resume", Declared);
+UE_FACT_FN(kRowTickerPaused, "pause_players", L"ticker_paused_C", L"ReceiveTick", Declared);
+
+constexpr int kTagEnter = 0x50504C30;    // 'PPL0'
+constexpr int kTagResume = 0x50504C31;   // 'PPL1'
+constexpr int kTagTicker = 0x50504C32;   // 'PPL2'
+
+// One menu instance's state: everything below belongs to g_menu and is dropped when it dies.
+ue_wrap::CachedObjRef g_menu;
+ue_wrap::CachedObjRef g_pageRoot;
+detail::Page          g_page;
+bool                  g_pageBuilt = false;
+int32_t               g_pageIndex = -1;
+NS::PageOwner         g_owner(kTag);
+
+dev::Counts g_seen;
+dev::EndView g_end;
+
+bool g_watchEnter = false;
+bool g_watchResume = false;
+bool g_watchTicker = false;
+bool g_deadSaid = false;
+bool g_heldSaid = false;
+
+std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
+
+// ---- the watches ---------------------------------------------------------------------------------------------------
+
+void OnEnterPausePost(const sg::Call& c);
+void OnResumePost(const sg::Call& c);
+void OnTickerPost(const sg::Call& c);
+
+// Registers what is not registered yet. A name watch settles at the call: a refusal is final, except a gate not installed yet,
+// the one a later call mends.
+void RegisterWatches() {
+    if (!sg::IsInstalled()) return;
+    if (!g_watchEnter) g_watchEnter = sg::WatchName(kRowEnterPause, kTagEnter, nullptr, &OnEnterPausePost);
+    if (!g_watchResume) g_watchResume = sg::WatchName(kRowResume, kTagResume, nullptr, &OnResumePost);
+    if (!g_watchTicker) g_watchTicker = sg::WatchName(kRowTickerPaused, kTagTicker, nullptr, &OnTickerPost);
+}
+
+bool WatchesLive() {
+    return g_watchEnter && g_watchResume && g_watchTicker && sg::NameWatchLive(kRowEnterPause, kTagEnter) &&
+           sg::NameWatchLive(kRowResume, kTagResume) && sg::NameWatchLive(kRowTickerPaused, kTagTicker);
+}
+
+// ---- the open page's observers ------------------------------------------------------------------------------------
+
+void Validate();   // identity, below: every entry starts with it
+
+// What the page shows beyond the list, which follows the pick, the rows and the viewer's bits. The band first: the details'
+// description asks whether a button is on screen.
+void RefreshWidgets() {
+    detail::BandRefresh();
+    detail::DetailsRefresh();
+    detail::StatusRefresh();
+}
+
+// What a change of the model asks of the page. A row that appeared or went re-ranks everything; the band drops an arm whose
+// player is no longer the pick. A changed row rebinds its card, and when it is the picked one the band and the details read it
+// again: an armed Ban or crematorium stays armed through a ping or a mic change, since only the arm's player going or being
+// replaced, another press, a pick change or the close drops it. Every part writes only the fields that moved.
+void Redraw(const M::Change& c) {
+    if (!g_pageBuilt) return;
+    if (c.kind == M::Kind::Rank && dev::Red("joinleave")) return;   // the drill's red: no re-rank
+    if (c.kind == M::Kind::Rank) {
+        M::DropPickIfGone();
+        pool::Refresh();
+        pool::RepaintAll();
+        RefreshWidgets();
+    } else if (c.kind == M::Kind::Row) {
+        pool::RebindRank(c.rank);
+        if (c.rank == M::PickedRank()) {
+            if (dev::Red("armkeep")) detail::BandClearArms();   // the drill's red: a change of the row drops the arm
+            detail::BandRefresh();
+            detail::DetailsRefresh();
+        }
+    }
+}
+
+// Always registered; each entry validates the menu and the page first, and acts only while the page is shown. The viewer's
+// bits changed: the band's buttons read them again.
+void OnBits(uint32_t, uint32_t) {
+    Validate();
+    if (dev::Red("perm") || !g_owner.Shown() || !g_pageBuilt) return;   // the drill's red: the bits are not read
+    detail::BandRefresh();
+    detail::DetailsRefresh();
+}
+
+void OnRow(int slot) {
+    Validate();
+    if (g_pageBuilt) Redraw(M::ApplySlot(slot));
+}
+
+void OnMic(int slot) {
+    Validate();
+    if (g_pageBuilt) Redraw(M::ApplyMic(slot));
+}
+
+// The skins the rows wear, asked of the picture bake (a name already known keeps its state).
+void RequestSkins() {
+    std::vector<std::string> names;
+    for (int i = 0; i < M::Count(); ++i) {
+        const M::Entry* e = M::At(i);
+        if (e && !e->synthetic && !e->skin.empty()) names.push_back(e->skin);
+    }
+    if (!names.empty()) ui::skin_thumbs::Request(names);
+}
+
+// Always registered; acts only while the page is shown.
+void OnSkin(int slot, const std::string& skin) {
+    Validate();
+    if (!g_owner.Shown() || !g_pageBuilt) return;
+    if (!skin.empty()) ui::skin_thumbs::Request({skin});
+    Redraw(M::ApplySkin(slot, skin));
+}
+
+// ---- the page's close work -----------------------------------------------------------------------------------------
+
+// The model side of the close work, safe when the widgets are gone: the per-open observers off and the pick dropped.
+void CloseModelWork() {
+    ui::skin_thumbs::Hidden();
+    coop::roster::SetRowObserver(nullptr);
+    coop::voice_chat::SetMicObserver(nullptr);
+    detail::ReplyClose();
+    M::SetPick(0);
+}
+
+// One function for every way the page goes down while its widgets live: the model side, then the arms off, the details
+// collapsed, the reply line empty and the Copy label restored.
+void CloseWork() {
+    CloseModelWork();
+    detail::BandClose();
+    detail::StatusClose();
+    if (pool::Built()) {
+        pool::RepaintAll();
+        RefreshWidgets();
+    }
+}
+
+void OpenWork() {
+    ++g_seen.opened;
+    coop::roster::Refresh();
+    M::Seed();
+    M::DropPickIfGone();
+    RequestSkins();
+    pool::Refresh();
+    pool::RepaintAll();
+    RefreshWidgets();
+    coop::roster::SetRowObserver(&OnRow);
+    coop::voice_chat::SetMicObserver(&OnMic);
+    detail::ReplyOpen();
+}
+
+// The owner is cleared the way a new menu clears it, and the page's own index is kept: the page is still built.
+void ResetOwner() {
+    g_owner.ForgetMenu();
+    if (g_pageBuilt) g_owner.SetOurIndex(g_pageIndex);
+}
+
+void* Switcher(void* menu) { return NS::DonorField(menu, L"switcher_widgets"); }
+
+// Takes the page down and hands the switcher back to the page it came from. Held (the index could not be read): the
+// player is not left waiting on a tick this page does not run, so the owner is reset and the next press shows afresh.
+void ClosePage(const char* why) {
+    if (!g_owner.Shown()) return;
+    ++g_seen.closed;
+    CloseWork();
+    void* const menu = g_menu.Get();
+    void* const sw = menu ? Switcher(menu) : nullptr;
+    if (g_owner.Hide(sw, why) == NS::PageOwner::HideResult::Held) {
+        if (!g_heldSaid) UE_LOGW("%s: the switcher could not be read at '%s' -- the page is treated as closed", kTag, why);
+        g_heldSaid = true;
+        ResetOwner();
+    }
+}
+
+// ---- identity ------------------------------------------------------------------------------------------------------
+
+void DropPageWidgets() {
+    if (g_pageBuilt) detail::ForgetPage(g_page);
+    g_page = detail::Page{};
+    g_pageBuilt = false;
+    g_pageIndex = -1;
+    g_pageRoot.Reset();
+    g_owner.ForgetMenu();
+}
+
+// The menu died or was replaced: every widget of ours went with it.
+void DropMenu() {
+    ++g_seen.menuDrops;
+    CloseModelWork();
+    DropPageWidgets();
+    detail::DropButton();
+    g_menu.Reset();
+}
+
+// Every entry point starts here: a dead menu, or a page root that died alone, is dropped before anything reads them.
+void Validate() {
+    if (g_menu.Raw() && !g_menu.Alive() && !dev::Red("identity")) DropMenu();   // the red skips the identity check
+    if (g_pageBuilt && !g_pageRoot.Alive()) {
+        CloseModelWork();
+        DropPageWidgets();
+    }
+}
+
+// If our page is shown but the switcher left it (the game's Settings or Save moved it while the menu stayed open), the page's
+// close work runs and the owner is cleared. Hide restores nothing when the index is no longer ours.
+void Reconcile() {
+    if (!g_owner.Shown()) return;
+    void* const menu = g_menu.Get();
+    void* const sw = menu ? Switcher(menu) : nullptr;
+    const auto idx = sw ? U::SwitcherIndex(sw) : std::nullopt;
+    if (idx && *idx != g_pageIndex) ClosePage("reconcile");
+}
+
+// ---- the page's own events -----------------------------------------------------------------------------------------
+
+void OnBackClicked(void*, void*) {
+    Validate();
+    ClosePage("back");
+}
+
+void OnCardClicked(void* widget, void*) {
+    Validate();
+    if (!g_owner.Shown()) return;
+    const M::Entry* e = M::At(pool::RankOfButton(widget));
+    if (!e) return;
+    M::SetPick(e->playerNo);
+    detail::BandClearArms();
+    pool::RepaintAll();
+    RefreshWidgets();
+}
+
+void OnCardHovered(void* widget, void*) {
+    Validate();
+    if (g_pageBuilt) pool::SetHover(widget, true);   // repaints the two cards whose hover changed
+}
+
+void OnCardUnhovered(void* widget, void*) {
+    Validate();
+    if (g_pageBuilt) pool::SetHover(widget, false);
+}
+
+void OnListScrolled(void*, void* params) {
+    Validate();
+    if (!params || !g_pageBuilt) return;
+    pool::OnScrolled(*reinterpret_cast<const float*>(params));
+}
+
+bool BuildAndAttach(void* menu) {
+    void* const sw = Switcher(menu);
+    if (!sw) {
+        UE_LOGE("%s: the menu holds no switcher_widgets -- the page is not built", kTag);
+        return false;
+    }
+    detail::PageHandlers h;
+    h.back = &OnBackClicked;
+    h.cardClicked = &OnCardClicked;
+    h.cardHovered = &OnCardHovered;
+    h.cardUnhovered = &OnCardUnhovered;
+    h.scrolled = &OnListScrolled;
+    detail::Page page;
+    pool::DevSetUnpooled(dev::Red("perf"));   // the drill's red: a card per row
+    if (!detail::BuildPage(menu, sw, h, page)) return false;
+    U::AddChild(sw, page.root);
+    const int32_t idx = U::IndexOfChild(sw, page.root);
+    if (idx < 0) {
+        UE_LOGE("%s: the page did not join the switcher -- it is not built", kTag);
+        detail::ForgetPage(page);
+        return false;
+    }
+    g_page = page;
+    g_pageBuilt = true;
+    g_pageIndex = idx;
+    g_pageRoot.Set(page.root);
+    g_owner.SetOurIndex(idx);
+    ++g_seen.built;
+    UE_LOGI("%s: page built (switcher index %d)", kTag, idx);
+    return true;
+}
+
+// The Players button's press: the reconcile, the build if needed, then the show.
+void OnPlayersClicked(void*, void*) {
+    Validate();
+    void* const menu = g_menu.Get();
+    if (!menu) {
+        UE_LOGW("%s: the Players button was pressed with no live pause menu", kTag);
+        return;
+    }
+    if (!dev::Red("reconcile")) Reconcile();   // the drill's red skips it
+    if (!g_pageBuilt && !BuildAndAttach(menu)) return;
+    void* const sw = Switcher(menu);
+    if (g_owner.Show(sw, g_pageBuilt) == NS::PageOwner::ShowResult::Shown) OpenWork();
+}
+
+bool InSession() {
+    coop::roster::Refresh();
+    coop::roster::Snapshot snap;
+    coop::roster::GetSnapshot(snap);
+    return snap.inSession;
+}
+
+// ---- the two edges --------------------------------------------------------------------------------------------------
+
+void OnEnterPausePost(const sg::Call& c) {
+    void* const self = c.object;
+    if (!self || !ue_wrap::ui_menu::IsPauseInstance(self)) return;
+    ++g_seen.enter;
+    Validate();
+    if (!g_menu.Is(self)) {
+        if (!dev::Red("identity")) DropMenu();
+        g_menu.Set(self);
+    }
+    if (InSession()) {
+        if (detail::EnsureButton(self, &OnPlayersClicked)) detail::ShowButton(true);
+    } else {
+        detail::ShowButton(false);
+    }
+    Reconcile();
+}
+
+// The game's own pause ticker has written Help & Info's label colour this frame: the Players label follows (ui/pause_players_button.cpp).
+void OnTickerPost(const sg::Call&) {
+    if (!detail::ButtonShown()) return;
+    detail::FollowHelpBlink(g_menu.Get());
+}
+
+void OnResumePost(const sg::Call& c) {
+    void* const self = c.object;
+    if (!self || !g_menu.Is(self)) return;
+    Validate();
+    ++g_seen.resume;
+    if (dev::Red("resume")) return;   // the drill's red: the close work is skipped
+    ClosePage("resume");
+}
+
+// The session milestones: the watches are retried until the gate takes them, and one that is dead is said once. With the
+// enterPause or resume watch dead no edge fires and no button appears; with the tick watch dead the label stays at its first colour.
+void OnMilestone(const char* milestone) {
+    if (std::strcmp(milestone, "hosting") != 0 && std::strcmp(milestone, "joined") != 0) return;
+    RegisterWatches();
+    if (!WatchesLive() && !g_deadSaid) {
+        g_deadSaid = true;
+        UE_LOGE("%s: a pause menu watch is not live (enterPause=%d resume=%d ticker_paused tick=%d) -- no Players button, or a "
+                "label that does not follow Help & Info's blink, this run", kTag, g_watchEnter ? 1 : 0, g_watchResume ? 1 : 0,
+                g_watchTicker ? 1 : 0);
+    }
+}
+
+}  // namespace
+
+// A skin's picture is a render job timed across frames (one skin a frame while a surface that shows pictures is up), not a
+// poll of a signalled state: the bake has no event, and the page is the surface that is up.
+void OnPauseFrame(void* menu) {
+    if (!g_menu.Is(menu)) return;
+    Validate();
+    if (!g_owner.Shown() || !g_pageBuilt || ui::skin_thumbs::Pending() == 0) return;
+    ui::skin_thumbs::Tick(true);
+    pool::RebindSkinsReady();
+}
+
+// What the session end left, read at that moment for the drill: the button, the page, the switcher's index and the code store.
+static void CaptureEnd() {
+    void* const menu = g_menu.Get();
+    void* const sw = menu ? Switcher(menu) : nullptr;
+    const auto idx = sw ? U::SwitcherIndex(sw) : std::nullopt;
+    g_end.buttonOn = detail::ButtonShown();
+    g_end.pageShown = g_pageBuilt && g_owner.Shown();
+    g_end.switcherIndex = idx ? *idx : -1;
+    g_end.pageIndex = g_pageIndex;
+    g_end.codeState = detail::JoinCodeStateNow();
+    ++g_end.count;
+}
+
+void OnSessionEnd() {
+    Validate();
+    detail::ShowButton(false);
+    if (!dev::Red("sessionend")) ClosePage("session end");   // the drill's red: the switcher is not handed back
+    M::Clear();
+    pool::Refresh();
+    detail::StatusSessionEnd();
+    if (pool::Built()) RefreshWidgets();
+    CaptureEnd();
+}
+
+namespace detail {
+
+bool PageLive() {
+    Validate();
+    return g_pageBuilt;
+}
+
+bool PageShown() {
+    Validate();
+    return g_pageBuilt && g_owner.Shown();
+}
+
+}  // namespace detail
+
+void Install() {
+    static bool installed = false;
+    if (installed) return;
+    installed = true;
+    M::Install();
+    coop::roster_ledger::SubscribeSkin(&OnSkin);
+    coop::session::local_grants::AddBitsObserver(&OnBits);
+    coop::session_ended::surfaces.Add(&OnSessionEnd);
+    coop::rig_ready::milestones.Add(&OnMilestone);
+    RegisterWatches();
+}
+
+namespace dev {
+
+bool Red(const char* arm) {
+    static const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::pause_players_drill);
+    return v == std::string(arm) + "_red";
+}
+
+const Counts& Seen() { return g_seen; }
+bool WatchesLive() { return ::ui::pause_players::WatchesLive(); }
+bool PageShownNow() { return detail::PageShown(); }
+int  PageIndex() { return g_pageIndex; }
+void* PlayersButton() { return detail::ButtonNow(); }
+void* CardButton(int rank) { return pool::ButtonOfRank(rank); }
+void* BandButton(int which) { return detail::BandButtonOf(which); }
+void* ListedButton() { return detail::ListedButtonNow(); }
+void* CopyButton() { return detail::CopyButtonNow(); }
+std::wstring CountLine() { return detail::CountTextNow(); }
+std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
+int LiveCards() { return pool::LiveCards(); }
+const EndView& LastEnd() { return g_end; }
+bool BandAnyShown() { return detail::BandAnyShown(); }
+void* VolumeSlider() { return detail::VolumeSliderNow(); }
+void* MuteButton() { return detail::MuteButtonNow(); }
+bool SliderValue(float& out) { return detail::SliderValueNow(out); }
+unsigned VolumeWrites() { return detail::VolumeWritesNow(); }
+void VolumeViewNow(VolumeView& out) { detail::VolumeStateNow(out); }
+
+void HighlightNow(HighlightView& out) { detail::HighlightRead(g_menu.Get(), out); }
+
+void SetSynthetic(int count) {
+    Validate();
+    Redraw(M::SetSyntheticRows(count));
+    detail::StatusRefresh();
+}
+
+bool TouchRow(int rank) {
+    Validate();
+    const M::Entry* e = M::At(rank);
+    if (!e) return false;
+    M::Entry next = *e;
+    next.ping = next.ping > 190 ? 20 : next.ping + 1;
+    Redraw(M::Apply(next));
+    return pool::ButtonOfRank(rank) != nullptr;
+}
+
+bool ScrollList(float offset) { return pool::DevScrollTo(offset); }
+std::wstring CardMic(int rank) { return pool::MicTextOfRank(rank); }
+
+}  // namespace dev
+
+}  // namespace ui::pause_players

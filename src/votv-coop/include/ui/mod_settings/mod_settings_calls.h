@@ -23,3 +23,11 @@ bool GetText(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& out
 std::string Narrow(const std::wstring& w);
 
 }  // namespace ui::mod_settings::calls
+
+namespace ui::mod_settings::detail {
+
+// A widget of a Blueprint class, made the way the game's own tree makes one; null when it was not. The one definition is
+// mod_settings_section.cpp's; the Players page builds the game's settings row with it too.
+void* CreateWidget(void* owner, const wchar_t* className);
+
+}  // namespace ui::mod_settings::detail

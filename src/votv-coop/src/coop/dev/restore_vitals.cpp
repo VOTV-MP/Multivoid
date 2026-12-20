@@ -29,6 +29,9 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // screen-shaking post-coffee effect, which the blueprint keys off coffeePower > 0.
 constexpr float kMaxVital = 100.0f;
 
+bool                      g_devSkip = false;
+coop::dev::restore_vitals::ReceivedFn g_receivedObserver = nullptr;
+
 // The GameInstance->save_gameInst->saveSlot resolution and the cached-offset writes live in
 // ue_wrap::vitals. This file owns the menu action and the coop broadcast.
 
@@ -52,6 +55,14 @@ void ApplyLocally() {
                 "save not registered / still booting?", food, sleep, health);
     }
 }
+
+void OnReceived() {
+    if (!g_devSkip) ApplyLocally();
+    if (g_receivedObserver) g_receivedObserver();
+}
+
+void DevSkipApply(bool skip) { g_devSkip = skip; }
+void DevSetReceivedObserver(ReceivedFn fn) { g_receivedObserver = fn; }
 
 void Restore() {
     // Strict client lockout: a joined client refilling its own vitals is a

@@ -175,3 +175,5 @@
 #include "coop/config/config_registry_rows_dev_offline.inc"
 // The join-by-code hand-off rows: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_join_code.inc"
+// The Players page drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_pause_players.inc"

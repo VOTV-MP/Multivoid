@@ -69,6 +69,7 @@
 #include "ui/imgui_overlay.h"
 #include "ui/console.h"
 #include "ui/multiplayer_menu.h"
+#include "ui/pause_players.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
@@ -629,6 +630,10 @@ void Start() {
     // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a
     // bounded retry. On by default; [coop] multiplayer_menu_off=1 disables it.
     coop::multiplayer_menu::Init();
+
+    // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before
+    // any session can exist.
+    ui::pause_players::Install();
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

@@ -5,6 +5,7 @@
 
 #include "coop/config/config_registry.h"
 #include "l10n/mark.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 
 #include <cstddef>
@@ -141,8 +142,7 @@ Section& Sec();   // mod_settings_objects.cpp, the lowest file: it calls none of
 bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why);
 
 // What the section and the Binds screen's rows both build with (mod_settings_section.cpp).
-// A widget of a Blueprint class, made the way the game's own tree makes one; null when it was not.
-void* CreateWidget(void* owner, const wchar_t* className);
+// CreateWidget, a widget of a Blueprint class: declared in ui/mod_settings/mod_settings_calls.h.
 // An expandable area as the game's own sections are: the header text, area and body spawned and styled from the donor section
 // `donorMember` of `donorOwner`, then (after the caller put its rows in the body) attached to the scroll box.
 struct Area {

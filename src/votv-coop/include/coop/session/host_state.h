@@ -70,7 +70,7 @@ net::Config LobbyP2PConfig(net::Role role, const MasterAnswer& info, net::online
 
 // A hidden DIRECT lobby is never announced: the announce would hand the master the name, world, lock flag, cap, listen port,
 // identity and source address, and a DIRECT Config is built from the listen port alone. The announce is deferred here instead,
-// and the scoreboard's "Show in server browser" performs it when the player asks. P2P is not covered: there the master is the
+// and the Players page's "Show in server browser" performs it when the player asks. P2P is not covered: there the master is the
 // rendezvous, so hiding stays a flag.
 struct DeferredAnnounce {
     bool armed = false;       // a DIRECT lobby is live that the master has not been told of
@@ -84,7 +84,7 @@ void ArmDeferredAnnounce(const std::string& name, const std::string& world, bool
 void DisarmDeferredAnnounce();
 bool PeekDeferredAnnounce(DeferredAnnounce& out);
 
-// The lobby's listed state, mirrored for the UI (the scoreboard's toggle renders it; the start seeds it, SetListed flips it).
+// The lobby's listed state, mirrored for the UI (the Players page's toggle renders it; the start seeds it, SetListed flips it).
 // True with no lobby.
 extern std::atomic<bool> g_listedState;
 // True while the live lobby is DIRECT: SetListed can then retract the lobby (/v1/leave) on an un-tick instead of settling for

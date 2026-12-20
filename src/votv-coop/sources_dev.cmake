@@ -75,6 +75,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/direct_password_drill.cpp
     src/coop/dev/connwords_drill.cpp
     src/coop/dev/offline_drill.cpp
+    src/coop/dev/pause_players_drill.cpp
+    src/coop/dev/pause_players_drill_peers.cpp
+    src/coop/dev/pause_players_drill_solo.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/hs_drill.cpp
     src/coop/dev/hs_drill_read.cpp

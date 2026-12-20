@@ -114,9 +114,18 @@ void* BuildCheckButton(const Row& row, void** outImage) {
 
 void SetCheck(void* image, bool on) {
     static ue_wrap::CachedObjRef sOn, sOff;
+    static bool sOnFailed = false, sOffFailed = false;   // a path that did not load is said once and not asked again per call
     if (!image) return;
-    if (!sOn.Alive()) sOn.Set(ue_wrap::asset_load::LoadObjectByPath(kCheckedPath));
-    if (!sOff.Alive()) sOff.Set(ue_wrap::asset_load::LoadObjectByPath(kUncheckedPath));
+    auto load = [](ue_wrap::CachedObjRef& held, bool& failed, const wchar_t* path) {
+        if (held.Alive() || failed) return;
+        held.Set(ue_wrap::asset_load::LoadObjectByPath(path));
+        if (!held.Alive()) {
+            failed = true;
+            UE_LOGW("native_screen_rows: the check picture %ls did not load -- the check is drawn as a tinted square", path);
+        }
+    };
+    load(sOn, sOnFailed, kCheckedPath);
+    load(sOff, sOffFailed, kUncheckedPath);
     if (void* const tex = (on ? sOn : sOff).Get()) {
         U::SetImageTexture(image, tex);
         U::SetImageTint(image, NS::Plain());
