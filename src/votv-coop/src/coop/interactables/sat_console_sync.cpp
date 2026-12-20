@@ -2,6 +2,9 @@
 
 #include "coop/interactables/sat_console_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // sat_console_solo_off: the solo drill's red
+
 #include "coop/interactables/device_occupancy.h"  // HolderOf, SatClaimKey: who is at a console
 #include "coop/interactables/sat_console_screen.h"  // the console this machine shows
 #include "coop/interactables/sat_console_table.h"
@@ -559,8 +562,12 @@ void Tick() {
             TM::DiscardAt(i);
         }
     }
-    if (s->connected()) {
-        if (s->role() == coop::net::Role::Host) {
+    // The host runs its consoles with no one joined as well: its own lines were refused at its terminal and wait here.
+    // [dev] sat_console_solo_off, the solo drill's red: only while a peer is connected, as before.
+    static const bool s_soloOff = coop::config::ResolveFlag(coop::config_registry::rows::sat_console_solo_off);
+    const bool host = s->role() == coop::net::Role::Host && (!s_soloOff || s->connected());
+    if (host || s->connected()) {
+        if (host) {
             DrainHostWork();
             TM::HostTellConsoles();
         }

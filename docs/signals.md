@@ -373,7 +373,7 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 | the eraser's delete | the host | a client's press as an intent; the host's press and wipe shown on every client's eraser |
 | the tape accrual | each peer, host-adjusted | a one-hertz re-snap |
 | the servers | the host | state driven into each box |
-| a SAT console command that rests on the world | the host, on the terminal it keeps for that console | the typed line up; each console's printed lines and busy state to every peer |
+| a SAT console command that rests on the world | the host, on the terminal it keeps for that console, with or without anyone joined | the typed line up; each console's printed lines and busy state to every peer |
 | the upgrade levels | the host's save, once | not mirrored |
 
 ## Wire messages
