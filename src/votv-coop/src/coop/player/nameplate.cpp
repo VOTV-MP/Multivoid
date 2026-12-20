@@ -147,7 +147,9 @@ void Update() {
         pl.y = screen.Y;
         pl.flash = p->IsHurtFlashing();
         const float h = std::clamp(p->GetHealth(), 0.f, 1.f);
-        pl.healthPct = static_cast<int>(std::lround(h * 100.f));
+        // A living peer never reads 0: the fraction decides alive, and a living peer shows at least 1.
+        pl.alive = p->GetHealth() > 0.f;
+        pl.healthPct = std::max(pl.alive ? 1 : 0, static_cast<int>(std::lround(h * 100.f)));
         pl.foodPct = static_cast<int>(std::lround(std::clamp(p->GetFood(), 0.f, 1.f) * 100.f));
         pl.sleepPct = static_cast<int>(std::lround(std::clamp(p->GetSleep(), 0.f, 1.f) * 100.f));
         // The ledger, not a per-tick fan-out through RemotePlayer. The old path pushed

@@ -184,6 +184,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/save_slots_screen.cpp
     src/ue_wrap/engine/level_name.cpp
     src/ue_wrap/engine/umg_build.cpp
+    src/ue_wrap/engine/umg_text_face.cpp
     src/ue_wrap/engine/widget_values.cpp
     src/ue_wrap/engine/slate_brush.cpp
     src/ue_wrap/engine/input_mode.cpp

@@ -18,7 +18,7 @@ host validates and commits contested writes), `local` (never shared).
 | Session, join, roster | admission with a mutual key challenge and an optional password, slot assignment, the version gate, the roster and nicknames | host | the join itself, behind a world-ready barrier | works |
 | Save transfer | the host's live world streamed to the joiner, then the connect snapshot of every synced element | host | this is the join | works |
 | Remote player body | pose stream, ragdoll and faint display, the held item, footsteps | peer | the spawn is the seed | works |
-| Nameplates, colours, skins | nickname, ping, health bar, visibility preference, colour, the body skin | peer, arbitrated by the host for uniqueness | at join | works |
+| Nameplates, colours, skins | nickname, ping, health, hunger and sleep, the viewer's plate style, visibility preference, colour, the body skin | peer, arbitrated by the host for uniqueness | at join | works |
 | Chat and the event feed | text lines, join and leave lines, a retained history shown to late joiners | presser; host relays | seeded from the host's retained log | works |
 | Voice | Opus frames, 3D positional | peer | state replay | works |
 | Player damage and hazards | vitals as fractions; a zombie or fossil hound hit on a peer delivered to that peer `[RD]` | host delivers, peer computes | none needed | vitals work; the hit delivery is read from the code and not yet run |

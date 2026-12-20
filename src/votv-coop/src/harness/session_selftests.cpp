@@ -33,6 +33,7 @@
 #include "coop/object_content/content.h"
 #include "coop/permissions/permissions_selftest.h"
 #include "coop/player/hand_history.h"
+#include "coop/player/plate_style.h"
 #include "coop/player/stat_orders_wire.h"
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_birth.h"
@@ -122,6 +123,9 @@ void RunAll() {
     // And the per-slot hand history: a ring that forgets a held class early, or keeps one forever,
     // answers "held it within N ms" wrongly in both directions, and no honest run notices.
     coop::hand_history::RunSelftest();
+    // And the nameplate spec: a preset table, a fail-closed parse or a stick count that is off changes every plate drawn, and no
+    // honest run notices which preset it was in.
+    coop::plate_style::RunSelftest();
     // And the explosion recipes: a source whose numbers are off, or a pill level left unclamped, blasts
     // with parameters its Blueprint never uses, and no honest run notices.
     coop::explosion_recipe::RunSelftest();

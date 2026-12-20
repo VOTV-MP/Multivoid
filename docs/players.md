@@ -181,12 +181,12 @@ characters is baked at build time from the fonts that ship with the mod (`coop/t
 never read from the local machine's atlas, so peers agree about who collided even when one of
 them cannot draw the name.
 
-The nameplate is a widget of the game's own UI, placed every tick at the projected head: nickname,
-ping, voice badge and a health bar, faded with distance (`coop/player/nameplate`, `ui/nameplate_widget`).
-A per-player preference hides your own plate from others, and a nickname colour is a per-player
-preference that every surface (plate, chat, the Players page) reads from one store
-(`coop/player/nick_color`). The Players page renders a game-thread snapshot of the roster
-(`coop/player/roster`, `ui/pause_players/pause_players_model`).
+The nameplate is a widget of the game's own UI at the projected head, faded with distance (`coop/player/nameplate`,
+`ui/nameplate_widget`), drawn in the viewer's own style: four presets or Custom rows (`coop/player/plate_style`,
+`ui/nameplate_compose`), a machine setting that changes how this viewer draws a plate, never whether it shows, with
+nothing sent. A per-player preference hides your own plate from others, and a nickname colour is a per-player
+preference that every surface (plate, chat, the Players page) reads from one store (`coop/player/nick_color`). The Players
+page renders a game-thread snapshot of the roster (`coop/player/roster`, `ui/pause_players/pause_players_model`).
 
 ### Skins
 
@@ -208,7 +208,7 @@ a converter that needs no editor; the starter bundle is `assets/paks/README.md`.
 ### Vitals, damage and death
 
 Vitals are per peer: each machine computes its own health, food and sleep and streams them as
-fractions for the nameplate's bar. Damage is victim-authoritative, MTA's shape. A physical
+fractions for the nameplate's health, hunger and sleep. Damage is victim-authoritative, MTA's shape. A physical
 impact (a vehicle, a thrown prop, a coin) dispatches the game's impact events on the body that
 was hit, and the game's health is a per-machine singleton, so an impact resolving against a
 puppet in the host's world would drain the host; an interceptor cancels the three impact entries

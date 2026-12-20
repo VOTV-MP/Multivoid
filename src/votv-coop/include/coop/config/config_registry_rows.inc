@@ -206,7 +206,7 @@ CFG_IDENTITY(player_skin, "player_skin", "player",
 CFG_SCOPE(player_skin, Player)
 CFG_BOUND(player_skin, Validated, "IsValidSkinName")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
-    "Show my name above my head. Off: other players no longer see the floating name and health bar over your "
+    "Show my name above my head. Off: other players no longer see the floating name and health over your "
     "head, including players who join later (also a row in Settings > Multiplayer: Profile).")
 CFG_SCOPE(nameplate, Player)
 CFG_BOUND(nameplate, Pending, "not built yet: the permission multivoid.plate.hide")
@@ -223,6 +223,49 @@ CFG_SCOPE(ui_scale, Machine)
 CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
     "Show the network statistics overlay.")
 CFG_SCOPE(ui_netstats, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_preset, "ui.plate_preset", "ui", "minimal", "minimal|hud|terminal|classic|custom", nullptr,
+    "How the floating plate over another player is drawn, for you only. minimal = the name, with a number or a coloured "
+    "health only when they are hurt; hud = the name, the health number, and hunger and sleep as the game's own icons; "
+    "terminal = the name in the game's terminal font on a dark box, with ping and a ten-stick health row; classic = the name "
+    "with a health bar under it; custom = the ui.plate.* rows below. Any other value is read as minimal.")
+CFG_SCOPE(ui_plate_preset, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_name_font, "ui.plate.name_font", "ui", "ui", "ui|terminal", nullptr,
+    "Custom plate: the font of the name and the health text. ui = the menu font, terminal = the game's terminal font.")
+CFG_SCOPE(ui_plate_name_font, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_name_colour, "ui.plate.name_colour", "ui", "own", "own|white", nullptr,
+    "Custom plate: the colour of the name. own = the colour that player picked, white = always white.")
+CFG_SCOPE(ui_plate_name_colour, Machine)
+CFG_FLAG(ui_plate_ping, "ui.plate.ping", "ui", false, nullptr,
+    "Custom plate: show the player's ping in grey after the name.")
+CFG_SCOPE(ui_plate_ping, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_health, "ui.plate.health", "ui", "hurt", "off|number|hurt|sticks|bar", nullptr,
+    "Custom plate: how health is shown. off = not shown, number = always a number, hurt = a number only below full health, "
+    "sticks = ten sticks that empty as health drops, bar = a framed bar.")
+CFG_SCOPE(ui_plate_health, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_health_place, "ui.plate.health_place", "ui", "below", "above|below|under_stats|stats", nullptr,
+    "Custom plate: where the health shows. above = its own line over the name, below = its own line under the name, "
+    "under_stats = its own line under the hunger and sleep row (below the name when both are off), stats = in the hunger and "
+    "sleep row, first, as a heart and the number. Sticks and the bar are too wide for that row and stand below the name.")
+CFG_SCOPE(ui_plate_health_place, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_health_colours, "ui.plate.health_colours", "ui", "ramp", "ramp|red|greenred", nullptr,
+    "Custom plate: the colour of the health. ramp = white, then orange and red as health drops; red = the same red at every "
+    "health; greenred = green, then yellow and red as health drops.")
+CFG_SCOPE(ui_plate_health_colours, Machine)
+CFG_FLAG(ui_plate_hunger, "ui.plate.hunger", "ui", false, nullptr,
+    "Custom plate: show the player's hunger as the game's drumstick icon and a number.")
+CFG_SCOPE(ui_plate_hunger, Machine)
+CFG_FLAG(ui_plate_sleep, "ui.plate.sleep", "ui", false, nullptr,
+    "Custom plate: show the player's sleep as the game's stamina icon and a number.")
+CFG_SCOPE(ui_plate_sleep, Machine)
+CFG_FLAG(ui_plate_voice, "ui.plate.voice", "ui", true, nullptr,
+    "Custom plate: show the game's speaker icon beside the name while the player talks, crossed out when they are muted.")
+CFG_SCOPE(ui_plate_voice, Machine)
+CFG_FLAG(ui_plate_bubble, "ui.plate.bubble", "ui", true, nullptr,
+    "Custom plate: show the player's last chat message above the plate.")
+CFG_SCOPE(ui_plate_bubble, Machine)
+CFG_ENUM_FAILCLOSED(ui_plate_backdrop, "ui.plate.backdrop", "ui", "off", "off|box", nullptr,
+    "Custom plate: off = no background, box = the game's dark box behind the plate.")
+CFG_SCOPE(ui_plate_backdrop, Machine)
 CFG_FLAG(ui_chat_peer_actions, "ui.chat.peer_actions", "ui", true, nullptr,
     "Show peer action lines (joins, pickups, device use) as the game's own popups, or in the chat feed when "
     "ui.events_as_popups is off.")

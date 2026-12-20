@@ -69,6 +69,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/nameplate_probe_cost.cpp
     src/coop/dev/nameplate_probe_plates.cpp
     src/coop/dev/nameplate_drill.cpp
+    src/coop/dev/nameplate_drill_style.cpp
+    src/coop/dev/nameplate_drill_layout.cpp
     src/coop/dev/nameplate_probe_uncap.cpp
     src/coop/dev/skin_thumb_probe.cpp
     src/coop/dev/text_field_drill.cpp

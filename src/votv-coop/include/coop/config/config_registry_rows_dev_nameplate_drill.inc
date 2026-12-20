@@ -2,11 +2,11 @@
 // Included by config_registry_rows_dev_siblings.inc at its end, as _dev_nameplate_probe.inc is, so the row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble", "VOTVCOOP_NAMEPLATE_DRILL",
-    "Drill of the native nameplate (a host with one client in its world; the client plays no part, except in 'bubble'). 'green': once client 1's "
+CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble|styles", "VOTVCOOP_NAMEPLATE_DRILL",
+    "Drill of the native nameplate (a host with one client in its world; the client plays no part, except in 'bubble' and 'styles'). 'green': once client 1's "
     "plate is on the host's screen, well inside the view, and its widget has been laid out after its first placement, the host "
-    "reads what the engine holds: the plate is in the viewport and visible, its nick text is the peer's nickname, its bar "
-    "reads the snapshot's health, and its rect (in window pixels) has its centre within 40 px of the projected head's x and "
+    "reads what the engine holds: the plate is in the viewport and visible, its nick text is the peer's nickname, its health element "
+    "holds what the viewer's style names at the snapshot's health, and its rect (in window pixels) has its centre within 40 px of the projected head's x and "
     "its bottom no lower than 4 px below the head. A screenshot (coop-screenshots/nameplate_drill.png) is taken before any "
     "verdict, so a FAIL has its picture too. The first check that fails says FAIL and ends the drill; all of them holding "
     "says 'rig: VERDICT nameplate PASS'; 120 ticks later it logs the reading again with a second picture "
@@ -16,4 +16,17 @@ CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble
     "game's emoji table and says the chat drill's cue, client 1 says the chat drill's bubble line, and when the bubble over "
     "the plate is drawn past its pop-in the host takes nameplate_drill_bubble.png and says 'rig: VERDICT nameplate-bubble "
     "PASS' if the bubble holds an emote, an emote with an effect and an animated run (chat_bubble_rich_off must FAIL it). "
-    "Writes nothing but the screenshots.")
+    "Writes nothing but the screenshots, except 'styles' (the styles arm, instead of the green one): once the host stands beside client 1 and "
+    "its head has stood still, it walks twelve entries (minimal, hud, terminal, classic, custom with every element on and the health a "
+    "bar, unknown_health: custom with a health row no parser knows, which must show Minimal's hurt health, and six place_* entries of "
+    "custom for the health's position, judged by the rects of the plate's lines) at the client's own health and "
+    "again at 35 health, 62 hunger and 80 sleep once client 1 sets them on the host's cue and its hurt flash is over. For each it "
+    "writes the style rows, waits for the plate to be rebuilt to that spec, laid out and caught up, and checks the elements the style "
+    "names, the health element's kind and value, the stat numbers and (hurt) the health text's colour, then takes "
+    "nameplate_<style>.png or nameplate_<style>_hurt.png. A last step turns the parser's seam to answer off for unknown_health and "
+    "the same check must refuse that plate. A failed style logs its line and the walk goes on; one verdict, 'rig: VERDICT "
+    "nameplate-styles PASS' or FAIL naming every failed style; a style whose plate never stands is INVALID. The rows go back "
+    "to their defaults on every outcome.")
+CFG_FLAG(selftest_break_plate_style, "selftest_break_plate_style", "dev", false, "VOTVCOOP_SELFTEST_BREAK_PLATE_STYLE",
+    "Red arm of the plate spec selftest: the Terminal preset's health token is changed before the round trip, so the check "
+    "that compares the parse with the table must fail.")

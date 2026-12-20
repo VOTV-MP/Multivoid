@@ -341,3 +341,44 @@ Two native pieces the game already has, recorded so a coop surface reuses them a
   "Render finished"). The mod already watches and replays it (`kOpHint`, `protocol.h:2429`). A short coop event line
   calls `addHint`; it does not build a row.
 - **HINTFEED.** This feed is the candidate base for the HINTFEED board row (player event popups).
+
+## World HUD (nameplates)
+
+The floating plate over another player is drawn by the viewer's own style (a preset, or the Custom rows). Every colour
+below is the whole list: a plate uses none that is not here. The game has no bars and no icon for health, so the plate
+borrows the HUD's own pieces: its terminal face, its stat icons and its text shadow.
+
+| Colour | Hex | Where it is used |
+|---|---|---|
+| White | `#FFFFFF` | the name when the style says white; the health text while health is 60 or more (ramp) |
+| Own name colour | the player's pick | the name when the style says own |
+| Hurt flash | `#FF3030` | the name, the ping and the health while the player is flashing from a hit |
+| Occluded grey | `#9E9EA4` | the name, the ping and the health while geometry hides the head; the ping's own colour |
+| Ramp orange | `#E8A04A` | health from 30 up to 59 (ramp) |
+| Ramp red | `#D23C32` | health below 30 (ramp and the classic ramp) |
+| Fixed red | `#D23C32` | health in the "Red" colours, at every health (the ramp's red). The HUD's own health tint, `#95001C`, was too dark to read over the world |
+| Classic green | `#3CB043` | health from 60 (classic bar only) |
+| Classic yellow | `#E8C547` | health from 30 up to 59 (classic bar only) |
+| Hunger | `#874E2A` | the hunger icon and number: the HUD's food tint |
+| Sleep | `#4969A9` | the sleep icon and number: the HUD's stamina tint |
+| Box | black at 25% | the optional box behind the plate: the game's own floating label box |
+| Bar frame | black | the 1 px frame of the classic bar; its back is a third of the fill colour |
+
+- **Classic green is that preset's exception.** The green ramp (green, yellow, red) exists only in the Classic bar
+  preset and in a Custom plate that picks the green and red colours; every other style uses the white and orange ramp or
+  the fixed red. `[?]` the three greens and yellows are ours, not measured from the game.
+- **Fonts.** The name and the health text use the game's menu font (`font_ui`) or the terminal font (`font_terminal`,
+  FSEX300) as the style says, at 16 Slate units times the interface size row; the hunger and sleep numbers always use the
+  terminal face with the HUD's (1.5, 1.5) black shadow. The name keeps a 1 px black outline.
+- **Icons.** Hunger and sleep draw `icon_hunger` and `icon_stamina` at 12 units, tinted as above; the voice icon draws
+  `camSound` while the player is heard and `camSoundNo` when they are muted or have voice off, 16 units. They are HUD
+  assets, loaded by path where the HUD is not resident (the main menu, for the settings preview).
+- **Box.** The optional backdrop pads the plate 6 units across and 2 down, in black at 25%.
+- **Health position.** The health element has its own line over the name (`above`), under it (`below`, every preset), or
+  under the hunger and sleep row (`under_stats`, which is `below` with both off). `stats` puts it first in that row, as a
+  heart and the number drawn like its neighbours, in the health colour; only a number (or a number when hurt) can stand there,
+  and sticks and the bar, too wide for the row, stay under the name. A collapsed health (hurt at full health) takes its gap
+  with it, so the rest of the row stays centred. The chat bubble stays the topmost thing.
+- **The heart is ours.** The game has no heart picture that takes a tint (its one is a shaded chat emoji), so the plate draws a
+  12 by 12 white mask on the grid of `icon_hunger` and `icon_stamina`, built from rows of text in the code and tinted with the
+  health colour, so it follows the colour option and the hurt flash with the number.

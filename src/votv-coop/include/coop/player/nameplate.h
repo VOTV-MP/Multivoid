@@ -34,7 +34,8 @@ struct Plate {
     bool  occluded = false;  // world geometry between the camera and the head -> the plate
                              // renders GRAY
     bool  flash = false;     // hurt-flash red (read from RemotePlayer::IsHurtFlashing)
-    int   healthPct = 100;   // 0..100 streamed-vitals health (display-only)
+    int   healthPct = 100;   // 0..100 streamed-vitals health (display-only); at least 1 while alive
+    bool  alive = true;      // the streamed health is above 0 (before rounding)
     int   foodPct = 100;     // 0..100 streamed hunger, as the HUD's food number reads it
     int   sleepPct = 100;    // 0..100 streamed sleep, as the HUD's stamina number reads it
     int   ping = -1;         // RTT to the SESSION in ms (0 = sub-ms LAN -> "<1ms")

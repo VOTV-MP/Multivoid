@@ -397,8 +397,8 @@ inline constexpr const wchar_t* WidgetTreeClass = L"WidgetTree";
 // The game's full-screen widgets a revive leaves to be read: the death chain's black screen and the blood-loss blur.
 inline constexpr const wchar_t* BlackScreenWidgetClass = L"blackScreen_C";
 inline constexpr const wchar_t* BloodLossBlurWidgetClass = L"ui_bloodLossBlur_C";
-// The two-line nameplate (the nick and a separately coloured health bar): a UVerticalBox root
-// stacks two UTextBlocks so each carries its own ColorAndOpacity; AddChildToVerticalBox returns
+// The nameplate (the nick, and the health, stats and bubble the viewer's style names): a UVerticalBox root
+// stacks its rows, each text block carrying its own ColorAndOpacity; AddChildToVerticalBox returns
 // the slot, and the default Fill slot plus centre justification needs no slot writes.
 inline constexpr const wchar_t* VerticalBoxClass = L"VerticalBox";
 inline constexpr const wchar_t* AddChildToVerticalBoxFn = L"AddChildToVerticalBox";  // UVerticalBox::AddChildToVerticalBox(UWidget*)->UVerticalBoxSlot*
@@ -407,6 +407,8 @@ inline constexpr const wchar_t* FontName = L"Roboto";                  // /Engin
 inline constexpr const wchar_t* FontClassName = L"Font";
 inline constexpr const wchar_t* MenuFontTypeface = L"Font";            // font_ui's one typeface (FSlateFontInfo::TypefaceFontName), named by every text of the save screen's Attention window
 inline constexpr const wchar_t* MenuFontName = L"font_ui";             // /Game/main/fonts/font_ui (Share Tech Mono), the game's menu and subtitle font, size 16 on the menu labels
+inline constexpr const wchar_t* TerminalFontName = L"font_terminal";   // the HUD stat font (FSEX300)
+inline constexpr const wchar_t* TerminalFontPath = L"/Game/main/fonts/font_terminal.font_terminal";   // loaded by path where the HUD is not resident (the main menu)
 // The screen-space HUD feed (a UUserWidget added to the viewport, not a world WidgetComponent).
 inline constexpr const wchar_t* AddToViewportFn = L"AddToViewport";        // UUserWidget::AddToViewport(int32 ZOrder)
 inline constexpr const wchar_t* RemoveFromViewportFn = L"RemoveFromViewport";  // UUserWidget::RemoveFromViewport()

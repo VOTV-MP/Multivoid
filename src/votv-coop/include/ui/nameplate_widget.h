@@ -2,13 +2,17 @@
 // the viewport, placed at the head the snapshot projected.
 //
 // The facts come from coop::nameplate (its Update projects each puppet's head, the distance fade and scale, the
-// occlusion, the health, the ping, the voice icon, the nick colour); this module is the view of them: a nick, the ping
-// and the voice badge on one row, the health bar under it, drawn by Slate in the game's own font with the system's faces
-// behind it. A plate is built the first time its slot is on screen (a build that fails is tried again after two seconds),
-// written only where a value changed (the position when it moved half a pixel), collapsed when it has nothing to show, and
-// dropped with the world it was built in, which the world identity announces. GAME THREAD only.
+// occlusion, the vitals, the ping, the voice icon, the nick colour); this module is the view of them. What a plate is made of
+// is the viewer's style (coop/player/plate_style, the plate style rows), composed by ui/nameplate_compose; this module owns
+// the lifecycle: a plate is built the first time its slot is on screen (a build that fails is tried again after two seconds, and
+// a slot stops after three in a row until the style or the world changes), built again, two a tick, when a style row or the size
+// pref changes to another value (the old plate draws until then), written only where a value changed (the position when it moved half
+// a pixel), collapsed when it has nothing to show, and dropped with the world it was built in, which the world identity
+// announces. GAME THREAD only.
 
 #pragma once
+
+#include "coop/player/plate_style.h"
 
 #include <cstdint>
 
@@ -17,12 +21,26 @@ namespace ui::nameplate_widget {
 // Brings every plate to the snapshot coop::nameplate::Update just published. Called from the frame tail right after Update.
 void Tick();
 
-// [dev] The widgets of one slot's plate, for the nameplate drill to read what the engine holds. `shownTicks` counts the ticks
-// the plate has been placed and visible since it was built.
+// [dev] The widgets of one slot's plate, for the nameplate drill to read what the engine holds. A part the style does not name
+// is null. `healthApplied` is the health the plate last wrote to its health element (-1 before the first write), and
+// `shownTicks` counts the ticks the plate has been placed and visible since it was built.
 struct Parts {
     void*    root = nullptr;
     void*    nick = nullptr;
-    void*    bar = nullptr;
+    void*    ping = nullptr;
+    void*    backdrop = nullptr;
+    void*    voice = nullptr;
+    void*    healthBox = nullptr;    // the health element's container: collapsed while "hurt" shows nothing
+    void*    healthText = nullptr;   // the number, or the opening bracket and the lit sticks
+    void*    healthClose = nullptr;  // the sticks' closing bracket
+    void*    healthHeart = nullptr;  // the heart before the number, in the stats row
+    void*    nameRow = nullptr;      // the name line (the name, the ping, the voice icon)
+    void*    stats = nullptr;        // the stats row
+    void*    barFill = nullptr;      // the bar's fill, a size box whose width override is the health
+    void*    foodText = nullptr;
+    void*    sleepText = nullptr;
+    coop::plate_style::PlateSpec spec;   // the spec the plate was built from
+    int      healthApplied = -1;
     uint32_t shownTicks = 0;
 };
 // False when the slot has no live plate. Game thread.

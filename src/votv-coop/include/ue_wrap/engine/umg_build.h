@@ -137,9 +137,23 @@ bool SetSizeBoxMaxWidth(void* sizeBox, float width);
 // rule forced to specified, no outline, and no shadow: the game draws no shadow on text inside a
 // window (a caller on the main menu clones the menu's own shadow after this call). `justify` is
 // ETextJustify: Left 0, Center 1, Right 2. Raw writes: before the block is attached, or follow
-// with a dispatch setter.
+// with a dispatch setter. `face` is the font: Ui the game's menu font, Terminal the HUD's stat font (FSEX300), taken from the
+// loaded fonts or loaded by path where the HUD is not resident (the main menu), and the UI font when it cannot be had.
+enum class FontFace : uint8_t { Ui, Terminal };
 bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color,
-                    uint8_t justify);
+                    uint8_t justify, FontFace face = FontFace::Ui);
+
+// The font object of a face other than Ui, or null (Ui, or a Terminal font that could not be had: found among the loaded
+// fonts, else loaded by path once, the failure latched and said once). GAME THREAD.
+void* FaceFont(FontFace face);
+
+// UTextBlock::SetShadowOffset and SetShadowColorAndOpacity: a drop shadow of `dx`, `dy` Slate units in `colour`, through the
+// UFunctions, so it lands on a block already in a tree. False when the block is null or a function does not resolve.
+bool SetTextShadow(void* textBlock, float dx, float dy, const FLinearColor& colour);
+
+// The colour a text block holds (its ColorAndOpacity property, found by reflection), as SetColorAndOpacity last stored it: the
+// property and not the pixels. False when the block is null or the property does not resolve.
+bool TextColour(void* textBlock, FLinearColor& out);
 
 // A raw colour write cannot recolour an already-attached block: UMG bakes properties into the
 // Slate widget at attach. engine::SetTextBlockColorDispatch (the setter UFunction) is for

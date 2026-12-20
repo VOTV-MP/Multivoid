@@ -1898,7 +1898,7 @@ struct PoseSnapshot {
     float   headYawDelta;
     float   speed;
     uint8_t stateBits;
-    // Vitals: each peer packs its own, the receiver draws the nameplate bar and never writes them
+    // Vitals: each peer packs its own, the receiver draws the nameplate and never writes them
     // back to a save. Continuous and lossy. One reader acts on one: the host's hit judge refuses a
     // swinger whose healthFrac is 0 (only a health of zero or less encodes as 0).
     uint8_t healthFrac;  // health / maxHealth, quantized 0..255 (maxHealth is per-peer)

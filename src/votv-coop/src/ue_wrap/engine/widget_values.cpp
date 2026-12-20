@@ -188,13 +188,13 @@ bool SetPositionInViewport(void* userWidget, float x, float y) {
     return Call(userWidget, f);
 }
 
-bool ProgressPercent(void* bar, float& out) {
+bool SizeBoxWidthOverride(void* sizeBox, float& out) {
     static const int32_t at = [] {
-        void* const c = R::FindClass(L"ProgressBar");
-        return c ? R::FindPropertyOffset(c, L"percent") : -1;
+        void* const c = R::FindClass(L"SizeBox");
+        return c ? R::FindPropertyOffset(c, L"WidthOverride") : -1;
     }();
-    if (!bar || at < 0) return false;
-    out = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(bar) + at);
+    if (!sizeBox || at < 0) return false;
+    out = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(sizeBox) + at);
     return true;
 }
 

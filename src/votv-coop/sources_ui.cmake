@@ -88,6 +88,8 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/hud.cpp
     src/ui/nameplate_widget.cpp
     src/ui/nameplate_bubble.cpp
+    src/ui/nameplate_compose.cpp
+    src/ui/nameplate_heart.cpp
     src/ui/net_stats_panel.cpp
     src/ui/chat_input.cpp
     src/ui/chat_view.cpp
