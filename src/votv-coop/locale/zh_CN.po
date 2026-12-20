@@ -92,12 +92,6 @@ msgstr "%1$s（开发版；最新正式版 b%2$d）"
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "%1$s（%3$llu KB 中的最后 %2$llu KB）"
 
-#: src/ui/content_offer_dialog.cpp
-#, fuzzy, c-format
-msgid "%1$s -- %2$llu file, %3$s"
-msgid_plural "%1$s -- %2$llu files, %3$s"
-msgstr[0] "%1$s —— %2$llu 个文件，%3$s"
-
 #: src/coop/session/session_update_check.cpp src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
@@ -394,6 +388,14 @@ msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
 #, fuzzy, c-format
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "%1$s、%2$s 和 %3$s 加入了游戏"
+
+#: src/ui/content_offer_dialog.cpp
+#, fuzzy, c-format
+#| msgid "%1$s -- %2$llu file, %3$s"
+#| msgid_plural "%1$s -- %2$llu files, %3$s"
+msgid "%1$s: %2$llu file, %3$s"
+msgid_plural "%1$s: %2$llu files, %3$s"
+msgstr[0] "%1$s：%2$llu 个文件，%3$s"
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -877,8 +879,9 @@ msgstr "关闭"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
-msgid "Code %s -- include it in a bug report"
-msgstr "代码 %s —— 请在 bug 报告中附上"
+#| msgid "Code %s -- include it in a bug report"
+msgid "Code %s. Include it in a bug report."
+msgstr "代码 %s。请在 bug 报告中附上。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy

@@ -59,7 +59,7 @@ ND::Spec Compose(const JP::Notice& notice) {
     if (!detail.empty() && detail != info.text) spec.body.push_back({detail, ND::Tone::Detail});
     // The stable code, so a report names the site without a log.
     char code[256];
-    l10n::Fmt(code, sizeof(code), l10n::T("Code %s -- include it in a bug report"), info.id);
+    l10n::Fmt(code, sizeof(code), l10n::T("Code %s. Include it in a bug report."), info.id);
     spec.body.push_back({code, ND::Tone::Detail});
     ND::Button ok;
     ok.label = l10n::Tc("hud", "OK");

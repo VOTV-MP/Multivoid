@@ -104,7 +104,7 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
         char line[200];
         const std::string size = coop::content_policy::offer::BytesText(snap.entry[i].tally.bytes);
         l10n::Fmt(line, sizeof(line),
-                  l10n::Tn("%1$s -- %2$llu file, %3$s", "%1$s -- %2$llu files, %3$s", snap.entry[i].tally.count),
+                  l10n::Tn("%1$s: %2$llu file, %3$s", "%1$s: %2$llu files, %3$s", snap.entry[i].tally.count),
                   l10n::T(kt.label), static_cast<unsigned long long>(snap.entry[i].tally.count), size.c_str());
         ND::Check check;
         check.label = line;

@@ -93,14 +93,6 @@ msgstr "%1$s (разработка; последний выпуск: b%2$d)"
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "%1$s (последние %2$llu КБ из %3$llu КБ)"
 
-#: src/ui/content_offer_dialog.cpp
-#, fuzzy, c-format
-msgid "%1$s -- %2$llu file, %3$s"
-msgid_plural "%1$s -- %2$llu files, %3$s"
-msgstr[0] "%1$s -- %2$llu файл, %3$s"
-msgstr[1] "%1$s -- %2$llu файла, %3$s"
-msgstr[2] "%1$s -- %2$llu файлов, %3$s"
-
 #: src/coop/session/session_update_check.cpp src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
@@ -401,6 +393,16 @@ msgstr "%1$s, скрыто вашими фильтрами: %2$d"
 #, fuzzy, c-format
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "%1$s, %2$s и %3$s присоединились к игре"
+
+#: src/ui/content_offer_dialog.cpp
+#, fuzzy, c-format
+#| msgid "%1$s -- %2$llu file, %3$s"
+#| msgid_plural "%1$s -- %2$llu files, %3$s"
+msgid "%1$s: %2$llu file, %3$s"
+msgid_plural "%1$s: %2$llu files, %3$s"
+msgstr[0] "%1$s: %2$llu файл, %3$s"
+msgstr[1] "%1$s: %2$llu файла, %3$s"
+msgstr[2] "%1$s: %2$llu файлов, %3$s"
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -891,8 +893,9 @@ msgstr "Закрыть"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
-msgid "Code %s -- include it in a bug report"
-msgstr "Код %s -- укажите его в отчёте об ошибке"
+#| msgid "Code %s -- include it in a bug report"
+msgid "Code %s. Include it in a bug report."
+msgstr "Код %s. Укажите его в отчёте об ошибке."
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy

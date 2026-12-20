@@ -493,7 +493,7 @@ void Tick(coop::net::Session& session) {
         const bool joinInFlight = !isHost && phase != coop::join_progress::Phase::Idle;
         // Still at the menu, no world of the host's yet: the join fails the way a refused dial
         // does. Fail wins the abort, the harness's drain stops the session, drops the cover and
-        // reopens the browser, under COULD NOT CONNECT with the first notice of the attempt
+        // reopens the browser, under "Could not connect" with the first notice of the attempt
         // standing; the flee below would stop the session and travel the menu to the menu on
         // top of that drain.
         const bool noWorldYet = joinInFlight &&

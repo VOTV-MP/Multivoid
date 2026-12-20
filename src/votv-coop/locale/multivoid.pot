@@ -88,13 +88,6 @@ msgstr ""
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr ""
 
-#: src/ui/content_offer_dialog.cpp
-#, c-format
-msgid "%1$s -- %2$llu file, %3$s"
-msgid_plural "%1$s -- %2$llu files, %3$s"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/coop/session/session_update_check.cpp src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
@@ -393,6 +386,13 @@ msgstr ""
 #, c-format
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "%1$s: %2$llu file, %3$s"
+msgid_plural "%1$s: %2$llu files, %3$s"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/loading_screen.cpp
 #, c-format
@@ -803,7 +803,7 @@ msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
 #, c-format
-msgid "Code %s -- include it in a bug report"
+msgid "Code %s. Include it in a bug report."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp

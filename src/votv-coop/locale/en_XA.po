@@ -77,12 +77,6 @@ msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "[[%1$s (last %2$llu KB of %3$llu KB)]]"
 
 #, c-format
-msgid "%1$s -- %2$llu file, %3$s"
-msgid_plural "%1$s -- %2$llu files, %3$s"
-msgstr[0] "[[%1$s -- %2$llu file, %3$s]]"
-msgstr[1] "[[%1$s -- %2$llu files, %3$s]]"
-
-#, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
 msgstr "[[%1$s -- UPDATE AVAILABLE: %2$s]]"
 
@@ -321,6 +315,12 @@ msgstr "[[%1$s, %2$d hidden by your filters]]"
 #, c-format
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "[[%1$s, %2$s and %3$s joined the game]]"
+
+#, c-format
+msgid "%1$s: %2$llu file, %3$s"
+msgid_plural "%1$s: %2$llu files, %3$s"
+msgstr[0] "[[%1$s: %2$llu file, %3$s]]"
+msgstr[1] "[[%1$s: %2$llu files, %3$s]]"
 
 #, c-format
 msgid "%1$u / %2$u objects"
@@ -634,8 +634,8 @@ msgid "Close it"
 msgstr "[[Close it]]"
 
 #, c-format
-msgid "Code %s -- include it in a bug report"
-msgstr "[[Code %s -- include it in a bug report]]"
+msgid "Code %s. Include it in a bug report."
+msgstr "[[Code %s. Include it in a bug report.]]"
 
 msgid "Code works until this game ends (Online services are off)"
 msgstr "[[Code works until this game ends (Online services are off)]]"
