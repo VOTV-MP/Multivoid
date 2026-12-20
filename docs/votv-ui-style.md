@@ -103,7 +103,7 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 | Pick list | save slots | the server browser |
 | Settings | Settings, Binds | the Host this game window |
 | Text window | Credits | none yet (the thanks roll is the main menu's ambient credits line, not a window) |
-| Prompt | the save screen's Attention pop-up | none: it is no longer ours (see Prompt below) |
+| Prompt | the save screen's Attention pop-up | the native dialogs (`ui/native_dialog`) |
 
 **Pick list** (save slots):
 - window 600 wide x 700 high, centred, the `inst_uiBorder` frame over a full-size
@@ -160,10 +160,11 @@ list column of buttons (labels 12 `#FF8900`) beside a text pane: body 14, wrappi
 line height 1.2, in a ScrollBox with the 16 px scrollbar.
 
 **Prompt** (the Attention pop-up): 800x500, a framed title band 60 high with the title 32 white,
-a button 200x100 with its label 20. This shape is no longer ours: no window of ours is built on it.
+a button 200x100 with its label 24 in linear (1,0.2,0), its upper half behind the window. Our native
+dialogs take this shape, 800 wide with the height of their text; a check about the dialog itself
+(Remember for this server) is the framed bar at the bottom, as the game's is.
 Join by IP, Join by code and the password prompt are small windows (620 wide, one label and one field, a
-second pair for the password box) under the one Footer below, and the dialogs that leave Dear
-ImGui take the same small window `[?]`. With Online services off the Join by code window drops its boxes for one
+second pair for the password box) under the one Footer below. With Online services off the Join by code window drops its boxes for one
 sentence and two secondary buttons, Join by IP and Open Settings (the game's Settings at Online services, its Back or Escape returning to the window) `[?]`. A window that takes text uses the Settings search box
 (40 high, font 16, left padding 7).
 
