@@ -92,6 +92,15 @@ namespace profile {
 void OnFrameTail();
 }
 
+// The headers arm: the drill that presses Settings at the main menu, folds each of the mod's sections through its header's own press,
+// scrolls the game's last sections and the mod's together into view, and judges each header: its text starts with the prefix the
+// catalogue gives the first one, it reads as the section was built, and it is not cut; first it proves the cut check on a header
+// given a text no view holds. Then it holds the window still for the runner's picture. Once per frame tail while the arm is on.
+// Game thread.
+namespace headers {
+void OnFrameTail();
+}
+
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen
 // that is shown took the sections. Once per frame tail while the arm is on. Game thread.
 namespace pause {

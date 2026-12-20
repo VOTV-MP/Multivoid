@@ -385,4 +385,20 @@ bool WidgetValue(const coop::config_registry::Row* row, std::string& token, size
     return false;
 }
 
+size_t SectionCount() { return static_cast<size_t>(detail::kSectionCount); }
+
+std::string SectionTitle(size_t section) {
+    size_t n = 0;
+    const detail::SectionInfo* sections = detail::Sections(n);
+    return section < n ? std::string(l10n::Tc(detail::kSectionCtx, sections[section].header)) : std::string();
+}
+
+void* SectionHeader(size_t section) {
+    return section < SectionCount() ? detail::AreaHeader(detail::Sec().area[section].Get()) : nullptr;
+}
+
+bool SectionAreaExpanded(size_t section) {
+    return section < SectionCount() && detail::AreaExpanded(detail::Sec().area[section].Get());
+}
+
 }  // namespace ui::mod_settings

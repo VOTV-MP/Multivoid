@@ -99,6 +99,13 @@ void DevSkipSkinWrite(bool on);
 // Dev red arm: the Profile area's OnExpansionChanged is not bound when the screen comes up, so the section never follows a fold.
 void DevSkipExpansionBind(bool on);
 
+// ---- the sections' headers, for the drill ----
+
+size_t      SectionCount();                          // how many sections the mod adds, in the order of the table
+std::string SectionTitle(size_t section);            // the header text the section is built with (the catalogue's lookup), empty out of range
+void*       SectionHeader(size_t section);           // the area's header text block, the part a player presses to fold it; null when absent
+bool        SectionAreaExpanded(size_t section);     // the area's own bIsExpanded, read live (what a player sees)
+
 // ---- the Profile section's skin list, for the drill ----
 
 bool        ProfileShown();                  // the tick reads the Profile section as on screen (it bakes the pictures only then)

@@ -9,10 +9,10 @@
 // pause (in a world): presses the pause menu's Settings and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C shown
 // took the sections. binds and binds_pause (mod_settings_drill_binds.cpp): the voice keys in the game's Binds screen, `rig: VERDICT
 // mod-settings-binds`; the reds end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
-// profile (mod_settings_drill_profile.cpp): the Profile section at the main menu; waits for every usable skin's picture file, picks
-// a skin from the list and a name colour by posted clicks, presses Apply and judges the local body, the ini and the colour row, then
-// picks again and presses Back; `rig: VERDICT mod-settings-profile`. Its red, the row mod_settings_profile_red, is 1 to make the skin row
-// ask the local body for nothing (FAIL at Apply) or 2 to leave the Profile area's expansion unbound (FAIL at its header fold).
+// profile (mod_settings_drill_profile.cpp): the Profile section's skin pictures, skin and name colour picks, Apply, Reset and Back, `rig:
+// VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
+// headers (mod_settings_drill_headers.cpp): the cut check proved on a header given a text no view holds, then each header judged
+// (prefix, text as built, not cut) and held for a picture, `rig: VERDICT mod-settings-headers (language <tag>)`.
 #pragma once
 
 namespace coop::dev::mod_settings_drill {

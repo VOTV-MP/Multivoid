@@ -137,6 +137,10 @@ struct Section {
     bool built = false;
 };
 Section& Sec();   // mod_settings_objects.cpp, the lowest file: it calls none of the rest
+// A UExpandableArea's own bIsExpanded, read live (what a player sees), and its header text block (the part a player presses to fold
+// it); false and null for no area. (mod_settings_objects.cpp.)
+bool AreaExpanded(void* area);
+void* AreaHeader(void* area);
 // An object a raw read or write is about to touch is live and of the class the call names; false, with why, when it is not.
 // (mod_settings_objects.cpp.)
 bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why);

@@ -4,7 +4,9 @@
 
 #include "mod_settings_detail.h"
 
+#include "ui/native_screen.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 
 #include <cstdio>
 
@@ -16,6 +18,15 @@ Section& Sec() {
     static Section s;
     return s;
 }
+
+bool AreaExpanded(void* area) {
+    static R::BoolOffset expanded{L"bIsExpanded"};
+    int32_t off = 0;
+    uint8_t mask = 0;
+    return area && expanded.Of(area, off, mask) && (*(static_cast<const uint8_t*>(area) + off) & mask) != 0;
+}
+
+void* AreaHeader(void* area) { return ui::native_screen::DonorField(area, L"HeaderContent"); }
 
 // An object a raw read or write is about to touch must be of the class the call names: a build whose screen changed shape ends the
 // build, naming the member and what it is, and not a write through a foreign layout.

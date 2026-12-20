@@ -47,7 +47,6 @@ namespace ST = ui::skin_thumbs;
 namespace SP = coop::skin_preview;
 namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
-namespace R  = ue_wrap::reflection;
 namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 
@@ -209,13 +208,6 @@ size_t g_requested = 0;                   // how many usable skins the last requ
 
 // Where OnExpansionChanged carries the area's new state (the area is at +0): the layout widget_click checks before it binds.
 constexpr size_t kExpansionStateAt = 8;
-
-bool AreaExpanded(void* area) {
-    static R::BoolOffset expanded{L"bIsExpanded"};
-    int32_t off = 0;
-    uint8_t mask = 0;
-    return area && expanded.Of(area, off, mask) && (*(static_cast<const uint8_t*>(area) + off) & mask) != 0;
-}
 
 void OnExpansion(void* area, void* params) {
     g_expanded = params ? *(static_cast<const uint8_t*>(params) + kExpansionStateAt) != 0 : AreaExpanded(area);
@@ -489,10 +481,6 @@ void Tick() {
     g_list.Tick();
 }
 
-bool AreaIsOpen() { return AreaExpanded(Sec().area[kProfile].Get()); }
-
-void* AreaHeader() { return NS::DonorField(Sec().area[kProfile].Get(), L"HeaderContent"); }
-
 }  // namespace detail::profile
 
 void TickProfile() { detail::profile::Tick(); }
@@ -505,9 +493,9 @@ bool ProfileShown() { return detail::profile::g_shown; }
 
 bool ProfileExpansionBound() { return detail::profile::g_expansionBound; }
 
-bool ProfileAreaExpanded() { return detail::profile::AreaIsOpen(); }
+bool ProfileAreaExpanded() { return detail::AreaExpanded(detail::Sec().area[detail::kProfile].Get()); }
 
-void* ProfileHeader() { return detail::profile::AreaHeader(); }
+void* ProfileHeader() { return detail::AreaHeader(detail::Sec().area[detail::kProfile].Get()); }
 
 bool SkinListOpen() { return detail::profile::g_list.IsOpen(); }
 
