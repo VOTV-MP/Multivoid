@@ -1,10 +1,12 @@
 // coop/content_policy/offer_prompt.h -- the offer window's model: what is on offer, whether the window is open and the
-// player's answer going back. The policy (offer.h) writes it, and the window (ui/content_offer_dialog) reads it, draws
-// it and posts the click back through PostAnswer, so the policy never names a UI header.
+// player's answer going back. The policy (offer.h) writes it, and the window (ui/content_offer_dialog) hears of each change
+// through the change listener, reads it, shows it and posts the click back through PostAnswer, so the policy never names a UI
+// header.
 //
-// Threading: Arm and Merge on the game thread; IsOpen, Read, Clear and PostAnswer on the render thread (IsOpen also on
-// the game thread, where the policy reads it). One mutex holds the snapshot and is taken for a copy only, never across a
-// draw, so a fault inside a frame cannot leave it locked for the game thread.
+// Threading: with no ImGui window left, everything runs on the game thread: Arm and Merge from the policy, Clear at the
+// session's end, Read and PostAnswer from the dialog; IsOpen is an atomic read, any thread. One mutex holds the snapshot and is
+// taken for a copy only. The change listener is told after the mutex is released, on the game thread: at once when the caller
+// is on it, posted to it otherwise.
 
 #pragma once
 
@@ -38,11 +40,16 @@ bool IsOpen();
 // False while the window is closed; else a copy of the model, taken under the mutex.
 bool Read(Snapshot& out);
 
-// Drops the window without an answer: the session ended, or the overlay's re-fault guard. Lock-free.
+// Drops the window without an answer: the session ended. Lock-free.
 void Clear();
 
-// The click, from the render thread: closes the window, then hands `choices` to offer::SubmitAnswer with the snapshot
-// the window was drawn from.
+// One listener, told after Arm, Merge and Clear that the model changed: the window shown follows it (IsOpen and Read say how).
+// Null removes it.
+using ChangeListener = void (*)();
+void SetChangeListener(ChangeListener listener);
+
+// The click, from the dialog: closes the window, then hands `choices` to offer::SubmitAnswer with the snapshot the window was
+// built from. The listener is not told: the dialog that answered is already shut.
 void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember);
 
 }  // namespace coop::content_policy::offer_prompt

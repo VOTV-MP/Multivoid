@@ -8,7 +8,7 @@
 // passive HUD line, never a second window. The consent is per kind for this host and session: rows that arrive after
 // the click ride the same answer. Minecraft's server resource pack is the precedent for the prompt after joining.
 //
-// THREAD: the game thread, except SubmitAnswer (the render thread's click, which posts to the game thread) and
+// THREAD: the game thread (the dialog's click too: SubmitAnswer posts the answer to the next game-thread task), except
 // MoreOffered (an atomic read by the HUD).
 
 #pragma once
@@ -55,7 +55,7 @@ bool Reopen();
 // has no answer for open the window, even when one was armed or answered before. Game thread.
 void Recheck();
 
-// The window's click, from the render thread: `choices` is Yes or No for each kind the window offered and Unasked for
+// The window's click, from the dialog: `choices` is Yes or No for each kind the window offered and Unasked for
 // the rest, `token` the arming token of the window it was made in (the one Arm was given). The answer is applied on the game
 // thread, and discarded when a different host is connected by then or a newer window was armed since.
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick,

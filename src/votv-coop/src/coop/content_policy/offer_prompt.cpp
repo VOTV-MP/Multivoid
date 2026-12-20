@@ -2,6 +2,8 @@
 
 #include "coop/content_policy/offer_prompt.h"
 
+#include "ue_wrap/core/game_thread.h"
+
 #include <atomic>
 #include <mutex>
 
@@ -11,6 +13,7 @@ namespace {
 std::mutex        g_mu;
 Snapshot          g_shared;
 std::atomic<bool> g_open{false};
+std::atomic<ChangeListener> g_listener{nullptr};
 
 void Put(const offer::Entry& e) {
     const size_t i = static_cast<size_t>(e.kind);
@@ -18,21 +21,36 @@ void Put(const offer::Entry& e) {
     g_shared.present[i] = true;
 }
 
+// Told outside the mutex, on the game thread: at once from it, posted from anywhere else (the shape of join_progress's notice
+// listener, which end_reason_dialog follows).
+void TellChanged() {
+    const ChangeListener fn = g_listener.load(std::memory_order_acquire);
+    if (!fn) return;
+    if (ue_wrap::game_thread::IsGameThread()) fn();
+    else ue_wrap::game_thread::Post([fn] { fn(); });
+}
+
 }  // namespace
 
 void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_shared = Snapshot{};
-    g_shared.hostKey = hostKey;
-    g_shared.nick = nick;
-    g_shared.token = token;
-    for (size_t i = 0; i < count; ++i) Put(entries[i]);
-    g_open.store(true, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        g_shared = Snapshot{};
+        g_shared.hostKey = hostKey;
+        g_shared.nick = nick;
+        g_shared.token = token;
+        for (size_t i = 0; i < count; ++i) Put(entries[i]);
+        g_open.store(true, std::memory_order_release);
+    }
+    TellChanged();
 }
 
 void Merge(const offer::Entry* entries, size_t count) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    for (size_t i = 0; i < count; ++i) Put(entries[i]);
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        for (size_t i = 0; i < count; ++i) Put(entries[i]);
+    }
+    TellChanged();
 }
 
 bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
@@ -44,9 +62,13 @@ bool Read(Snapshot& out) {
     return true;
 }
 
-// No lock: the overlay's re-fault guard calls this after a fault inside Render, and the window's open flag is all it
-// must clear.
-void Clear() { g_open.store(false, std::memory_order_release); }
+// No lock: the window's open flag is all it must clear.
+void Clear() {
+    g_open.store(false, std::memory_order_release);
+    TellChanged();
+}
+
+void SetChangeListener(ChangeListener listener) { g_listener.store(listener, std::memory_order_release); }
 
 void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember) {
     g_open.store(false, std::memory_order_release);
