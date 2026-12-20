@@ -6,6 +6,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/dev/bug_report_drill.h"
 #include "coop/dev/class_lifetime_probe.h"
 #include "coop/dev/class_load_probe.h"
 #include "coop/dev/class_ready_drill.h"
@@ -142,6 +143,7 @@ void TickFrameTail() {
     coop::chat_feed::Tick();
     coop::hint_feed::Tick();   // the rows our system lines wait in, for the game's hint feed
     coop::dev::hint_feed_drill::Tick();   // [dev] the hint feed drill, after the feed's own tick (a no-op when off)
+    coop::dev::bug_report_drill::TickFrame(g_session.load(std::memory_order_acquire));   // [dev] the names arm, at the menu too
     // The prop key index's watches' names, driven to resolve (the install itself is harness::Start's first
     // game-thread task); a latched read after that.
     coop::prop_key_index::Install();
