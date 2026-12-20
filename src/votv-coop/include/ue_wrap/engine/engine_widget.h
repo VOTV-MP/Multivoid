@@ -70,6 +70,10 @@ bool SetWidgetVisibility(void* widget, uint8_t slateVis);
 // UWidget::SetRenderOpacity: the visual half of the menu hide. Game thread.
 bool SetWidgetRenderOpacity(void* widget, float opacity);
 
+// UWidget::SetToolTipText: the text the engine shows on hover over the widget, a literal (no format meaning). The widget must take
+// the pointer (Visible) for the hover to reach it. False when the function did not resolve or the text could not be minted. Game thread.
+bool SetWidgetToolTip(void* widget, const wchar_t* text);
+
 // WidgetLayoutLibrary.GetViewportSize: the pixel size of the viewport Slate lays the screens out in, for the current world.
 // False, `out` untouched, when the world or the function is unresolved. Game thread.
 bool GetViewportSize(FVector2D& out);

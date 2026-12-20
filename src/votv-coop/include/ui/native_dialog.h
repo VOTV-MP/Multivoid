@@ -6,7 +6,8 @@
 // An owner (the end-of-session notice, the game-build check, the install-problem warning) states the dialog as a Spec and
 // opens it; the kit builds the widget tree when the dialog's turn comes and a viewport exists, so Open is safe at boot and from
 // any thread. Texts arrive already in the player's language. One dialog is up at a time; the rest wait in the order they were
-// opened. A button's click, and Escape / Enter for the button of that role, close the dialog FIRST and then run the handler.
+// opened. A button's click, and Escape / Enter for the button of that role, close the dialog FIRST and then run the handler; a
+// dialog whose answer is consent turns Enter off (Spec::enterAnswers) so a stray key gives none.
 // A dialog removed by a level travel (or by the menu going) is not answered: its `onDropped` runs instead, so an owner whose
 // question is still owed opens it again.
 //
@@ -14,6 +15,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <string>
 #include <vector>
@@ -29,6 +31,16 @@ enum class Role { Back, Confirm };
 struct Line {
     std::string text;      // UTF-8; wrapped to the window's width
     Tone tone = Tone::Body;
+    std::string help;      // UTF-8; when not empty a "(?)" follows the line and hovering it shows this as the widget's tooltip
+};
+
+// A tick box between the message and the buttons: the game's own checkbox pictures, then the label, then a "(?)" when `help` is
+// set. A click flips it and tells `onToggle` the new state; the dialog keeps no other record of it.
+struct Check {
+    std::string label;     // UTF-8; wraps when the line is too wide
+    std::string help;      // UTF-8; as Line::help
+    bool on = false;       // the state it opens with
+    std::function<void(bool)> onToggle;
 };
 
 struct Button {
@@ -41,7 +53,9 @@ struct Spec {
     std::string tag;                   // names the dialog: opening a second one with the same tag replaces the first; may be empty
     std::string title;
     std::vector<Line> body;
+    std::vector<Check> checks;         // between the body and the buttons, in this order
     std::vector<Button> buttons;       // one or two
+    bool enterAnswers = true;          // false: Enter answers nothing (a lone-button dialog included); Escape still answers Back
     int width = 512;                   // the window's width in Slate units
     std::function<void()> onDropped;   // the dialog was taken away unanswered
 };
@@ -58,9 +72,10 @@ bool IsOpen(const std::string& tag);
 void Close();
 void Close(const std::string& tag);
 
-// For a drill, game thread: the dialog up now is on the viewport; and the widget of its button of this role (a lone button
-// answers both roles), null when none is up.
+// For a drill, game thread: the dialog up now is on the viewport; the widget of its button of this role (a lone button
+// answers both roles) and the widget of its check at this index in Spec::checks, null when none is up.
 bool IsShown();
 void* ButtonWidget(Role role);
+void* CheckWidget(size_t index);
 
 }  // namespace ui::native_dialog

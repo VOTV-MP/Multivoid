@@ -2,13 +2,14 @@
 // 0.5-black scrim, a window filled with inst_uiBackground and framed by inst_uiBorder, a 32-high title band, the message,
 // and 128x64 buttons whose tops sit 32 above the window's bottom edge. The window and the button row are two slots of one
 // overlay: the row is bottom-aligned, so it overlaps the window by layout, and a later overlay slot paints above all of
-// the earlier one, so the row is hit-tested first. Only the buttons, the scroll box and the scrim take the pointer;
-// every other widget is hit-test invisible.
+// the earlier one, so the row is hit-tested first. Only the buttons, the check buttons, the (?) marks, the scroll box and the
+// scrim take the pointer; every other widget is hit-test invisible.
 
 #include "ui/native_dialog.h"
 
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_rows.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -31,6 +32,7 @@ namespace ui::native_dialog {
 namespace {
 
 namespace NS = ui::native_screen;
+namespace NR = ui::native_screen_rows;
 namespace SF = ui::native_surface;
 namespace SB = ue_wrap::slate_brush;
 namespace U  = ue_wrap::umg;
@@ -49,15 +51,25 @@ constexpr float kLabelSidePx = 28.f;   // a button label's side margin in ui_mes
 constexpr float kBottomRoomPx = 48.f;  // under the message: the buttons' overhang and a gap
 constexpr uint8_t kHitTestInvisible = 3;      // ESlateVisibility: this widget and its children take no pointer
 constexpr uint8_t kSelfHitTestInvisible = 4;  // ... this widget takes none, its children still do
+constexpr float kCheckBoxPx = 20.f;    // a check's picture: a line of 12 px text, not a settings row's 32
+constexpr float kCheckGapPx = 8.f;     // above each check line, and between a check's parts
+constexpr float kMarkGapPx = 6.f;      // between a line's text and its (?)
+constexpr float kChecksReservePx = 120.f;  // a check's picture, its (?) and the margins: what its label's width gives up
 constexpr int32_t kTitlePx = 16, kBodyPx = 12, kLabelPx = 12;
 
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
+
+struct CheckParts {
+    void* button = nullptr;
+    void* image = nullptr;
+};
 
 struct Shown {
     Spec spec;
     void* root = nullptr;
     std::vector<void*> buttons;      // the widgets, in the order they sit (Back first)
     std::vector<size_t> specIndex;     // buttons[k] answers spec.buttons[specIndex[k]]
+    std::vector<CheckParts> checks;  // checks[k] is spec.checks[k]
     SF::Handle surface;
 };
 
@@ -75,15 +87,30 @@ void Pump();
 // The surface's own click: which button, then its answer.
 void Answer(size_t specIdx);
 
+// A check's click: the picture flips, then its owner is told the new state. The handler is copied out first: it may open or
+// close a dialog, and the one up now is gone when it returns.
+void Toggle(size_t k) {
+    Check& c = g_cur.spec.checks[k];
+    c.on = !c.on;
+    NR::SetCheck(g_cur.checks[k].image, c.on);
+    const std::function<void(bool)> fn = c.onToggle;
+    const bool on = c.on;
+    if (fn) fn(on);
+}
+
 void OnClicked(void* widget, void*) {
     if (!g_active) return;
     for (size_t k = 0; k < g_cur.buttons.size(); ++k)
         if (g_cur.buttons[k] == widget) { Answer(g_cur.specIndex[k]); return; }
+    for (size_t k = 0; k < g_cur.checks.size(); ++k)
+        if (g_cur.checks[k].button == widget) { Toggle(k); return; }
 }
 
-// Escape answers the Back button, Enter the Confirm button; a lone button answers both.
+// Escape answers the Back button, Enter the Confirm button; a lone button answers both. A dialog that turned Enter off
+// answers nothing to it: the key is consumed by the surface all the same.
 void OnKey(SF::Key key) {
     if (!g_active) return;
+    if (key == SF::Key::Confirm && !g_cur.spec.enterAnswers) return;
     const std::vector<Button>& b = g_cur.spec.buttons;
     if (b.size() == 1) { Answer(0); return; }
     const Role want = key == SF::Key::Back ? Role::Back : Role::Confirm;
@@ -91,9 +118,14 @@ void OnKey(SF::Key key) {
         if (b[i].role == want) { Answer(i); return; }
 }
 
+void UnbindAll() {
+    for (void* b : g_cur.buttons) WC::Unbind(b);
+    for (const CheckParts& c : g_cur.checks) WC::Unbind(c.button);
+}
+
 // The dialog's pieces taken away, with no handler run.
 void Teardown() {
-    for (void* b : g_cur.buttons) WC::Unbind(b);
+    UnbindAll();
     const SF::Handle h = g_cur.surface;
     g_cur = Shown{};
     g_active = false;
@@ -111,7 +143,7 @@ void Answer(size_t specIdx) {
 // The surface took the dialog away (level travel, the menu going): nothing was answered.
 void OnSurfaceReleased() {
     if (!g_active) return;
-    for (void* b : g_cur.buttons) WC::Unbind(b);
+    UnbindAll();
     std::function<void()> dropped = std::move(g_cur.spec.onDropped);
     g_cur = Shown{};
     g_active = false;
@@ -148,6 +180,60 @@ void* FillImage(void* overlay, void* material, const ue_wrap::FLinearColor& flat
     U::AddChild(overlay, img);
     CenterSlot(img, NS::kFill, NS::kFill);
     return img;
+}
+
+// A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
+// through the widget's own tooltip; `ghost` is its twin that draws nothing and only keeps the room (the gap on its other
+// side), so a line of text between the two stays centred.
+void* AddHelpMark(void* hbox, const std::string& help, bool ghost) {
+    void* mark = NS::AddText(hbox, L"(?)", kBodyPx, NS::Dim(), NS::kJustCenter, 0.f);
+    if (!mark) return nullptr;
+    NS::SetHSlot(NS::SlotOf(mark), 0.f, NS::kCenter, NS::kCenter);
+    if (ghost) {
+        NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kMarkGapPx, 0.f);
+        E::SetWidgetVisibility(mark, 2);   // Hidden: no pixels, the same width
+        return mark;
+    }
+    NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, kMarkGapPx, 0.f, 0.f, 0.f);
+    E::SetWidgetVisibility(mark, 0);       // Visible: the hover must reach it
+    if (!E::SetWidgetToolTip(mark, W(help).c_str()))
+        UE_LOGW("native_dialog: a tooltip did not set -- its (?) shows nothing on hover");
+    return mark;
+}
+
+// A text in `hbox` that takes the room of its content (an Auto slot) and wraps at `maxW`, so what sits after it in the row
+// sits right after the text. `leftGap` is the padding before it. Null when it did not spawn.
+void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_wrap::FLinearColor& tone, uint8_t justify,
+                     float maxW, float leftGap) {
+    void* box = Spawn(L"SizeBox", hbox);
+    void* t = box ? Spawn(P::name::TextBlockClass, box) : nullptr;
+    if (!box || !t) return nullptr;
+    U::StyleTextBlock(t, px, tone, justify);
+    E::SetWidgetText(t, W(text).c_str());
+    U::SetAutoWrapText(t, true);
+    U::SetSizeBoxMaxWidth(box, maxW);
+    U::SetContent(box, t);
+    void* slot = NS::AddHFill(hbox, box, 0.f, NS::kLeft, NS::kCenter);
+    NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, leftGap, 0.f, 0.f, 0.f);
+    Inert(box);
+    return box;
+}
+
+// One check's line: [the game's checkbox picture][label][(?)], centred in `col`. False when a widget did not spawn.
+bool BuildCheck(void* col, const Check& check, float labelMaxW, CheckParts& out) {
+    void* hb = Spawn(L"HorizontalBox", col);
+    if (!hb) return false;
+    void* vslot = NS::AddVFill(col, hb, 0.f, NS::kCenter, NS::kTop);
+    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kSidePx, kCheckGapPx, kSidePx, 0.f);
+    Passive(hb);
+    NR::Row row;
+    row.controls = hb;
+    out.button = NR::BuildCheckButton(row, &out.image, kCheckBoxPx);
+    if (!out.button) return false;
+    NR::SetCheck(out.image, check.on);
+    if (!AddWrappedText(hb, check.label, kLabelPx, NS::BtnLabel(), NS::kJustLeft, labelMaxW, kCheckGapPx)) return false;
+    if (!check.help.empty() && !AddHelpMark(hb, check.help, false)) return false;
+    return true;
 }
 
 void* BuildButton(void* row, const SB::Art& art, bool haveArt, const Button& spec) {
@@ -254,18 +340,38 @@ bool Build(Shown& out) {
     NS::AddVFill(col, cap, 0.f, NS::kFill, NS::kTop);
     Passive(cap);    // the scroll box itself stays Visible: it takes the wheel when the message is taller than the cap
     Passive(lines);
+    const float labelMaxW = static_cast<float>(spec.width) - kChecksReservePx;   // a text's widest: the (?) and margins stay free
     for (size_t i = 0; i < spec.body.size(); ++i) {
         const Line& line = spec.body[i];
-        void* t = NS::AddText(lines, W(line.text).c_str(), kBodyPx, line.tone == Tone::Body ? NS::Text() : NS::Dim(),
-                              NS::kJustCenter, 0.f);
-        if (!t) return false;
-        Inert(t);
-        U::SetAutoWrapText(t, true);
+        const ue_wrap::FLinearColor tone = line.tone == Tone::Body ? NS::Text() : NS::Dim();
+        void* slot = nullptr;
+        if (line.help.empty()) {
+            void* t = NS::AddText(lines, W(line.text).c_str(), kBodyPx, tone, NS::kJustCenter, 0.f);
+            if (!t) return false;
+            Inert(t);
+            U::SetAutoWrapText(t, true);
+            slot = NS::SlotOf(t);
+        } else {
+            // One centred group: [a hidden twin of the (?)][the text][the (?)]. The text takes its content's width and wraps
+            // at the dialog width less the margins, so the (?) sits right after it and the text stays centred.
+            void* hb = Spawn(L"HorizontalBox", lines);
+            if (!hb) return false;
+            slot = NS::AddVFill(lines, hb, 0.f, NS::kCenter, NS::kTop);
+            Passive(hb);
+            if (!AddHelpMark(hb, line.help, true)) return false;
+            if (!AddWrappedText(hb, line.text, kBodyPx, tone, NS::kJustCenter, labelMaxW, 0.f)) return false;
+            if (!AddHelpMark(hb, line.help, false)) return false;
+        }
         // A gap where the tone changes and above the first line; lines of one tone sit together.
         const bool gap = i == 0 || spec.body[i - 1].tone != line.tone;
-        void* slot = NS::SlotOf(t);
-        NS::SetVSlot(slot, 0.f, NS::kFill, NS::kTop);
+        NS::SetVSlot(slot, 0.f, line.help.empty() ? NS::kFill : NS::kCenter, NS::kTop);
         NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kSidePx, gap ? 10.f : 0.f, kSidePx, 0.f);
+    }
+    // The checks: lines under the message, outside the scroll box so they stay in view.
+    for (const Check& check : spec.checks) {
+        CheckParts parts;
+        if (!BuildCheck(col, check, labelMaxW, parts)) return false;
+        out.checks.push_back(parts);
     }
     void* room = Spawn(L"SizeBox", col);
     if (!room) return false;
@@ -320,7 +426,9 @@ void Pump() {
         }
         bool bound = true;
         for (void* b : s.buttons) bound = WC::BindClicked(b, &OnClicked) && bound;
-        if (!bound) UE_LOGE("native_dialog: a button of '%s' could not be bound -- only the keys answer it", s.spec.tag.c_str());
+        for (const CheckParts& c : s.checks) bound = WC::BindClicked(c.button, &OnClicked) && bound;
+        if (!bound) UE_LOGE("native_dialog: a button of '%s' could not be bound -- only the keys answer it, and its checks do not flip",
+                            s.spec.tag.c_str());
         g_cur = std::move(s);
         g_active = true;
         Recount();
@@ -386,5 +494,7 @@ void* ButtonWidget(Role role) {
         if (g_cur.spec.buttons.size() == 1 || g_cur.spec.buttons[g_cur.specIndex[k]].role == role) return g_cur.buttons[k];
     return nullptr;
 }
+
+void* CheckWidget(size_t index) { return g_active && index < g_cur.checks.size() ? g_cur.checks[index].button : nullptr; }
 
 }  // namespace ui::native_dialog

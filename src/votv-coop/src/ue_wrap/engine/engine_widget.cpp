@@ -6,6 +6,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -547,6 +548,19 @@ bool SetWidgetRenderOpacity(void* widget, float opacity) {
     ParamFrame f(g_widgetSetOpacityFn);
     f.Set<float>(L"InOpacity", opacity);
     return Call(widget, f);
+}
+
+bool SetWidgetToolTip(void* widget, const wchar_t* text) {
+    static void* fn = nullptr;
+    if (!widget || !text) return false;
+    if (!fn) {
+        if (void* wc = R::FindClass(P::name::WidgetClass)) fn = R::FindFunction(wc, P::name::WidgetSetToolTipTextFn);
+    }
+    if (!fn) return false;
+    ParamFrame f(fn);
+    uint8_t ft[ftext_utils::kFTextSize] = {};
+    return f.valid() && ftext_utils::MintFText(text, ft) && f.SetRaw(L"InToolTipText", ft, ftext_utils::kFTextSize) &&
+           Call(widget, f);
 }
 
 bool GetViewportSize(FVector2D& out) {
