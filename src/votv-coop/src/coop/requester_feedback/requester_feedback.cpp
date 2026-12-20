@@ -84,7 +84,7 @@ Counts g_counts;
 bool   g_saidSoundMissing = false;
 bool   g_saidSoundRefused = false;
 bool   g_saidHostScope = false;
-uint32_t g_lastHintSeq = 0;   // the request number of the last hint this machine showed from the host: HintShownFor
+uint32_t g_lastHintSeq = 0;   // the request number of the last hint this machine told the hint feed from the host: HintToldFor
 
 // Never set in a shipped run: a Scope does nothing, so the host shows its own feedback again (the red arm).
 bool Off() {
@@ -299,7 +299,7 @@ uint8_t CurrentSlot() { return g_open ? g_slot : 0xFF; }
 
 uint32_t CurrentSeq() { return g_open ? g_seq : 0; }
 
-bool HintShownFor(uint32_t seq) { return seq != 0 && g_lastHintSeq == seq; }
+bool HintToldFor(uint32_t seq) { return seq != 0 && g_lastHintSeq == seq; }
 
 void ForwardInBody(void* bodyFn, uint8_t slot, uint32_t seq) {
     g_bodyFn = slot == 0xFF ? nullptr : bodyFn;
@@ -342,8 +342,8 @@ void OnFeedback(const RequesterFeedbackPayload& p) {
             }
         }
         g_lastHintSeq = p.seq;
-        if (++g_counts.hintsShown <= kLinesPerKind)
-            UE_LOGI("[REQUESTER-FEEDBACK] showed hint \"%ls\" type=%u (#%u)", text.c_str(),
+        if (++g_counts.hintsTold <= kLinesPerKind)
+            UE_LOGI("[REQUESTER-FEEDBACK] told hint \"%ls\" type=%u (#%u)", text.c_str(),
                     static_cast<unsigned>(p.hintType), p.seq);
         return;
     case RF::kOpGloss:
@@ -418,11 +418,11 @@ void Deny(coop::net::Session& s, uint8_t slot) {
 
 void OnDisconnect() {
     const Counts& c = g_counts;
-    if (c.hintsSent || c.glossesSent || c.soundsSent || c.hintsShown || c.glossesMade || c.soundsMade || c.lost ||
+    if (c.hintsSent || c.glossesSent || c.soundsSent || c.hintsTold || c.glossesMade || c.soundsMade || c.lost ||
         c.badOps || c.scopesRefused)
-        UE_LOGI("[REQUESTER-FEEDBACK] session end -- routed hints=%llu glosses=%llu sounds=%llu, showed hints=%llu "
+        UE_LOGI("[REQUESTER-FEEDBACK] session end -- routed hints=%llu glosses=%llu sounds=%llu, told hints=%llu "
                 "glosses=%llu sounds=%llu, lost=%llu bad=%llu scopes refused=%llu", c.hintsSent, c.glossesSent,
-                c.soundsSent, c.hintsShown, c.glossesMade, c.soundsMade, c.lost, c.badOps, c.scopesRefused);
+                c.soundsSent, c.hintsTold, c.glossesMade, c.soundsMade, c.lost, c.badOps, c.scopesRefused);
     g_counts = Counts{};
     g_saidSoundMissing = false;
     g_saidSoundRefused = false;

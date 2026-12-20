@@ -66,7 +66,7 @@ std::unordered_map<uint32_t, std::wstring> g_picked;  // a printer's element id 
 uint32_t g_askPrinter = 0;                            // the printer an ask awaits the host's reply for, 0 for none
 uint64_t g_asksSent = 0, g_repliesHeard = 0;
 uint8_t g_lastReason = 0;  // the drill's read of the last reply
-bool g_lastHint = false;
+bool g_lastHint = false;   // the last reply's hint was told to the hint feed
 
 constexpr uint8_t kHintNotify = 0, kHintRefusal = 1;  // enum_notifyType, as the kerfur commands' refusals use it
 
@@ -357,11 +357,11 @@ void OnReply(const coop::net::PrintReplyPayload& p) {
     if (!IsClient()) return;
     g_askPrinter = 0;
     ++g_repliesHeard;
-    const bool shown = ShowHint(p.reason);
+    const bool told = ShowHint(p.reason);
     g_lastReason = p.reason;
-    g_lastHint = shown;
+    g_lastHint = told;
     UE_LOGI("printer_sync: the host answered this client's print on eid=%u: %u (hint %s)", p.printerEid,
-            static_cast<unsigned>(p.reason), shown ? "shown" : "not shown");
+            static_cast<unsigned>(p.reason), told ? "told" : "not told");
 }
 
 // The host's job, from its start or as a joiner's seed: this copy of the printer builds what is printed, from this player's

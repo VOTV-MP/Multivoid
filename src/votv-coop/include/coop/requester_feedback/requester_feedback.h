@@ -72,9 +72,9 @@ uint32_t CurrentSeq();
 // Its hints and sounds are not forwarded (only a Scope's are). A slot of 0xFF ends it. Game thread.
 void ForwardInBody(void* bodyFn, uint8_t slot, uint32_t seq);
 
-// CLIENT: whether the last hint this machine showed from the host was for request number `seq` (never for 0): the asker's own
+// CLIENT: whether the last hint this machine told the hint feed from the host was for request number `seq` (never for 0): the asker's own
 // refusal line need not show when the host's hint for the request came first. Game thread.
-bool HintShownFor(uint32_t seq);
+bool HintToldFor(uint32_t seq);
 
 // CLIENT: the host's feedback for a verb this machine asked for: made here, as the verb would have made it. Game
 // thread.
@@ -83,11 +83,11 @@ void OnFeedback(const coop::net::RequesterFeedbackPayload& p);
 // Session end: the counts are said and the scope is closed.
 void OnDisconnect();
 
-// This session's counts, for a drill: what this host routed to a requester and what this requester showed from the
+// This session's counts, for a drill: what this host routed to a requester and what this requester told the hint feed, or made, from the
 // host's word; `lost`, what did not cross or apply. Game thread.
 struct Counts {
     uint64_t hintsSent = 0, glossesSent = 0, soundsSent = 0;
-    uint64_t hintsShown = 0, glossesMade = 0, soundsMade = 0;
+    uint64_t hintsTold = 0, glossesMade = 0, soundsMade = 0;
     uint64_t lost = 0, badOps = 0, scopesRefused = 0;  // badOps: an unknown op or hint type received
 };
 Counts CountsNow();

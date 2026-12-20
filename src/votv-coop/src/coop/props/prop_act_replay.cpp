@@ -300,7 +300,7 @@ void NotifyFamily(const Pending& rec, bool granted, const coop::net::PropActRepl
 // line says it when it did not.
 void ShowRefusalUnlessHinted(const coop::net::PropActReplyPayload& p) {
     if (p.reason < coop::net::kPropActReasons) ++g_refused[p.reason];
-    if (!coop::requester_feedback::HintShownFor(coop::prop_act_lines::RefusalSeq(p.id))) ShowRefusal(p.reason);
+    if (!coop::requester_feedback::HintToldFor(coop::prop_act_lines::RefusalSeq(p.id))) ShowRefusal(p.reason);
 }
 
 // The reply to a wanted-state ask, matched by its own id: only the newest ask for a target is in the table (a superseded id is

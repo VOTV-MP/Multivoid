@@ -378,8 +378,8 @@ bool ClientAuthor(void* copy) {
 void JudgeAnswer() {
     const PT::Counts c = PT::Read();
     const uint32_t eid = g_eid;
-    Fact("the answer for eid %u: outcome %u, %u uses left (hints +%u, sounds +%u, destroyed +%u)", c.lastEid, static_cast<unsigned>(c.lastDetail),
-         static_cast<unsigned>(c.lastCount), c.hints - g_hintsBase, c.sounds - g_soundsBase, c.destroyed - g_destroyedBase);
+    Fact("the answer for eid %u: outcome %u, %u uses left (hints told +%u, sounds +%u, destroyed +%u)", c.lastEid, static_cast<unsigned>(c.lastDetail),
+         static_cast<unsigned>(c.lastCount), c.hintsTold - g_hintsBase, c.sounds - g_soundsBase, c.destroyed - g_destroyedBase);
     if (c.lastEid != eid) return Finish(RV::Outcome::Invalid, "the answer is for eid %u, not the pressed prop %u", c.lastEid, eid);
     void* const tape = g_tape.Get();
     switch (CurrentArm()) {
@@ -396,7 +396,7 @@ void JudgeAnswer() {
     case Arm::Refuse:
         if (c.lastDetail != PT::kFine)
             return Finish(RV::Outcome::Fail, "the host's answer for a prop at full health is outcome %u, not 1 (the object is fine)", static_cast<unsigned>(c.lastDetail));
-        if (c.hints <= g_hintsBase) return Finish(RV::Outcome::Fail, "the answer said the object is fine and the game's hint was not shown");
+        if (c.hintsTold <= g_hintsBase) return Finish(RV::Outcome::Fail, "the answer said the object is fine and the game's hint was not told to the hint feed");
         if (!tape || UsesOf(tape) != g_usesBefore)
             return Finish(RV::Outcome::Fail, "the client's tape reads %d uses after a refusal and held %d", tape ? UsesOf(tape) : -1, g_usesBefore);
         return;
@@ -484,7 +484,7 @@ void ClientRun() {
         const PT::Counts c = PT::Read();
         g_askedBase = c.asked;
         g_repliesBase = c.replies;
-        g_hintsBase = c.hints;
+        g_hintsBase = c.hintsTold;
         g_destroyedBase = c.destroyed;
         g_soundsBase = c.sounds;
         if (!PressTape(hand, copy)) return Finish(RV::Outcome::Invalid, "the tape's left click could not be run on its copy");

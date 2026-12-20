@@ -121,7 +121,7 @@ sg::Verdict PreTape(const sg::Call& c) {
 }
 
 void Hint(const char* text) {
-    if (coop::hint_feed::Say(text, coop::hint_feed::Kind::Refusal)) ++g_counts.hints;
+    if (coop::hint_feed::Say(text, coop::hint_feed::Kind::Refusal)) ++g_counts.hintsTold;
 }
 
 // CLIENT: the host's answer. The tape's `uses` takes the host's count, a repair plays the tape's own Audio and the game's own "Uses
@@ -232,8 +232,8 @@ void OnPeerGone(uint8_t slot) {
 
 void OnDisconnect() {
     if (g_counts.asked || g_counts.hostRepaired || g_counts.hostFine || g_counts.hostNoProp || g_counts.hostOutOfUses)
-        UE_LOGI("prop_act_tape: session end -- asked %u, answers %u (hints %u, sounds %u, uses written %u, destroyed %u); host: repaired %u, "
-                "fine %u, no prop %u, out of uses %u", g_counts.asked, g_counts.replies, g_counts.hints, g_counts.sounds,
+        UE_LOGI("prop_act_tape: session end -- asked %u, answers %u (hints told %u, sounds %u, uses written %u, destroyed %u); host: repaired %u, "
+                "fine %u, no prop %u, out of uses %u", g_counts.asked, g_counts.replies, g_counts.hintsTold, g_counts.sounds,
                 g_counts.usesWritten, g_counts.destroyed, g_counts.hostRepaired, g_counts.hostFine, g_counts.hostNoProp,
                 g_counts.hostOutOfUses);
     g_counts = Counts{};

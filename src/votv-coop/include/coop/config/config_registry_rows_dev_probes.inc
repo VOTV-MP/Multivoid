@@ -37,7 +37,7 @@ CFG_FLAG(requester_feedback_off, "requester_feedback_off", "dev", false, "VOTVCO
 CFG_FLAG(requester_feedback_exercise, "requester_feedback_exercise", "dev", false, "VOTVCOOP_REQUESTER_FEEDBACK_EXERCISE",
     "Developer exerciser (host): once a client is world-ready, the host opens a requester-feedback scope for slot 1 "
     "and raises one fixed hint (type 1) inside it. The host logs [REQUESTER-FEEDBACK] routed hint type=1 to slot 1 "
-    "and shows none; the client logs [REQUESTER-FEEDBACK] showed hint. Once a session. With requester_feedback_off "
+    "and shows none; the client logs [REQUESTER-FEEDBACK] told hint. Once a session. With requester_feedback_off "
     "the host shows it instead. Lines tagged [RF-EXERCISE].")
 CFG_FLAG(spawn_match_probe, "spawn_match_probe", "dev", false, nullptr,
     "Diagnostic probe: the OnSpawn fuzzy-match candidate set -- every same-class prop inside the "

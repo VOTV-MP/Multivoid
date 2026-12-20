@@ -30,7 +30,7 @@ struct Counts {
     uint32_t lastEid = 0;        // CLIENT: the prop the last answer was for
     uint8_t lastDetail = 0;      // CLIENT: the outcome the last answer carried
     uint8_t lastCount = 0;       // CLIENT: the uses it said were left
-    uint32_t hints = 0;          // CLIENT: the game's own hint shown for an outcome of 1 or 2
+    uint32_t hintsTold = 0;      // CLIENT: the game's own hint told to the hint feed for an outcome of 1 or 2
     uint32_t sounds = 0;         // CLIENT: the tape's own Audio played for a repair
     uint32_t usesWritten = 0;    // CLIENT: the tape's `uses` written to the host's count
     uint32_t destroyed = 0;      // CLIENT: the tape destroyed at none

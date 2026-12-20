@@ -295,20 +295,20 @@ void ClientWaitReply() {
     }
     if (r.reason != N::kPrintReplyPrinting) {
         if (ArmOf() != Arm::ClientPrintRevoked) {
-            Fail("the host answered the client's ask '%s' (hint shown %d): no job runs for it", ReasonName(r.reason), r.hintShown ? 1 : 0);
-        } else if (r.reason == N::kPrintReplyNodeRefused && r.hintShown) {
+            Fail("the host answered the client's ask '%s' (hint told %d): no job runs for it", ReasonName(r.reason), r.hintTold ? 1 : 0);
+        } else if (r.reason == N::kPrintReplyNodeRefused && r.hintTold) {
             // The red's one expected ending: the node refused and the player was told.
             Fail("the host refused the client's ask by the node and its hint was shown: no job runs for it");
         } else {
             // Another reason refused the ask: the node was never the cause, so the red proves nothing.
             char why[160];
-            std::snprintf(why, sizeof(why), "the revoked arm wanted 'node-refused' with its hint, and the host answered '%s' (hint shown %d)",
-                          ReasonName(r.reason), r.hintShown ? 1 : 0);
+            std::snprintf(why, sizeof(why), "the revoked arm wanted 'node-refused' with its hint, and the host answered '%s' (hint told %d)",
+                          ReasonName(r.reason), r.hintTold ? 1 : 0);
             Invalid(why);
         }
         return;
     }
-    Fact("the host answered: printing (hint shown %d)", r.hintShown ? 1 : 0);
+    Fact("the host answered: printing (hint told %d)", r.hintTold ? 1 : 0);
     CGo(CS::Follow);
 }
 

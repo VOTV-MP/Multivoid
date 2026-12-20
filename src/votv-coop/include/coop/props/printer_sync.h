@@ -94,12 +94,12 @@ bool SampleNear(uint16_t job, uint16_t seq, int tol, uint16_t& gotSeq, float& s)
 bool NewestSample(uint16_t& job, uint16_t& seq);
 
 // CLIENT: the asks sent and the replies heard since the session began, and the last reply's reason and whether its hint was
-// shown.
+// told to the hint feed (not that its row is up).
 struct ReplyView {
     uint64_t asks = 0;
     uint64_t replies = 0;
     uint8_t reason = 0;
-    bool hintShown = false;
+    bool hintTold = false;
 };
 ReplyView Replies();
 
