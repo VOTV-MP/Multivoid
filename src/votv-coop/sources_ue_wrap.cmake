@@ -55,6 +55,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/actors/container_openers.cpp
     src/ue_wrap/actors/container_view.cpp
     src/ue_wrap/actors/floppy_disc.cpp
+    src/ue_wrap/actors/krampus.cpp
     src/ue_wrap/actors/sleepingbag.cpp
     src/ue_wrap/actors/notebook.cpp
     src/ue_wrap/actors/hook.cpp

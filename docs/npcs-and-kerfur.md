@@ -28,7 +28,11 @@ On a client the mirror is the game's actor with its brain parked: the AI timers 
 the movement tick off, with the actor tick kept where the class's tick is per-viewer cosmetic,
 such as the wisp's fade and bob (`ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp`). The zombie family and the
 fossilhound go further: their Blueprint's event graph is refused entry by entry on a mirror, but for the footstep and
-the fossilhound's per-viewer loop (`coop/creatures/npc_mirror_brain`). The Geom Octa is parked the other way
+the fossilhound's per-viewer loop (`coop/creatures/npc_mirror_brain`). Krampus's is refused whole: its copy ran
+its chase, its timers and its stab radius, whose `lib.getMainPlayer` names the machine's own player, so every copy
+stabbed whoever stood by it; its mesh attach and hint are redone (`ue_wrap/actors/krampus`). Its fireballs are the
+host's throw's, caught as the fireball gun's are (`npc_world_enum`'s Krampus source), so each client sees them come
+(drill `coop/dev/krampus_drill`: `copy`, `fire`; reds `krampus_park_off`, `krampus_fireball_off`). The Geom Octa is parked the other way
 round: its BeginPlay, tick, timelines and sounds run on a mirror, with its actor tick kept for the turn toward its
 target, and only the twelve entries that decide (the wander, the target, the leave, the fire verdict) are refused
 `[V]` (`octa_drill`). What the host decides crosses as `GeomOctaEvent` (`coop/creatures/geom_octa_sync` on the
