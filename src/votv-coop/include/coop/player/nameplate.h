@@ -35,6 +35,8 @@ struct Plate {
                              // renders GRAY
     bool  flash = false;     // hurt-flash red (read from RemotePlayer::IsHurtFlashing)
     int   healthPct = 100;   // 0..100 streamed-vitals health (display-only)
+    int   foodPct = 100;     // 0..100 streamed hunger, as the HUD's food number reads it
+    int   sleepPct = 100;    // 0..100 streamed sleep, as the HUD's stamina number reads it
     int   ping = -1;         // RTT to the SESSION in ms (0 = sub-ms LAN -> "<1ms")
     // Carried so the plate does not have to INFER "no number to show" from ping == -1. The host has
     // no link to the session, and a plate has only suffix or no suffix -- no room for the

@@ -148,6 +148,8 @@ void Update() {
         pl.flash = p->IsHurtFlashing();
         const float h = std::clamp(p->GetHealth(), 0.f, 1.f);
         pl.healthPct = static_cast<int>(std::lround(h * 100.f));
+        pl.foodPct = static_cast<int>(std::lround(std::clamp(p->GetFood(), 0.f, 1.f) * 100.f));
+        pl.sleepPct = static_cast<int>(std::lround(std::clamp(p->GetSleep(), 0.f, 1.f) * 100.f));
         // The ledger, not a per-tick fan-out through RemotePlayer. The old path pushed
         // session.rttMsForSlot(slot) into every puppet each tick, but a client only owns
         // peerConns_[0], so on a client another client's plate got -1 and rendered no ms at all

@@ -122,8 +122,8 @@ public:
     const std::wstring& GetNickname() const { return nickname_; }
 
     // The streamed vitals, each a [0,1] fraction from every PoseSnapshot (health over maxHealth;
-    // food and sleep over kVitalScalarMax). Set from SetTargetPose; the nameplate reads GetHealth
-    // for its bar, and the host's hit judge refuses a swing when it is 0. They never touch a
+    // food and sleep over kVitalScalarMax). Set from SetTargetPose; the nameplate reads all three for its
+    // health, hunger and sleep, and the host's hit judge refuses a swing when health is 0. They never touch a
     // saveSlot, since a puppet write would corrupt the local player's persisted health. SetVitals
     // also edge-detects a health decrease and arms the hurt flash. Game thread only.
     void SetVitals(float health01, float food01, float sleep01);
