@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/content_policy/offer_prompt.h"
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/menu_proceed.h"
@@ -57,7 +58,7 @@ constexpr uint64_t kBoundMs = 120000;
 constexpr uint64_t kLoadBoundMs = 300000;
 constexpr const char* kSampleTag = "drill_sample";
 
-enum class Arm { Off, Green, RedKeys, RedRelease };
+enum class Arm { Off, Green, RedKeys, RedRelease, RedOfferEnter };
 
 Arm WhichArm() {
     static const Arm a = [] {
@@ -65,6 +66,7 @@ Arm WhichArm() {
         if (s == "green") return Arm::Green;
         if (s == "red_keys") return Arm::RedKeys;
         if (s == "red_release") return Arm::RedRelease;
+        if (s == "red_offer_enter") return Arm::RedOfferEnter;
         return Arm::Off;
     }();
     return a;
@@ -164,8 +166,10 @@ struct Case {
     const wchar_t* shot;
 };
 
-// A posted click on the dialog's button, the way a hand presses it. Ends when the dialog is closed (true), or says the verdict.
-bool ClickAnswer(ND::Role role) {
+// A posted click on a widget of the dialog (the one `widgetOf` names each tick), the way a hand presses it. With `closes` it
+// ends when the dialog is closed (true) and a click that was handled with the dialog still open is a FAIL; without, a handled
+// click is the end (true) and the caller judges its effect. Else it says the verdict.
+bool ClickOn(const std::function<void*()>& widgetOf, bool closes) {
     enum class S { Aim, Down, Land, Handled };
     PC::Aim aim;
     S state = S::Aim;
@@ -182,8 +186,8 @@ bool ClickAnswer(ND::Role role) {
         Q([&] {
             if (MovedNow()) { outcome = 2; text = kMovedText; return true; }
             if (!ND::IsOpen()) { outcome = 1; return true; }
-            void* const btn = ND::ButtonWidget(role);
-            if (!btn) { outcome = 2; text = "the dialog has no button of that role to press"; return true; }
+            void* const btn = widgetOf();
+            if (!btn) { outcome = 2; text = "the dialog has no such widget to press"; return true; }
             switch (state) {
             case S::Aim:
                 switch (PC::AimAtWidget(aim, btn)) {
@@ -212,7 +216,10 @@ bool ClickAnswer(ND::Role role) {
                 }
                 break;
             case S::Handled:
-                if (PC::ClickHandled(aim)) { outcome = 3; text = "a click on the dialog's button was handled and the dialog stayed open"; }
+                if (PC::ClickHandled(aim)) {
+                    if (closes) { outcome = 3; text = "a click on the dialog's button was handled and the dialog stayed open"; }
+                    else outcome = 1;
+                }
                 break;
             }
             return true;
@@ -224,9 +231,14 @@ bool ClickAnswer(ND::Role role) {
     return Say(outcome == 3 ? RV::Outcome::Fail : RV::Outcome::Invalid, "%s", text);
 }
 
+bool ClickAnswer(ND::Role role) {
+    return ClickOn([role] { return ND::ButtonWidget(role); }, true);
+}
+
 // A key posted to the game window, as the OS delivers it. The window procedure's count of the keys it has seen says the key
 // was handled; one round trip after it, the hand-over the sink posted has run, so the dialog is closed or never will be.
-bool KeyAnswer(How how) {
+// False, the verdict said, when the key could not be posted or was never seen.
+bool PostKey(How how) {
     const unsigned vk = how == How::Esc ? VK_ESCAPE : VK_RETURN;
     const uint32_t before = ui::native_keys::ModalKeysSeen();
     bool posted = false;
@@ -234,6 +246,11 @@ bool KeyAnswer(How how) {
     if (!posted) return Say(RV::Outcome::Invalid, "the game window was not found to post the key to");
     if (!WaitUntil("the window to see the posted key", [&] { return ui::native_keys::ModalKeysSeen() != before; })) return false;
     Drain();
+    return true;
+}
+
+bool KeyAnswer(How how) {
+    if (!PostKey(how)) return false;
     if (Q([] { return !ND::IsOpen(); })) return true;
     return Say(RV::Outcome::Fail, "%s answered nothing: the dialog stayed open after the window saw the key",
                how == How::Esc ? "Escape" : "Enter");
@@ -276,6 +293,87 @@ bool RunCase(const Case& c, int base) {
     return true;
 }
 
+// --- the content offer ---
+
+namespace OP = coop::content_policy::offer_prompt;
+namespace SM = coop::content_policy::server_memory;
+
+// What PostAnswer was last called with, and how many times: written on the game thread by the observer, read through Q.
+std::atomic<int> g_offerPosts{0};
+std::atomic<int> g_offerPictures{-1};
+std::atomic<bool> g_offerRemember{false};
+
+void OnOfferAnswer(const OP::Snapshot&, const SM::Answer (&choices)[coop::content_policy::kKindCount], bool remember) {
+    g_offerPictures.store(static_cast<int>(choices[static_cast<size_t>(coop::content_policy::Kind::Pictures)]));
+    g_offerRemember.store(remember);
+    g_offerPosts.fetch_add(1);
+}
+
+// The offer, armed with a token that is not the live one: offer::SubmitAnswer discards a click of a window that was replaced, so
+// nothing the drill answers is applied or remembered. Each arming has a token of its own, so the dialog starts from its defaults
+// (the Pictures check ticked, Remember off) as a new window does.
+void OpenOffer() {
+    static uint64_t token = 0xD0C0FFEE00ull;   // game thread; far above any live arming counter
+    coop::content_policy::offer::Entry entry;
+    entry.kind = coop::content_policy::Kind::Pictures;
+    entry.tally.count = 12;
+    entry.tally.bytes = 3400000;
+    OP::Arm(++token, "drl:0123456789abcdef", "Drill server", &entry, 1);
+}
+
+// The offer's answers, at the menu and over the world (`shot` names the picture, null for none): Enter answers nothing (a
+// download is consent), a click on the Pictures check unticks it, a click on Download posts Pictures=No with Remember off and
+// closes it, and Escape on a second arming posts Not now. Every answer is read where PostAnswer was called.
+bool OfferLeg(int base, const wchar_t* shot) {
+    const int no = static_cast<int>(SM::Answer::No);
+    g_offerPosts.store(0);
+    for (int round = 0; round < 2; ++round) {
+        Q([] { OpenOffer(); return true; });
+        if (!WaitUntil("the content offer to show", [] { return ND::IsShown(); })) return false;
+        if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+        int held = 0;
+        Q([&] { held = SF::HeldCount(); return true; });
+        if (held != base + 1)
+            return Say(RV::Outcome::Fail, "content_offer: %d surfaces held while the offer shows, expected %d", held, base + 1);
+        if (round == 0) {
+            if (shot) {
+                ::Sleep(800);   // one frame for the layout to settle; the shot is evidence, no verdict rests on it
+                harness::screenshot::CaptureNamed(shot);
+            }
+            if (!PostKey(How::Enter)) return false;
+            if (Q([] { return !ND::IsOpen() || g_offerPosts.load() != 0; }))
+                return Say(RV::Outcome::Fail, "content_offer: Enter answered the offer (a download is consent, a stray key must give none)");
+            if (!ClickOn([] { return ND::CheckWidget(0); }, false)) return false;
+            if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+            if (Q([] { return !ND::IsOpen() || g_offerPosts.load() != 0; }))
+                return Say(RV::Outcome::Fail, "content_offer: a click on the Pictures check answered the offer");
+            if (!ClickAnswer(ND::Role::Confirm)) return false;
+        } else if (!KeyAnswer(How::Esc)) {
+            return false;
+        }
+        if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
+        int posts = 0, pictures = -1;
+        bool remember = true;
+        Q([&] {
+            posts = g_offerPosts.load();
+            pictures = g_offerPictures.load();
+            remember = g_offerRemember.load();
+            held = SF::HeldCount();
+            return true;
+        });
+        const char* by = round == 0 ? "Download after the Pictures check was unticked" : "Escape";
+        if (posts != round + 1)
+            return Say(RV::Outcome::Fail, "content_offer: %s posted %d answers in all, expected %d", by, posts, round + 1);
+        if (pictures != no || remember)
+            return Say(RV::Outcome::Fail, "content_offer: %s posted Pictures=%d remember=%d, expected Pictures=No (%d) remember=0", by,
+                       pictures, remember ? 1 : 0, no);
+        if (held != base)
+            return Say(RV::Outcome::Fail, "content_offer: %d surfaces still held after %s, expected %d", held, by, base);
+        UE_LOGI("native_dialog_drill: content_offer round %d answered by %s -- Pictures=No, remember off, closed", round, by);
+    }
+    return true;
+}
+
 bool WorldLeg(int base) {
     UE_LOGI("native_dialog_drill: loading the save from the menu");
     g_gen.store(0);   // the save load changes the world, and the drill asked for it
@@ -308,6 +406,7 @@ bool WorldLeg(int base) {
     Q([&] { held = SF::HeldCount(); return true; });
     if (held != base) return Say(RV::Outcome::Fail, "%d surfaces held after the answer over the world, expected %d", held, base);
     UE_LOGI("native_dialog_drill: over the world the cursor was shown and was given back on the answer");
+    if (!OfferLeg(base, L"native_dialog_content_offer.png")) return false;
 
     // The travel back to the menu with a dialog open.
     g_dropped.store(0);
@@ -350,7 +449,8 @@ bool WorldLeg(int base) {
 
 bool Disabled(Fix fix) {
     const Arm a = WhichArm();
-    return (fix == Fix::Keys && a == Arm::RedKeys) || (fix == Fix::Release && a == Arm::RedRelease);
+    return (fix == Fix::Keys && a == Arm::RedKeys) || (fix == Fix::Release && a == Arm::RedRelease) ||
+           (fix == Fix::OfferEnter && a == Arm::RedOfferEnter);
 }
 
 DWORD WINAPI Thread(LPVOID) {
@@ -388,6 +488,8 @@ DWORD WINAPI Thread(LPVOID) {
     };
     for (const Case& c : cases)
         if (!RunCase(c, base)) return 0;
+    OP::SetAnswerObserver(&OnOfferAnswer);
+    if (!OfferLeg(base, nullptr)) return 0;
     if (!WorldLeg(base)) return 0;
     RV::Say(kTag, RV::Outcome::Pass);
     return 0;

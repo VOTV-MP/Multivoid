@@ -14,6 +14,7 @@ std::mutex        g_mu;
 Snapshot          g_shared;
 std::atomic<bool> g_open{false};
 std::atomic<ChangeListener> g_listener{nullptr};
+std::atomic<AnswerObserver> g_observer{nullptr};
 
 void Put(const offer::Entry& e) {
     const size_t i = static_cast<size_t>(e.kind);
@@ -70,8 +71,11 @@ void Clear() {
 
 void SetChangeListener(ChangeListener listener) { g_listener.store(listener, std::memory_order_release); }
 
+void SetAnswerObserver(AnswerObserver observer) { g_observer.store(observer, std::memory_order_release); }
+
 void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember) {
     g_open.store(false, std::memory_order_release);
+    if (const AnswerObserver observe = g_observer.load(std::memory_order_acquire)) observe(snap, choices, remember);
     offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, remember);
 }
 

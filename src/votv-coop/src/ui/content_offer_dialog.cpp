@@ -3,6 +3,7 @@
 #include "ui/content_offer_dialog.h"
 
 #include "coop/content_policy/offer_prompt.h"
+#include "coop/dev/native_dialog_drill.h"                // the drill's red-arm seam
 #include "coop/object_content/kinds/custom_picture.h"   // the ceilings the tooltip says
 #include "l10n/l10n.h"
 #include "ui/native_dialog.h"
@@ -90,8 +91,9 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     spec.tag = kTag;
     spec.title = l10n::T("This server has custom content");
     spec.width = 560;
-    // A download is consent: a stray Enter must not give it. Escape is Not now.
-    spec.enterAnswers = false;
+    // A download is consent: a stray Enter must not give it. Escape is Not now. The native_dialog_drill's red arm leaves
+    // Enter on, as the kit's default has it, so the drill's Enter check must fail.
+    spec.enterAnswers = coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::OfferEnter);
     // The nick is a stranger's text, and the kit shows it as a literal (an FText), so a `%` or markup in it means nothing.
     spec.body.push_back({std::string(l10n::T("Server:")) + " " + snap.nick, ND::Tone::Body, IdentityHelp(snap)});
     spec.body.push_back({l10n::T("Nothing is downloaded until you choose. These are the server's own files."), ND::Tone::Detail, {}});

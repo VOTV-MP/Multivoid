@@ -48,6 +48,10 @@ void Clear();
 using ChangeListener = void (*)();
 void SetChangeListener(ChangeListener listener);
 
+// [dev] A drill's seam, game thread: told what PostAnswer was called with, before the answer goes to the policy. Null removes it.
+using AnswerObserver = void (*)(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember);
+void SetAnswerObserver(AnswerObserver observer);
+
 // The click, from the dialog: closes the window, then hands `choices` to offer::SubmitAnswer with the snapshot the window was
 // built from. The listener is not told: the dialog that answered is already shut.
 void PostAnswer(const Snapshot& snap, const server_memory::Answer (&choices)[kKindCount], bool remember);
