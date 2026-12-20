@@ -307,6 +307,12 @@ it while the host's skeleton stands. The skeleton is a plain actor the game does
 `[?]`. The drill is `coop/dev/event_cue_drill` (arms `fridge`, `fridge_quiet`, `skeleton`, `join_fridge`, `join_skeleton`;
 red: the client's `event_cue_send_off`); its rig proof is owed `[?]`.
 
+The fossil boar war (`event_fossilBoarWar_C`) runs on the host; past its one-second delay its graph spawns the hounds
+and boars, then plays two 2D sounds and a 100 m world camera shake at the event. The host's resumed graph entry sends
+EventCue 150 with the event's place (`coop/world/boar_war_sync`), and each client plays the same two sounds and the
+same shake there. A rumble is a moment, so a joiner after it is sent none. Drill `boar_war_drill`, red
+`boar_war_rumble_off` `[V]`.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's

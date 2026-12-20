@@ -10,6 +10,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"deersk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deersk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xace20bbd0bb7f351ull},
     {L"deerzombsk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deerzombsk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa79fd56b6089193dull},
     {L"erielive_skeleton_animblueprint_c", L"blueprintupdateanimation", L"erielive_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x38cb1b4544d0c701ull},
+    {L"event_fossilboarwar_c", L"executeubergraph_event_fossilboarwar", L"event_fossilboarwar_c.executeubergraph_event_fossilboarwar", 0xd3c93c9d2749b427ull, 0x8b0115f7099570b8ull},
     {L"firetank_skeleton_animblueprint_c", L"blueprintupdateanimation", L"firetank_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x649452581e892915ull},
     {L"fossilhound_skeleton_animblueprint_c", L"blueprintupdateanimation", L"fossilhound_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xda42d95946a8af2dull},
     {L"funguy_skeleton_animblueprint_c", L"blueprintupdateanimation", L"funguy_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa7d5ef48b1e8da10ull},
