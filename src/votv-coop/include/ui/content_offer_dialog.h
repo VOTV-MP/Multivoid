@@ -1,7 +1,7 @@
 // ui/content_offer_dialog.h -- "This server has custom content": the window a client under `ask` answers once per
-// session (ImGui overlay surface, the game-build dialog's shape). One checkbox per offered kind, ticked by default,
-// "Remember for this server" unticked, and two buttons: Download (the ticked kinds become yes, the unticked no) and Not
-// now (every offered kind no). Nothing is fetched before an answer.
+// session (still an ImGui overlay surface; it moves onto the native dialog kit, ui/native_dialog, with package B). One checkbox
+// per offered kind, ticked by default, "Remember for this server" unticked, and two buttons: Download (the ticked kinds
+// become yes, the unticked no) and Not now (every offered kind no). Nothing is fetched before an answer.
 //
 // The server is shown by its nick, drawn as plain text (a `%` or `##` in it is inert), and the first 8 hex of its key,
 // since a nick can be claimed and the key cannot. The window keeps the host key it was armed for: a click after a

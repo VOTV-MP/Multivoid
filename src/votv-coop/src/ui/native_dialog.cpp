@@ -305,6 +305,7 @@ void Pump() {
             UE_LOGE("native_dialog: could not build dialog '%s' (%zu buttons) -- dropped", s.spec.tag.c_str(),
                     s.spec.buttons.size());
             Recount();
+            if (s.spec.onDropped) s.spec.onDropped();   // never answered: its owner is told once, as at a level travel
             continue;
         }
         SF::Callbacks cb;
@@ -314,6 +315,7 @@ void Pump() {
         if (!s.surface.valid()) {
             UE_LOGE("native_dialog: the surface refused dialog '%s' -- dropped", s.spec.tag.c_str());
             Recount();
+            if (s.spec.onDropped) s.spec.onDropped();
             continue;
         }
         bool bound = true;

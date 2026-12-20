@@ -535,6 +535,8 @@ bool GameOwnsText() {
 }
 bool OverlayOwnsText() { return g_overlayOwnsText.load(std::memory_order_relaxed); }
 
+bool InterfaceOwnsInput() { return ActiveInterfaceCached() != nullptr; }
+
 bool IsForeground() {
     HWND fg = ::GetForegroundWindow();
     if (!fg) return true;  // cannot tell -> do not break the hotkey

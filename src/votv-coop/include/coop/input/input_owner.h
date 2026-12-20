@@ -55,6 +55,11 @@ bool GameOwnsText();
 // One of our ImGui text fields has focus. Our own state; exact.
 bool OverlayOwnsText();
 
+// The local player's active interface is valid (the in-game computer, the notebook, a console): the game has put its own
+// input mode up. Game thread; memory reads of the published pawn, false until the first tick has seen it. Unlike
+// GameOwnsText it leaves out the focus scan, which also sees the focus of our own native surfaces.
+bool InterfaceOwnsInput();
+
 // The foreground window belongs to this process (true when it cannot be told, so a hotkey is not
 // broken). The one answer every caller reads, the voice threads and the ui surfaces included: any thread.
 bool IsForeground();

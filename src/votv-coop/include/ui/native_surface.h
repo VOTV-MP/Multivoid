@@ -25,7 +25,8 @@ using Key = ui::native_keys::ModalKey;
 
 // Runs on the game thread when a Modal surface that is on the viewport takes its key.
 using KeyHandler = void (*)(Key key);
-// Runs on the game thread after a shown surface was released by a level travel or by the menu going, never after Hide.
+// Runs on the game thread after a surface was released by a level travel or by the menu going, or dropped because a waiting
+// one was refused on the viewport; never after Hide, and never for the Show call that returned an invalid handle.
 using ReleasedFn = void (*)();
 
 struct Callbacks {
@@ -40,10 +41,13 @@ struct Handle {
 
 // Takes `rootWidget` (a UUserWidget the caller built, outer: the game instance) under this file's pin: pins it
 // (ue_wrap::GcPin, since the viewport holds only the Slate tree and nothing the collector reads), puts it on the viewport
-// and, for a Modal when no menu owns the player's input (the world in play, no pause menu), sets the input mode UI-only
-// with the root focused and the cursor shown. Over the menu the input mode is left alone: the menu already owns it.
-// An invalid handle when the root is null or cannot be pinned. A Modal behind another, and any Show before a viewport
-// exists, waits and shows when its turn comes.
+// and, for a Modal when no menu owns the player's input (the world in play, no pause menu, no open interface), sets the
+// input mode UI-only with the root focused and the cursor shown. Over the menu, and over an interface of the game that is
+// open (the in-game computer), the input mode and the cursor are left alone: the owner of the input already has them, and
+// Hide gives back nothing.
+// An invalid handle when the root is null, cannot be pinned, or the engine refused it on the viewport right away. A Modal
+// behind another, and any Show before a viewport exists, waits and shows when its turn comes; if the engine refuses it
+// then, the surface is dropped and its onReleased runs.
 Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks = {});
 
 // Takes the surface off the viewport if it is still live, gives back exactly what Show changed (game-only input, cursor

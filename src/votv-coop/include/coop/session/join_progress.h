@@ -1,5 +1,5 @@
 // coop/session/join_progress.h -- the client-side join lifecycle state machine, the logic
-// layer behind the loading screen, and the owner of the notice the end-reason modal shows.
+// layer behind the loading screen, and the owner of the notice the end-reason dialog (ui/end_reason_dialog) shows.
 // This owns the join state (the phase, the stage inside the first phase, the counts, a host
 // label); the loading screen only renders a snapshot of it. The drivers: the browser connect
 // actions raise Connecting; the pump forwards the session's link stage each tick; the harness's
@@ -78,7 +78,7 @@ struct View {
     uint8_t  hostPhase = 0;  // the host's last beacon (net::HostJoinPhase); 0 = none heard yet
 };
 
-// What the end-reason modal shows: the code, the site's own text beside it, and whether the
+// What the end-reason dialog shows: the code, the site's own text beside it, and whether the
 // join had completed when the link ended (the title says COULD NOT CONNECT or DISCONNECTED).
 struct Notice {
     coop::net::EndReason code = coop::net::EndReason::None;
@@ -170,7 +170,7 @@ void Reset();                                       // -> Idle (force hide: disc
 void RequestCancel();
 void Fail(coop::net::EndReason code, const std::string& detail);
 
-// The pre-flight refusal, the version gate: surface the code in the end-reason modal for a
+// The pre-flight refusal, the version gate: surface the code in the end-reason dialog for a
 // join rejected before the connect ever ran (no cover, no abort to drain, so unlike Fail there
 // is no active gate). The lifecycle matches a fail reason: it lives until the player
 // acknowledges the dialog or the next connect clears it.
@@ -194,7 +194,7 @@ using EndListener = void (*)(Ending how, coop::net::EndReason code);
 void SetEndListener(EndListener listener);
 
 // A link the host or the transport ended once the player had a world to leave (a kick, a ban,
-// the host quitting, the connection lost): the same modal. No gate, like RefuseJoin; the pump
+// the host quitting, the connection lost): the same dialog. No gate, like RefuseJoin; the pump
 // raises it on the aggregate-disconnect edge when the session captured a close reason, which a
 // stop the player initiated never leaves. `afterJoin` says the join had completed: then the
 // title is DISCONNECTED and this replaces whatever was there; a link that ended while the join
@@ -203,7 +203,7 @@ void SetEndListener(EndListener listener);
 void NoteDisconnect(coop::net::EndReason code, const std::string& detail, bool afterJoin);
 bool TakeAbortRequest();  // true once if an abort (cancel OR fail) is pending, then clears
 
-// The notice for the end-reason modal. Fail stashes it only when it wins the abort (a racing
+// The notice for the end-reason dialog. Fail stashes it only when it wins the abort (a racing
 // cancel that won first blocks it) and only when not shutting down; a cancel clears it
 // silently. Separate from the abort flag drained by TakeAbortRequest: the notice lives until
 // the player acknowledges the dialog or a new connect clears it, so the harness's stop and

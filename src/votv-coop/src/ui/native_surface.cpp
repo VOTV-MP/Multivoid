@@ -3,6 +3,7 @@
 #include "ui/native_surface.h"
 
 #include "coop/dev/native_dialog_drill.h"  // the drill's two red-arm seams
+#include "coop/input/input_owner.h"     // InterfaceOwnsInput: the game's own interface owns the player's input
 #include "ui/pause_menu_state.h"        // IsPauseMenuOpen: the pause menu owns the player's input
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
@@ -56,31 +57,40 @@ bool AnyModalShown() {
     return false;
 }
 
-// A menu owns the player's input in the menu world and while the pause menu is up; only the world in play, with no pause menu,
-// leaves a modal to take the mode itself. Unknown (a travel in flight) is the menu's: nothing is set that cannot be given back.
-bool MenuOwnsInput() {
-    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || ui::pause_menu_state::IsPauseMenuOpen();
+// A menu owns the player's input in the menu world and while the pause menu is up, and the game's own interface (the in-game
+// computer, the notebook) does while it is open; only the world in play, with neither, leaves a modal to take the mode itself.
+// Unknown (a travel in flight) is the menu's: nothing is set that cannot be given back.
+bool InputOwnedElsewhere() {
+    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || ui::pause_menu_state::IsPauseMenuOpen() ||
+           coop::input::input_owner::InterfaceOwnsInput();
 }
 
-void Deliver(Key key) {
+// The surface whose key a press answers: the one that took the keys when the press was seen. A press posted behind another
+// one, or behind a click, finds its surface gone and is dropped, so it never answers the dialog that comes up next.
+void Deliver(Key key, uint32_t surfaceId) {
     KeyHandler fn = nullptr;
     for (const Entry& e : g_entries)
-        if (e.onViewport && e.input == Input::Modal && e.cb.onKey) fn = e.cb.onKey;
+        if (e.id == surfaceId && e.onViewport && e.input == Input::Modal && e.cb.onKey) fn = e.cb.onKey;
     if (fn) fn(key);
 }
 
-// On the window procedure's thread: hand the key to the game thread, which owns the surfaces.
+// Id of the surface that takes the keys now, 0 for none. Written on the game thread, read on the window procedure's thread.
+std::atomic<uint32_t> g_keySurface{0};
+
+// On the window procedure's thread: hand the key and the surface that took it to the game thread, which owns the surfaces.
 void OnKeySink(Key key) {
-    GT::Post([key] { Deliver(key); });
+    const uint32_t surfaceId = g_keySurface.load(std::memory_order_relaxed);
+    GT::Post([key, surfaceId] { Deliver(key, surfaceId); });
 }
 
 void UpdateSink() {
-    bool want = false;
+    uint32_t keyed = 0;
     for (const Entry& e : g_entries)
-        if (e.onViewport && e.input == Input::Modal && e.cb.onKey) want = true;
+        if (e.onViewport && e.input == Input::Modal && e.cb.onKey) keyed = e.id;
     // The native_dialog_drill's red arm: no key sink, so Escape and Enter reach nobody.
-    if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::Keys)) want = false;
-    ui::native_keys::SetModalKeySink(want ? &OnKeySink : nullptr);
+    if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::Keys)) keyed = 0;
+    g_keySurface.store(keyed, std::memory_order_relaxed);
+    ui::native_keys::SetModalKeySink(keyed != 0 ? &OnKeySink : nullptr);
 }
 
 bool ShowNow(Entry& e) {
@@ -91,7 +101,7 @@ bool ShowNow(Entry& e) {
     }
     e.onViewport = true;
     e.worldGen = WI::Generation();
-    if (e.input == Input::Modal && !MenuOwnsInput()) {
+    if (e.input == Input::Modal && !InputOwnedElsewhere()) {
         void* const pc = IM::LocalPlayerController();
         bool wasShown = true;
         const bool read = pc && IM::CursorShown(pc, wasShown);
@@ -119,15 +129,23 @@ void TakeOff(Entry& e, bool restoreInput) {
     e.setMode = e.setCursor = false;
 }
 
-void Pump() {
+// Shows what waits and can show. A surface that cannot be put on the viewport leaves the list; its owner is told through
+// onReleased, except the one `caller` is showing right now, whose owner learns of it from the invalid handle Show returns.
+void Pump(uint32_t caller = 0) {
+    std::vector<ReleasedFn> told;
     for (size_t i = 0; i < g_entries.size();) {
         Entry& e = g_entries[i];
         if (e.onViewport || (e.input == Input::Modal && AnyModalShown())) { ++i; continue; }
         if (!ViewportReady()) break;
-        if (!ShowNow(e)) { g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i)); continue; }
+        if (!ShowNow(e)) {
+            if (e.id != caller && e.cb.onReleased) told.push_back(e.cb.onReleased);
+            g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
         ++i;
     }
     UpdateSink();
+    for (ReleasedFn fn : told) fn();
 }
 
 void NotifyReady() {
@@ -220,8 +238,10 @@ Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks) {
     e.cb = callbacks;
     const uint32_t id = e.id;
     g_entries.push_back(std::move(e));
-    Pump();
-    return Handle{id};
+    Pump(id);
+    for (const Entry& held : g_entries)
+        if (held.id == id) return Handle{id};
+    return {};   // it could not be put on the viewport: nothing is held
 }
 
 void Hide(Handle handle) {

@@ -54,14 +54,14 @@ std::atomic<bool>     g_abortReq{false};  // Cancel button OR a connect failure 
 std::mutex  g_hostMu;
 std::string g_host;  // guarded by g_hostMu
 
-// The notice for the end-reason modal (see the header). Set by the abort winner (Fail stashes,
-// Cancel clears), by a pre-flight refusal, or by a close after the join; read and cleared by the
-// render thread; its own mutex, independent of the abort flag (which the harness drains
+// The notice for the end-reason dialog (see the header). Set by the abort winner (Fail stashes,
+// Cancel clears), by a pre-flight refusal, or by a close after the join; read by the dialog on the game thread and
+// cleared by its answer; its own mutex, independent of the abort flag (which the harness drains
 // separately).
 std::mutex g_noticeMu;
-Notice     g_notice;  // guarded by g_noticeMu; code != None == a modal is pending
-// A lock-free mirror of "a notice is pending" so the per-frame overlay gate never takes the
-// mutex; only the render's actual read does. Kept in sync inside the mutex's critical sections.
+Notice     g_notice;  // guarded by g_noticeMu; code != None == a dialog is pending
+// A lock-free mirror of "a notice is pending" so the any-thread gates (end_reason_dialog::IsOpen, the pump) never take the
+// mutex; only a read of the notice itself does. Kept in sync inside the mutex's critical sections.
 std::atomic<bool> g_noticePending{false};
 
 // How recently a beacon must have arrived for a failure to read as "the host is stuck" rather than
@@ -454,8 +454,8 @@ void Fail(EndReason code, const std::string& detail) {
     // harness drains the abort; log and flag exactly once).
     if (!Active()) return;
     if (g_abortReq.exchange(true, std::memory_order_acq_rel)) return;  // already aborting -- we did NOT win
-    // We won the abort as a failure: stash the notice for the end-reason modal, unless the
-    // process is tearing down (no UI to show; a shutting-down reason must not pop a modal). Set
+    // We won the abort as a failure: stash the notice for the end-reason dialog, unless the
+    // process is tearing down (no UI to show; a shutting-down reason must not open a dialog). Set
     // only by the winner, so a racing cancel that won first keeps it silent. And the first notice
     // of an attempt wins: the abort flag is drained by the harness the moment it acts on the
     // abort, so a detector that re-fires (the connect-fail edge re-fires every tick by design)
@@ -465,7 +465,7 @@ void Fail(EndReason code, const std::string& detail) {
     // BeginConnect and Cancel each clear the notice, so this keeps the cause of
     // one failed join and never leaks it into the next.
     // The refusal listener is told BEFORE the stash and may consume the refusal (the password catcher turns it into a reopened
-    // window), in which case no notice is stashed and the end-reason modal never shows. It is told only when the stash would
+    // window), in which case no notice is stashed and the end-reason dialog never shows. It is told only when the stash would
     // have been kept, so an earlier notice that stands is not answered by a second surface.
     bool kept = false, consumed = false;
     if (!coop::shutdown::IsShuttingDown()) {
@@ -499,7 +499,7 @@ void Fail(EndReason code, const std::string& detail) {
 void RefuseJoin(EndReason code, const std::string& detail) {
     // A pre-flight rejection (the version gate): nothing is in flight, no cover was raised and
     // there is no abort to request, so unlike Fail there is no active gate. Just stash the
-    // notice; the end-reason dialog renders on the pending flag alone, and its OK button or the
+    // notice; the end-reason dialog opens on the pending notice alone, and its OK button or the
     // next BeginConnect clears it.
     if (coop::shutdown::IsShuttingDown()) return;
     // The refusal listener is told before the stash and may consume the refusal (see Fail).
