@@ -4,6 +4,8 @@
 
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // lightning_hook_off: the lightning drill's red
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "ue_wrap/core/call.h"
@@ -12,6 +14,8 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -24,50 +28,41 @@ namespace P = ue_wrap::profile;
 namespace R = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
 
-// Atomic session pointer -- the POST observer is registered once but fires for the session
-// lifetime; on Stop/Start the harness re-stores the new pointer via SetSession so the observer's
+// Atomic session pointer -- the spawn hook is installed once but fires for the process lifetime;
+// on Stop/Start the harness re-stores the new pointer via SetSession so the hook's
 // role/connected checks read the current session. Acquire/release matches weather_sync's g_session
 // pattern.
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 UE_FACT_FN(kRowBeginDeferredSpawn, "weather_lightning", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass",
            Declared);
+UE_FACT_FN(kRowFinishSpawn, "weather_lightning", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
 // Resolved-once dependencies, kept for the process: the GameplayStatics parts are native, and
 // lightningStrike_C is an import of mainPlayer_C, which is one class object in every world.
 void* g_gameplayStaticsCdo   = nullptr;
-ue_wrap::facts::Resolved g_beginDeferredSpawn;  // the row's function, handed to the observer registration
+ue_wrap::facts::Resolved g_beginDeferredSpawn;  // the row's function, Apply's spawn
 void* g_beginDeferredSpawnFn = nullptr;
 void* g_finishSpawnFn        = nullptr;
 void* g_lightningStrikeClass = nullptr;
 int32_t g_spawnActorClassParamOff = -1;
 int32_t g_spawnTransformParamOff  = -1;
-bool g_observerRegistered = false;
-bool g_observerRefused = false;  // the observer table was full this session: a capacity fault, said once
+bool g_hookInstalled = false;
+bool g_hookRefused = false;      // the Func patch was refused, or the drill's red holds it off: said once
 bool g_spawnPathRefused = false; // GameplayStatics lacks a part of the spawn path: a fact of the build
 
-// HOST POST observer on BeginDeferredActorSpawnFromClass. Fires for EVERY deferred spawn (it also
-// carries NPC and prop spawns); filtered by ActorClass == lightningStrike_C. The strike's actor
-// location IS the SpawnTransform translation.
-void OnSpawnPostLightning(void* /*self*/, void* /*function*/, void* params) {
-    if (!GT::IsGameThread()) return;       // defensive
-    if (!params) return;
-    if (g_spawnActorClassParamOff < 0 || g_spawnTransformParamOff < 0) return;
-    if (!g_lightningStrikeClass) return;
-
-    // ActorClass filter -- exact pointer match; lightningStrike_C has no subclasses in VOTV. A
-    // pointer compare, not a string walk, so this is safe to run on every spawn.
-    void* actorClass = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_spawnActorClassParamOff);
-    if (actorClass != g_lightningStrikeClass) return;
-
+// HOST: every finished spawn, read after the engine's own FinishSpawningActor returns -- a Func patch,
+// so a strike a Blueprint spawns (the weather's own bolt, a height analyzer's, the angry church's) is
+// seen as well as one spawned through ProcessEvent. Filtered by the spawned actor's class ==
+// lightningStrike_C, an exact pointer compare (the class has no subclasses in VOTV), so it is safe on
+// every spawn; the strike is placed by then, so its location is read.
+void OnFinishSpawnPost(void* /*context*/, void* /*source*/, void* actor) {
+    if (!actor || !g_lightningStrikeClass || R::ClassOf(actor) != g_lightningStrikeClass) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected()) return;
     if (s->role() != coop::net::Role::Host) return;  // host-only sender
-
-    // Read SpawnTransform.Translation (16-byte FQuat first, then 12-byte
-    // FVector translation -- same layout as npc_sync uses).
-    const uint8_t* xform = reinterpret_cast<const uint8_t*>(params) + g_spawnTransformParamOff;
+    ue_wrap::FVector at{};
+    if (!ue_wrap::engine::TryGetActorLocation(actor, at)) return;
     coop::net::LightningStrikePayload p{};
     // The host stamps its own local Player Element id.
     {
@@ -76,9 +71,9 @@ void OnSpawnPostLightning(void* /*self*/, void* /*function*/, void* params) {
         p.senderElementId =
             (selfEid == coop::element::kInvalidId) ? 0u : selfEid;
     }
-    p.locX = *reinterpret_cast<const float*>(xform + 0x10);
-    p.locY = *reinterpret_cast<const float*>(xform + 0x14);
-    p.locZ = *reinterpret_cast<const float*>(xform + 0x18);
+    p.locX = at.X;
+    p.locY = at.Y;
+    p.locZ = at.Z;
 
     const bool sent = s->SendReliable(
         coop::net::ReliableKind::LightningStrike, &p, sizeof(p));
@@ -133,32 +128,31 @@ bool TryResolve() {
 }
 
 bool RegisterHostObserver() {
-    if (g_observerRegistered || g_observerRefused) return true;
+    if (g_hookInstalled || g_hookRefused) return true;
     if (!TryResolve()) return false;
-    if (!GT::RegisterPostObserver(g_beginDeferredSpawn, &OnSpawnPostLightning)) {
-        g_observerRefused = true;
-        UE_LOGE("weather: lightning POST observer registration FAILED "
-                "(observer table full? bump kMaxObservers) -- no strike is sent this session");
+    // [dev] lightning_hook_off, the lightning drill's red: no hook, so no strike crosses.
+    if (coop::config::ResolveFlag(coop::config_registry::rows::lightning_hook_off)) {
+        g_hookRefused = true;
+        UE_LOGW("weather: lightning_hook_off -- no strike is sent this process");
         return true;
     }
-    g_observerRegistered = true;
-    UE_LOGI("weather: HOST lightning POST observer registered on %ls @ %p "
-            "(ActorClass@%d, SpawnTransform@%d, lightningStrike_C=%p)",
-            P::name::BeginDeferredSpawnFn, g_beginDeferredSpawnFn,
-            g_spawnActorClassParamOff, g_spawnTransformParamOff,
+    const ue_wrap::facts::Resolved finish = ue_wrap::facts::Resolve(kRowFinishSpawn);
+    if (!finish) return false;
+    if (!ue_wrap::ufunction_hook::InstallPostHook(finish, &OnFinishSpawnPost)) {
+        g_hookRefused = true;
+        UE_LOGE("weather: no post hook on FinishSpawningActor -- no strike is sent this process");
+        return true;
+    }
+    g_hookInstalled = true;
+    UE_LOGI("weather: HOST lightning strikes watched at FinishSpawningActor (every route; lightningStrike_C=%p)",
             g_lightningStrikeClass);
     return true;
 }
 
 void OnDisconnect() {
-    if (g_observerRegistered && g_beginDeferredSpawnFn) {
-        GT::UnregisterObservers(g_beginDeferredSpawnFn, &OnSpawnPostLightning);
-        g_observerRegistered = false;
-        UE_LOGI("weather: lightning OnDisconnect unregistered POST observer");
-    }
-    g_observerRefused = false;
+    // The Func patch stays (there is no unpatch); with no session its callback sends nothing.
     // Clear cached session pointer so a stale Session* can't leak into the
-    // next session's observer fires before SetSession is re-called.
+    // next session's hook fires before SetSession is re-called.
     g_session.store(nullptr, std::memory_order_release);
 }
 
