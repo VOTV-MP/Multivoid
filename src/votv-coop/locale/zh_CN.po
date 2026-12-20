@@ -42,16 +42,16 @@ msgid "%1$d/%2$d full"
 msgstr "%1$d/%2$d 已满"
 
 #: src/coop/notice/hint_queue.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$llu player joined the game"
 msgid_plural "%1$llu players joined the game"
-msgstr[0] ""
+msgstr[0] "%1$llu 名玩家加入了游戏"
 
 #: src/coop/notice/hint_queue.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$llu player left the game"
 msgid_plural "%1$llu players left the game"
-msgstr[0] ""
+msgstr[0] "%1$llu 名玩家离开了游戏"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -159,9 +159,9 @@ msgid "%1$s added %2$d points"
 msgstr "%1$s 增加了 %2$d 点数"
 
 #: src/coop/notice/hint_queue.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s and %2$s joined the game"
-msgstr ""
+msgstr "%1$s 和 %2$s 加入了游戏"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -391,9 +391,9 @@ msgid "%1$s, %2$d hidden by your filters"
 msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
 
 #: src/coop/notice/hint_queue.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%1$s, %2$s and %3$s joined the game"
-msgstr ""
+msgstr "%1$s、%2$s 和 %3$s 加入了游戏"
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -2586,13 +2586,13 @@ msgstr "只显示我已有的"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Show other players' actions in chat"
 msgid "Show other players' actions"
 msgstr "在聊天中显示其他玩家的操作"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Show player events as popups"
-msgstr ""
+msgstr "以弹出提示显示玩家事件"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2601,7 +2601,6 @@ msgstr "在服务器列表和搜索中显示玩家名字"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Show skin changes in chat"
 msgid "Show skin changes"
 msgstr "在聊天中显示皮肤更换"
 
@@ -2617,13 +2616,11 @@ msgstr "正在显示 %s 服务器列表。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
 msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
 msgstr "其他玩家更换皮肤时显示一条聊天消息。房主也可以为所有人关闭这些消息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Shows a chat line when another player does a shared action, such as deleting an email."
 msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
 msgstr "其他玩家执行共享操作（例如删除邮件）时显示一条聊天消息。"
 
@@ -2633,8 +2630,9 @@ msgid "Shows a small box with the connection's ping and packet counts."
 msgstr "显示一个小框，里面是连接的延迟和数据包数量。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
-msgstr ""
+msgstr "以游戏自带的弹出提示显示玩家加入、离开、房主通知，以及游戏对你自身操作的拒绝。关闭时，这些消息会显示在聊天中。"
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
