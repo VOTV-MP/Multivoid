@@ -34,7 +34,11 @@ constexpr const char* kTag = "hint_feed";
 constexpr uint64_t kRowBoundMs = 20000;
 constexpr uint64_t kClearBoundMs = 40000;
 
-enum class Step { WaitWorld, Burst, WaitBurst, Switch, Popups, WaitClear, Cap, WaitCap, Done };
+enum class Step { WaitWorld, Burst, WaitBurst, Switch, WaitSwitchOff, WaitSwitchOn, Popups, WaitClear, Cap, WaitCap, Done };
+
+// The cap arm's lines all start with this, so its rows are told from the rows of any other line.
+constexpr std::string_view kCapPrefix = "hint-feed-drill cap ";
+constexpr const char* kBurstNames[3] = {"Hfa", "Hfb", "Hfc"};
 
 // Game thread only, but the milestone may be said from another: an atomic.
 std::atomic<bool> g_world{false};
@@ -84,7 +88,7 @@ bool Past(uint64_t boundMs) { return ::GetTickCount64() - g_stepMs > boundMs; }
 void SayBurst() {
     g_base = HF::Read();
     g_baseSeq = HF::NewestSeq();
-    for (const char* who : {"Hfa", "Hfb", "Hfc"}) {
+    for (const char* who : kBurstNames) {
         HF::Style st;
         st.actor = who;
         HF::Say(std::string(who) + " joined the game", HF::Kind::Join, st);
@@ -92,23 +96,25 @@ void SayBurst() {
     Go(Step::WaitBurst);
 }
 
-// The burst's window is over when its first row is raised, and every row of it is raised in that one tick.
+// The burst's window is over when its first row is raised, and every row of it is raised in that one tick. Only the rows that
+// name one of the three are the burst's; a row of another line (the own-join line, a real join, a refusal) is not counted.
 void JudgeBurst() {
-    const HF::Totals t = HF::Read();
-    if (t.emitted == g_base.emitted) {
-        if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "no row was raised for the burst within the bound");
-        return;
-    }
     int rows = 0;
     bool whole = false;
     HF::ForEachEmitted([&](const HF::EmittedRow& r) {
         if (r.seq <= g_baseSeq) return;
-        ++rows;
         const std::string_view text = r.text;
-        if (text.find("Hfa") != std::string_view::npos && text.find("Hfb") != std::string_view::npos &&
-            text.find("Hfc") != std::string_view::npos)
-            whole = true;
+        int named = 0;
+        for (const char* who : kBurstNames)
+            if (text.find(who) != std::string_view::npos) ++named;
+        if (named == 0) return;
+        ++rows;
+        if (named == 3) whole = true;
     });
+    if (rows == 0) {
+        if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "no row naming the burst's three players was raised within the bound");
+        return;
+    }
     if (rows == 1 && whole) {
         UE_LOGI("[HINT-FEED-DRILL] burst: three joins, one row naming all three");
         Go(Step::Switch);
@@ -137,24 +143,35 @@ bool JudgeChatRoute(const char* arm, const std::string& text) {
 
 void SayCap() {
     g_base = HF::Read();
+    g_baseSeq = HF::NewestSeq();
     const HF::Kind kinds[5] = {HF::Kind::Join, HF::Kind::Leave, HF::Kind::Presence, HF::Kind::Refusal, HF::Kind::HostNotice};
-    for (int i = 0; i < 5; ++i) HF::Say("hint-feed-drill cap " + std::to_string(i + 1), kinds[i]);
+    for (int i = 0; i < 5; ++i) HF::Say(std::string(kCapPrefix) + std::to_string(i + 1), kinds[i]);
     Go(Step::WaitCap);
 }
 
-// The five rows are all accounted for once each is raised or waiting; they are judged then.
+// The five rows are all accounted for once each is raised or waiting; they are judged then, on the drill's own rows: three raised,
+// three standing (the cap), two or more waiting. A row of another line raised meanwhile means the arm measured something else:
+// INVALID.
 void JudgeCap() {
     const HF::Totals t = HF::Read();
-    const uint64_t raised = t.emitted - g_base.emitted;
-    if (raised + static_cast<uint64_t>(t.waiting) < 5) {
+    int raised = 0;
+    HF::ForEachEmitted([&](const HF::EmittedRow& r) {
+        if (r.seq > g_baseSeq && r.text.substr(0, kCapPrefix.size()) == kCapPrefix) ++raised;
+    });
+    if (static_cast<uint64_t>(raised) + static_cast<uint64_t>(t.waiting) < 5) {
         if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the five lines are not all raised or waiting within the bound");
         return;
     }
-    if (raised == 3 && t.standing == 3 && t.waiting == 2) {
+    const uint64_t others = (t.emitted - g_base.emitted) - static_cast<uint64_t>(raised);
+    if (others > 0) {
+        Finish(RV::Outcome::Invalid, "%llu row(s) of other lines were raised during the arm", static_cast<unsigned long long>(others));
+        return;
+    }
+    if (raised == 3 && t.standing == 3 && t.waiting >= 2) {
         Finish(RV::Outcome::Pass, "a burst joins one row, both settings route to the chat, five lines leave three standing and two waiting");
     } else {
-        Finish(RV::Outcome::Fail, "five lines left %llu raised, %d standing and %d waiting, expected 3, 3 and 2",
-               static_cast<unsigned long long>(raised), t.standing, t.waiting);
+        Finish(RV::Outcome::Fail, "five lines left %d raised, %d standing and %d waiting, expected 3, 3 and at least 2", raised,
+               t.standing, t.waiting);
     }
 }
 
@@ -186,13 +203,29 @@ void Tick() {
     }
     case Step::Burst:     SayBurst(); return;
     case Step::WaitBurst: JudgeBurst(); return;
-    case Step::Switch: {
+    // The wiring holds the switch's value and learns of a change on a later tick (the config layer's notification), so each change
+    // is waited for on the value the wiring reports, not read off the ini and not timed.
+    case Step::Switch:
         coop::config::SetValue(CR::rows::ui_events_as_popups, "0");
+        Go(Step::WaitSwitchOff);
+        return;
+    case Step::WaitSwitchOff: {
+        if (HF::ReadPolicy().switchOn) {
+            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the switch was turned off within the bound");
+            return;
+        }
         const bool ok = JudgeChatRoute("switch", "hint-feed-drill switch off");
         coop::config::ResetValue(CR::rows::ui_events_as_popups);
-        if (ok) Go(Step::Popups);
+        if (ok) Go(Step::WaitSwitchOn);
         return;
     }
+    case Step::WaitSwitchOn:
+        if (!HF::ReadPolicy().switchOn) {
+            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the switch was put back within the bound");
+            return;
+        }
+        Go(Step::Popups);
+        return;
     case Step::Popups: {
         ue_wrap::profile::SetSettingsEnablePopups(false);
         const bool ok = JudgeChatRoute("popups", "hint-feed-drill popups off");

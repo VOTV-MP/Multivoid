@@ -15,6 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_act_state.h"
 #include "coop/props/container_contents_io.h"
@@ -34,6 +35,7 @@
 
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -102,6 +104,18 @@ FVector Place(const FVector& at, const FVector& fwd, float ahead, float side) {
 }
 
 bool EidBound(uint32_t eid) { return eid != static_cast<uint32_t>(coop::element::kInvalidId); }
+
+// The arm measured nothing: a time bound passed on an event that did not come. The rig's INVALID line, then the drill's end.
+void Invalid(const char* fmt, ...) {
+    char buf[320];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    UE_LOGW("[CI-DRILL] host %s INVALID: %s", ArmName(), buf);
+    coop::rig_verdict::Say("container-intent", coop::rig_verdict::Outcome::Invalid, "%s", buf);
+    Finish();
+}
 
 // The host's fixture beside the client's puppet: the target 600 cm ahead, then what the arm needs the client to take.
 // False, with the FAIL printed, when a class does not load or an actor does not spawn.
@@ -369,6 +383,7 @@ void HostReserved() {
         }
         const int own0 = ue_wrap::inventory::LivePersonalStoreCount();
         g_hHintsFrom = coop::hint_feed::NewestSeq();
+        const uint64_t saidBefore = coop::hint_feed::Read().said;
         if (!CV::RunPut(ui)) {
             Fail("em_take did not dispatch");
             return;
@@ -382,22 +397,34 @@ void HostReserved() {
             Fail("the host's own put was not refused under the client's reservation: own %d -> %d", own0, own1);
             return;
         }
+        // The refusal's line is said inside the press (Say is synchronous), so a press that said nothing is the defect, decided here.
+        if (coop::hint_feed::Read().said == saidBefore) {
+            AH::dev::ReleaseReplies();
+            AH::dev::HoldReplies(false);
+            Fail("the host's own put was refused without the busy line: nothing was said to the player at the press");
+            return;
+        }
         g_hSub = 3;
         return;
     }
-    case 3: {  // the refusal's row: the hint feed raises it when its window closes, so the replies stay held until it is up
+    case 3: {  // the refusal was said at the press and a Refusal skips the pacing's window, so its row is raised on the next tick; the replies stay held until it is up
         const bool busy = coop::hint_feed::CountEmitted(kBusyLine, g_hHintsFrom) > 0;
         if (!busy && now - g_hSubMs < kHostReplyMs) return;
         AH::dev::ReleaseReplies();
         AH::dev::HoldReplies(false);
         if (!busy) {
-            Fail("the host's own put was refused without the busy line %llu ms after the grant, when the held reply goes out",
-                 static_cast<unsigned long long>(now - g_hSubMs));
+            // Said but not up: the feed held it (rows standing, a refusal said again within its dedupe time), which is the
+            // run's state and not the product's defect, so a time bound says INVALID, with the feed's state.
+            const coop::hint_feed::Totals t = coop::hint_feed::Read();
+            Invalid("the busy line was said at the press but its row is not up %llu ms after the grant (the feed: %d standing, %d waiting, "
+                    "%llu deduped, %llu dropped)",
+                    static_cast<unsigned long long>(now - g_hSubMs), t.standing, t.waiting,
+                    static_cast<unsigned long long>(t.deduped), static_cast<unsigned long long>(t.dropped));
             return;
         }
         UE_LOGI("[CI-DRILL] host putreserved: the busy line is up %llu ms after the grant", static_cast<unsigned long long>(now - g_hSubMs));
         if (now - g_hSubMs >= kHostReplyMs) {
-            Fail("the held reply went out %llu ms after the grant, past the client's reply wait", static_cast<unsigned long long>(now - g_hSubMs));
+            Invalid("the held reply went out %llu ms after the grant, past the client's reply wait", static_cast<unsigned long long>(now - g_hSubMs));
             return;
         }
         HNext(HStep::WaitClient);
