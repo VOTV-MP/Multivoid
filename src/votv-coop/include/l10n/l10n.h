@@ -81,4 +81,8 @@ bool RunSelftest(bool injectRed);
 bool   WasFound(const char* ctx, const char* msgid);
 size_t FoundCount();
 
+// Dev, for the drill: whether the loaded catalogue holds a translation of this entry (ctx may be null),
+// the table a lookup reads. Marks nothing, so WasFound still reflects only what was drawn.
+bool   HasTranslation(const char* ctx, const char* msgid);
+
 }  // namespace l10n

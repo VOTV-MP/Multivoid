@@ -233,6 +233,11 @@ bool WasFound(const char* ctx, const char* msgid) {
     return e && e->hit.load(std::memory_order_relaxed);
 }
 
+bool HasTranslation(const char* ctx, const char* msgid) {
+    const Catalog* c = g_cat.load(std::memory_order_acquire);
+    return c && msgid && c->Peek(ctx, msgid) != nullptr;
+}
+
 size_t FoundCount() {
     const Catalog* c = g_cat.load(std::memory_order_acquire);
     return c ? c->FoundCount() : 0;
