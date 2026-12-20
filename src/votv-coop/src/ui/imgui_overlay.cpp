@@ -19,11 +19,9 @@
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "ui/config_review_panel.h"
-#include "coop/content_policy/offer_prompt.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
-#include "ui/content_offer_dialog.h"
 #include "ui/loading_screen.h"
 #include "ui/console.h"
 #include "ui/hud.h"
@@ -93,13 +91,11 @@ inline bool ConsoleOpen() { return ui::console::IsOpen(); }
 inline bool ChatOpen()    { return ui::chat_input::IsOpen(); }
 inline bool VoiceOpen()   { return ui::voice_panel::IsOpen(); }
 inline bool ConfigReviewOpen()  { return ui::config_review_panel::IsOpen(); }
-inline bool ContentOfferOpen()  { return coop::content_policy::offer_prompt::IsOpen(); }
 // VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
 // and the chat never draw over it.
 inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
 inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
-                                   ConfigReviewOpen() ||
-                                   ContentOfferOpen(); }
+                                   ConfigReviewOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
     // drawn surface would only suppress the cursor recentre and the game's input.
@@ -107,7 +103,7 @@ inline bool CaptureActive() {
     // The surfaces that take the cursor and input.
     return MenuOpen() || LoadingOpen() || ConsoleOpen() ||
            ChatOpen() || VoiceOpen() ||
-           ConfigReviewOpen() || ContentOfferOpen();
+           ConfigReviewOpen();
 }
 
 // While an interactive surface owns input, swallow UE4's per-tick cursor recentre so the one OS
@@ -214,8 +210,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // The config review (the settings check): persistent until dismissed, over the
         // regular surfaces.
         if (ConfigReviewOpen()) ui::config_review_panel::Render();
-        // The custom-content window of a joined client: over the regular surfaces.
-        if (ContentOfferOpen()) ui::content_offer_dialog::Render();
         if (ChatOpen() && !PauseMenuOpen()) ui::chat_input::Render();
         // The console, then the loading screen, draw last, so the connecting UI sits on top during
         // a join.
@@ -246,7 +240,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
         ui::voice_panel::Close();  // re-fault guard, same as the loading screen below
-        coop::content_policy::offer_prompt::Clear();
         // The loading screen (which also resets join_progress, so a faulted join does not stay
         // connecting) and the console.
         ui::loading_screen::Close();
@@ -555,7 +548,6 @@ std::string CaptureOwners() {
     if (ChatOpen())          add("chat");
     if (VoiceOpen())         add("voice");
     if (ConfigReviewOpen())  add("configReview");
-    if (ContentOfferOpen())  add("contentOffer");
     return buf.empty() ? std::string("none") : buf;
 }
 
