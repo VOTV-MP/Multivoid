@@ -258,8 +258,8 @@ sg::Verdict OnEnterPre(const sg::Call& c) {
         ++g_counts.linesSent;
     }
     SC::ConsumeInput(term);
-    UE_LOGI("sat_console: %s '%ls' runs on the host's terminal for console '%ls' (dish %d)", host ? "HOST" : "CLIENT",
-            Printable(line).c_str(), used.c_str(), dishIdx);
+    UE_LOGI("sat_console: %s '%s' runs on the host's terminal for console '%ls' (dish %d)", host ? "HOST" : "CLIENT",
+            ue_wrap::log::Text(Printable(line)).c_str(), used.c_str(), dishIdx);
     return sg::Verdict::Cancel;
 }
 
@@ -335,8 +335,8 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
             ++g_counts.notHeld;
             if (!g_saidNotHeld[slot]) {
                 g_saidNotHeld[slot] = true;
-                UE_LOGW("sat_console: HOST slot %u typed '%ls' at console '%ls' it does not hold -- answered err (its first; "
-                        "the rest are counted)", static_cast<unsigned>(slot), Printable(line).c_str(), used.c_str());
+                UE_LOGW("sat_console: HOST slot %u typed '%s' at console '%ls' it does not hold -- answered err (its first; "
+                        "the rest are counted)", static_cast<unsigned>(slot), ue_wrap::log::Text(Printable(line)).c_str(), used.c_str());
             }
             AnswerRefused(slot, line, kErrLine);
             return;
@@ -366,8 +366,8 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         if (&o == t || o.running.empty() || !T::Conflicts(line, o.running)) continue;
         const std::wstring who = o.name.empty() ? std::wstring(L"?") : o.name;
         const std::wstring why = L"<r>Console '" + who + L"' is running " + T::CommandOf(o.running) + L"</>";
-        UE_LOGI("sat_console: HOST '%ls' at console '%ls' waits: console '%ls' runs '%ls'", Printable(line).c_str(),
-                used.c_str(), o.panel.c_str(), Printable(o.running).c_str());
+        UE_LOGI("sat_console: HOST '%s' at console '%ls' waits: console '%ls' runs '%s'", ue_wrap::log::Text(Printable(line)).c_str(),
+                used.c_str(), o.panel.c_str(), ue_wrap::log::Text(Printable(o.running)).c_str());
         ++g_counts.conflicts;
         g_lastConflict = o.panel;
         AnswerRefused(slot, line, why.c_str());
@@ -396,7 +396,7 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         return;
     }
     if (spawns) ty.nextSpawnOk = now + kSpawnEvery;
-    UE_LOGI("sat_console: HOST runs '%ls' for slot %u at console '%ls' (dish %d)", Printable(line).c_str(),
+    UE_LOGI("sat_console: HOST runs '%s' for slot %u at console '%ls' (dish %d)", ue_wrap::log::Text(Printable(line)).c_str(),
             static_cast<unsigned>(slot), used.c_str(), dish);
     if (!SC::RunCommand(t->pin.Raw(), line)) {
         AnswerRefused(slot, line, kErrLine);
@@ -427,8 +427,8 @@ void HostOnBlob(uint8_t slot, const std::vector<uint8_t>& blob) {
     if (T::Classify(line) != T::Runs::OnHost) {
         if (!g_saidRefused[slot]) {
             g_saidRefused[slot] = true;
-            UE_LOGW("sat_console: HOST refused '%ls' from slot %u -- it runs on its typist's machine",
-                    Printable(line).c_str(), static_cast<unsigned>(slot));
+            UE_LOGW("sat_console: HOST refused '%s' from slot %u -- it runs on its typist's machine",
+                    ue_wrap::log::Text(Printable(line)).c_str(), static_cast<unsigned>(slot));
         }
         return;
     }

@@ -98,15 +98,15 @@ void Transition(int slot, const Row& incoming) {
     for (SlotReplacedFn fn : Subscribers()) fn(slot, outgoing, incoming);
 
     if (outgoing.occupied() && incoming.occupied()) {
-        UE_LOGI("ledger: slot %d REPLACED -- #%u '%ls' -> #%u", slot,
-                static_cast<unsigned>(outgoing.playerNo), outgoing.nick.c_str(),
+        UE_LOGI("ledger: slot %d REPLACED -- #%u '%s' -> #%u", slot,
+                static_cast<unsigned>(outgoing.playerNo), ue_wrap::log::Name(outgoing.nick).c_str(),
                 static_cast<unsigned>(incoming.playerNo));
     } else if (incoming.occupied()) {
         UE_LOGI("ledger: slot %d occupied by #%u", slot,
                 static_cast<unsigned>(incoming.playerNo));
     } else {
-        UE_LOGI("ledger: slot %d emptied (was #%u '%ls')", slot,
-                static_cast<unsigned>(outgoing.playerNo), outgoing.nick.c_str());
+        UE_LOGI("ledger: slot %d emptied (was #%u '%s')", slot,
+                static_cast<unsigned>(outgoing.playerNo), ue_wrap::log::Name(outgoing.nick).c_str());
     }
 }
 

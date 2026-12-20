@@ -118,7 +118,7 @@ void Session::HandlePendingMessage(int pendIdx, uint32_t hConn, const void* data
         char why[96] = {};
         if (hooks_.banCheck(guid.c_str(), addr, why, sizeof(why))) {
             UE_LOGI("net: PENDING %d refused -- identity %.8s... or its address is banned (%s) [%s]",
-                    pendIdx, guid.c_str(), why[0] ? why : "no reason recorded",
+                    pendIdx, guid.c_str(), why[0] ? ue_wrap::log::Text(why).c_str() : "no reason recorded",
                     Describe(EndReason::Banned).id);
             RetirePending(pendIdx, hConn, EndReason::Banned, why[0] ? why : nullptr);
             return;

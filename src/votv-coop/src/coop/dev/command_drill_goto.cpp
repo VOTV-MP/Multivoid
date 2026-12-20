@@ -207,7 +207,7 @@ void OnReply(std::string_view line) {
         const bool grant = op.kind == Kind::Grant;
         const bool done = StartsWith(line, kDonePrefix) || line == kNoChangeReply;
         UE_LOGI("[CMD-DRILL] %s: %s %s %s: '%s'", ArmName(), grant ? "grant" : "revoke", op.text,
-                done ? "confirmed" : "NOT confirmed", g_reply.c_str());
+                done ? "confirmed" : "NOT confirmed", ue_wrap::log::Text(g_reply).c_str());
         if (!done) {   // a grant or a revoke the store did not take leaves it unknown: no verdict is read on it
             UE_LOGE("[CMD-DRILL] %s: %s of %s was not confirmed", ArmName(), grant ? "the grant" : "the revoke",
                     op.text);
@@ -306,7 +306,7 @@ void StateDone(const Op& op, void* me) {
     GS::Read(me, g_self, seated, ragdoll, dead);
     UE_LOGI("[CMD-DRILL] gotostate %s: reply '%s' start %.0f cm from the destination, final %.0f; "
             "seat kept %d ragdoll %d dead %d",
-            op.text, g_reply.c_str(), Dist(g_start, g_dest), GJ::DestCm(), seated ? 1 : 0, ragdoll ? 1 : 0,
+            op.text, ue_wrap::log::Text(g_reply).c_str(), Dist(g_start, g_dest), GJ::DestCm(), seated ? 1 : 0, ragdoll ? 1 : 0,
             dead ? 1 : 0);
     GS::Leave(op.state, me);
     Advance();

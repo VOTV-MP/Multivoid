@@ -96,8 +96,8 @@ std::wstring AssignAgainst(const std::wstring& requested,
             if (FoldKey(t) == key) { clash = true; break; }
         if (!clash) return candidate;
     }
-    UE_LOGE("nickname_arbiter: no free variant of '%ls' -- keeping the request",
-            requested.c_str());
+    UE_LOGE("nickname_arbiter: no free variant of '%s' -- keeping the request",
+            ue_wrap::log::Name(requested).c_str());
     return requested;
 }
 
@@ -122,8 +122,8 @@ std::wstring Assign(int slot, const std::wstring& requested) {
     // The host's record of the decision, logged on every arbitration, not only on a rename: "asked
     // X, got X, against N names" distinguishes nothing collided from the request never arrived,
     // since an empty request sanitises to the placeholder and then looks like an ordinary name.
-    UE_LOGI("nickname_arbiter: slot %d asked '%ls' -> assigned '%ls' (vs %zu taken)",
-            slot, requested.c_str(), assigned.c_str(), taken.size());
+    UE_LOGI("nickname_arbiter: slot %d asked '%s' -> assigned '%s' (vs %zu taken)",
+            slot, ue_wrap::log::Name(requested).c_str(), ue_wrap::log::Name(assigned).c_str(), taken.size());
     return assigned;
 }
 

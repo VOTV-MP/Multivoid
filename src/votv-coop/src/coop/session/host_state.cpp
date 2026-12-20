@@ -186,7 +186,7 @@ void AnnounceFromArm(bool showTick) {
     try {
         AnnounceArmed(showTick);
     } catch (const std::exception& e) {
-        UE_LOGW("host_state: the kept announce threw: %s", e.what());
+        UE_LOGW("host_state: the kept announce threw: %s", ue_wrap::log::Text(e.what()).c_str());
     }
 }
 
@@ -211,7 +211,7 @@ void SetListed(bool listed) {
             }
             if (listed) AnnounceFromArm(true);
         } catch (const std::exception& e) {
-            UE_LOGW("host_state: listing transition worker exception: %s", e.what());
+            UE_LOGW("host_state: listing transition worker exception: %s", ue_wrap::log::Text(e.what()).c_str());
         }
     }).detach();
 }
@@ -249,7 +249,7 @@ Said SaidSoFar() {
 }
 
 void Say(const std::string& text, host_state::HostStatusKind kind) {
-    UE_LOGI("host_notice: %s", text.c_str());
+    UE_LOGI("host_notice: %s", ue_wrap::log::Text(text).c_str());
     {
         std::lock_guard<std::mutex> lk(g_saidMu);
         if (kind == host_state::HostStatusKind::Failed) {

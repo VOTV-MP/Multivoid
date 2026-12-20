@@ -118,8 +118,8 @@ void ApplyGameModeFromSlot(void* gi, const wchar_t* slot, int forceGameMode = -1
     if (forceGameMode >= 0) {
         g_gameModeApplied = true;
         const int old = ue_wrap::game_mode::WriteTo(gi, forceGameMode);
-        UE_LOGI("engine: ApplyGameModeFromSlot -- slot '%ls' FORCED GameMode=%d (was %d; named mode)",
-                slot, forceGameMode, old);
+        UE_LOGI("engine: ApplyGameModeFromSlot -- slot '%s' FORCED GameMode=%d (was %d; named mode)",
+                ue_wrap::log::Text(slot).c_str(), forceGameMode, old);
         return;
     }
     if (!ResolveSavePrefixFn()) {
@@ -135,12 +135,12 @@ void ApplyGameModeFromSlot(void* gi, const wchar_t* slot, int forceGameMode = -1
     g_gameModeApplied = true;
     if (bestMode >= 0) {
         const int old = ue_wrap::game_mode::WriteTo(gi, bestMode);
-        UE_LOGI("engine: ApplyGameModeFromSlot -- slot '%ls' prefix-matched GameMode=%d (was %d); "
+        UE_LOGI("engine: ApplyGameModeFromSlot -- slot '%s' prefix-matched GameMode=%d (was %d); "
                 "the mode a load outside the slot menu would leave at the engine default",
-                slot, bestMode, old);
+                ue_wrap::log::Text(slot).c_str(), bestMode, old);
     } else {
-        UE_LOGW("engine: ApplyGameModeFromSlot -- NO getSavePrefix prefix matched slot '%ls' "
-                "(GameMode stays %d)", slot, ue_wrap::game_mode::ReadFrom(gi));
+        UE_LOGW("engine: ApplyGameModeFromSlot -- NO getSavePrefix prefix matched slot '%s' "
+                "(GameMode stays %d)", ue_wrap::log::Text(slot).c_str(), ue_wrap::game_mode::ReadFrom(gi));
     }
 }
 
@@ -155,9 +155,9 @@ void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
         (g_campaignWorld != curWorld || !R::IsLiveByIndex(g_campaignWorld, g_campaignWorldIdx));
     const bool slotChanged = !g_storySaveSlot.empty() && g_storySaveSlot != slot;
     if (worldChanged || slotChanged) {
-        UE_LOGI("engine: save cache -- NEW load campaign (target '%ls', cached '%ls'%s%s) -> "
+        UE_LOGI("engine: save cache -- NEW load campaign (target '%s', cached '%s'%s%s) -> "
                 "full reset, (re)load from disk",
-                slot, g_storySaveSlot.c_str(),
+                ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(g_storySaveSlot).c_str(),
                 worldChanged ? ", polling world changed" : "",
                 slotChanged ? ", slot changed" : "");
         ResetCachedSave();
@@ -167,8 +167,8 @@ void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
         g_campaignWorldIdx = R::InternalIndexOf(curWorld);
     }
     if (g_storySave && !R::IsLiveByIndex(g_storySave, g_storySaveIdx)) {
-        UE_LOGW("engine: save cache -- cached save %p ('%ls') was GC-purged mid-campaign; "
-                "reloading from disk", g_storySave, g_storySaveSlot.c_str());
+        UE_LOGW("engine: save cache -- cached save %p ('%s') was GC-purged mid-campaign; "
+                "reloading from disk", g_storySave, ue_wrap::log::Text(g_storySaveSlot).c_str());
         g_storySave = nullptr;
         g_storySaveIdx = -1;
     }
@@ -184,18 +184,18 @@ bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& level) {
         const ue_wrap::save_level::Result found = ue_wrap::save_level::Resolve(save, opening, refusal);
         if (found == ue_wrap::save_level::Result::Retry) {
             // Not a refusal: the game's answer is not there yet, and the next poll asks again.
-            if (!g_openRetrySaid) UE_LOGW("engine_save: slot '%ls' waits to open: %ls", slot, refusal.c_str());
+            if (!g_openRetrySaid) UE_LOGW("engine_save: slot '%s' waits to open: %s", ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(refusal).c_str());
             g_openRetrySaid = true;
             return false;
         }
         if (found == ue_wrap::save_level::Result::Refused) {
-            UE_LOGE("engine_save: REFUSING to open slot '%ls': %ls", slot, refusal.c_str());
+            UE_LOGE("engine_save: REFUSING to open slot '%s': %s", ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(refusal).c_str());
             g_loadRefused.store(true);
             return false;
         }
         g_openLevel = opening.level;
         g_openResolved = true;
-        UE_LOGI("engine_save: opening level '%ls' for slot '%ls' (%ls) by the game's loadLevel", opening.level.c_str(), slot,
+        UE_LOGI("engine_save: opening level '%ls' for slot '%s' (%ls) by the game's loadLevel", opening.level.c_str(), ue_wrap::log::Text(slot).c_str(),
                 opening.why.c_str());
     }
     level = g_openLevel;
@@ -424,10 +424,11 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode) {
         f.Set<int32_t>(L"UserIndex", 0);
         if (!Call(g_storyGsCdo, f)) { UE_LOGE("engine: LoadStorySave -- LoadGameFromSlot call failed"); return false; }
         g_storySave = f.Get<void*>(L"ReturnValue");
-        if (!g_storySave) { UE_LOGW("engine: LoadStorySave -- slot '%ls' missing/empty", slot); return false; }
+        if (!g_storySave) { UE_LOGW("engine: LoadStorySave -- slot '%s' missing/empty", log::Text(slot).c_str()); return false; }
         g_storySaveIdx = R::InternalIndexOf(g_storySave);  // IsLiveByIndex guard for reuse
         g_storySaveSlot = slot;                            // campaign identity
-        UE_LOGI("engine: LoadStorySave -- loaded save '%ls' = %p (idx %d)", slot, g_storySave, g_storySaveIdx);
+        UE_LOGI("engine: LoadStorySave -- loaded save '%s' = %p (idx %d)", log::Text(slot).c_str(), g_storySave,
+                g_storySaveIdx);
         // The save's inventory arrays are present and the world is not yet built from them: the one
         // moment a coop client can substitute its per-player inventory. Fires once.
         FireSaveObjectReadyHook(g_storySave);
@@ -455,8 +456,8 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode) {
 
     std::wstring openLevel;
     if (!PlanOpenLevel(g_storySave, slot, openLevel)) return false;
-    UE_LOGI("engine: LoadStorySave -- at preLoad/menu; (re)issuing the open of '%ls' (save '%ls' registered)",
-            openLevel.c_str(), slot);
+    UE_LOGI("engine: LoadStorySave -- at preLoad/menu; (re)issuing the open of '%ls' (save '%s' registered)",
+            openLevel.c_str(), ue_wrap::log::Text(slot).c_str());
     ue_wrap::save_level::OpenLevelAsTheGameDoes(openLevel);
     return false;  // not in gameplay yet -> caller keeps retrying
 }
@@ -465,8 +466,8 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode) {
 // file that changed under the same name (a rejoin re-downloads the host's world into the same
 // slot). Staleness across campaigns is handled by the campaign identity.
 void ResetCachedSave() {
-    if (g_storySave) UE_LOGI("engine: ResetCachedSave -- dropping cached save %p ('%ls')",
-                             g_storySave, g_storySaveSlot.c_str());
+    if (g_storySave) UE_LOGI("engine: ResetCachedSave -- dropping cached save %p ('%s')",
+                             g_storySave, ue_wrap::log::Text(g_storySaveSlot).c_str());
     g_storySave = nullptr;
     g_storySaveIdx = -1;
     g_storySaveSlot.clear();

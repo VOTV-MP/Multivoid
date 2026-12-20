@@ -338,8 +338,8 @@ void OnWorldSaveWritten(void* saveObject, const wchar_t* slotName) {
     if (void* live = ue_wrap::inventory::ResolveSaveSlot(); saveObject != live) {
         // The save-slot menu writes save objects of its own; a mismatch that is NOT that would be a
         // stale gamemode behind the resolver, and a cut skipped for it must be visible.
-        UE_LOGI("player_inventory: a world save of %p to '%ls' is not the hosted world's save object "
-                "(%p) -- no profiles cut", saveObject, slotName, live);
+        UE_LOGI("player_inventory: a world save of %p to '%s' is not the hosted world's save object "
+                "(%p) -- no profiles cut", saveObject, ue_wrap::log::Text(slotName).c_str(), live);
         return;
     }
     // No gather seen since the last save: either the game's event gate skipped it, and then the
@@ -355,8 +355,8 @@ void OnWorldSaveWritten(void* saveObject, const wchar_t* slotName) {
     g_gatherSeen = false;
     const Clock::time_point t0 = Clock::now();
     const size_t n = coop::player_profile_store::CutToDisk(slotName);
-    UE_LOGI("player_inventory: the host's world was saved to '%ls' -- %zu changed profile(s) cut to "
-            "disk with it in %lld us", slotName, n, static_cast<long long>(
+    UE_LOGI("player_inventory: the host's world was saved to '%s' -- %zu changed profile(s) cut to "
+            "disk with it in %lld us", ue_wrap::log::Text(slotName).c_str(), n, static_cast<long long>(
                 std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count()));
     ++g_worldSavesWritten;
 }

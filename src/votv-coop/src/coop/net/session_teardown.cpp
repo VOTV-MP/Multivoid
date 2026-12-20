@@ -70,7 +70,7 @@ bool Session::KickClaimed(int peerSlot, uint32_t hConn, EndReason code, const ch
         pendingFrees_.push_back(PendingFree{peerSlot});
     }
     UE_LOGI("net: kicked peer slot %d [%s] (reason='%s')", peerSlot, Describe(code).id,
-            reason ? reason : Describe(code).text);
+            reason ? ue_wrap::log::Text(reason).c_str() : Describe(code).text);
     return true;
 }
 

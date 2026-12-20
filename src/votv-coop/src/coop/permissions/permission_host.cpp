@@ -81,7 +81,7 @@ void ReplaceLive(Model m) {
 std::filesystem::path StoreDir() { return std::filesystem::path(g_serverDir) / L"permissions"; }
 
 ApplyResult Refused(std::vector<std::string> lines) {
-    UE_LOGI("permissions: refused: %s", lines.front().c_str());
+    UE_LOGI("permissions: refused: %s", ue_wrap::log::Text(lines.front()).c_str());
     ApplyResult out;
     out.outcome = ApplyOutcome::Refused;
     out.replies = std::move(lines);
@@ -130,10 +130,10 @@ void OnHostStart(const std::wstring& serverDir, std::string serverId) {
     } else {
         const std::filesystem::path dir = std::filesystem::path(serverDir) / L"permissions";
         const LoadReport report = LoadStore(dir, fresh->model);
-        for (const std::string& problem : report.problems) UE_LOGW("permissions: %s", problem.c_str());
+        for (const std::string& problem : report.problems) UE_LOGW("permissions: %s", ue_wrap::log::Text(problem).c_str());
         if (ShouldLoad(report)) {
             UE_LOGI("permissions: loaded %d group(s), %d user(s) from %ls", report.groups, report.users,
-                    dir.c_str());
+                    ue_wrap::log::Text(dir.wstring()).c_str());   // the folder's name is the server's id, made from the host's nick
         } else {
             fresh->model = Model();
             fresh->broken = true;
@@ -203,7 +203,7 @@ ApplyResult Apply(const HolderKey& key, const std::function<bool(Model& copy, st
         case EditResult::NoChange:
             // `candidate` is what the disk holds: a hand edit to another file goes live here too.
             ReplaceLive(std::move(plan.candidate));
-            UE_LOGI("permissions: no change: %s in %lld us", action.description.c_str(), spentUs());
+            UE_LOGI("permissions: no change: %s in %lld us", ue_wrap::log::Text(action.description).c_str(), spentUs());
             out.outcome = ApplyOutcome::NoChange;
             out.replies.push_back("No change.");
             return out;
@@ -228,7 +228,7 @@ ApplyResult Apply(const HolderKey& key, const std::function<bool(Model& copy, st
         return Refused({"Could not write the permission file."});
     }
     ReplaceLive(std::move(plan.candidate));
-    UE_LOGI("permissions: %s (by %.8s) in %lld us", action.description.c_str(), action.sourceId.c_str(), spentUs());
+    UE_LOGI("permissions: %s (by %.8s) in %lld us", ue_wrap::log::Text(action.description).c_str(), action.sourceId.c_str(), spentUs());
     // The change stands when the append fails: the log is a record a person reads, and a torn last
     // line is what a crash mid-append costs.
     if (!AppendAction(dir, action, NowSeconds()))
@@ -243,7 +243,7 @@ std::vector<std::string> Reload(const std::string& actorId) {
     if (!coop::moderation::HostedSessionRunning()) return {};
     LiveChecker();
     const auto refuse = [&](std::vector<std::string> lines, const std::string& first) {
-        UE_LOGI("permissions: reload by %.8s refused: %s", actorId.c_str(), first.c_str());
+        UE_LOGI("permissions: reload by %.8s refused: %s", actorId.c_str(), ue_wrap::log::Text(first).c_str());
         return lines;
     };
     if (g_serverDir.empty()) {

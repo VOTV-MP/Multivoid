@@ -231,7 +231,7 @@ void SendOwn(coop::net::Session* s, uint32_t eid, void* actor) {
     }
     Keep(g_held, eid, actor, h, &row);
     ++g_counts.ownSent;
-    UE_LOGI("drive_payload_sync: CLIENT own drive eid=%u ('%ls', size %.0f) -- row to the host", eid, row.name.c_str(),
+    UE_LOGI("drive_payload_sync: CLIENT own drive eid=%u ('%s', size %.0f) -- row to the host", eid, ue_wrap::log::Text(row.name).c_str(),
             row.size);
 }
 
@@ -259,8 +259,8 @@ void OnUpdPost(const sg::Call& call) {
         if (DC::WriteDriveRow(actor, keep)) DC::CallDriveUpd(actor);
     }
     ++g_counts.putBack;
-    UE_LOGI("drive_payload_sync: CLIENT drive eid=%u put back to the held row ('%ls', size %.0f; it read '%ls', %.0f)",
-            eid, keep.name.c_str(), keep.size, row.name.c_str(), row.size);
+    UE_LOGI("drive_payload_sync: CLIENT drive eid=%u put back to the held row ('%s', size %.0f; it read '%s', %.0f)",
+            eid, ue_wrap::log::Text(keep.name).c_str(), keep.size, ue_wrap::log::Text(row.name).c_str(), row.size);
 }
 
 // A client's row a host could write: finite and non-negative where the download reads it as an amount,
@@ -335,8 +335,8 @@ bool HostTakeClientRow(coop::net::Session* s, uint32_t eid, void* actor, const S
     // CGame.cpp:2761-2768).
     HostSendIfChanged(s, eid, actor, /*exceptSlot*/ senderSlot);
     ++g_counts.accepted;
-    UE_LOGI("drive_payload_sync: HOST took slot %u's row for the drive it brought, eid=%u ('%ls', size %.0f)", senderSlot,
-            eid, row.name.c_str(), row.size);
+    UE_LOGI("drive_payload_sync: HOST took slot %u's row for the drive it brought, eid=%u ('%s', size %.0f)", senderSlot,
+            eid, ue_wrap::log::Text(row.name).c_str(), row.size);
     return true;
 }
 
@@ -389,7 +389,7 @@ void ApplyBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
     SD::Row applied;
     if (DC::ReadDriveRow(actor, applied)) Keep(g_held, eid, actor, Hash(applied), &applied);
     ++g_counts.applied;
-    UE_LOGI("drive_payload_sync: row applied eid=%u ('%ls', size %.0f) from the host", eid, row.name.c_str(), row.size);
+    UE_LOGI("drive_payload_sync: row applied eid=%u ('%s', size %.0f) from the host", eid, ue_wrap::log::Text(row.name).c_str(), row.size);
 }
 
 // HOST: a drop intent's drive enrolled; its author's row is the one the host takes for it.

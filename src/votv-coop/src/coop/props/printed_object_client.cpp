@@ -104,7 +104,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
             ++g_spawned;
             fresh = true;
         } else {
-            UE_LOGW("printer_sync: could not make printed eid=%u ('%ls')", p.eid, name.c_str());
+            UE_LOGW("printer_sync: could not make printed eid=%u ('%s')", p.eid, ue_wrap::log::Text(name).c_str());
             NoteProductSettled(p.eid, false);
             return;
         }
@@ -133,8 +133,8 @@ void ApplyState(const N::PrintedStatePayload& p) {
             ++g_unbuilt;
             boxed = R::IsLive(actor) && MakeStandIn(actor, p);
         }
-        UE_LOGI("printer_sync: printed eid=%u '%ls' key '%ls' %s here, %s (mine %016llx, host %016llx)", p.eid,
-                name.c_str(), key.c_str(), fresh ? "spawned" : "adopted",
+        UE_LOGI("printer_sync: printed eid=%u '%s' key '%s' %s here, %s (mine %016llx, host %016llx)", p.eid,
+                ue_wrap::log::Text(name).c_str(), ue_wrap::log::Text(key).c_str(), fresh ? "spawned" : "adopted",
                 same ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "left unbuilt"),
                 static_cast<unsigned long long>(mine), static_cast<unsigned long long>(p.hash));
         NoteProductSettled(p.eid, true);
@@ -174,8 +174,8 @@ namespace detail {
 // here a load would destroy the object ("Error loading a model").
 sg::Verdict OnLoadPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
-    UE_LOGI("printer_sync: a printed object's own load is cancelled here (model '%ls'): the host's state expresses it",
-            Str(c.object, L"name").c_str());
+    UE_LOGI("printer_sync: a printed object's own load is cancelled here (model '%s'): the host's state expresses it",
+            ue_wrap::log::Text(Str(c.object, L"name")).c_str());
     return sg::Verdict::Cancel;
 }
 

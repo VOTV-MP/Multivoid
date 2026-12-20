@@ -107,7 +107,7 @@ bool Tick() {
                 in.wrong ? "wrong password" : "password needed");
     else
         UE_LOGI("password-catcher: %s refusal consumed before the stash -- the direct window reopens for %s",
-                in.wrong ? "wrong password" : "password needed", in.address.c_str());
+                in.wrong ? "wrong password" : "password needed", ue_wrap::log::Addr(in.address).c_str());
     return true;
 }
 

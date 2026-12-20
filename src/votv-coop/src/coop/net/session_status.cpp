@@ -428,7 +428,8 @@ void Session::HandleConnStatusChanged(void* info) {
         }
         if (refusal != EndReason::None) {
             const char* text = why[0] ? why : Describe(refusal).text;
-            UE_LOGW("net: rejecting incoming connection [%s] '%s'", Describe(refusal).id, text);
+            UE_LOGW("net: rejecting incoming connection [%s] '%s'", Describe(refusal).id,
+                    why[0] ? ue_wrap::log::Text(why).c_str() : text);
             EndPendingSocket(hConn, refusal, text);
             return;
         }
@@ -496,7 +497,7 @@ void Session::HandleConnStatusChanged(void* info) {
                 if (refusal != EndReason::None) {
                     const char* text = why[0] ? why : Describe(refusal).text;
                     UE_LOGW("net: rejecting late-register connection [%s] '%s'",
-                            Describe(refusal).id, text);
+                            Describe(refusal).id, why[0] ? ue_wrap::log::Text(why).c_str() : text);
                     EndPendingSocket(hConn, refusal, text);
                     return;
                 }
@@ -544,7 +545,7 @@ void Session::HandleConnStatusChanged(void* info) {
         UE_LOGW("net: peer slot %d closed (oldState=%d end=%d [%s] reason='%s')",
                 slot, static_cast<int>(oldState), cb->m_info.m_eEndReason,
                 Describe(FromTransportEnd(cb->m_info.m_eEndReason)).id,
-                cb->m_info.m_szEndDebug);
+                ue_wrap::log::Text(cb->m_info.m_szEndDebug).c_str());
         // Client, slot 0: the host closed our connection (kick, ban, quit, crash); stash GNS's
         // reason so net_pump can say why before fleeing.
         if (cfg_.role == Role::Client && slot == 0) {

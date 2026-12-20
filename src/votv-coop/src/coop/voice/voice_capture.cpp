@@ -117,14 +117,14 @@ bool Capture::Start(const CaptureConfig& cfg) {
                 if (std::strstr(caps[i].name, cfg.device.c_str())) {
                     chosenId = caps[i].id;
                     haveId = true;
-                    UE_LOGI("voice_capture: device '%s'", caps[i].name);
+                    UE_LOGI("voice_capture: device '%s'", ue_wrap::log::Text(caps[i].name).c_str());
                     break;
                 }
             }
         }
         if (!haveId)
             UE_LOGW("voice_capture: no capture device matches '%s' -- using default",
-                    cfg.device.c_str());
+                    ue_wrap::log::Text(cfg.device).c_str());
     }
 
     ma_device_config dc = ma_device_config_init(ma_device_type_capture);

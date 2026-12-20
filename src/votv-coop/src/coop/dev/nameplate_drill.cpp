@@ -120,7 +120,7 @@ void LogReading(const char* which, const coop::nameplate::Plate& pl, const Readi
             static_cast<double>(r.pixSize.X), static_cast<double>(r.pixSize.Y), static_cast<double>(r.absTopLeft.X),
             static_cast<double>(r.absTopLeft.Y), static_cast<double>(r.absSize.X), static_cast<double>(r.absSize.Y),
             static_cast<double>(pl.x), static_cast<double>(pl.y), static_cast<double>(pl.scale), static_cast<double>(pl.distCm),
-            static_cast<unsigned>(r.vis), pl.nick, pl.healthPct);
+            static_cast<unsigned>(r.vis), ue_wrap::log::Name(pl.nick).c_str(), pl.healthPct);
 }
 
 void ShootNamed(const std::string& name) {
@@ -157,7 +157,8 @@ bool JudgePosition(const coop::nameplate::Plate& pl, const ui::nameplate_widget:
     }
     const std::wstring want = coop::text::FromUtf8Lossy(pl.nick);
     if (text != want) {
-        std::snprintf(why, whyLen, "the nick reads '%s', the peer is '%s'", ui::mod_settings::calls::Narrow(text).c_str(), pl.nick);
+        std::snprintf(why, whyLen, "the nick reads '%s', the peer is '%s'",
+                      ue_wrap::log::Name(ui::mod_settings::calls::Narrow(text)).c_str(), ue_wrap::log::Name(pl.nick).c_str());
         return false;
     }
 
@@ -265,8 +266,8 @@ void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& 
         Say(invalid ? RV::Outcome::Invalid : RV::Outcome::Fail, "%s", why);
         return;
     }
-    Say(RV::Outcome::Pass, "in the viewport, visible, nick '%s', health %d%%, above the head and within 40 px of its x", pl.nick,
-        pl.healthPct);
+    Say(RV::Outcome::Pass, "in the viewport, visible, nick '%s', health %d%%, above the head and within 40 px of its x",
+        ue_wrap::log::Name(pl.nick).c_str(), pl.healthPct);
     if (WhichArm() == Arm::Bubble) {   // the bubble's part follows the plate's verdict
         g_tag = kBubbleTag;
         Go(Step::BubbleReady);

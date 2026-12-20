@@ -272,22 +272,23 @@ bool FollowWrittenSlot(const std::wstring& written) {
     std::error_code ec;
     if (!to.empty()) fs::create_directories(to, ec);
     if (to.empty() || ec) {
-        UE_LOGW("player_profile: the profile directory of the slot '%ls' could not be made (%s) -- "
-                "nothing cut, everything stays for the next save", written.c_str(),
+        UE_LOGW("player_profile: the profile directory of the slot '%s' could not be made (%s) -- "
+                "nothing cut, everything stays for the next save", ue_wrap::log::Text(written).c_str(),
                 to.empty() ? "not a name for one directory, or no data folder" : ec.message().c_str());
         return false;
     }
     if (g_setSlot.empty()) {
-        UE_LOGI("player_profile: the world was saved to '%ls' and no slot was known for it -- its "
-                "profiles stand there from now on, the directory taken as it is", written.c_str());
+        UE_LOGI("player_profile: the world was saved to '%s' and no slot was known for it -- its "
+                "profiles stand there from now on, the directory taken as it is",
+                ue_wrap::log::Text(written).c_str());
         g_setSlot = written;
         return true;
     }
     const fs::path from = SlotDir(g_setSlot);
     const fs::file_type fromIs = from.empty() ? fs::file_type::not_found : fs::status(from, ec).type();
     if (fromIs != fs::file_type::directory && fromIs != fs::file_type::not_found) {
-        UE_LOGE("player_profile: '%ls' could not be asked about (%s) -- nothing cut, everything "
-                "stays for the next save", from.c_str(), ec.message().c_str());
+        UE_LOGE("player_profile: '%s' could not be asked about (%s) -- nothing cut, everything "
+                "stays for the next save", ue_wrap::log::Text(from.wstring()).c_str(), ec.message().c_str());
         return false;
     }
     const bool haveFrom = fromIs == fs::file_type::directory;
@@ -297,8 +298,9 @@ bool FollowWrittenSlot(const std::wstring& written) {
     }
     std::vector<fs::path> set, there;
     if ((haveFrom && !ProfileFilesIn(from, set)) || !ProfileFilesIn(to, there)) {
-        UE_LOGE("player_profile: the profiles under '%ls' or '%ls' could not be listed -- nothing "
-                "cut, everything stays for the next save", g_setSlot.c_str(), written.c_str());
+        UE_LOGE("player_profile: the profiles under '%s' or '%s' could not be listed -- nothing "
+                "cut, everything stays for the next save", ue_wrap::log::Text(g_setSlot).c_str(),
+                ue_wrap::log::Text(written).c_str());
         return false;
     }
     // Names compared the way the file system compares them: one file under two spellings of its
@@ -332,9 +334,9 @@ bool FollowWrittenSlot(const std::wstring& written) {
             if (!r.ok()) why = atomic_file::Describe(r);
         }
         if (!why.empty()) {
-            UE_LOGE("player_profile: copying '%ls' beside the slot '%ls' failed (%s) -- nothing "
-                    "removed there, nothing cut, everything stays for the next save", file.c_str(),
-                    written.c_str(), why.c_str());
+            UE_LOGE("player_profile: copying '%s' beside the slot '%s' failed (%s) -- nothing "
+                    "removed there, nothing cut, everything stays for the next save",
+                    ue_wrap::log::Text(file.wstring()).c_str(), ue_wrap::log::Text(written).c_str(), why.c_str());
             return false;
         }
         names.insert(folded(file));
@@ -342,9 +344,10 @@ bool FollowWrittenSlot(const std::wstring& written) {
     size_t removed = 0;
     for (const fs::path& stale : there)
         if (!names.count(folded(stale)) && fs::remove(stale, ec)) ++removed;
-    UE_LOGI("player_profile: the world was saved to '%ls', its profiles stood under '%ls' -- %zu "
+    UE_LOGI("player_profile: the world was saved to '%s', its profiles stood under '%s' -- %zu "
             "file(s) of the set copied beside the new file, %zu left by the world that slot held "
-            "before removed", written.c_str(), g_setSlot.c_str(), set.size(), removed);
+            "before removed", ue_wrap::log::Text(written).c_str(), ue_wrap::log::Text(g_setSlot).c_str(),
+            set.size(), removed);
     g_setSlot = written;
     return true;
 }
@@ -442,8 +445,8 @@ size_t ForgetSlot(const std::wstring& slot) {
     for (const fs::path& file : files)
         if (fs::remove(file, ec)) ++removed;
     if (removed)
-        UE_LOGI("player_profile: the save '%ls' is new -- %zu profile file(s) a deleted save of that "
-                "name had left beside it removed", slot.c_str(), removed);
+        UE_LOGI("player_profile: the save '%s' is new -- %zu profile file(s) a deleted save of that "
+                "name had left beside it removed", ue_wrap::log::Text(slot).c_str(), removed);
     return removed;
 }
 

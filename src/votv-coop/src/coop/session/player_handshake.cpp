@@ -264,8 +264,8 @@ void MaybeSendJoinToSlot(net::Session& session, int slot,
     }
     if (!joinPayloadBuilt) {
         BuildJoinPayload(selfEidProbe, joinPayload);
-        UE_LOGI("handshake: Join to slot %d asks for '%ls' (%zu bytes)",
-                slot, RequestedNickname().c_str(), static_cast<size_t>(joinPayload[4]));
+        UE_LOGI("handshake: Join to slot %d asks for '%s' (%zu bytes)",
+                slot, ue_wrap::log::Name(RequestedNickname()).c_str(), static_cast<size_t>(joinPayload[4]));
         joinPayloadBuilt = true;
     }
     if (session.SendReliableToSlot(slot, net::ReliableKind::Join,
@@ -493,7 +493,8 @@ bool HandleJoinMessage(net::Session& session,
             st.keep = coop::hint_feed::Keep::Transient;
             coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence, st);
         }
-        UE_LOGI("player_handshake: slot %d connect line shown ('%ls')", senderSlot, nick.c_str());
+        UE_LOGI("player_handshake: slot %d connect line shown ('%s')", senderSlot,
+                ue_wrap::log::Name(nick).c_str());
     }
     // On the host this Join came from a client: the two-way roster broadcast (MTA's initial data
     // stream) tells every client about the joiner and the joiner about every client. The eid guard is

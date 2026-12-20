@@ -239,8 +239,8 @@ void OnPrintPost(const sg::Call& c) {
     // Developer red arm of the printer drill: the job is recorded and sampled, and no peer is told of it.
     static const bool jobOff = coop::config::ResolveFlag(coop::config_registry::rows::printer_job_off);
     if (N::Session* const s = Live(); s && !jobOff) s->SendReliable(N::ReliableKind::PrinterJob, &p, sizeof(p));
-    UE_LOGI("printer_sync: printer eid=%u prints '%ls' as job %u (hash %016llx, half %d,%d,%d cm, centre %d,%d,%d cm, asker %d)",
-            j->eid, Str(c.object, L"meshName").c_str(), static_cast<unsigned>(j->job),
+    UE_LOGI("printer_sync: printer eid=%u prints '%s' as job %u (hash %016llx, half %d,%d,%d cm, centre %d,%d,%d cm, asker %d)",
+            j->eid, ue_wrap::log::Text(Str(c.object, L"meshName")).c_str(), static_cast<unsigned>(j->job),
             static_cast<unsigned long long>(p.hash), p.half[0], p.half[1], p.half[2], p.centre[0], p.centre[1],
             p.centre[2], j->asker);
     Publish(*j);
@@ -394,7 +394,8 @@ void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p) {
     g_asker = -1;
     ++g_printsRun;
     const bool started = g_jobs.count(printer) != 0;
-    UE_LOGI("printer_sync: slot %d's print of '%ls' on eid=%u (selected %d, ran %d, job %d)", senderSlot, name.c_str(),
+    UE_LOGI("printer_sync: slot %d's print of '%s' on eid=%u (selected %d, ran %d, job %d)", senderSlot,
+            ue_wrap::log::Text(name).c_str(),
             p.printerEid, sel ? 1 : 0, ran ? 1 : 0, started ? 1 : 0);
     Reply(senderSlot, p.printerEid, started ? N::kPrintReplyPrinting : N::kPrintReplyNoModel);
 }

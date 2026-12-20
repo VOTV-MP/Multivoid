@@ -99,7 +99,7 @@ void Observe(const std::string& text, const char* sink, void* caller) {
     }
     ++perCaller;
     g_seen.insert(key);
-    UE_LOGI("l10n-sink: RAW \"%s\" at %s caller=+0x%llx", Shown(text).c_str(), sink,
+    UE_LOGI("l10n-sink: RAW \"%s\" at %s caller=+0x%llx", ue_wrap::log::Text(Shown(text)).c_str(), sink,
             static_cast<unsigned long long>(rva));
 }
 

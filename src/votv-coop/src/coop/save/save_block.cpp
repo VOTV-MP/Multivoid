@@ -36,8 +36,9 @@ void LogBlockedSave(const wchar_t* slot) {
     static std::atomic<uint64_t> sCount{0};
     const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n > 3 && (n % 20) != 0) return;
-    UE_LOGI("save_block: BLOCKED client world-save to slot '%ls' (block #%llu) -- host-only "
-            "persistence; client save left untouched", slot, static_cast<unsigned long long>(n));
+    UE_LOGI("save_block: BLOCKED client world-save to slot '%s' (block #%llu) -- host-only "
+            "persistence; client save left untouched", ue_wrap::log::Text(slot).c_str(),
+            static_cast<unsigned long long>(n));
 }
 
 // The world a client plays in is a mirror of the host's, and it can outlive the session that

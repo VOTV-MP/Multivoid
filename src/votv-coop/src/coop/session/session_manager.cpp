@@ -73,7 +73,7 @@ bool SetNickname(const std::string& nick) {
         std::lock_guard<std::mutex> lk(g_cfgMu);
         g_nickname = t;
     }
-    UE_LOGI("session_manager: nickname '%s'", t.c_str());
+    UE_LOGI("session_manager: nickname '%s'", ue_wrap::log::Name(t).c_str());
     return true;
 }
 

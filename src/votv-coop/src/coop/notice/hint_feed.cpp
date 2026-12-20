@@ -77,7 +77,7 @@ uint8_t LevelOf(const Style& style, Kind kind) {
 bool Raise(void* /*ctx*/, const Row& row) {
     if (!g_wiring.canRaise() || !g_wiring.raise(row.text, row.level)) {
         UE_LOGW("hint_feed: no row raised (no local player and no menu, or lib_C::addHint did not run); in the chat instead: %s",
-                row.text.c_str());
+                ue_wrap::log::Text(row.text).c_str());
         Style style = row.style;
         style.delayMs = 0;
         ++g_toChat;
@@ -86,7 +86,7 @@ bool Raise(void* /*ctx*/, const Row& row) {
     }
     if (g_ring.size() >= kRingRows) g_ring.pop_front();
     g_ring.push_back(Ring{g_nextSeq++, row.kind, row.level, row.text});
-    UE_LOGI("hint_feed: raised kind=%s level=%u: %s", KindName(row.kind), static_cast<unsigned>(row.level), row.text.c_str());
+    UE_LOGI("hint_feed: raised kind=%s level=%u: %s", KindName(row.kind), static_cast<unsigned>(row.level), ue_wrap::log::Text(row.text).c_str());
     return true;
 }
 
@@ -113,19 +113,19 @@ bool Say(const std::string& utf8, Kind kind, const Style& style) {
     ++g_said;
     // Each line is logged once: here when it does not become a hint row, and by its row when it does.
     if (!g_wired) {
-        UE_LOGW("hint_feed: not wired yet -- the line is in the log only (%s): %s", KindName(kind), utf8.c_str());
+        UE_LOGW("hint_feed: not wired yet -- the line is in the log only (%s): %s", KindName(kind), ue_wrap::log::Text(utf8).c_str());
         return false;
     }
     const Policy policy = g_wiring.policy();
     if (!policy.popups || !GamePopupsOn(policy)) {
-        UE_LOGI("hint_feed: say kind=%s, in the chat by the settings: %s", KindName(kind), utf8.c_str());
+        UE_LOGI("hint_feed: say kind=%s, in the chat by the settings: %s", KindName(kind), ue_wrap::log::Text(utf8).c_str());
         ++g_toChat;
         g_wiring.chat(utf8, kind, style);
         return true;
     }
     if (!g_wiring.canRaise()) {
         UE_LOGI("hint_feed: say kind=%s, no hint context (no local player and no menu), in the chat: %s", KindName(kind),
-                utf8.c_str());
+                ue_wrap::log::Text(utf8).c_str());
         ++g_toChat;
         g_wiring.chat(utf8, kind, style);
         return true;

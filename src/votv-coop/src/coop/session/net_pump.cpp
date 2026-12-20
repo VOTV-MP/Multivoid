@@ -510,7 +510,7 @@ void Tick(coop::net::Session& session) {
             const coop::net::EndReasonInfo& why = coop::net::Describe(code);
             UE_LOGW("net: HOST CLOSED OUR CONNECTION mid-join [%s] %s (%s) -- the join fails",
                     why.id, why.text,
-                    close.text.empty() ? "connection lost" : close.text.c_str());
+                    close.text.empty() ? "connection lost" : ue_wrap::log::Text(close.text).c_str());
             coop::join_progress::Fail(code, close.text);
         } else {
             if (joinInFlight && !g_localDeathHandled) {
@@ -565,7 +565,7 @@ void Tick(coop::net::Session& session) {
                 const coop::net::EndReasonInfo& why = coop::net::Describe(close.code);
                 UE_LOGW("net: HOST CLOSED OUR CONNECTION [%s] %s (%s) -- fleeing to the main menu",
                         why.id, why.text,
-                        close.text.empty() ? "connection lost" : close.text.c_str());
+                        close.text.empty() ? "connection lost" : ue_wrap::log::Text(close.text).c_str());
                 // The player is about to land at the menu with no session: say why there, with
                 // the code, as a failed join while one was still in flight (told above, before the
                 // Reset) and as a disconnect after it.

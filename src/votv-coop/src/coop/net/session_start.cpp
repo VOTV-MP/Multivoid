@@ -125,7 +125,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
         refusal.code != EndReason::None) {
         UE_LOGW("net: refusing to start -- [%s] %s%s%s", Describe(refusal.code).id,
                 Describe(refusal.code).text, refusal.detail.empty() ? "" : " -- ",
-                refusal.detail.c_str());
+                refusal.detail.empty() ? "" : ue_wrap::log::Text(refusal.detail).c_str());
         if (why) *why = refusal;
         return false;
     }

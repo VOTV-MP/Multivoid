@@ -95,7 +95,7 @@ void WriteFile(const std::vector<Entry>& copy) {
         atomic_file::Write(path, text, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
     if (!r.ok())
         UE_LOGE("ban_list: could not write %ls (%s) -- the ban holds for this session only",
-                path.c_str(), atomic_file::Describe(r).c_str());
+                ue_wrap::log::Text(path.wstring()).c_str(), atomic_file::Describe(r).c_str());
 }
 
 }  // namespace
@@ -223,21 +223,22 @@ void Load(const std::wstring& serverDir) {
                 loaded.clear();
                 g_readOnly.store(true, std::memory_order_release);
                 UE_LOGE("ban_list: %ls is unreadable -- no bans are enforced, and the file is not "
-                        "rewritten this session", path.c_str());
+                        "rewritten this session", ue_wrap::log::Text(path.wstring()).c_str());
             } else {
-                for (const auto& p : problems) UE_LOGW("ban_list: %ls: %s", path.c_str(), p.c_str());
+                for (const auto& p : problems) UE_LOGW("ban_list: %ls: %s", ue_wrap::log::Text(path.wstring()).c_str(), ue_wrap::log::Text(p).c_str());
                 if (skipped > 0) {
                     g_readOnly.store(true, std::memory_order_release);
                     UE_LOGE("ban_list: %ls has records this build cannot read -- the bans it could "
                             "read are enforced, and the file is not rewritten this session",
-                            path.c_str());
+                            ue_wrap::log::Text(path.wstring()).c_str());
                 }
-                UE_LOGI("ban_list: loaded %zu ban(s) from %ls", loaded.size(), path.c_str());
+                UE_LOGI("ban_list: loaded %zu ban(s) from %ls", loaded.size(),
+                        ue_wrap::log::Text(path.wstring()).c_str());
             }
         } else if (ec) {
             g_readOnly.store(true, std::memory_order_release);
             UE_LOGE("ban_list: %ls is unreadable -- no bans are enforced, and the file is not "
-                    "rewritten this session", path.c_str());
+                    "rewritten this session", ue_wrap::log::Text(path.wstring()).c_str());
         }
     }
 

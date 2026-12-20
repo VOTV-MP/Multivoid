@@ -353,7 +353,7 @@ void OnRequest(const coop::net::CheatRequestPayload& p, uint8_t senderSlot) {
     if (!shapeOk) {
         o.reason = CheatReason::BadRequest;
         UE_LOGI("cheats: slot %u (%s) sent a malformed request (op %u, count %u) -> %s",
-                static_cast<unsigned>(senderSlot), nick().c_str(), static_cast<unsigned>(p.op),
+                static_cast<unsigned>(senderSlot), ue_wrap::log::Name(nick()).c_str(), static_cast<unsigned>(p.op),
                 static_cast<unsigned>(p.count), ReasonName(o.reason));
     } else {
         r.op = static_cast<CheatOp>(p.op);
@@ -369,8 +369,8 @@ void OnRequest(const coop::net::CheatRequestPayload& p, uint8_t senderSlot) {
         } else {
             o = Run(r, senderSlot);
         }
-        UE_LOGI("cheats: slot %u (%s) asked for %s -> %s", static_cast<unsigned>(senderSlot), nick().c_str(),
-                Describe(r).c_str(), ReasonName(o.reason));
+        UE_LOGI("cheats: slot %u (%s) asked for %s -> %s", static_cast<unsigned>(senderSlot),
+                ue_wrap::log::Name(nick()).c_str(), Describe(r).c_str(), ReasonName(o.reason));
     }
     Answer(*s, senderSlot, p, o);
     if (o.reason == CheatReason::Ok) TellHost(nick(), r, o.done);

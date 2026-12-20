@@ -219,9 +219,10 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     }
     if (verdict.empty()) {
         if (admittedOther) {
-            UE_LOGI("player_handshake: admitted another build (slot=%d nick='%ls' sha=%s): "
+            UE_LOGI("player_handshake: admitted another build (slot=%d nick='%s' sha=%s): "
                     "net.allow_other_builds is on",
-                    senderSlot, SanitizeNickname(refuseNick).c_str(), ShaPrefixHex(peerSha).c_str());
+                    senderSlot, ue_wrap::log::Name(SanitizeNickname(refuseNick)).c_str(),
+                    ShaPrefixHex(peerSha).c_str());
             coop::roster_ledger::SetOtherBuild(senderSlot);
         }
         return false;
@@ -229,8 +230,9 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
     refuseNick = SanitizeNickname(refuseNick);
     if (unreadable) code = net::EndReason::MalformedJoin;
     if (session.role() == net::Role::Host) {
-        UE_LOGW("player_handshake: Join REFUSED (slot=%d nick='%ls' game='%s' build='%s'): %s",
-                senderSlot, refuseNick.c_str(), peerGame.c_str(), peerGameBuild.c_str(), verdict.c_str());
+        UE_LOGW("player_handshake: Join REFUSED (slot=%d nick='%s' game='%s' build='%s'): %s",
+                senderSlot, ue_wrap::log::Name(refuseNick).c_str(), ue_wrap::log::Text(peerGame).c_str(), ue_wrap::log::Text(peerGameBuild).c_str(),
+                ue_wrap::log::Text(verdict).c_str());
         const std::string nickUtf8 =
             nickGiven ? coop::chat_feed::ToUtf8(refuseNick) : std::string(l10n::T("A player"));
         PushRefuseFeedLineDeduped(refuseNick, verdict + " [" + net::Describe(code).id + "]", nickUtf8,
@@ -244,7 +246,7 @@ bool ValidateJoinVersionOrRefuse(coop::net::Session& session, int senderSlot,
         // is Active, so Fail pops the dialog and aborts, while an env boot is log-only -- and let
         // the host's SYMMETRIC gate close the wire, since the mismatch is byte-symmetric.
         UE_LOGW("player_handshake: host's Join REFUSED (game='%s' build='%s'): %s",
-                peerGame.c_str(), peerGameBuild.c_str(), verdict.c_str());
+                ue_wrap::log::Text(peerGame).c_str(), ue_wrap::log::Text(peerGameBuild).c_str(), ue_wrap::log::Text(verdict).c_str());
         coop::join_progress::Fail(unreadable ? net::EndReason::HostJoinUnreadable
                                              : net::EndReason::GameVersionMismatch,
                                   verdict);

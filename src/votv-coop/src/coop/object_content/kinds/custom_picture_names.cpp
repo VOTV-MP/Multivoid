@@ -203,7 +203,8 @@ bool WriteState(void* prop, const uint8_t* buf, uint8_t len, bool) {
     const std::wstring name = NameOfBytes(buf, len);
     std::wstring painted;
     if (gate::NameOf(prop, painted) && painted == name) {
-        UE_LOGI("custom_picture: CLIENT %s eid %u already painted under '%ls'", kKinds[kind].name, EidOf(prop), name.c_str());
+        UE_LOGI("custom_picture: CLIENT %s eid %u already painted under '%s'", kKinds[kind].name, EidOf(prop),
+                ue_wrap::log::Text(name).c_str());
         return true;
     }
     const R::FName previous = *field;
@@ -217,7 +218,8 @@ bool WriteState(void* prop, const uint8_t* buf, uint8_t len, bool) {
         return false;
     }
     ++g_counts.shown;
-    UE_LOGI("custom_picture: CLIENT %s eid %u shows '%ls' (was '%ls')", kKinds[kind].name, EidOf(prop), name.c_str(), was.c_str());
+    UE_LOGI("custom_picture: CLIENT %s eid %u shows '%s' (was '%s')", kKinds[kind].name, EidOf(prop),
+            ue_wrap::log::Text(name).c_str(), ue_wrap::log::Text(was).c_str());
     return true;
 }
 
@@ -294,7 +296,7 @@ sg::Verdict OnApplyPre(const sg::Call& c) {
     if (!clear) PrefixToVerb(prefix, p.verb + 1);
     if (RQ::Ask(p, N::PropActFamily::PictureName)) {
         ++g_counts.asked;
-        UE_LOGI("custom_picture: CLIENT picked '%ls' for %s eid %u -- asked of the host", name.c_str(), kKinds[kind].name,
+        UE_LOGI("custom_picture: CLIENT picked '%s' for %s eid %u -- asked of the host", ue_wrap::log::Text(name).c_str(), kKinds[kind].name,
                 static_cast<unsigned>(eid));
     }
     return sg::Verdict::Cancel;
@@ -308,7 +310,7 @@ void OnApplyPost(const sg::Call& c) {
     if (kind < 0) return;
     std::wstring name;
     ReadName(c.object, name);
-    UE_LOGI("custom_picture: HOST picked '%ls' for its %s", name.c_str(), kKinds[kind].name);
+    UE_LOGI("custom_picture: HOST picked '%s' for its %s", ue_wrap::log::Text(name).c_str(), kKinds[kind].name);
     host::OnPick(c.object);
     // The apply sets `filename` and the texture itself: a frame's re-pick runs no paint the host's paint POST would see (only a fresh
     // piece's BeginPlay paint follows its first pick), so the pick tells its own name. Changed drops a repeat by its signature.
@@ -376,7 +378,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         return false;
     }
     ++g_counts.taken;
-    UE_LOGI("custom_picture: HOST slot %u picked '%ls' for %s eid %u", static_cast<unsigned>(slot), want.c_str(), kKinds[kind].name,
+    UE_LOGI("custom_picture: HOST slot %u picked '%s' for %s eid %u", static_cast<unsigned>(slot), ue_wrap::log::Text(want).c_str(), kKinds[kind].name,
             EidOf(piece));
     host::OnPick(piece);   // its picture is read and announced first
     return true;

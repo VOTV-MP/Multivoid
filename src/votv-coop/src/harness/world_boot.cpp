@@ -119,7 +119,7 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
                 ue_wrap::game_mode::NameOrOrdinal(freshMode).c_str());
         HandFreshGameRules();
     } else
-        UE_LOGI("harness: target SAVE slot '%ls' (its name carries its mode)", slot.c_str());
+        UE_LOGI("harness: target SAVE slot '%s' (its name carries its mode)", ue_wrap::log::Text(slot).c_str());
     for (int i = 0; i < 80; ++i) {  // ~120 s cap (boot + omega + level load)
         if (coop::shutdown::IsShuttingDown()) {
             UE_LOGI("harness: BootStorySaveBlocking aborting -- shutdown signaled");
@@ -146,13 +146,13 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
         }
         if (st->load() == 3) {
             // The reason is the engine layer's error line; waiting out the cap would only hide it.
-            UE_LOGE("harness: the world load was REFUSED for '%ls' (fresh_boot=%d) -- see the engine_save error above",
-                    slot.c_str(), freshBoot ? 1 : 0);
+            UE_LOGE("harness: the world load was REFUSED for '%s' (fresh_boot=%d) -- see the engine_save error above",
+                    ue_wrap::log::Text(slot).c_str(), freshBoot ? 1 : 0);
             return false;
         }
         ::Sleep(1500);
     }
-    UE_LOGW("harness: did not reach gameplay in time (fresh_boot=%d, '%ls')", freshBoot ? 1 : 0, slot.c_str());
+    UE_LOGW("harness: did not reach gameplay in time (fresh_boot=%d, '%s')", freshBoot ? 1 : 0, ue_wrap::log::Text(slot).c_str());
     return false;
 }
 
@@ -250,7 +250,7 @@ void DriveMenuModeJoinWorldBoot() {
         // over the wire.
         const std::wstring slot = ST::CoopSlotName();
         const int mode = static_cast<int>(ST::ReceivedGameMode());
-        UE_LOGI("harness: save received -- loading coop slot '%ls' (mode=%d)", slot.c_str(), mode);
+        UE_LOGI("harness: save received -- loading coop slot '%s' (mode=%d)", ue_wrap::log::Text(slot).c_str(), mode);
         auto rst = std::make_shared<std::atomic<int>>(0);
         GT::Post([rst] { ue_wrap::engine::ResetCachedSave(); rst->store(1); });
         while (rst->load() == 0 && !coop::shutdown::IsShuttingDown()) ::Sleep(5);

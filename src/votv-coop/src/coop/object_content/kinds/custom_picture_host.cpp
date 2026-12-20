@@ -111,12 +111,14 @@ void Drop(const Job& job, const char* why, bool final = false, bool gone = false
     if (final && g_barred.size() < kBarredMax) {
         g_barred.push_back(key);
         UE_LOGW("custom_picture: the host's picture '%ls' (list %u) is not announced and is not read again until its next importAssets -- %s",
-                job.name.c_str(), static_cast<unsigned>(job.list), why);
+                ue_wrap::log::Text(job.name).c_str(), static_cast<unsigned>(job.list), why);
     } else if (gone) {
         if (++g_droppedGone <= kDropSaid)
-            UE_LOGI("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
+            UE_LOGI("custom_picture: the host's picture '%s' (list %u) was not announced -- %s",
+                    ue_wrap::log::Text(job.name).c_str(), static_cast<unsigned>(job.list), why);
     } else if (++g_dropped <= kDropSaid) {
-        UE_LOGW("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
+        UE_LOGW("custom_picture: the host's picture '%s' (list %u) was not announced -- %s",
+                ue_wrap::log::Text(job.name).c_str(), static_cast<unsigned>(job.list), why);
     }
     DrainWaiting();
 }
@@ -473,7 +475,8 @@ void Announce(const Job& job, const B::EncodeResult& res) {
     Rows().push_back(made);
     coop::content_policy::host_offer::NotifyHostOfferChanged();   // a picture is on offer
     SendRow(made.row, -1);
-    UE_LOGI("custom_picture: the host announced '%ls' (list %u, %u bytes)", job.name.c_str(), static_cast<unsigned>(job.list), made.row.bytes);
+    UE_LOGI("custom_picture: the host announced '%s' (list %u, %u bytes)", ue_wrap::log::Text(job.name).c_str(),
+            static_cast<unsigned>(job.list), made.row.bytes);
 }
 
 void Drain() {

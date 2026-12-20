@@ -301,8 +301,8 @@ void OnPictureId(const PictureIdPayload& p) {
     case names::Took::Replaced:
     case names::Took::Evicted:
     case names::Took::Added:
-        UE_LOGI("custom_picture: the host's table now holds '%ls' (list %u, %u bytes)", row.name.c_str(), static_cast<unsigned>(row.list),
-                row.bytes);
+        UE_LOGI("custom_picture: the host's table now holds '%s' (list %u, %u bytes)", ue_wrap::log::Text(row.name).c_str(),
+                static_cast<unsigned>(row.list), row.bytes);
         coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
         want::Queue(row.id, row.bytes);   // asked for when the policy lets a fetch go
         // A picture already held under another name (the same bytes, one id) never lands again, so the pieces that painted before

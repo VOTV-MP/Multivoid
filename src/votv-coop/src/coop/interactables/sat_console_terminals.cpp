@@ -157,7 +157,7 @@ void HostTellConsoles() {
             bool busy = false;
             if (SC::ReadProcessing(term, busy)) {
                 if (!busy && !t.running.empty()) {
-                    UE_LOGI("sat_console: HOST console '%ls' finished '%ls'", t.panel.c_str(), Printable(t.running).c_str());
+                    UE_LOGI("sat_console: HOST console '%ls' finished '%s'", t.panel.c_str(), ue_wrap::log::Text(Printable(t.running)).c_str());
                     t.running.clear();
                 }
                 if (busy != t.busySent) {
@@ -179,8 +179,8 @@ void HostTellConsoles() {
             }
         }
         if (t.busySent && now - t.busySince >= std::chrono::seconds(StuckAfterSecs())) {
-            UE_LOGW("sat_console: HOST console '%ls' busy for %lld s running '%ls' -- its terminal stopped, its lock freed",
-                    t.panel.c_str(), static_cast<long long>(StuckAfterSecs()), Printable(t.running).c_str());
+            UE_LOGW("sat_console: HOST console '%ls' busy for %lld s running '%s' -- its terminal stopped, its lock freed",
+                    t.panel.c_str(), static_cast<long long>(StuckAfterSecs()), ue_wrap::log::Text(Printable(t.running)).c_str());
             DiscardAt(i);
             continue;
         }

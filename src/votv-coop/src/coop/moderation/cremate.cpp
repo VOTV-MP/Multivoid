@@ -242,7 +242,7 @@ void End(Trip& t, Outcome o) {
     void* const cremator = t.cremator.Get();
     t = Trip{};
     --g_active;
-    UE_LOGI("cremate: #%u (slot %d) -- %s", static_cast<unsigned>(target.playerNo), target.slot, line.c_str());
+    UE_LOGI("cremate: #%u (slot %d) -- %s", static_cast<unsigned>(target.playerNo), target.slot, ue_wrap::log::Text(line).c_str());
     if (o == Outcome::WouldNotStart && cremator) {
         bool opened = false;
         C::OpenDoor(cremator, opened);

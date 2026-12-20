@@ -236,8 +236,8 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
         Pup::DumpKerfurHeadGraph(puppetMeshComp);
     }
 
-    UE_LOGI("RemotePlayer::Spawn: puppet=%p at (%.0f,%.0f,%.0f) yaw=%.0f nick='%ls'",
-            actor_, loc.X, loc.Y, loc.Z, yaw, nickname_.c_str());
+    UE_LOGI("RemotePlayer::Spawn: puppet=%p at (%.0f,%.0f,%.0f) yaw=%.0f nick='%s'",
+            actor_, loc.X, loc.Y, loc.Z, yaw, ue_wrap::log::Name(nickname_).c_str());
     slot_ = peerSlot;
     return true;
 }

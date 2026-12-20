@@ -337,8 +337,8 @@ bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloa
             // Logged only on the actual install, never on a pulse re-assert: the line is a smoke
             // signal (mp.py counts it), and a per-second repeat would make it worthless.
             coop::players::Registry::Get().EstablishMirrorForSlot(describedSlot, describedEid);
-            UE_LOGI("roster: client installed cross-peer identity slot=%u eid=0x%08x nick='%ls'",
-                    static_cast<unsigned>(describedSlot), describedEid, nick.c_str());
+            UE_LOGI("roster: client installed cross-peer identity slot=%u eid=0x%08x nick='%s'",
+                    static_cast<unsigned>(describedSlot), describedEid, ue_wrap::log::Name(nick).c_str());
         } else {
             coop::players::Registry::Get().EstablishMirrorForSlot(describedSlot, describedEid);
         }

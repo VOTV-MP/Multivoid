@@ -91,7 +91,8 @@ void OnBarClicked(void* /*button*/, void* /*params*/) {
         coop::host_notice::Say(l10n::T("Pick a save first"));
         return;
     }
-    UE_LOGI("host_bar: Host this game clicked -> opening the session window for '%ls'", slot.c_str());
+    UE_LOGI("host_bar: Host this game clicked -> opening the session window for '%s'",
+            ue_wrap::log::Text(slot).c_str());
     ui::host_session_settings::Open();
 }
 

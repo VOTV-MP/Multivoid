@@ -491,7 +491,7 @@ void Fail(EndReason code, const std::string& detail) {
     }
     const coop::net::EndReasonInfo& info = Describe(code);
     UE_LOGW("join_progress: join FAILED [%s] %s%s%s -- aborting the join%s",
-            info.id, info.text, detail.empty() ? "" : " -- ", detail.c_str(),
+            info.id, info.text, detail.empty() ? "" : " -- ", detail.empty() ? "" : ue_wrap::log::Text(detail).c_str(),
             kept ? "" : consumed ? " [consumed by the refusal listener]" : " [notice NOT shown -- an earlier one stands]");
     TellEnd(Ending::Refused, code);
 }
@@ -507,7 +507,8 @@ void RefuseJoin(EndReason code, const std::string& detail) {
     if (!consumed) Stash(code, detail, /*afterJoin*/false, /*firstWins*/false);
     const coop::net::EndReasonInfo& info = Describe(code);
     UE_LOGW("join_progress: join REFUSED pre-flight [%s] %s%s%s%s", info.id, info.text,
-            detail.empty() ? "" : " -- ", detail.c_str(), consumed ? " [consumed by the refusal listener]" : "");
+            detail.empty() ? "" : " -- ", detail.empty() ? "" : ue_wrap::log::Text(detail).c_str(),
+            consumed ? " [consumed by the refusal listener]" : "");
     TellEnd(Ending::Refused, code);
 }
 
@@ -517,7 +518,7 @@ void NoteDisconnect(EndReason code, const std::string& detail, bool afterJoin) {
     const coop::net::EndReasonInfo& info = Describe(code);
     UE_LOGW("join_progress: %s [%s] %s%s%s",
             afterJoin ? "DISCONNECTED" : "join FAILED (the link ended mid-join)", info.id,
-            info.text, detail.empty() ? "" : " -- ", detail.c_str());
+            info.text, detail.empty() ? "" : " -- ", detail.empty() ? "" : ue_wrap::log::Text(detail).c_str());
     if (!afterJoin) TellEnd(Ending::LinkEnded, code);   // after the join, its end was told at Complete
 }
 

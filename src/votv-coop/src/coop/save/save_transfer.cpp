@@ -166,8 +166,8 @@ bool TryCaptureBlob_(int slot, HostStream& hs) {
         break;
     }
     BeginStreamFromBlob_(slot, hs, std::move(bytes));
-    UE_LOGI("save_transfer: slot %d streaming CANONICAL slot '%ls' (stale fallback; %u bytes, crc=0x%08X)",
-            slot, g_hostSlot.c_str(), hs.totalBytes, crc);
+    UE_LOGI("save_transfer: slot %d streaming CANONICAL slot '%s' (stale fallback; %u bytes, crc=0x%08X)",
+            slot, ue_wrap::log::Text(g_hostSlot).c_str(), hs.totalBytes, crc);
     return true;
 }
 
@@ -323,7 +323,7 @@ void Install(coop::net::Session* session) {
 void SetHostSlot(const std::wstring& slot) {
     g_hostSlot = slot;
     g_hostSlotSerial.fetch_add(1, std::memory_order_release);
-    UE_LOGI("save_transfer: host slot = '%ls'", slot.c_str());
+    UE_LOGI("save_transfer: host slot = '%s'", ue_wrap::log::Text(slot).c_str());
 }
 
 // The throwaway slot the live host world is serialised into: the zcoop_ prefix means the boot
@@ -364,9 +364,9 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
                 fs::file_size(fs::path(ue_wrap::save_browser::SaveGamesDir()) / (g_hostSlot + L".sav"), sizeEc);
             if (!sizeEc && canonical > 0 && bytes.size() * 8 < canonical) {
                 UE_LOGW("save_transfer: slot %d -- live capture produced %zu B against a canonical "
-                        "'%ls.sav' of %llu B: the game had not finished writing it. REFUSING to "
+                        "'%s.sav' of %llu B: the game had not finished writing it. REFUSING to "
                         "stream a world we cannot vouch for; falling back to the canonical slot.",
-                        peerSlot, bytes.size(), g_hostSlot.c_str(),
+                        peerSlot, bytes.size(), ue_wrap::log::Text(g_hostSlot).c_str(),
                         static_cast<unsigned long long>(canonical));
                 got = false;
             }
@@ -417,7 +417,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
     if (g_hostSlot.empty()) { ArmBeginNoSave_(peerSlot); return; }
     hs.active = true;  // TickHost::TryCaptureBlob_ captures the canonical slot
     UE_LOGW("save_transfer: slot %d -- LIVE capture unavailable; falling back to canonical "
-            "slot '%ls' (stale; torn-read guard)", peerSlot, g_hostSlot.c_str());
+            "slot '%s' (stale; torn-read guard)", peerSlot, ue_wrap::log::Text(g_hostSlot).c_str());
 }
 
 }  // namespace

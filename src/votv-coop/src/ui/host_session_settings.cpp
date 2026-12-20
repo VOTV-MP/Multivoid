@@ -248,8 +248,9 @@ void DoHost() {
     values.password = pw;
     values.direct   = g_direct;
     // The password is never logged: a log line is the easiest place for it to end up in a screenshot.
-    UE_LOGI("host_session_settings: HOST -- slot='%ls' direct=%d listed=%d locked=%d name='%s'", SSS::SelectedSlot(SSS::MainMenuScreen()).c_str(),
-            values.direct ? 1 : 0, values.listed ? 1 : 0, values.locked ? 1 : 0, name.c_str());
+    UE_LOGI("host_session_settings: HOST -- slot='%s' direct=%d listed=%d locked=%d name='%s'",
+            ue_wrap::log::Text(SSS::SelectedSlot(SSS::MainMenuScreen())).c_str(),
+            values.direct ? 1 : 0, values.listed ? 1 : 0, values.locked ? 1 : 0, ue_wrap::log::Text(name).c_str());
 
     // Step 2 and 3: arm the intent (it takes the script gate's hold), close the window, then the game's own Play on the slot
     // screen. A refusal of the arm keeps the window up; a Play that did not stand has dropped its intent itself.

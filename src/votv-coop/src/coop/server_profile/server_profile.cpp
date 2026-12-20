@@ -95,29 +95,29 @@ std::wstring EnsureHosted(std::string_view hostNickUtf8) {
     if (h.fromNick) {
         switch (coop::config::SetValue(coop::config_registry::rows::net_server, id.c_str())) {
         case coop::config::SetResult::Saved:
-            UE_LOGI("server: net.server set to '%s' (the first host start)", id.c_str());
+            UE_LOGI("server: net.server set to '%s' (the first host start)", ue_wrap::log::Text(id).c_str());
             break;
         case coop::config::SetResult::HeldNotSaved:
             UE_LOGW("server: net.server='%s' could not be saved to multivoid.ini; this session uses it",
-                    id.c_str());
+                    ue_wrap::log::Text(id).c_str());
             break;
         case coop::config::SetResult::Refused:
             UE_LOGE("server: net.server='%s' was refused by the config -- no server folder this session",
-                    id.c_str());
+                    ue_wrap::log::Text(id).c_str());
             return {};
         }
     }
     if (h.handTyped) {
         UE_LOGW("server: net.server='%s' is not a server id (a-z, 0-9 and '-', at most 24); hosting '%s' "
                 "-- write that in multivoid.ini to silence this",
-                h.rowText.c_str(), id.c_str());
+                ue_wrap::log::Text(h.rowText).c_str(), ue_wrap::log::Text(id).c_str());
     }
 
     const std::wstring root = ServersDir();
     if (root.empty()) {
         UE_LOGE("server: the mod has no data folder, so no server folder for '%s' -- this session's "
                 "server stores live in memory and are not saved",
-                id.c_str());
+                ue_wrap::log::Text(id).c_str());
         return {};
     }
 
@@ -126,11 +126,12 @@ std::wstring EnsureHosted(std::string_view hostNickUtf8) {
     std::error_code ec;
     const bool created = std::filesystem::create_directories(dir, ec);
     if (ec) {
-        UE_LOGE("server: could not create %ls (%s) -- this session's server stores will not persist",
-                dir.c_str(), ec.message().c_str());
+        UE_LOGE("server: could not create %s (%s) -- this session's server stores will not persist",
+                ue_wrap::log::Text(dir.wstring()).c_str(), ec.message().c_str());
         return {};
     }
-    UE_LOGI("server: hosting '%s' at %ls (%s)", id.c_str(), dir.c_str(), created ? "created" : "existing");
+    UE_LOGI("server: hosting '%s' at %s (%s)", ue_wrap::log::Text(id).c_str(), ue_wrap::log::Text(dir.wstring()).c_str(),
+            created ? "created" : "existing");
     return dir.wstring();
 }
 

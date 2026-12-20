@@ -199,8 +199,8 @@ bool SendRow(coop::net::Session* s, const UE::Row& r) {
     const uint32_t seq = g_nextSeq++;
     if (!coop::blob_chunks::SendBlob(s, coop::net::ReliableKind::EmailAppend, seq, blob))
         return false;
-    UE_LOGI("email_sync: row broadcast (seq=%u, %zu B, topic '%ls')",
-            seq, blob.size(), r.topic.c_str());
+    UE_LOGI("email_sync: row broadcast (seq=%u, %zu B, topic '%s')",
+            seq, blob.size(), ue_wrap::log::Text(r.topic).c_str());
     return true;
 }
 
@@ -257,8 +257,8 @@ ApplyVerdict ApplyRowBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) 
     // by hash and marks it sent. The hash rather than the row key, since addEmail's laptop rebuild can
     // drift the key before the poll.
     g_applied.push_back({hash, Clock::now()});
-    UE_LOGI("email_sync: applied email from slot %u (topic '%ls')",
-            static_cast<unsigned>(senderSlot), row.topic.c_str());
+    UE_LOGI("email_sync: applied email from slot %u (topic '%s')",
+            static_cast<unsigned>(senderSlot), ue_wrap::log::Text(row.topic).c_str());
     return ApplyVerdict::Applied;
 }
 

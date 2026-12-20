@@ -272,8 +272,8 @@ void Apply(void* lock, const std::wstring& key, const coop::net::KeypadSyncPaylo
                        (p.event == static_cast<uint8_t>(coop::net::KeypadEvent::State) && p.bufLen > 0);
     if (typed) ++g_typedApplied;
     if (!ok || !typed || g_typedApplied <= 40)
-        UE_LOGI("keypad: applied the host's %s on key='%ls' (arg=%u; the host's buf='%ls' active=%u reset=%u)%s",
-                EventName(p.event), key.c_str(), static_cast<unsigned>(p.arg), BufferOf(p).c_str(),
+        UE_LOGI("keypad: applied the host's %s on key='%ls' (arg=%u; the host's buf='%s' active=%u reset=%u)%s",
+                EventName(p.event), key.c_str(), static_cast<unsigned>(p.arg), ue_wrap::log::Text(BufferOf(p)).c_str(),
                 static_cast<unsigned>(p.active), static_cast<unsigned>(p.isReset), ok ? "" : " -- FAILED to dispatch");
 }
 
@@ -449,8 +449,8 @@ void SendState(void* lock, bool handedOn) {
     // A state with a typed buffer follows every digit, so it is said for the first forty.
     if (!st.buffer.empty()) ++g_typedSent;
     if (st.buffer.empty() || g_typedSent <= 40)
-        UE_LOGI("keypad: host sent the state key='%ls' settled on: buf='%ls' active=%d reset=%d", key.c_str(),
-                st.buffer.c_str(), st.active ? 1 : 0, st.isReset ? 1 : 0);
+        UE_LOGI("keypad: host sent the state key='%ls' settled on: buf='%s' active=%d reset=%d", key.c_str(),
+                ue_wrap::log::Text(st.buffer).c_str(), st.active ? 1 : 0, st.isReset ? 1 : 0);
 }
 
 }  // namespace coop::keypad_sync

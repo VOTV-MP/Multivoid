@@ -258,7 +258,7 @@ struct RegistryHolder {
 // A reply line on this peer's own feed: private, never in the history.
 void Deliver(std::string_view utf8, const std::wstring& wide) {
     coop::chat_feed::Push(wide, coop::chat_feed::Keep::Transient);
-    UE_LOGI("command_sync: reply '%s'", std::string(utf8).c_str());
+    UE_LOGI("command_sync: reply '%s'", ue_wrap::log::Text(utf8).c_str());
     for (const ReplyObserver fn : g_observers)
         if (fn) fn(utf8);
 }

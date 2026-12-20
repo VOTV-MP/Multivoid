@@ -119,7 +119,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         cfg.port = port;
         cfg.lobbyPassword = lobbyPw;
         if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
-            UE_LOGW("host_start: refused -- [%s] %s", net::Describe(r.code).id, r.detail.c_str());
+            UE_LOGW("host_start: refused -- [%s] %s", net::Describe(r.code).id, ue_wrap::log::Text(r.detail).c_str());
             host_notice::SayCouldNotStart(r);
             g_actionBusy.store(false);
             return false;
@@ -128,8 +128,8 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         host_code::BeginSession(masterUrl, /*direct=*/true);
         hs::ArmDeferredAnnounce(name, world, locked, static_cast<int>(port), /*listed=*/false, /*direct=*/true);
         hs::QueueStart(cfg, generation);
-        UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- the hidden announce runs beside the start", name.c_str(),
-                static_cast<unsigned>(port));
+        UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- the hidden announce runs beside the start",
+                ue_wrap::log::Text(name).c_str(), static_cast<unsigned>(port));
         SayOpenPort(port);
         AnnounceHiddenInBackground();
         g_actionBusy.store(false);
@@ -146,7 +146,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         // every path.
         bool announced = false;
         const auto failed = [&announced](const char* what) {
-            UE_LOGW("host_start: worker exception -- host NOT started: %s", what);
+            UE_LOGW("host_start: worker exception -- host NOT started: %s", ue_wrap::log::Text(what).c_str());
             host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
             if (announced) hs::EndHostedLobby();
         };
@@ -169,7 +169,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 // The lobby is CREATED hidden: the master holds it, the browser never lists it, and its id is never joined.
                 hs::g_listedState.store(false, std::memory_order_relaxed);
                 UE_LOGI("host_start: announced HIDDEN -- lobby=%s world='%s'", lobby::LogId(info.lobbyId, false).c_str(),
-                        world.c_str());
+                        ue_wrap::log::Text(world).c_str());
             } else if (!info.ok) {
                 // The announce answered nothing: the fallback is a LanDirect listen, joinable by address, and the announce is kept
                 // for a Retry. A host that fell back from Automatic is armed as the Direct listener it now is. Armed only while the
@@ -197,7 +197,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                 }
             } else {
                 hs::g_listedState.store(true, std::memory_order_relaxed);
-                UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", lobby::LogId(info.lobbyId, true).c_str(), world.c_str(),
+                UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", lobby::LogId(info.lobbyId, true).c_str(), ue_wrap::log::Text(world).c_str(),
                         direct ? "DIRECT" : "P2P");
                 if (direct) SayOpenPort(port);
                 else host_notice::Say(l10n::T("Listed: friends find you in Join a game."));
@@ -206,7 +206,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
 
             if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
                 UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text,
-                        r.detail.c_str());
+                        ue_wrap::log::Text(r.detail).c_str());
                 host_notice::SayCouldNotStart(r);
                 // The lobby it announced goes with the refused start, and the listing mirrors the branches above set return to
                 // the no-lobby values even when nothing was announced (EndHostedLobby is a no-op for the announcer then).
@@ -234,7 +234,8 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
                        bool direct) {
     UE_ASSERT_GAME_THREAD("host_start::StartHostingWorld");
     if (const net::Refusal r = hs::SubstrateRefusal(); r.code != net::EndReason::None) {
-        UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text, r.detail.c_str());
+        UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text,
+                ue_wrap::log::Text(r.detail).c_str());
         host_notice::SayCouldNotStart(r);
         return false;
     }
@@ -248,7 +249,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
     // host and join "busy" for the process's life: the latch is released here, and the player told.
     const auto failed = [](const char* what) {
         hs::g_actionBusy.store(false);
-        UE_LOGW("host_start: the start threw -- host NOT started: %s", what);
+        UE_LOGW("host_start: the start threw -- host NOT started: %s", ue_wrap::log::Text(what).c_str());
         host_notice::Say(CouldNotStartBecause(what), hs::HostStatusKind::Failed);
         return false;
     };

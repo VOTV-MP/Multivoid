@@ -122,7 +122,7 @@ void OnLoadLevelPost(const sg::Call& call) {
     g_intent.state = State::Bound;
     g_intent.boundGeneration = WI::Generation();
     ++g_tally.bound;
-    UE_LOGI("hs: intent bound slot=%ls", g_intent.slot.c_str());
+    UE_LOGI("hs: intent bound slot=%s", ue_wrap::log::Text(g_intent.slot).c_str());
 }
 
 // The version panel's Back ends a PENDING-VERSION intent: the game cleared the slot and the loaded save, so no loadLevel comes.
@@ -227,7 +227,7 @@ bool Arm(void* screen, const Values& values, std::string& why) {
     g_intent.saveSeen = nullptr;
     g_intent.state = State::PendingLoad;
     ++g_tally.armed;
-    UE_LOGI("hs: intent armed slot=%ls", slot.c_str());
+    UE_LOGI("hs: intent armed slot=%s", ue_wrap::log::Text(slot).c_str());
     return true;
 }
 
@@ -259,7 +259,7 @@ bool Play(std::string& why) {
     }
     g_intent.saveSeen = after.save;
     g_intent.state = panelOpen ? State::PendingVersion : State::PendingLoad;
-    UE_LOGI("hs: intent pending (%s) slot=%ls", panelOpen ? "version panel open" : "load under way", g_intent.slot.c_str());
+    UE_LOGI("hs: intent pending (%s) slot=%s", panelOpen ? "version panel open" : "load under way", ue_wrap::log::Text(g_intent.slot).c_str());
     return true;
 }
 

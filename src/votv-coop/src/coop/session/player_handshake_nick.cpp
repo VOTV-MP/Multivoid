@@ -177,9 +177,9 @@ void AdoptCanonicalNickname(const std::wstring& canonical) {
     // store; a name that lost a leading mark, an ignorable or a control character scans clean. The
     // same class as the repertoire case: a local artefact, so it displays but does not persist.
     if (repertoireSuspect || g_requestWasAltered) {
-        UE_LOGI("nick: host renamed us '%ls' -> '%ls' (display only -- %s, so the "
+        UE_LOGI("nick: host renamed us '%s' -> '%s' (display only -- %s, so the "
                 "suffix is a local artefact and is NOT persisted)",
-                asked.c_str(), canonical.c_str(),
+                ue_wrap::log::Name(asked).c_str(), ue_wrap::log::Name(canonical).c_str(),
                 repertoireSuspect ? "the request contains characters this build "
                                     "cannot draw"
                                   : "our own sanitizer altered the request");
@@ -191,8 +191,8 @@ void AdoptCanonicalNickname(const std::wstring& canonical) {
     const std::string nickUtf8(reinterpret_cast<const char*>(u8.data()), u8.size());
     coop::session_manager::SetNickname(nickUtf8);  // the browser field shows it too
     coop::config::SetValue(coop::config_registry::rows::net_nick, nickUtf8.c_str());
-    UE_LOGI("nick: host renamed us '%ls' -> '%ls' (kept: written to multivoid.ini)",
-            asked.c_str(), canonical.c_str());
+    UE_LOGI("nick: host renamed us '%s' -> '%s' (kept: written to multivoid.ini)",
+            ue_wrap::log::Name(asked).c_str(), ue_wrap::log::Name(canonical).c_str());
 }
 
 const std::wstring& LocalNickname() { return g_localNick; }

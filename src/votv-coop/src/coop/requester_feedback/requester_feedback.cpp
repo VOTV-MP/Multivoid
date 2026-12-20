@@ -141,14 +141,14 @@ sg::Verdict OnHintPre(const sg::Call& c) {
     p.hintType = c.locals[offType];
     if (!PutText(p, text, RF::kHintTextMax)) {
         ++g_counts.lost;
-        UE_LOGW("[REQUESTER-FEEDBACK] slot %u's hint '%ls' cannot cross the wire -- refused here, not sent",
-                static_cast<unsigned>(g_slot), text.c_str());
+        UE_LOGW("[REQUESTER-FEEDBACK] slot %u's hint '%s' cannot cross the wire -- refused here, not sent",
+                static_cast<unsigned>(g_slot), ue_wrap::log::Text(text).c_str());
         return sg::Verdict::Cancel;
     }
     if (!SendTo(g_slot, g_seq, p)) return sg::Verdict::Cancel;
     if (++g_counts.hintsSent <= kLinesPerKind)
-        UE_LOGI("[REQUESTER-FEEDBACK] routed hint type=%u to slot %u (#%u): \"%ls\"", static_cast<unsigned>(p.hintType),
-                static_cast<unsigned>(g_slot), g_seq, text.c_str());
+        UE_LOGI("[REQUESTER-FEEDBACK] routed hint type=%u to slot %u (#%u): \"%s\"", static_cast<unsigned>(p.hintType),
+                static_cast<unsigned>(g_slot), g_seq, ue_wrap::log::Text(text).c_str());
     return sg::Verdict::Cancel;
 }
 
@@ -343,17 +343,17 @@ void OnFeedback(const RequesterFeedbackPayload& p) {
         }
         g_lastHintSeq = p.seq;
         if (++g_counts.hintsTold <= kLinesPerKind)
-            UE_LOGI("[REQUESTER-FEEDBACK] told hint \"%ls\" type=%u (#%u)", text.c_str(),
+            UE_LOGI("[REQUESTER-FEEDBACK] told hint \"%s\" type=%u (#%u)", ue_wrap::log::Text(text).c_str(),
                     static_cast<unsigned>(p.hintType), p.seq);
         return;
     case RF::kOpGloss:
         if (!ue_wrap::votv_lib::AddGloss(text, p.glossLevel, local)) {
             ++g_counts.lost;
-            UE_LOGW("[REQUESTER-FEEDBACK] the host's gloss '%ls' (#%u) did not run here", text.c_str(), p.seq);
+            UE_LOGW("[REQUESTER-FEEDBACK] the host's gloss '%s' (#%u) did not run here", ue_wrap::log::Text(text).c_str(), p.seq);
             return;
         }
         if (++g_counts.glossesMade <= kLinesPerKind)
-            UE_LOGI("[REQUESTER-FEEDBACK] showed gloss '%ls' level=%u (#%u)", text.c_str(),
+            UE_LOGI("[REQUESTER-FEEDBACK] showed gloss '%s' level=%u (#%u)", ue_wrap::log::Text(text).c_str(),
                     static_cast<unsigned>(p.glossLevel), p.seq);
         return;
     case RF::kOpSound2D: {
@@ -363,14 +363,14 @@ void OnFeedback(const RequesterFeedbackPayload& p) {
             ++g_counts.lost;
             if (!g_saidSoundMissing) {
                 g_saidSoundMissing = true;
-                UE_LOGW("[REQUESTER-FEEDBACK] the sound '%ls' (#%u) is not loaded here -- dropped (said once)",
-                        text.c_str(), p.seq);
+                UE_LOGW("[REQUESTER-FEEDBACK] the sound '%s' (#%u) is not loaded here -- dropped (said once)",
+                        ue_wrap::log::Text(text).c_str(), p.seq);
             }
             return;
         }
         E::PlaySound2D(local, sound, p.volume, p.pitch, p.startTime, p.uiSound != 0);
         if (++g_counts.soundsMade <= kLinesPerKind)
-            UE_LOGI("[REQUESTER-FEEDBACK] showed sound2d '%ls' (#%u)", text.c_str(), p.seq);
+            UE_LOGI("[REQUESTER-FEEDBACK] showed sound2d '%s' (#%u)", ue_wrap::log::Text(text).c_str(), p.seq);
         return;
     }
     }

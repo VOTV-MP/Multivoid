@@ -431,8 +431,8 @@ void ParseScanList(const std::vector<ScanItem>& items, const SlotCdoDefaults& de
 
     out.swap(mains);
     for (const SaveInfo& r : out) {
-        UE_LOGI("save_browser:   '%ls' mode=%d(%ls) day=%d pts=%d hp=%.0f/%.0f ver='%ls' backups=%zu",
-                r.slot.c_str(), r.mode, r.modeLabel.c_str(), r.day, r.points, r.health, r.maxHealth,
+        UE_LOGI("save_browser:   '%s' mode=%d(%ls) day=%d pts=%d hp=%.0f/%.0f ver='%ls' backups=%zu",
+                log::Text(r.slot).c_str(), r.mode, r.modeLabel.c_str(), r.day, r.points, r.health, r.maxHealth,
                 r.version.c_str(), r.backups.size());
     }
 }
@@ -471,7 +471,7 @@ bool DeleteSlot(const std::wstring& slot) {
     f.SetRaw(L"SlotName", &fs, sizeof(fs));
     f.Set<int32_t>(L"UserIndex", 0);
     const bool ok = Call(g_gsCdo, f) && f.Get<bool>(L"ReturnValue");
-    UE_LOGI("save_browser: DeleteGameInSlot('%ls') -> %s", slot.c_str(), ok ? "ok" : "refused");
+    UE_LOGI("save_browser: DeleteGameInSlot('%s') -> %s", ue_wrap::log::Text(slot).c_str(), ok ? "ok" : "refused");
     return ok;
 }
 
@@ -488,7 +488,7 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
     }
     const std::wstring slot = prefix + name;
     if (SlotExists(slot)) {
-        UE_LOGW("save_browser: CreateNamedSave -- slot '%ls' already exists (name taken)", slot.c_str());
+        UE_LOGW("save_browser: CreateNamedSave -- slot '%s' already exists (name taken)", ue_wrap::log::Text(slot).c_str());
         return false;
     }
 
@@ -534,11 +534,11 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
         }
         ok = f.Get<bool>(L"ReturnValue");
     }
-    if (!ok) { UE_LOGW("save_browser: SaveGameToSlot('%ls') returned false", slot.c_str()); return false; }
+    if (!ok) { UE_LOGW("save_browser: SaveGameToSlot('%s') returned false", ue_wrap::log::Text(slot).c_str()); return false; }
 
     outSlot = slot;
-    UE_LOGI("save_browser: CreateNamedSave -- created + persisted '%ls' (mode=%u)",
-            slot.c_str(), static_cast<unsigned>(mode));
+    UE_LOGI("save_browser: CreateNamedSave -- created + persisted '%s' (mode=%u)",
+            ue_wrap::log::Text(slot).c_str(), static_cast<unsigned>(mode));
     return true;
 }
 
@@ -564,8 +564,8 @@ bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstr
         if (SlotExists(prefix + name)) continue;
         return CreateNamedSave(name, mode, outSlot);
     }
-    UE_LOGW("save_browser: CreateNamedSaveUnique -- '%ls' and 98 numbered variants all exist",
-            baseName.c_str());
+    UE_LOGW("save_browser: CreateNamedSaveUnique -- '%s' and 98 numbered variants all exist",
+            ue_wrap::log::Text(baseName).c_str());
     return false;
 }
 

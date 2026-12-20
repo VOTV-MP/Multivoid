@@ -73,14 +73,14 @@ bool Playback::OpenDevice() {
                 if (std::strstr(outs[i].name, deviceName_.c_str())) {
                     chosenId = outs[i].id;
                     haveId = true;
-                    UE_LOGI("voice_playback: device '%s'", outs[i].name);
+                    UE_LOGI("voice_playback: device '%s'", ue_wrap::log::Text(outs[i].name).c_str());
                     break;
                 }
             }
         }
         if (!haveId)
             UE_LOGW("voice_playback: no output device matches '%s' -- using default",
-                    deviceName_.c_str());
+                    ue_wrap::log::Text(deviceName_).c_str());
     }
 
     ma_device_config dc = ma_device_config_init(ma_device_type_playback);
