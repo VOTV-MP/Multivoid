@@ -59,10 +59,6 @@ constexpr uint64_t kReadyBoundMs = 240000;
 // How long a press of Apply, Back or Reset is given to fire its handler: a click completes on the frames after the release.
 constexpr uint64_t kButtonBoundMs = 3000;
 
-// The main menu's Settings button handler, as the engine reflects it.
-constexpr const wchar_t* kOpenHandler =
-    L"BndEvt__button_Settings_K2Node_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature";
-
 // How long a section is held still for its picture.
 constexpr uint64_t kShotHoldMs = 2000;
 
@@ -150,13 +146,14 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers };
+enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Nameplates };
 
 Mode ModeNow() {
     static const Mode m = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill);
         return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
-             : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers : Mode::Off;
+             : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
+             : v == "nameplates" ? Mode::Nameplates : Mode::Off;
     }();
     return m;
 }
@@ -415,26 +412,12 @@ bool InsideClient(Leg leg) {
     return true;
 }
 
-// The route to the screen is the game's own: the handler its Settings button is bound to, by the name the engine reflects (the
-// blueprint dump omits the K2Node_ part of it), which switches the page, starts the screen and records it as shown.
+// The route to the screen is the game's own: the event its Settings button is bound to (ui::mod_settings::PressSettings).
 bool CallOpenHandler() {
-    void* menu = g_menu.Get();
-    if (!menu) {
-        Finish(RV::Outcome::Invalid, "the main menu was destroyed before its Settings handler was called");
+    if (!ui::mod_settings::PressSettings(g_menu.Get())) {
+        Finish(RV::Outcome::Invalid, "the main menu's Settings button event was refused");
         return false;
     }
-    void* fn = R::FindFunction(R::ClassOf(menu), kOpenHandler);
-    if (!fn) {
-        Finish(RV::Outcome::Invalid, "the main menu's class has no function named as the Settings button's handler");
-        return false;
-    }
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || !ue_wrap::Call(menu, f)) {
-        Finish(RV::Outcome::Invalid, "the call of the main menu's Settings handler was refused");
-        return false;
-    }
-    UE_LOGI("%s: route=handler -- the main menu %p's Settings handler was called; the screen it shows is %p", kTag, menu,
-            NS::DonorField(menu, L"umg_settings"));
     return true;
 }
 
@@ -756,6 +739,10 @@ void OnFrameTail() {
     }
     if (mode == Mode::Headers) {
         detail::headers::OnFrameTail();
+        return;
+    }
+    if (mode == Mode::Nameplates) {
+        detail::nameplates::OnFrameTail();
         return;
     }
     Tick();

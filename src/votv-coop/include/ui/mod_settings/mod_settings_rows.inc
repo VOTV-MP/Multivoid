@@ -11,8 +11,8 @@
 //   MS_COLOUR_TEXT(row, section, label, desc)     the name colour as #RRGGBB, the config row's only writer; the pair stay in step
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
-// game's Reset sends every row to its default EXCEPT the text rows and the skin and colour of Multiplayer: Profile: what the player typed or
-// chose is theirs and Reset asks no confirmation, so those rows keep their value and say so in their desc.
+// game's Reset sends every row to its default EXCEPT the text rows, the skin and colour of Multiplayer: Profile and the nameplate
+// Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT): Reset asks no confirmation, so what the player typed or chose stays theirs.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
@@ -27,7 +27,7 @@ MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
 MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
                L10N_MARK("The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."))
 MS_CHECK(nameplate, kProfile, L10N_MARK("Show my name above my head"),
-         L10N_MARK("Off: other players no longer see the floating name and health bar over your head, including players who "
+         L10N_MARK("Off: other players no longer see the floating name and health over your head, including players who "
                    "join later."))
 MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists and search"),
          L10N_MARK("Lets the server list show your name beside the server you are in, and a name search find it. The "
@@ -105,3 +105,46 @@ MS_FONT(ui_font_menu, 0, kInterface, L10N_MARK("The font of the mod's menus and 
 MS_FONT(ui_font_chat, 1, kInterface, L10N_MARK("The font of the chat."))
 MS_FONT(ui_font_net, 2, kInterface, L10N_MARK("The font of the network stats box."))
 MS_FONT(ui_font_toast, 3, kInterface, L10N_MARK("The font of the pop-up notices."))
+
+MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
+MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),
+              L10N_MARK("What the floating plate over another player shows, on your screen only. Minimal is the name, and the "
+                        "health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the "
+                        "style shown."),
+              OptionsPlatePreset)
+MS_FAILCLOSED_KEPT(ui_plate_name_font, kNameplates, L10N_MARK("Name font"),
+                   L10N_MARK("The face of the name: the game's menu font, or the terminal font of its on-screen display. "
+                             "Open while the style is Custom."),
+                   OptionsPlateNameFont)
+MS_FAILCLOSED_KEPT(ui_plate_name_colour, kNameplates, L10N_MARK("Name colour"),
+                   L10N_MARK("The colour of the name: the one that player picked, or plain white. Open while the style is "
+                             "Custom."),
+                   OptionsPlateNameColour)
+MS_CHECK_KEPT(ui_plate_ping, kNameplates, L10N_MARK("Show ping"),
+              L10N_MARK("Shows the player's ping after the name. Open while the style is Custom."))
+MS_FAILCLOSED_KEPT(ui_plate_health, kNameplates, L10N_MARK("Health"),
+                   L10N_MARK("How the player's health shows: not at all, a number, a number only once they are hurt, ten "
+                             "sticks, or a framed bar. Open while the style is Custom."),
+                   OptionsPlateHealth)
+MS_FAILCLOSED_KEPT(ui_plate_health_place, kNameplates, L10N_MARK("Health position"),
+                   L10N_MARK("Where the health shows: on its own line above the name or below it, on its own line under the "
+                             "hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too "
+                             "wide and stay below the name). Open while the style is Custom."),
+                   OptionsPlateHealthPlace)
+MS_FAILCLOSED_KEPT(ui_plate_health_colours, kNameplates, L10N_MARK("Health colours"),
+                   L10N_MARK("The colours of the health: white turning orange and red as it falls, the red of the game's own "
+                             "health text, or green turning yellow and red. Open while the style is Custom."),
+                   OptionsPlateHealthColours)
+MS_CHECK_KEPT(ui_plate_hunger, kNameplates, L10N_MARK("Show hunger"),
+              L10N_MARK("Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."))
+MS_CHECK_KEPT(ui_plate_sleep, kNameplates, L10N_MARK("Show sleep"),
+              L10N_MARK("Shows how rested the player is, with the game's stamina icon. Open while the style is Custom."))
+MS_CHECK_KEPT(ui_plate_voice, kNameplates, L10N_MARK("Voice icon"),
+              L10N_MARK("Shows a microphone mark after the name while the player is heard, and a crossed one while they are "
+                        "muted. Open while the style is Custom."))
+MS_CHECK_KEPT(ui_plate_bubble, kNameplates, L10N_MARK("Chat bubble"),
+              L10N_MARK("Shows what the player says in chat as a bubble over the plate. Open while the style is Custom."))
+MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
+                   L10N_MARK("A dark box behind the whole plate, so it reads against bright ground. Open while the style is "
+                             "Custom."),
+                   OptionsPlateBackdrop)

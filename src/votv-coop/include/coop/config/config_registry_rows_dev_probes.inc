@@ -96,7 +96,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|nameplates", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -121,7 +121,14 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "text back, and judges that each header starts with 'Multiplayer: ' (in another language, with the first header's text up "
     "to its colon), reads as the section was built and is not cut (the width its text asks for fits the width "
     "it is painted in and the settings view); says 'rig: SHOT settings-headers', holds the window still and ends on 'rig: "
-    "VERDICT mod-settings-headers', naming the language the game started in.")
+    "VERDICT mod-settings-headers', naming the language the game started in. "
+    "nameplates (solo, at the main menu): opens Settings and judges the Multiplayer: Nameplates section: under "
+    "each style but Custom its ten rows are closed and show that style's values, nothing they do is staged, Custom opens them "
+    "on their stored values, Copy to Custom stages the shown style's rows and switches to Custom, Back drops it and writes "
+    "nothing, the preview plate's health element follows each pick (also on the screen opened again), a second Copy then Apply stores "
+    "the copy, and the game's Reset puts the style at minimal and keeps the Custom rows; the eleven rows end at their defaults; "
+    "a red step inside the run turns the gate's seam on and the drill's own check must see a closed row staged; it takes the pictures "
+    "settings-nameplates-hud and settings-nameplates-custom (the health a number placed with the stats); ends on 'rig: VERDICT mod-settings-nameplates'.")
 CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "

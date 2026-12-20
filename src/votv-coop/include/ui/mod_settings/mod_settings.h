@@ -1,6 +1,7 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Four sections ("Multiplayer: Profile", "Multiplayer: General", "Multiplayer: Voice chat", "Multiplayer: Interface"), each a header cloned from the game's Misc section over rows
+// Five sections ("Multiplayer: Profile", "Multiplayer: General", "Multiplayer: Voice chat", "Multiplayer: Interface",
+// "Multiplayer: Nameplates"), each a header cloned from the game's Misc section over rows
 // that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
 // the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
 // writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
@@ -26,6 +27,10 @@ namespace ui::mod_settings {
 
 // Once per pump frame tail until every observer is registered (once a second, at most 300 times); one branch afterwards.
 void OnFrameTail();
+
+// The menu's Settings button pressed as the player presses it: its bound event, run on `menu` (the main or the pause menu). False
+// when the call was refused. Game thread. (mod_settings_watch.cpp, which holds the stub's name once.)
+bool PressSettings(void* menu);
 
 // Once per pump frame tail: what the Profile section needs each frame. The settings screen is up from the Settings press to its
 // Back, to a key that left it (the game's Escape, read from the menu's key event) or to the pause menu closing, and the Profile
@@ -145,5 +150,20 @@ void*       BindsScroll();              // its list's scroll box, or null
 void*       BindsButton(const coop::config_registry::Row* row);        // the row's button a player presses to capture, or null
 void*       BindsResetButton(const coop::config_registry::Row* row);   // the row's own reset button, or null
 bool        BindsShownKey(const coop::config_registry::Row* row, std::wstring& out);   // the key the row's button shows
+
+// ---- the Nameplates section, for the drill ----
+
+// The health element of the preview plate as built: 0 none, 1 a number, 2 sticks, 3 a bar; -1 while no preview is built.
+int   NameplatePreviewHealth();
+// The Copy to Custom row's button, or null.
+void* NameplateCopyButton();
+// The preview's box, the last widget of the section, or null.
+void* NameplatePreviewBox();
+// The widget of `row` takes `token` and its change handler runs, as a player's pick does (false when the row is not in the table).
+bool  DevNameplatePick(const coop::config_registry::Row* row, const std::string& token);
+// Dev: while on, the gate over the Custom rows never closes, so a closed row stages its change (the nameplates arm's red step).
+void  DevNameplateGateOff(bool off);
+// The staged values are dropped and every widget is set from the config again, as the screen opening does.
+void  DevDropStage();
 
 }  // namespace ui::mod_settings

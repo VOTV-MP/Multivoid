@@ -3,6 +3,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
+#include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
 #include "coop/text/utf8_codec.h"
@@ -155,8 +156,12 @@ bool MakeSection(int s, void* settings, void* scroll, ChangedFn changed, const c
     const SectionInfo* sections = Sections(nSections);
     Area a;
     if (!BeginArea(settings, L"EA_misc", scroll, Wide(l10n::Tc(kSectionCtx, sections[s].header)), a, why)) return false;
-    for (size_t i = 0; i < n; ++i)
-        if (entries[i].section == s && !MakeRow(i, entries[i], settings, a.body, changed, why)) return false;
+    for (size_t i = 0; i < n; ++i) {
+        if (entries[i].section != s) continue;
+        if (!MakeRow(i, entries[i], settings, a.body, changed, why)) return false;
+        if (!part::AfterRow(i, settings, a.body, why)) return false;   // the Copy to Custom row follows the style row
+    }
+    if (!part::EndSection(s, settings, a.body, why)) return false;   // the preview closes the Nameplates section
     if (!EndArea(scroll, a, why)) return false;
     sec.area[s].Set(a.area);
     return true;
@@ -171,6 +176,7 @@ void Unmake(void* scroll) {
         if (void* area = sec.area[s].Get()) U::RemoveChild(scroll, area);
     sec = Section();
     profile::OnUnmade();
+    part::Unmade();
 }
 
 // The widget's range for a slider, and its value box in step with the value: the slot's own upd() rounds the slider to its decimals
@@ -290,6 +296,7 @@ void FillToken(size_t i, const std::string& token) {
 
 void FillAll() {
     for (size_t i = 0; i < kEntryCount; ++i) Fill(i);
+    part::Filled();   // the gate over the Custom rows and the preview follow what the rows now hold
 }
 
 bool WidgetToken(size_t i, std::string& out) {

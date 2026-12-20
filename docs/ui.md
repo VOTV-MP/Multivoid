@@ -184,9 +184,9 @@ boot sweep's findings on the ini before any session exists.
 
 ### In the game
 
-The HUD is passive and always on: nameplates projected over remote players with nickname, ping
-and a health bar, greyed and half-transparent behind geometry (widgets of the game's own UI,
-`ui/nameplate_widget`); the chat feed with a fading tail; the voice indicators (`ui/hud`,
+The HUD is passive and always on: nameplates projected over remote players in the viewer's own style (name, and by preset the
+ping, health as a number, sticks or a bar, hunger and sleep, the voice icon and a dark box), greyed and half-transparent
+behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/nameplate_widget`); the chat feed with a fading tail; the voice indicators (`ui/hud`,
 `ui/voice_icons`). T opens the chat bar, Enter sends, Escape
 closes without sending and falls through to the game's pause menu (`ui/chat_input`). The tilde
 key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's own surfaces play the game's own menu
@@ -217,10 +217,14 @@ out and must FAIL) puts a camera in the hand and takes it away, and reads the st
 
 ### The mod's settings, in the game's Settings screen
 
-The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in four sections after the game's:
+The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in five sections after the game's:
 Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex, the nameplate),
 Multiplayer: General (chat lines, custom content, custom server list, your address, the menu button, language), Multiplayer: Voice
-chat, and Multiplayer: Interface (size, network stats, the fonts). Every header starts with "Multiplayer: ", which
+chat, Multiplayer: Interface (size, network stats, the fonts), and Multiplayer: Nameplates (a style: Minimal, HUD stats,
+Terminal, Classic bar or Custom; the eleven Custom rows (name font, name colour, ping, health, health position, health
+colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
+values while closed; a Copy to Custom row starts Custom from the style shown; an enlarged preview plate under the rows
+follows every change before Apply). Every header starts with "Multiplayer: ", which
 `.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a
@@ -228,7 +232,7 @@ looks and hovers like the game's, and its description is the help line the scree
 Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]` (the Binds screen
 below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
-and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin and the colour preset, which keep what the player chose. The skin row is the
+and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin, the colour preset and the nameplate Custom rows (Reset sets the style back to Minimal), which keep what the player chose. The skin row is the
 game slot's button page: a picture of the skin (drawn from the skin on the preview mannequin and kept in the mod's data folder) beside its name, and
 a click opens the kit's picture list; the pictures bake one a tick only while the Multiplayer: Profile section is on screen `[?]`. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig

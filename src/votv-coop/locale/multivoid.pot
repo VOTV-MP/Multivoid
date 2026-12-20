@@ -538,6 +538,10 @@ msgstr ""
 msgid "2nd Victor server break"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
 msgstr ""
@@ -585,6 +589,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "ATV teleport"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Above name"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -707,6 +715,10 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Backdrop"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Ban player"
 msgstr ""
@@ -717,6 +729,18 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Banned"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Bar"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Below name"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Below stats"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -765,6 +789,10 @@ msgstr ""
 msgid "Chat"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Chat bubble"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Cheats"
 msgstr ""
@@ -775,6 +803,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Checking your saved keybinds against the game's keys..."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Classic bar"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -872,8 +904,12 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/mod_settings/mod_settings_nameplates.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Copy"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Copy to Custom"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -991,7 +1027,7 @@ msgstr ""
 msgid "Creature"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Custom"
 msgstr ""
 
@@ -1021,6 +1057,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Dangerous"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Dark box"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1155,6 +1195,10 @@ msgstr ""
 msgid "Files that will be included"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Finding a route to %s"
@@ -1225,12 +1269,36 @@ msgstr ""
 msgid "Green"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Green-red"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Grey"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "HUD stats"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Health"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Health colours"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Health position"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Hidden"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1285,6 +1353,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1435,6 +1507,10 @@ msgstr ""
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Menu"
+msgstr ""
+
 #: src/ui/fonts.cpp
 msgid "Menu / panels"
 msgstr ""
@@ -1453,6 +1529,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone boost"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Minimal"
 msgstr ""
 
 #: src/ui/boot_warning_dialog.cpp
@@ -1557,6 +1637,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Name colour, exact (#RRGGBB)"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Name font"
 msgstr ""
 
 #: src/coop/player/nameplate.cpp
@@ -1680,6 +1764,10 @@ msgstr ""
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "None"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr ""
@@ -1738,12 +1826,16 @@ msgstr ""
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Number"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
+msgid "Off: other players no longer see the floating name and health over your head, including players who join later."
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
@@ -1813,6 +1905,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
 msgid "Other"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Own colour"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
@@ -1948,6 +2044,10 @@ msgstr ""
 msgid "Press key..."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "Preview (enlarged)"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Prop"
 msgstr ""
@@ -2012,7 +2112,7 @@ msgstr ""
 msgid "Recording: the camera keeps recording when dropped."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Red"
 msgstr ""
 
@@ -2219,6 +2319,10 @@ msgstr ""
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show hunger"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 msgid "Show in folder"
 msgstr ""
@@ -2252,6 +2356,10 @@ msgid "Show other players' actions"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show ping"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show player events as popups"
 msgstr ""
 
@@ -2261,6 +2369,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show skin changes"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show sleep"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -2282,7 +2394,19 @@ msgid "Shows a line when another player does a shared action, such as deleting a
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Shows a small box with the connection's ping and packet counts."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows how rested the player is, with the game's stamina icon. Open while the style is Custom."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2303,6 +2427,14 @@ msgstr ""
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers with nobody in them but the host."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows the player's ping after the name. Open while the style is Custom."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows what the player says in chat as a bubble over the plate. Open while the style is Custom."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2385,8 +2517,16 @@ msgstr ""
 msgid "Stats"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Sticks"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
 msgid "Story"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Style"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2435,6 +2575,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Terminal"
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -2557,6 +2701,14 @@ msgstr ""
 msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The colour of the name: the one that player picked, or plain white. Open while the style is Custom."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The connection fell too far behind and was closed."
 msgstr ""
@@ -2579,6 +2731,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The download of the host's world stopped part way through."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3233,6 +3389,10 @@ msgstr ""
 msgid "Voice disconnected"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Voice icon"
+msgstr ""
+
 #: src/ui/voice_icons.cpp
 msgid "Voice off"
 msgstr ""
@@ -3301,6 +3461,10 @@ msgstr ""
 msgid "What happened"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown."
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 msgid "What you expected"
 msgstr ""
@@ -3309,8 +3473,16 @@ msgstr ""
 msgid "When"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "When hurt"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3329,8 +3501,12 @@ msgstr ""
 msgid "Whispering"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "White"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "White-red"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
@@ -3339,6 +3515,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "With stats"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
@@ -4288,6 +4468,11 @@ msgstr ""
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer: Interface"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Nameplates"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

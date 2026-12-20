@@ -1,0 +1,336 @@
+// ui/mod_settings/mod_settings_nameplates.cpp -- the Nameplates section's own parts: the gate that opens the Custom rows only while
+// the style is Custom (a closed row shows the shown style's own value and stages nothing), the Copy to Custom row, and the preview
+// plate, built by the same composer as the plates over a player. See mod_settings_nameplates.h.
+
+#include "mod_settings_nameplates.h"
+#include "mod_settings_part.h"
+
+#include "ui/mod_settings/mod_settings.h"
+
+#include "coop/config/config_registry.h"
+#include "coop/player/nick_color.h"
+#include "coop/player/plate_style.h"
+#include "l10n/l10n.h"
+#include "coop/text/utf8_codec.h"
+#include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/nameplate_compose.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_values.h"
+
+#include <cstdint>
+#include <string>
+
+namespace ui::mod_settings {
+namespace detail::nameplates {
+namespace {
+
+namespace CR  = coop::config_registry;
+namespace PS  = coop::plate_style;
+namespace NC  = ui::nameplate_compose;
+namespace NS  = ui::native_screen;
+namespace U   = ue_wrap::umg;
+namespace E   = ue_wrap::engine;
+namespace FIO = ue_wrap::field_io;
+namespace WC  = ue_wrap::widget_click;
+
+constexpr size_t kNone = static_cast<size_t>(-1);
+constexpr float kPreviewScale = 2.f;       // the preview plate is drawn at twice the plate over a player
+constexpr float kPreviewPx = 190.f;        // the preview's height: a plate at that size with its stats, and the caption
+constexpr int32_t kButtonPage = 3;         // the slot's variableType whose page is a button
+
+// The table's places of the style row and the ten Custom rows, in PS::Element order.
+struct Places {
+    size_t preset = kNone;
+    size_t element[PS::kElementCount];
+    bool   found = false;
+};
+
+const Places& Where() {
+    static Places p = [] {
+        Places w;
+        for (size_t& e : w.element) e = kNone;
+        const CR::Row* rows[PS::kElementCount] = {
+            CR::rows::ui_plate_name_font.row, CR::rows::ui_plate_name_colour.row, CR::rows::ui_plate_ping.row,
+            CR::rows::ui_plate_health.row,    CR::rows::ui_plate_health_place.row,   CR::rows::ui_plate_health_colours.row,
+            CR::rows::ui_plate_hunger.row,
+            CR::rows::ui_plate_sleep.row,     CR::rows::ui_plate_voice.row,       CR::rows::ui_plate_bubble.row,
+            CR::rows::ui_plate_backdrop.row};
+        size_t n = 0;
+        const Entry* entries = Entries(n);
+        size_t seen = 0;
+        for (size_t i = 0; i < n; ++i) {
+            if (entries[i].row == CR::rows::ui_plate_preset.row) {
+                w.preset = i;
+                ++seen;
+            }
+            for (int k = 0; k < PS::kElementCount; ++k)
+                if (entries[i].row == rows[k]) {
+                    w.element[k] = i;
+                    ++seen;
+                }
+        }
+        w.found = seen == 1 + PS::kElementCount;
+        return w;
+    }();
+    return p;
+}
+
+bool IsElement(size_t index) {
+    const Places& w = Where();
+    if (!w.found) return false;
+    for (size_t e : w.element)
+        if (e == index) return true;
+    return false;
+}
+
+bool g_open = false;        // the staged style is Custom: its rows are open
+bool g_filling = false;     // the gate is setting the rows' widgets: nothing it sets is a change
+bool g_gateOff = false;     // the dev red arm: a closed row stages as an open one does
+
+ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_holder, g_outer;
+NC::Composed          g_plate;          // the preview plate's widgets
+bool                  g_plateSaid = false;   // a failed build was said once
+
+// The value the player sees in a row: what is staged for it, else what the config holds.
+std::string Shown(size_t index) {
+    std::string staged;
+    if (StagedToken(index, staged)) return staged;
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    return index < n ? entries[index].read() : std::string();
+}
+
+// The style the staged style row names; one the parse refuses is Minimal, the row's fail-closed value.
+PS::PresetId ShownPreset() {
+    PS::PresetId id = PS::PresetId::Minimal;
+    const Places& w = Where();
+    if (w.found) PS::ParsePreset(Shown(w.preset).c_str(), id);
+    return id;
+}
+
+// The spec the preview draws: a style's own table, or the Custom rows as shown.
+PS::PlateSpec ShownSpec() {
+    const PS::PresetId id = ShownPreset();
+    if (id != PS::PresetId::Custom) return PS::Preset(id);
+    const Places& w = Where();
+    std::string tokens[PS::kElementCount];
+    const char* ptrs[PS::kElementCount];
+    for (int k = 0; k < PS::kElementCount; ++k) {
+        tokens[k] = Shown(w.element[k]);
+        ptrs[k] = tokens[k].c_str();
+    }
+    return PS::FromTokens(id, ptrs);
+}
+
+NC::PlateData Sample(const char* nick) {
+    NC::PlateData d;
+    d.nick = nick;
+    const uint32_t own = coop::nick_color::LocalPacked();
+    d.nickRgb = coop::nick_color::IsCustom(own) ? (own & 0xFFFFFFu) : 0xFFFFFFu;
+    d.pingMs = 48;
+    d.healthPct = 35;
+    d.alive = true;
+    d.foodPct = 62;
+    d.sleepPct = 80;
+    d.voice = NC::Voice::Speaking;
+    return d;
+}
+
+// The preview follows the style shown: a new spec is a new tree (the tree depends on the spec), then the sample is written.
+void Preview() {
+    void* const holder = g_holder.Get();
+    void* const outer = g_outer.Get();
+    if (!holder || !outer || !Where().found) return;
+    const PS::PlateSpec spec = ShownSpec();
+    if (!g_plate.root || !(spec == g_plate.spec)) {
+        if (g_plate.root) U::RemoveChild(holder, g_plate.root);
+        g_plate = NC::Composed{};
+        if (!NC::Build(g_plate, outer, holder, spec, kPreviewScale)) {
+            if (!g_plateSaid) UE_LOGW("%s: the preview plate did not build", kTag);
+            g_plateSaid = true;
+            g_plate = NC::Composed{};
+            return;
+        }
+        g_plateSaid = false;
+    }
+    NC::Update(g_plate, Sample("Player"));
+}
+
+// The Custom rows are open while the staged style is Custom; a closed row shows the shown style's own value, set without staging.
+void RefreshGate() {
+    const Places& w = Where();
+    if (!w.found || g_filling) return;
+    const PS::PresetId id = ShownPreset();
+    g_open = id == PS::PresetId::Custom;
+    g_filling = true;
+    for (int k = 0; k < PS::kElementCount; ++k) {
+        const size_t i = w.element[k];
+        FillToken(i, g_open ? Shown(i) : std::string(PS::ElementToken(PS::Preset(id), static_cast<PS::Element>(k))));
+        U::SetWidgetEnabled(Sec().ctl[i].Get(), g_open);
+    }
+    if (void* const button = g_copyButton.Get()) U::SetWidgetEnabled(button, !g_open);
+    g_filling = false;
+}
+
+void OnCopyClick(void* /*widget*/, void*) { Copy(); }
+
+}  // namespace
+
+bool AfterRow(size_t index, void* settings, void* body, const char** why) {
+    const Places& w = Where();
+    if (!w.found || index != w.preset) return true;
+    void* const row = CreateWidget(settings, L"uicomp_settingsSlot_C");
+    if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"the Copy to Custom row", why)) return false;
+    void* const button = NS::DonorField(row, L"Button_button");
+    void* const text = NS::DonorField(row, L"text_button");
+    if (!ExpectClass(button, L"Button", L"Button_button", why) || !ExpectClass(text, L"TextBlock", L"text_button", why)) return false;
+    const std::wstring label = coop::text::FromUtf8Lossy(l10n::T("Copy to Custom"));
+    const std::wstring desc = coop::text::FromUtf8Lossy(
+        l10n::T("Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you "
+                "press Apply."));
+    const bool ok = FIO::WriteIntProperty(row, L"variableIndex", kFreeIndex) && FIO::WriteIntProperty(row, L"variableType", kButtonPage) &&
+                    FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
+                    FIO::WriteTextProperty(row, L"name", label.c_str()) && FIO::WriteTextProperty(row, L"description", desc.c_str());
+    if (!ok || !calls::Void(row, nullptr, L"beginCalc") || !U::AddChild(body, row)) {
+        *why = "the Copy to Custom row's fields could not be set or the row could not be attached";
+        return false;
+    }
+    E::SetWidgetText(text, coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
+    if (!WC::BindClicked(button, &OnCopyClick)) {
+        *why = "the Copy to Custom button's click could not be bound";
+        return false;
+    }
+    g_copyRow.Set(row);
+    g_copyButton.Set(button);
+    return true;
+}
+
+bool EndSection(int section, void* settings, void* body, const char** why) {
+    if (section != kNameplates || !Where().found) return true;
+    void* const box = NS::Spawn(L"SizeBox", body);
+    void* const border = box ? NS::Spawn(L"Border", box) : nullptr;
+    void* const vbox = border ? NS::Spawn(L"VerticalBox", border) : nullptr;
+    void* const caption = vbox ? NS::Spawn(L"TextBlock", vbox) : nullptr;
+    void* const holder = vbox ? NS::Spawn(L"VerticalBox", vbox) : nullptr;
+    const ue_wrap::FLinearColor flat{0.04f, 0.04f, 0.05f, 1.f};
+    if (!holder || !U::CallOneValue(border, L"Border", L"SetBrushColor", &flat, sizeof(flat)) || !U::SetContent(border, vbox) ||
+        !U::SetContent(box, border)) {
+        *why = "the preview's box could not be made";
+        return false;
+    }
+    U::SetSizeBoxHeight(box, kPreviewPx);
+    U::StyleTextBlock(caption, 14, NS::Text(), 1, U::FontFace::Ui);
+    E::SetWidgetText(caption, coop::text::FromUtf8Lossy(l10n::T("Preview (enlarged)")).c_str());
+    if (!NS::AddVFill(vbox, caption, 0.f, NS::kCenter, NS::kFill) || !NS::AddVFill(vbox, holder, 1.f, NS::kCenter, NS::kCenter) ||
+        !U::AddChild(body, box)) {
+        *why = "the preview's box could not be attached";
+        return false;
+    }
+    g_previewBox.Set(box);
+    g_holder.Set(holder);
+    g_outer.Set(settings);
+    // A plate held from before belonged to another holder (another screen): it is gone with it, and this holder starts empty.
+    g_plate = NC::Composed{};
+    g_plateSaid = false;
+    return true;
+}
+
+bool Closed(size_t index) {
+    if (g_gateOff || !IsElement(index)) return false;
+    return g_filling || !g_open;
+}
+
+void OnStaged(size_t index) {
+    const Places& w = Where();
+    if (!w.found || (index != w.preset && !IsElement(index))) return;
+    if (index == w.preset) RefreshGate();
+    Preview();
+}
+
+void OnFilled() {
+    RefreshGate();
+    Preview();
+}
+
+void OnUnmade() {
+    g_copyRow.Reset();
+    g_copyButton.Reset();
+    g_previewBox.Reset();
+    g_holder.Reset();
+    g_outer.Reset();
+    g_plate = NC::Composed{};
+    g_plateSaid = false;
+    g_open = false;
+    g_filling = false;
+}
+
+void Register() {
+    part::Hooks h;
+    h.afterRow = &AfterRow;
+    h.endSection = &EndSection;
+    h.filled = &OnFilled;
+    h.staged = &OnStaged;
+    h.closed = &Closed;
+    h.unmade = &OnUnmade;
+    part::Register(h);
+}
+
+void Copy() {
+    const Places& w = Where();
+    if (!w.found) return;
+    const PS::PresetId id = ShownPreset();
+    if (id == PS::PresetId::Custom) return;   // the rows already are Custom's
+    const PS::PlateSpec& spec = PS::Preset(id);
+    for (int k = 0; k < PS::kElementCount; ++k) StageToken(w.element[k], PS::ElementToken(spec, static_cast<PS::Element>(k)));
+    StageToken(w.preset, PS::PresetToken(PS::PresetId::Custom));
+    g_filling = true;
+    FillToken(w.preset, PS::PresetToken(PS::PresetId::Custom));
+    g_filling = false;
+    RefreshGate();
+    Preview();
+    UE_LOGI("%s: COPY staged the %s style's rows into Custom", kTag, PS::PresetToken(id));
+}
+
+}  // namespace detail::nameplates
+
+int NameplatePreviewHealth() {
+    const ui::nameplate_compose::Composed& c = detail::nameplates::g_plate;
+    if (!c.root) return -1;
+    if (c.barFill) return 3;
+    if (c.healthDim) return 2;
+    return c.healthText ? 1 : 0;
+}
+
+
+bool DevNameplatePick(const coop::config_registry::Row* row, const std::string& token) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].row == row) {
+            detail::FillToken(i, token);
+            detail::OnChange(i);
+            return true;
+        }
+    return false;
+}
+
+
+void* NameplateCopyButton() { return detail::nameplates::g_copyButton.Get(); }
+
+void* NameplatePreviewBox() { return detail::nameplates::g_previewBox.Get(); }
+
+void DevNameplateGateOff(bool off) { detail::nameplates::g_gateOff = off; }
+
+void DevDropStage() {
+    detail::DropStage();
+    detail::FillAll();
+}
+
+}  // namespace ui::mod_settings

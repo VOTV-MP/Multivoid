@@ -209,7 +209,7 @@ bool OpenAt(const CR::Row& row, settings_door::BackFn back) {
     g_row = &row;
     g_back = back;
     g_returning = back != nullptr;
-    if (!detail::PressSettings(menu)) {
+    if (!ui::mod_settings::PressSettings(menu)) {
         g_row = nullptr;
         g_returning = false;
         UE_LOGW("%s: the menu's Settings button could not be pressed", kLog);

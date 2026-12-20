@@ -10,6 +10,7 @@
 #include "ui/mod_settings/mod_settings.h"
 
 #include "mod_settings_binds_detail.h"
+#include "mod_settings_nameplates.h"
 #include "mod_settings_profile.h"
 
 #include "ui/native_screen.h"
@@ -114,6 +115,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     }
     s = Section();
     profile::OnUnmade();
+    nameplates::OnUnmade();
     DropStage();
     // The screen collects its rows a moment after it is made; a press that comes before that leaves the sections to the next one.
     if (ue_wrap::field_io::ArrayPropertyNum(screen, L"sliders") <= 0) {
@@ -233,6 +235,7 @@ void TryInstall() {
     if (now < g_nextTryMs) return;
     g_nextTryMs = now + kTryEveryMs;
     ++g_tries;
+    if (g_tries == 1) nameplates::Register();   // the section's hooks go into the shared layer's table, once
     bool pending = false;
     for (W& w : g_w) {
         if (w.state != State::Pending) continue;
@@ -280,8 +283,9 @@ const char* BindsObserverMissing() {
     return nullptr;
 }
 
-bool PressSettings(void* menu) { return ue_wrap::engine::CallBoundEvent(menu, kMsOpen.Name()); }
 }  // namespace detail
+
+bool PressSettings(void* menu) { return ue_wrap::engine::CallBoundEvent(menu, detail::kMsOpen.Name()); }
 
 void OnFrameTail() {
     if (!detail::g_installed) detail::TryInstall();

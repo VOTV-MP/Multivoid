@@ -47,12 +47,22 @@ enum class Pace { Wait, Done, Invalid };
 // log. Game thread.
 namespace scroll {
 Pace ToTop(void* scroll, void* w, bool& requested, const char* what, const char*& why);
+// The same, with the place in the view named: ue_wrap::umg::ScrollWhere::BottomOrRight puts a widget at the foot of the view, so
+// what stands above it shows as far as the view reaches.
+Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char*& why, ue_wrap::umg::ScrollWhere where);
 }
 
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm.
 enum class RedArm { Off, Back, Binds, Escape };
 RedArm RedNow();
+
+// The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are
+// closed under every style but Custom and show that style's values), the Copy to Custom staging, Back, and the preview's tree. Once
+// per frame tail while the arm is on. Game thread.
+namespace nameplates {
+void OnFrameTail();
+}
 
 // The binds arm: the drill that opens Settings and its Binds screen with posted clicks, gives our push-to-talk row a key, presses its
 // reset, the game's own Reset and the screen's Back, and says whether the game's input mappings stayed as they were and the

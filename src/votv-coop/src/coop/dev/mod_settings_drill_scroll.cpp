@@ -55,14 +55,15 @@ bool Settled(void* scroll, void* w, const char* what) {
 
 }  // namespace
 
-// The request is held by the scroll box until it can be honoured, so it is made once and the view is read after.
-Pace ToTop(void* scroll, void* w, bool& requested, const char* what, const char*& why) {
+// The widget is scrolled to `where` in the view and read as settled. The request is held by the scroll box until it can be
+// honoured, so it is made once and the view is read after.
+Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char*& why, U::ScrollWhere where) {
     if (!requested) {
         SayRect(scroll, "before the scroll", what, w);
         g_top = -1e9f;
         g_said = false;
         g_since = ::GetTickCount64();
-        requested = U::ScrollWidgetIntoView(scroll, w, false, U::ScrollWhere::TopOrLeft);
+        requested = U::ScrollWidgetIntoView(scroll, w, false, where);
         if (!requested) {
             std::snprintf(g_why, sizeof(g_why), "the scroll box did not take the request to show the %s row", what);
             why = g_why;
@@ -82,6 +83,10 @@ Pace ToTop(void* scroll, void* w, bool& requested, const char* what, const char*
                   double(stl.Y), double(ssz.X), double(ssz.Y));
     why = g_why;
     return Pace::Invalid;
+}
+
+Pace ToTop(void* scroll, void* w, bool& requested, const char* what, const char*& why) {
+    return ToView(scroll, w, requested, what, why, U::ScrollWhere::TopOrLeft);
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail::scroll

@@ -36,7 +36,8 @@ using OptionsFn = void (*)(std::vector<Option>& out);
 
 // One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
 // number at the row's decimals, an enum or string token); `write` and `reset` are the writers the F1 pane of that row used. A text
-// row has no `reset` (null): the game's Reset keeps what the player typed. `reset` says whether it set anything (a row at its default is left).
+// row (and a nameplate Custom row) has no `reset` (null): the game's Reset keeps what the player typed or chose. `reset` says whether it set
+// anything (a row at its default is left).
 struct Entry {
     Kind        kind;
     int         section;
@@ -68,6 +69,8 @@ enum SectionId : int {
 #define MS_FLOAT(...)
 #define MS_ENUM(...)
 #define MS_FAILCLOSED(...)
+#define MS_FAILCLOSED_KEPT(...)
+#define MS_CHECK_KEPT(...)
 #define MS_PICK(...)
 #define MS_TEXT(...)
 #define MS_NICK(...)
@@ -81,6 +84,8 @@ enum SectionId : int {
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED
+#undef MS_FAILCLOSED_KEPT
+#undef MS_CHECK_KEPT
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK
@@ -97,6 +102,8 @@ enum : size_t {
 #define MS_FLOAT(...) + 1
 #define MS_ENUM(...) + 1
 #define MS_FAILCLOSED(...) + 1
+#define MS_FAILCLOSED_KEPT(...) + 1
+#define MS_CHECK_KEPT(...) + 1
 #define MS_PICK(...) + 1
 #define MS_TEXT(...) + 1
 #define MS_NICK(...) + 1
@@ -110,6 +117,8 @@ enum : size_t {
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED
+#undef MS_FAILCLOSED_KEPT
+#undef MS_CHECK_KEPT
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK
@@ -188,6 +197,11 @@ struct Events {
 Events& Ev();
 // A row's widget changed: its value is staged, or unstaged when it is the row's own value again.
 void OnChange(size_t index);
+// The value staged for a row, false when none is (mod_settings_stage.cpp). The nameplate section reads it to show a style that
+// is not applied yet.
+bool StagedToken(size_t index, std::string& out);
+// `token` staged for a row as a change of its widget would be (the widget is not read, nor set); an unchanged value unstages.
+void StageToken(size_t index, const std::string& token);
 // The game's Apply: every staged value is written through its row's writer, then the rows are filled again.
 void OnApply();
 // The game's Back: the stage is dropped.
@@ -202,8 +216,5 @@ void OnOpen();
 // The observers (mod_settings_watch.cpp) the Binds screen's hold relies on: its button, its Back, and the settings screen's Back and
 // the menu's Settings button. Null when every one is live, else the label of the first that is not.
 const char* BindsObserverMissing();
-// The menu's Settings button pressed as the player presses it: its bound event, run on `menu`. False when the call was refused.
-// (mod_settings_watch.cpp, which holds the stub's name once.)
-bool PressSettings(void* menu);
 
 }  // namespace ui::mod_settings::detail

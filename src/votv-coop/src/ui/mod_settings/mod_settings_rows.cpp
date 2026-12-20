@@ -154,6 +154,51 @@ void OptionsFonts(std::vector<Option>& out) {
     }
 }
 
+// The nameplate style's choices: the tokens are the rows' own (coop/player/plate_style).
+void OptionsPlatePreset(std::vector<Option>& out) {
+    out.push_back({"minimal", Wide(l10n::T("Minimal"))});
+    out.push_back({"hud", Wide(l10n::T("HUD stats"))});
+    out.push_back({"terminal", Wide(l10n::T("Terminal"))});
+    out.push_back({"classic", Wide(l10n::T("Classic bar"))});
+    out.push_back({"custom", Wide(l10n::T("Custom"))});
+}
+
+void OptionsPlateNameFont(std::vector<Option>& out) {
+    out.push_back({"ui", Wide(l10n::T("Menu"))});
+    out.push_back({"terminal", Wide(l10n::T("Terminal"))});
+}
+
+void OptionsPlateNameColour(std::vector<Option>& out) {
+    out.push_back({"own", Wide(l10n::T("Own colour"))});
+    out.push_back({"white", Wide(l10n::T("White"))});
+}
+
+void OptionsPlateHealth(std::vector<Option>& out) {
+    out.push_back({"off", Wide(l10n::T("Hidden"))});
+    out.push_back({"number", Wide(l10n::T("Number"))});
+    out.push_back({"hurt", Wide(l10n::T("When hurt"))});
+    out.push_back({"sticks", Wide(l10n::T("Sticks"))});
+    out.push_back({"bar", Wide(l10n::T("Bar"))});
+}
+
+void OptionsPlateHealthPlace(std::vector<Option>& out) {
+    out.push_back({"above", Wide(l10n::T("Above name"))});
+    out.push_back({"below", Wide(l10n::T("Below name"))});
+    out.push_back({"under_stats", Wide(l10n::T("Below stats"))});
+    out.push_back({"stats", Wide(l10n::T("With stats"))});
+}
+
+void OptionsPlateHealthColours(std::vector<Option>& out) {
+    out.push_back({"ramp", Wide(l10n::T("White-red"))});
+    out.push_back({"red", Wide(l10n::T("Red"))});
+    out.push_back({"greenred", Wide(l10n::T("Green-red"))});
+}
+
+void OptionsPlateBackdrop(std::vector<Option>& out) {
+    out.push_back({"off", Wide(l10n::T("None"))});
+    out.push_back({"box", Wide(l10n::T("Dark box"))});
+}
+
 }  // namespace
 
 const SectionInfo* Sections(size_t& count) {
@@ -163,6 +208,8 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_FLOAT(...)
 #define MS_ENUM(...)
 #define MS_FAILCLOSED(...)
+#define MS_FAILCLOSED_KEPT(...)
+#define MS_CHECK_KEPT(...)
 #define MS_PICK(...)
 #define MS_TEXT(...)
 #define MS_NICK(...)
@@ -176,6 +223,8 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED
+#undef MS_FAILCLOSED_KEPT
+#undef MS_CHECK_KEPT
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK
@@ -214,6 +263,13 @@ const Entry* Entries(size_t& count) {
     MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, EnumAccess<CR::rows::id>)
 #define MS_FAILCLOSED(id, sec, label, desc, opts) \
     MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, FailClosedAccess<CR::rows::id>)
+// The nameplate Custom rows are kept by the game's Reset: it sets the style back to Minimal and leaves what Custom holds as chosen.
+#define MS_CHECK_KEPT(id, sec, label, desc) \
+    {Kind::Check, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &FlagAccess<CR::rows::id>::Read, \
+     &FlagAccess<CR::rows::id>::Write, nullptr, Link::None},
+#define MS_FAILCLOSED_KEPT(id, sec, label, desc, opts) \
+    {Kind::Combo, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, &opts, &FailClosedAccess<CR::rows::id>::Read, \
+     &FailClosedAccess<CR::rows::id>::Write, nullptr, Link::None},
 #define MS_PICK(id, sec, label, desc, opts) \
     MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, StringAccess<CR::rows::id>)
 #define MS_TEXT(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, StringAccess<CR::rows::id>)
@@ -233,6 +289,8 @@ const Entry* Entries(size_t& count) {
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED
+#undef MS_FAILCLOSED_KEPT
+#undef MS_CHECK_KEPT
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK

@@ -435,6 +435,9 @@ msgstr "[[(your server)]]"
 msgid "2nd Victor server break"
 msgstr "[[2nd Victor server break]]"
 
+msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
+msgstr "[[A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom.]]"
+
 msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
 msgstr "[[A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute.]]"
 
@@ -471,6 +474,9 @@ msgstr "[[ATV boobytrap (car.trap = true)]]"
 
 msgid "ATV teleport"
 msgstr "[[ATV teleport]]"
+
+msgid "Above name"
+msgstr "[[Above name]]"
 
 msgid "Actions"
 msgstr "[[Actions]]"
@@ -562,6 +568,9 @@ msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
 msgid "Back"
 msgstr "[[Back]]"
 
+msgid "Backdrop"
+msgstr "[[Backdrop]]"
+
 msgid "Ban player"
 msgstr "[[Ban player]]"
 
@@ -570,6 +579,15 @@ msgstr "[[Ban...]]"
 
 msgid "Banned"
 msgstr "[[Banned]]"
+
+msgid "Bar"
+msgstr "[[Bar]]"
+
+msgid "Below name"
+msgstr "[[Below name]]"
+
+msgid "Below stats"
+msgstr "[[Below stats]]"
 
 msgid "Bind"
 msgstr "[[Bind]]"
@@ -606,6 +624,9 @@ msgstr "[[Change the voice keys in Settings, under Binds.]]"
 msgid "Chat"
 msgstr "[[Chat]]"
 
+msgid "Chat bubble"
+msgstr "[[Chat bubble]]"
+
 msgid "Cheats"
 msgstr "[[Cheats]]"
 
@@ -614,6 +635,9 @@ msgstr "[[Check for an update]]"
 
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "[[Checking your saved keybinds against the game's keys...]]"
+
+msgid "Classic bar"
+msgstr "[[Classic bar]]"
 
 msgid "Clear keybind"
 msgstr "[[Clear keybind]]"
@@ -689,6 +713,9 @@ msgstr "[[Copied]]"
 
 msgid "Copy"
 msgstr "[[Copy]]"
+
+msgid "Copy to Custom"
+msgstr "[[Copy to Custom]]"
 
 msgid "Cosmetic"
 msgstr "[[Cosmetic]]"
@@ -801,6 +828,9 @@ msgstr "[[Cyan]]"
 msgid "Dangerous"
 msgstr "[[Dangerous]]"
 
+msgid "Dark box"
+msgstr "[[Dark box]]"
+
 #, c-format
 msgid "Day %d"
 msgstr "[[Day %d]]"
@@ -901,6 +931,9 @@ msgstr "[[Fallen players fall as the plush Kel]]"
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
 
+msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
+msgstr "[[Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply.]]"
+
 #, c-format
 msgid "Finding a route to %s"
 msgstr "[[Finding a route to %s]]"
@@ -954,11 +987,29 @@ msgstr "[[Graphics API: %s]]"
 msgid "Green"
 msgstr "[[Green]]"
 
+msgid "Green-red"
+msgstr "[[Green-red]]"
+
 msgid "Grey"
 msgstr "[[Grey]]"
 
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.]]"
+
+msgid "HUD stats"
+msgstr "[[HUD stats]]"
+
+msgid "Health"
+msgstr "[[Health]]"
+
+msgid "Health colours"
+msgstr "[[Health colours]]"
+
+msgid "Health position"
+msgstr "[[Health position]]"
+
+msgid "Hidden"
+msgstr "[[Hidden]]"
 
 msgid "Hide"
 msgstr "[[Hide]]"
@@ -1002,6 +1053,9 @@ msgstr "[[How many players this server seats, you included. Applies to the next 
 
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
 msgstr "[[How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin.]]"
+
+msgid "How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom."
+msgstr "[[How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom.]]"
 
 msgid "ID"
 msgstr "[[ID]]"
@@ -1115,6 +1169,9 @@ msgstr "[[Makes your microphone louder or quieter, in decibels.]]"
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
+msgid "Menu"
+msgstr "[[Menu]]"
+
 msgid "Menu / panels"
 msgstr "[[Menu / panels]]"
 
@@ -1129,6 +1186,9 @@ msgstr "[[Microphone]]"
 
 msgid "Microphone boost"
 msgstr "[[Microphone boost]]"
+
+msgid "Minimal"
+msgstr "[[Minimal]]"
 
 msgid "Mod install problem"
 msgstr "[[Mod install problem]]"
@@ -1209,6 +1269,9 @@ msgstr "[[Name colour]]"
 
 msgid "Name colour, exact (#RRGGBB)"
 msgstr "[[Name colour, exact (#RRGGBB)]]"
+
+msgid "Name font"
+msgstr "[[Name font]]"
 
 msgid "Nameplate: hidden from other players"
 msgstr "[[Nameplate: hidden from other players]]"
@@ -1301,6 +1364,9 @@ msgstr "[[No servers right now]]"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 
+msgid "None"
+msgstr "[[None]]"
+
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr "[[Not active: this key has not been checked against the game's keys.]]"
 
@@ -1345,11 +1411,14 @@ msgstr "[[Nothing matches that.]]"
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
+msgid "Number"
+msgstr "[[Number]]"
+
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
 
-msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
-msgstr "[[Off: other players no longer see the floating name and health bar over your head, including players who join later.]]"
+msgid "Off: other players no longer see the floating name and health over your head, including players who join later."
+msgstr "[[Off: other players no longer see the floating name and health over your head, including players who join later.]]"
 
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "[[Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers.]]"
@@ -1402,6 +1471,9 @@ msgstr "[[Orange]]"
 
 msgid "Other"
 msgstr "[[Other]]"
+
+msgid "Own colour"
+msgstr "[[Own colour]]"
 
 msgid "Password"
 msgstr "[[Password]]"
@@ -1506,6 +1578,9 @@ msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
 
 msgid "Press key..."
 msgstr "[[Press key...]]"
+
+msgid "Preview (enlarged)"
+msgstr "[[Preview (enlarged)]]"
 
 msgid "Prop"
 msgstr "[[Prop]]"
@@ -1722,6 +1797,9 @@ msgstr "[[Show]]"
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr "[[Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting.]]"
 
+msgid "Show hunger"
+msgstr "[[Show hunger]]"
+
 msgid "Show in folder"
 msgstr "[[Show in folder]]"
 
@@ -1746,6 +1824,9 @@ msgstr "[[Show only what I already have]]"
 msgid "Show other players' actions"
 msgstr "[[Show other players' actions]]"
 
+msgid "Show ping"
+msgstr "[[Show ping]]"
+
 msgid "Show player events as popups"
 msgstr "[[Show player events as popups]]"
 
@@ -1754,6 +1835,9 @@ msgstr "[[Show player names in the server list and search]]"
 
 msgid "Show skin changes"
 msgstr "[[Show skin changes]]"
+
+msgid "Show sleep"
+msgstr "[[Show sleep]]"
 
 #, c-format
 msgid "Showing %1$d of %2$d; refine the search"
@@ -1769,8 +1853,17 @@ msgstr "[[Shows a line when another player changes their skin. It is a popup, or
 msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
 msgstr "[[Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off.]]"
 
+msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
+msgstr "[[Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom.]]"
+
 msgid "Shows a small box with the connection's ping and packet counts."
 msgstr "[[Shows a small box with the connection's ping and packet counts.]]"
+
+msgid "Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."
+msgstr "[[Shows how fed the player is, with the game's hunger icon. Open while the style is Custom.]]"
+
+msgid "Shows how rested the player is, with the game's stamina icon. Open while the style is Custom."
+msgstr "[[Shows how rested the player is, with the game's stamina icon. Open while the style is Custom.]]"
 
 msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
 msgstr "[[Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead.]]"
@@ -1786,6 +1879,12 @@ msgstr "[[Shows servers that run a different game version or mod build than your
 
 msgid "Shows servers with nobody in them but the host."
 msgstr "[[Shows servers with nobody in them but the host.]]"
+
+msgid "Shows the player's ping after the name. Open while the style is Custom."
+msgstr "[[Shows the player's ping after the name. Open while the style is Custom.]]"
+
+msgid "Shows what the player says in chat as a bubble over the plate. Open while the style is Custom."
+msgstr "[[Shows what the player says in chat as a bubble over the plate. Open while the style is Custom.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
@@ -1848,8 +1947,14 @@ msgstr "[[Starting multiplayer...]]"
 msgid "Stats"
 msgstr "[[Stats]]"
 
+msgid "Sticks"
+msgstr "[[Sticks]]"
+
 msgid "Story"
 msgstr "[[Story]]"
+
+msgid "Style"
+msgstr "[[Style]]"
 
 msgid "Sun position"
 msgstr "[[Sun position]]"
@@ -1886,6 +1991,9 @@ msgstr "[[Teleport to them]]"
 
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "[[Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
+
+msgid "Terminal"
+msgstr "[[Terminal]]"
 
 msgid "That can't be done right now."
 msgstr "[[That can't be done right now.]]"
@@ -1977,6 +2085,12 @@ msgstr "[[The ban file has entries this version cannot read, so bans made now la
 msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
 msgstr "[[The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in.]]"
 
+msgid "The colour of the name: the one that player picked, or plain white. Open while the style is Custom."
+msgstr "[[The colour of the name: the one that player picked, or plain white. Open while the style is Custom.]]"
+
+msgid "The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom."
+msgstr "[[The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom.]]"
+
 msgid "The connection fell too far behind and was closed."
 msgstr "[[The connection fell too far behind and was closed.]]"
 
@@ -1994,6 +2108,9 @@ msgstr "[[The device other players' voices play on. It is used only while voices
 
 msgid "The download of the host's world stopped part way through."
 msgstr "[[The download of the host's world stopped part way through.]]"
+
+msgid "The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom."
+msgstr "[[The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom.]]"
 
 msgid "The font of the chat."
 msgstr "[[The font of the chat.]]"
@@ -2493,6 +2610,9 @@ msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer
 msgid "Voice disconnected"
 msgstr "[[Voice disconnected]]"
 
+msgid "Voice icon"
+msgstr "[[Voice icon]]"
+
 msgid "Voice off"
 msgstr "[[Voice off]]"
 
@@ -2545,14 +2665,23 @@ msgstr "[[Weather]]"
 msgid "What happened"
 msgstr "[[What happened]]"
 
+msgid "What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown."
+msgstr "[[What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown.]]"
+
 msgid "What you expected"
 msgstr "[[What you expected]]"
 
 msgid "When"
 msgstr "[[When]]"
 
+msgid "When hurt"
+msgstr "[[When hurt]]"
+
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
+
+msgid "Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom."
+msgstr "[[Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom.]]"
 
 msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
 msgstr "[[Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds.]]"
@@ -2569,11 +2698,17 @@ msgstr "[[Whispering]]"
 msgid "White"
 msgstr "[[White]]"
 
+msgid "White-red"
+msgstr "[[White-red]]"
+
 msgid "Who may join"
 msgstr "[[Who may join]]"
 
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed.]]"
+
+msgid "With stats"
+msgstr "[[With stats]]"
 
 msgid "World"
 msgstr "[[World]]"
@@ -3303,6 +3438,10 @@ msgstr "[[Multiplayer: General]]"
 msgctxt "settings section"
 msgid "Multiplayer: Interface"
 msgstr "[[Multiplayer: Interface]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Nameplates"
+msgstr "[[Multiplayer: Nameplates]]"
 
 msgctxt "settings section"
 msgid "Multiplayer: Profile"

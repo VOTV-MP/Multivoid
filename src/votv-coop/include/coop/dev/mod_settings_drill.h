@@ -1,5 +1,4 @@
 // coop/dev/mod_settings_drill.h -- [dev] the drill of the mod's settings section in the game's own Settings screen.
-//
 // Ini mod_settings_drill=menu (VOTVCOOP_DEV_MOD_SETTINGS_DRILL), solo at the main menu, with drill_cursor on: opens the screen through
 // the main menu's own Settings handler and presses with posted mouse messages (coop/dev/posted_click). Leg 1, change and Apply: one
 // row of each kind (check, slider, combo, text) is changed, then Apply; PASS when the config holds each value, each Subscribe fired and
@@ -11,8 +10,8 @@
 // mod-settings-binds`; the reds end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
 // profile (mod_settings_drill_profile.cpp): the Profile section's skin pictures, skin and name colour picks, Apply, Reset and Back, `rig:
 // VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
-// headers (mod_settings_drill_headers.cpp): the cut check proved on a header given a text no view holds, then each header judged
-// (prefix, text as built, not cut) and held for a picture, `rig: VERDICT mod-settings-headers (language <tag>)`.
+// headers (mod_settings_drill_headers.cpp): each header's prefix, text and cut, `rig: VERDICT mod-settings-headers (language <tag>)`.
+// nameplates (mod_settings_drill_nameplates.cpp): the Nameplates section, `rig: VERDICT mod-settings-nameplates`.
 #pragma once
 
 namespace coop::dev::mod_settings_drill {

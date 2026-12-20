@@ -4,6 +4,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
+#include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
 #include "ue_wrap/core/log.h"
@@ -51,6 +52,7 @@ void OnChange(size_t i) {
     Events& ev = Ev();
     ev.lastRow = static_cast<int>(i);
     ++ev.changeSeq;
+    if (part::Closed(i)) return;   // the gate: a closed nameplate row stages nothing, whatever its widget did
     if (g_writeThrough) {
         e.write(token);
         return;
@@ -58,6 +60,7 @@ void OnChange(size_t i) {
     // A value the row already holds is no change: the player put it back.
     g_pending[i].has = token != e.read();
     g_pending[i].token = g_pending[i].has ? token : std::string();
+    part::Staged(i);
     if (e.link == Link::None) return;
     // One of the name colour's pair: the other follows (its widget is set; the exact text is staged, the combo is not).
     const profile::LinkAction a = profile::ColourLink(e.link, token);
@@ -89,6 +92,7 @@ void OnApply() {
     for (size_t i = 0; i < n; ++i)
         if (g_pending[i].has) Fill(i);
     Drop();
+    part::Filled();   // the style rows may have changed: the gate and the preview follow
     ++Ev().applySeq;
     UE_LOGI("%s: APPLY wrote %d rows, %d refused", kTag, wrote, refused);
 }
@@ -115,8 +119,25 @@ void OnReset() {
     Drop();
     FillAll();
     ++Ev().resetSeq;
-    UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and kept %zu text rows", kTag, reset, n - reset - kept,
-            kept);
+    UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and kept %zu rows the player chose", kTag, reset,
+            n - reset - kept, kept);
+}
+
+bool StagedToken(size_t i, std::string& out) {
+    if (i >= kEntryCount || !g_pending[i].has) return false;
+    out = g_pending[i].token;
+    return true;
+}
+
+void StageToken(size_t i, const std::string& token) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    if (i >= n) return;
+    Events& ev = Ev();
+    ev.lastRow = static_cast<int>(i);
+    ++ev.changeSeq;
+    g_pending[i].has = token != entries[i].read();
+    g_pending[i].token = g_pending[i].has ? token : std::string();
 }
 
 void OnOpen() {
