@@ -9,7 +9,6 @@
 #include "l10n/mark.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
-#include "ui/voice_panel_players.h"
 
 #include "imgui.h"
 
@@ -112,13 +111,12 @@ void Render() {
             ImGui::End();
             return;  // closeOnX writes the X back on the way out
         }
-        // Two columns: the settings, then every other player's volume (voice_panel_players). The column is the table's, so each stays its width.
-        if (!ImGui::BeginTable("##voicepanel", 2, ImGuiTableFlags_SizingFixedFit)) {
+        // One column: the settings. The table keeps the column its width.
+        if (!ImGui::BeginTable("##voicepanel", 1, ImGuiTableFlags_SizingFixedFit)) {
             ImGui::End();
             return;
         }
         ImGui::TableSetupColumn("##settings", ImGuiTableColumnFlags_WidthFixed, S(370.0f));
-        ImGui::TableSetupColumn("##players", ImGuiTableColumnFlags_WidthFixed, S(370.0f));
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         if (!s.captureOk)
@@ -194,8 +192,6 @@ void Render() {
                 l10n::Fmt(line, sizeof(line), l10n::T("Voice range: %s (set by the host)"), range);
             ImGui::TextDisabled("%s", line);
         }
-        ImGui::TableSetColumnIndex(1);
-        ui::voice_panel_players::Draw(s);
         ImGui::EndTable();
     }
     ImGui::End();

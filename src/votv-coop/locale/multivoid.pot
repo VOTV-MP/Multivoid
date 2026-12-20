@@ -390,11 +390,6 @@ msgstr ""
 msgid "%d on the host's network"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-#, c-format
-msgid "%d online"
-msgstr ""
-
 #: src/ui/pause_players_status.cpp
 #, c-format
 msgid "%d player"
@@ -471,10 +466,6 @@ msgstr ""
 msgid "(food, sleep and health)"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "(hidden -- friends join by invite/IP)"
-msgstr ""
-
 #: src/ui/cheat_entities_pane.cpp
 msgid "(it goes for that player, not for you)"
 msgstr ""
@@ -495,10 +486,6 @@ msgstr ""
 msgid "(no nick)"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "(others can find your game)"
-msgstr ""
-
 #: src/ui/cheat_world_pane.cpp
 msgid "(the clients follow)"
 msgstr ""
@@ -515,7 +502,7 @@ msgstr ""
 msgid "(untested game version)"
 msgstr ""
 
-#: src/ui/pause_players_pool.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_pool.cpp
 msgid "(you)"
 msgstr ""
 
@@ -608,11 +595,11 @@ msgstr ""
 msgid "Already starting..."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 msgid "Also refuse their address"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr ""
 
@@ -690,10 +677,6 @@ msgstr ""
 
 #: src/ui/host_session_settings_build.cpp src/ui/pause_players_page.cpp
 msgid "Back"
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgid "Ban (permanent)"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -786,10 +769,6 @@ msgstr ""
 msgid "Click to assign a keybind to this event."
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "Click to mute your mic"
-msgstr ""
-
 #: src/ui/cheat_world_pane.cpp
 msgid "Clock"
 msgstr ""
@@ -823,7 +802,7 @@ msgstr ""
 msgid "Complete now"
 msgstr ""
 
-#: src/ui/pause_players_band.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_band.cpp
 msgid "Confirm ban"
 msgstr ""
 
@@ -845,7 +824,7 @@ msgstr ""
 msgid "Connecting to %s"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
+#: src/ui/pause_players_details.cpp src/ui/server_browser_pane.cpp
 msgid "Connection"
 msgstr ""
 
@@ -1041,10 +1020,6 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-msgid "Disconnected now and refused whenever they rejoin."
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show custom content"
 msgstr ""
@@ -1148,10 +1123,6 @@ msgstr ""
 msgid "Files that will be included"
 msgstr ""
 
-#: src/ui/voice_panel_players.cpp
-msgid "Filter by name"
-msgstr ""
-
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Finding a route to %s"
@@ -1226,10 +1197,6 @@ msgstr ""
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "HOST"
-msgstr ""
-
 #: src/ui/pause_players_status.cpp
 msgid "Hide"
 msgstr ""
@@ -1284,7 +1251,7 @@ msgstr ""
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 msgid "ID"
 msgstr ""
 
@@ -1341,11 +1308,6 @@ msgstr ""
 
 #: src/ui/pause_players_band.cpp
 msgid "Kick"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-#, c-format
-msgid "Kick %s?"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1441,7 +1403,7 @@ msgstr ""
 msgid "Menu / panels"
 msgstr ""
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel.cpp
+#: src/ui/voice_panel.cpp
 msgid "Mic"
 msgstr ""
 
@@ -1507,7 +1469,7 @@ msgstr ""
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr ""
 
-#: src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/ui/pause_players_details.cpp
 msgid "Mute for me"
 msgstr ""
 
@@ -1517,10 +1479,6 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "Mute my microphone"
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgid "Muted for you (click for volume)"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1634,10 +1592,6 @@ msgstr ""
 msgid "No microphone -- voice is receive-only."
 msgstr ""
 
-#: src/ui/voice_panel_players.cpp
-msgid "No other players"
-msgstr ""
-
 #: src/ui/voice_panel.cpp
 msgid "No output device -- you can't hear voice."
 msgstr ""
@@ -1652,14 +1606,6 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "No players listed"
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgid "No players."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "No remote players connected."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1760,10 +1706,6 @@ msgstr ""
 msgid "On the radio"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Online"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Online services"
 msgstr ""
@@ -1817,10 +1759,6 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "PLAYERS"
-msgstr ""
-
 #: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr ""
@@ -1839,7 +1777,7 @@ msgstr ""
 msgid "Peers: %d"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, c-format
 msgid "Permanently ban %s?"
 msgstr ""
@@ -1872,7 +1810,7 @@ msgstr ""
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_details.cpp
 msgid "Ping"
 msgstr ""
 
@@ -1884,7 +1822,7 @@ msgstr ""
 msgid "Play voices through the game's sound"
 msgstr ""
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp
 msgid "Player"
 msgstr ""
 
@@ -1895,7 +1833,7 @@ msgid ""
 "Address %2$s"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, c-format
 msgid "Player id %s"
 msgstr ""
@@ -1912,7 +1850,7 @@ msgstr ""
 msgid "Player tools"
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp src/ui/voice_panel_players.cpp
+#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp
 msgid "Players"
 msgstr ""
 
@@ -2038,7 +1976,7 @@ msgstr ""
 msgid "Remember for this server"
 msgstr ""
 
-#: src/coop/dispatch/event_feed.cpp src/ui/admin_panel.cpp src/ui/cheat_player_picker.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 msgid "Remote player"
 msgstr ""
 
@@ -2156,11 +2094,6 @@ msgstr ""
 msgid "Selected: %s"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-#, c-format
-msgid "Send %s to the crematorium?"
-msgstr ""
-
 #: src/ui/pause_players_band.cpp
 msgid "Send to the crematorium..."
 msgstr ""
@@ -2226,7 +2159,7 @@ msgstr ""
 msgid "Show in folder"
 msgstr ""
 
-#: src/ui/pause_players_status.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_status.cpp
 msgid "Show in server browser"
 msgstr ""
 
@@ -2418,10 +2351,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Teleport everyone to me"
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgid "Teleport to me"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -2907,10 +2836,6 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-msgid "Their identity is not proved yet."
-msgstr ""
-
 #: src/ui/pause_players_details.cpp
 msgid "Their voice, for you"
 msgstr ""
@@ -2922,14 +2847,6 @@ msgstr ""
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "They are disconnected from this session."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "They are sent to the crematorium and kicked after the burn."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -3211,10 +3128,6 @@ msgstr ""
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "V: voice settings"
-msgstr ""
-
 #: src/ui/world_rules_panel.cpp
 msgid "Value"
 msgstr ""
@@ -3233,10 +3146,6 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgid "Voice connected (click for volume)"
 msgstr ""
 
 #: src/ui/voice_icons.cpp
@@ -3472,10 +3381,6 @@ msgstr ""
 msgid "Your last print is still running."
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "Your mic is muted -- click to unmute"
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "Your mod build differs from the host's."
 msgstr ""
@@ -3486,15 +3391,6 @@ msgstr ""
 
 #: src/coop/object_content/kinds/custom_picture_names.cpp
 msgid "Your own pictures are not shared: pick one from the host's."
-msgstr ""
-
-#: src/ui/voice_panel_players.cpp
-msgid "Your own volume for each player's voice; only you hear the change."
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-#, c-format
-msgid "Your player id %s"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -3834,16 +3730,8 @@ msgstr ""
 msgid "off"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgid "offline"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "opening this menu"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "other build"
 msgstr ""
 
 #: src/ui/server_browser_table.cpp
@@ -4036,10 +3924,6 @@ msgid "the host"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
-msgid "the player list"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
 msgid "the radio"
 msgstr ""
 
@@ -4120,11 +4004,6 @@ msgstr ""
 msgid "voice off"
 msgstr ""
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
-#, c-format
-msgid "volume %.2fx"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "whispering"
 msgstr ""
@@ -4140,16 +4019,6 @@ msgstr ""
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgctxt "cremate"
-msgid "Send to the crematorium"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Actions"
 msgstr ""
 
 #: src/ui/server_settings_pane.cpp
@@ -4170,26 +4039,6 @@ msgstr ""
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
 msgid "Cancel"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Cremate"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Go to them"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Kick"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Kick..."
 msgstr ""
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
@@ -4214,26 +4063,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
-msgid "Restore vitals"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Send to the crematorium"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Send to the crematorium..."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Teleport to me"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
 msgid "Unban"
 msgstr ""
 
@@ -4252,12 +4081,7 @@ msgctxt "field hint"
 msgid "server name"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
-msgctxt "hud"
-msgid "Ban"
-msgstr ""
-
-#: src/ui/loading_screen.cpp src/ui/scoreboard.cpp
+#: src/ui/loading_screen.cpp
 msgctxt "hud"
 msgid "Cancel"
 msgstr ""
@@ -4265,11 +4089,6 @@ msgstr ""
 #: src/ui/config_review_panel.cpp
 msgctxt "hud"
 msgid "Dismiss"
-msgstr ""
-
-#: src/ui/scoreboard.cpp
-msgctxt "hud"
-msgid "Kick"
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp

@@ -716,8 +716,8 @@ CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_p
     "counts, Open port shows its mark and Hosted with: Open port, and the counted game says what the host counted. "
     "'rig: VERDICT connwords'. 'red_pane' (developer red arm, never set) takes the pane's mode word from the link counts "
     "instead of the host's own mode and expects FAIL at the open-port row's pane. 'list' (two peers, on the host) judges the "
-    "five words of the player list and, after peer-world-ready, that the client's measured link reads Local network: "
-    "'rig: VERDICT connwords-list'. 'red_list' (developer red arm, never set) makes the player list's Local network word read "
+    "five words of the Players page and, after peer-world-ready, that the client's measured link reads Local network: "
+    "'rig: VERDICT connwords-list'. 'red_list' (developer red arm, never set) makes the Players page's Local network word read "
     "the old raw LAN and expects FAIL at the first word check. Writes nothing.")
 CFG_ENUM(f1_tour_drill, "f1_tour_drill", "dev", "off", "off|on|red_skip", "VOTVCOOP_F1_TOUR_DRILL",
     "Drill (the host, the client or both, driven by the rig's f1tour verb): after the peer's readiness line "

@@ -147,7 +147,6 @@ ALLOWLIST = [
     "src/ui/mod_settings/mod_settings_rows.cpp",
     "src/ui/multiplayer_menu.cpp",
     "src/ui/net_stats_panel.cpp",
-    "src/ui/player_tools_pane.cpp",
     "src/ui/pause_players.cpp",
     "src/ui/pause_players_band.cpp",
     "src/ui/pause_players_button.cpp",
@@ -155,7 +154,7 @@ ALLOWLIST = [
     "src/ui/pause_players_page.cpp",
     "src/ui/pause_players_pool.cpp",
     "src/ui/pause_players_status.cpp",
-    "src/ui/scoreboard.cpp",
+    "src/ui/player_tools_pane.cpp",
     "src/ui/server_browser_actions.cpp",
     "src/ui/server_browser_filter.cpp",
     "src/ui/server_browser_native.cpp",
@@ -166,7 +165,6 @@ ALLOWLIST = [
     "src/ui/thanks_msgids.inc",
     "src/ui/voice_icons.cpp",
     "src/ui/voice_panel.cpp",
-    "src/ui/voice_panel_players.cpp",
     "src/ui/world_rules_panel.cpp",
 ]
 # The layer itself, which looks strings up on purpose and extracts nothing.

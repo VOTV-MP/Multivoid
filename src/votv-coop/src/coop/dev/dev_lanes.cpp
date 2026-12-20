@@ -227,7 +227,7 @@
 #include "coop/dev/nameplate_probe.h"  // [dev] what a native nameplate costs a host once its client has joined
 #include "coop/dev/skin_thumb_probe.h"  // [dev] what a picture of a skin, drawn from the skin on the preview mannequin, costs
 #include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
-#include "coop/dev/connwords_drill.h"  // [dev] the connection words: the browser rows and pane, and the player list's link words
+#include "coop/dev/connwords_drill.h"  // [dev] the connection words: the browser rows and pane, and the Players page's link words
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/walk_timer.h"
@@ -582,7 +582,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::clean_drill::Tick(&session);  // [dev] the grime lane's clean and leaves arms (a latched enum read when off)
     coop::dev::bucket_drill::Tick(&session);  // [dev] the bucket drill (a latched enum read when off)
     coop::dev::ragdoll_body_drill::Tick(&session);  // [dev] the fallen peer's drill (a latched enum read when off)
-    coop::dev::connwords_drill::TickList();  // [dev] the player list's link words, judged on the host (a latched enum read when off)
+    coop::dev::connwords_drill::TickList();  // [dev] the Players page's link words, judged on the host (a latched enum read when off)
     coop::dev::drive_selftest::Tick();  // [dev] rack-lane e2e circles (single bool read when off; 5 s self-throttle)
     coop::dev::rack_birth_drill::Tick();  // [dev] the rack birth drill (a latched read when off)
     coop::dev::burn_revive_drill::Tick();  // [dev] the burn revive drill (a latched read when off)

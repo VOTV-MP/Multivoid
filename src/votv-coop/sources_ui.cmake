@@ -29,7 +29,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/help_marker.cpp
     src/ui/status_label.cpp
     src/ui/pane_state.cpp
-    src/ui/scoreboard.cpp
     src/ui/link_format.cpp
     src/ui/native_screen.cpp
     src/ui/native_screen_footer.cpp

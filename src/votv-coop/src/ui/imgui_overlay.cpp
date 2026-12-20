@@ -18,7 +18,6 @@
 #include "ui/cheat_event_binds.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
-#include "ui/scoreboard.h"
 #include "ui/boot_warning_dialog.h"
 #include "ui/game_build_dialog.h"
 #include "ui/config_review_panel.h"
@@ -88,19 +87,11 @@ bool    g_lastFrameHeldInput = false;
 std::atomic<bool> g_installed{false};   // hooks installed
 std::atomic<bool> g_imguiReady{false};  // first-present init done (backend live)
 std::atomic<bool> g_visible{false};        // F1 dev menu shown
-std::atomic<bool> g_scoreboard{false};     // player-list scoreboard shown (real tilde key)
-std::atomic<bool> g_scoreboardForced{false};  // VOTVCOOP_SCOREBOARD_OPEN test override (survives focus reset)
-// The player-list key's presses the window procedure met, and the ones it kept from the game.
-std::atomic<uint32_t> g_listKeyPressed{0};
-std::atomic<uint32_t> g_listKeyTaken{0};
 
 // ---- surface state ----
-// The F1 dev menu is always interactive; the tilde player list is interactive for the host (the
-// action board) and a passive peek for clients. Capture = the cursor, the input swallow and the
-// recentre no-op, on whenever an interactive surface is up.
+// The F1 dev menu is always interactive. Capture = the cursor, the input swallow and the recentre no-op, on whenever an
+// interactive surface is up.
 inline bool MenuOpen()    { return g_visible.load(std::memory_order_relaxed); }
-inline bool ScoreOpen()   { return g_scoreboard.load(std::memory_order_relaxed) ||
-                                   g_scoreboardForced.load(std::memory_order_relaxed); }
 inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
 inline bool ConsoleOpen() { return ui::console::IsOpen(); }
 inline bool ChatOpen()    { return ui::chat_input::IsOpen(); }
@@ -113,18 +104,17 @@ inline bool ContentOfferOpen()  { return coop::content_policy::offer_prompt::IsO
 // VOTV's native pause menu is up (a render-thread-safe atomic in multiplayer_menu); the passive HUD
 // and the chat never draw over it.
 inline bool PauseMenuOpen() { return coop::multiplayer_menu::IsPauseMenuOpen(); }
-inline bool AnyOpen()     { return MenuOpen() || ScoreOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
+inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
                                    EndReasonOpen() || BootWarningOpen() || GameBuildOpen() || ConfigReviewOpen() ||
                                    ContentOfferOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
     // drawn surface would only suppress the cursor recentre and the game's input.
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
-    // The surfaces that take the cursor and input; the host scoreboard is one, the client
-    // scoreboard is a passive peek.
+    // The surfaces that take the cursor and input.
     return MenuOpen() || LoadingOpen() || ConsoleOpen() ||
            ChatOpen() || VoiceOpen() || EndReasonOpen() || BootWarningOpen() || GameBuildOpen() ||
-           ConfigReviewOpen() || ContentOfferOpen() || (ScoreOpen() && ui::scoreboard::LocalIsHost());
+           ConfigReviewOpen() || ContentOfferOpen();
 }
 
 // While an interactive surface owns input, swallow UE4's per-tick cursor recentre so the one OS
@@ -208,8 +198,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         ui::style::MaybeRescale(g_hwnd);
         overlay_backend::NewFrame();
         ImGui_ImplWin32_NewFrame();  // sets io.MousePos from the real OS cursor (WM_MOUSEMOVE / GetCursorPos)
-        // The software cursor only for interactive surfaces; the passive client scoreboard shows
-        // none.
+        // The software cursor only for interactive surfaces.
         ImGui::GetIO().MouseDrawCursor = CaptureActive();
         ImGui::NewFrame();
 
@@ -228,7 +217,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         if (ui::net_stats_panel::Enabled() && !PauseMenuOpen()) ui::net_stats_panel::Render();
 
         if (MenuOpen())    ui::dev_menu::Render();
-        if (ScoreOpen())   ui::scoreboard::Render();
         if (VoiceOpen())   ui::voice_panel::Render();
         // The end-reason modal layers over the surfaces above it; after a close following the join it draws over the menu
         // the flee landed on.
@@ -274,7 +262,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_lastFrameHeldInput = false;  // the handler below publishes the release itself
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
-        g_scoreboard.store(false, std::memory_order_relaxed);
         ui::voice_panel::Close();  // re-fault guard, same as the loading screen below
         // The end-reason modal's pending notice is its open flag: clear it, or a faulted Render
         // re-enters every frame.
@@ -386,22 +373,7 @@ const char* ChatOpenGate(bool ignoreForeground) {
     return nullptr;
 }
 
-// Whether the player-list key is the overlay's this moment: always while the board is up (so it can be closed),
-// otherwise only in a coop session, with the game window in front and no text owner. The solo tilde drill
-// (coop/dev/solo_tilde_drill.h) runs in a window nobody has focused, so while it is armed the foreground test is
-// waived and the session test is what its verdict measures; its red arm drops the session test instead.
-bool TakesPlayerListKey() {
-    if (ScoreOpen()) return true;
-    namespace drill = coop::dev::solo_tilde_drill;
-    if (!coop::chat_sync::SessionActive() && !drill::RedSwallow()) return false;
-    return (drill::Armed() || coop::input::input_owner::IsForeground()) &&
-           coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kPlayerListVk);
-}
 }  // namespace
-
-PlayerListKeyCounts PlayerListKeyPresses() {
-    return {g_listKeyPressed.load(std::memory_order_relaxed), g_listKeyTaken.load(std::memory_order_relaxed)};
-}
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
     const char* gate = ChatOpenGate(ignoreForeground);
@@ -411,8 +383,7 @@ std::string ChatOpenBlocker(bool ignoreForeground) {
     return out;
 }
 
-bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam,
-                         intptr_t& result) {
+static bool WindowMessageBody(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     HWND hwnd = static_cast<HWND>(hwndRaw);
     ui::overlay_diag::NoteWndProcMsg(msg);
     ui::overlay_diag::NoteWndProcThread();
@@ -422,10 +393,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
     // recentre and the game's keys alone under an RHI the overlay does not present through.
     const bool imguiUp = g_imguiReady.load(std::memory_order_acquire);
-    // Losing focus drops the scoreboard: a background window never receives the tilde WM_KEYUP, so
-    // a hold-to-peek would stick open. Falls through to the game.
     if (msg == WM_KILLFOCUS) {
-        g_scoreboard.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
     }
     if (!MenuOpen()) ui::cheat_panes::CancelEventBindCapture();
@@ -444,30 +412,6 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         result = 0;
         return true;
     }
-    // Tilde (VK_OEM_3, the physical key above TAB on every layout) opens the player list: the host
-    // toggles the interactive board, a client holds to peek. Swallowed from the game and from
-    // ImGui. Not TAB, which is the game's inventory key. A console-enabling mod (debugmod, for one)
-    // binds this key too. In a coop session the key is the player list; outside one (a solo game has
-    // no list to show) it is left to the game and to such mods, and is not touched. A board that is
-    // already up still takes its key, so it can be closed.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk)
-        g_listKeyPressed.fetch_add(1, std::memory_order_relaxed);
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp && TakesPlayerListKey()) {
-        g_listKeyTaken.fetch_add(1, std::memory_order_relaxed);
-        if (ui::scoreboard::LocalIsHost()) {
-            if ((lParam & (1 << 30)) == 0)  // ignore auto-repeat while held
-                g_scoreboard.store(!g_scoreboard.load(std::memory_order_relaxed), std::memory_order_relaxed);
-        } else {
-            g_scoreboard.store(true, std::memory_order_relaxed);
-        }
-        result = 0;
-        return true;
-    }
-    if (msg == WM_KEYUP && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp && TakesPlayerListKey()) {
-        if (!ui::scoreboard::LocalIsHost()) g_scoreboard.store(false, std::memory_order_relaxed);
-        result = 0;
-        return true;
-    }
     // A press of a user-bound event key is taken when no overlay surface captures input and the game
     // does not own text input; its auto-repeats are taken too and fire nothing. Only the press is
     // recorded here; the event fires from a task posted to the game thread (ui/cheat_event_binds.h).
@@ -481,8 +425,8 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     }
     // T opens the chat input, only mid-session and only when no surface owns input (typing 't' into
     // the browser's name field must not pop the chat); the press is swallowed so the bar does not
-    // start with a "t". Known gap: !CaptureActive() means the loading screen and the host
-    // scoreboard, which own input but no text, still swallow T, so chat is unreachable during a
+    // start with a "t". Known gap: !CaptureActive() means the loading screen, which owns input but no text, still
+    // swallows T, so chat is unreachable during a
     // join; curing it means splitting CaptureActive by whether the surface takes typed text.
     if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kChatVk && imguiUp && ChatOpenGate(false) == nullptr) {
         ProbeKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey");
@@ -550,6 +494,18 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     return false;
 }
 
+// The window filter. The drill that asks what the overlay does with the tilde key (coop/dev/solo_tilde_drill.h) is the
+// one reader of the watched key: one relaxed load per message, zero while the drill is off. A probe, not a feature.
+bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
+    namespace drill = coop::dev::solo_tilde_drill;
+    const unsigned watched = drill::WatchedVk();
+    const bool probe = watched != 0 && msg == WM_KEYDOWN && wParam == watched;
+    if (probe) drill::CountMet();
+    const bool kept = (probe && drill::RedKeep()) || WindowMessageBody(hwndRaw, msg, wParam, lParam, result);
+    if (probe && kept) drill::CountKept();
+    return kept;
+}
+
 bool Init() {
     // First, before any early return: the hotkeys work without ImGui, so a failed
     // Init keeps them. Init runs before the first subclass of the window (harness::Start).
@@ -602,9 +558,6 @@ void SetVisible(bool visible) {
     g_visible.store(visible, std::memory_order_relaxed);
     if (!visible) ui::cheat_panes::CancelEventBindCapture();
 }
-// Forced, not g_scoreboard, so it survives the host losing focus to the launching client window
-// (WM_KILLFOCUS clears only the real key).
-void ForceScoreboardOpen() { g_scoreboardForced.store(true, std::memory_order_relaxed); }
 
 std::string CaptureOwners() {
     // By value: a pointer into a function-local static would alias between two %s in one log line.
@@ -625,7 +578,6 @@ std::string CaptureOwners() {
     if (GameBuildOpen())     add("gameBuild");
     if (ConfigReviewOpen())  add("configReview");
     if (ContentOfferOpen())  add("contentOffer");
-    if (ScoreOpen() && ui::scoreboard::LocalIsHost()) add("scoreboard");
     return buf.empty() ? std::string("none") : buf;
 }
 

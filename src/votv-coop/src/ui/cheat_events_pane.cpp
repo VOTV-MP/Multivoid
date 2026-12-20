@@ -91,7 +91,6 @@ std::string RefusalText(const Refusal& r) {
         const char* what = "";
         switch (r.ours) {
             case ui::overlay_hotkeys::Function::Menu: what = l10n::T("opening this menu"); break;
-            case ui::overlay_hotkeys::Function::PlayerList: what = l10n::T("the player list"); break;
             case ui::overlay_hotkeys::Function::Chat: what = l10n::T("chat"); break;
             case ui::overlay_hotkeys::Function::VoicePanel: what = l10n::T("the voice panel"); break;
             case ui::overlay_hotkeys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;

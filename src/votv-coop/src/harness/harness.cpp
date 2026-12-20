@@ -569,8 +569,7 @@ void Start() {
         ue_wrap::save_browser::SaveGamesDir();
         coop::save_transfer::CleanupStaleSlotsAtBoot();
     });
-    // The player-list scoreboard (a second overlay surface, on tilde); the roster reads this
-    // session.
+    // The roster reads this session.
     coop::roster::SetSession(&session_runtime::Session());
     // The host intent asks whether a session runs when its world is ready.
     coop::host_intent::SetSession(&session_runtime::Session());

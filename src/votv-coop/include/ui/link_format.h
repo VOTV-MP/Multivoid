@@ -1,6 +1,6 @@
 // ui/link_format.h -- the ONE renderer for a player's connection facts.
 //
-// The tilde scoreboard, the host's admin panel and the world nameplate show "how is this player
+// The Players page, the host's admin panel and the world nameplate show "how is this player
 // connected to the session"; one renderer keeps their words from drifting a panel at a time.
 //
 // The words, one fact each: "Local network" (a private address), "Direct" (straight to the

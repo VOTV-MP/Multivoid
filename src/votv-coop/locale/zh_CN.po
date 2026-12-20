@@ -393,16 +393,12 @@ msgstr "%d 个物品"
 msgid "%d on the host's network"
 msgstr "%d 个在房主的网络中"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy, c-format
-msgid "%d online"
-msgstr "%d 人在线"
-
 #: src/ui/pause_players_status.cpp
 #, c-format
 msgid "%d player"
 msgstr ""
 
+# draft before the English changed: "No players." -> "没有玩家。"
 #: src/ui/pause_players_status.cpp
 #, c-format
 msgid "%d players"
@@ -475,11 +471,6 @@ msgstr "（「脱困」会把你放到最近的安全地面上）"
 msgid "(food, sleep and health)"
 msgstr "（食物、睡眠和健康）"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "(hidden -- friends join by invite/IP)"
-msgstr "（已隐藏 —— 朋友通过邀请或 IP 加入）"
-
 #: src/ui/cheat_entities_pane.cpp
 #, fuzzy
 msgid "(it goes for that player, not for you)"
@@ -504,11 +495,6 @@ msgstr "无描述"
 msgid "(no nick)"
 msgstr "（无昵称）"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "(others can find your game)"
-msgstr "（其他人能找到你的游戏）"
-
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "(the clients follow)"
@@ -529,7 +515,7 @@ msgstr "（非官方版本）"
 msgid "(untested game version)"
 msgstr "（未经测试的游戏版本）"
 
-#: src/ui/pause_players_pool.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_pool.cpp
 msgid "(you)"
 msgstr "（你）"
 
@@ -643,12 +629,12 @@ msgstr "已在其中"
 msgid "Already starting..."
 msgstr "正在启动..."
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "同时拒绝其地址"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "同时拒绝从同一地址连接的任何人——共用路由器或网络提供商地址的人也会被拒绝。这只对未经中继的玩家有效；经中继的玩家只按身份拒绝。"
@@ -746,10 +732,6 @@ msgstr "黑色雾 + eyer_C 幽灵（mainGamemode）"
 #, fuzzy
 msgid "Back"
 msgstr "返回"
-
-#: src/ui/scoreboard.cpp
-msgid "Ban (permanent)"
-msgstr "封禁（永久）"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -858,11 +840,6 @@ msgstr "点击规则名称查看说明。"
 msgid "Click to assign a keybind to this event."
 msgstr "点击为这个事件指定按键绑定。"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Click to mute your mic"
-msgstr "点击静音你的麦克风"
-
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "Clock"
@@ -901,7 +878,7 @@ msgstr "为所有其他玩家（包括之后加入的玩家）给你的名字上
 msgid "Complete now"
 msgstr "立即完成"
 
-#: src/ui/pause_players_band.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_band.cpp
 #, fuzzy
 msgid "Confirm ban"
 msgstr "确认封禁"
@@ -925,7 +902,7 @@ msgstr "正在连接到 %1$s 的游戏..."
 msgid "Connecting to %s"
 msgstr "正在连接到 %s"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
+#: src/ui/pause_players_details.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Connection"
 msgstr "连接"
@@ -1160,11 +1137,6 @@ msgstr "直连"
 msgid "Disabled"
 msgstr "已禁用"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Disconnected now and refused whenever they rejoin."
-msgstr "已断开连接，之后每次重新加入都会被拒绝。"
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Don't show custom content"
@@ -1291,11 +1263,6 @@ msgstr "倒下的玩家会变成毛绒 Kel 倒下"
 msgid "Files that will be included"
 msgstr "将包含的文件"
 
-#: src/ui/voice_panel_players.cpp
-#, fuzzy
-msgid "Filter by name"
-msgstr "按名称筛选"
-
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
 msgid "Finding a route to %s"
@@ -1384,11 +1351,6 @@ msgstr "灰色"
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "HOST"
-msgstr "房主"
-
 #: src/ui/pause_players_status.cpp
 msgid "Hide"
 msgstr ""
@@ -1456,7 +1418,7 @@ msgstr "这个服务器最多容纳多少名玩家（包括你）。对之后加
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
 msgstr "其他玩家看到你的样子。打开本栏时会根据皮肤本身绘制预览图并保存在游戏文件夹里；还没有预览图的皮肤会显示名称。按下「应用」后皮肤才会更换。重置不会改变你的皮肤。"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "ID"
 msgstr "ID"
@@ -1521,14 +1483,10 @@ msgstr "保存在游戏文件夹的 content_servers.txt 中，记在这个服务
 msgid "Kerfur commands are not available right now."
 msgstr "Kerfur 指令目前不可用。"
 
+# draft before the English changed: "Kick %s?" -> "踢出 %s？"
 #: src/ui/pause_players_band.cpp
 msgid "Kick"
 msgstr ""
-
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Kick %s?"
-msgstr "踢出 %s？"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1644,7 +1602,7 @@ msgstr "语音最大可听距离，单位为厘米（4800 = 48 米）；0 = 不�
 msgid "Menu / panels"
 msgstr "菜单 / 面板"
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel.cpp
+#: src/ui/voice_panel.cpp
 #, fuzzy
 msgid "Mic"
 msgstr "麦克风"
@@ -1724,7 +1682,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法在这个游戏版本中挂接脚本运行的位置，因此无法在玩家之间匹配物体，也无法开始任何会话。请检查是否有适配你游戏版本的 Multivoid 更新。"
 
-#: src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/ui/pause_players_details.cpp
 msgid "Mute for me"
 msgstr "为我静音"
 
@@ -1736,11 +1694,6 @@ msgstr "静音麦克风"
 #: src/ui/voice_panel.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Muted for you (click for volume)"
-msgstr "已为你静音（点击调节音量）"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1868,11 +1821,6 @@ msgstr "所选服务器列表中没有使用此加入码的游戏。"
 msgid "No microphone -- voice is receive-only."
 msgstr "没有麦克风——语音只能接收。"
 
-#: src/ui/voice_panel_players.cpp
-#, fuzzy
-msgid "No other players"
-msgstr "没有其他玩家"
-
 #: src/ui/voice_panel.cpp
 #, fuzzy
 msgid "No output device -- you can't hear voice."
@@ -1892,14 +1840,6 @@ msgstr "未设置密码，所以任何人都可以加入这局游戏。"
 #, fuzzy
 msgid "No players listed"
 msgstr "没有列出玩家"
-
-#: src/ui/scoreboard.cpp
-msgid "No players."
-msgstr "没有玩家。"
-
-#: src/ui/admin_panel.cpp
-msgid "No remote players connected."
-msgstr "没有其他玩家连接。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -2020,11 +1960,6 @@ msgstr "离线（以前见过）"
 msgid "On the radio"
 msgstr "在电台中"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Online"
-msgstr "在线"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Online services"
@@ -2090,10 +2025,6 @@ msgstr "橙色"
 msgid "Other"
 msgstr "其他"
 
-#: src/ui/scoreboard.cpp
-msgid "PLAYERS"
-msgstr "玩家"
-
 #: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr "密码"
@@ -2112,7 +2043,7 @@ msgstr "同伴：%d，最差延迟 %d ms"
 msgid "Peers: %d"
 msgstr "同伴：%d"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, c-format
 msgid "Permanently ban %s?"
 msgstr "永久封禁 %s？"
@@ -2152,7 +2083,7 @@ msgstr "图片（海报、地毯、旗帜、画作）"
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr "服务器房主制作的图片和打印模型。选「询问」会在你加入时列出服务器提供的内容，在你选择之前不会下载任何东西。房主始终能看到自己的内容。"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_details.cpp
 #, fuzzy
 msgid "Ping"
 msgstr "延迟"
@@ -2167,7 +2098,7 @@ msgstr "粉色"
 msgid "Play voices through the game's sound"
 msgstr "通过游戏自身的声音系统播放语音"
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp
 #, fuzzy
 msgid "Player"
 msgstr "玩家"
@@ -2181,7 +2112,7 @@ msgstr ""
 "玩家 ID %1$s\n"
 "地址 %2$s"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy, c-format
 msgid "Player id %s"
 msgstr "玩家 ID %s"
@@ -2201,7 +2132,7 @@ msgstr "这个服务器隐藏了玩家名字"
 msgid "Player tools"
 msgstr "玩家工具"
 
-#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp src/ui/voice_panel_players.cpp
+#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
 msgstr "玩家"
@@ -2355,7 +2286,7 @@ msgstr "经中继"
 msgid "Remember for this server"
 msgstr "为这个服务器记住"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/admin_panel.cpp src/ui/cheat_player_picker.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "远程玩家"
@@ -2491,11 +2422,7 @@ msgstr "在左侧选择类别。"
 msgid "Selected: %s"
 msgstr "已选择：%s"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Send %s to the crematorium?"
-msgstr "把 %s 送进焚化炉？"
-
+# draft before the English changed: "Send %s to the crematorium?" -> "把 %s 送进焚化炉？"
 #: src/ui/pause_players_band.cpp
 msgid "Send to the crematorium..."
 msgstr ""
@@ -2572,7 +2499,7 @@ msgstr "有人更换皮肤时，向每个玩家显示一条聊天消息。关闭
 msgid "Show in folder"
 msgstr "在文件夹中显示"
 
-#: src/ui/pause_players_status.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_status.cpp
 msgid "Show in server browser"
 msgstr "显示在服务器浏览器中"
 
@@ -2806,18 +2733,16 @@ msgstr "传送"
 msgid "Teleport everyone to me"
 msgstr "把所有人传送到我这里"
 
-#: src/ui/scoreboard.cpp
-msgid "Teleport to me"
-msgstr "传送到我这里"
-
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Teleport to the host"
 msgstr "传送到房主身边"
 
 #: src/ui/pause_players_band.cpp
+#, fuzzy
+#| msgid "Teleport to me"
 msgid "Teleport to them"
-msgstr ""
+msgstr "传送到我这里"
 
 #: src/ui/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
@@ -3408,11 +3333,6 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr "世界时钟暂不可用 —— 请先进入世界。"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Their identity is not proved yet."
-msgstr "他们的身份尚未得到证明。"
-
 #: src/ui/pause_players_details.cpp
 msgid "Their voice, for you"
 msgstr ""
@@ -3425,16 +3345,6 @@ msgstr ""
 #, fuzzy, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s；之后收到的更多内容按你的选择处理。"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "They are disconnected from this session."
-msgstr "他们会从本次会话中断开。"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "They are sent to the crematorium and kicked after the burn."
-msgstr "他们会被送进焚化炉，焚化后被踢出。"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -3774,10 +3684,6 @@ msgstr "请把游戏更新到 VOTV %1$s。"
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
 
-#: src/ui/scoreboard.cpp
-msgid "V: voice settings"
-msgstr "V: 语音设置"
-
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Value"
@@ -3802,11 +3708,6 @@ msgstr "语音聊天"
 #, fuzzy
 msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
 msgstr "语音聊天已关闭。请在设置的「语音聊天」下开启语音聊天。"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Voice connected (click for volume)"
-msgstr "语音已连接（点击调节音量）"
 
 #: src/ui/voice_icons.cpp
 #, fuzzy
@@ -4091,11 +3992,6 @@ msgstr "你的身份证明验证未通过。"
 msgid "Your last print is still running."
 msgstr "你上一次打印还在进行。"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Your mic is muted -- click to unmute"
-msgstr "你的麦克风已静音 —— 点击取消静音"
-
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Your mod build differs from the host's."
@@ -4109,16 +4005,6 @@ msgstr "你的名字"
 #, fuzzy
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
-
-#: src/ui/voice_panel_players.cpp
-#, fuzzy
-msgid "Your own volume for each player's voice; only you hear the change."
-msgstr "你对每位玩家语音的个人音量；只有你能听到这个改动。"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy, c-format
-msgid "Your player id %s"
-msgstr "你的玩家 ID %s"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4528,20 +4414,10 @@ msgstr "当前：%s"
 msgid "off"
 msgstr "关"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "offline"
-msgstr "离线"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "opening this menu"
 msgstr "打开此菜单"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "other build"
-msgstr "其他构建"
 
 #: src/ui/server_browser_table.cpp
 #, fuzzy
@@ -4778,11 +4654,6 @@ msgstr "房主"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
-msgid "the player list"
-msgstr "玩家列表"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
 msgid "the radio"
 msgstr "收音机"
 
@@ -4880,11 +4751,6 @@ msgstr "已验证"
 msgid "voice off"
 msgstr ""
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
-#, fuzzy, c-format
-msgid "volume %.2fx"
-msgstr "音量 %.2fx"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "whispering"
@@ -4905,18 +4771,6 @@ msgstr "你自己"
 msgctxt "button"
 msgid "Host"
 msgstr "创建游戏"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgctxt "cremate"
-msgid "Send to the crematorium"
-msgstr "送进焚化炉"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Actions"
-msgstr "操作"
 
 #: src/ui/server_settings_pane.cpp
 #, fuzzy
@@ -4940,29 +4794,6 @@ msgstr "封禁..."
 msgctxt "f1"
 msgid "Cancel"
 msgstr "取消"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Cremate"
-msgstr "焚化"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Go to them"
-msgstr "传送到他们那里"
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Kick"
-msgstr "踢出"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Kick..."
-msgstr "踢出..."
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
 #, fuzzy
@@ -4988,29 +4819,6 @@ msgid "Reset"
 msgstr "重置"
 
 #: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Restore vitals"
-msgstr "恢复状态"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Send to the crematorium"
-msgstr "送进焚化炉"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Send to the crematorium..."
-msgstr "送进焚化炉..."
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Teleport to me"
-msgstr "传送"
-
-#: src/ui/admin_panel.cpp
 msgctxt "f1"
 msgid "Unban"
 msgstr "解除封禁"
@@ -5033,13 +4841,7 @@ msgctxt "field hint"
 msgid "server name"
 msgstr "服务器名称"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgctxt "hud"
-msgid "Ban"
-msgstr "封禁"
-
-#: src/ui/loading_screen.cpp src/ui/scoreboard.cpp
+#: src/ui/loading_screen.cpp
 msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"
@@ -5049,11 +4851,6 @@ msgstr "取消"
 msgctxt "hud"
 msgid "Dismiss"
 msgstr "忽略"
-
-#: src/ui/scoreboard.cpp
-msgctxt "hud"
-msgid "Kick"
-msgstr "踢出"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy

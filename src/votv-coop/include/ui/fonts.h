@@ -31,7 +31,7 @@ inline constexpr int kFamilyCount = 4;
 
 // GRANULAR font roles: each on-screen surface picks its OWN family, so chat, the net-stats widget,
 // the menu and panels, and the release-and-update toast are independent. Menu is
-// baked FIRST and so becomes ImGui's default font, which every panel -- F1, scoreboard, admin,
+// baked FIRST and so becomes ImGui's default font, which every panel -- F1, admin,
 // server browser, loading -- then follows with no per-window push; chat, net and toast
 // are pushed by their consumers.
 //

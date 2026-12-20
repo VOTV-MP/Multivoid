@@ -319,10 +319,6 @@ msgid "%d on the host's network"
 msgstr "[[%d on the host's network]]"
 
 #, c-format
-msgid "%d online"
-msgstr "[[%d online]]"
-
-#, c-format
 msgid "%d player"
 msgstr "[[%d player]]"
 
@@ -383,9 +379,6 @@ msgstr "[[(Unstuck puts you on the nearest safe floor)]]"
 msgid "(food, sleep and health)"
 msgstr "[[(food, sleep and health)]]"
 
-msgid "(hidden -- friends join by invite/IP)"
-msgstr "[[(hidden -- friends join by invite/IP)]]"
-
 msgid "(it goes for that player, not for you)"
 msgstr "[[(it goes for that player, not for you)]]"
 
@@ -400,9 +393,6 @@ msgstr "[[(no description)]]"
 
 msgid "(no nick)"
 msgstr "[[(no nick)]]"
-
-msgid "(others can find your game)"
-msgstr "[[(others can find your game)]]"
 
 msgid "(the clients follow)"
 msgstr "[[(the clients follow)]]"
@@ -549,9 +539,6 @@ msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
 msgid "Back"
 msgstr "[[Back]]"
 
-msgid "Ban (permanent)"
-msgstr "[[Ban (permanent)]]"
-
 msgid "Ban player"
 msgstr "[[Ban player]]"
 
@@ -619,9 +606,6 @@ msgstr "[[Click on the name of the rule to see its description.]]"
 
 msgid "Click to assign a keybind to this event."
 msgstr "[[Click to assign a keybind to this event.]]"
-
-msgid "Click to mute your mic"
-msgstr "[[Click to mute your mic]]"
 
 msgid "Clock"
 msgstr "[[Clock]]"
@@ -813,9 +797,6 @@ msgstr "[[Direct]]"
 msgid "Disabled"
 msgstr "[[Disabled]]"
 
-msgid "Disconnected now and refused whenever they rejoin."
-msgstr "[[Disconnected now and refused whenever they rejoin.]]"
-
 msgid "Don't show custom content"
 msgstr "[[Don't show custom content]]"
 
@@ -894,9 +875,6 @@ msgstr "[[Fallen players fall as the plush Kel]]"
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
 
-msgid "Filter by name"
-msgstr "[[Filter by name]]"
-
 #, c-format
 msgid "Finding a route to %s"
 msgstr "[[Finding a route to %s]]"
@@ -952,9 +930,6 @@ msgstr "[[Grey]]"
 
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.]]"
-
-msgid "HOST"
-msgstr "[[HOST]]"
 
 msgid "Hide"
 msgstr "[[Hide]]"
@@ -1043,10 +1018,6 @@ msgstr "[[Kerfur commands are not available right now.]]"
 
 msgid "Kick"
 msgstr "[[Kick]]"
-
-#, c-format
-msgid "Kick %s?"
-msgstr "[[Kick %s?]]"
 
 msgid "Last seen"
 msgstr "[[Last seen]]"
@@ -1177,9 +1148,6 @@ msgstr "[[Mute microphone]]"
 msgid "Mute my microphone"
 msgstr "[[Mute my microphone]]"
 
-msgid "Muted for you (click for volume)"
-msgstr "[[Muted for you (click for volume)]]"
-
 msgid "Myself"
 msgstr "[[Myself]]"
 
@@ -1265,9 +1233,6 @@ msgstr "[[No game with this code on the selected server list.]]"
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
 
-msgid "No other players"
-msgstr "[[No other players]]"
-
 msgid "No output device -- you can't hear voice."
 msgstr "[[No output device -- you can't hear voice.]]"
 
@@ -1279,12 +1244,6 @@ msgstr "[[No password is set, so this game is open to anyone.]]"
 
 msgid "No players listed"
 msgstr "[[No players listed]]"
-
-msgid "No players."
-msgstr "[[No players.]]"
-
-msgid "No remote players connected."
-msgstr "[[No remote players connected.]]"
 
 msgid "No route to the host through its firewall or router."
 msgstr "[[No route to the host through its firewall or router.]]"
@@ -1360,9 +1319,6 @@ msgstr "[[Offline (seen before)]]"
 msgid "On the radio"
 msgstr "[[On the radio]]"
 
-msgid "Online"
-msgstr "[[Online]]"
-
 msgid "Online services"
 msgstr "[[Online services]]"
 
@@ -1402,9 +1358,6 @@ msgstr "[[Orange]]"
 
 msgid "Other"
 msgstr "[[Other]]"
-
-msgid "PLAYERS"
-msgstr "[[PLAYERS]]"
 
 msgid "Password"
 msgstr "[[Password]]"
@@ -1673,10 +1626,6 @@ msgstr "[[Select a category on the left.]]"
 msgid "Selected: %s"
 msgstr "[[Selected: %s]]"
 
-#, c-format
-msgid "Send %s to the crematorium?"
-msgstr "[[Send %s to the crematorium?]]"
-
 msgid "Send to the crematorium..."
 msgstr "[[Send to the crematorium...]]"
 
@@ -1872,9 +1821,6 @@ msgstr "[[Teleport]]"
 
 msgid "Teleport everyone to me"
 msgstr "[[Teleport everyone to me]]"
-
-msgid "Teleport to me"
-msgstr "[[Teleport to me]]"
 
 msgid "Teleport to the host"
 msgstr "[[Teleport to the host]]"
@@ -2239,9 +2185,6 @@ msgstr "[[The volume and the mute are yours alone: %s and the others hear no cha
 msgid "The world clock is not available yet -- enter a world."
 msgstr "[[The world clock is not available yet -- enter a world.]]"
 
-msgid "Their identity is not proved yet."
-msgstr "[[Their identity is not proved yet.]]"
-
 msgid "Their voice, for you"
 msgstr "[[Their voice, for you]]"
 
@@ -2251,12 +2194,6 @@ msgstr "[[Their volume, for you alone]]"
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice.]]"
-
-msgid "They are disconnected from this session."
-msgstr "[[They are disconnected from this session.]]"
-
-msgid "They are sent to the crematorium and kicked after the burn."
-msgstr "[[They are sent to the crematorium and kicked after the burn.]]"
 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -2475,9 +2412,6 @@ msgstr "[[Update the game to VOTV %1$s.]]"
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.]]"
 
-msgid "V: voice settings"
-msgstr "[[V: voice settings]]"
-
 msgid "Value"
 msgstr "[[Value]]"
 
@@ -2492,9 +2426,6 @@ msgstr "[[Voice chat]]"
 
 msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
 msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat.]]"
-
-msgid "Voice connected (click for volume)"
-msgstr "[[Voice connected (click for volume)]]"
 
 msgid "Voice disconnected"
 msgstr "[[Voice disconnected]]"
@@ -2672,9 +2603,6 @@ msgstr "[[Your identity proof did not verify.]]"
 msgid "Your last print is still running."
 msgstr "[[Your last print is still running.]]"
 
-msgid "Your mic is muted -- click to unmute"
-msgstr "[[Your mic is muted -- click to unmute]]"
-
 msgid "Your mod build differs from the host's."
 msgstr "[[Your mod build differs from the host's.]]"
 
@@ -2683,13 +2611,6 @@ msgstr "[[Your name]]"
 
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
-
-msgid "Your own volume for each player's voice; only you hear the change."
-msgstr "[[Your own volume for each player's voice; only you hear the change.]]"
-
-#, c-format
-msgid "Your player id %s"
-msgstr "[[Your player id %s]]"
 
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"
@@ -2951,14 +2872,8 @@ msgstr "[[now: %s]]"
 msgid "off"
 msgstr "[[off]]"
 
-msgid "offline"
-msgstr "[[offline]]"
-
 msgid "opening this menu"
 msgstr "[[opening this menu]]"
-
-msgid "other build"
-msgstr "[[other build]]"
 
 msgid "other version"
 msgstr "[[other version]]"
@@ -3102,9 +3017,6 @@ msgstr "[[the 'peace' signal (forceObjects)]]"
 msgid "the host"
 msgstr "[[the host]]"
 
-msgid "the player list"
-msgstr "[[the player list]]"
-
 msgid "the radio"
 msgstr "[[the radio]]"
 
@@ -3166,10 +3078,6 @@ msgstr "[[verified]]"
 msgid "voice off"
 msgstr "[[voice off]]"
 
-#, c-format
-msgid "volume %.2fx"
-msgstr "[[volume %.2fx]]"
-
 msgid "whispering"
 msgstr "[[whispering]]"
 
@@ -3182,14 +3090,6 @@ msgstr "[[yourself]]"
 msgctxt "button"
 msgid "Host"
 msgstr "[[Host]]"
-
-msgctxt "cremate"
-msgid "Send to the crematorium"
-msgstr "[[Send to the crematorium]]"
-
-msgctxt "f1"
-msgid "Actions"
-msgstr "[[Actions]]"
 
 msgctxt "f1"
 msgid "Apply"
@@ -3208,22 +3108,6 @@ msgid "Cancel"
 msgstr "[[Cancel]]"
 
 msgctxt "f1"
-msgid "Cremate"
-msgstr "[[Cremate]]"
-
-msgctxt "f1"
-msgid "Go to them"
-msgstr "[[Go to them]]"
-
-msgctxt "f1"
-msgid "Kick"
-msgstr "[[Kick]]"
-
-msgctxt "f1"
-msgid "Kick..."
-msgstr "[[Kick...]]"
-
-msgctxt "f1"
 msgid "Off"
 msgstr "[[Off]]"
 
@@ -3238,22 +3122,6 @@ msgstr "[[Refresh]]"
 msgctxt "f1"
 msgid "Reset"
 msgstr "[[Reset]]"
-
-msgctxt "f1"
-msgid "Restore vitals"
-msgstr "[[Restore vitals]]"
-
-msgctxt "f1"
-msgid "Send to the crematorium"
-msgstr "[[Send to the crematorium]]"
-
-msgctxt "f1"
-msgid "Send to the crematorium..."
-msgstr "[[Send to the crematorium...]]"
-
-msgctxt "f1"
-msgid "Teleport to me"
-msgstr "[[Teleport to me]]"
 
 msgctxt "f1"
 msgid "Unban"
@@ -3272,20 +3140,12 @@ msgid "server name"
 msgstr "[[server name]]"
 
 msgctxt "hud"
-msgid "Ban"
-msgstr "[[Ban]]"
-
-msgctxt "hud"
 msgid "Cancel"
 msgstr "[[Cancel]]"
 
 msgctxt "hud"
 msgid "Dismiss"
 msgstr "[[Dismiss]]"
-
-msgctxt "hud"
-msgid "Kick"
-msgstr "[[Kick]]"
 
 msgctxt "hud"
 msgid "OK"

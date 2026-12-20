@@ -55,13 +55,6 @@ bool ImguiReady();
 // Force visibility (e.g. a future main-menu button opening the server browser).
 void SetVisible(bool visible);
 
-// TEST-ONLY (VOTVCOOP_SCOREBOARD_OPEN via ui/overlay_test_arm.cpp): start the
-// player-list scoreboard visible through the FORCED latch, which survives the
-// host window losing focus to the launching client window (the WM_KILLFOCUS
-// reset only clears the real tilde-key state). No un-force exists on purpose --
-// the latch lives for the screenshot run.
-void ForceScoreboardOpen();
-
 // WHICH SURFACES CURRENTLY CLAIM THE MOUSE, as a short list of names ("none" if the
 // answer is nobody). Diagnostic only.
 //
@@ -82,15 +75,5 @@ std::string CaptureOwners();
 // `ignoreForeground` the foreground-window gate is left out: a dev drill in a window nobody has focused asks
 // whether every OTHER gate holds. Any thread.
 std::string ChatOpenBlocker(bool ignoreForeground = false);
-
-// What the window procedure did with the player-list key (tilde): `pressed` the key-downs that reached it, `taken` the
-// ones it kept from the game. Outside a coop session none is taken, so the game and the mods that bind the key see
-// them all. Counters since the process started; any thread.
-struct PlayerListKeyCounts {
-    uint32_t pressed;
-    uint32_t taken;
-};
-PlayerListKeyCounts PlayerListKeyPresses();
-
 
 }  // namespace ui::imgui_overlay

@@ -150,7 +150,7 @@ void Update() {
         // The ledger, not a per-tick fan-out through RemotePlayer. The old path pushed
         // session.rttMsForSlot(slot) into every puppet each tick, but a client only owns
         // peerConns_[0], so on a client another client's plate got -1 and rendered no ms at all
-        // while the host's plate showed a real one -- the same defect as the scoreboard's, one
+        // while the host's plate showed a real one -- the same defect as the Players page's, one
         // surface over. The host measures every link and publishes it, so every plate now agrees.
         // DisplayLink rather than Get(): row 0 is the host, whose own row carries Local/-1 because
         // the host cannot measure a link to itself, so a client read the host's plate as a bare

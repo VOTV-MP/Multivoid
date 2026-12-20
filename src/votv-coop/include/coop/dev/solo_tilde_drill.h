@@ -1,29 +1,39 @@
-// coop/dev/solo_tilde_drill.h -- [dev] DOES THE OVERLAY PASS THE TILDE KEY TO THE GAME IN A SOLO WORLD?
-// The key is the overlay's player list in a coop session and the game's outside one (a console-enabling mod binds it).
-// Run on one peer that loaded a world with no session (menu_autoload, `rig: READY solo-world`), `solo_tilde_drill` on. Once the
-// overlay is up, the drill posts one tilde press to the game window and reads the window procedure's own count of it:
-// met, and kept from the game or not. That is the whole measurement: whether the game acts on a key posted into a window
+// coop/dev/solo_tilde_drill.h -- [dev] DOES THE OVERLAY PASS THE TILDE KEY TO THE GAME?
+// The key is the game's: the overlay keeps no surface on it, so a console-enabling mod that binds it sees every press.
+// Run on one peer in a world (`rig: READY solo-world`, or `world-ready` on a session host), `solo_tilde_drill` on. Once the
+// overlay is up, the drill posts one tilde press to the game window and reads the window filter's own count of it: met,
+// and kept from the game or not. That is the whole measurement: whether the game acts on a key posted into a window
 // nobody has focused is the rig's limit, so what the game does with the key (the console opening) is proven by hands-on.
-// PASS: met and passed on. FAIL: met and kept (red: `solo_tilde_red`). INVALID: no overlay, or the message never arrived.
-// Says `rig: VERDICT solo-tilde PASS|FAIL|INVALID`, then releases the key. The overlay's foreground test is waived while
-// armed (the rig window is nobody's focus).
+// PASS: met and passed on. FAIL: met and kept (red: `solo_tilde_red`, which keeps the posted key before the filter's body
+// runs, so the green is shown able to fail). INVALID: no overlay, or the message never arrived.
+// Says `rig: VERDICT solo-tilde PASS|FAIL|INVALID`, then releases the key.
 
 #pragma once
+
+namespace coop::net { class Session; }
 
 namespace coop::dev::solo_tilde_drill {
 
 // The row `solo_tilde_drill` is on. Latched on first call. Any thread.
 bool Armed();
 
-// The red arm `solo_tilde_red`: the overlay takes the key with no session test, as it did before. Latched on first call.
-bool RedSwallow();
-
-// A rig milestone (rig_ready.h): `solo-world` starts the drill. Atomics only, so any thread.
+// A rig milestone (rig_ready.h): `solo-world` or `world-ready` starts the drill. Atomics only, so any thread.
 void OnMilestone(const char* milestone);
 
-// The world tick (harness/session_runtime.cpp), `sessionRunning` false in a world with no session and true while one runs.
-// A no-op unarmed or after the verdict; a session running before the verdict ends the drill INVALID, since the key is the
-// player list there and nothing is measured. Game thread.
-void Tick(bool sessionRunning);
+// The world tick (harness/session_runtime.cpp); `session` is the running session, null with none. A no-op unarmed or after
+// the verdict. A client waits for its join to be over, and every peer for no surface of ours to own input, before the press.
+// Game thread.
+void Tick(coop::net::Session* session);
+
+// The window filter's probe (ui/imgui_overlay.cpp), one call per message. The virtual key the drill has posted, 0 until
+// then and whenever the drill is off. Any thread (a relaxed load).
+unsigned WatchedVk();
+
+// The filter met the watched key's press / kept it from the game. Any thread (atomics).
+void CountMet();
+void CountKept();
+
+// The red arm `solo_tilde_red` is on (latched on first call). The filter returns it for the watched key before its body runs.
+bool RedKeep();
 
 }  // namespace coop::dev::solo_tilde_drill

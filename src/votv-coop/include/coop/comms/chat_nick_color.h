@@ -22,7 +22,7 @@
 
 namespace coop::chat_nick_color {
 
-// The fallback palette of the first eight slots. Matches the scoreboard's hue family: distinct,
+// The fallback palette of the first eight slots. Matches the Players page's hue family: distinct,
 // readable on dark AND bright scenes at full alpha. Slots past the eighth take these colours with
 // their hue turned (PaletteFor), so no two slots of a full session share one.
 inline constexpr uint32_t kSlotCols[8] = {

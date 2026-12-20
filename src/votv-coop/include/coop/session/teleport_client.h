@@ -9,7 +9,7 @@
 //
 // Direction: the wire packet is HOST -> CLIENT only; the host moves its own body through
 // ApplyLocally. The senders self-gate on Session::Role::Host and no-op on a client. It mirrors
-// MTA's `!tphere` chat command; the scoreboard's Teleport button submits that line.
+// MTA's `!tphere` chat command; the Players page's Teleport button submits that line.
 
 #pragma once
 

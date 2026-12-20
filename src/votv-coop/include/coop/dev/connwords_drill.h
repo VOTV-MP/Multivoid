@@ -1,5 +1,5 @@
 // coop/dev/connwords_drill.h -- [dev] the proof of the connection words: that the server browser says how a game is hosted
-// by the host's own mode and counts the players already in by their measured links, and that the player list names a
+// by the host's own mode and counts the players already in by their measured links, and that the Players page names a
 // peer's link in plain words.
 //
 // The browser arms run solo at the main menu (no session), drill_cursor on, browser_autoopen off, with
@@ -20,7 +20,7 @@
 //   red_pane  the same, with the pane's mode word taken from the link counts instead of the host's own mode (the old
 //             contradiction: an open-port game with nobody in read Automatic); it must say FAIL at B's pane read.
 //   list      two peers, the host judges: the five words ui::link_format::LinkLabel gives for the five link kinds, then,
-//             after `rig: READY peer-world-ready`, that the client's row in the player list the `~` board reads carries a
+//             after `rig: READY peer-world-ready`, that the client's row in the roster the Players page reads carries a
 //             measured link and that the board's word for it is "Local network" (the rig's peers share a machine, and a
 //             loopback link classifies as the local network). Judged on the renderer's return, not a widget.
 //   red_list  the list arm with the renderer's Lan word read as the old raw "LAN": FAIL at the first word check.
@@ -37,7 +37,7 @@ namespace coop::dev::connwords_drill {
 // Latched on first call; false in every other arm and with the row off.
 bool RedPane();
 
-// True when the run's red arm asks the player list's Lan word to read the old raw "LAN" (ui/link_format). Latched on first
+// True when the run's red arm asks the Players page's Lan word to read the old raw "LAN" (ui/link_format). Latched on first
 // call; false in every other arm and with the row off.
 bool RedList();
 

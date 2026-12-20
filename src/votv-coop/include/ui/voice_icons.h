@@ -1,5 +1,5 @@
 // ui/voice_icons.h -- vector-drawn voice state icons (mic / speaker / slash /
-// whisper) shared by the scoreboard column, the nameplate badge and the local
+// whisper) shared by the nameplate badge and the local
 // HUD indicator. Drawn as ImGui draw-list primitives (the port design SS3.1:
 // we ship no image assets and SVC's PNGs carry its license); white-tinted,
 // alpha-multiplied by the caller's surface alpha. Render thread only.

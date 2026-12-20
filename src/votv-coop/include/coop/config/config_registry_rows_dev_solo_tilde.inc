@@ -9,7 +9,7 @@ CFG_FLAG(solo_tilde_drill, "solo_tilde_drill", "dev", false, "VOTVCOOP_SOLO_TILD
     "into a window nobody has focused does not reliably reach the game's input; the console opening is proven by hands-on. "
     "Says `rig: VERDICT solo-tilde PASS` then, FAIL when the overlay kept the key from the game, INVALID when the overlay "
     "never came up or the press never arrived. The overlay's foreground test is waived while this is on, since the drill's "
-    "window is nobody's focus, so the session test is what it measures. Writes nothing.")
+    "window is nobody's focus. Writes nothing.")
 CFG_FLAG(solo_tilde_red, "solo_tilde_red", "dev", false, "VOTVCOOP_SOLO_TILDE_RED",
-    "The solo tilde drill's red arm (developer red arm, never set): the overlay takes the tilde key with no session test, as "
-    "it did before, so the key never reaches the game and the drill says FAIL.")
+    "The solo tilde drill's red arm (developer red arm, never set): the overlay's window procedure keeps the tilde key from the "
+    "game, so the press never reaches it and the drill says FAIL.")

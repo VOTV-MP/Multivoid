@@ -1,8 +1,7 @@
 // ui/overlay_test_arm.cpp -- see ui/overlay_test_arm.h.
 //
-// The four env blocks below keep their log strings exactly as written, because runs wait on them. The
-// two writes that reach imgui_overlay go through its publics rather than its TU-locals: SetVisible(true),
-// and ForceScoreboardOpen() for the forced latch, documented at its declaration.
+// The env blocks below keep their log strings exactly as written, because runs wait on them. The write that reaches
+// imgui_overlay goes through its public rather than its TU-locals: SetVisible(true).
 
 #include "ui/overlay_test_arm.h"
 
@@ -36,14 +35,6 @@ void ArmFromEnv() {
             UE_LOGI("imgui_overlay: VOTVCOOP_MENU_TAB=%s/%s -- menu opens on that pane (screenshot test)",
                     tabEnv, slash + 1);
         }
-    }
-    // VOTVCOOP_SCOREBOARD_OPEN=1 starts the player list visible (the smoke can't
-    // hold/press the tilde key) -- autonomous screenshot of the roster.
-    char sbEnv[8] = {};
-    if (::GetEnvironmentVariableA("VOTVCOOP_SCOREBOARD_OPEN", sbEnv, sizeof(sbEnv)) > 0 &&
-        sbEnv[0] == '1') {
-        imgui_overlay::ForceScoreboardOpen();
-        UE_LOGI("imgui_overlay: VOTVCOOP_SCOREBOARD_OPEN=1 -- scoreboard starts visible (screenshot test)");
     }
     // VOTVCOOP_TEST_LOADING=1 forces the CLIENT connecting/loading state up (no real connect)
     // so the loading screen + the menu fade + the console can be screenshotted determin-

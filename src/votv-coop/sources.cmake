@@ -408,9 +408,8 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/jam.cpp
     src/ui/voice_icons.cpp
     src/ui/voice_panel.cpp
-    src/ui/voice_panel_players.cpp
-    src/coop/input/clipboard.cpp
   src/coop/dev/floppy_selftest.cpp
+    src/coop/input/clipboard.cpp
     src/coop/input/game_window_proc.cpp
     src/coop/input/game_key_use.cpp
     src/coop/input/input_owner.cpp

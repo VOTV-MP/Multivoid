@@ -5,7 +5,7 @@
 Everything the mod draws: the Join a game button, the Host this game bar on the game's own Start game, and the native
 screens behind them (the server browser, the Host this game window, the address and name entry), the loading and failure surfaces,
 the version line on the main menu, the F1 overlay and its panels, the in-game HUD (nameplates,
-chat, the scoreboard), and the game's own notifications and what the mod does about them. The
+chat), the pause menu's Players page, and the game's own notifications and what the mod does about them. The
 game's widget style that the native screens must match is measured in
 [votv-ui-style.md](votv-ui-style.md).
 
@@ -188,9 +188,17 @@ and a health bar, greyed and half-transparent behind geometry (widgets of the ga
 `ui/nameplate_widget`); the chat feed with a fading tail; the voice indicators (`ui/hud`,
 `ui/voice_icons`). T opens the chat bar, Enter sends, Escape
 closes without sending and falls through to the game's pause menu (`ui/chat_input`). The tilde
-key shows the player list in a coop session: a hold-to-peek on a client, a toggle on the host with
-the per-player action menu (`ui/scoreboard`); outside a session the key goes to the game. The mod's own surfaces play the game's own menu
+key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's own surfaces play the game's own menu
 sounds through the game's audio engine so they honour its volume settings (`ui/menu_sfx`).
+
+The Players page is where the roster is read and acted on: the pause menu's own **Players** button opens it (`ui/pause_players`).
+A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
+number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow
+(teleport to, bring here, kick, ban, and for the host restore vitals and cremate); a button never acts on the viewer's own
+row, and the two that cannot be undone, ban and cremate, take a second press. Each acts through the same command line a typed
+command would (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `banid #<n>`, `cremate #<n>`), and the host's reply shows under the
+buttons. Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
+Show, Copy and New code, and a switch for whether the game is listed `[?]`.
 
 The video camera's hint: the game shows a viewfinder overlay while a video camera is in hand or
 recording, and says nothing of how it goes. A dropped camera keeps recording, and a recording
@@ -305,7 +313,7 @@ the two tables published 233 ms apart in that run.
 | the version line's verdict | the master's latest record | silent without one |
 | the thanks list | `assets/thanks/thanks.txt`, published to the master | the higher revision of the build's copy and the master's last word |
 | nameplates | a game-thread snapshot | the game's own UI widgets, placed on the game thread |
-| the scoreboard | a game-thread snapshot | render-thread draws |
+| the Players page | a game-thread snapshot | the game's own UI widgets, placed on the game thread |
 | the notifications | each machine's game | the state behind them is synced, not the toast |
 
 ## Wire messages
@@ -317,7 +325,7 @@ update check and the thanks list are the master server's HTTP.
 ## Late join
 
 The loading screen, the curtain and the console are the joiner's own view of the join; the
-scoreboard fills as roster rows arrive; nameplates appear with each puppet's first pose.
+Players page fills as roster rows arrive; nameplates appear with each puppet's first pose.
 
 ## Known limits
 
@@ -336,5 +344,6 @@ scoreboard fills as roster rows arrive; nameplates appear with each puppet's fir
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
 | the overlay host | `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/net_stats_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |
-| the HUD | `ui/hud`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/scoreboard`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
-| tests | the browser screenshot run and the four-peer scoreboard capture, both scripted on the rig |
+| the HUD | `ui/hud`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
+| the Players page | `ui/pause_players`, `ui/pause_players_page`, `ui/pause_players_model`, `ui/pause_players_pool`, `ui/pause_players_band`, `ui/pause_players_details`, `ui/pause_players_status`, `coop/input/clipboard` |
+| tests | the browser screenshot run, scripted on the rig, and the Players page drill (`pause_players_drill`) |

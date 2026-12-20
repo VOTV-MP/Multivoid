@@ -1,7 +1,7 @@
 // coop/player/nick_color.h -- the per-player nickname COLOR pref.
 //
 // Gameplay/network layer (principle 7). The COLOR AXIS has ONE owner: this module. Every
-// surface that draws a nick -- the nameplate, chat feed nick prefix, scoreboard row -- READS
+// surface that draws a nick -- the nameplate, chat feed nick prefix, Players page row -- READS
 // from here and falls back to its OWN default when the slot has no custom colour (white, the
 // per-slot palette, the role colour). player_handshake parses Join, PlayerJoined and
 // NickColorChange and stores into this module.

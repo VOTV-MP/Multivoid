@@ -99,7 +99,7 @@ std::string TrimAndCap(const std::string& in) {
 // few hundred bytes of deliberately diverse text force thousands of rasterisations on every
 // receiving peer inside one frame; the ledger caps how fast a peer may widen the alphabet,
 // with the same refusal shape. At the boundary and not in a draw loop: three surfaces
-// rasterise remote text (the feed rows, the overhead bubble, the scoreboard's nicks), so a
+// rasterise remote text (the feed rows, the overhead bubble, the Players page's nicks), so a
 // draw-time cap would be a site list that misses two.
 bool Admissible(uint8_t authorSlot, const char* p, size_t n) {
     std::wstring decoded;

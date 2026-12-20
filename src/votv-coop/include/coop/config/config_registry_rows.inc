@@ -23,7 +23,7 @@ CFG_ROWFLAGS(net_online_services, kRowLive)
 CFG_LABEL(net_online_services, L10N_MARK("Online services: server list, hosting list, relay"))
 CFG_SCOPE(net_online_services, Machine)
 CFG_STRING(net_nick, "net.nick", "net", kMyNameDefault, "VOTVCOOP_NET_NICK", true,
-    "Your display name, shown to other players (nameplates, chat, the scoreboard).")
+    "Your display name, shown to other players (nameplates, chat, the Players page).")
 CFG_SCOPE(net_nick, Player)
 CFG_BOUND(net_nick, Validated, "nick arbiter")
 // Client scope: this player's own say over the server list showing their name. It is sent in the Join, so a change
@@ -266,7 +266,7 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "The keys bound to events in the Events cheat pane, written by its Bind buttons: name=vk or name=mods:vk items "
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
     "characters, an item past 96, an unknown event, F1, a bare modifier, or a key two events claim is ignored, and a key "
-    "the game binds itself or one of Multivoid's own (the menu, player list, chat, voice panel and voice keys) is "
+    "the game binds itself or one of Multivoid's own (the menu, chat, voice panel and voice keys) is "
     "removed. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 // The composed font family, per-role enum rows. The default family per role: the menus, chat

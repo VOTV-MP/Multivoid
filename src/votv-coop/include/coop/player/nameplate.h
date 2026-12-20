@@ -38,7 +38,7 @@ struct Plate {
     int   ping = -1;         // RTT to the SESSION in ms (0 = sub-ms LAN -> "<1ms")
     // Carried so the plate does not have to INFER "no number to show" from ping == -1. The host has
     // no link to the session, and a plate has only suffix or no suffix -- no room for the
-    // scoreboard's "n/a". Passing the kind makes that structural instead of an agreement between
+    // Players page's "n/a". Passing the kind makes that structural instead of an agreement between
     // two files.
     coop::net::LinkKind linkKind = coop::net::LinkKind::Unknown;
     uint8_t voiceIcon = 0;   // coop::voice_chat::VoiceIcon badge right of the plate (0 = none)

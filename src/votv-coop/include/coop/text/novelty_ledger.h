@@ -10,7 +10,7 @@
 // and never could: the ledger is monotone, so a patient peer reaches the whole repertoire
 // within its budget and a long-lived multilingual server gets there for free, after which one
 // snapshot carrying everything passes with ZERO novelty. Capacity answers that instead -- the
-// pathological demand (chat feed + overhead bubble + scoreboard, all asking for the entire
+// pathological demand (chat feed + overhead bubble + the Players page, all asking for the entire
 // repertoire at once) is 3,589,892 px2 against 2048^2's 4,194,304 -- and ui/atlas_watch.cpp's
 // pack-failure detector is the tripwire for what that arithmetic missed.
 #pragma once
@@ -28,7 +28,7 @@ namespace coop::text {
 //
 // BOUNDED HERE, NOT IN A DRAW LOOP. At least THREE surfaces rasterise remote-authored text --
 // the feed rows, the overhead chat bubble (which bakes through CalcTextSizeA before any
-// draw-time budget could be consulted) and the scoreboard's remote nicks -- so a cap in one
+// draw-time budget could be consulted) and the Players page's remote nicks -- so a cap in one
 // draw loop is a SITE LIST, and the other two are the ones an attacker would use. Bounded where
 // the text ENTERS, every surface that later draws the string is bounded by construction.
 //

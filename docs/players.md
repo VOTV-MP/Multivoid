@@ -184,9 +184,9 @@ them cannot draw the name.
 The nameplate is a widget of the game's own UI, placed every tick at the projected head: nickname,
 ping, voice badge and a health bar, faded with distance (`coop/player/nameplate`, `ui/nameplate_widget`).
 A per-player preference hides your own plate from others, and a nickname colour is a per-player
-preference that every surface (plate, chat, scoreboard) reads from one store
-(`coop/player/nick_color`). The scoreboard renders a game-thread snapshot of the roster
-(`coop/player/roster`, `ui/scoreboard`).
+preference that every surface (plate, chat, the Players page) reads from one store
+(`coop/player/nick_color`). The Players page renders a game-thread snapshot of the roster
+(`coop/player/roster`, `ui/pause_players_model`).
 
 ### Skins
 
@@ -429,6 +429,7 @@ hunger multiplier, `mainPlayer_C::foodDraining` (`coop/player/hunger_share`); st
 
 ### Roster and moderation
 
+The roster is read and acted on from the pause menu's Players page (`ui/pause_players`, described in ui.md).
 Slots are recycled, so who is in a slot is a token, never a boolean (`coop/player/roster_ledger`).
 A row carries a session-unique player number, zero when the slot is empty, the host's number for
 the occupancy that its relay stamps, and everything true of the person while they are there:
@@ -448,17 +449,16 @@ connections one address may open in a window (sixteen per thirty seconds by defa
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
 The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` --
-which the player list and the Administration panel now run for the host. A friend can be given
+which the Players page and the Administration panel now run for the host. A friend can be given
 `/kick`, `/ban`, `/banid`, `/unban`, `/tp` or `/tphere` by a line in the server's permission files
 (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g.
-`{"permissions": ["multivoid.kick"]}`; a player's id shows when you hover their name in the player list or the
-Administration panel). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
+`{"permissions": ["multivoid.kick"]}`; a player's id shows when you hover their name in the
+Administration panel's lists). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
 works on a player still joining or sitting in a seat, and each trusts the position the other game reports. The host can allow everyone
 `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in a file named by its own
 id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`) is safe from a friend.
 
-`/cremate <who>` sends a player to the crematorium; the player list and the Administration panel
-have it as **Send to the crematorium**. The host opens the nearest cremator's door and orders the
+`/cremate <who>` sends a player to the crematorium; the Players page has it as **Send to the crematorium...** (it asks again before it acts). The host opens the nearest cremator's door and orders the
 player to its firebox, the way `/tphere` moves a player. The cremator's burn volume taking the player
 in is the landing: the host then shuts the door and pulls the lever, unless the machine is already
 running. From there the game's own cremator does the rest, on the player's own screen, and the host
@@ -585,7 +585,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
-| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget`, `ui/hud`, `ui/scoreboard` |
+| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget`, `ui/hud` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |

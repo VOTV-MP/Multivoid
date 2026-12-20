@@ -680,7 +680,7 @@ void Session::NetThread() {
                 // real backlog signal.
                 long long queueMs = static_cast<long long>(st.m_usecQueueTime / 1000);
                 if (queueMs < 0 || queueMs > 60000) queueMs = 0;  // sentinel / no estimate -> 0
-                // This slot's RTT for the nameplate and the scoreboard (event_feed fans it to the
+                // This slot's RTT for the nameplate and the Players page (event_feed fans it to the
                 // puppet).
                 rttMsBySlot_[i].store((st.m_nPing >= 0 && st.m_nPing < 60000) ? st.m_nPing : -1,
                                       std::memory_order_relaxed);

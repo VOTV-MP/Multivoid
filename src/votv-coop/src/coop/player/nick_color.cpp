@@ -105,7 +105,7 @@ uint32_t PackedForSlot(int slot) {
     const uint32_t stored = g_bySlot[slot].load(std::memory_order_relaxed);
     if (stored != 0) return stored;
     // Our own slot never receives its color over the wire (we ARE the origin) --
-    // fall through to the local pref so our own chat lines / scoreboard row
+    // fall through to the local pref so our own chat lines / Players page row
     // agree with what every other peer renders for us.
     if (slot == g_localSlot.load(std::memory_order_relaxed))
         return g_local.load(std::memory_order_relaxed);

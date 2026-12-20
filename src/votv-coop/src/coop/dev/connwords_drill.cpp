@@ -408,7 +408,7 @@ void ListGo(ListStep s) {
     g_listMs = ::GetTickCount64();
 }
 
-// The five words the player list can show, each against its literal.
+// The five words the Players page can show, each against its literal.
 bool JudgeWords() {
     struct W { coop::net::LinkKind kind; const char* want; };
     constexpr W kWords[] = {
@@ -422,7 +422,7 @@ bool JudgeWords() {
         const char* got = ui::link_format::LinkLabel(w.kind);
         if (std::strcmp(got, w.want) == 0) continue;
         char what[256];
-        std::snprintf(what, sizeof(what), "the player list says '%s' for a %s link, expected '%s'", got,
+        std::snprintf(what, sizeof(what), "the Players page says '%s' for a %s link, expected '%s'", got,
                       coop::net::LinkKindName(w.kind), w.want);
         ListFinish(RV::Outcome::Fail, what);
         return false;
@@ -466,7 +466,7 @@ void TickList() {
         return;
 
     case ListStep::WaitLink: {
-        // The roster the player list reads: a client's row, with the link the host measured on it.
+        // The roster the Players page reads: a client's row, with the link the host measured on it.
         coop::roster::Snapshot snap;
         coop::roster::GetSnapshot(snap);
         const coop::roster::Row* client = nullptr;
@@ -488,7 +488,7 @@ void TickList() {
         }
         if (waited > kLinkBoundMs)
             ListFinish(RV::Outcome::Invalid, client ? "timed out waiting for the client's link to be measured"
-                                                    : "timed out waiting for the client to have a row in the player list");
+                                                    : "timed out waiting for the client to have a row in the Players page");
         return;
     }
 

@@ -1,7 +1,7 @@
 // coop/comms/chat_feed.h -- the coop event and chat line store: a thread-safe data store the
 // coop layer pushes lines into (joins, disconnects, chat, notices) and the render-thread chat
 // view draws from the overlay, the same game-thread-snapshot, render-thread-draw split as the
-// roster and the scoreboard. No engine access. Two tiers: a line is born live and fades on its
+// roster and the Players page. No engine access. Two tiers: a line is born live and fades on its
 // TTL; when it leaves the live set, by expiry or overflow, it either retires into the retained
 // tier (the chat history the reveal shows) or is destroyed, decided by the Keep class its
 // pusher named, since no predicate over the data can tell a lobby event from this player's own

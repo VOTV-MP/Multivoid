@@ -9,13 +9,12 @@
 
 namespace ui::overlay_hotkeys {
 
-static_assert(kMenuVk == VK_F1 && kPlayerListVk == VK_OEM_3, "the overlay's key codes are the Windows ones");
+static_assert(kMenuVk == VK_F1, "the overlay's key codes are the Windows ones");
 
 Function FunctionOnKey(uint16_t vk, uint8_t mods) {
     if (vk == VK_F4 && (mods & coop::input::game_key_use::kAlt) != 0) return Function::CloseWindow;
     switch (vk) {
         case kMenuVk: return Function::Menu;
-        case kPlayerListVk: return Function::PlayerList;
         case kChatVk: return Function::Chat;
         case kVoicePanelVk: return Function::VoicePanel;
         default: break;
@@ -30,7 +29,6 @@ Function FunctionOnKey(uint16_t vk, uint8_t mods) {
 const char* Name(Function f) {
     switch (f) {
         case Function::Menu: return "menu";
-        case Function::PlayerList: return "player list";
         case Function::Chat: return "chat";
         case Function::VoicePanel: return "voice panel";
         case Function::PushToTalk: return "push-to-talk";

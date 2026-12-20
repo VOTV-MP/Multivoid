@@ -396,16 +396,12 @@ msgstr "предметов: %d"
 msgid "%d on the host's network"
 msgstr "%d в сети хоста"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy, c-format
-msgid "%d online"
-msgstr "%d в сети"
-
 #: src/ui/pause_players_status.cpp
 #, c-format
 msgid "%d player"
 msgstr ""
 
+# draft before the English changed: "No players." -> "Игроков нет."
 #: src/ui/pause_players_status.cpp
 #, c-format
 msgid "%d players"
@@ -482,11 +478,6 @@ msgstr "(«Освободиться» переносит вас на ближа�
 msgid "(food, sleep and health)"
 msgstr "(еда, сон и здоровье)"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "(hidden -- friends join by invite/IP)"
-msgstr "(скрыта -- друзья подключаются по приглашению/IP)"
-
 #: src/ui/cheat_entities_pane.cpp
 #, fuzzy
 msgid "(it goes for that player, not for you)"
@@ -512,11 +503,6 @@ msgstr "(нет описания)"
 msgid "(no nick)"
 msgstr "(без ника)"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "(others can find your game)"
-msgstr "(другие могут найти вашу игру)"
-
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "(the clients follow)"
@@ -537,7 +523,7 @@ msgstr "(неофициальная сборка)"
 msgid "(untested game version)"
 msgstr "(непроверенная версия игры)"
 
-#: src/ui/pause_players_pool.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_pool.cpp
 #, fuzzy
 msgid "(you)"
 msgstr "(вы)"
@@ -652,12 +638,12 @@ msgstr "Уже в игре"
 msgid "Already starting..."
 msgstr "Уже запускается..."
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "Также отклонять их адрес"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "Также не пускает любого, кто подключается с того же адреса -- люди, которые делят один роутер или адрес провайдера, тоже будут отклонены. Работает только для игрока, который не идёт через ретранслятор; игрока через ретранслятор не пускают только по его личности."
@@ -755,11 +741,6 @@ msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Ban (permanent)"
-msgstr "Бан (навсегда)"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -869,11 +850,6 @@ msgstr "Щёлкните название правила, чтобы увиде�
 msgid "Click to assign a keybind to this event."
 msgstr "Щёлкните, чтобы назначить клавишу для этого события."
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Click to mute your mic"
-msgstr "Щёлкните, чтобы выключить микрофон"
-
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "Clock"
@@ -912,7 +888,7 @@ msgstr "Окрашивает ваше имя везде, где оно пока�
 msgid "Complete now"
 msgstr "Завершить сейчас"
 
-#: src/ui/pause_players_band.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_band.cpp
 #, fuzzy
 msgid "Confirm ban"
 msgstr "Подтвердить бан"
@@ -936,7 +912,7 @@ msgstr "Подключение к игре %1$s..."
 msgid "Connecting to %s"
 msgstr "Подключение к %s"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
+#: src/ui/pause_players_details.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Connection"
 msgstr "Подключение"
@@ -1174,11 +1150,6 @@ msgstr "Напрямую"
 msgid "Disabled"
 msgstr "Отключено"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Disconnected now and refused whenever they rejoin."
-msgstr "Отключён сейчас и не будет принят при повторном подключении."
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Don't show custom content"
@@ -1307,11 +1278,6 @@ msgstr "Павшие игроки падают в виде плюшевого К
 msgid "Files that will be included"
 msgstr "Файлы, которые будут включены"
 
-#: src/ui/voice_panel_players.cpp
-#, fuzzy
-msgid "Filter by name"
-msgstr "Фильтр по имени"
-
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
 msgid "Finding a route to %s"
@@ -1401,11 +1367,6 @@ msgstr "Серый"
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME тоже переключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстро, колесо меняет скорость."
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "HOST"
-msgstr "ХОСТ"
-
 #: src/ui/pause_players_status.cpp
 msgid "Hide"
 msgstr ""
@@ -1473,7 +1434,7 @@ msgstr "Сколько игроков вмещает этот сервер, вк
 msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
 msgstr "Как вас видят другие игроки. Его картинка рисуется по самому скину при открытии этого раздела и хранится в папке игры; у скина без картинки показывается его название. Скин меняется, когда вы нажимаете «Применить». «Сбросить» оставляет ваш скин."
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "ID"
 msgstr "ID"
@@ -1538,14 +1499,10 @@ msgstr "Хранится в content_servers.txt в папке игры, под �
 msgid "Kerfur commands are not available right now."
 msgstr "Команды керфуру сейчас недоступны."
 
+# draft before the English changed: "Kick %s?" -> "Исключить %s?"
 #: src/ui/pause_players_band.cpp
 msgid "Kick"
 msgstr ""
-
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Kick %s?"
-msgstr "Исключить %s?"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1662,7 +1619,7 @@ msgstr "Максимальная слышимость голоса в санти
 msgid "Menu / panels"
 msgstr "Меню / панели"
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel.cpp
+#: src/ui/voice_panel.cpp
 #, fuzzy
 msgid "Mic"
 msgstr "Микрофон"
@@ -1742,7 +1699,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог перехватить эту версию игры там, где работают её скрипты, поэтому не может сопоставлять объекты между игроками, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
-#: src/ui/pause_players_details.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/ui/pause_players_details.cpp
 #, fuzzy
 msgid "Mute for me"
 msgstr "Заглушить для меня"
@@ -1756,11 +1713,6 @@ msgstr "Выключить микрофон"
 #, fuzzy
 msgid "Mute my microphone"
 msgstr "Выключить мой микрофон"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Muted for you (click for volume)"
-msgstr "Заглушён для вас (щёлкните для громкости)"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -1894,11 +1846,6 @@ msgstr "В выбранном списке серверов нет игры с �
 msgid "No microphone -- voice is receive-only."
 msgstr "Нет микрофона -- голос только принимается."
 
-#: src/ui/voice_panel_players.cpp
-#, fuzzy
-msgid "No other players"
-msgstr "Других игроков нет"
-
 #: src/ui/voice_panel.cpp
 #, fuzzy
 msgid "No output device -- you can't hear voice."
@@ -1918,16 +1865,6 @@ msgstr "Пароль не задан, поэтому игра открыта д�
 #, fuzzy
 msgid "No players listed"
 msgstr "Игроков в списке нет"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "No players."
-msgstr "Игроков нет."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "No remote players connected."
-msgstr "Удалённые игроки не подключены."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -2049,11 +1986,6 @@ msgstr "Не в сети (был ранее)"
 msgid "On the radio"
 msgstr "По радио"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Online"
-msgstr "В сети"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Online services"
@@ -2119,11 +2051,6 @@ msgstr "Оранжевый"
 msgid "Other"
 msgstr "Другое"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "PLAYERS"
-msgstr "ИГРОКИ"
-
 #: src/ui/browser_input_screens.cpp src/ui/host_session_settings.cpp src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Password"
@@ -2144,7 +2071,7 @@ msgstr "Участники: %1$d,  худший пинг %2$d мс"
 msgid "Peers: %d"
 msgstr "Участники: %d"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy, c-format
 msgid "Permanently ban %s?"
 msgstr "Забанить %s навсегда?"
@@ -2184,7 +2111,7 @@ msgstr "Картинки (плакаты, ковры, флаги, картины
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr "Картинки и напечатанные модели, сделанные хостом сервера. «Спрашивать при подключении к серверу» показывает список того, что предлагает сервер, и ничего не загружается, пока вы не выберете. Хост всегда видит собственный контент."
 
-#: src/ui/admin_panel.cpp src/ui/pause_players_details.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_details.cpp
 #, fuzzy
 msgid "Ping"
 msgstr "Пинг"
@@ -2199,7 +2126,7 @@ msgstr "Розовый"
 msgid "Play voices through the game's sound"
 msgstr "Воспроизводить голоса через звук игры"
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp
 #, fuzzy
 msgid "Player"
 msgstr "Игрок"
@@ -2213,7 +2140,7 @@ msgstr ""
 "ID игрока %1$s\n"
 "Адрес %2$s"
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp
 #, fuzzy, c-format
 msgid "Player id %s"
 msgstr "ID игрока %s"
@@ -2233,7 +2160,7 @@ msgstr "Этот сервер скрывает имена игроков"
 msgid "Player tools"
 msgstr "Инструменты игрока"
 
-#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp src/ui/voice_panel_players.cpp
+#: src/ui/dev_menu.cpp src/ui/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
 msgstr "Игроки"
@@ -2388,7 +2315,7 @@ msgstr "Через ретранслятор"
 msgid "Remember for this server"
 msgstr "Запомнить для этого сервера"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/admin_panel.cpp src/ui/cheat_player_picker.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "Удалённый игрок"
@@ -2533,11 +2460,7 @@ msgstr "Выберите категорию слева."
 msgid "Selected: %s"
 msgstr "Выбрано: %s"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Send %s to the crematorium?"
-msgstr "Отправить %s в крематорий?"
-
+# draft before the English changed: "Send %s to the crematorium?" -> "Отправить %s в крематорий?"
 #: src/ui/pause_players_band.cpp
 msgid "Send to the crematorium..."
 msgstr ""
@@ -2616,7 +2539,7 @@ msgstr "Показывать всем игрокам строку в чате, �
 msgid "Show in folder"
 msgstr "Показать в папке"
 
-#: src/ui/pause_players_status.cpp src/ui/scoreboard.cpp
+#: src/ui/pause_players_status.cpp
 #, fuzzy
 msgid "Show in server browser"
 msgstr "Показывать в списке серверов"
@@ -2851,19 +2774,16 @@ msgstr "Телепорт"
 msgid "Teleport everyone to me"
 msgstr "Телепортировать всех ко мне"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Teleport to me"
-msgstr "Телепортировать ко мне"
-
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Teleport to the host"
 msgstr "Телепортироваться к хосту"
 
 #: src/ui/pause_players_band.cpp
+#, fuzzy
+#| msgid "Teleport to me"
 msgid "Teleport to them"
-msgstr ""
+msgstr "Телепортировать ко мне"
 
 #: src/ui/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
@@ -3454,11 +3374,6 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr "Мировые часы пока недоступны -- зайдите в мир."
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Their identity is not proved yet."
-msgstr "Их личность ещё не подтверждена."
-
 #: src/ui/pause_players_details.cpp
 msgid "Their voice, for you"
 msgstr ""
@@ -3471,16 +3386,6 @@ msgstr ""
 #, fuzzy, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s; те, что придут позже, подчиняются вашему выбору."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "They are disconnected from this session."
-msgstr "Они отключены от этой сессии."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "They are sent to the crematorium and kicked after the burn."
-msgstr "Их отправляют в крематорий и исключают из игры после сожжения."
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -3822,11 +3727,6 @@ msgstr "Обновите игру до VOTV %1$s."
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "V: voice settings"
-msgstr "V: настройки голоса"
-
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Value"
@@ -3851,11 +3751,6 @@ msgstr "Голосовой чат"
 #, fuzzy
 msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
 msgstr "Голосовой чат выключен. Включите «Голосовой чат» в Настройках, в разделе «Голосовой чат»."
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Voice connected (click for volume)"
-msgstr "Голос подключён (щёлкните, чтобы изменить громкость)"
 
 #: src/ui/voice_icons.cpp
 #, fuzzy
@@ -4141,11 +4036,6 @@ msgstr "Ваше подтверждение личности не прошло �
 msgid "Your last print is still running."
 msgstr "Ваша последняя печать ещё идёт."
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "Your mic is muted -- click to unmute"
-msgstr "Ваш микрофон выключен -- щёлкните, чтобы включить"
-
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Your mod build differs from the host's."
@@ -4160,16 +4050,6 @@ msgstr "Ваше имя"
 #, fuzzy
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
-
-#: src/ui/voice_panel_players.cpp
-#, fuzzy
-msgid "Your own volume for each player's voice; only you hear the change."
-msgstr "Ваша собственная громкость голоса каждого игрока; изменение слышите только вы."
-
-#: src/ui/scoreboard.cpp
-#, fuzzy, c-format
-msgid "Your player id %s"
-msgstr "Ваш ID игрока %s"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4587,20 +4467,10 @@ msgstr "сейчас: %s"
 msgid "off"
 msgstr "выкл"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgid "offline"
-msgstr "не в сети"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "opening this menu"
 msgstr "открытие этого меню"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "other build"
-msgstr "другая сборка"
 
 #: src/ui/server_browser_table.cpp
 #, fuzzy
@@ -4838,11 +4708,6 @@ msgstr "хост"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
-msgid "the player list"
-msgstr "список игроков"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
 msgid "the radio"
 msgstr "радио"
 
@@ -4940,11 +4805,6 @@ msgstr "проверен"
 msgid "voice off"
 msgstr ""
 
-#: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
-#, fuzzy, c-format
-msgid "volume %.2fx"
-msgstr "громкость %.2fx"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "whispering"
@@ -4965,18 +4825,6 @@ msgstr "вы сами"
 msgctxt "button"
 msgid "Host"
 msgstr "Открыть игру"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgctxt "cremate"
-msgid "Send to the crematorium"
-msgstr "Отправить в крематорий"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Actions"
-msgstr "Действия"
 
 #: src/ui/server_settings_pane.cpp
 #, fuzzy
@@ -5001,30 +4849,6 @@ msgstr "Забанить..."
 msgctxt "f1"
 msgid "Cancel"
 msgstr "Отмена"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Cremate"
-msgstr "Кремировать"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Go to them"
-msgstr "Перейти к игроку"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Kick"
-msgstr "Исключить"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Kick..."
-msgstr "Исключить..."
 
 #: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
 #, fuzzy
@@ -5053,30 +4877,6 @@ msgstr "Сбросить"
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgctxt "f1"
-msgid "Restore vitals"
-msgstr "Восстановить жизненные показатели"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Send to the crematorium"
-msgstr "Отправить в крематорий"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Send to the crematorium..."
-msgstr "Отправить в крематорий..."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Teleport to me"
-msgstr "Телепортировать ко мне"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
 msgid "Unban"
 msgstr "Разбанить"
 
@@ -5098,13 +4898,7 @@ msgctxt "field hint"
 msgid "server name"
 msgstr "название сервера"
 
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgctxt "hud"
-msgid "Ban"
-msgstr "Забанить"
-
-#: src/ui/loading_screen.cpp src/ui/scoreboard.cpp
+#: src/ui/loading_screen.cpp
 #, fuzzy
 msgctxt "hud"
 msgid "Cancel"
@@ -5115,12 +4909,6 @@ msgstr "Отмена"
 msgctxt "hud"
 msgid "Dismiss"
 msgstr "Скрыть"
-
-#: src/ui/scoreboard.cpp
-#, fuzzy
-msgctxt "hud"
-msgid "Kick"
-msgstr "Исключить"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy

@@ -70,8 +70,7 @@ silent frames, 300 milliseconds without a frame, the speaker's stop frame, the e
 speaker's puppet, or 60 seconds of sound. The first five frames of a spurt are held and appended
 together (the hundred-millisecond prime). The engine never plays a sound again once it has culled
 it at exactly zero volume, so the volume is never below 0.001 `[?]`. A speaker with no puppet is
-heard in 2D at full gain, as before. The voice panel's Players pane sets each other player's volume
-for you alone (`ui/voice_panel_players`), through the same setting the scoreboard's mic icon opens.
+heard in 2D at full gain, as before. The Players page's details set each other player's volume for you alone (`ui/pause_players_details`), through the same setting as the rest.
 
 ### The radio
 

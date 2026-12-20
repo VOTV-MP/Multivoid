@@ -66,7 +66,7 @@ bool IsForeground();
 // an interface open the game forwards every key into the focused widget, which does something
 // with a letter and nothing with a function key. Per moment, every mod hotkey would die inside
 // every game interface; per key, the function keys stay usable at the console while the chat,
-// voice and player-list keys go to the game, and a player who rebinds chat to a function key
+// voice keys go to the game, and a player who rebinds chat to a function key
 // can type at the console and chat.
 bool MayTakeKey(unsigned vk);
 

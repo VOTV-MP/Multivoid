@@ -2,7 +2,7 @@
 // the dev object-overlay labels). The nameplate and its chat bubble are ui/nameplate_widget's and ui/nameplate_bubble's,
 // UMG widgets on the viewport.
 //
-// A presentation surface on ui::imgui_overlay, like ui::scoreboard -- but PASSIVE
+// A presentation surface on ui::imgui_overlay, like the F1 menu -- but PASSIVE
 // and ALWAYS-ON: it draws whenever there is something to show (a chat line, a voice
 // indicator), without taking the cursor or swallowing input (so the
 // player keeps playing while it overlays). The overlay's interactive surfaces (F1
