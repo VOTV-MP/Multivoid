@@ -218,3 +218,5 @@
 #include "coop/config/config_registry_rows_dev_language.inc"
 // The Cookier drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_cookier.inc"
+// The kerfus possessor drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_possessor.inc"

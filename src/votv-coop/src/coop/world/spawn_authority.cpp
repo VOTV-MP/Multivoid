@@ -122,6 +122,12 @@ UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTote
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
 UE_FACT_FN(kRowRunCookier, "spawn_authority", L"cookier_C", L"Run", Declared);
 UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger", Declared);
+// The Kerfus haunting: kerfusPossessor_C's 1800-2000 s timer calls possssss, which possesses every Kerfus and may dig a
+// murderfur (murderKerfuroDig_C), and manualSpawnMurderfur digs one. A client's master rolled its own possessions, which
+// its Kerfus refuse there (coop/creatures/kerfus_brain), and dug its own murderfurs. The host's master rolls them; the
+// Skerfuro walk (kerfuroTimer) is each player's own by design and stays.
+UE_FACT_FN(kRowPossessAllKerfus, "spawn_authority", L"kerfusPossessor_C", L"possssss", Declared);
+UE_FACT_FN(kRowManualMurderfur, "spawn_authority", L"kerfusPossessor_C", L"manualSpawnMurderfur", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -262,6 +268,8 @@ constexpr Row kRows[] = {
     // (coop/world/cookier_sync).
     {&kRowRunCookier,                     "cookier.run"},
     {&kRowRunTriggerCookier,              "cookier.runTrigger"},
+    {&kRowPossessAllKerfus,               "kerfusPossessor.possssss"},
+    {&kRowManualMurderfur,                "kerfusPossessor.manualSpawnMurderfur"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.
@@ -326,6 +334,8 @@ bool LeftOutByRedArm(const char* tag) {
     static const bool mannequinArm = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_row";
     static const std::string mushroomArm = coop::config::ResolveEnum(::coop::config_registry::rows::mushroom_red);
     if (cookierArm && cookierRow) return true;
+    static const bool possessorArm = coop::config::ResolveFlag(::coop::config_registry::rows::possessor_rows_off);
+    if (possessorArm && std::strncmp(tag, "kerfusPossessor.", 16) == 0) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow);
 }

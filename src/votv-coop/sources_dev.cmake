@@ -443,6 +443,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/oven_progress_drill.cpp
     src/coop/dev/oven_judge_drill.cpp
     src/coop/dev/cookier_drill.cpp
+    src/coop/dev/possessor_drill.cpp
     src/coop/dev/pried_drill.cpp
     src/coop/dev/pried_drill_fixture.cpp
     src/coop/dev/pry_drill.cpp
