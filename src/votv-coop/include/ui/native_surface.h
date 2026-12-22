@@ -67,6 +67,8 @@ void Hide(Handle handle);
 // The surface is on the viewport now; how many surfaces are held (shown or waiting). For a drill: "no surface stays pinned".
 bool IsShown(Handle handle);
 int HeldCount();
+// A Modal surface is on the viewport now, owning the keyboard and the cursor.
+bool ModalShown();
 
 // A viewport exists to show on: a live world and a viewport size.
 bool ViewportReady();

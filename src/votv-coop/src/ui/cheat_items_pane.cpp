@@ -2,8 +2,8 @@
 //
 // Every prop the game can spawn -- the game's own list, read by coop/cheats/item_catalog -- as a searchable list with a
 // count and two ways to place the props: in front of the player who asks, or at any player in the session. The spawn is
-// coop::cheats::SpawnItem: run at once by the host, asked of the host by a client. The host also gets the game's own
-// Q spawn menu here, enabled for story mode.
+// coop::cheats::SpawnItem: run at once by the host, asked of the host by a client. Where the game does not open its own
+// spawn menu, the switch that puts it on its key is here too (ui/host_tools/spawn_menu_tools).
 
 #include "ui/cheat_panes.h"
 
@@ -11,11 +11,11 @@
 #include "coop/cheats/cheat_run.h"
 #include "coop/cheats/item_catalog.h"
 #include "coop/dev/dev_gate.h"
-#include "coop/dev/spawn_menu_unlock.h"
 #include "coop/net/protocol.h"
 #include "l10n/l10n.h"
 #include "ui/cheat_player_picker.h"
 #include "ui/f1_search.h"
+#include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -54,14 +54,11 @@ const ui::f1_search::Entry kSearch[] = {
     {"Host tools", "Items", "count", L10N_MARK("Count"), nullptr, "how many amount number quantity stack copies"},
     {"Host tools", "Items", "spawn_front", L10N_MARK("Spawn in front of me"), nullptr,
      "crowbar item spawn give appear feet drop create conjure object"},
-};
-const ui::f1_search::Entry kSearchHost[] = {
-    {"Host tools", "Items", "spawn_menu_q", L10N_MARK("The game's spawn menu (Q) in story mode"), nullptr,
+    {"Host tools", "Items", "spawn_menu_q", L10N_MARK("The game's spawn menu on its key"), nullptr,
      "q menu sandbox cheat spawn menu story mode open"},
 };
 const ui::f1_search::Registrar kSearchReg(kSearch);
 const ui::f1_search::Registrar kSearchRegPlayers(kSearch, "Player tools");
-const ui::f1_search::Registrar kSearchRegHost(kSearchHost);
 
 // The names the filter keeps, rebuilt only when the filter or the list changes.
 struct Filtered {
@@ -148,22 +145,14 @@ void RenderItems() {
     const std::string status = CH::StatusLine(CH::LastStatus());
     if (!status.empty()) ImGui::TextDisabled("%s", status.c_str());
 
-    if (authority) {
+    namespace SMT = ui::host_tools::spawn_menu_tools;
+    const SMT::Panel menu = SMT::Read();
+    if (menu.offered) {
         ImGui::Spacing();
-        namespace SM = coop::dev::spawn_menu_unlock;
-        bool on = SM::IsEnabled();
-        if (ImGui::Checkbox(l10n::Label(l10n::T("The game's spawn menu (Q) in story mode"), "spawn_menu_q"), &on))
-            SM::SetEnabled(on);
+        bool on = menu.on;
+        l10n::Fmt(line, sizeof(line), l10n::T("Spawn menu on its key (%s) in this mode"), menu.key[0] ? menu.key : "?");
+        if (ImGui::Checkbox(l10n::Label(line, "spawn_menu_q"), &on)) SMT::SetSwitch(on);
         ui::f1_search::Anchor("spawn_menu_q");
-        ImGui::SameLine();
-        // One button, two states: what opened the menu also closes it.
-        if (SM::IsMenuOpen()) {
-            if (ImGui::SmallButton(l10n::Label(l10n::T("Close it"), "spawn_menu_open"))) SM::CloseNow();
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", l10n::T("(Q closes it too)"));
-        } else if (ImGui::SmallButton(l10n::Label(l10n::T("Open it now"), "spawn_menu_open"))) {
-            SM::OpenNow();
-        }
     }
 
     ImGui::Separator();

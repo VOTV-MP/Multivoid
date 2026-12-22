@@ -8,7 +8,6 @@
 #include "coop/net/session_serial.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/permissions/grants_core.h"
-#include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/actors/toolgun.h"
@@ -151,17 +150,19 @@ const Watch kWatches[] = {
     {kRowGunSecondary, kTagGunSecondary, &OnGunUse},
 };
 
-// The host's bits changed: a menu that is up when the right is gone is closed, by the game's own close, also while its
-// search box holds the keyboard.
+// The host's bits changed: a menu that is up when the right is gone is closed, also while its search box holds the
+// keyboard.
 void OnBits(uint32_t, uint32_t) {
     if (!g_armed || !Refused() || !ue_wrap::spawn_menu::Visible() || Broken("close")) return;
     Count(Route::Close);
-    ue_wrap::spawn_menu::Close(coop::players::Registry::Get().Local());
+    menuRightGone.Call();
     SayMenuOff();
     UE_LOGI("sandbox_gate: the open spawn menu is closed -- the right is gone");
 }
 
 }  // namespace
+
+subscription::SubscriberList<> menuRightGone{"sandbox_gate menu right gone"};
 
 void Install(coop::net::Session* session) {
     if (g_armed || !session || !session->running() || session->role() != coop::net::Role::Client) return;

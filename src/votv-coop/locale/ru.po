@@ -504,11 +504,6 @@ msgstr "%s м"
 msgid "%s server list address is not valid"
 msgstr "Адрес списка серверов %s недействителен"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "(Q closes it too)"
-msgstr "(Q тоже закрывает его)"
-
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "(Unstuck puts you on the nearest safe floor)"
@@ -966,11 +961,6 @@ msgstr "Щёлкните, чтобы назначить клавишу для э
 #, fuzzy
 msgid "Clock"
 msgstr "Часы"
-
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "Close it"
-msgstr "Закрыть"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
@@ -2265,11 +2255,6 @@ msgstr "Только угол солнца; события и сохранени
 msgid "Open Settings"
 msgstr "Открыть настройки"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "Open it now"
-msgstr "Открыть сейчас"
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Open mic"
@@ -3010,6 +2995,11 @@ msgstr "Заспавнить передо мной"
 msgid "Spawn killerWisp on a client"
 msgstr "Заспавнить killerWisp у клиента"
 
+#: src/ui/cheat_items_pane.cpp
+#, fuzzy, c-format
+msgid "Spawn menu on its key (%s) in this mode"
+msgstr "Меню спавна по своей клавише (%s) в этом режиме"
+
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy, c-format
 msgid "Spawned %d."
@@ -3355,8 +3345,8 @@ msgstr "Не удалось прочитать собственную раскл
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
-msgid "The game's spawn menu (Q) in story mode"
-msgstr "Меню спавна игры (Q) в сюжетном режиме"
+msgid "The game's spawn menu on its key"
+msgstr "Меню спавна игры по своей клавише"
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy

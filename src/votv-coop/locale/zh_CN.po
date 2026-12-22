@@ -493,11 +493,6 @@ msgstr "%s 米"
 msgid "%s server list address is not valid"
 msgstr "%s 服务器列表的地址无效"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "(Q closes it too)"
-msgstr "（按 Q 也可关闭）"
-
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "(Unstuck puts you on the nearest safe floor)"
@@ -952,11 +947,6 @@ msgstr "点击为这个事件指定按键绑定。"
 #, fuzzy
 msgid "Clock"
 msgstr "时钟"
-
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "Close it"
-msgstr "关闭"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
@@ -2242,11 +2232,6 @@ msgstr "这只改变太阳的角度；上面的时钟才是事件和存档所依
 msgid "Open Settings"
 msgstr "打开设置"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "Open it now"
-msgstr "现在打开"
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Open mic"
@@ -2972,6 +2957,11 @@ msgstr "在我面前生成"
 msgid "Spawn killerWisp on a client"
 msgstr "在一名客户端上生成 killerWisp"
 
+#: src/ui/cheat_items_pane.cpp
+#, fuzzy, c-format
+msgid "Spawn menu on its key (%s) in this mode"
+msgstr "在此模式下用按键 (%s) 打开生成菜单"
+
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy, c-format
 msgid "Spawned %d."
@@ -3317,8 +3307,8 @@ msgstr "无法读取游戏自己的规则布局，所以规则平铺列出，任
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
-msgid "The game's spawn menu (Q) in story mode"
-msgstr "剧情模式中游戏自带的生成菜单（Q）"
+msgid "The game's spawn menu on its key"
+msgstr "用按键打开游戏的生成菜单"
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy

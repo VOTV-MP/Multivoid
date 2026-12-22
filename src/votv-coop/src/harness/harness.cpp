@@ -32,7 +32,6 @@
 #include "coop/save/save_transfer.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/save/save_transfer_selftest.h"
-#include "coop/dev/spawn_menu_unlock.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
 #include "coop/dev/building_join_drill.h"  // the building join drill's signal clock, started at boot
 #include "coop/dev/wa_keep_drill.h"  // the keep drill's signal clock, started at boot
@@ -83,6 +82,7 @@
 #include "ui/game_build_dialog.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"
+#include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/scale.h"
 #include "coop/dev/menu_proceed.h"
 #include "coop/dev/save_probe.h"
@@ -539,9 +539,8 @@ void Start() {
     // [dev] devkeys; a no-op at boot otherwise.
     coop::dev::freecam::Init();
 
-    // The sandbox prop-spawn menu (Q) in story mode, under [dev] spawn_menu_unlock=1 or the F1
-    // menu; host and local only.
-    coop::dev::spawn_menu_unlock::Init();
+    // The spawn menu on its own key where the game does not open it (the F1 switch).
+    ui::host_tools::spawn_menu_tools::Install();
 
     // The pile orphan drill's peer-signal clock, at boot: the host writes its staging signal when the joiner's
     // world is cut, before the joiner has a pawn, and the helper takes only a signal written after its Begin.

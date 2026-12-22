@@ -493,10 +493,6 @@ msgstr ""
 msgid "%s server list address is not valid"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-msgid "(Q closes it too)"
-msgstr ""
-
 #: src/ui/player_tools_pane.cpp
 msgid "(Unstuck puts you on the nearest safe floor)"
 msgstr ""
@@ -866,10 +862,6 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "Clock"
-msgstr ""
-
-#: src/ui/cheat_items_pane.cpp
-msgid "Close it"
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -1924,10 +1916,6 @@ msgstr ""
 msgid "Open Settings"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-msgid "Open it now"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Open mic"
 msgstr ""
@@ -2531,6 +2519,11 @@ msgstr ""
 msgid "Spawn killerWisp on a client"
 msgstr ""
 
+#: src/ui/cheat_items_pane.cpp
+#, c-format
+msgid "Spawn menu on its key (%s) in this mode"
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 #, c-format
 msgid "Spawned %d."
@@ -2809,7 +2802,7 @@ msgid "The game's own rules layout could not be read, so the rules are listed fl
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
-msgid "The game's spawn menu (Q) in story mode"
+msgid "The game's spawn menu on its key"
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp

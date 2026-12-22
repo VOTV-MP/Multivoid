@@ -21,5 +21,6 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/ui/cheat_events_pane.cpp
     src/ui/cheat_items_pane.cpp
     src/ui/cheat_player_picker.cpp
+    src/ui/host_tools/spawn_menu_tools.cpp
     src/ui/cheat_world_pane.cpp
 )

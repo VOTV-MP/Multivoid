@@ -64,6 +64,7 @@
 #include "coop/interactables/woodchipper_gate.h"
 #include "coop/world/spawn_authority.h"
 #include "coop/net/end_reason.h"  // the named reason a join that reached the world load ends on
+#include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/server_browser_surface.h"  // the browser's one door
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -251,6 +252,8 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     // The client's connecting state is not raised here but by the browser connect actions, so the
     // loading screen is browser-join only; the env and autotest client boot reaches this function
     // directly and shows nothing.
+    // A player who joins a game starts it with the spawn menu's switch off.
+    if (netCfg.role == coop::net::Role::Client) ui::host_tools::spawn_menu_tools::OnJoinStart();
     const bool ok = g_session.Start(netCfg, coop::session_hooks::Game(netCfg.role), why);
     // The host's session listens: the master checks its row from the beat this asks for.
     if (ok && netCfg.role == coop::net::Role::Host) coop::net::announce_facts::SetLobbyStarted(true);

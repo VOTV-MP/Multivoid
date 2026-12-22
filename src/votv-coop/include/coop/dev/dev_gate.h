@@ -1,5 +1,5 @@
 // dev_gate -- AUTHORITY for the dev features that write the shared world: only the host (or a solo
-// game) writes the world, so points, the clock, events, NPC spawns, the vitals broadcast, the Q menu
+// game) writes the world, so points, the clock, events, NPC spawns, the vitals broadcast
 // and the free camera's self-teleport ask Allowed(); the weather and teleporting clients check the
 // host role themselves. A dev feature that touches only this machine (the free camera, the position
 // readout, the overlays, one's own stamina) is a permission instead, granted by the host:

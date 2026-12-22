@@ -9,7 +9,8 @@
 //   after the nameplates' reset and before the peer-leave edges are suppressed.
 // Add sites: the top of ui::imgui_overlay::Init, which the boot sequence runs once before any session can
 //   exist: chat_input::Close, then voice_panel::Close; then ui::pause_players::Install (harness boot, after the overlay's Init):
-//   the pause menu's Players page. A session cannot end before that, so no replay.
+//   the pause menu's Players page; then ui::host_tools::spawn_menu_tools::Install (harness boot): the spawn menu's
+//   switch. A session cannot end before that, so no replay.
 
 #pragma once
 

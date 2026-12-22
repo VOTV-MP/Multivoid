@@ -584,7 +584,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/restore_vitals.cpp
     src/coop/dev/vitals_keepalive.cpp
     src/coop/dev/set_clock.cpp
-    src/coop/dev/spawn_menu_unlock.cpp
     src/coop/dev/spawn_npc.cpp
     src/coop/dev/menu_proceed.cpp
     src/coop/dev/object_overlay.cpp

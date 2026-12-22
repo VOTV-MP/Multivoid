@@ -315,5 +315,6 @@ bool IsShown(Handle handle) {
 }
 
 int HeldCount() { return static_cast<int>(g_entries.size()); }
+bool ModalShown() { return AnyModalShown(); }
 
 }  // namespace ui::native_surface

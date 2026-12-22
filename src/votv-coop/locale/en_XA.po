@@ -402,9 +402,6 @@ msgstr "[[%s m]]"
 msgid "%s server list address is not valid"
 msgstr "[[%s server list address is not valid]]"
 
-msgid "(Q closes it too)"
-msgstr "[[(Q closes it too)]]"
-
 msgid "(Unstuck puts you on the nearest safe floor)"
 msgstr "[[(Unstuck puts you on the nearest safe floor)]]"
 
@@ -683,9 +680,6 @@ msgstr "[[Click to assign a keybind to this event.]]"
 
 msgid "Clock"
 msgstr "[[Clock]]"
-
-msgid "Close it"
-msgstr "[[Close it]]"
 
 #, c-format
 msgid "Code %s. Include it in a bug report."
@@ -1483,9 +1477,6 @@ msgstr "[[Only the sun's angle; the clock above is what events and the save foll
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
 
-msgid "Open it now"
-msgstr "[[Open it now]]"
-
 msgid "Open mic"
 msgstr "[[Open mic]]"
 
@@ -1959,6 +1950,10 @@ msgid "Spawn killerWisp on a client"
 msgstr "[[Spawn killerWisp on a client]]"
 
 #, c-format
+msgid "Spawn menu on its key (%s) in this mode"
+msgstr "[[Spawn menu on its key (%s) in this mode]]"
+
+#, c-format
 msgid "Spawned %d."
 msgstr "[[Spawned %d.]]"
 
@@ -2166,8 +2161,8 @@ msgstr "[[The game's own key list could not be read.]]"
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
 msgstr "[[The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description.]]"
 
-msgid "The game's spawn menu (Q) in story mode"
-msgstr "[[The game's spawn menu (Q) in story mode]]"
+msgid "The game's spawn menu on its key"
+msgstr "[[The game's spawn menu on its key]]"
 
 msgid "The ground there cannot be dug."
 msgstr "[[The ground there cannot be dug.]]"

@@ -1,6 +1,6 @@
 // coop/cheats/sandbox_gate.h -- CLIENT: a player without the host's right does not use the Sandbox menu. The one owner
 // of the cancels: the spawn menu's key, its click, the cheat menu's key and the toolgun's two uses, each the game's own
-// function refused at the script gate, and a menu already open is closed when the right goes. The right is the grants
+// function refused at the script gate, and a menu already open is closed when the right goes (menuRightGone). The right is the grants
 // bit the host sends (coop/session/local_grants); this machine judges neither the host's setting nor the world's mode.
 // The spawn menu's key is refused only where the game itself would open the menu; the cheat menu's key is refused for
 // every client. These are refusals inside the player's own game: a changed client is not covered. The dev red arm
@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "coop/subscription/subscriber_list.h"
 #include "ue_wrap/core/script_gate.h"
 
 #include <cstdint>
@@ -27,6 +28,10 @@ void Install(coop::net::Session* session);
 
 // The session ended: the watches are retired.
 void OnDisconnect();
+
+// The right went while the menu was up. Its closer adds itself at boot (ui/host_tools/spawn_menu_tools), which knows
+// who owns the input then. Game thread, inside the grants bits' observer.
+extern subscription::SubscriberList<> menuRightGone;
 
 // The pre of the spawn menu's click (coop/props/prop_spawn_authoring): Cancel on a client without the right.
 ue_wrap::script_gate::Verdict OnMenuClick();
