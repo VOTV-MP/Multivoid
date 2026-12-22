@@ -1,74 +1,34 @@
 #!/bin/sh
-# pre-push -- run the gates CI will run, before the four-minute round trip, not after.
+# pre-push -- a push to main goes out only when the checks have passed on the tree being pushed.
 #
-# WHY (2026-09-11). `repo-gates.yml` holds fifteen gate invocations and nothing local ran them as a
-# set, so "I ran the gates" meant "I ran the ones I remembered". One session lost about twenty-five
-# minutes to four push/red/fix cycles, every one of which a local run would have caught in seconds:
-# a wire-kind count the README had not followed, a date and an unpublished path on a public page,
-# the [docs] share of the recent trail, and a date inside the fix for the third.
+# The checks are local tools: the gates CI runs (read out of the workflow) and the layer-cycle check. For each
+# commit pushed to main, what judges commits runs every time; a pass of the rest is recorded for a git tree, and this
+# hook asks for that record, runs a missing check on this worktree, and refuses when it cannot. The tools are looked
+# for in the main worktree's tools/ first, so an older copy in a linked worktree decides nothing. A clone with
+# neither is a contributor's: the hook says so and CI is the gate.
 #
-# The runner reads its list OUT OF the workflow, so this cannot drift from what CI does. It lives in
-# tools/, which is not tracked: where it is absent -- a fresh clone, a contributor's machine -- this
-# hook says so once and gets out of the way rather than blocking a push it cannot check.
-#
-# To push past a failure deliberately: `git push --no-verify`. Prefer fixing the gate's finding;
-# it is the same finding CI is about to make, four minutes later, in public.
+# To push past a refusal deliberately: `git push --no-verify`.
 set -e
 
 root=$(git rev-parse --show-toplevel)
-runner="$root/tools/gates.py"
+main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
 
-if [ ! -f "$runner" ]; then
+tools=
+for dir in "$main/tools" "$root/tools"; do
+    if [ -f "$dir/gates.py" ]; then
+        tools=$dir
+        break
+    fi
+done
+if [ -z "$tools" ]; then
     echo "[pre-push] tools/gates.py not present -- pushing unchecked (CI remains the gate)."
     exit 0
 fi
 
 python=$(command -v python3 || command -v python || true)
-if [ -z "$python" ]; then
-    echo "[pre-push] no python on PATH -- pushing unchecked (CI remains the gate)."
-    exit 0
+if [ -z "$python" ] || [ ! -f "$tools/checks_record.py" ]; then
+    echo "[pre-push] REFUSING: the checks are in $tools but cannot run: no python on PATH, or no checks_record.py."
+    exit 1
 fi
 
-echo "[pre-push] running the gates CI runs (about 30s; --no-verify skips)..."
-if "$python" "$runner" --fast; then
-    # The layer check (deslop-please over our C++ IR) runs only where its local tools exist: a contributor
-    # without them is told it was skipped and pushes on. It prints its own time, about 70 s, longer after a
-    # widely included header changes.
-    checker="$root/tools/structure_check.py"
-    if [ ! -f "$checker" ]; then
-        echo "[pre-push] the structure check is not here (tools/structure_check.py): SKIPPED."
-        exit 0
-    fi
-    echo "[pre-push] the structure check (layer cycles, about 70 s, longer after a header change)..."
-    rc=0
-    "$python" "$checker" || rc=$?
-    # A skip (exit 4) names a tool the first python lacks (its clang bindings). Another interpreter on this
-    # machine may have it: on 2026-12-18 python 3.12 skipped while 3.15 had clang, and a layer cycle reached
-    # origin. Each one `py -0p` lists is tried; the skip stands only when none can run the check.
-    if [ "$rc" = 4 ] && command -v py >/dev/null 2>&1; then
-        list=$(py -0p 2>/dev/null | sed -E 's/^ *-V:[^ ]+( \*)? +//')
-        old_ifs=$IFS
-        IFS='
-'
-        for p in $list; do
-            prc=0
-            "$p" "$checker" || prc=$?
-            if [ "$prc" != 4 ]; then
-                echo "[pre-push] the structure check ran on $p"
-                rc=$prc
-                break
-            fi
-        done
-        IFS=$old_ifs
-    fi
-    case "$rc" in
-        0) exit 0 ;;
-        4) echo "[pre-push] the structure check SKIPPED: one of its tools is missing (see above)."; exit 0 ;;
-        *) echo "[pre-push] REFUSING: the structure check failed (exit $rc); its lines above name the finding."; exit 1 ;;
-    esac
-fi
-
-echo ""
-echo "[pre-push] REFUSING: a gate above fails, and CI will fail on it too."
-echo "[pre-push] Fix it, or push with --no-verify if you mean to."
-exit 1
+exec "$python" "$tools/checks_record.py" prepush

@@ -140,6 +140,12 @@ git config core.hooksPath .github/ci/hooks
 The hook refuses a message that breaks the shape and says why. CI runs the same check over
 every commit of a push.
 
+The same setting installs a `pre-push` hook. It uses local check tools that the repository does
+not carry: in a clone without them it says so and lets the push through, and CI is the gate. Where
+they are present, the checks that judge the commits run on every push to `main`, and the rest must
+have passed on the pushed tree; the hook runs a missing check on the pushing worktree and refuses
+when it cannot.
+
 ## What we add
 
 A change has to be intelligible and maintainable by the next person, not only correct. Prefer the
