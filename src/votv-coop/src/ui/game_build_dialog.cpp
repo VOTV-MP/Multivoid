@@ -11,14 +11,10 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ui/native_dialog.h"
-
-#include <windows.h>
-#include <objbase.h>
-#include <shellapi.h>
+#include "ui/open_in_windows.h"
 
 #include <atomic>
 #include <string>
-#include <thread>
 #include <utility>
 
 namespace ui::game_build_dialog {
@@ -34,33 +30,11 @@ std::atomic<bool> g_inited{false};
 // [dev] game_build_dialog_continue: the popup is answered Continue, through the answer's own handler, instead of shown.
 std::atomic<bool> g_autoContinue{false};
 bool g_answered = false;   // game thread: Continue ran, or the dev knob answered
-// One page-open in flight: a second click while the browser starts opens nothing more.
-std::atomic<bool> g_opening{false};
 
 void Continue() {
     GB::Acknowledge();
     g_answered = true;
     UE_LOGI("game_build_dialog: answered Continue anyway -- not asked again for this game build");
-}
-
-// The releases page, on a worker of its own: a browser's start can take a moment, and the click that asked for it
-// must not wait for it. ShellExecute wants COM initialized on its thread, apartment-threaded.
-void OpenReleasesPage() {
-    if (g_opening.exchange(true, std::memory_order_acq_rel)) return;
-    std::thread([] {
-        const std::string url = std::string("https://") + coop::net::kReleasesUrl;
-        const std::wstring wurl(url.begin(), url.end());  // ASCII
-        const HRESULT com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        const INT_PTR r = reinterpret_cast<INT_PTR>(
-            ::ShellExecuteW(nullptr, L"open", wurl.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (SUCCEEDED(com)) ::CoUninitialize();
-        if (r <= 32)
-            UE_LOGW("game_build_dialog: opening %s failed (ShellExecuteW %lld)", url.c_str(),
-                    static_cast<long long>(r));
-        else
-            UE_LOGI("game_build_dialog: opened %s", url.c_str());
-        g_opening.store(false, std::memory_order_release);
-    }).detach();
 }
 
 // The two sentences of the body, in the player's language: what this Multivoid is made for and what runs,
@@ -126,7 +100,7 @@ ND::Spec Compose();
 // The kit closes a dialog before its handler runs; this popup stays up after "Check for an update" (the player may still
 // want Continue), so the answer puts it back.
 void CheckForUpdate() {
-    OpenReleasesPage();
+    ui::open_in_windows::Url(std::string("https://") + coop::net::kReleasesUrl);
     ND::Open(Compose());
 }
 

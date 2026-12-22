@@ -2315,6 +2315,11 @@ msgstr "Открыть настройки"
 msgid "Open UDP port %u in your router for friends outside your network."
 msgstr "Откройте порт %u для друзей вне вашей сети."
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Open folder"
+msgstr "Открыть папку"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Open mic"
@@ -2334,6 +2339,11 @@ msgstr "Оранжевый"
 #, fuzzy
 msgid "Other"
 msgstr "Другое"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Other mods"
+msgstr "Другие моды"
 
 #: src/coop/mod_environment/mods_notice.cpp
 #, fuzzy, c-format
@@ -2801,7 +2811,7 @@ msgstr "Устанавливает собственные часы игры. П�
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "Настройки > Мультиплеер: Подключение > Свой список серверов"
 
-#: src/ui/settings_check_dialog.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 #, fuzzy
 msgid "Settings file"
 msgstr "Файл настроек"
@@ -3307,6 +3317,11 @@ msgstr "Загрузка мира хоста оборвалась на полп�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
+msgid "The folder with multivoid.ini. A few rare settings are only there."
+msgstr "Папка с multivoid.ini. Несколько редких настроек есть только там."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the mod's menus and panels."
 msgstr "Шрифт меню и панелей мода."
 
@@ -3744,6 +3759,11 @@ msgstr "Их громкость — только для вас"
 #, fuzzy, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s; те, что придут позже, подчиняются вашему выбору."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "They are not tested in co-op."
+msgstr "Они не проверялись в кооперативе."
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -4477,11 +4497,11 @@ msgstr "эмбиент"
 
 #: src/coop/mod_environment/mods_notice.cpp
 #, fuzzy, c-format
-msgid "and %d more"
-msgid_plural "and %d more"
-msgstr[0] "и ещё %d"
-msgstr[1] "и ещё %d"
-msgstr[2] "и ещё %d"
+msgid "and %d more (Settings, Multiplayer: Help)"
+msgid_plural "and %d more (Settings, Multiplayer: Help)"
+msgstr[0] "и ещё %d (Настройки, Мультиплеер: Справка)"
+msgstr[1] "и ещё %d (Настройки, Мультиплеер: Справка)"
+msgstr[2] "и ещё %d (Настройки, Мультиплеер: Справка)"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -5451,6 +5471,12 @@ msgstr "Мультиплеер: Подключение"
 msgctxt "settings section"
 msgid "Multiplayer: Custom content"
 msgstr "Мультиплеер: Пользовательский контент"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgctxt "settings section"
+msgid "Multiplayer: Help"
+msgstr "Мультиплеер: Справка"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

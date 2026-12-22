@@ -1508,6 +1508,9 @@ msgstr "[[Open Settings]]"
 msgid "Open UDP port %u in your router for friends outside your network."
 msgstr "[[Open UDP port %u in your router for friends outside your network.]]"
 
+msgid "Open folder"
+msgstr "[[Open folder]]"
+
 msgid "Open mic"
 msgstr "[[Open mic]]"
 
@@ -1519,6 +1522,9 @@ msgstr "[[Orange]]"
 
 msgid "Other"
 msgstr "[[Other]]"
+
+msgid "Other mods"
+msgstr "[[Other mods]]"
 
 #, c-format
 msgid ""
@@ -2120,6 +2126,9 @@ msgstr "[[The device your voice comes from.]]"
 msgid "The download of the host's world stopped part way through."
 msgstr "[[The download of the host's world stopped part way through.]]"
 
+msgid "The folder with multivoid.ini. A few rare settings are only there."
+msgstr "[[The folder with multivoid.ini. A few rare settings are only there.]]"
+
 msgid "The font of the mod's menus and panels."
 msgstr "[[The font of the mod's menus and panels.]]"
 
@@ -2385,6 +2394,9 @@ msgstr "[[Their volume, for you alone]]"
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice.]]"
+
+msgid "They are not tested in co-op."
+msgstr "[[They are not tested in co-op.]]"
 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -2832,10 +2844,10 @@ msgid "ambient"
 msgstr "[[ambient]]"
 
 #, c-format
-msgid "and %d more"
-msgid_plural "and %d more"
-msgstr[0] "[[and %d more]]"
-msgstr[1] "[[and %d more]]"
+msgid "and %d more (Settings, Multiplayer: Help)"
+msgid_plural "and %d more (Settings, Multiplayer: Help)"
+msgstr[0] "[[and %d more (Settings, Multiplayer: Help)]]"
+msgstr[1] "[[and %d more (Settings, Multiplayer: Help)]]"
 
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
 msgstr "[[anomalous flowers (mainGamemode.flowerSpawner)]]"
@@ -3438,6 +3450,10 @@ msgstr "[[Multiplayer: Connection]]"
 msgctxt "settings section"
 msgid "Multiplayer: Custom content"
 msgstr "[[Multiplayer: Custom content]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Help"
+msgstr "[[Multiplayer: Help]]"
 
 msgctxt "settings section"
 msgid "Multiplayer: Hosting"

@@ -196,6 +196,10 @@ std::atomic<bool>     g_ready{false};
 
 }  // namespace
 
+std::string NameAndVersion(const OtherMod& mod) {
+    return mod.version.empty() ? mod.name : mod.name + " " + mod.version;
+}
+
 Roots InstallRoots() {
     Roots roots;
     const std::wstring exeDir = ue_wrap::paths::ExeDir();

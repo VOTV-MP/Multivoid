@@ -27,16 +27,15 @@ size_t Chars(const std::string& utf8) {
     return static_cast<size_t>(std::count_if(utf8.begin(), utf8.end(), [](char c) { return (c & 0xC0) != 0x80; }));
 }
 
-std::string Item(const ME::OtherMod& m) { return m.version.empty() ? m.name : m.name + " " + m.version; }
-
-// The first kNamed mods, then how many more, broken between items where a line would run too long.
+// The first kNamed mods, then how many more and where the whole list stands, broken between items where a line would run too long.
 std::string Named(const std::vector<ME::OtherMod>& others) {
     std::vector<std::string> parts;
-    for (size_t i = 0; i < others.size() && i < kNamed; ++i) parts.push_back(Item(others[i]));
+    for (size_t i = 0; i < others.size() && i < kNamed; ++i) parts.push_back(ME::NameAndVersion(others[i]));
     if (others.size() > kNamed) {
         char more[96];
         const size_t rest = others.size() - kNamed;
-        if (l10n::Fmt(more, sizeof(more), l10n::Tn("and %d more", "and %d more", rest), static_cast<int>(rest)) >= 0)
+        if (l10n::Fmt(more, sizeof(more), l10n::Tn("and %d more (Settings, Multiplayer: Help)", "and %d more (Settings, Multiplayer: Help)", rest),
+                      static_cast<int>(rest)) >= 0)
             parts.push_back(more);
     }
     std::string out;
@@ -68,7 +67,7 @@ std::string SetText(const std::vector<ME::OtherMod>& others) {
     std::string out;
     for (const ME::OtherMod& m : others) {
         if (!out.empty()) out += "; ";
-        out += Item(m);
+        out += ME::NameAndVersion(m);
     }
     return out;
 }

@@ -269,7 +269,7 @@ out and must FAIL) puts a camera in the hand and takes it away, and reads the st
 
 ### The mod's settings, in the game's Settings screen
 
-The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), in eight sections after the game's, by
+The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), in nine sections after the game's, by
 subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
 whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
@@ -279,7 +279,8 @@ Nameplates (a style: Off, Minimal, HUD stats,
 Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
 values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
-last row; an enlarged preview plate under the rows follows every change before Apply). A setting says where a player changes it at
+last row; an enlarged preview plate under the rows follows every change before Apply), and Multiplayer: Help (the other
+mods of the game with their versions, a row hidden with none, and a button that shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row
 says so and that the rows placed in Settings are the rows of this screen `[?]`. Every header starts with "Multiplayer: ", which
 `.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it

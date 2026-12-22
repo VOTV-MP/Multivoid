@@ -97,6 +97,8 @@ static std::wstring IniPath() {
     return dir.empty() ? std::wstring{} : dir + L"\\multivoid.ini";
 }
 
+std::wstring SettingsFilePath() { return IniPath(); }
+
 // The seams the write TU uses (config_internal.h).
 namespace internal {
 std::wstring LiveIniPath() { return IniPath(); }

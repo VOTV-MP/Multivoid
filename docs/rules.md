@@ -115,6 +115,8 @@ rows are not listed one by one here.
     rows, the mod's interface size and fonts.
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
     whether your own name shows above your head. `[?]`
+  - Help: the other mods running beside Multivoid, and a button that opens the folder with the
+    settings file. `[?]`
 - **The host's rows** (Hosting, Co-op rules and Voice range) are for the host: a change is Applied
   with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
   Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a

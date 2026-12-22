@@ -15,13 +15,11 @@
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
 #include "ui/f1_search.h"
+#include "ui/open_in_windows.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
-
-#include <windows.h>
-#include <shellapi.h>
 
 #include <cfloat>
 #include <cstdint>
@@ -96,13 +94,6 @@ void DrawFiles() {
     ImGui::Unindent(S(12.0f));
 }
 
-void ShowInFolder(const std::wstring& zipPath) {
-    const std::wstring args = L"/select,\"" + zipPath + L"\"";
-    const INT_PTR r = reinterpret_cast<INT_PTR>(
-        ::ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL));
-    if (r <= 32) UE_LOGW("bug_report_pane: Show in folder failed (ShellExecuteW %lld)", static_cast<long long>(r));
-}
-
 void OnSavePressed() {
     BR::Form form{g_happened, g_expected, g_contact};
     g_formError = BR::ValidateForm(form);
@@ -122,7 +113,7 @@ void DrawStatus(const BR::Status& st) {
             char saved[256];
             l10n::Fmt(saved, sizeof(saved), l10n::T("Saved: %1$s (%2$llu KB)"), name.c_str(), Kb(st.zipBytes));
             ImGui::TextWrapped("%s", saved);
-            if (ImGui::Button(l10n::Label(l10n::T("Show in folder"), "show_in_folder"))) ShowInFolder(st.zipPath);
+            if (ImGui::Button(l10n::Label(l10n::T("Show in folder"), "show_in_folder"))) ui::open_in_windows::ShowInFolder(st.zipPath);
             break;
         }
         case BR::Phase::Failed:

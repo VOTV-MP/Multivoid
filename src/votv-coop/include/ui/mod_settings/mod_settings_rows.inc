@@ -168,3 +168,9 @@ MS_FLOAT(ui_plate_size, kNameplates, L10N_MARK("Size"),
          L10N_MARK("Makes the plates bigger or smaller, on your screen only."), 0.75, 1.75, 2)
 MS_CHECK(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
+
+MS_SECTION(kHelp, L10N_MARK_C("settings section", "Multiplayer: Help"))
+MS_INFO(help_other_mods, kHelp, L10N_MARK("Other mods"), L10N_MARK("They are not tested in co-op."), help::ReadOtherMods)
+MS_ACTION(help_settings_folder, kHelp, L10N_MARK("Settings file"),
+          L10N_MARK("The folder with multivoid.ini. A few rare settings are only there."), L10N_MARK("Open folder"),
+          help::OpenSettingsFolder)

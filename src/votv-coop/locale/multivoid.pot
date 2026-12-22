@@ -1949,6 +1949,10 @@ msgstr ""
 msgid "Open UDP port %u in your router for friends outside your network."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Open folder"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Open mic"
 msgstr ""
@@ -1963,6 +1967,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Other"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Other mods"
 msgstr ""
 
 #: src/coop/mod_environment/mods_notice.cpp
@@ -2345,7 +2353,7 @@ msgstr ""
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr ""
 
-#: src/ui/settings_check_dialog.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 msgid "Settings file"
 msgstr ""
 
@@ -2753,6 +2761,10 @@ msgid "The download of the host's world stopped part way through."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The folder with multivoid.ini. A few rare settings are only there."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The font of the mod's menus and panels."
 msgstr ""
 
@@ -3103,6 +3115,10 @@ msgstr ""
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "They are not tested in co-op."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -3689,8 +3705,8 @@ msgstr ""
 
 #: src/coop/mod_environment/mods_notice.cpp
 #, c-format
-msgid "and %d more"
-msgid_plural "and %d more"
+msgid "and %d more (Settings, Multiplayer: Help)"
+msgid_plural "and %d more (Settings, Multiplayer: Help)"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4480,6 +4496,11 @@ msgstr ""
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer: Custom content"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Help"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

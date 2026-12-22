@@ -34,6 +34,9 @@ std::string ReadScenario();
 // launch.
 bool EnsureIniSkeleton();
 
+// multivoid.ini's full path, for showing it to the player; empty when there is no data folder. Any thread.
+std::wstring SettingsFilePath();
+
 // The identity write door: one key=value line in multivoid.ini, by typed handle, with no reader
 // and no layer. The authoritative line is the first case-insensitive occurrence of the key,
 // edited in place with the canonical spelling; duplicates are left alone, other bytes stay as

@@ -2299,6 +2299,11 @@ msgstr "打开设置"
 msgid "Open UDP port %u in your router for friends outside your network."
 msgstr "为你网络之外的好友开放端口 %u。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Open folder"
+msgstr "打开文件夹"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Open mic"
@@ -2318,6 +2323,11 @@ msgstr "橙色"
 #, fuzzy
 msgid "Other"
 msgstr "其他"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Other mods"
+msgstr "其他模组"
 
 #: src/coop/mod_environment/mods_notice.cpp
 #, fuzzy, c-format
@@ -2780,7 +2790,7 @@ msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "设置 > 多人游戏：连接 > 自定义服务器列表"
 
-#: src/ui/settings_check_dialog.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 #, fuzzy
 msgid "Settings file"
 msgstr "设置文件"
@@ -3285,6 +3295,11 @@ msgstr "下载房主的世界时中途停止了。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
+msgid "The folder with multivoid.ini. A few rare settings are only there."
+msgstr "multivoid.ini 所在的文件夹。少数不常用的设置只能在里面改。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "The font of the mod's menus and panels."
 msgstr "本模组菜单和面板的字体。"
 
@@ -3722,6 +3737,11 @@ msgstr "对方的音量（仅对你）"
 #, fuzzy, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s；之后收到的更多内容按你的选择处理。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "They are not tested in co-op."
+msgstr "它们未在联机中测试过。"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -4454,9 +4474,9 @@ msgstr "环境"
 
 #: src/coop/mod_environment/mods_notice.cpp
 #, fuzzy, c-format
-msgid "and %d more"
-msgid_plural "and %d more"
-msgstr[0] "另有 %d 个"
+msgid "and %d more (Settings, Multiplayer: Help)"
+msgid_plural "and %d more (Settings, Multiplayer: Help)"
+msgstr[0] "另有 %d 个（设置，多人游戏：帮助）"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -5419,6 +5439,12 @@ msgstr "多人游戏：连接"
 msgctxt "settings section"
 msgid "Multiplayer: Custom content"
 msgstr "多人游戏：自定义内容"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgctxt "settings section"
+msgid "Multiplayer: Help"
+msgstr "多人游戏：帮助"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

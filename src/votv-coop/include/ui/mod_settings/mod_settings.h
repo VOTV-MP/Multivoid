@@ -1,7 +1,8 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Eight sections ("Multiplayer: Profile", "Multiplayer: Connection", "Multiplayer: Hosting", "Multiplayer: Co-op rules",
-// "Multiplayer: Custom content", "Multiplayer: Voice chat", "Multiplayer: Interface", "Multiplayer: Nameplates"), each a header
+// Nine sections ("Multiplayer: Profile", "Multiplayer: Connection", "Multiplayer: Hosting", "Multiplayer: Co-op rules",
+// "Multiplayer: Custom content", "Multiplayer: Voice chat", "Multiplayer: Interface", "Multiplayer: Nameplates",
+// "Multiplayer: Help"), each a header
 // cloned from the game's Misc section over rows that are the game's own settings slots (uicomp_settingsSlot_C), are added to the
 // ui_settings_C that is shown: the main menu's, and the pause menu's own in a world. The rows are listed in mod_settings_rows.inc.
 // The game's model is kept: a change is staged, Apply writes every staged value through the row's own writer, Back (or the screen

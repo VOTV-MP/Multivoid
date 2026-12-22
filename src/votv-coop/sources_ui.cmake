@@ -58,6 +58,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_nameplates.cpp
     src/ui/mod_settings/mod_settings_rows.cpp
     src/ui/mod_settings/mod_settings_host_rows.cpp
+    src/ui/mod_settings/mod_settings_help.cpp
     src/ui/mod_settings/mod_settings_section.cpp
     src/ui/mod_settings/mod_settings_stage.cpp
     src/ui/mod_settings/mod_settings_staged.cpp
@@ -85,6 +86,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/server_browser_selftest_tabs.cpp
     src/ui/boot_warning_dialog.cpp
     src/ui/game_build_dialog.cpp
+    src/ui/open_in_windows.cpp
     src/ui/content_offer_dialog.cpp
     src/ui/settings_check_dialog.cpp
     src/ui/end_reason_dialog.cpp

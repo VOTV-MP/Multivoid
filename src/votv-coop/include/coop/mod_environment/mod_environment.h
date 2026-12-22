@@ -19,6 +19,9 @@ struct OtherMod {
     std::string version;
 };
 
+// A mod as a player reads it: the name, and the version after it when there is one.
+std::string NameAndVersion(const OtherMod& mod);
+
 // The folders a census reads.
 struct Roots {
     std::wstring mods;       // UE4SS's mods folder
