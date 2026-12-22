@@ -230,12 +230,12 @@ bool Press(void* widget, const char* what) {
 
 // ---- the judges ----------------------------------------------------------------------------------------------------
 
-// The registry's replicated, labelled rows: what the window's left side has to show, counted apart from the window.
-size_t ReplicatedLabelled() {
+// The host's shared rows a player finds in Settings: what the window's left side has to show, counted from the registry's own lines.
+size_t SharedInSettings() {
     size_t count = 0, n = 0;
     const CR::Row* rows = CR::Rows(count);
     for (size_t i = 0; i < count; ++i)
-        if (CR::IsReplicated(&rows[i]) && CR::RowLabel(&rows[i])) ++n;
+        if (CR::IsReplicated(&rows[i]) && CR::IsInSettings(&rows[i])) ++n;
     return n;
 }
 
@@ -275,9 +275,9 @@ bool JudgeLines(const WR::Parts& p) {
         return false;
     }
     const std::vector<WR::CoopLine>& lines = WR::DevCoopLines();
-    if (lines.empty() || lines.size() != ReplicatedLabelled()) {
-        Finish(RV::Outcome::Fail, "%zu co-op lines where the registry has %zu replicated labelled rules", lines.size(),
-               ReplicatedLabelled());
+    if (lines.empty() || lines.size() != SharedInSettings()) {
+        Finish(RV::Outcome::Fail, "%zu co-op lines where the registry has %zu shared rows in Settings", lines.size(),
+               SharedInSettings());
         return false;
     }
     for (const WR::CoopLine& c : lines) {

@@ -753,6 +753,11 @@ bool IsServerScope(const Row* row) { return (RowFlags(row) & kRowServer) != 0; }
 
 bool IsReplicated(const Row* row) { return (RowFlags(row) & kRowReplicated) != 0; }
 
+bool IsInSettings(const Row* row) {
+    size_t i = 0;
+    return IndexOfRow(row, i) && kRowPlaces[i].place == RowPlace::Settings;
+}
+
 bool IsLive(const Row* row) { return (RowFlags(row) & kRowLive) != 0; }
 
 bool IsAddressRow(const Row* row) { return row && (RowFlags(row) & kRowAddress) != 0; }

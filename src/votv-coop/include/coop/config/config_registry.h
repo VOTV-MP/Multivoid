@@ -165,6 +165,8 @@ inline constexpr size_t kServerSettingTextMax = 174;
 unsigned RowFlags(const Row* row);
 bool IsServerScope(const Row* row);
 bool IsReplicated(const Row* row);
+// Whether a player changes `row` in the game's Settings screen (its CFG_PLACE line says so).
+bool IsInSettings(const Row* row);
 bool IsLive(const Row* row);
 bool IsAddressRow(const Row* row);
 bool IsNotify(const Row* row);
