@@ -62,7 +62,7 @@ bool KeepDuplicateLine(const std::string& key, const std::string& keepValue);
 // `fault` says why an unreadable file refused the reformat.
 struct ReformatOutcome {
     bool ok = false;
-    int collapsed = 0, placed = 0, frozen = 0, retired = 0;
+    int collapsed = 0, placed = 0, retired = 0;
     coop::config::IniFault fault{};
 };
 ReformatOutcome ReformatNow();

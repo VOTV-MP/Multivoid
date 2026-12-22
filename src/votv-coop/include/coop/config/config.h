@@ -260,20 +260,18 @@ bool ValueValidForKey(const char* key, const std::string& rawValue, std::string*
 // answers again) and its subscribers are notified.
 bool RemoveDuplicateKeyLines(const char* key, const char* keepValue);
 
-// The review panel's opt-in reformat, never automatic. It collapses value-identical duplicate
-// key lines (the first is kept); emits the registry sections in canonical order and places each
-// single-occurrence known key under its section header, its attached comment block travelling
-// with it; never repositions or adjudicates a key with differing duplicate values (it stays in
-// the residue for the keep-line buttons), and unknown keys and loose comments keep their order
-// in the residue tail; and retires an unknown key line or a known key whose value fails
-// validation to a comment, so the panel's complaint resolves while the data stays readable in
-// the file -- except a fail-closed row's (config_registry::Row::failClosed), which stays, since
-// disabling it would hand the row the default its refusal withholds.
+// The owner's opt-in reformat, never automatic. A known key on several lines keeps its first, the
+// one the reader takes: identical later lines are merged away, differing ones become comments.
+// Then an unknown key line, or a known key whose value fails validation, becomes a comment too, so
+// the finding resolves while the data stays readable in the file -- except a fail-closed row's
+// (config_registry::Row::failClosed), which stays, since disabling it would hand the row the
+// default its refusal withholds. The registry sections are emitted in canonical order with each
+// known key under its header, its attached comment block travelling with it; loose comments keep
+// their order in the residue tail.
 // `fault` says why, when an unreadable file refused the reformat.
 struct ReformatStats {
     int collapsed = 0;
     int placed = 0;
-    int frozen = 0;
     int retired = 0;
     IniFault fault = IniFault::None;
 };

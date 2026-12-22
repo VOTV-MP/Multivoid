@@ -248,7 +248,6 @@ ReformatOutcome ReformatNow() {
     o.ok = coop::config::ReformatLiveIni(st);
     o.collapsed = st.collapsed;
     o.placed = st.placed;
-    o.frozen = st.frozen;
     o.retired = st.retired;
     o.fault = st.fault;
     if (o.ok) RunBootSweep();

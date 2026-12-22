@@ -459,76 +459,66 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
         }
     }
     // Case-insensitive occurrence groups.
-    auto buildGroups = [&](std::vector<std::pair<std::string, std::vector<size_t>>>& out2) {
-        out2.clear();
-        for (size_t i = 0; i < n; ++i) {
-            if (!cls[i].isKey) continue;
-            bool foundGroup = false;
-            for (auto& g : out2)
-                if (g.first == cls[i].keyLower) { g.second.push_back(i); foundGroup = true; break; }
-            if (!foundGroup) out2.push_back({cls[i].keyLower, {i}});
-        }
-    };
     std::vector<std::pair<std::string, std::vector<size_t>>> groups;
-    buildGroups(groups);
-    // Retire the review panel's fixable complaints: an unknown key (every occurrence) and a
-    // single-occurrence known key whose value fails typed validation become comments, so the data
-    // stays readable in the file, the next sweep sees no live line, and the complaint resolves.
-    // The classifiers are the sweep's own, never a second opinion. Differing duplicate groups are
-    // untouched here; the keep-line buttons adjudicate them, and commenting their first line would
-    // silently flip the winner.
-    {
-        bool anyRetired = false;
-        for (const auto& g : groups) {
-            const bool known = config_registry::IsKnownKey(cls[g.second[0]].keySpelling.c_str());
-            if (known && g.second.size() > 1) continue;  // dup group: panel buttons own it
-            const char* tag = nullptr;
-            if (!known) {
-                // A key we retired says so: the line stays in the player's file either way, and the
-                // difference is whether the comment they find later reads as a typo they made or as
-                // a setting that moved.
-                tag = config_registry::RetiredKeyNote(cls[g.second[0]].keySpelling.c_str())
-                          ? "; retired setting (tidy): "
-                          : "; unknown key (tidy): ";
-            } else {
-                // A fail-closed row's invalid line stays: disabling it would hand the row its
-                // default, the very value its refusal withholds, and the player would not be told.
-                const config_registry::Row* row =
-                    config_registry::FindRow(cls[g.second[0]].keySpelling.c_str());
-                std::string reason;
-                if (!(row && row->failClosed) &&
-                    !ValueValidForKey(cls[g.second[0]].keySpelling.c_str(),
-                                      cls[g.second[0]].value, &reason))
-                    tag = "; invalid value (tidy): ";
-            }
-            if (!tag) continue;
-            for (size_t idx : g.second) {
-                lines[idx] = tag + internal::TrimEdgesStr(lines[idx]);
-                cls[idx].isKey = false;
-                cls[idx].isComment = true;
-                ++stats.retired;
-                anyRetired = true;
-            }
-        }
-        if (anyRetired) buildGroups(groups);  // the retired lines left the key universe
+    for (size_t i = 0; i < n; ++i) {
+        if (!cls[i].isKey) continue;
+        bool foundGroup = false;
+        for (auto& g : groups)
+            if (g.first == cls[i].keyLower) { g.second.push_back(i); foundGroup = true; break; }
+        if (!foundGroup) groups.push_back({cls[i].keyLower, {i}});
     }
-    // Collapse value-identical duplicates, keeping the first line (behaviour-preserving under the
-    // occurrence rule); differing groups freeze.
+    auto retire = [&](size_t idx, const char* tag) {
+        lines[idx] = tag + internal::TrimEdgesStr(lines[idx]);
+        cls[idx].isKey = false;
+        cls[idx].isComment = true;
+        ++stats.retired;
+    };
+    // A known key's duplicates settle first: the first line is the one the reader takes, so it stays
+    // and every later one leaves the file's keys. Lines that all say the same are merged; where they
+    // differ, the later ones are kept as comments, so no other value takes the first one's place.
     std::vector<char> deleted(n, 0);
     for (auto& g : groups) {
-        if (g.second.size() < 2) continue;
+        if (g.second.size() < 2 ||
+            !config_registry::IsKnownKey(cls[g.second[0]].keySpelling.c_str()))
+            continue;
         bool identical = true;
         for (size_t j = 1; j < g.second.size(); ++j)
             if (cls[g.second[j]].value != cls[g.second[0]].value) { identical = false; break; }
-        if (identical) {
-            for (size_t j = 1; j < g.second.size(); ++j) {
-                deleted[g.second[j]] = 1;
+        for (size_t j = 1; j < g.second.size(); ++j) {
+            const size_t idx = g.second[j];
+            if (identical) {
+                deleted[idx] = 1;
+                cls[idx].isKey = false;
                 ++stats.collapsed;
+            } else {
+                retire(idx, "; second line, not in use (tidy): ");
             }
-            g.second.resize(1);
-        } else {
-            ++stats.frozen;
         }
+        g.second.resize(1);
+    }
+    // Then an unknown key (every occurrence) and a known key whose value fails typed validation
+    // become comments, so the data stays readable in the file and the next sweep sees no live line.
+    // The classifiers are the sweep's own, never a second opinion.
+    for (const auto& g : groups) {
+        const std::string& key = cls[g.second[0]].keySpelling;
+        const char* tag = nullptr;
+        if (!config_registry::IsKnownKey(key.c_str())) {
+            // A key we retired says so: the line stays in the player's file either way, and the
+            // difference is whether the comment they find later reads as a typo they made or as
+            // a setting that moved.
+            tag = config_registry::RetiredKeyNote(key.c_str()) ? "; retired setting (tidy): "
+                                                              : "; unknown key (tidy): ";
+        } else {
+            // A fail-closed row's invalid line stays: disabling it would hand the row its
+            // default, the very value its refusal withholds, and the player would not be told.
+            const config_registry::Row* row = config_registry::FindRow(key.c_str());
+            std::string reason;
+            if (!(row && row->failClosed) &&
+                !ValueValidForKey(key.c_str(), cls[g.second[0]].value, &reason))
+                tag = "; invalid value (tidy): ";
+        }
+        if (!tag) continue;
+        for (size_t idx : g.second) retire(idx, tag);
     }
     // Attach a contiguous comment run directly above a key line to that line, so the player's
     // annotation travels with its key. A blank or a header breaks the run; the file-leading banner
@@ -538,7 +528,7 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
         std::vector<size_t> pending;
         for (size_t i = 0; i < n; ++i) {
             if (cls[i].isComment) { pending.push_back(i); continue; }
-            if (cls[i].isKey && !deleted[i])
+            if (cls[i].isKey)
                 for (size_t c : pending) attachedTo[c] = static_cast<int>(i);
             pending.clear();
         }
@@ -555,6 +545,7 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
     for (size_t i = 0; i < n; ++i) {
         if (cls[i].isHeader || cls[i].isKey) break;
         if (attachedTo[i] >= 0) break;
+        if (deleted[i]) continue;
         out.push_back(withNl(lines[i]));
         consumed[i] = 1;
     }
@@ -571,24 +562,21 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
         const char* sec = config_registry::kSectionOrder[s];
         out.push_back(std::string("\n[") + sec + "]\n");
         for (const auto& g : groups) {
-            if (g.second.size() != 1) continue;  // frozen differing pair: never repositioned
             const size_t i = g.second[0];
-            if (consumed[i] || deleted[i]) continue;
+            if (consumed[i] || !cls[i].isKey) continue;
             const char* keySec = SectionForKey(g.first.c_str());
             if (!keySec || _stricmp(keySec, sec) != 0) continue;
             emitKeyLine(out, i);
             ++stats.placed;
         }
     }
-    // The residue: whatever remains, in original order: frozen differing duplicates (never
-    // repositioned, never adjudicated; the relative order of an un-collapsed pair is invariant),
-    // unknown keys, loose mid-file comments. Old section header lines and collapsed duplicates are
-    // dropped (the canonical headers above replace them); blank separators of moved content too.
+    // The residue: whatever remains, in original order: loose mid-file comments, the retired lines
+    // among them, and junk lines. Old section header lines and collapsed duplicates are dropped
+    // (the canonical headers above replace them); blank separators of moved content too.
     std::vector<std::string> residue;
     for (size_t i = 0; i < n; ++i) {
         if (consumed[i] || deleted[i] || cls[i].isHeader || cls[i].isBlank) continue;
         if (cls[i].isComment && attachedTo[i] >= 0) continue;  // travels with its key line
-        if (cls[i].isKey) { emitKeyLine(residue, i); continue; }
         residue.push_back(withNl(lines[i]));
         consumed[i] = 1;
     }
@@ -598,9 +586,8 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
     }
     if (!AtomicWriteLines(path, out, "reformat")) return false;
     UE_LOGI("config: reformat done -- %d duplicate line(s) collapsed, %d key(s) placed "
-            "under their sections, %d unknown/invalid line(s) retired to comments, "
-            "%d differing-duplicate key(s) left for the review panel",
-            stats.collapsed, stats.placed, stats.retired, stats.frozen);
+            "under their sections, %d line(s) not in use turned into comments",
+            stats.collapsed, stats.placed, stats.retired);
     return true;
 }
 

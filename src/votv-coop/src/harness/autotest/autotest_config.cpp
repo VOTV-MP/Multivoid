@@ -355,31 +355,38 @@ void RunConfigSelftest() {
             expect("garbage-above-valid dup: authoritative line wins -> garbage(0)",
                    cfg::SelftestFlagTriState(wrk, "dup_gav") == 0);
         }
-        // Drill H: the reformat RETIRES the review panel's fixable complaints
-        // -- an unknown key and an invalid known value become comments, exact
-        // dups still collapse, healthy keys survive. Tidy once moved layout
-        // only, so the panel's rows survived every press and the button looked
-        // dead.
+        // Drill H: the reformat settles duplicates and turns the lines not in use into comments --
+        // a key's first line stays live, the differing later ones become comments, identical ones
+        // are merged, an unknown key and an invalid value become comments (an invalid first line
+        // never promotes the second), and a fail-closed row's invalid first line is kept.
         {
             FILE* f = nullptr;
             if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
-                std::fputs("[net]\nnet.nick=Pelmentor\nnet.ice=disable\n\n[dev]\nposinfo=1\n"
-                           "freecam=banana\ndevkeys=1\ndevkeys=1\n", f);
+                std::fputs("[net]\nnet.nick=Pelmentor\nnet.ice=disable\nnet.ice=relay\n\n"
+                           "[player]\nnameplate=1\nnameplate=0\n\n[dev]\nposinfo=1\n"
+                           "freecam=banana\nfreecam=1\ndevkeys=1\ndevkeys=1\n", f);
                 std::fclose(f);
             }
             cfg::ReformatStats st;
             expect("tidy reformat returns true", cfg::SelftestReformat(wrk, st));
-            expect("tidy retired exactly the unknown + the invalid line",
-                   st.retired == 2 && st.collapsed == 1);
+            expect("tidy retired exactly the three second lines, the unknown and the invalid line",
+                   st.retired == 5 && st.collapsed == 1);
+            const cfg::IniSelftestRead plate = cfg::SelftestReadValue(wrk, "nameplate");
+            expect("a differing duplicate keeps its first line live and the second as a comment",
+                   plate.found && plate.value == "1" &&
+                   lineIndexOf("nameplate=0") < 0 &&
+                   lineIndexOf("; second line, not in use (tidy): nameplate=0") >= 0);
+            expect("an invalid first line does not promote the second",
+                   lineIndexOf("; second line, not in use (tidy): freecam=1") >= 0 &&
+                   !cfg::SelftestReadValue(wrk, "freecam").found);
             // A fail-closed row's invalid line is not retired: disabling it would hand the row its
             // default, the value the refusal withholds.
             const cfg::IniSelftestRead ice = cfg::SelftestReadValue(wrk, "net.ice");
-            expect("tidy keeps a fail-closed row's invalid line live",
-                   ice.found && ice.value == "disable");
+            expect("tidy keeps a fail-closed row's invalid first line live, its second a comment",
+                   ice.found && ice.value == "disable" &&
+                   lineIndexOf("; second line, not in use (tidy): net.ice=relay") >= 0);
             expect("unknown key no longer a live line",
                    !cfg::SelftestReadValue(wrk, "posinfo").found);
-            expect("invalid-valued key no longer a live line",
-                   !cfg::SelftestReadValue(wrk, "freecam").found);
             expect("retired lines kept as tagged comments",
                    lineIndexOf("; unknown key (tidy): posinfo=1") >= 0 &&
                    lineIndexOf("; invalid value (tidy): freecam=banana") >= 0);
@@ -387,6 +394,18 @@ void RunConfigSelftest() {
             const cfg::IniSelftestRead dk = cfg::SelftestReadValue(wrk, "devkeys");
             expect("healthy keys survive the tidy",
                    nick.found && nick.value == "Pelmentor" && dk.found && dk.value == "1");
+        }
+        // The same with no section header above: a merged copy does not come back with the lines kept at the top.
+        {
+            FILE* f = nullptr;
+            if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
+                std::fputs("freecam=banana\nfreecam=banana\nnet.nick=x\n", f);
+                std::fclose(f);
+            }
+            cfg::ReformatStats st;
+            expect("tidy leaves no live copy of an invalid line written twice above the first section",
+                   cfg::SelftestReformat(wrk, st) && st.collapsed == 1 && st.retired == 1 &&
+                   !cfg::SelftestReadValue(wrk, "freecam").found && cfg::SelftestReadValue(wrk, "net.nick").found);
         }
         // An editor's UTF-8 byte-order mark before the first key belongs to the file, not to the
         // key: read as part of it, `net.ice` would be an unknown key and the row would take `all`.
