@@ -26,10 +26,10 @@ namespace {
 std::mutex g_iniMutex;
 
 // The fault of the last live-ini read that failed this launch (None while none did); the boot
-// sweep reads it for its panel rows. Set for the module-dir ini only, never a selftest corpus path.
+// sweep reads it for its findings. Set for the module-dir ini only, never a selftest corpus path.
 std::atomic<IniFault> g_iniFault{IniFault::None};
 
-// A live-ini read's fault, kept for the panel and the census. A clean read leaves the last fault
+// A live-ini read's fault, kept for the boot sweep and the census. A clean read leaves the last fault
 // standing: they report whether any read this launch ran without the file.
 void NoteLiveScan(IniScan st, IniFault fault) {
     if (st == IniScan::Unreadable) g_iniFault.store(fault, std::memory_order_relaxed);

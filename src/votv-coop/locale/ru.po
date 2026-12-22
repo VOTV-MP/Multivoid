@@ -123,26 +123,6 @@ msgstr "%1$s -- новейшая: %2$s для VOTV %3$s"
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "%1$s -- новейшая: %2$s, для VOTV %3$s"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it."
-msgstr "%1$s = '%2$s' (%3$s) -- %4$s; не используется, его переопределяет %5$s."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed."
-msgstr "%1$s = '%2$s' (%3$s) -- %4$s; ничто из того, чем он управляет, не запустится, пока это не исправлено."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used."
-msgstr "%1$s = '%2$s' (%3$s) -- %4$s; используется значение по умолчанию."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
-msgstr "%1$s = '%2$s' -- неизвестная настройка (опечатка или устаревший параметр)."
-
 #: src/ui/f1_search.cpp
 #, fuzzy, c-format
 msgid "%1$s > %2$s: %3$s"
@@ -157,14 +137,6 @@ msgstr "%1$s: добавлено очков: %2$d"
 #, fuzzy, c-format
 msgid "%1$s and %2$s joined the game"
 msgstr "%1$s и %2$s присоединились к игре"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgid_plural "%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgstr[0] "%1$s встречается %2$llu раз с разными значениями; побеждает ПЕРВАЯ строка (строка %3$d). Выберите, какую оставить:"
-msgstr[1] "%1$s встречается %2$llu раза с разными значениями; побеждает ПЕРВАЯ строка (строка %3$d). Выберите, какую оставить:"
-msgstr[2] "%1$s встречается %2$llu раз с разными значениями; побеждает ПЕРВАЯ строка (строка %3$d). Выберите, какую оставить:"
 
 #: src/coop/comms/peer_action_feed.cpp
 #, fuzzy, c-format
@@ -271,6 +243,21 @@ msgstr "%1$s спит -- мир ускорится, когда уснут все
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s подключается к игре..."
 
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
+msgstr "У %1$s задано «%2$s», а это значение не принимается. Используется значение по умолчанию."
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The environment variable %3$s is in use."
+msgstr "У %1$s задано «%2$s», а это значение не принимается. Используется переменная окружения %3$s."
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
+msgstr "У %1$s задано «%2$s», а это значение не принимается. То, чем управляет настройка, выключено, пока вы его не исправите."
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
@@ -280,6 +267,19 @@ msgstr "%1$s -- клавиша игры для \"%2$s\"."
 #, fuzzy, c-format
 msgid "%1$s is using %2$s"
 msgstr "%1$s использует %2$s"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgid_plural "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgstr[0] "%1$s записано %2$d раз. Считается только первое, «%3$s»."
+msgstr[1] "%1$s записано %2$d раза. Считается только первое, «%3$s»."
+msgstr[2] "%1$s записано %2$d раз. Считается только первое, «%3$s»."
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is written twice: '%2$s' and '%3$s'. Only the first one counts."
+msgstr "%1$s записано дважды: «%2$s» и «%3$s». Считается только первое."
 
 #: src/coop/session/player_handshake.cpp
 #, fuzzy, c-format
@@ -394,7 +394,7 @@ msgstr "%1$s, скрыто вашими фильтрами: %2$d"
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "%1$s, %2$s и %3$s присоединились к игре"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy, c-format
 msgid "%1$s, and %2$d more"
 msgstr "%1$s и ещё %2$d"
@@ -426,6 +426,14 @@ msgstr "%d напрямую"
 #, fuzzy, c-format
 msgid "%d items"
 msgstr "предметов: %d"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%d more is in the log."
+msgid_plural "%d more are in the log."
+msgstr[0] "Ещё %d — в журнале."
+msgstr[1] "Ещё %d — в журнале."
+msgstr[2] "Ещё %d — в журнале."
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
@@ -809,7 +817,7 @@ msgstr "Доступно, пока вы в чужой игре, а настро�
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/world_rules_window.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -863,11 +871,6 @@ msgstr "Назначить привязывает событие к клавиш
 #, fuzzy
 msgid "Blue"
 msgstr "Синий"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Body skin not saved"
-msgstr "Скин тела не сохранён"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -979,6 +982,11 @@ msgstr "Щёлкните, чтобы назначить клавишу для э
 #, fuzzy
 msgid "Clock"
 msgstr "Часы"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Close the program that holds the file and start the game again."
+msgstr "Закройте программу, которая удерживает файл, и запустите игру снова."
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -1134,21 +1142,6 @@ msgstr "Не удалось связаться со списком сервер�
 #, fuzzy
 msgid "Could not read the log."
 msgstr "Не удалось прочитать журнал."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed."
-msgstr "Не удалось перезаписать multivoid.ini (файл отсутствует или запись не удалась) -- ничего не изменено."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Could not rewrite multivoid.ini (locked or failing) -- nothing was changed. Close whatever holds the file and press Tidy up again."
-msgstr "Не удалось перезаписать multivoid.ini (файл заблокирован или сбоит) -- ничего не изменено. Закройте то, что держит файл, и снова нажмите «Привести в порядок»."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
-msgstr "Не удалось перезаписать multivoid.ini: в нём нулевой байт или метка порядка байтов UTF-16 -- ничего не изменено. Сохраните его заново в UTF-8 и снова нажмите «Привести в порядок»."
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -1339,11 +1332,6 @@ msgstr "Сон"
 #, fuzzy
 msgid "Drop the camera or put it away to close this view."
 msgstr "Бросьте камеру или уберите её, чтобы закрыть этот вид."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Duplicate settings with different values"
-msgstr "Повторяющиеся настройки с разными значениями"
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -1736,11 +1724,6 @@ msgstr "Подключение по коду использует список �
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "Входы, выходы и сообщения хоста показываются собственными всплывающими подсказками игры. Выкл.: в чате. Если в настройках игры выключено «Enable info popups», они идут в чат."
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "Keep line %1$d: %2$s"
-msgstr "Оставить строку %1$d: %2$s"
-
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
 msgid "Keep them"
@@ -1821,11 +1804,6 @@ msgstr "Поиск %s"
 #, fuzzy
 msgid "MULTIPLAYER"
 msgstr "МУЛЬТИПЛЕЕР"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "MULTIVOID SETTINGS CHECK"
-msgstr "ПРОВЕРКА НАСТРОЕК MULTIVOID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2663,27 +2641,6 @@ msgstr "Восстановить показатели"
 msgid "Retry"
 msgstr "Повторить"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid ""
-"Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
-"last, each setting under its section, exact-duplicate lines merged.\n"
-"Unknown settings and invalid values are commented out (kept in the\n"
-"file, just disabled) -- that resolves their warnings above. An\n"
-"invalid value of a setting that refuses instead (%s) is kept as\n"
-"it is: disabling it would switch that setting to its default.\n"
-"Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
-"buttons above. Your comments travel with their settings."
-msgstr ""
-"Переписывает multivoid.ini в стандартном виде: сначала [net], [dev]\n"
-"в конце, каждая настройка в своей секции, точные дубликаты строк объединены.\n"
-"Неизвестные настройки и недопустимые значения закомментированы (остаются\n"
-"в файле, просто отключены) -- это снимает их предупреждения выше.\n"
-"Недопустимое значение настройки, которая вместо этого отказывается (%s),\n"
-"остаётся как есть: отключение переключило бы эту настройку на значение по умолчанию.\n"
-"Конфликтующие дубликаты НИКОГДА не разрешаются автоматически -- используйте\n"
-"кнопки «Оставить строку» выше. Ваши комментарии остаются при своих настройках."
-
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Rules of this world"
@@ -2703,6 +2660,11 @@ msgstr "Меню песочницы и читы"
 #, fuzzy
 msgid "Save report"
 msgstr "Сохранить отчёт"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Save the file as UTF-8 and start the game again."
+msgstr "Сохраните файл в кодировке UTF-8 и запустите игру снова."
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy, c-format
@@ -2825,6 +2787,11 @@ msgstr "Устанавливает собственные часы игры. П�
 #| msgid "Settings > Multiplayer: General > Custom server list"
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "Настройки > Мультиплеер: Подключение > Свой список серверов"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Settings file"
+msgstr "Файл настроек"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -3790,16 +3757,6 @@ msgstr "Это событие может испортить сохранение
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "Это игра с открытым портом: при подключении хост увидит ваш адрес. Чтобы подключиться, выберите в «Ваш адрес» вариант «Подключаться напрямую, когда возможно»."
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
-msgstr "Этот параметр хранит скин вашего тела -- если победившее значение не то, которое вы ожидаете, оставьте другую строку."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr "Этот запуск работает на переопределениях из окружения и встроенных значениях по умолчанию; настройки, которые отказывают вместо отката (%s), отказывают в том, чем управляют, пока файл нельзя прочитать."
-
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
 msgid "This list cannot search players"
@@ -3895,15 +3852,20 @@ msgstr "Личность этого сервера неизвестна, поэ�
 msgid "This usually means the game updated and the mod needs a new release."
 msgstr "Обычно это значит, что игра обновилась и моду нужна новая версия."
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy, c-format
-msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
-msgstr "Приведено в порядок: объединено повторяющихся строк: %1$d, настроек перенесено в свои секции: %2$d, неизвестных или неверных строк закомментировано: %3$d. Всё, что всё ещё указано выше, требует вашего выбора или не может быть исправлено из файла."
+msgid "This version does not know these settings: %s."
+msgstr "Эта версия не знает таких настроек: %s."
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "Tidy up multivoid.ini"
-msgstr "Привести в порядок multivoid.ini"
+msgid "Tidy up the file"
+msgstr "Привести файл в порядок"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Tidy up turns the lines that are not in use into comments."
+msgstr "При наведении порядка неиспользуемые строки превращаются в комментарии."
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -4035,11 +3997,6 @@ msgstr "НЛО сбрасывает машину (ufoDropper_car_C)"
 msgid "UFO drops a tank + pig"
 msgstr "НЛО сбрасывает танк и свинью"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Unknown settings (nothing reads these)"
-msgstr "Неизвестные настройки (их ничто не читает)"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Unlimited"
@@ -4070,11 +4027,6 @@ msgstr "Обновите игру до VOTV %1$s."
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Values that could not be used"
-msgstr "Значения, которые не удалось использовать"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -4416,10 +4368,10 @@ msgstr "Ваш адрес"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "Ваш адрес в multivoid.ini (net.ice) не равен all или relay, либо файл не удаётся прочитать, поэтому интернет-сессии отклоняются, пока он не задан в Настройки > Мультиплеер: Подключение > Ваш адрес."
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
-msgstr "Скин вашего тела (%s) не удалось сохранить в multivoid.ini при этом запуске -- он временный на эту сессию. Устраните то, что мешает прочитать или сохранить файл (блокировка редактором или антивирусом, права доступа или файл, сохранённый в UTF-16); ничего не потеряется, как только запуск снова сможет сохранять."
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Your body skin could not be saved. It will be gone after you close the game."
+msgstr "Не удалось сохранить скин персонажа. Он пропадёт после закрытия игры."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4844,45 +4796,37 @@ msgstr "микрофон выключен"
 msgid "mic on"
 msgstr "микрофон включён"
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini could not be read"
-msgstr "не удалось прочитать multivoid.ini"
+msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
+msgstr "При запуске игры не удалось прочитать multivoid.ini. Перезапустите игру, чтобы использовать свои настройки."
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr "multivoid.ini не удалось прочитать ранее при этом запуске (нулевой байт или метка порядка байтов UTF-16), а теперь он читается. Настройки, прочитанные в то время, использовали значения по умолчанию; перезапустите игру, чтобы все настройки читались из файла."
+#| msgid "multivoid.ini exists but could not be read (locked or failing)."
+msgid "multivoid.ini could not be read, so the default settings are in use."
+msgstr "Не удалось прочитать multivoid.ini, поэтому используются настройки по умолчанию."
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr "multivoid.ini не удалось прочитать ранее при этом запуске (файл заблокирован или даёт сбой), а теперь он читается. Настройки, прочитанные в то время, использовали значения по умолчанию; перезапустите игру, чтобы все настройки читались из файла."
+#| msgid "multivoid.ini could not be read"
+msgid "multivoid.ini is tidy now."
+msgstr "Файл multivoid.ini приведён в порядок."
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini exists but could not be read (locked or failing)."
-msgstr "multivoid.ini существует, но его не удалось прочитать (файл заблокирован или даёт сбой)."
+msgid "multivoid.ini was not changed. Close the program that holds it and try again."
+msgstr "Файл multivoid.ini не изменён. Закройте программу, которая его удерживает, и попробуйте снова."
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini holds a zero byte or starts with a UTF-16 byte-order mark, as a file saved as UTF-16 (\"Unicode\") does. Save it again as UTF-8."
-msgstr "multivoid.ini содержит нулевой байт или начинается с метки порядка байтов UTF-16, как файл, сохранённый в UTF-16 (\"Юникод\"). Сохраните его снова в UTF-8."
+msgid "multivoid.ini was not changed. Save it as UTF-8 first."
+msgstr "Файл multivoid.ini не изменён. Сначала сохраните его в кодировке UTF-8."
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid ""
-"multivoid.ini was checked against the known settings at launch.\n"
-"Nothing was changed automatically -- broken values fall back to\n"
-"their defaults for this session, except the settings that refuse\n"
-"instead (%s). The buttons below edit the file only when you click\n"
-"them. This notice returns next launch while anything is still off."
-msgstr ""
-"multivoid.ini проверен по списку известных настроек при запуске.\n"
-"Автоматически ничего не менялось -- неверные значения заменяются\n"
-"значениями по умолчанию на эту сессию, кроме настроек, которые\n"
-"вместо этого отказываются работать (%s). Кнопки ниже правят файл только\n"
-"по вашему нажатию. Это уведомление вернётся при следующем запуске, пока что-то остаётся не так."
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "multivoid.ini was not changed: writing it failed."
+msgstr "Файл multivoid.ini не изменён: записать его не удалось."
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
@@ -5352,12 +5296,6 @@ msgstr "название сервера"
 msgctxt "hud"
 msgid "Cancel"
 msgstr "Отмена"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgctxt "hud"
-msgid "Dismiss"
-msgstr "Скрыть"
 
 #: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy

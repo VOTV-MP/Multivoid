@@ -1,7 +1,6 @@
 // coop/config/config_ini_write.cpp -- the guarded multivoid.ini mutation engine: the skeleton
-// seeder, the single-key writer, the reset's line removal, the owner reformat and the keep-line
-// dedup. Shares the reader core's primitives through config_internal.h; every public entry holds
-// the one ini mutex.
+// seeder, the single-key writer, the reset's line removal and the owner reformat. Shares the
+// reader core's primitives through config_internal.h; every public entry holds the one ini mutex.
 // The destruction guards: never rebuild from a file that exists but cannot be read cleanly (a
 // lock, a mid-stream error, bytes that are not text), and every rebuild is written whole by
 // coop/atomic_file (checked writes, a flush, one move); a locked-file write once rebuilt the
@@ -41,9 +40,9 @@ bool IsSectionHeader(const std::string& line, std::string& nameOut) {
     return true;
 }
 
-// The tail shared by every file rebuild (the single-key write, the reset's line removal, the
-// reformat, the keep-line dedup): every rebuild is written whole by coop/atomic_file, so a
-// disk-full write never replaces the good ini. The bytes are exactly the lines given (each ends in
+// The tail shared by every file rebuild (the single-key write, the reset's line removal and the
+// reformat): every rebuild is written whole by coop/atomic_file, so a disk-full write never
+// replaces the good ini. The bytes are exactly the lines given (each ends in
 // its own newline): text mode translated every '\n' to CRLF on disk, which made the catalog's
 // byte compare permanently false, so every boot re-swapped. Rebuilds emit LF endings; the lexer
 // reads both.
@@ -286,10 +285,10 @@ bool WriteIniValue(const config_registry::IdentityRow& row, const char* value) {
     return internal::WriteIniKeyAtPath(internal::LiveIniPath(), row.row->key, value);
 }
 
-// Drops every line whose key is `key` (case-insensitive): the keep-line's scan-and-rewrite
-// without a kept line, because a reset returns the row to whatever answers below the file. No
-// file means no line (true, nothing written); a file that cannot be read whole is left untouched
-// (false). A transient sharing lock is tried again as the single-key write tries it.
+// Drops every line whose key is `key` (case-insensitive), because a reset returns the row to
+// whatever answers below the file. No file means no line (true, nothing written); a file that
+// cannot be read whole is left untouched (false). A transient sharing lock is tried again as the
+// single-key write tries it.
 static bool RemoveKeyLinesAt(const std::wstring& path, const char* key, int& removed) {
     removed = 0;
     std::vector<std::string> lines;
@@ -331,101 +330,6 @@ bool RemoveIniKeyAtPath(const std::wstring& path, const char* key, int& removed)
     return RemoveKeyLinesAt(path, key, removed);
 }
 }  // namespace internal
-
-// Correlates by value, never by line number: the panel's snapshot ages while it sits on
-// screen, and an unrelated write elsewhere shifts every line index, so a stale index could
-// delete both copies of a duplicate identity key. The kept line is the first case-insensitive
-// key line whose comment-stripped value equals what the player clicked; if no current line
-// carries that value the file changed underneath, so refuse, and the caller re-sweeps.
-static bool RemoveDuplicateKeyLinesAt(const std::wstring& path, const char* key,
-                                      const char* keepValue) {
-    std::vector<std::string> lines;
-    IniFault fault = IniFault::None;
-    if (internal::ScanIniFile(path, [&](const std::string& l) { lines.push_back(l); }, &fault) !=
-        IniScan::Ok) {
-        UE_LOGW("config: keep-line for '%s' SKIPPED -- multivoid.ini %s; nothing deleted", key,
-                fault == IniFault::None ? "is missing" : IniFaultWords(fault));
-        return false;
-    }
-    auto displayValue = [](const std::string& v) {
-        return internal::CookIniValue(v, true);
-    };
-    // Pass 1: does the clicked value still exist for this key?
-    bool valuePresent = false;
-    for (const auto& l : lines) {
-        std::string k, v;
-        if (internal::ParseIniKeyValue(l, k, v) && _stricmp(k.c_str(), key) == 0 &&
-            displayValue(v) == keepValue) {
-            valuePresent = true;
-            break;
-        }
-    }
-    if (!valuePresent) {
-        UE_LOGW("config: keep-line for '%s' REFUSED -- no current line carries the chosen "
-                "value (the file changed since the report); re-sweeping instead", key);
-        return false;
-    }
-    // Pass 2: keep the first line with the chosen value; drop every other case-insensitive
-    // occurrence of the key.
-    std::vector<std::string> out;
-    out.reserve(lines.size());
-    int removed = 0;
-    bool kept = false;
-    for (const auto& l : lines) {
-        std::string k, v;
-        if (internal::ParseIniKeyValue(l, k, v) && _stricmp(k.c_str(), key) == 0) {
-            if (!kept && displayValue(v) == keepValue) {
-                kept = true;
-                out.push_back(l);
-            } else {
-                ++removed;
-            }
-            continue;
-        }
-        out.push_back(l);
-    }
-    if (removed == 0) return false;  // nothing to delete (already resolved)
-    if (!AtomicWriteLines(path, out, "keep-line dedup")) return false;
-    UE_LOGI("config: duplicate resolution for '%s' -- kept value '%s', removed %d line(s) "
-            "(owner action from the config review)", key,
-            config_registry::ValueForLog(config_registry::FindRow(key), keepValue).c_str(), removed);
-    return true;
-}
-
-namespace internal {
-// The player repaired the STORED value, so the disk answers again (the environment above it, as
-// at boot): a value set this run would otherwise shadow the kept line until relaunch. Not a
-// live set, so it does not go through SetValueAt. The rewrite and the drop sit under the set lock,
-// so a set cannot land between them; the notification runs after both locks are released: a
-// subscriber re-resolves. On the host in a session the session layer keeps its value; the kept
-// line answers again once the session ends.
-bool RemoveDuplicateKeyLinesLayered(const std::wstring& path, const char* key,
-                                    const char* keepValue) {
-    bool ok = false;
-    const config_registry::Row* row = nullptr;
-    {
-        std::lock_guard<std::mutex> setLock(SetMutex());
-        {
-            std::lock_guard<std::mutex> iniLock(IniMutex());
-            ok = RemoveDuplicateKeyLinesAt(path, key, keepValue);
-        }
-        if (ok) {
-            row = config_registry::FindRow(key);
-            if (row) RuntimeLayerDrop(row);
-        }
-    }
-    if (ok && row) PostNotify(row);
-    return ok;
-}
-}  // namespace internal
-
-bool RemoveDuplicateKeyLines(const char* key, const char* keepValue) {
-    return internal::RemoveDuplicateKeyLinesLayered(internal::LiveIniPath(), key, keepValue);
-}
-
-bool SelftestRemoveDuplicates(const std::wstring& path, const char* key, const char* keepValue) {
-    return RemoveDuplicateKeyLinesAt(path, key, keepValue);
-}
 
 static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
     std::vector<std::string> lines;

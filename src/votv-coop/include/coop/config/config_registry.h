@@ -99,7 +99,7 @@ struct Row {
 const Row* Rows(size_t& count);
 
 // The first row whose key equals `key` case-insensitively, or null. For the schema's own
-// machinery only (the unknown-key sweep, the writer and the panel classify keys discovered
+// machinery only (the unknown-key sweep and the writer classify keys discovered
 // in the file, inherently by string), for the one receiver of a row named on the wire by
 // its key, and for a server setting a person names (`/set`), as Source finds a cvar by name
 // (one walk per received message or typed command, which is a person's act: cold). Its result
@@ -113,10 +113,10 @@ bool IsKnownKey(const char* key);
 // A key that used to be a real setting and was retired: the sentence a player should read
 // instead of a typo warning, or null for a key this build never had. Keys get retired, and
 // the settings sweep can only ask whether a key is in the registry, so every retirement
-// would otherwise present a player with their own ini line flagged as a probable typo, in a
-// popup, with no explanation; the next retirement gets the same treatment for one added
-// line. The row stays unknown, so the tidy-up still removes it; what changes is that the
-// panel can say where the setting went.
+// would otherwise present a player with their own ini line as one this version does not know;
+// the next retirement gets the same treatment for one added line. The row stays unknown, so
+// the tidy-up still comments it; what changes is that the Settings file dialog leaves it out
+// and the sweep's log says where the setting went.
 const char* RetiredKeyNote(const char* key);
 
 // True if this key's VALUE is a credential and must never reach a log. Named rows, not a guess at

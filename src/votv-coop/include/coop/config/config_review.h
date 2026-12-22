@@ -1,13 +1,11 @@
-// coop/config/config_review.h -- the config review: boot-time file-vs-schema sweep + the row store
-// behind the review panel.
+// coop/config/config_review.h -- the config review: the boot-time file-versus-schema sweep and the findings it keeps,
+// which the Settings file dialog (ui/settings_check_dialog) says at the main menu.
 //
-// The sweep validates the ini FILE (and the set env twins) against the registry schema --
-// statically, off each row's kind -- so even never-read gated keys (desk_diag_ms behind desk_diag)
-// get their verdicts. It REPORTS, never rewrites; the in-memory default substitution still happens
-// at each read site, except on a fail-closed row, whose reader refuses what the row governs
-// instead (config_registry::Row::failClosed). The panel re-arms every launch while any row
-// lives; dismissal is in-memory, session-local. The only writes are the OWNER actions (keep-line
-// / reformat), routed through config's guarded file ops.
+// The sweep validates the ini FILE (and the set env twins) against the registry schema -- statically, off each row's
+// kind -- so even never-read gated keys (desk_diag_ms behind desk_diag) get their verdicts. It REPORTS, never rewrites;
+// the in-memory default substitution still happens at each read site, except on a fail-closed row, whose reader refuses
+// what the row governs instead (config_registry::Row::failClosed). The only write is the player's Tidy up, through
+// config's guarded file ops.
 
 #pragma once
 
@@ -17,11 +15,6 @@
 namespace coop::config { enum class IniFault : unsigned char; }
 
 namespace coop::config_review {
-
-struct DupLine {
-    int lineNo = 0;          // 1-based line number in the current file
-    std::string value;
-};
 
 struct Row {
     enum class Type {
@@ -33,33 +26,25 @@ struct Row {
     };
     Type type = Type::Rejected;
     std::string key;         // Rejected/Unknown/DuplicateDormant
-    std::string origin;      // Rejected: "multivoid.ini" or the env var name
+    std::string envVar;      // Rejected: the env var the value came from; empty when it came from multivoid.ini
     std::string value;       // Rejected/Unknown: the offending raw value
-    std::string reason;      // Rejected: why it was rejected
+    std::string reason;      // Rejected: why it was rejected. Unknown: where a retired key's setting went, else empty
     bool failClosed = false; // Rejected: the row refuses what it governs, no default stands in
     std::string overriddenBy;  // Rejected, an ini line: the set env twin that shadows it
-    bool identityKey = false;  // DuplicateDormant on an identity key (player_skin)
-    std::vector<DupLine> dupLines;  // DuplicateDormant: every line, first = winner
-    coop::config::IniFault fault{};  // IniUnreadable: why, as the read that raised it found it
-    bool unreadableNow = false;      // IniUnreadable: this sweep's own read failed
+    std::vector<std::string> values;  // DuplicateDormant: every line's value, the first one in use
+    coop::config::IniFault fault{};   // IniUnreadable: why, as the read that raised it found it
+    bool unreadableNow = false;       // IniUnreadable: this sweep's own read failed
 };
 
-// Run the file-vs-schema sweep and (re)fill the row store. Boot thread at
-// launch (harness, after the skin mint so the post-mint file state is
-// what gets reviewed); re-run by the panel after an owner action.
+// Run the file-vs-schema sweep and (re)fill the findings. At launch (harness, after the skin mint, so the post-mint file
+// state is what gets reviewed) and again after a tidy. Any thread.
 void RunBootSweep();
 
-// Render-thread access.
+// The findings of the last sweep. Any thread.
 void GetSnapshot(std::vector<Row>& out);
-bool PanelOpen();       // rows exist AND not dismissed this session
-void Dismiss();         // session-local; a fresh launch re-arms by re-sweeping
 
-// Owner actions (panel buttons). Both re-run the sweep on success; the keep
-// action also re-sweeps on REFUSAL (a stale snapshot means the panel must
-// show fresh state). Correlated by VALUE, never line number: a position goes
-// stale the moment anything rewrites the file between snapshot and click.
-bool KeepDuplicateLine(const std::string& key, const std::string& keepValue);
-// `fault` says why an unreadable file refused the reformat.
+// The player's Tidy up: the reformat of multivoid.ini (coop::config::ReformatLiveIni) and, when it was written, the sweep
+// again, so the findings are what remains. `fault` says why an unreadable file refused the reformat.
 struct ReformatOutcome {
     bool ok = false;
     int collapsed = 0, placed = 0, retired = 0;

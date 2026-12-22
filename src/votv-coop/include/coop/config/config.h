@@ -40,8 +40,7 @@ bool EnsureIniSkeleton();
 // they are, and the rewritten line's inline comment is deleted. Best-effort: a read-only
 // directory means the value is not remembered, logged and false; true means the atomic swap
 // landed. Any value is accepted (ValueValidForKey is true for identity rows). The
-// string-keyed machinery below (reformat, keep-line, skeleton) operates on keys
-// discovered in the file.
+// string-keyed machinery below (reformat, skeleton) operates on keys discovered in the file.
 bool WriteIniValue(const config_registry::IdentityRow& row, const char* value);
 
 // What SetValue did. Refused: the value is one the reader would refuse, the call came from
@@ -240,7 +239,7 @@ std::wstring ReadNickname();
 // assigned and persisted.
 std::string ReadPlayerSkin();
 
-// The file operations behind the review panel and the boot sweep.
+// The file operations behind the boot sweep and its tidy.
 
 // All lines of the live ini, with trailing newlines kept. The scan code: 0 ok, 1 absent, 2
 // unreadable, with `faultOut` saying why.
@@ -248,17 +247,9 @@ int ListLiveIniLines(std::vector<std::string>& out, IniFault* faultOut = nullptr
 
 // Reader-equivalent validation of a raw ini value for `key` against its registry row,
 // comment-stripped exactly as the readers do. True for string and identity rows and for
-// unregistered keys. On false the optional reason gets the panel-facing text. Shared by the
+// unregistered keys. On false the optional reason gets the log-facing text. Shared by the
 // writer and the boot sweep: one validation, never two.
 bool ValueValidForKey(const char* key, const std::string& rawValue, std::string* reasonOut);
-
-// The review panel's keep-line action: keep the first line of `key` whose comment-stripped
-// value equals `keepValue`, drop every other occurrence. Correlated by value, never by line
-// number, since the panel's snapshot ages and a stale index could delete the wrong copy of an
-// identity key; refused when no current line carries the value. The automatic write path never
-// deletes. An atomic swap. On success the key's runtime-layer value is dropped (the stored value
-// answers again) and its subscribers are notified.
-bool RemoveDuplicateKeyLines(const char* key, const char* keepValue);
 
 // The owner's opt-in reformat, never automatic. A known key on several lines keeps its first, the
 // one the reader takes: identical later lines are merged away, differing ones become comments.
@@ -320,7 +311,7 @@ ExampleGen ExampleGenStatus(int* keyCountOut);
 // Identity and durability state, set during the boot mints: whether this launch's skin is
 // session-only (the ini was unreadable at the mint, or the persist failed), and the fault of
 // the last live-ini read that failed this launch (None while none did), in which case that read
-// ran on env and defaults. Both feed the config review panel; the fault also the census.
+// ran on env and defaults. Both feed the boot sweep; the fault also the census.
 bool IdentityNotDurable();
 IniFault LastIniFault();
 

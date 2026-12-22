@@ -132,6 +132,14 @@ site's own words, and a stable code to paste into a report, listed in
 (the game updated and the mod needs a new release) shows its own modal
 (`ui/boot_warning_dialog`).
 
+### The settings check
+
+At boot the mod reads `multivoid.ini` against the settings it knows and rewrites nothing
+(`coop/config/config_review`). When it finds something the player can act on, the main menu shows a
+"Settings file" dialog naming it, with Tidy up turning the lines that are not in use into comments. The dialog
+returns at a later start only when the findings differ from the ones the player last answered
+(`ui/settings_check_dialog`). `[?]`
+
 ### The overlay
 
 The overlay is one Dear ImGui host over the game's swap chain: it hooks the present and resize
@@ -190,8 +198,7 @@ The host answers for one player on the pause menu's Players page: the picked pla
 cycles As in Settings, Allowed and Not allowed, written as that player's own `multivoid.dev.local.cheats` entry, and
 adds "(now: allowed)" or "(now: not allowed)" when what the player holds differs from what that entry gives. `[?]`
 The developer's diagnostics (the object and bone overlays, the stamina test) stay under Player in the developer
-switch. The config review panel shows the
-boot sweep's findings on the ini before any session exists.
+switch.
 
 ### In the game
 
@@ -201,8 +208,8 @@ behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/na
 fading tail (`ui/chat/chat_lines`); the voice indicators (`ui/hud`,
 `ui/voice_icons`). T opens the chat bar, Enter sends, and one Escape
 closes it without sending; the next Escape opens the game's pause menu (`ui/chat/chat_bar`). The tilde
-key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's own surfaces play the game's own menu
-sounds through the game's audio engine so they honour its volume settings (`ui/menu_sfx`).
+key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's native buttons carry the game's own menu
+sounds in their style, so they honour its volume settings (`ue_wrap/engine/slate_brush`) `[?]`.
 
 The chat is two surfaces of the game's own widgets. The lines take no input and stand under everything; the bar is modal
 while it is open, and a dialog that comes up replaces it. A line is built once, when it arrives, by the builder the
@@ -385,9 +392,10 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the thanks roll | `ui/thanks_roll`, `coop/thanks/thanks_list`, `assets/thanks/thanks.txt`, `resources/thanks.rc` |
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
+| the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/admin_panel`, `ui/bug_report_pane`, `ui/config_review_panel` |
-| the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/admin_panel`, `ui/bug_report_pane` |
+| the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/voice_icons`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`) and the network stats drill (`netstats_drill`, two players) |

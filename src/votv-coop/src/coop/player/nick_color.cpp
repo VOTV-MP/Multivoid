@@ -52,9 +52,9 @@ uint32_t PackedFromIniText(const std::string& text) {
     return packed;
 }
 
-// The `nick_color` row changed (a pane's SetValue, a ResetValue, a review keep-line): re-resolve
-// it, apply it locally and announce it to the session (host: broadcast; client: to host for
-// rebroadcast). Game thread -- the config notifier runs every subscriber there.
+// The `nick_color` row changed (a pane's SetValue, a ResetValue): re-resolve it, apply it locally
+// and announce it to the session (host: broadcast; client: to host for rebroadcast). Game thread
+// -- the config notifier runs every subscriber there.
 void OnNickColorRowChanged() {
     const uint32_t packed =
         PackedFromIniText(coop::config::ResolveString(::coop::config_registry::rows::nick_color));

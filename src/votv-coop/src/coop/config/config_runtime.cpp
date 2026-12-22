@@ -37,8 +37,8 @@ namespace {
 using Row = config_registry::Row;
 
 // Held by SetValueAt across its put and its ini write, so two sets cannot interleave them, by
-// ResetValueAt across its drop and its ini write, by the keep-line across its rewrite and its
-// drop, and by the session layer's start and end (SetMutex).
+// ResetValueAt across its drop and its ini write, and by the session layer's start and end
+// (SetMutex).
 std::mutex g_setMutex;
 // The layer map, the subscriber list and the notifier pointer; also the session layer's map
 // (config_session.cpp, through internal::LayerMutex).

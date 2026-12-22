@@ -144,8 +144,8 @@ void PostNotify(const config_registry::Row* row, bool serverRows = true);
 // PostNotify; nothing when there are none. A session's begin and end call it, whether or not a row changed.
 void PostNotifyServerRows();
 // The lock that makes a change of the runtime layer and its ini write one step: SetValueAt,
-// ResetValueAt, the keep-line, SessionLayerBegin and SessionLayerEnd hold it. Taken before
-// IniMutex, never after; never held across a notification.
+// ResetValueAt, SessionLayerBegin and SessionLayerEnd hold it. Taken before IniMutex, never
+// after; never held across a notification.
 std::mutex& SetMutex();
 // The runtime layer's mutex, which also guards the session layer's map and the subscriber list.
 // Taken after SetMutex, never before; the ini is never read under it, and no call out is made
@@ -167,11 +167,6 @@ void SessionLayerPutNoNotify(const config_registry::Row* row, const std::string&
 // else the row's DefaultText, or a fail-closed row's fail value, logged without the value. `why`
 // names the caller in that line.
 std::string SessionSafe(const config_registry::Row* row, const std::string& raw, const char* why);
-// The keep-line whole: the dedup of `key` in the ini at `path`, then, on success, the row dropped
-// from the runtime layer and its subscribers told. The public RemoveDuplicateKeyLines passes
-// LiveIniPath(); the selftest a scratch file.
-bool RemoveDuplicateKeyLinesLayered(const std::wstring& path, const char* key,
-                                    const char* keepValue);
 // SetValue's whole body, with the ini to write as a parameter: SetValue passes LiveIniPath(), the
 // selftest a scratch file.
 SetResult SetValueAt(const std::wstring& iniPath, const config_registry::Row* row,

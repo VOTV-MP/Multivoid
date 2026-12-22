@@ -306,33 +306,6 @@ void RunConfigSelftest() {
             const int dev = lineIndexOf("[dev]");
             expect("composed key landed inside [ui]", ui >= 0 && k > ui && k < dev);
         }
-        // Drill G: keep-duplicate correlates by VALUE; a stale
-        // value refuses and deletes nothing.
-        {
-            FILE* f = nullptr;
-            if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
-                std::fputs("aaa=1\ndup.key=stale\nbbb=2\ndup.key=live\nccc=3\n", f);
-                std::fclose(f);
-            }
-            std::vector<std::string> before;
-            cfg::SelftestListLines(wrk, before);
-            expect("keep-dup with a VANISHED value REFUSED",
-                   !cfg::SelftestRemoveDuplicates(wrk, "dup.key", "never-existed"));
-            std::vector<std::string> mid;
-            cfg::SelftestListLines(wrk, mid);
-            expect("file unchanged after the refusal", before == mid);
-            expect("keep-dup 'live' returns true",
-                   cfg::SelftestRemoveDuplicates(wrk, "dup.key", "live"));
-            const cfg::IniSelftestRead kd = cfg::SelftestReadValue(wrk, "dup.key");
-            std::vector<std::string> post;
-            cfg::SelftestListLines(wrk, post);
-            int occ = 0;
-            for (const auto& l : post)
-                if (l.rfind("dup.key=", 0) == 0) ++occ;
-            expect("exactly the 'live' line survives; neighbors intact",
-                   kd.found && kd.value == "live" && occ == 1 &&
-                   post.size() == before.size() - 1);
-        }
         // Drill D: the unified vocabulary + occurrence rule on the flag layer.
         {
             FILE* f = nullptr;

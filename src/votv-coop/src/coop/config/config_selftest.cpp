@@ -136,7 +136,7 @@ namespace {
 
 // The probe row's subscriber: counts its calls and records whether it ran on the thread the
 // notifications are meant for. Both subscribers below stay registered on the probe row after the
-// run (the layer has no unsubscribe), so a later keep-line, set or reset on that key prints a
+// run (the layer has no unsubscribe), so a later set or reset on that key prints a
 // stray REFUSED warning from the second one.
 std::atomic<int> g_subscriberCalls{0};
 std::atomic<bool> g_subscriberOnNotifyThread{false};
@@ -238,26 +238,9 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
     // 7: with the layer entry dropped, the environment answers again.
     internal::RuntimeLayerDrop(P.row);
     expect("drop -> env answers", ResolveInt(P) == 3);
-    // 8: the keep-line over a scratch file with two copies of the key drops the layer entry and
-    // tells the subscribers again (check 6's function: the counter reaches 2).
-    {
-        FILE* f = nullptr;
-        if (_wfopen_s(&f, scratch.c_str(), L"w") == 0 && f) {
-            std::fputs("selftest_runtime_probe=1\nselftest_runtime_probe=2\n", f);
-            std::fclose(f);
-        }
-        internal::RuntimeLayerPut(P.row, "4");
-        const bool kept = internal::RemoveDuplicateKeyLinesLayered(
-            scratch, P.row->key, "2");
-        std::string raw;
-        const bool stillHeld = internal::RuntimeLayerGet(P.row, raw);
-        drain();
-        expect("keep-line drops the layer",
-               kept && !stillHeld && g_subscriberCalls.load() == 2);
-    }
-    // 9: a reset forgets the layer entry and removes the key's line, so the environment twin
+    // 8: a reset forgets the layer entry and removes the key's line, so the environment twin
     // answers again, and tells the subscribers. The counter: check 6's function stays subscribed
-    // (the layer has no unsubscribe), so it ran at 6, 8, this set and this reset.
+    // (the layer has no unsubscribe), so it ran at 6, this set and this reset.
     {
         internal::SetValueAt(scratch, P.row, "8");
         drain();
@@ -266,9 +249,9 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
         expect("reset -> default, line gone, told",
                r == SetResult::Saved && ResolveInt(P) == 3 &&
                    !SelftestReadValue(scratch, P.row->key).found &&
-                   g_subscriberCalls.load() == 4);
+                   g_subscriberCalls.load() == 3);
     }
-    // 10 and 11: a label and the live mark are read from the row list; the probe row is a dev row
+    // 9 and 10: a label and the live mark are read from the row list; the probe row is a dev row
     // that has neither.
     expect("label of a labelled row",
            reg::RowLabel(reg::rows::voice_distance_cm.row) != nullptr &&
@@ -279,7 +262,7 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
     expect("the fail-closed content row is labelled, live and local",
            reg::RowLabel(reg::rows::content_custom.row) != nullptr && reg::IsLive(reg::rows::content_custom.row) &&
                reg::rows::content_custom.row->failClosed && !reg::IsServerScope(reg::rows::content_custom.row));
-    // 12: a by-name setter refuses a null row, a pointer outside the table and a local row before it
+    // 11: a by-name setter refuses a null row, a pointer outside the table and a local row before it
     // writes anything. The Saved path is not here: a server row's set changes live state.
     {
         const reg::Row stray{};

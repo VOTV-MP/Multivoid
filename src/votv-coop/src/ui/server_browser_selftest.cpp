@@ -172,9 +172,9 @@ void Tick(void* scrim, void* list, void* exitBtn) {
 
     // The second precondition: an ImGui surface that is up owns the mouse, HandleWindowMessage swallows
     // every mouse message and SetCursorPosDetour returns TRUE without moving the pointer, so a
-    // perfect aim at a perfect widget is never delivered to the game (measured: the
-    // config-review panel, armed at boot by an ini finding, held the pointer at client (0,0) for a
-    // whole run). This refuses to produce a verdict rather than a false one.
+    // perfect aim at a perfect widget is never delivered to the game: a surface armed at boot holds
+    // the pointer where it is for a whole run. This refuses to produce a verdict rather than a
+    // false one.
     {
         const std::string owners = ui::imgui_overlay::CaptureOwners();
         if (owners != "none") {

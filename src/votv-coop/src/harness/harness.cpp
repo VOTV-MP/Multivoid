@@ -82,6 +82,7 @@
 #include "ui/content_offer_dialog.h"
 #include "ui/end_reason_dialog.h"
 #include "ui/game_build_dialog.h"
+#include "ui/settings_check_dialog.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"
 #include "ui/host_tools/spawn_menu_tools.h"
@@ -202,8 +203,9 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The persisted body skin; local_body owns it and the Join reads it from there.
     coop::local_body::SetInitialSkin(cfg::ReadPlayerSkin());
     // The boot file-versus-schema sweep, after the mints above so the post-mint file is what is
-    // reviewed; it arms the settings-check panel at the main menu and never rewrites.
+    // reviewed; it never rewrites. The Settings file dialog then says the findings at the main menu.
     coop::config_review::RunBootSweep();
+    ui::settings_check_dialog::Arm();
 
     // The census of the other mods in this process: file-system reads, posted so a slow disk cannot
     // stall the boot thread. Above the scenario branch, since every scenario reaches this line;
@@ -656,6 +658,7 @@ void Start() {
     ui::native_surface::Init();
     ui::end_reason_dialog::Init();
     ui::game_build_dialog::Init();
+    ui::settings_check_dialog::Init();   // after the game build popup, which the kit then shows first
     ui::content_offer_dialog::Init();
     // The door the browser and the code window press Open Settings through: the opener listens for the settings sections and their
     // Back, and fills it.

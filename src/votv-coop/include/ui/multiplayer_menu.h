@@ -55,4 +55,8 @@ std::optional<uint8_t> ButtonVisibility();
 // the Players page's picture bake; a tick before it is not replayed.
 extern subscription::SubscriberList<void*> pauseFrame;
 
+// The main menu's own tick, the same way: each subscriber is called with the ui_menu_C instance on every tick of the main
+// menu (the announcement that the menu is up). Game thread. Add site: ui::settings_check_dialog::Init (harness boot).
+extern subscription::SubscriberList<void*> mainFrame;
+
 }  // namespace coop::multiplayer_menu

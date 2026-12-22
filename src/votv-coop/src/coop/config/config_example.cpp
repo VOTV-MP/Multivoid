@@ -374,7 +374,7 @@ void MigrateRetiredIniValues() {
     // is absent, so comparing a resolved value would rewrite nothing on the installs that need it
     // and would match on the ones that do not.
     // The live read, under the ini lock like every other one, so an unreadable file is recorded
-    // for the census and the panel; it has nothing to migrate.
+    // for the census and the boot sweep; it has nothing to migrate.
     static const char* kAbsent = "\x01<absent>";
     const std::string cur = internal::ReadLiveIniValue(
         config_registry::rows::browser_lastdirect.row->key, kAbsent, nullptr, nullptr);

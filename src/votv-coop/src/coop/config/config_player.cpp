@@ -23,7 +23,7 @@ namespace {
 using IniScan = internal::IniScan;
 
 // Whether the minted identity is session-only (the mint gate, or a failed persist); the boot
-// sweep reads it for its panel row.
+// sweep reads it for its finding.
 std::atomic<bool> g_identityNotDurable{false};
 
 }  // namespace
@@ -46,8 +46,8 @@ std::wstring ReadNickname() {
 // (a clean scan said absent or malformed, or the file is absent). On Unreadable (a share lock, a
 // mid-stream error, bytes that are not text) it is session-only and nothing is written: reading a
 // locked file as absent once minted and overwrote the real ini the moment the lock released, and a
-// file saved as UTF-16 was cut to the one line the mint appended. The boot panel shows an
-// "identity not durable" row for either outcome.
+// file saved as UTF-16 was cut to the one line the mint appended. The boot sweep reports an
+// "identity not durable" finding for either outcome.
 std::string ReadPlayerSkin() {
     // The persisted body-skin choice (multivoid.ini player_skin=). A new identity (an absent or
     // malformed key) rolls a random starter from the converter-skin list, filtered to the paks on

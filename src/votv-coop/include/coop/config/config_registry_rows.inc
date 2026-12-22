@@ -415,6 +415,11 @@ CFG_STRING(mods_told, "mods_told", "ui", "", nullptr, false,
     "items separated by '; '. The popup is said again when a mod or a version differs. Empty: nothing told.")
 CFG_SCOPE(mods_told, Machine)
 CFG_FILE_ONLY(mods_told, "the mod writes it itself")
+CFG_STRING(settings_told, "settings_told", "ui", "", nullptr, false,
+    "A short hash of the findings in multivoid.ini the player last answered in the Settings file dialog, written by that "
+    "answer. The dialog opens again when the findings differ. Empty: nothing answered.")
+CFG_SCOPE(settings_told, Machine)
+CFG_FILE_ONLY(settings_told, "the mod writes it itself")
 CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "The keys bound to events in the Events cheat pane, written by its Bind buttons: name=vk or name=mods:vk items "
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "

@@ -101,22 +101,6 @@ msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "[[%1$s -- newest: %2$s, for VOTV %3$s]]"
 
 #, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it."
-msgstr "[[%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it.]]"
-
-#, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed."
-msgstr "[[%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed.]]"
-
-#, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used."
-msgstr "[[%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used.]]"
-
-#, c-format
-msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
-msgstr "[[%1$s = '%2$s' -- not a known setting (typo, or a retired key).]]"
-
-#, c-format
 msgid "%1$s > %2$s: %3$s"
 msgstr "[[%1$s > %2$s: %3$s]]"
 
@@ -127,12 +111,6 @@ msgstr "[[%1$s added %2$d points]]"
 #, c-format
 msgid "%1$s and %2$s joined the game"
 msgstr "[[%1$s and %2$s joined the game]]"
-
-#, c-format
-msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgid_plural "%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgstr[0] "[[%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:]]"
-msgstr[1] "[[%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:]]"
 
 #, c-format
 msgid "%1$s caught signal '%2$s'"
@@ -219,12 +197,34 @@ msgid "%1$s is connecting to the game..."
 msgstr "[[%1$s is connecting to the game...]]"
 
 #, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
+msgstr "[[%1$s is set to '%2$s', which it does not accept. The default is in use.]]"
+
+#, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The environment variable %3$s is in use."
+msgstr "[[%1$s is set to '%2$s', which it does not accept. The environment variable %3$s is in use.]]"
+
+#, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
+msgstr "[[%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it.]]"
+
+#, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
 msgstr "[[%1$s is the game's key for \"%2$s\".]]"
 
 #, c-format
 msgid "%1$s is using %2$s"
 msgstr "[[%1$s is using %2$s]]"
+
+#, c-format
+msgid "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgid_plural "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgstr[0] "[[%1$s is written %2$d times. Only the first one, '%3$s', counts.]]"
+msgstr[1] "[[%1$s is written %2$d times. Only the first one, '%3$s', counts.]]"
+
+#, c-format
+msgid "%1$s is written twice: '%2$s' and '%3$s'. Only the first one counts."
+msgstr "[[%1$s is written twice: '%2$s' and '%3$s'. Only the first one counts.]]"
 
 #, c-format
 msgid "%1$s joined the game"
@@ -341,6 +341,12 @@ msgstr "[[%d direct]]"
 #, c-format
 msgid "%d items"
 msgstr "[[%d items]]"
+
+#, c-format
+msgid "%d more is in the log."
+msgid_plural "%d more are in the log."
+msgstr[0] "[[%d more is in the log.]]"
+msgstr[1] "[[%d more are in the log.]]"
 
 #, c-format
 msgid "%d on the host's network"
@@ -619,9 +625,6 @@ msgstr "[[Bind puts an event on a key of your keyboard.]]"
 msgid "Blue"
 msgstr "[[Blue]]"
 
-msgid "Body skin not saved"
-msgstr "[[Body skin not saved]]"
-
 #, c-format
 msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
@@ -693,6 +696,9 @@ msgstr "[[Click to assign a keybind to this event.]]"
 
 msgid "Clock"
 msgstr "[[Clock]]"
+
+msgid "Close the program that holds the file and start the game again."
+msgstr "[[Close the program that holds the file and start the game again.]]"
 
 msgid "Co-op rules"
 msgstr "[[Co-op rules]]"
@@ -789,15 +795,6 @@ msgstr "[[Could not reach the server list.]]"
 
 msgid "Could not read the log."
 msgstr "[[Could not read the log.]]"
-
-msgid "Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed."
-msgstr "[[Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed.]]"
-
-msgid "Could not rewrite multivoid.ini (locked or failing) -- nothing was changed. Close whatever holds the file and press Tidy up again."
-msgstr "[[Could not rewrite multivoid.ini (locked or failing) -- nothing was changed. Close whatever holds the file and press Tidy up again.]]"
-
-msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
-msgstr "[[Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again.]]"
 
 msgid "Could not search players"
 msgstr "[[Could not search players]]"
@@ -916,9 +913,6 @@ msgstr "[[Dream]]"
 
 msgid "Drop the camera or put it away to close this view."
 msgstr "[[Drop the camera or put it away to close this view.]]"
-
-msgid "Duplicate settings with different values"
-msgstr "[[Duplicate settings with different values]]"
 
 msgid "Easter"
 msgstr "[[Easter]]"
@@ -1156,10 +1150,6 @@ msgstr "[[Joining by code uses the server list, and Online services are off. Tur
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "[[Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat.]]"
 
-#, c-format
-msgid "Keep line %1$d: %2$s"
-msgstr "[[Keep line %1$d: %2$s]]"
-
 msgid "Keep them"
 msgstr "[[Keep them]]"
 
@@ -1208,9 +1198,6 @@ msgstr "[[Looking up %s]]"
 
 msgid "MULTIPLAYER"
 msgstr "[[MULTIPLAYER]]"
-
-msgid "MULTIVOID SETTINGS CHECK"
-msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
 msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "[[Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
@@ -1729,26 +1716,6 @@ msgstr "[[Restore vitals]]"
 msgid "Retry"
 msgstr "[[Retry]]"
 
-#, c-format
-msgid ""
-"Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
-"last, each setting under its section, exact-duplicate lines merged.\n"
-"Unknown settings and invalid values are commented out (kept in the\n"
-"file, just disabled) -- that resolves their warnings above. An\n"
-"invalid value of a setting that refuses instead (%s) is kept as\n"
-"it is: disabling it would switch that setting to its default.\n"
-"Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
-"buttons above. Your comments travel with their settings."
-msgstr ""
-"[[Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
-"last, each setting under its section, exact-duplicate lines merged.\n"
-"Unknown settings and invalid values are commented out (kept in the\n"
-"file, just disabled) -- that resolves their warnings above. An\n"
-"invalid value of a setting that refuses instead (%s) is kept as\n"
-"it is: disabling it would switch that setting to its default.\n"
-"Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
-"buttons above. Your comments travel with their settings.]]"
-
 msgid "Rules of this world"
 msgstr "[[Rules of this world]]"
 
@@ -1760,6 +1727,9 @@ msgstr "[[Sandbox menu and cheats]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"
+
+msgid "Save the file as UTF-8 and start the game again."
+msgstr "[[Save the file as UTF-8 and start the game again.]]"
 
 #, c-format
 msgid "Save: %s. Friends join with Join a game in the main menu."
@@ -1838,6 +1808,9 @@ msgstr "[[Sets the game's own clock. Jumping the day forward runs every event sc
 
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "[[Settings > Multiplayer: Connection > Custom server list]]"
+
+msgid "Settings file"
+msgstr "[[Settings file]]"
 
 msgid "Show"
 msgstr "[[Show]]"
@@ -2427,13 +2400,6 @@ msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound t
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "[[This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.]]"
 
-msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
-msgstr "[[This key holds your body skin -- if the winning value is not the one you expect, keep the other line.]]"
-
-#, c-format
-msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr "[[This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read.]]"
-
 msgid "This list cannot search players"
 msgstr "[[This list cannot search players]]"
 
@@ -2492,11 +2458,14 @@ msgid "This usually means the game updated and the mod needs a new release."
 msgstr "[[This usually means the game updated and the mod needs a new release.]]"
 
 #, c-format
-msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
-msgstr "[[Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file.]]"
+msgid "This version does not know these settings: %s."
+msgstr "[[This version does not know these settings: %s.]]"
 
-msgid "Tidy up multivoid.ini"
-msgstr "[[Tidy up multivoid.ini]]"
+msgid "Tidy up the file"
+msgstr "[[Tidy up the file]]"
+
+msgid "Tidy up turns the lines that are not in use into comments."
+msgstr "[[Tidy up turns the lines that are not in use into comments.]]"
 
 msgid "Time and weather"
 msgstr "[[Time and weather]]"
@@ -2576,9 +2545,6 @@ msgstr "[[UFO drops a car (ufoDropper_car_C)]]"
 msgid "UFO drops a tank + pig"
 msgstr "[[UFO drops a tank + pig]]"
 
-msgid "Unknown settings (nothing reads these)"
-msgstr "[[Unknown settings (nothing reads these)]]"
-
 msgid "Unlimited"
 msgstr "[[Unlimited]]"
 
@@ -2598,9 +2564,6 @@ msgstr "[[Update the game to VOTV %1$s.]]"
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.]]"
-
-msgid "Values that could not be used"
-msgstr "[[Values that could not be used]]"
 
 msgid "Voice activation level"
 msgstr "[[Voice activation level]]"
@@ -2807,9 +2770,8 @@ msgstr "[[Your address]]"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address.]]"
 
-#, c-format
-msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
-msgstr "[[Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again.]]"
+msgid "Your body skin could not be saved. It will be gone after you close the game."
+msgstr "[[Your body skin could not be saved. It will be gone after you close the game.]]"
 
 msgid "Your connection presented no key identity."
 msgstr "[[Your connection presented no key identity.]]"
@@ -3072,34 +3034,23 @@ msgstr "[[mic muted]]"
 msgid "mic on"
 msgstr "[[mic on]]"
 
-msgid "multivoid.ini could not be read"
-msgstr "[[multivoid.ini could not be read]]"
+msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
+msgstr "[[multivoid.ini could not be read when the game started. Restart the game to use your settings.]]"
 
-msgid "multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr "[[multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file.]]"
+msgid "multivoid.ini could not be read, so the default settings are in use."
+msgstr "[[multivoid.ini could not be read, so the default settings are in use.]]"
 
-msgid "multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr "[[multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file.]]"
+msgid "multivoid.ini is tidy now."
+msgstr "[[multivoid.ini is tidy now.]]"
 
-msgid "multivoid.ini exists but could not be read (locked or failing)."
-msgstr "[[multivoid.ini exists but could not be read (locked or failing).]]"
+msgid "multivoid.ini was not changed. Close the program that holds it and try again."
+msgstr "[[multivoid.ini was not changed. Close the program that holds it and try again.]]"
 
-msgid "multivoid.ini holds a zero byte or starts with a UTF-16 byte-order mark, as a file saved as UTF-16 (\"Unicode\") does. Save it again as UTF-8."
-msgstr "[[multivoid.ini holds a zero byte or starts with a UTF-16 byte-order mark, as a file saved as UTF-16 (\"Unicode\") does. Save it again as UTF-8.]]"
+msgid "multivoid.ini was not changed. Save it as UTF-8 first."
+msgstr "[[multivoid.ini was not changed. Save it as UTF-8 first.]]"
 
-#, c-format
-msgid ""
-"multivoid.ini was checked against the known settings at launch.\n"
-"Nothing was changed automatically -- broken values fall back to\n"
-"their defaults for this session, except the settings that refuse\n"
-"instead (%s). The buttons below edit the file only when you click\n"
-"them. This notice returns next launch while anything is still off."
-msgstr ""
-"[[multivoid.ini was checked against the known settings at launch.\n"
-"Nothing was changed automatically -- broken values fall back to\n"
-"their defaults for this session, except the settings that refuse\n"
-"instead (%s). The buttons below edit the file only when you click\n"
-"them. This notice returns next launch while anything is still off.]]"
+msgid "multivoid.ini was not changed: writing it failed."
+msgstr "[[multivoid.ini was not changed: writing it failed.]]"
 
 msgid "muted for you"
 msgstr "[[muted for you]]"
@@ -3389,10 +3340,6 @@ msgstr "[[server name]]"
 msgctxt "hud"
 msgid "Cancel"
 msgstr "[[Cancel]]"
-
-msgctxt "hud"
-msgid "Dismiss"
-msgstr "[[Dismiss]]"
 
 msgctxt "hud"
 msgid "OK"

@@ -15,7 +15,6 @@
 #include "ui/cheat_event_binds.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
-#include "ui/config_review_panel.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
 #include "ui/loading_screen.h"
@@ -82,19 +81,16 @@ inline bool MenuOpen()    { return g_visible.load(std::memory_order_relaxed); }
 inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
 inline bool ConsoleOpen() { return ui::console::IsOpen(); }
 inline bool VoiceOpen()   { return ui::voice_panel::IsOpen(); }
-inline bool ConfigReviewOpen()  { return ui::config_review_panel::IsOpen(); }
 // VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
 // never draws over it.
 inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
-inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen() ||
-                                   ConfigReviewOpen(); }
+inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
     // drawn surface would only suppress the cursor recentre and the game's input.
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input.
-    return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen() ||
-           ConfigReviewOpen();
+    return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen();
 }
 
 // While an interactive surface owns input, swallow UE4's per-tick cursor recentre so the one OS
@@ -195,9 +191,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
 
         if (MenuOpen())    ui::dev_menu::Render();
         if (VoiceOpen())   ui::voice_panel::Render();
-        // The config review (the settings check): persistent until dismissed, over the
-        // regular surfaces.
-        if (ConfigReviewOpen()) ui::config_review_panel::Render();
         // The console, then the loading screen, draw last, so the connecting UI sits on top during
         // a join.
         if (ConsoleOpen()) ui::console::Render();
@@ -461,7 +454,6 @@ std::string CaptureOwners() {
     if (LoadingOpen())       add("loading");
     if (ConsoleOpen())       add("console");
     if (VoiceOpen())         add("voice");
-    if (ConfigReviewOpen())  add("configReview");
     return buf.empty() ? std::string("none") : buf;
 }
 

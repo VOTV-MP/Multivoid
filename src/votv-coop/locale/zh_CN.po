@@ -122,26 +122,6 @@ msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it."
-msgstr "%1$s = '%2$s'（%3$s）—— %4$s；未使用，被 %5$s 覆盖。"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed."
-msgstr "%1$s = '%2$s'（%3$s）—— %4$s；在修复之前，它管辖的一切都不会启动。"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used."
-msgstr "%1$s = '%2$s'（%3$s）—— %4$s；改用内置默认值。"
-
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
-msgstr "%s = '%s' —— 未知设置（拼错了，或已弃用）。"
-
 #: src/ui/f1_search.cpp
 #, fuzzy, c-format
 msgid "%1$s > %2$s: %3$s"
@@ -156,12 +136,6 @@ msgstr "%1$s 增加了 %2$d 点数"
 #, fuzzy, c-format
 msgid "%1$s and %2$s joined the game"
 msgstr "%1$s 和 %2$s 加入了游戏"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgid_plural "%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgstr[0] "%1$s 以不同的值出现了 %2$llu 次；以第一行（第 %3$d 行）为准。选择保留哪一行："
 
 #: src/coop/comms/peer_action_feed.cpp
 #, fuzzy, c-format
@@ -268,6 +242,21 @@ msgstr "%1$s 睡着了 —— 所有人都睡着后，世界流速才会变快"
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s 正在连接游戏..."
 
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
+msgstr "%1$s 被设为 '%2$s'，该值不被接受。当前使用默认值。"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The environment variable %3$s is in use."
+msgstr "%1$s 被设为 '%2$s'，该值不被接受。当前使用环境变量 %3$s。"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
+msgstr "%1$s 被设为 '%2$s'，该值不被接受。在您修正之前，它控制的功能保持关闭。"
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
@@ -277,6 +266,17 @@ msgstr "%1$s 是游戏中“%2$s”的按键。"
 #, fuzzy, c-format
 msgid "%1$s is using %2$s"
 msgstr "%1$s 正在使用 %2$s"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgid_plural "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgstr[0] "%1$s 写了 %2$d 次。只有第一个值 '%3$s' 有效。"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s is written twice: '%2$s' and '%3$s'. Only the first one counts."
+msgstr "%1$s 写了两次：'%2$s' 和 '%3$s'。只有第一个有效。"
 
 #: src/coop/session/player_handshake.cpp
 #, fuzzy, c-format
@@ -389,7 +389,7 @@ msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "%1$s、%2$s 和 %3$s 加入了游戏"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy, c-format
 msgid "%1$s, and %2$d more"
 msgstr "%1$s，另有 %2$d 项"
@@ -419,6 +419,12 @@ msgstr "%d 个直连"
 #, fuzzy, c-format
 msgid "%d items"
 msgstr "%d 个物品"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "%d more is in the log."
+msgid_plural "%d more are in the log."
+msgstr[0] "另有 %d 项记录在日志中。"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
@@ -799,7 +805,7 @@ msgstr "在你身处别人的游戏、且设置为「询问我」时可用。"
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "黑色雾 + eyer_C 幽灵（mainGamemode）"
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/world_rules_window.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -853,11 +859,6 @@ msgstr "「绑定」会把一个事件放到你键盘的某个键上。"
 #, fuzzy
 msgid "Blue"
 msgstr "蓝色"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Body skin not saved"
-msgstr "身体皮肤未保存"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy, c-format
@@ -969,6 +970,11 @@ msgstr "点击为这个事件指定按键绑定。"
 #, fuzzy
 msgid "Clock"
 msgstr "时钟"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Close the program that holds the file and start the game again."
+msgstr "请关闭占用该文件的程序，然后重新启动游戏。"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -1124,18 +1130,6 @@ msgstr "无法连接到服务器列表。"
 #, fuzzy
 msgid "Could not read the log."
 msgstr "无法读取日志。"
-
-#: src/ui/config_review_panel.cpp
-msgid "Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed."
-msgstr "无法重写 multivoid.ini（文件不存在或写入失败）——未做任何改动。"
-
-#: src/ui/config_review_panel.cpp
-msgid "Could not rewrite multivoid.ini (locked or failing) -- nothing was changed. Close whatever holds the file and press Tidy up again."
-msgstr "无法重写 multivoid.ini（被锁定或失败）——什么都没有改动。关掉占用该文件的程序，再按一次「整理」。"
-
-#: src/ui/config_review_panel.cpp
-msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
-msgstr "无法重写 multivoid.ini：它是零字节文件或带 UTF-16 字节序标记。请另存为 UTF-8，再点一次「整理」。"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -1326,11 +1320,6 @@ msgstr "梦境"
 #, fuzzy
 msgid "Drop the camera or put it away to close this view."
 msgstr "放下相机或收起它，即可关闭这个视图。"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Duplicate settings with different values"
-msgstr "重复的设置，值不同"
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -1723,11 +1712,6 @@ msgstr "通过加入码加入需要使用服务器列表，但在线服务已关
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "Keep line %1$d: %2$s"
-msgstr "保留第 %1$d 行：%2$s"
-
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
 msgid "Keep them"
@@ -1808,10 +1792,6 @@ msgstr "正在查找 %s"
 #, fuzzy
 msgid "MULTIPLAYER"
 msgstr "多人游戏"
-
-#: src/ui/config_review_panel.cpp
-msgid "MULTIVOID SETTINGS CHECK"
-msgstr "MULTIVOID 设置检查"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2643,19 +2623,6 @@ msgstr "恢复状态"
 msgid "Retry"
 msgstr "重试"
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid ""
-"Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
-"last, each setting under its section, exact-duplicate lines merged.\n"
-"Unknown settings and invalid values are commented out (kept in the\n"
-"file, just disabled) -- that resolves their warnings above. An\n"
-"invalid value of a setting that refuses instead (%s) is kept as\n"
-"it is: disabling it would switch that setting to its default.\n"
-"Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
-"buttons above. Your comments travel with their settings."
-msgstr "按标准布局重写 multivoid.ini：[net] 在前、[dev] 在后，每个设置归到自己的分区，完全重复的行合并。未知设置与无效值会被注释掉（保留在文件里，只是禁用），这样就清掉了上面的警告。遇到「拒绝回退」的设置而值无效时（%s），保持原样——禁用它等于切回默认值。互相冲突的重复行绝不会自动裁决，请用上面的「保留哪一行」按钮。你的注释会跟着对应设置一起搬。"
-
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Rules of this world"
@@ -2675,6 +2642,11 @@ msgstr "沙盒菜单和作弊"
 #, fuzzy
 msgid "Save report"
 msgstr "保存报告"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Save the file as UTF-8 and start the game again."
+msgstr "请将文件另存为 UTF-8，然后重新启动游戏。"
 
 #: src/ui/host_session_settings.cpp
 #, fuzzy, c-format
@@ -2794,6 +2766,11 @@ msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所
 #| msgid "Settings > Multiplayer: General > Custom server list"
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "设置 > 多人游戏：连接 > 自定义服务器列表"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Settings file"
+msgstr "设置文件"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -3758,16 +3735,6 @@ msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "这是一个开放端口的游戏：加入它会向房主显示你的地址。要加入它，请把「你的地址」设为「尽可能直接连接」。"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
-msgstr "这个键保存着你的身体皮肤 —— 如果胜出的值不是你想要的，请保留另一行。"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr "本次启动使用环境变量覆盖和内置默认值；那些「拒绝回退」的设置（%s）在文件能被读取之前，会拒绝它们所管辖的内容。"
-
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
 msgid "This list cannot search players"
@@ -3863,15 +3830,20 @@ msgstr "不知道这个服务器的身份，所以无法记住答复。"
 msgid "This usually means the game updated and the mod needs a new release."
 msgstr "这通常意味着游戏已更新,模组需要新版本。"
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
-msgstr "整理完成：合并 %d 条重复行，%d 个设置归位，%d 条未知或无效行已注释。上面还列着的，需要你选择，或无法从文件里修复。"
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy, c-format
+msgid "This version does not know these settings: %s."
+msgstr "此版本不认识这些设置：%s。"
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "Tidy up multivoid.ini"
-msgstr "整理 multivoid.ini"
+msgid "Tidy up the file"
+msgstr "整理文件"
+
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Tidy up turns the lines that are not in use into comments."
+msgstr "整理会把未使用的行变成注释。"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -4003,11 +3975,6 @@ msgstr "UFO 投下一辆汽车 (ufoDropper_car_C)"
 msgid "UFO drops a tank + pig"
 msgstr "UFO 投下一个油罐 + 猪"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Unknown settings (nothing reads these)"
-msgstr "未知设置（没有任何东西读取它们）"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Unlimited"
@@ -4038,11 +4005,6 @@ msgstr "请把游戏更新到 VOTV %1$s。"
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgid "Values that could not be used"
-msgstr "无法使用的值"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -4384,10 +4346,10 @@ msgstr "你的地址"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏：连接 > 你的地址 中设置好。"
 
-#: src/ui/config_review_panel.cpp
-#, fuzzy, c-format
-msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
-msgstr "你的身体皮肤（%s）本次启动无法保存到 multivoid.ini —— 它只在本次会话中临时有效。请修复导致文件无法读取或保存的原因（编辑器或杀毒软件的占用、权限，或文件被存成了 UTF-16）；等到某次启动能再次保存后，什么都不会丢失。"
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "Your body skin could not be saved. It will be gone after you close the game."
+msgstr "无法保存您的角色皮肤。关闭游戏后它将丢失。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4808,38 +4770,37 @@ msgstr "麦克风已静音"
 msgid "mic on"
 msgstr "麦克风开启"
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini could not be read"
-msgstr "无法读取 multivoid.ini"
+msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
+msgstr "游戏启动时无法读取 multivoid.ini。重新启动游戏即可使用您的设置。"
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr "本次启动早些时候无法读取 multivoid.ini（零字节文件或 UTF-16 字节序标记），现在已能读取。无法读取期间读到的设置使用了默认值；请重启，让所有设置都从该文件读取。"
+#| msgid "multivoid.ini exists but could not be read (locked or failing)."
+msgid "multivoid.ini could not be read, so the default settings are in use."
+msgstr "无法读取 multivoid.ini，因此正在使用默认设置。"
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, fuzzy
-msgid "multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
-msgstr "本次启动早些时候无法读取 multivoid.ini（被锁定或读取失败），现在已能读取。无法读取期间读到的设置使用了默认值；请重启，让所有设置都从该文件读取。"
+#| msgid "multivoid.ini could not be read"
+msgid "multivoid.ini is tidy now."
+msgstr "multivoid.ini 已整理好。"
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini exists but could not be read (locked or failing)."
-msgstr "multivoid.ini 存在但读不出来（被占用或读取失败）。"
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "multivoid.ini was not changed. Close the program that holds it and try again."
+msgstr "multivoid.ini 未被修改。请关闭占用它的程序后重试。"
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini holds a zero byte or starts with a UTF-16 byte-order mark, as a file saved as UTF-16 (\"Unicode\") does. Save it again as UTF-8."
-msgstr "multivoid.ini 是零字节文件，或以 UTF-16 字节序标记开头（即用 UTF-16 保存过）。请另存为 UTF-8。"
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "multivoid.ini was not changed. Save it as UTF-8 first."
+msgstr "multivoid.ini 未被修改。请先将其另存为 UTF-8。"
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid ""
-"multivoid.ini was checked against the known settings at launch.\n"
-"Nothing was changed automatically -- broken values fall back to\n"
-"their defaults for this session, except the settings that refuse\n"
-"instead (%s). The buttons below edit the file only when you click\n"
-"them. This notice returns next launch while anything is still off."
-msgstr "multivoid.ini 在启动时已与已知设置核对过。没有自动改动任何东西——出错的值本次会话回退到默认值，但那些「拒绝回退」的设置除外（%s）。下面的按钮只有在你点击时才编辑文件。只要还有问题，这条提示下次启动还会出现。"
+#: src/ui/settings_check_dialog.cpp
+#, fuzzy
+msgid "multivoid.ini was not changed: writing it failed."
+msgstr "multivoid.ini 未被修改：写入失败。"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
@@ -5306,12 +5267,6 @@ msgstr "服务器名称"
 msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"
-
-#: src/ui/config_review_panel.cpp
-#, fuzzy
-msgctxt "hud"
-msgid "Dismiss"
-msgstr "忽略"
 
 #: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy

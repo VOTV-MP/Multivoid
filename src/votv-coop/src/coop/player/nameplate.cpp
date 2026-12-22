@@ -197,9 +197,9 @@ bool LocalVisible() {
 
 namespace {
 
-// The `nameplate` row changed (a pane's SetValue, a ResetValue, a review keep-line): re-resolve it,
-// apply it locally and announce it to the session (host: broadcast; client: to host for
-// rebroadcast). Game thread -- the config notifier runs every subscriber there.
+// The `nameplate` row changed (a pane's SetValue, a ResetValue): re-resolve it, apply it locally
+// and announce it to the session (host: broadcast; client: to host for rebroadcast). Game thread
+// -- the config notifier runs every subscriber there.
 void OnNameplateRowChanged() {
     const bool visible = coop::config::ResolveFlag(::coop::config_registry::rows::nameplate);
     g_localVisible.store(visible, std::memory_order_relaxed);

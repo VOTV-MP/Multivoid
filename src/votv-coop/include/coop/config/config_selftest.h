@@ -2,7 +2,7 @@
 // twins of the readers and writers, and the selftests of the runtime layer, the quoted-value
 // grammar, the announce decision, a server value's words and the generated catalog. Defined in config_selftest.cpp, and
 // where a seam sits beside the code it twins, in config_example.cpp (SelftestExampleVerify) and
-// config_ini_write.cpp (SelftestRemoveDuplicates, SelftestReformat, SelftestWriteValue). Used by
+// config_ini_write.cpp (SelftestReformat, SelftestWriteValue). Used by
 // the autotest and the selftests only; never by product code.
 
 #pragma once
@@ -52,7 +52,6 @@ FailClosedRead SelftestResolveFailClosedAt(const std::wstring& path,
 int SelftestListLines(const std::wstring& path, std::vector<std::string>& out);
 int SelftestScanWithFailure(int failAfterLines);
 bool SelftestWriteValue(const std::wstring& path, const char* key, const char* value);
-bool SelftestRemoveDuplicates(const std::wstring& path, const char* key, const char* keepValue);
 bool SelftestReformat(const std::wstring& path, ReformatStats& stats);
 // The runtime layer's selftest: drives SetValue's own code against a scratch ini in the mod's folder
 // (never the live ini). `drain` returns once every notification posted so far has run;

@@ -47,6 +47,7 @@
 namespace coop::multiplayer_menu {
 
 subscription::SubscriberList<void*> pauseFrame{"multiplayer_menu pause frame"};
+subscription::SubscriberList<void*> mainFrame{"multiplayer_menu main frame"};
 
 namespace R = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
@@ -364,6 +365,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // The dev drill that clicks the Join button by posted messages; off unless its row is set.
     coop::dev::multiplayer_click_drill::Tick(!g_lineHidden && self == g_join.boundIn ? g_join.ref.Get() : nullptr);
 
+    mainFrame.Call(self);
 }
 
 // The menu class is loaded, and again each time it is listed anew (class_ready): reads its members and registers the Tick

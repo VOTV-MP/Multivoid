@@ -7,11 +7,10 @@
 #include "config_internal.h"
 #include "ue_wrap/core/log.h"
 
-#include <atomic>
 #include <cctype>
-#include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace coop::config_review {
@@ -19,8 +18,6 @@ namespace {
 
 std::mutex g_mu;
 std::vector<Row> g_rows;
-std::atomic<bool> g_hasRows{false};
-std::atomic<bool> g_dismissed{false};
 
 std::string LowerAscii(std::string s) {
     for (char& c : s) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
@@ -47,7 +44,7 @@ void SweepInto(std::vector<Row>& rows) {
         // Parse key lines; group ci.
         struct Occ {
             std::string firstSpelling;
-            std::vector<DupLine> lines;
+            std::vector<std::string> values;
         };
         std::vector<std::pair<std::string, Occ>> groups;  // keyLower -> occurrences
         for (size_t i = 0; i < lines.size(); ++i) {
@@ -65,15 +62,16 @@ void SweepInto(std::vector<Row>& rows) {
             bool foundGroup = false;
             for (auto& g : groups)
                 if (g.first == lower) {
-                    g.second.lines.push_back({static_cast<int>(i + 1), val});
+                    g.second.values.push_back(val);
                     foundGroup = true;
                     break;
                 }
             if (!foundGroup)
-                groups.push_back({lower, {key, {{static_cast<int>(i + 1), val}}}});
+                groups.push_back({lower, {key, {val}}});
         }
         for (const auto& g : groups) {
             const std::string& key = g.second.firstSpelling;
+            const std::string& first = g.second.values.front();
             // Unknown key -- as against a known key carrying a bad value, and against the composed
             // ui.font.<role> family, which IsKnownKey resolves as real rows. The dead
             // ui.font=fixedsys is the canonical catch.
@@ -81,48 +79,38 @@ void SweepInto(std::vector<Row>& rows) {
                 Row r;
                 r.type = Row::Type::Unknown;
                 r.key = key;
-                r.value = g.second.lines.front().value;
-                // A key we RETIRED is not a typo, and telling a player their own
-                // identity line looks like one is the wrong sentence. The row type
-                // stays Unknown so "Tidy up" still offers to remove it.
+                r.value = first;
+                // A key we RETIRED is not a typo: it carries the sentence saying where the setting
+                // went, and the tidy still comments its line.
                 if (const char* note = coop::config_registry::RetiredKeyNote(key.c_str()))
                     r.reason = note;
                 rows.push_back(r);
                 continue;
             }
             // Differing duplicates: winner = the authoritative (first) line.
-            if (g.second.lines.size() > 1) {
-                bool differing = false;
-                for (size_t j = 1; j < g.second.lines.size(); ++j)
-                    if (g.second.lines[j].value != g.second.lines[0].value) {
-                        differing = true;
-                        break;
-                    }
-                if (differing) {
-                    Row r;
-                    r.type = Row::Type::DuplicateDormant;
-                    r.key = key;
-                    r.dupLines = g.second.lines;
-                    // player_guid is gone from this list with its row: the durable identity is a
-                    // keypair in the mod folder's multivoid_identity.key now, so a leftover `player_guid=` line in
-                    // an existing ini is simply DEAD -- and the sweep already has the right word
-                    // for that, reporting it as an Unknown key one branch above.
-                    r.identityKey = _stricmp(key.c_str(), "player_skin") == 0;
-                    rows.push_back(r);
+            bool differing = false;
+            for (size_t j = 1; j < g.second.values.size(); ++j)
+                if (g.second.values[j] != first) {
+                    differing = true;
+                    break;
                 }
+            if (differing) {
+                Row r;
+                r.type = Row::Type::DuplicateDormant;
+                r.key = key;
+                r.values = g.second.values;
+                rows.push_back(r);
             }
             // Typed validation of the authoritative line's value.
             std::string reason;
-            if (!coop::config::ValueValidForKey(key.c_str(), g.second.lines[0].value,
-                                                &reason)) {
+            if (!coop::config::ValueValidForKey(key.c_str(), first, &reason)) {
                 Row r;
                 r.type = Row::Type::Rejected;
                 r.key = key;
-                r.origin = "multivoid.ini";
-                r.value = g.second.lines[0].value;
+                r.value = first;
                 r.reason = reason;
-                // Which consequence the panel states: a set env twin shadows this line whatever it
-                // holds, and a fail-closed row refuses rather than takes its default.
+                // Which consequence applies: a set env twin shadows this line whatever it holds, and
+                // a fail-closed row refuses rather than takes its default.
                 if (const auto* reg = coop::config_registry::FindRow(key.c_str())) {
                     r.failClosed = reg->failClosed;
                     if (reg->envVar && !coop::config::ReadEnv(reg->envVar).empty())
@@ -145,7 +133,7 @@ void SweepInto(std::vector<Row>& rows) {
             Row r;
             r.type = Row::Type::Rejected;
             r.key = regRows[i].key;
-            r.origin = std::string(regRows[i].envVar) + " (env)";
+            r.envVar = regRows[i].envVar;
             r.value = e;
             r.reason = reason;
             r.failClosed = regRows[i].failClosed;
@@ -167,79 +155,58 @@ void SweepInto(std::vector<Row>& rows) {
     }
 }
 
+// One line per finding, so a report says what the Settings file dialog had to say.
+void LogFindings(const std::vector<Row>& rows) {
+    UE_LOGI("config_review: sweep found %zu finding(s)", rows.size());
+    for (const Row& r : rows) {
+        switch (r.type) {
+            case Row::Type::Rejected:
+                UE_LOGI("config_review:   REJECTED %s='%s' from %s (%s)%s%s", r.key.c_str(),
+                        config_registry::ValueForLog(
+                            config_registry::FindRow(r.key.c_str()), r.value).c_str(),
+                        r.envVar.empty() ? "multivoid.ini" : r.envVar.c_str(), r.reason.c_str(),
+                        !r.overriddenBy.empty() ? " -- not in use, overridden by "
+                        : r.failClosed          ? " -- fail-closed: what it governs is refused"
+                                                : "",
+                        r.overriddenBy.c_str());
+                break;
+            case Row::Type::Unknown:
+                if (r.reason.empty())
+                    UE_LOGI("config_review:   UNKNOWN key '%s' (%zu bytes) -- not in the registry",
+                            r.key.c_str(), r.value.size());
+                else
+                    UE_LOGI("config_review:   RETIRED key '%s' -- %s", r.key.c_str(), r.reason.c_str());
+                break;
+            case Row::Type::DuplicateDormant:
+                UE_LOGI("config_review:   DUPLICATE '%s' on %zu lines; the first wins",
+                        r.key.c_str(), r.values.size());
+                break;
+            case Row::Type::IdentityNotDurable:
+                UE_LOGI("config_review:   IDENTITY NOT DURABLE -- the skin is "
+                        "session-only this launch");
+                break;
+            case Row::Type::IniUnreadable:
+                UE_LOGI("config_review:   INI UNREADABLE %s (multivoid.ini %s)",
+                        r.unreadableNow ? "now" : "earlier this launch",
+                        coop::config::IniFaultWords(r.fault));
+                break;
+        }
+    }
+}
+
 }  // namespace
 
 void RunBootSweep() {
     std::vector<Row> rows;
     SweepInto(rows);
-    const size_t count = rows.size();
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_rows = std::move(rows);
-        g_hasRows.store(count != 0, std::memory_order_release);
-    }
-    if (count) {
-        UE_LOGI("config_review: sweep found %zu row(s) -- the review panel is armed", count);
-        // NAME THEM. Arming this panel is not a quiet event: it puts an ImGui surface up, and while
-        // any ImGui surface is up the game receives no mouse messages at all (ui/imgui_overlay.h,
-        // CaptureOwners), so an armed panel silently makes every native menu screen, ours and the
-        // game's, unclickable until it is dismissed. A log line that says only "armed" leaves its
-        // reader with that consequence and none of the cause, which reads as a close button that is
-        // broken. One line per row, so the next reader knows WHICH finding put the panel up without
-        // opening the game.
-        std::lock_guard<std::mutex> lk(g_mu);
-        for (const Row& r : g_rows) {
-            switch (r.type) {
-                case Row::Type::Rejected:
-                    UE_LOGI("config_review:   REJECTED %s='%s' from %s (%s)%s%s", r.key.c_str(),
-                            config_registry::ValueForLog(
-                                config_registry::FindRow(r.key.c_str()), r.value).c_str(),
-                            r.origin.c_str(), r.reason.c_str(),
-                            !r.overriddenBy.empty() ? " -- not in use, overridden by "
-                            : r.failClosed          ? " -- fail-closed: what it governs is refused"
-                                                    : "",
-                            r.overriddenBy.c_str());
-                    break;
-                case Row::Type::Unknown:
-                    UE_LOGI("config_review:   UNKNOWN key '%s' (%zu bytes) -- not in the registry",
-                            r.key.c_str(), r.value.size());
-                    break;
-                case Row::Type::DuplicateDormant:
-                    UE_LOGI("config_review:   DUPLICATE '%s' on %zu lines; the first wins",
-                            r.key.c_str(), r.dupLines.size());
-                    break;
-                case Row::Type::IdentityNotDurable:
-                    UE_LOGI("config_review:   IDENTITY NOT DURABLE -- the skin is "
-                            "session-only this launch");
-                    break;
-                case Row::Type::IniUnreadable:
-                    UE_LOGI("config_review:   INI UNREADABLE %s (multivoid.ini %s)",
-                            r.unreadableNow ? "now" : "earlier this launch",
-                            coop::config::IniFaultWords(r.fault));
-                    break;
-            }
-        }
-    }
+    if (!rows.empty()) LogFindings(rows);
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_rows = std::move(rows);
 }
 
 void GetSnapshot(std::vector<Row>& out) {
     std::lock_guard<std::mutex> lk(g_mu);
     out = g_rows;
-}
-
-bool PanelOpen() {
-    return g_hasRows.load(std::memory_order_acquire) &&
-           !g_dismissed.load(std::memory_order_relaxed);
-}
-
-void Dismiss() { g_dismissed.store(true, std::memory_order_relaxed); }
-
-bool KeepDuplicateLine(const std::string& key, const std::string& keepValue) {
-    const bool ok = coop::config::RemoveDuplicateKeyLines(key.c_str(), keepValue.c_str());
-    // Re-sweep on BOTH outcomes: success shows the resolved state; a refusal
-    // means the file changed under the panel and the rows are stale.
-    RunBootSweep();
-    return ok;
 }
 
 ReformatOutcome ReformatNow() {

@@ -118,26 +118,6 @@ msgstr ""
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; not in use, %5$s overrides it."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; nothing it governs starts until it is fixed."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
-msgstr ""
-
 #: src/ui/f1_search.cpp
 #, c-format
 msgid "%1$s > %2$s: %3$s"
@@ -152,13 +132,6 @@ msgstr ""
 #, c-format
 msgid "%1$s and %2$s joined the game"
 msgstr ""
-
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "%1$s appears %2$llu time with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgid_plural "%1$s appears %2$llu times with different values; the FIRST line (line %3$d) wins. Pick which one to keep:"
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
@@ -265,6 +238,21 @@ msgstr ""
 msgid "%1$s is connecting to the game..."
 msgstr ""
 
+#: src/ui/settings_check_dialog.cpp
+#, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+#, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. The environment variable %3$s is in use."
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+#, c-format
+msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
@@ -273,6 +261,18 @@ msgstr ""
 #: src/coop/comms/peer_action_feed.cpp
 #, c-format
 msgid "%1$s is using %2$s"
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+#, c-format
+msgid "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgid_plural "%1$s is written %2$d times. Only the first one, '%3$s', counts."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/settings_check_dialog.cpp
+#, c-format
+msgid "%1$s is written twice: '%2$s' and '%3$s'. Only the first one counts."
 msgstr ""
 
 #: src/coop/session/player_handshake.cpp
@@ -387,7 +387,7 @@ msgstr ""
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr ""
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, c-format
 msgid "%1$s, and %2$d more"
 msgstr ""
@@ -418,6 +418,13 @@ msgstr ""
 #, c-format
 msgid "%d items"
 msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+#, c-format
+msgid "%d more is in the log."
+msgid_plural "%d more are in the log."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/server_browser_pane.cpp
 #, c-format
@@ -738,7 +745,7 @@ msgstr ""
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/world_rules_window.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -780,10 +787,6 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Blue"
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "Body skin not saved"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -874,6 +877,10 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "Clock"
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+msgid "Close the program that holds the file and start the game again."
 msgstr ""
 
 #: src/ui/world_rules_window.cpp
@@ -1001,18 +1008,6 @@ msgstr ""
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not read the log."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "Could not rewrite multivoid.ini (it is missing, or the write failed) -- nothing was changed."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "Could not rewrite multivoid.ini (locked or failing) -- nothing was changed. Close whatever holds the file and press Tidy up again."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "Could not rewrite multivoid.ini: it holds a zero byte or a UTF-16 byte-order mark -- nothing was changed. Save it again as UTF-8 and press Tidy up again."
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -1169,10 +1164,6 @@ msgstr ""
 
 #: src/ui/hud.cpp
 msgid "Drop the camera or put it away to close this view."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "Duplicate settings with different values"
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
@@ -1485,11 +1476,6 @@ msgstr ""
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "Keep line %1$d: %2$s"
-msgstr ""
-
 #: src/ui/custom_content_pane.cpp
 msgid "Keep them"
 msgstr ""
@@ -1553,10 +1539,6 @@ msgstr ""
 
 #: src/ui/loading_screen.cpp
 msgid "MULTIPLAYER"
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "MULTIVOID SETTINGS CHECK"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2232,19 +2214,6 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid ""
-"Rewrites multivoid.ini in the standard layout: [net] first, [dev]\n"
-"last, each setting under its section, exact-duplicate lines merged.\n"
-"Unknown settings and invalid values are commented out (kept in the\n"
-"file, just disabled) -- that resolves their warnings above. An\n"
-"invalid value of a setting that refuses instead (%s) is kept as\n"
-"it is: disabling it would switch that setting to its default.\n"
-"Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
-"buttons above. Your comments travel with their settings."
-msgstr ""
-
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
 msgstr ""
@@ -2259,6 +2228,10 @@ msgstr ""
 
 #: src/ui/bug_report_pane.cpp
 msgid "Save report"
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+msgid "Save the file as UTF-8 and start the game again."
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -2361,6 +2334,10 @@ msgstr ""
 
 #: include/coop/net/master_slots.h
 msgid "Settings > Multiplayer: Connection > Custom server list"
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+msgid "Settings file"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -3142,15 +3119,6 @@ msgstr ""
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr ""
-
 #: src/ui/server_browser_panels.cpp
 msgid "This list cannot search players"
 msgstr ""
@@ -3227,13 +3195,17 @@ msgstr ""
 msgid "This usually means the game updated and the mod needs a new release."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
+#: src/ui/settings_check_dialog.cpp
 #, c-format
-msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
+msgid "This version does not know these settings: %s."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "Tidy up multivoid.ini"
+#: src/ui/settings_check_dialog.cpp
+msgid "Tidy up the file"
+msgstr ""
+
+#: src/ui/settings_check_dialog.cpp
+msgid "Tidy up turns the lines that are not in use into comments."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -3340,10 +3312,6 @@ msgstr ""
 msgid "UFO drops a tank + pig"
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "Unknown settings (nothing reads these)"
-msgstr ""
-
 #: src/coop/config/setting_words.cpp
 msgid "Unlimited"
 msgstr ""
@@ -3368,10 +3336,6 @@ msgstr ""
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgid "Values that could not be used"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3641,9 +3605,8 @@ msgstr ""
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
+#: src/ui/settings_check_dialog.cpp
+msgid "Your body skin could not be saved. It will be gone after you close the game."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3991,34 +3954,28 @@ msgstr ""
 msgid "mic on"
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini could not be read"
+#: src/ui/settings_check_dialog.cpp
+msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini could not be read earlier this launch (a zero byte or a UTF-16 byte-order mark) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
+#: src/ui/settings_check_dialog.cpp
+msgid "multivoid.ini could not be read, so the default settings are in use."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini could not be read earlier this launch (locked or failing) and reads now. Settings read while it could not used their defaults; restart so every setting reads the file."
+#: src/ui/settings_check_dialog.cpp
+msgid "multivoid.ini is tidy now."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini exists but could not be read (locked or failing)."
+#: src/ui/settings_check_dialog.cpp
+msgid "multivoid.ini was not changed. Close the program that holds it and try again."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-msgid "multivoid.ini holds a zero byte or starts with a UTF-16 byte-order mark, as a file saved as UTF-16 (\"Unicode\") does. Save it again as UTF-8."
+#: src/ui/settings_check_dialog.cpp
+msgid "multivoid.ini was not changed. Save it as UTF-8 first."
 msgstr ""
 
-#: src/ui/config_review_panel.cpp
-#, c-format
-msgid ""
-"multivoid.ini was checked against the known settings at launch.\n"
-"Nothing was changed automatically -- broken values fall back to\n"
-"their defaults for this session, except the settings that refuse\n"
-"instead (%s). The buttons below edit the file only when you click\n"
-"them. This notice returns next launch while anything is still off."
+#: src/ui/settings_check_dialog.cpp
+msgid "multivoid.ini was not changed: writing it failed."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
@@ -4400,11 +4357,6 @@ msgstr ""
 #: src/ui/loading_screen.cpp
 msgctxt "hud"
 msgid "Cancel"
-msgstr ""
-
-#: src/ui/config_review_panel.cpp
-msgctxt "hud"
-msgid "Dismiss"
 msgstr ""
 
 #: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
