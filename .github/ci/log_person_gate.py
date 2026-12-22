@@ -6,13 +6,14 @@ marks (ue_wrap::log::Name / Text / Addr, src/votv-coop/include/ue_wrap/core/log.
 in the zip. A new log site that prints a nick, a lobby name, a save slot, a reason or a hint sentence has to mark it,
 and nothing else would notice a site that did not.
 
-WHAT IT HOLDS. Every UE_LOGI/W/E and log::Write call in src/votv-coop whose string conversion (%s, %ls, %hs) takes
+WHAT IT HOLDS. Every UE_LOGI/W/E, UE_LOG_AT and log::Write call in src/votv-coop whose string conversion (%s, %ls, %hs) takes
 an argument that names a person or their text (the word list below) passes it through log::Name, log::Text,
 log::Addr, LogEndpoint, LogEndpointList or config_registry::ValueForLog. A hit that is not marked and not in
 .github/ci/log_person_gate_allow.txt fails.
 
 THE LIMIT, STATED: this is a denylist of identifiers. It cannot see a sentence built earlier into a variable of
-another name, nor a name that arrives under a word that is not on the list. The rig's canary (a run whose log holds
+another name, nor a name that arrives under a word that is not on the list (`text`, `cmd` and `buffer` are not: the
+code logs its own words under them). A mark under a wide format (%ls) is the compiler's to refuse (UE_LOG_AT). The rig's canary (a run whose log holds
 a planted name outside a mark fails) is the check by execution; the two together are the guard.
 
 THE EXCEPTION LIST. One line each: `<path> | <identifier> | <format string> | <reason>`, the path relative to the repo
@@ -35,16 +36,17 @@ ALLOW = HERE / "log_person_gate_allow.txt"
 SRC_DIRS = ("src/votv-coop/src", "src/votv-coop/include")
 EXCEPTION_CEILING = 53  # never raised; the list shrinks
 
-# Words that name a person or what a person wrote. Matched as whole identifier pieces, any case.
+# Words that name a person or what a person wrote. Matched as whole identifiers, any case, with or without the
+# prefix of a global, a static or a member (g_, s_, m_) or the underscore a member may end with.
 PERSON = re.compile(
-    r"(?<![A-Za-z0-9_])(nick|nickname|nicknames|nick(?!_?colou?r)_?\w*|\w*[a-z]Nick(?!colou?r)\w*|displayname|display_name|"
+    r"(?<![A-Za-z0-9_])(?:[gms]_)?(nick|nickname|nicknames|nick(?!_?colou?r)_?\w*|\w*[a-z]Nick(?!colou?r)\w*|displayname|display_name|"
     r"lobbyname|lobby_name|hostgame|slotname|slot_name|\w*[a-z]SlotName|description|devicename|device_name|"
     r"sessionname|session_name|playername|player_name|peername|topic|hinttext|hint_text|"
-    r"hostslot|peergame|peergamebuild)"
-    r"(?![A-Za-z0-9_])", re.I)
+    r"hostslot|\w*saveslot|basename|peergame|peergamebuild)"
+    r"_?(?![A-Za-z0-9_])", re.I)
 # Words a code path chooses most of the time and a peer's or a player's text carries on some routes: checked only in the
 # files where a close text, a typed reason, a lobby label or an exception text is logged (the route files).
-LOOSE = re.compile(r"(?<![A-Za-z0-9_])(label|detail|reason|close\.text)(?![A-Za-z0-9_])", re.I)
+LOOSE = re.compile(r"(?<![A-Za-z0-9_])(?:[gms]_)?(label|detail|reason|close\.text)_?(?![A-Za-z0-9_])", re.I)
 ROUTE_FILES = (
     "src/votv-coop/src/coop/session/join_progress.cpp",
     "src/votv-coop/src/coop/session/net_pump.cpp",
@@ -72,7 +74,7 @@ EMPTINESS = re.compile(r"[A-Za-z_][\w:]*(?:\.|->)(?:empty|size|length)\(\)")
 MARKED = re.compile(r"\blog::(?:Name|Text|Addr)\s*\(|\bLogEndpoint(?:List)?\s*\(|\bValueForLog\s*\(")
 SPEC = re.compile(r"%(?P<flags>[-+ #0]*)(?P<width>\*|\d+)?(?:\.(?P<prec>\*|\d+))?"
                   r"(?:hh|h|ll|l|j|z|t|L|I64|I32)?(?P<conv>[diouxXeEfFgGaAcCsSpn%])")
-CALL = re.compile(r"\b(UE_LOG[IWE]|log::Write(?:Uncaptured)?)\s*\(")
+CALL = re.compile(r"\b(UE_LOG(?:[IWE]|_AT)|log::Write(?:Uncaptured)?)\s*\(")
 STRING_CONV = set("sS")
 
 
@@ -168,7 +170,7 @@ def hits_in(text, route=False, funnel=False, generic=True):
     out = []
     for pos, _kind, body in calls(text):
         args = split_args(body)
-        if _kind.startswith("log::Write") and args:
+        if (_kind.startswith("log::Write") or _kind == "UE_LOG_AT") and args:
             args = args[1:]
         fmt, rest = split_format(args)
         for a in string_args(fmt, rest):
@@ -267,6 +269,10 @@ def selftest():
         ('UE_LOGI("t %s", tag.c_str());', 1, "a typed tag fails"),
         ('UE_LOGI("t %s", g_intent.slot.c_str());', 1, "a slot member fails"),
         ('UE_LOGI("t %s", peerSlotText.c_str());', 0, "a longer identifier is not the word"),
+        ('UE_LOGI("t %ls", g_hostSlot.c_str());', 1, "a global's prefix hides no word"),
+        ('UE_LOGI("t %ls", g_storySaveSlot.c_str());', 1, "a save slot under a longer name fails"),
+        ('UE_LOGI("t %s", lobbyName_.c_str());', 1, "a member's last underscore hides no word"),
+        ('UE_LOG_AT(bad ? Level::Warn : Level::Info, "t %s", m_nick.c_str());', 1, "a line of a chosen level is read"),
         ('UE_LOGI("t %d", slot);', 0, "a number under %d is no text"),
     ]
     bad = []
@@ -276,6 +282,7 @@ def selftest():
             bad.append("{} (got {}, wanted {})".format(what, got, want))
     tiers = [
         (loose, True, False, 1, "a detail in a route file fails"),
+        ('UE_LOGW("x %s", g_reason.c_str());', True, False, 1, "a global reason in a route file fails"),
         (loose, False, False, 0, "a detail elsewhere is a code word"),
         (funnel, False, True, 1, "an unmarked argument in a funnel file fails"),
         (funnel_ok, False, True, 0, "a known helper in a funnel file passes"),
