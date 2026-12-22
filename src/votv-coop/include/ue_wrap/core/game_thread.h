@@ -91,6 +91,16 @@ unsigned long long TasksRun();
 // drain as an earlier one: every task posted while a drain runs is run by that drain. Game thread.
 uint64_t DrainSerial();
 
+// While one stands, a dispatch runs no posted task: they stay queued for the first outermost dispatch after it. For a read made
+// from native code between two dispatches, where a task run first would change what is read. Game thread; keep it short.
+class DrainHold {
+  public:
+    DrainHold();
+    ~DrainHold();
+    DrainHold(const DrainHold&) = delete;
+    DrainHold& operator=(const DrainHold&) = delete;
+};
+
 // The faults the detour's outer firewall has absorbed on the calling thread, for a drill that makes
 // one dispatch fault and reads the delta around it.
 uint32_t AbsorbedFaultsOnThisThread();

@@ -242,7 +242,11 @@ void ClickTick(void* menu, bool open) {
             Go(Step::WaitSettled);
             return;
         }
-        if (PC::ClickHandled(g_aim)) FinishLeg(RV::Outcome::Fail, "a click on Open Settings was handled and Settings did not open");
+        if (PC::ClickHandled(g_aim)) {
+            const char* const lost = PC::LostClick();
+            FinishLeg(lost ? RV::Outcome::Invalid : RV::Outcome::Fail,
+                      lost ? lost : "a click on Open Settings was handled and Settings did not open");
+        }
         return;
 
     default:

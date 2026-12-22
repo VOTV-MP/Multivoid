@@ -234,7 +234,10 @@ void ClickTick(bool shown) {
             Took();
             return;
         }
-        if (PC::ClickHandled(g_aim)) Finish(RV::Outcome::Fail, Missing(g_target));
+        if (PC::ClickHandled(g_aim)) {
+            const char* const lost = PC::LostClick();
+            Finish(lost ? RV::Outcome::Invalid : RV::Outcome::Fail, lost ? lost : Missing(g_target));
+        }
         return;
 
     default:

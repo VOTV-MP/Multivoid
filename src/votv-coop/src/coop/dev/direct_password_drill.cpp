@@ -164,7 +164,9 @@ bool Judge() {
     // The click was read and the window never closed for a join: the confirm started nothing.
     if (!g_closed) {
         if (sm::CurrentJoinAttempt().route != sm::JoinRoute::DirectScreen && PC::ClickHandled(g_aim)) {
-            Finish(RV::Outcome::Fail, "the confirm click was read and the Join by IP window armed no join");
+            const char* const lost = PC::LostClick();
+            Finish(lost ? RV::Outcome::Invalid : RV::Outcome::Fail,
+                   lost ? lost : "the confirm click was read and the Join by IP window armed no join");
             return true;
         }
         return false;
@@ -260,6 +262,12 @@ void Tick(void* menu) {
         return;
 
     case Step::Up:
+        switch (PC::AwaitPress(g_aim, Target(), g_onConfirm ? "the confirm button" : "the text box")) {
+        case PC::Landing::Wait:   return;
+        case PC::Landing::Lost:   Go(Step::Aim); return;
+        case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;
+        case PC::Landing::Landed: break;
+        }
         if (!PC::PostUp(g_aim)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
         if (g_onConfirm) {
             g_clickMs = ::GetTickCount64();

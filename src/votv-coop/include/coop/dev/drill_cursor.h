@@ -18,4 +18,7 @@ void EnsureInstalled();
 // Whether the detour is in place: a verdict that depends on the game seeing the held point says which it had.
 bool Installed();
 
+// Where the OS cursor stands, in screen pixels, past the detour: the hand's, never the held point. False with no reading.
+bool RealPosition(long& x, long& y);
+
 }  // namespace coop::dev::drill_cursor

@@ -151,6 +151,12 @@ CFG_FLAG(drill_press_open_loop, "drill_press_open_loop", "dev", false, "VOTVCOOP
     "Developer red arm of the posted-click press check (never set otherwise): the button-up is posted a tick after the "
     "button-down without waiting for the button to read pressed, as the drills did before the check. With "
     "drill_drop_first_press the lost press is then not seen and the drill must end INVALID.")
+CFG_ENUM(drill_disturb_click, "drill_disturb_click", "dev", "off", "off|capture|leave|move|deactivate", "VOTVCOOP_DRILL_DISTURB_CLICK",
+    "Probe of a drill's posted clicks (never set otherwise): between the button-down and the button-up of the run's first "
+    "click that a button was read to take, the game window lets go of the mouse (capture), or gets the message of a cursor "
+    "that left it (leave), of a hand's mouse move (move), or of an application no longer in front (deactivate). A drill that "
+    "still passes shows that this loses no click, as at the main menu for all four; a lost one gets the drill's own verdict "
+    "and a click_trace line.")
 CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PROBE",
     "Probe (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute): the nail, the wall and the poster "
     "measured where the Blueprint dumps stop. The host, walked by the director to the level's wall, throws a brick, "

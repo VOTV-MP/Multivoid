@@ -91,6 +91,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hs_drill_newsave.cpp
     src/coop/dev/drill_cursor.cpp
     src/coop/dev/posted_click.cpp
+    src/coop/dev/click_trace.cpp
     src/coop/dev/multiplayer_click_drill.cpp
     src/coop/dev/bound_delegate.cpp
     src/coop/dev/browser_state_drill.cpp

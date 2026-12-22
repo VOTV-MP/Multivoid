@@ -18,6 +18,11 @@ std::optional<bool> WidgetIsEnabled(void* widget);
 // when the widget is null, the function unresolved or the dispatch refused (said once), with `out` untouched.
 bool WidgetIsHovered(void* widget, bool& out);
 
+// UWidget::HasMouseCapture, through the UFunction: whether the widget holds the mouse, as a pressed button does until its
+// release. GAME THREAD. False when the widget is null, the function unresolved or the dispatch refused (said once), with `out`
+// untouched.
+bool WidgetHasMouseCapture(void* widget, bool& out);
+
 // UButton::IsPressed, through the UFunction: whether Slate's button has taken a press and not yet seen it released. GAME
 // THREAD. False, with `out` untouched, when the widget is null or is not a UButton, the function is unresolved or the
 // dispatch refused (said once): "no reading" is never mistaken for "not pressed".

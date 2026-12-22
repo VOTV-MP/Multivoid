@@ -25,6 +25,10 @@ bool Held();
 // keep arriving while the pointer is held, never move it.
 constexpr uintptr_t kInjected = 0x8000;
 
+// A drill's reader of every window message while the pointer is held, called before the game handles the message; one, the
+// last set. Game thread.
+void SetWatcher(void (*fn)(unsigned msg, uintptr_t wParam, intptr_t lParam));
+
 // Every window message, from the window procedure: records the injected mouse ones while the pointer is held.
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 

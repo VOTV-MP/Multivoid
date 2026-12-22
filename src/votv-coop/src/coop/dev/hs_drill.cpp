@@ -461,6 +461,10 @@ void PressTick(void* menu) {
                 const uint64_t handledNow = ::GetTickCount64();
                 if (g_handledMs == 0) g_handledMs = handledNow;
                 if (handledNow - g_handledMs >= kEffectBoundMs) {
+                    if (const char* lost = PC::LostClick()) {
+                        Finish(false, "%s: %s", NameOf(g_target), lost);
+                        return;
+                    }
                     Finish(false, "the click on %s was handled and its page or selection did not follow within %llu ms, switcher index %d",
                            NameOf(g_target), static_cast<unsigned long long>(handledNow - g_handledMs), ActiveIndex(menu));
                 }

@@ -71,4 +71,12 @@ void EnsureInstalled() {
 
 bool Installed() { return g_installed; }
 
+bool RealPosition(long& x, long& y) {
+    POINT p{};
+    if (!(g_installed ? g_trampoline(&p) : ::GetCursorPos(&p))) return false;
+    x = p.x;
+    y = p.y;
+    return true;
+}
+
 }  // namespace coop::dev::drill_cursor

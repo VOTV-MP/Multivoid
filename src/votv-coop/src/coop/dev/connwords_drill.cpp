@@ -244,7 +244,7 @@ void PressTick(const std::string& id) {
         case PC::Pressed::Moved:    Go(Step::Settle); return;
         case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
-        // The release is posted on the next tick: the press is the drill's own state, the messages reach the window in order.
+        // The release waits until the row's button reads pressed.
         Go(Step::Up);
         return;
 
@@ -337,6 +337,12 @@ void Tick(void* menu, bool shown) {
         return;
 
     case Step::Up:
+        switch (PC::AwaitPress(g_aim, Table::Button(IndexOf(id)), "the row")) {
+        case PC::Landing::Wait:   return;
+        case PC::Landing::Lost:   Go(Step::Settle); return;
+        case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;
+        case PC::Landing::Landed: break;
+        }
         if (!PC::PostUp(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
@@ -355,6 +361,10 @@ void Tick(void* menu, bool shown) {
             Finish(RV::Outcome::Fail, (std::string("the press on row ") + kKinds[g_kind].name + " chose another lobby (" +
                                        chosen + ", the row shows " + id + ")").c_str());
         } else if (PC::ClickHandled(g_aim)) {
+            if (const char* lost = PC::LostClick()) {
+                Finish(RV::Outcome::Invalid, lost);
+                return;
+            }
             Finish(RV::Outcome::Fail,
                    (std::string("a click on row ") + kKinds[g_kind].name + " was handled and it was not chosen").c_str());
         }

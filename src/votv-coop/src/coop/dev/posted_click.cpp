@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/click_trace.h"
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
 #include "ui/native_pointer.h"
@@ -24,6 +25,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <string>
 
 namespace coop::dev::posted_click {
 namespace {
@@ -139,6 +141,21 @@ bool DropsThisPress() {
     return true;
 }
 
+
+// The red arm of coop/dev/click_trace: the first press of the run that landed is disturbed once, before its release is posted.
+void DisturbOnce() {
+    static const std::string how = coop::config::ResolveEnum(::coop::config_registry::rows::drill_disturb_click);
+    static bool done = false;
+    if (done || how == "off") return;
+    done = true;
+    const HWND w = coop::dev::game_window::GameWindow();
+    bool sent = false;
+    if (how == "capture") sent = ::ReleaseCapture() != 0;
+    else if (how == "leave") sent = ::PostMessageW(w, WM_MOUSELEAVE, 0, 0) != 0;
+    else if (how == "move") sent = ::PostMessageW(w, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(1, 1)) != 0;
+    else if (how == "deactivate") sent = ::PostMessageW(w, WM_ACTIVATEAPP, FALSE, 0) != 0;
+    UE_LOGW("posted_click: drill_disturb_click: %s between the press and the release, sent=%d", how.c_str(), sent ? 1 : 0);
+}
 
 // [dev] why the last Wait of AimBody waited; read by AimAtWidget when a run of Waits passes 2 s.
 const char* g_why = "";
@@ -305,6 +322,7 @@ void Forget(Aim& aim) {
 Pressed PostDown(Aim& aim, void* widget) {
     if (widget && !StillOn(aim, widget)) return Pressed::Moved;
     aim.pressTicks = 0;
+    coop::dev::click_trace::Begin(widget);
     if (DropsThisPress()) return Pressed::Sent;
     return coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, static_cast<int>(aim.x), static_cast<int>(aim.y),
                                              kMouse | MK_LBUTTON)
@@ -331,6 +349,8 @@ Landing AwaitPress(Aim& aim, void* widget, const char* what) {
     }
     if (pressed) {
         aim.pressAttempts = 0;
+        coop::dev::click_trace::Landed();
+        DisturbOnce();
         return Landing::Landed;
     }
     if (++aim.pressTicks < kPressTicks) return Landing::Wait;
@@ -360,5 +380,7 @@ bool ClickHandled(Aim& aim) {
     }
     return ue_wrap::game_thread::DrainSerial() > aim.drain;
 }
+
+const char* LostClick(bool effectMissing) { return coop::dev::click_trace::Tell(effectMissing); }
 
 }  // namespace coop::dev::posted_click

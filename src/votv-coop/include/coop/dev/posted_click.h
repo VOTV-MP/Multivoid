@@ -117,4 +117,11 @@ Landing AwaitPress(Aim& aim, void* widget, const char* what);
 // said at that moment, not at a bound. Reset by Forget.
 bool ClickHandled(Aim& aim);
 
+// Asked once ClickHandled is true and the effect is missing, before a FAIL: logs what happened between the press and the
+// release (coop/dev/click_trace.h) and returns what from outside the game took the click, the text the drill ends INVALID with.
+// Null means that nothing from outside was seen to: the missing effect is a FAIL, and the logged line says how the click went.
+// The drill does not press again: a second press would hide a button that does nothing. A drill that judges the effect later
+// passes false, and a click that was not lost then logs nothing.
+const char* LostClick(bool effectMissing = true);
+
 }  // namespace coop::dev::posted_click

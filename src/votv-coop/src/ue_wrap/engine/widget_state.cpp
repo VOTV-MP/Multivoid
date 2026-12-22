@@ -40,6 +40,7 @@ FnCache g_getVis     {L"Widget",         L"GetVisibility",        nullptr, false
 FnCache g_getParent  {L"Widget",         L"GetParent",            nullptr, false};
 FnCache g_getEnabled {P::name::WidgetClass, P::name::WidgetGetIsEnabledFn, nullptr, false};
 FnCache g_getHovered {P::name::WidgetClass, P::name::WidgetIsHoveredFn, nullptr, false};
+FnCache g_hasCapture {P::name::WidgetClass, P::name::WidgetHasMouseCaptureFn, nullptr, false};
 FnCache g_isPressed  {P::name::ButtonClass, P::name::ButtonIsPressedFn, nullptr, false};
 
 }  // namespace
@@ -83,6 +84,22 @@ bool WidgetIsHovered(void* widget, bool& out) {
         if (!said) {
             said = true;
             UE_LOGE("umg: WidgetIsHovered (IsHovered)'s dispatch was refused or faulted");
+        }
+        return false;
+    }
+    out = f.Get<bool>(L"ReturnValue");
+    return true;
+}
+
+bool WidgetHasMouseCapture(void* widget, bool& out) {
+    void* fn = Resolve(g_hasCapture);
+    if (!widget || !fn) return false;
+    ParamFrame f(fn);
+    if (!Call(widget, f)) {
+        static bool said = false;
+        if (!said) {
+            said = true;
+            UE_LOGE("umg: WidgetHasMouseCapture (HasMouseCapture)'s dispatch was refused or faulted");
         }
         return false;
     }

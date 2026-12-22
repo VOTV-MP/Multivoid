@@ -53,6 +53,7 @@ namespace D = detail;
 
 std::atomic<unsigned long long> g_tasksRun{0};
 uint64_t g_drainSerial = 0;   // game thread only
+int      g_drainHolds = 0;    // standing DrainHolds; game thread only
 
 inline void BloomAdd(std::atomic<uint64_t>* bloom, void* fn) {
     if (!fn) return;
@@ -356,6 +357,7 @@ void FireObserversMatched(bool post, void* self, void* function, void* params) {
 }
 
 bool DrainPostedTasksAtTopLevel() {
+    if (g_drainHolds > 0) return false;
     // First, whatever follows: the tasks and the spawn gate below both read the object index.
     RunPumpPrologue();
     if (ue_wrap::spawn_gate::WorldRefusesSpawns()) {
@@ -414,6 +416,9 @@ bool IsGameThread() {
 unsigned long long TasksRun() { return g_tasksRun.load(std::memory_order_relaxed); }
 
 uint64_t DrainSerial() { return g_drainSerial; }
+
+DrainHold::DrainHold() { ++g_drainHolds; }
+DrainHold::~DrainHold() { --g_drainHolds; }
 
 namespace {
 // The tables' own entry points; the public forms take a resolved row (game_thread.h).

@@ -194,7 +194,8 @@ bool ClickOn(const std::function<void*()>& widgetOf, bool closes, bool waitTakes
                 break;
             case S::Handled:
                 if (PC::ClickHandled(aim)) {
-                    if (closes) { outcome = 3; text = "a click on the dialog's button was handled and the dialog stayed open"; }
+                    if (const char* lost = PC::LostClick(closes)) { outcome = 2; text = lost; }
+                    else if (closes) { outcome = 3; text = "a click on the dialog's button was handled and the dialog stayed open"; }
                     else outcome = 1;
                 }
                 break;

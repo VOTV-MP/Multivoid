@@ -173,12 +173,17 @@ void Tick(void* button) {
                 case PC::Pressed::Moved:    Go(Step::Aim); return;
                 case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
             }
-            // The release is posted on the next tick: the press is the drill's own state, and the messages reach the
-            // window in order.
+            // The release waits until the button reads pressed.
             Go(Step::Up);
             return;
 
         case Step::Up:
+            switch (PC::AwaitPress(g_aim, WidgetOf(g_target, button), NameOf(g_target))) {
+                case PC::Landing::Wait:   return;
+                case PC::Landing::Lost:   Go(Step::Aim); return;
+                case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;
+                case PC::Landing::Landed: break;
+            }
             if (!PC::PostUp(g_aim)) {
                 Finish(RV::Outcome::Invalid, "the game window was not found to post to");
                 return;
@@ -194,7 +199,8 @@ void Tick(void* button) {
                 return;
             }
             if (PC::ClickHandled(g_aim)) {
-                Finish(RV::Outcome::Fail, Missing(g_target));
+                const char* const lost = PC::LostClick();
+                Finish(lost ? RV::Outcome::Invalid : RV::Outcome::Fail, lost ? lost : Missing(g_target));
                 return;
             }
             if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the posted release on %s was never handled", g_target);

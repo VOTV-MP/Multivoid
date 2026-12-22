@@ -163,6 +163,7 @@ Res PressImpl(void* widget, float fraction, const char* what) {
         return Res::Wait;
     default:
         if (!PC::ClickHandled(g_aim)) return Res::Wait;
+        if (const char* lost = PC::LostClick(false)) Invalid(lost);
         g_phase = 0;
         PC::Forget(g_aim);
         return Res::Done;
