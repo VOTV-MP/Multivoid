@@ -28,7 +28,7 @@ struct Row {
     uint64_t            key = 0;
     void*               box = nullptr;      // the VerticalBox the line is built into
     ui::chat_line::Built built;
-    float               height = 0.f;
+    float               height = 0.f;       // Slate units, as last read
     float               alpha = -1.f;       // last written
     bool                waiting = false;    // retired, standing with the live rows until the history holds its line
     bool                hidden = false;
@@ -58,6 +58,9 @@ extern bool g_rebuilding;
 void CollectLines();
 const Data* FindLine(uint64_t key);
 void FillRow(Row& row, const Data& d);
+// The rows' heights read again from the engine's own layout. A row is first measured off the screen, at a layout scale of 1;
+// the screen's own scale rounds the font to other pixels, so its height on the screen is another.
+void ReadHeights(std::vector<Row>& rows);
 // The rows of lines the store no longer holds, out of `box`. The height taken out, for a pinned view.
 float DropVanished(std::vector<Row>& rows, void* box);
 // A second box started and every retained line queued for it.

@@ -54,14 +54,23 @@ cl::Style StyleFor(const Data& d) {
     return s;
 }
 
+void ReadHeight(Row& row) {
+    FVector2D desired{};
+    if (U::WidgetDesiredSize(row.box, desired)) row.height = desired.Y;
+}
+
 }  // namespace
 
 void FillRow(Row& row, const Data& d) {
     if (!cl::Build(g_boxes.tree, row.box, d.text, d.nickBegin, d.nickLen, StyleFor(d), false, row.built))
         UE_LOGW("chat_lines: a line of %zu bytes did not build (step %d)", d.text.size(), static_cast<int>(row.built.fault));
     U::ForceLayoutPrepass(row.box);
-    FVector2D desired{};
-    row.height = U::WidgetDesiredSize(row.box, desired) ? desired.Y : 0.f;
+    ReadHeight(row);
+}
+
+void ReadHeights(std::vector<Row>& rows) {
+    for (Row& row : rows)
+        if (!row.hidden) ReadHeight(row);   // a hidden row is not laid out
 }
 
 namespace {
@@ -122,8 +131,9 @@ float DropVanished(std::vector<Row>& rows, void* box) {
     float gone = 0.f;
     for (size_t i = 0; i < rows.size();) {
         if (std::binary_search(g_keys.begin(), g_keys.end(), rows[i].key)) { ++i; continue; }
-        U::RemoveChild(box, rows[i].box);
+        ReadHeight(rows[i]);
         gone += rows[i].height;
+        U::RemoveChild(box, rows[i].box);
         rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(i));
     }
     return gone;

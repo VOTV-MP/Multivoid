@@ -122,9 +122,13 @@ bool g_moreShown = false;
 bool g_animShown = false;
 bool g_viewMoved = false;         // a scroll: other animated rows may have come into view
 // The ticks left on which the screen's size is read again after the window changed: the engine resizes its viewport at its
-// next paint, after the window's message, and nothing says when, so this count is the one clock here.
+// next paint, after the window's message, and nothing says when, hence a count.
 int g_resizeTicks = 0;
 constexpr int kResizeTicks = 3;
+// The ticks left until the rows' heights are read again after a change: the engine lays them out at its next paint, and
+// nothing says that either. A reading that comes before the paint is put right by the next change.
+int g_heightTicks = 0;
+constexpr int kHeightTicks = 3;
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -443,7 +447,10 @@ void StepReveal() {
             if (was != is)
                 E::SetWidgetVisibility(w, !is ? kCollapsed : w == g_boxes.holder ? kSelfHitTestInvisible : kHitTestInvisible);
         }
-        if (was != is) FollowEnd();
+        if (was != is) {
+            FollowEnd();
+            g_heightTicks = kHeightTicks;
+        }
     }
     if (g_open && g_reveal >= 1.f && !g_openLogged) {
         g_openLogged = true;
@@ -513,6 +520,7 @@ void Tick() {
     if (g_tree.root && g_paused != g_appliedPaused) {
         g_appliedPaused = g_paused;
         E::SetWidgetVisibility(g_tree.root, g_paused ? kCollapsed : kSelfHitTestInvisible);
+        g_heightTicks = kHeightTicks;
     }
 
     const uint32_t revision = feed::Revision();
@@ -520,7 +528,7 @@ void Tick() {
     const uint32_t brush = CE::BrushRevision();
     const bool changed = g_dirty || revision != g_seenRevision || epoch != g_seenEpoch || brush != g_seenBrush;
     if (!changed && g_queue.empty() && !g_rebuilding && g_live.empty() && g_reveal == g_rampTo && !g_animShown &&
-        !g_viewMoved)
+        !g_viewMoved && g_heightTicks == 0)
         return;
 
     if (changed) Sync(revision, epoch, brush);
@@ -528,7 +536,16 @@ void Tick() {
     ApplyOpen();
     StepReveal();
     StepLiveAlpha();
-    if (CW::FeedQueue()) FollowEnd();
+    if (CW::FeedQueue()) {
+        FollowEnd();
+        g_heightTicks = kHeightTicks;
+    }
+    // Under the pause menu nothing is laid out, and a closed chat lays out its live rows alone.
+    if (changed || g_viewMoved) g_heightTicks = kHeightTicks;
+    if (g_heightTicks > 0 && --g_heightTicks == 0 && !g_paused) {
+        CW::ReadHeights(g_live);
+        if (g_reveal > 0.f) CW::ReadHeights(g_history);
+    }
     if (!g_paused) RunAnimations();   // under the pause menu nothing of the chat is drawn
 }
 
