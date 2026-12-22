@@ -69,6 +69,8 @@
 #include "coop/props/prop_can_state.h"
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/world/world_sound_sync.h"
+#include "coop/interactables/atv_passenger.h"
+#include "coop/interactables/atv_passenger_judge.h"
 #include "coop/interactables/atv_riders.h"
 #include "coop/interactables/garbage_bin_sync.h"
 #include "coop/props/container_break.h"
@@ -258,6 +260,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::atv_part_intent::OnDisconnect();  // the session's part counters, the senders' budgets
     coop::atv_sync::OnDisconnect();
     coop::atv_riders::OnDisconnect();  // after the lane's end, so the seat table's exits reached the riders' subscribers
+    coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
+    coop::atv_passenger::OnDisconnect();  // stand a seated rider up, drop its sit box and give its capsule back
     coop::drone_sync::OnDisconnect();
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the barrier queue and the cached gun

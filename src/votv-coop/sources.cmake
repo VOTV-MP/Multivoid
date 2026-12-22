@@ -36,6 +36,8 @@ set(VOTVCOOP_SOURCES
     src/coop/player/peer_ragdoll_follow.cpp
     src/coop/player/remote_player_ragdoll_seams.cpp
     src/coop/player/peer_ragdoll_asset.cpp
+    src/coop/player/puppet_passenger.cpp
+    src/coop/player/local_death_edge.cpp
     src/coop/player/client_model.cpp
     src/coop/player/skin_effects.cpp
     src/coop/player/skin_registry.cpp
@@ -132,9 +134,12 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_sync.cpp
     src/coop/interactables/atv_stamp.cpp
     src/coop/interactables/atv_seat_table.cpp
+    src/coop/interactables/atv_seat_rows_selftest.cpp
     src/coop/interactables/atv_engine.cpp
     src/coop/interactables/atv_stream_gates.cpp
     src/coop/interactables/atv_authority.cpp
+    src/coop/interactables/atv_passenger_judge.cpp
+    src/coop/interactables/atv_passenger.cpp
     src/coop/interactables/atv_body.cpp
     src/coop/interactables/atv_index.cpp
     src/coop/interactables/atv_runtime_mirror.cpp

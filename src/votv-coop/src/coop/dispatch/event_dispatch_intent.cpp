@@ -17,6 +17,8 @@
 #include "coop/creatures/kerfur_convert_host.h"
 #include "coop/creatures/roach_sync.h"    // CLIENT->HOST local roach consumption intent
 #include "coop/interactables/atv_authority.h"  // CLIENT->HOST an ATV seat or takeover request, judged by the host
+#include "coop/interactables/atv_passenger_judge.h"  // the same for a passenger seat
+#include "coop/interactables/atv_seat_table.h"  // kPassengerSeats
 #include "coop/interactables/camera_toggle_intent.h"  // CLIENT->HOST use of a security camera, or its laptop light button
 #include "coop/interactables/door_verb_intent.h"  // CLIENT->HOST press, hit or pry of a base door
 #include "coop/interactables/sleepingbag_sync.h"  // CLIENT->HOST fold/unfold; HOST runs the source Blueprint
@@ -439,8 +441,9 @@ bool HandleIntentEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::AtvSeat: {
-        // CLIENT->HOST: this client's player sat in an ATV's driver seat or left it. The host judges the
-        // request and answers it (coop::atv_authority::OnSeat). Never relayed.
+        // CLIENT->HOST: this client's player sat in an ATV's driver seat or left it, or asks for one of its passenger
+        // seats or leaves it (seat 1..3). The host judges the request and answers it (coop::atv_authority::OnSeat,
+        // coop::atv_passenger_judge::OnSeat). Never relayed.
         if (session.role() != net::Role::Host) {
             UE_LOGW("event_feed: AtvSeat received on a client -- dropping");
             break;
@@ -456,7 +459,9 @@ bool HandleIntentEvent(net::Session& session,
         }
         net::AtvSeatPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        coop::atv_authority::OnSeat(p, static_cast<uint8_t>(msg.senderPeerSlot));
+        const uint8_t sender = static_cast<uint8_t>(msg.senderPeerSlot);
+        if (p.seat >= 1 && p.seat <= coop::atv_seat_table::kPassengerSeats) coop::atv_passenger_judge::OnSeat(p, sender);
+        else coop::atv_authority::OnSeat(p, sender);
         break;
     }
     case net::ReliableKind::AtvTakeover: {

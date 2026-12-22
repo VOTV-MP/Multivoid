@@ -35,12 +35,6 @@ using detail::g_atvs;
 
 uint8_t  g_lastSeq      = 0;      // this client's one request counter (1..255, wrapping to 1)
 
-// The next request number: one counter per client for its sits, leaves and takeovers.
-uint8_t NextSeq() {
-    g_lastSeq = g_lastSeq >= 255 ? uint8_t{1} : static_cast<uint8_t>(g_lastSeq + 1);
-    return g_lastSeq;
-}
-
 // This machine's own body against `e`, the one place the local seat and carry are written. A rising carry
 // edge owes a takeover (a falling one sends nothing: the carrier stays the syncer until the ATV settles).
 void ReadLocalBody(AtvEntry& e, void* localPlayer) {
@@ -92,7 +86,7 @@ void SendSeat(coop::net::Session& s, AtvEntry& e, const std::wstring& key, bool 
     coop::net::AtvSeatPayload p{};
     WireKeyFromString(key, p.key);
     p.action = sit ? 1 : 0;
-    p.seq = NextSeq();
+    p.seq = NextRequestSeq();
     if (!s.SendReliable(coop::net::ReliableKind::AtvSeat, &p, sizeof(p))) return;
     e.pendingSeq = p.seq;
     e.pendingAction = sit ? AU::AtvRequest::Sit : AU::AtvRequest::Leave;
@@ -102,7 +96,7 @@ void SendSeat(coop::net::Session& s, AtvEntry& e, const std::wstring& key, bool 
 void SendTakeover(coop::net::Session& s, AtvEntry& e, const std::wstring& key) {
     coop::net::AtvTakeoverPayload p{};
     WireKeyFromString(key, p.key);
-    p.seq = NextSeq();
+    p.seq = NextRequestSeq();
     if (!s.SendReliable(coop::net::ReliableKind::AtvTakeover, &p, sizeof(p))) return;
     e.pendingSeq = p.seq;
     e.pendingAction = AU::AtvRequest::Takeover;
@@ -114,6 +108,12 @@ void SendTakeover(coop::net::Session& s, AtvEntry& e, const std::wstring& key) {
 // True if this peer's player is seated in `actor`, per the local engine.
 bool IsLocalOccupant(void* actor, void* localPlayer) {
     return localPlayer && A::IsDriven(actor) && A::GetOccupantPlayer(actor) == localPlayer;
+}
+
+// The next request number: one counter per client for its sits, leaves and takeovers, a passenger's included.
+uint8_t NextRequestSeq() {
+    g_lastSeq = g_lastSeq >= 255 ? uint8_t{1} : static_cast<uint8_t>(g_lastSeq + 1);
+    return g_lastSeq;
 }
 
 void ResetRequestSeq() { g_lastSeq = 0; }
@@ -149,7 +149,10 @@ void JudgeHostBody(void* localPlayer) {
         AtvEntry& e = kv.second;
         if (!R::IsLiveByIndex(e.actor, e.idx)) continue;
         if (e.localSeated && e.seatOccupant != 0) YieldSeat(e, kv.first, "the seat is another's");
-        if (e.localCarrying && e.seatSyncer != 0) YieldCarry(e, localPlayer, kv.first, "another syncs it");
+        // A carry is dropped for another syncer and for a rider: a refused takeover ends only the carry of a non-syncer.
+        const bool ridden = coop::atv_seat_table::HasRider(e);
+        if (e.localCarrying && (e.seatSyncer != 0 || ridden))
+            YieldCarry(e, localPlayer, kv.first, ridden ? "it has a rider" : "another syncs it");
     }
 }
 
@@ -169,8 +172,9 @@ void TickClientBody(coop::net::Session& s, AtvEntry& e, const std::wstring& key,
     if (e.pendingSeq != 0) return;
     if (e.sentSeated && e.localSeated && e.seatOccupant != localSlot)
         YieldSeat(e, key, "the host's stamp names another occupant");
-    else if (e.localCarrying && !e.takeoverDue && e.seatSyncer != localSlot)
-        YieldCarry(e, localPlayer, key, "the host's stamp names another syncer");
+    else if (e.localCarrying && !e.takeoverDue && (e.seatSyncer != localSlot || coop::atv_seat_table::HasRider(e)))
+        YieldCarry(e, localPlayer, key, coop::atv_seat_table::HasRider(e) ? "it has a rider"
+                                                                           : "the host's stamp names another syncer");
 }
 
 void OnAnswer(const coop::net::AtvAnswerPayload& a) {

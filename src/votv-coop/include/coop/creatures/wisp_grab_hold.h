@@ -39,6 +39,12 @@ void ReleaseSelf();
 // AFTER the puppet pose apply loop (see the header note). Cheap no-op when idle.
 void Tick();
 
+// The local player's hold ended (ReleaseSelf ran, whether the grab had attached or was still waiting to): `fn` is called after
+// the release, so a module that waited for the player's `held` flag to clear (an unsit that returned at once) can run. One
+// listener; a second replaces it.
+using SelfReleaseFn = void (*)();
+void SetSelfReleaseListener(SelfReleaseFn fn);
+
 // Peer `slot` disconnected -- drop its puppet hold (the puppet actor is going away).
 void OnPeerLeft(uint8_t slot);
 

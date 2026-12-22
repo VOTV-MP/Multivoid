@@ -17,6 +17,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/atv_riders_arm.h"
+#include "coop/dev/atv_seat_arm.h"
 #include "coop/interactables/atv_authority.h"
 #include "coop/interactables/atv_condition_sync.h"
 #include "coop/interactables/atv_corrector.h"
@@ -157,6 +158,27 @@ bool IsLocalSyncer(const AtvEntry& e, uint8_t localSlot) {
     return e.pendingSeq != 0 && e.pendingAction != AU::AtvRequest::Leave;
 }
 
+// CLIENT: the passenger rows of a host block are the host's table, checked as input all the same. They are taken whole or
+// not at all (atv_seat_table::PassengerRowsValid): else this entry keeps the rows it had and the refusal is counted for the
+// sender. Rows that free a seat are written before rows that fill one, so a rider that moved from one seat to another is
+// released from the first before it is seated in the second.
+void ApplyPassengerRows(AtvEntry& e, const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlot) {
+    const bool valid = coop::atv_seat_table::PassengerRowsValid(payload.passengerSlot, payload.occupantSlot);
+    if (valid) {
+        for (int pass = 0; pass < 2; ++pass)
+            for (uint8_t seat = 1; seat <= coop::atv_seat_table::kPassengerSeats; ++seat) {
+                const uint8_t slot = payload.passengerSlot[seat - 1];
+                if ((slot == 0xFF) == (pass == 0)) coop::atv_seat_table::SetPassenger(e, seat, slot, "stamp");
+            }
+    } else {
+        g_blockRefusals.Note(senderPeerSlot, "an impossible passenger row", std::chrono::steady_clock::now());
+    }
+    namespace DE = coop::atv_drill_events;
+    if (DE::On())
+        DE::Note(DE::kPassengerRows, DE::KeyTag(e.key), e.seatPassenger[0] | (e.seatPassenger[1] << 8) | (e.seatPassenger[2] << 16),
+                 valid ? 1 : 0);
+}
+
 // A peer whose seat or syncership we hold has left or been replaced (slots recycle lowest-free,
 // so a slot can change occupant with no absence between, which is why this hangs off the
 // ledger's row transition). Every ATV it sat in or synced goes back to the host's table: a seat or
@@ -167,7 +189,8 @@ void OnSlotReplaced(int slot, const coop::roster_ledger::Row& /*outgoing*/,
     if (slot < 1 || slot > 0xFE) return;
     const uint8_t s8 = static_cast<uint8_t>(slot);
     if (slot < static_cast<int>(coop::players::kMaxPeers)) ClearOwed(slot);  // a leaver is owed no edge
-    int freed = 0;
+    // A rider who never drove holds only a passenger row, which no driver-seat guard below matches.
+    int freed = coop::atv_seat_table::FreeRider(s8, "slot left");
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
         if (e.seatOccupant == s8 || e.seatSyncer == s8) { AU::ClearTable(e); ++freed; }
@@ -176,7 +199,7 @@ void OnSlotReplaced(int slot, const coop::roster_ledger::Row& /*outgoing*/,
         e.haveLastSync = false;
     }
     if (freed > 0)
-        UE_LOGI("atv: slot %d departed -- cleared the seat and syncer of %d ATV(s)", slot, freed);
+        UE_LOGI("atv: slot %d departed -- cleared its seat, syncer or passenger row on %d ATV(s)", slot, freed);
 }
 
 void SubscribeDepartures() {
@@ -263,6 +286,11 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
         out.ackSeq = coop::atv_host_sync::CurrentStateSeq(key);
         out.syncerSlot = e.seatSyncer;
         out.occupantSlot = e.seatOccupant;
+        // The re-send carries the host's own rows: the three bytes a client's block holds are never read here.
+        // The seat drill's red: the re-send keeps the sender's rows.
+        static const bool s_redResendRows = coop::dev::atv_seat_arm::Is("resend_rows_off");
+        if (!s_redResendRows)
+            for (int i = 0; i < coop::atv_seat_table::kPassengerSeats; ++i) out.passengerSlot[i] = e.seatPassenger[i];
         // The riders drill's red: the re-send keeps the sender's rider word (a client's block carries none).
         static const bool s_redResend = coop::dev::atv_riders_arm::Is("resend_rider_off");
         if (!s_redResend) out.riderEid = e.seatRider;
@@ -270,9 +298,8 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
             static_cast<uint8_t>((payload.stateBits & coop::net::kAtvControlBits) | coop::net::kAtvFromSyncer);
         StampHostTrap(e, out);
         out.adopt = 0;
-        // The throttle is the one drive bit a client may set; the rest of the byte and the pad are the host's to zero.
+        // The throttle is the one drive bit a client may set; the rest of the byte is the host's to zero.
         out.driveBits = static_cast<uint8_t>(payload.driveBits & coop::net::kAtvThrottle);
-        std::memset(out.drivePad, 0, sizeof(out.drivePad));
         if (coop::atv_drill_events::On())
             coop::atv_drill_events::Note(coop::atv_drill_events::kStampBuilt, coop::atv_drill_events::KeyTag(key),
                                          static_cast<int32_t>(out.riderEid), 1);
@@ -285,6 +312,7 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
     coop::atv_seat_table::SetSeat(e, payload.occupantSlot, payload.syncerSlot,
                                  payload.adopt != 0 ? coop::atv_seat_table::kWhyAdopt : "stamp", /*forgetHorn*/false);
     coop::atv_seat_table::SetRider(e, payload.riderEid, nullptr, "stamp");
+    ApplyPassengerRows(e, payload, senderPeerSlot);   // before the return below: an ATV this machine syncs shows its riders too
     // The trap rides every block the host sends, so it is taken before the authority return like the rest of the stamp.
     // The blocks that carry it are counted first, as the host sent them (the drill's event that the bit arrived).
     if ((payload.stateBits & coop::net::kAtvTrap) != 0) ++g_trapStampsSeen;

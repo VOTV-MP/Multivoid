@@ -207,6 +207,14 @@ bool IsAtv(void* obj) {
     return cls && R::IsDescendantOfAny(cls, &atvCls, 1);
 }
 
+bool IsWitchBroom(void* obj) {
+    constexpr int kMaxHops = 16;
+    void* cls = obj ? R::ClassOf(obj) : nullptr;
+    for (int hop = 0; cls && hop < kMaxHops; ++hop, cls = R::SuperStructOf(cls))
+        if (R::NameEquals(R::NameOf(cls), L"car1_witch_C")) return true;
+    return false;
+}
+
 size_t ForEachAtv(void (*fn)(void* ctx, void* actor, int32_t idx), void* ctx) {
     if (!fn) return 0;
     // The classes first: the instance walk does not run from inside the class walk.

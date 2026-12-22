@@ -2,6 +2,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/interactables/atv_passenger.h"
+#include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -67,6 +69,9 @@ void SetSession(coop::net::Session* session) {
 }
 
 bool ApplyLocally(const ApplyArgs& args) {
+    // The game's own teleport does not unsit the player, so a passenger seat is given up first: the player would move away
+    // from the sit box it is attached to.
+    coop::atv_passenger::Leave("a teleport");
     void* local = coop::players::Registry::Get().Local();
     if (!local) {
         UE_LOGW("teleport_client: no local mainPlayer_C found (not in gameplay?)");
@@ -152,9 +157,12 @@ bool ApplyHostOrder(const ApplyArgs& args) {
 uint64_t HostOrdersApplied() { return g_ordersApplied; }
 
 // The host's own seat table, as /tp and /tphere decide it: a client's claim is never read. The one table a player's seat
-// lives in is the ATV lane's (the witch car is indexed there too; a kerfur rides an ATV, it is no player's seat).
+// lives in is the ATV lane's (the witch car is indexed there too; a kerfur rides an ATV, it is no player's seat): the
+// driver's seat, or one of the three passenger seats.
 bool SubjectSeated(int slot) {
-    return slot >= 0 && slot < 0xFF && coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot)) != nullptr;
+    if (slot < 0 || slot >= 0xFF) return false;
+    const uint8_t who = static_cast<uint8_t>(slot);
+    return coop::atv_sync::ActorSeatedBy(who) != nullptr || coop::atv_seat_table::PassengerAnywhere(who);
 }
 
 bool PoseOfSlot(int slot, coop::net::TeleportClientPayload& out) {

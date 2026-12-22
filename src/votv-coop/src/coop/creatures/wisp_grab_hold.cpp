@@ -33,6 +33,7 @@ uint64_t NowMs() {
 uint32_t g_selfWispEid     = 0;
 bool     g_selfAttached    = false;
 uint64_t g_selfRetryUntil  = 0;
+SelfReleaseFn g_selfReleaseListener = nullptr;
 
 // Cross-peer puppet holds (host: the real wisp; third peers: the mirror). Tiny set
 // (at most one victim per wisp, at most kMaxPeers-1 victims).
@@ -85,6 +86,8 @@ void EngagePuppet(uint32_t wispEid, uint8_t victimSlot) {
             "(releases when the wisp despawns)", victimSlot, wispEid);
 }
 
+void SetSelfReleaseListener(SelfReleaseFn fn) { g_selfReleaseListener = fn; }
+
 void ReleaseSelf() {
     if (g_selfWispEid == 0) return;
     if (g_selfAttached) {
@@ -94,6 +97,8 @@ void ReleaseSelf() {
     g_selfWispEid = 0;
     g_selfAttached = false;
     g_selfRetryUntil = 0;
+    // Every end of the hold is told, attached or still waiting to attach: a stand that waited on it has nothing else to wait for.
+    if (g_selfReleaseListener) g_selfReleaseListener();
 }
 
 void Tick() {

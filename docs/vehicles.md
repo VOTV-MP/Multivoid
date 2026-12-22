@@ -227,6 +227,35 @@ the game's `isDrive`, which burns fuel, drains the battery and damps the wheels.
 build, a fork-only probe, three peers, not yet re-measured here): slot 1's seat started the engine on the host and on a slot
 that joined while it sat, its throttle down and up ran the host's copy's drive sound, and its getting off stopped both.
 
+### Three passengers behind the driver
+For a player: while somebody drives an ATV, up to three others ride on its rear deck. Press the use key at the ATV once it is
+nearly still, and you take the free seat nearest to you; get off with the key you get off the driver's seat with. When the
+driver gets off you keep your seat; to drive, get off first. When the ATV is destroyed everyone stands up beside it. When the
+last guest leaves, a host who rides along stands up too. The witch broom seats its driver alone.
+
+A driven ATV has three passenger seats on its rear deck (`coop/interactables/atv_passenger_places`); the witch broom has no
+rear deck and no passenger seats, refused on the asking copy and by the host from the vehicle's class. The use key at an ATV
+another player drives asks the host for the free seat nearest the player's pawn (`AtvSeat`, seat 1 to 3). The host judges it
+(`coop/interactables/atv_passenger_judge`: the sender alive and in reach, a pace, the ATV driven, the sender seated nowhere,
+the asked seat free, else the first free one, else refused) and writes the row (`seatPassenger`, stamped in every `AtvState`);
+every answer names the seat. The host's own player asks the same way, judged in-process with its own pawn in place of a puppet.
+A rider's own use key does nothing at any ATV, driven or empty: a rider who wants to drive leaves first. Only on the accept does the asking client spawn a sit box of its own on its copy of the ATV and
+sit on it with the game's own chair sit (`coop/interactables/atv_passenger`); a moving (over 2 m/s) or tipped ATV, which the
+game's sit refuses, is read on the copy first and shows the game's hint with no request, as does a press by a player whose pawn
+already sits or hangs on something; a sit that does not take anyway, or a player knocked down since the ask, gives the row back
+with a leave. Every other peer seats the rider's body like the driver's (`coop/player/puppet_passenger`): its actor leans with the ATV and stands
+where the seat pose, which draws the body behind and above its actor, puts the pelvis on the deck, at the place the game's own
+kerfur sits. The rider's own hidden capsule sits elsewhere, higher.
+A rider leaves by the game's get-off key; the game's other unsits, its death, a teleport of the mod's and the session's end
+end the seat alike, and so does the game's own sit taking the rider to another seat, where nothing is unsat. The host frees a rider's seat on the rider's own leave, at the rider's departure, and on the death or the
+fall into a ragdoll it sees of the rider's puppet; the ATV's end frees every row. A leave the transport refused is sent
+again. A client takes a host block's three rows only when each is free or a peer slot, no slot twice and none the driver's.
+A rider whose row a host stamp clears stands up; a rider whose own index loses the ATV, or whose world changes, stands up and tells the
+host it left. The host's own player stands up when the last client leaves, with the session's end of every seat. A rider stays when the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
+carry already held is let go. The drill `coop/dev/atv_seat_drill` judges it on two
+peers and on three: a boarding, every way off, a driver who leaves, a kerfur beside a rider, the ATV's end, and a client that joins
+again and finds the host seated.
+
 The kerfur passenger is the host's. The ATV's own sit asks every kerfur to come (`tryToOccupyCar`) and its dismount
 sends the rider off, but on the host that runs only for the host's own player. When a client's seat begins, the host
 runs the same steps on its copy at the seat's edge, not on a scan: it fills `allKerfuros` and asks each kerfur. When the
@@ -277,6 +306,7 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 | lights, brake, turbo, the horn | the syncer | the syncer's copy's bools and the horn key's level ride its block's `stateBits`; the host applies each change and re-sends |
 | the kerfur passenger | the host | its kerfur's own sit, called for a client's seat too on the seat's edge; the stamp names it and a client's mirror rides the ATV the stamp names |
 | the driver's body in the seat | the host's seat table | each peer attaches a seated peer's body to the ATV once |
+| a passenger's seat | the host | a judged request, answered with the seat, stamped as a row; the rider's sit box is its own machine's |
 | tyre, spare and battery presence | the host | consumed from the host's own copy only; a client's unbolt, fit, stow, insert and spare take are asked of the host |
 | a runtime ATV's identity | the host | its game key, announced |
 
@@ -284,9 +314,9 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `AtvState` | the syncer (a client's to the host alone), re-sent by the host; the host when idle | key, pose, rotation, velocities, the seat, the syncer and the riding kerfur the host stamps, the host copy's trap, the syncer's brake, lights, turbo and horn, the driver's throttle (`driveBits`), the condition block with its vitals ack, an adopt flag |
-| `AtvSeat`, `AtvTakeover` | a client to the host | a sit in or leave of the driver's seat; a grab of the ATV |
-| `AtvAnswer` | the host to the asking client | the verdict on one request, with the seat and the syncer the host holds |
+| `AtvState` | the syncer (a client's to the host alone), re-sent by the host; the host when idle | key, pose, rotation, velocities, the seat, the three passenger rows, the syncer and the riding kerfur the host stamps, the host copy's trap, the syncer's brake, lights, turbo and horn, the driver's throttle (`driveBits`), the condition block with its vitals ack, an adopt flag |
+| `AtvSeat`, `AtvTakeover` | a client to the host | a sit in or leave of the driver's seat or a passenger seat; a grab of the ATV |
+| `AtvAnswer` | the host to the asking client | the verdict on one request, with the seat and the syncer the host holds and, for a passenger request, its seat |
 | `AtvExplodeRequest` | a client to the host | the ATV the client syncs that exploded, by key, and whether the story event's trap fell in that frame; the host blasts at the ATV's own `tp` |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare: a wheel unbolted, a held wheel fitted or stowed as the spare, the spare taken; with the held wheel's scalars |
 | `AtvSpawnAsk` | a client to the host | the place and yaw of the ATV the client's spawn menu made, and whether it is the witch broom |
@@ -309,7 +339,8 @@ so an ATV airborne at the join arrives moving and lands, and the joiner's mirror
 on its first packet, even for an ATV a client syncs; after that it follows the syncer's blocks. A
 joiner sends no request before its own world is ready: a sit or a grab it makes before then is held,
 not yielded, and goes out at that point. A rejoin into the same slot is a departure and an arrival,
-and the leaver's seat and syncerships were cleared at its departure. `[V]` the ATV spawn drill's
+and the leaver's seat, passenger row and syncerships were cleared at its departure, so a rider who rejoins boards again. The
+connect stamp carries the passenger rows, and each rider's body is seated when it appears. `[V]` the ATV spawn drill's
 run, join, park and divergence arms, each red arm failing as designed (`coop/dev/atv_spawn_drill`).
 
 The engine's sound at a join: the connect snapshot's stamp (`adopt` set) seats the driver through the seat table, whose change
@@ -342,6 +373,7 @@ join window is not queued.
 | An unbolt the host runs for a client is the game's own `unscrewPanel`, which ends with `resetUnscrew`; if the host's own player is mid-hold on that ATV's unscrew bar, the bar ends. A wrench or power tool also has no hold time here, so a client's unbolts of four wheels are limited by the lane's budget (a burst of 6, 2 a second) and not by the game's hold | `[?]` `coop/interactables/atv_part_intent`, `ue_wrap/devices/atv_parts` (the body's reset is read from the lens report, not re-derived) |
 | The spare a client takes is born as a prop beside it, not into its hotbar; an unbolt the host runs for a client plays the game's 2D sounds on the host | `[?]` `coop/interactables/atv_part_intent` |
 | The pose stream rides the reliable lane; a sequenced unreliable stream is the intended shape | `[V]` `coop/interactables/atv_sync` sends it reliable |
+| A rider's own capsule is made query-only for the seat and the camera height at a seat is not measured; a teleport by a game Blueprint (not the mod's) does not unsit the player and is not caught | `[?]` `coop/interactables/atv_passenger`, `[RD]` for the teleport |
 | Not synced: the radio | `[V]` nothing under `coop/interactables/atv_*` carries them |
 | A client's refuel or repair is the rise its copy shows, which the host takes as is within the 100 ceiling and the reach; the gas can's own fuel after a pour is not carried. A refused take-off of a module the host does not have leaves its author's module in the world | `[V]` `coop/interactables/atv_host_sync` |
 | A seated driver's head does not follow its look, and its flashlight and steps are still; a riding kerfur and the driver's body share the ATV, the driver ahead of the ATV's `Camera` and the kerfur at its `sitarrow`. A client's mirror rides the ATV the stamp names, not the nearest one | `[?]` `coop/player/puppet_seat`, `coop/creatures/npc_ride` |
@@ -356,10 +388,11 @@ join window is not queued.
 | condition | `coop/interactables/atv_condition_sync`, `ue_wrap/devices/atv_condition` |
 | a client's spawn-menu ATV | `coop/interactables/atv_spawn_ask`, the seam in `coop/props/prop_spawn_authoring` |
 | a client's part work | `coop/interactables/atv_part_intent`, `ue_wrap/devices/atv_parts`, `coop/dev/atv_part_drill` |
-| the engine wrapper | `ue_wrap/devices/atv` |
+| the engine wrapper | `ue_wrap/devices/atv`, `ue_wrap/devices/atv_rig` (the whole rig placed) |
 | the seat | `coop/interactables/device_occupancy` |
 | fuel, health, modules | `coop/interactables/atv_host_sync` |
 | lights, brake, turbo, the horn (the block's bits taken and applied, the syncer's latch) | `coop/interactables/atv_stream_gates` (`TakeControls`) |
+| the passenger seats | `coop/interactables/atv_passenger` (the rider), `atv_passenger_judge` (the host), `atv_passenger_places`, `atv_authority_detail.h`, `coop/player/puppet_passenger`, `coop/player/local_death_edge` |
 | the engine's sound on a copy another peer drives (the seat's change, the game's own dismount, the throttle and the brake) | `coop/interactables/atv_engine`, `ue_wrap/devices/atv` |
 | the riders: the driver's body, the kerfur passenger | `coop/interactables/atv_riders`, `coop/player/puppet_seat`, `coop/interactables/atv_rider_watch`, `coop/interactables/atv_seat_table`, the mirror's ride in `coop/creatures/npc_ride` |
-| tests and probes | `coop/dev/atv_probe` (the drive arm), `coop/dev/atv_tire_probe`, `coop/dev/atv_eject_drill`; `coop/dev/atv_gate_drill` (the row `atv_gate_drill=green\|<red>`: each act a player does at an ATV, every outcome decided by an event of `coop/interactables/atv_drill_events`); `coop/dev/atv_riders_drill` (the row `atv_riders_drill=on\|drive_control\|<red>`: three peers and a rejoin, the driver's body and the host's kerfur shown on every peer, a red for each owner and each seam of the riders); `coop/dev/atv_engine_drill` (the row `atv_engine_drill=on|host_drives|join`, red rows `atv_engine_sound_off`, `atv_engine_throttle_off`, `atv_engine_stop_off` and `atv_engine_adopt_cue` (join mode) on the listening peer: two peers, the listener's copy of an ATV the other drives sounds its engine loop from the seat to the dismount and its drive sound with the throttle, a rejoined listener included, decided on the lane's recorded events); the smoke run with the ATV scenario enabled |
+| tests and probes | `coop/dev/atv_probe` (the drive arm), `coop/dev/atv_tire_probe`, `coop/dev/atv_eject_drill`; `coop/dev/atv_cut_drill` (the row `atv_cut_drill=green\|keep_speed\|axle_wheels`: a moved copy's height and a thrown copy's speed after the corrector's cut); `coop/dev/atv_gate_drill` (the row `atv_gate_drill=green\|<red>`: each act a player does at an ATV, every outcome decided by an event of `coop/interactables/atv_drill_events`); `coop/dev/atv_riders_drill` (the row `atv_riders_drill=on\|drive_control\|<red>`: three peers and a rejoin, the driver's body and the host's kerfur shown on every peer, a red for each owner and each seam of the riders); `coop/dev/atv_engine_drill` (the row `atv_engine_drill=on|host_drives|join`, red rows `atv_engine_sound_off`, `atv_engine_throttle_off`, `atv_engine_stop_off` and `atv_engine_adopt_cue` (join mode) on the listening peer: two peers, the listener's copy of an ATV the other drives sounds its engine loop from the seat to the dismount and its drive sound with the throttle, a rejoined listener included, decided on the lane's recorded events); `coop/dev/atv_seat_drill` (the row `atv_seat_drill=green\|trio\|<red>`: `green` is two peers, the host driving an ATV it spawned and a client taking its three passenger seats by the use key, with the rider's view recorded on a drive, a leave, a ragdoll, a teleport, a death, a kerfur beside the rider, the roles turned and the ATV's end under its rider; `trio` is three peers, one client driving and the other riding; each step is decided on the events of `coop/interactables/atv_drill_events` and the host's blocks); the smoke run with the ATV scenario enabled |

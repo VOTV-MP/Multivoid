@@ -7,6 +7,7 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/player/sleep_sync.h"
 #include "coop/interactables/device_occupancy.h"
@@ -172,7 +173,8 @@ bool HandleStateEvent(net::Session& session,
     case net::ReliableKind::AtvAnswer: {
         // HOST->CLIENT: the host's verdict on this client's AtvSeat or AtvTakeover, with the seat and the syncer
         // it holds for that ATV. Host-authored: a client's copy is refused at the host's receive edge
-        // (client_authorship.h) and the host relays none. coop::atv_sync::OnAnswer.
+        // (client_authorship.h) and the host relays none. coop::atv_sync::OnAnswer, or, when it names a
+        // passenger seat, coop::atv_passenger::OnAnswer.
         if (session.role() != net::Role::Client) {
             UE_LOGW("event_feed: AtvAnswer received on the host -- dropping");
             break;
@@ -184,7 +186,8 @@ bool HandleStateEvent(net::Session& session,
         }
         net::AtvAnswerPayload aap{};
         std::memcpy(&aap, msg.payload, sizeof(aap));
-        coop::atv_sync::OnAnswer(aap);
+        if (aap.passengerSeat != 0) coop::atv_passenger::OnAnswer(aap);
+        else coop::atv_sync::OnAnswer(aap);
         break;
     }
     case net::ReliableKind::AtvSpawn: {

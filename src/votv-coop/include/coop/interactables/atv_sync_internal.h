@@ -36,7 +36,7 @@ struct AtvEntry {
     // ---- the host's table: what the host decided, on every peer (the host writes it by its judgement,
     // a client by the host's stamp and answers). Three concepts, never aliased: the seat, the syncer, the
     // local body's own sit and carry below. ----
-    // The three seat fields are written only by atv_seat_table.cpp (SetSeat, SetRider; CI refuses any other writer).
+    // The seat fields are written only by atv_seat_table.cpp (SetSeat, SetRider, SetPassenger; CI refuses any other writer).
     uint8_t  seatOccupant = 0xFF;  // the SEATED driver's peer slot (0xFF = seat free). THE SEAT --
                                    // device_occupancy::IsOccupiedByOther reads this and denies an
                                    // E-press from it, so a grabber must never appear here.
@@ -44,6 +44,8 @@ struct AtvEntry {
                                    // the host applies and re-sends, whose copy owns the tick
     uint32_t seatRider    = 0;     // the riding kerfur's element id (0 = none)
     void*    seatRiderActor = nullptr;  // host only: the riding kerfur's actor, compared and never dereferenced
+    uint8_t  seatPassenger[3] = {0xFF, 0xFF, 0xFF};  // the peer slot in passenger seat 1..3 (0xFF = free); a rider stays
+                                   // when the driver leaves, so no driver-seat write touches these
     std::wstring key;              // the game Key this entry is filed under (set where the entry is created)
     // Host only: the judgement's clocks. A block, a grant or a pass moves them (atv_authority.cpp).
     uint8_t  prevSyncerSlot = 0xFF; // the client a hand-back just replaced, for the late-block count
@@ -163,7 +165,9 @@ inline constexpr uint64_t kRetryMs = 1000;
 // atv_body.cpp's surface for atv_sync.cpp's Tick: this machine's own body against the host's table. The host judges
 // its own player (leave, then sit, then carry, then its yields, each step over every entry); a client reads its body
 // for one entry, asks the host for what it did once `gateOpen` (its own world is ready) and yields to what the host
-// decided. ResetRequestSeq restarts the client's request counter for a new session. Game thread.
+// decided. NextRequestSeq is the client's one request counter (1..255, wrapping to 1), shared by its driver and passenger
+// requests; ResetRequestSeq restarts it for a new session. Game thread.
+uint8_t NextRequestSeq();
 void JudgeHostBody(void* localPlayer);
 void TickClientBody(coop::net::Session& s, AtvEntry& e, const std::wstring& key, void* localPlayer,
                     uint8_t localSlot, bool gateOpen);

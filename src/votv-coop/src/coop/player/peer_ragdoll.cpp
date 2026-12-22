@@ -14,6 +14,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/peer_ragdoll_asset.h"
+#include "coop/player/puppet_events.h"
 #include "coop/player/puppet_seat.h"
 #include "coop/player/skin_effects.h"
 
@@ -123,7 +124,7 @@ uint64_t PeerRagdoll::NowMs() {
 
 // --- the edge, the pose stream, the owner's drive -----------------------------------------------------------------
 
-bool PeerRagdoll::OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetIdx) {
+bool PeerRagdoll::OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetIdx, uint8_t slot) {
     const bool gaveUp = CheckPendingTimeout();
     if (!ragdollBit) seenStanding_ = true;
     if (ragdollBit == wireState_) return gaveUp;
@@ -138,6 +139,7 @@ bool PeerRagdoll::OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetId
         pendingSinceMs_ = NowMs();
         rise_ = BodyRise{};
         follow_ = Follow{};
+        coop::puppet_events::AnnounceFall(slot);
         return false;
     }
     if (phase_ == Phase::Shown) {

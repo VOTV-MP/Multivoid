@@ -8,6 +8,8 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
+#include "coop/interactables/atv_authority_detail.h"
+#include "coop/interactables/atv_drill_events.h"
 #include "coop/interactables/atv_index_internal.h"
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/atv_sync_internal.h"
@@ -20,12 +22,15 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 
+#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/engine/engine.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -41,6 +46,7 @@ using coop::net::AtvRefusal;
 using coop::net::IntentBudget;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
+using detail::kNoSeat;
 
 namespace {
 
@@ -58,7 +64,6 @@ constexpr float kSyncerDistance = 13000.f;    // MTA's default unoccupied syncer
 constexpr uint64_t kRestMs = 1000;            // at rest this long, uncarried: the host takes the ATV
 constexpr float kRestCmS = 5.f;               // a block's linear speed under this is at rest
 constexpr float kRestMovedCm = 1.f;           // and its position moved under this since the last block
-constexpr uint8_t kNoSeat = 0xFF;
 
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_seatBuckets;
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_takeoverBuckets;
@@ -93,22 +98,6 @@ void Count(uint8_t slot, AtvRefusal r) {
     g_refusals.Note(slot, ReasonName(r), std::chrono::steady_clock::now());
 }
 
-// The verdict to its sender, with the seat and the syncer the host now holds for that ATV (0xFF and 0 without one).
-// Only the requester is answered; MTA broadcasts its confirm (CGame.cpp:3196-3197), a refusal going to the sender
-// alone (:3358-3366), and here the stamp tells the other clients.
-void Answer(coop::net::Session& s, uint8_t slot, const coop::net::WireKey& key, uint8_t seq, AtvRefusal why,
-            const AtvEntry* e) {
-    coop::net::AtvAnswerPayload a{};
-    a.key = key;
-    a.seq = seq;
-    a.admitted = why == AtvRefusal::Admitted ? 1 : 0;
-    a.occupantSlot = e ? e->seatOccupant : kNoSeat;
-    a.syncerSlot = e ? e->seatSyncer : uint8_t{0};
-    a.reason = static_cast<uint8_t>(why);
-    if (why == AtvRefusal::Admitted) ++g_counters.admitted; else Count(slot, why);
-    s.SendReliableToSlot(slot, coop::net::ReliableKind::AtvAnswer, &a, sizeof(a));
-}
-
 // The ATV under `key`, when the index is this world's and its actor lives and resolves as an ATV.
 AtvEntry* FindLive(const std::wstring& key) {
     if (!A::EnsureResolved() || !coop::atv_sync::IndexCurrent()) return nullptr;
@@ -117,19 +106,88 @@ AtvEntry* FindLive(const std::wstring& key) {
     return &it->second;
 }
 
+}  // namespace
+
+// The helpers the driver's judgement here and the passenger's judgement (atv_passenger_judge.cpp) share.
+namespace detail {
+
+// The verdict as its asker reads it, with the seat and the syncer the host now holds for that ATV (0xFF and 0 without one).
+// `passengerSeat` is 0 for a driver request, and for a passenger request the seat asked or granted (1..3): every answer
+// to one carries it, an accept and a refusal alike, so the asking client can tell its answer from a driver's.
+coop::net::AtvAnswerPayload Verdict(uint8_t slot, const coop::net::WireKey& key, uint8_t seq, AtvRefusal why, const AtvEntry* e,
+                                    uint8_t passengerSeat) {
+    coop::net::AtvAnswerPayload a{};
+    a.key = key;
+    a.seq = seq;
+    a.admitted = why == AtvRefusal::Admitted ? 1 : 0;
+    a.occupantSlot = e ? e->seatOccupant : kNoSeat;
+    a.syncerSlot = e ? e->seatSyncer : uint8_t{0};
+    a.reason = static_cast<uint8_t>(why);
+    a.passengerSeat = passengerSeat;
+    if (why == AtvRefusal::Admitted) ++g_counters.admitted; else Count(slot, why);
+    namespace DE = coop::atv_drill_events;
+    if (DE::On())
+        DE::Note(DE::kSeatAnswered, slot, static_cast<int32_t>(why), passengerSeat, 0.f, 0.f, 0.f,
+                 DE::KeyTag(coop::net::StringFromWireKey(key)));
+    return a;
+}
+
+// Only the requester is answered; MTA broadcasts its confirm (CGame.cpp:3196-3197), a refusal going to the sender
+// alone (:3358-3366), and here the stamp tells the other clients.
+void Answer(coop::net::Session& s, uint8_t slot, const coop::net::WireKey& key, uint8_t seq, AtvRefusal why,
+            const AtvEntry* e, uint8_t passengerSeat) {
+    const coop::net::AtvAnswerPayload a = Verdict(slot, key, seq, why, e, passengerSeat);
+    s.SendReliableToSlot(slot, coop::net::ReliableKind::AtvAnswer, &a, sizeof(a));
+}
+
 // The tests every request meets first. Null when the request was refused (and answered, but for a sender whose
-// world is not ready: a client sends none before its own, so only a forged send meets that refusal, unanswered).
-AtvEntry* Common(coop::net::Session& s, uint8_t slot, const coop::net::WireKey& wk, uint8_t seq, bool illFormed) {
+// world is not ready: a client sends none before its own, so only a forged send meets that refusal, unanswered). A
+// refusal here answers with `passengerSeat` too, so a passenger request's every answer names its seat.
+AtvEntry* Common(coop::net::Session& s, uint8_t slot, const coop::net::WireKey& wk, uint8_t seq, bool illFormed,
+                 uint8_t passengerSeat) {
     if (!s.IsSlotWorldReady(slot)) { Count(slot, AtvRefusal::NotWorldReady); return nullptr; }
     const std::wstring key = coop::net::StringFromWireKey(wk);
-    if (illFormed || key.empty()) { Answer(s, slot, wk, seq, AtvRefusal::Malformed, nullptr); return nullptr; }
+    if (illFormed || key.empty()) {
+        Answer(s, slot, wk, seq, AtvRefusal::Malformed, nullptr, passengerSeat);
+        return nullptr;
+    }
     AtvEntry* e = FindLive(key);
-    if (!e) { Answer(s, slot, wk, seq, AtvRefusal::UnknownAtv, nullptr); return nullptr; }
+    if (!e) { Answer(s, slot, wk, seq, AtvRefusal::UnknownAtv, nullptr, passengerSeat); return nullptr; }
     return e;
 }
 
-// The sender's puppet within reach of the ATV: the reach test of a request, mapped to its refusal.
+// The sender's puppet is alive: MTA refuses an entry request from a player that is not spawned
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3095); no puppet is no body to measure from. The host's own
+// player (slot 0) has no puppet: its own pawn's health is read, the same test of the same fact.
+AtvRefusal LifeTest(uint8_t slot) {
+    if (slot == 0) {
+        float health = 0.f;
+        if (!coop::players::Registry::Get().Local() || !ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &health))
+            return AtvRefusal::NoBody;
+        return health <= 0.f ? AtvRefusal::SenderDead : AtvRefusal::Admitted;
+    }
+    const coop::players::PuppetLife life = coop::players::Registry::Get().LifeOf(slot);
+    if (life == coop::players::PuppetLife::Dead) return AtvRefusal::SenderDead;
+    if (life == coop::players::PuppetLife::None) return AtvRefusal::NoBody;
+    return AtvRefusal::Admitted;
+}
+
+// One token of `slot`'s seat bucket: its sits and its passenger requests share one pace.
+bool TakeSeatToken(uint8_t slot, uint64_t nowMs) { return g_seatBuckets[slot].Take(kSeatBudget, nowMs); }
+
+// The sender's puppet within reach of the ATV: the reach test of a request, mapped to its refusal. The host's own player
+// (slot 0) is measured from its own pawn to the ATV's colliding bounds, with no allowance for a stale pose: its pose is the
+// engine's, not a stream's.
 AtvRefusal ReachTest(coop::net::Session& s, uint8_t slot, void* actor) {
+    if (slot == 0) {
+        void* const me = coop::players::Registry::Get().Local();
+        FVector at{}, center{};
+        float radius = 0.f;
+        if (!me || !actor || !ue_wrap::engine::TryGetActorLocation(me, at)) return AtvRefusal::NoBody;
+        if (!ue_wrap::engine::ActorReachSphere(actor, center, radius)) return AtvRefusal::NoTarget;
+        const float dx = center.X - at.X, dy = center.Y - at.Y, dz = center.Z - at.Z;
+        return std::sqrt(dx * dx + dy * dy + dz * dz) <= kReachUU + radius ? AtvRefusal::Admitted : AtvRefusal::OutOfReach;
+    }
     const EL::IntentSubject subject = EL::IntentTarget::ForClientIntent(s, slot, kReachUU).Authorize(actor);
     switch (subject.outcome) {
     case EL::IntentOutcome::Ok:         return AtvRefusal::Admitted;
@@ -139,12 +197,23 @@ AtvRefusal ReachTest(coop::net::Session& s, uint8_t slot, void* actor) {
     }
 }
 
-// Whether `slot` sits in any ATV of the index.
+// Whether `slot` sits in any ATV of the index: in a driver seat or in a passenger row.
 bool SeatedAnywhere(uint8_t slot) {
-    for (const auto& kv : g_atvs)
-        if (kv.second.seatOccupant == slot && R::IsLiveByIndex(kv.second.actor, kv.second.idx)) return true;
-    return false;
+    for (const auto& kv : g_atvs) {
+        const AtvEntry& e = kv.second;
+        if (R::IsLiveByIndex(e.actor, e.idx) && e.seatOccupant == slot) return true;
+    }
+    return coop::atv_seat_table::PassengerAnywhere(slot);
 }
+
+}  // namespace detail
+
+using detail::Answer;
+using detail::Common;
+using detail::ReachTest;
+using detail::SeatedAnywhere;
+
+namespace {
 
 // The table's tests for a sit by `who`: one seat at a time, and the seat free. `already_seated` comes first, as
 // MTA's one-vehicle-per-player does (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3111, refused
@@ -164,7 +233,8 @@ AtvRefusal SitTests(const AtvEntry& e, uint8_t who) {
 // sit takes a carried one), and nobody else carries it: another client whose last block had the grabbed bit, or the
 // host's own player. No carry is stolen; a settling or parked ATV yields to a grab. A takeover is a grab, not
 // MTA's push by contact (CUnoccupiedVehicleSync.cpp:480-504), and that push steals from any syncer that is not
-// persistent (:499-502).
+// persistent (:499-502). An ATV with a rider is not carried either: the riders stay when the driver leaves, and a carry
+// would take it from under them.
 AtvRefusal TakeoverTests(const AtvEntry& e, uint8_t who) {
     // The developer red arm of the ATV health drill: the host-carry clause alone is skipped, so the drill's `judge`
     // phase must fail. Resolved once.
@@ -174,7 +244,7 @@ AtvRefusal TakeoverTests(const AtvEntry& e, uint8_t who) {
     // second client's takeover of a carried ATV is granted and the drill's `judge` phase must fail. Resolved once.
     static const bool s_redPeerCarry =
         coop::config::ResolveEnum(coop::config_registry::rows::atv_health_red) == "peer_carry";
-    if (e.seatOccupant != kNoSeat) return AtvRefusal::Seated;
+    if (e.seatOccupant != kNoSeat || coop::atv_seat_table::HasRider(e)) return AtvRefusal::Seated;
     if (!s_redPeerCarry && e.seatSyncer != 0 && e.seatSyncer != who && e.lastGrabbed) return AtvRefusal::Synced;
     if (!s_redTakeover && who != 0 &&
         coop::atv_sync::IsLocalGrabber(e.actor, coop::players::Registry::Get().Local()))
@@ -211,6 +281,7 @@ void OnSeat(const coop::net::AtvSeatPayload& p, uint8_t slot) {
     if (!s) return;
     AtvEntry* e = Common(*s, slot, p.key, p.seq, p.action > 1);
     if (!e) return;
+    // A passenger seat's request goes to the passenger judge (coop/dispatch); any other seat above 0 is refused here.
     if (p.seat != 0) return Answer(*s, slot, p.key, p.seq, AtvRefusal::NoSeat, e);
     const uint64_t nowMs = coop::atv_sync::NowMs();
     if (p.action == 0) {
@@ -219,13 +290,9 @@ void OnSeat(const coop::net::AtvSeatPayload& p, uint8_t slot) {
         coop::atv_seat_table::SetSeat(*e, kNoSeat, e->seatSyncer, "leave", /*forgetHorn*/false);
         return Answer(*s, slot, p.key, p.seq, AtvRefusal::Admitted, e);
     }
-    // MTA refuses an entry request from a player that is not spawned
-    // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3095); no puppet is no body to measure from.
-    const coop::players::PuppetLife life = coop::players::Registry::Get().LifeOf(slot);
-    if (life == coop::players::PuppetLife::Dead) return Answer(*s, slot, p.key, p.seq, AtvRefusal::SenderDead, e);
-    if (life == coop::players::PuppetLife::None) return Answer(*s, slot, p.key, p.seq, AtvRefusal::NoBody, e);
-    if (!g_seatBuckets[slot].Take(kSeatBudget, nowMs))
-        return Answer(*s, slot, p.key, p.seq, AtvRefusal::SeatPaced, e);
+    const AtvRefusal alive = detail::LifeTest(slot);
+    if (alive != AtvRefusal::Admitted) return Answer(*s, slot, p.key, p.seq, alive, e);
+    if (!detail::TakeSeatToken(slot, nowMs)) return Answer(*s, slot, p.key, p.seq, AtvRefusal::SeatPaced, e);
     AtvRefusal why = SitTests(*e, slot);
     if (why == AtvRefusal::Admitted) why = ReachTest(*s, slot, e->actor);
     if (why == AtvRefusal::Admitted) Grant(*e, slot, /*seat*/true, /*carried*/false, nowMs);
@@ -386,6 +453,7 @@ void RunPass(uint64_t nowMs) {
 }
 
 void ClearTable(AtvEntry& e) {
+    // The driver's seat and the syncer only: the passenger rows stay, a rider is put off by its own leave or by Exit.
     e.lastBlockMs = 0;
     e.restSinceMs = 0;
     e.handBackMs = 0;

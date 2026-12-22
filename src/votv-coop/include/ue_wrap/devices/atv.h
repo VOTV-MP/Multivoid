@@ -34,6 +34,10 @@ bool EnsureResolved();
 // so the object scan hub's one judgement per class holds. Game thread.
 bool IsAtv(void* obj);
 
+// True iff `obj` is the witch broom: its class or an ancestor is car1_witch_C, an ATV_C subclass with no rear deck. Read
+// by name from the object's own class chain, so it needs no loaded-class lookup. Game thread.
+bool IsWitchBroom(void* obj);
+
 // Every live ATV in the lineage (ATV_C and each subclass with an instance, the witch car included), one call per
 // actor with its object-array slot. Skips the class default objects and the objects a load has not handed to the
 // game thread yet or the engine is destroying; the caller still asks its own world and key questions. Walks the

@@ -99,6 +99,7 @@ struct Out {
         p.roll = rot.Roll;
         p.occupantSlot = kSlot;
         p.syncerSlot = kSlot;
+        for (uint8_t& row : p.passengerSlot) row = 0xFF;   // a zero would name the host in an empty seat
         p.fuel = 100.f;
         p.health = 100.f;
         ok = ok && s->SendReliable(Kind::AtvState, &p, sizeof(p));
@@ -160,7 +161,7 @@ Sent SendPhase(Out& o, Arm a, int n, uint8_t self) {
     case Arm::SeatForge:
         if (n == 1) {
             o.Seat(k0, 0, 2);            // an action the wire does not have
-            o.Seat(k0, 1, 1);            // the passenger seat, which does not exist
+            o.Seat(k0, 4, 1);            // a seat the ATV does not have: its three passenger seats are judged, 1 to 3
             o.Seat(kNoSuchAtv, 0, 1);    // an ATV nobody spawned
             o.Seat(k0, 0, 0);            // a leave while not seated
         } else if (n == 2) {

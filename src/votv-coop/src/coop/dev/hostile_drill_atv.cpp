@@ -53,7 +53,8 @@ const std::vector<Phase>& StatePhases() {
     return p;
 }
 
-// atv_seat_forge: the form's four refusals; a sit from an ATV 20 m off; five sits in one tick in reach; the leave. The
+// atv_seat_forge: the form's four refusals (an action the wire does not have, a seat past the three passenger seats, an ATV
+// nobody spawned, a leave while not seated); a sit from an ATV 20 m off; five sits in one tick in reach; the leave. The
 // five sits want the host's seat bucket (4 tokens, one back per second) full, and the sit from far took one: phase 3's go
 // waits kSeatRefillMs after phase 2 was judged. The bucket is the host's own state and is not readable here.
 const std::vector<Phase>& SeatPhases() {

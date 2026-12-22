@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 368;
+inline constexpr uint16_t kProtocolVersion = 369;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -287,7 +287,7 @@ enum class ReliableKind : uint16_t {
 
     // The ATV's pose, velocity and condition from its syncer, the machine the host assigned: a client
     // syncer's block goes to the host alone, which applies it and re-sends it to every other client
-    // stamped with the host's seat and syncer; the host's own copy goes out while it drives or carries,
+    // stamped with the host's seat, syncer and passenger rows; the host's own copy goes out while it drives or carries,
     // and at 5 Hz on change while it syncs an idle ATV. A receiver keeps simulating and is corrected
     // toward the wire; presence fields (tires, spare) are taken from the host's own copy only. Keyed by
     // the ATV's Key; never relayed; the host snapshots every ATV's stamped block to a joiner.
@@ -1200,10 +1200,11 @@ enum class ReliableKind : uint16_t {
     // PropIgniteIntentPayload.
     PropIgniteIntent = 193,
 
-    // CLIENT->HOST: this client's player sat in an ATV's driver seat, or left it. The host judges the request
-    // (world-ready, key, seat, sender alive, pace, one seat at a time, the seat free, reach) and answers every
-    // one with AtvAnswer. Never relayed; not pre-world; a client sends none before its own world-ready. Late
-    // join: none, a request is an act. AtvSeatPayload.
+    // CLIENT->HOST: this client's player sat in an ATV's driver seat or a passenger seat, or left it. The host judges
+    // the request (world-ready, key, seat, sender alive, pace, one seat at a time, the seat free, reach; for a
+    // passenger seat also that the ATV has a driver) and answers every one with AtvAnswer. Never relayed; not
+    // pre-world; a client sends none before its own world-ready. Late join: none, a request is an act; the rows it
+    // wrote reach a joiner in the ATV's connect stamp. AtvSeatPayload.
     AtvSeat = 196,
     // CLIENT->HOST: this client's player took hold of an ATV with the grav hand. The host judges it as AtvSeat
     // (an ATV nobody sits in, nobody else carries, within reach) and answers every one with AtvAnswer. Never
@@ -4559,7 +4560,7 @@ static_assert(sizeof(FuseTowerPayload) <= 256 - 20 - 8, "FuseTowerPayload must f
 // The ATV's rig pose, velocity and condition (AtvState), keyed by its Key. A receiver keeps its own
 // physics running and is corrected: the velocity is written from the wire every packet, the
 // position error is closed by a bounded corrective velocity, and past a speed-scaled threshold the
-// game's own teleportVehicle re-places the whole rig.
+// whole rig is put on the author's pose.
 struct AtvStatePayload {
     WireKey  key;          // 32 -- the ATV's Key (FName string)
     float    x, y, z;      // 12 -- root body world location (cm; the root Mesh == the actor)
@@ -4582,7 +4583,11 @@ struct AtvStatePayload {
     // stamp, since an ATV has one rider and the stamp already reaches the driver and every joiner.
     uint32_t riderEid;     // 4
     uint8_t  driveBits;    // 1  -- bit0 kAtvThrottle: the driver's forward or back key is down (its engine's drive sound)
-    uint8_t  drivePad[3];  // 3  -- zero; the condition block below stays the struct's tail
+    // The ATV's three passenger seats, the host's table on every block it sends (a client's block carries what its own
+    // copy holds, which the host overwrites and never reads). A byte is the peer slot in that seat, 0xFF = free; a
+    // zero would name the host, so a producer writes every byte. A receiver takes a block's rows only when each is 0xFF
+    // or below kMaxPeers; otherwise it keeps the rows it had for that ATV.
+    uint8_t  passengerSlot[3];  // 3 -- seats 1, 2 and 3; the condition block below stays the struct's tail
     // The condition block: the tires' and dirt's accumulators travel from the syncer (fuel and health are the host
     // copy's absolute, a client syncer's burn taken only under its ack, see ackSeq); a mirror's own accrual is held at
     // zero, so overwriting never races an irreversible act. Presence (tiresMask, hasSpare) is consumed
@@ -4610,6 +4615,7 @@ struct AtvStatePayload {
                                   //      syncer's fuel and health only from a block whose ackSeq is its current stateSeq.
 };
 static_assert(offsetof(AtvStatePayload, riderEid) == 84, "riderEid must follow adopt at offset 84");
+static_assert(offsetof(AtvStatePayload, passengerSlot) == 89, "passengerSlot must follow driveBits at offset 89");
 static_assert(sizeof(AtvStatePayload) == 160, "AtvStatePayload must be 160 bytes");
 static_assert(sizeof(AtvStatePayload) <= 256 - 20 - 8, "AtvStatePayload must fit in one reliable datagram");
 
@@ -4664,11 +4670,12 @@ struct AtvSetCompletePayload {
 };
 static_assert(sizeof(AtvSetCompletePayload) == 4, "AtvSetCompletePayload must be 4 bytes");
 
-// A client's sit in an ATV's driver seat, or its leaving it (AtvSeat). One seq counter per client for its sits,
+// A client's sit in one of an ATV's seats, or its leaving it (AtvSeat). One seq counter per client for its sits,
 // leaves and takeovers (1..255, wrapping to 1); the host keeps no record of it and echoes it in the answer.
 struct AtvSeatPayload {
     WireKey key;       // 32 -- the ATV's Key
-    uint8_t seat;      // 1  -- 0 the driver's; 1 is reserved for a passenger seat and refused until one exists
+    uint8_t seat;      // 1  -- 0 the driver's, 1..3 a passenger seat (a sit names the seat it asks for; the host may grant
+                       //      another free one, and says which in the answer); anything above 3 is refused
     uint8_t action;    // 1  -- 1 sit, 0 leave; anything else is malformed
     uint8_t seq;       // 1
     uint8_t pad;       // 1  -- zero
@@ -4706,15 +4713,17 @@ enum class AtvRefusal : uint8_t {
 };
 
 // The host's verdict on one request (AtvAnswer), with the seat and the syncer it holds for that ATV: 0xFF and 0 when
-// it holds no entry for the key.
+// it holds no entry for the key. Every answer to a passenger request, an accept or a refusal, carries that request's
+// passenger seat in passengerSeat (the granted seat on an accept); an answer to a driver request carries 0.
 struct AtvAnswerPayload {
     WireKey key;           // 32 -- the request's key
     uint8_t seq;           // 1  -- the request's seq
     uint8_t admitted;      // 1  -- 1 granted, 0 refused
-    uint8_t occupantSlot;  // 1  -- the host's seat for that ATV (0xFF = free)
+    uint8_t occupantSlot;  // 1  -- the host's driver seat for that ATV (0xFF = free)
     uint8_t syncerSlot;    // 1  -- the host's syncer for that ATV (0 = the host)
     uint8_t reason;        // 1  -- an AtvRefusal
-    uint8_t pad[3];        // 3  -- zero
+    uint8_t passengerSeat; // 1  -- 1..3 the passenger seat asked or granted, 0 for a driver request
+    uint8_t pad[2];        // 2  -- zero
 };
 static_assert(sizeof(AtvAnswerPayload) == 40, "AtvAnswerPayload must be 40 bytes");
 static_assert(sizeof(AtvAnswerPayload) <= 256 - 20 - 8, "AtvAnswerPayload must fit in one reliable datagram");

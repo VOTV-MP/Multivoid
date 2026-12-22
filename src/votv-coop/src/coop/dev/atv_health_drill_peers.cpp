@@ -428,6 +428,7 @@ void PeerBurst(coop::net::Session* s, PPeer& p, Arm a) {
     pl.pitch = rot.Pitch; pl.yaw = rot.Yaw; pl.roll = rot.Roll;
     pl.occupantSlot = kSlot;
     pl.syncerSlot = kSlot;
+    for (uint8_t& row : pl.passengerSlot) row = 0xFF;   // a zero would name the host in an empty seat
     pl.stateBits = A::IsDriven(atv) ? 0x1 : 0x0;
     coop::atv_condition_sync::FillPayload(atv, pl);
     int sent = 0;

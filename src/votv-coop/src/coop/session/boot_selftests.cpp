@@ -4,6 +4,7 @@
 
 #include "coop/dev/building_nail_selftest.h"
 #include "coop/dev/join_code_handoff.h"
+#include "coop/interactables/atv_seat_table.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/props/prop_record_claims.h"
@@ -46,6 +47,10 @@ void RunOnce() {
     // And the host's join code state: every state's transition and the notices it asks for, from stated inputs, and that no state's
     // log line carries a piece of a code. The live master's answers are the rig's.
     static const bool kHostCodeOk = coop::host_code::RunSelftest();
+    // And a client's check of the passenger rows a host block carries: a slot past the last, a slot twice, the driver, one bad
+    // row beside a good one. No honest host sends any of them.
+    static const bool kSeatRowsOk = coop::atv_seat_table::RunRowsSelftest();
+    (void)kSeatRowsOk;
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;

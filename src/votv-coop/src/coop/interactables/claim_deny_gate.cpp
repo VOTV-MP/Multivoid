@@ -8,6 +8,7 @@
 #include "coop/comms/chat_feed.h"          // ToUtf8 of the device's name
 #include "coop/notice/hint_feed.h"          // the host-ended and refused notices
 #include "coop/comms/peer_action_feed.h"  // the busy-notice chat line (AnnounceDirect)
+#include "coop/interactables/atv_passenger.h"  // IsRiderPress, TryBoard: a rider's press, and the press at a driven ATV with a free passenger seat
 #include "coop/interactables/atv_sync.h"  // IsOccupiedByOther -> ATV seating deny gate
 #include "coop/net/session.h"
 #include "coop/props/prop_sound.h"
@@ -109,8 +110,19 @@ void OnUseInputPre(void* self, void*, void*) {
 
     // The ATV occupancy gate: if another peer is already seated on this ATV, deny seating.
     if (ue_wrap::atv::EnsureResolved() && ue_wrap::atv::IsAtv(aimed)) {
+        // A rider's press at any ATV is consumed, whether or not anyone drives it: the native chain would run the driver's sit
+        // on a player that already sits. No request goes out and no deny is shown.
+        if (coop::atv_passenger::IsRiderPress()) {
+            DS::ClearAimForDispatch(self);
+            return;
+        }
         uint8_t holder = 0xFF;
         if (coop::atv_sync::IsOccupiedByOther(aimed, &holder)) {
+            // The press is the boarding's when a passenger seat is free: the native chain is no-opped and no deny is shown.
+            if (coop::atv_passenger::TryBoard(aimed)) {
+                DS::ClearAimForDispatch(self);
+                return;
+            }
             g_memoName = L"the ATV";
             g_memoKey = L"atv";
             g_memoLastTick = coop::net_pump::TickSerial() + kMemoFreshTicks;

@@ -50,7 +50,8 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
 
 // Receiver entry (CLIENT-only): the host's AtvAnswer to this client's latest AtvSeat or AtvTakeover. The
 // latest request's answer writes the table and moves this peer to it (a refused sit dismounts, a refused
-// grab drops); an older one is logged and changes nothing. Called from event_feed.
+// grab drops); an older one is logged and changes nothing. An answer that names a passenger seat goes to the
+// rider's module (atv_passenger.h) instead, so a rider's copy never becomes a syncer. Called from event_feed.
 void OnAnswer(const coop::net::AtvAnswerPayload& payload);
 
 // Receiver entry (CLIENT-only): an AtvSpawn arrived. The host announces an ATV of its world under

@@ -1,5 +1,5 @@
-// coop/player/puppet_events.h -- what a remote player's pose stream announces: a death or a revive, and each fresh
-// pose. A listener only RECORDS (it runs inside the pose receive, in the puppet drive's loop); the module that wants a
+// coop/player/puppet_events.h -- what a remote player's pose stream announces: a death or a revive, a fall into a
+// ragdoll, and each fresh pose. A listener only RECORDS (it runs inside the pose receive, in the puppet drive's loop); the module that wants a
 // reaction takes it on its own tick.
 //
 // There is no death packet: a player's health rides every pose (PoseSnapshot::healthFrac) and a health of zero or less
@@ -24,8 +24,12 @@ using LifeFn = void (*)(uint8_t slot, bool alive);
 // One fresh pose of a slot, after its life edge (if any) was raised.
 using PoseFn = void (*)(uint8_t slot, const coop::net::PoseSnapshot& pose);
 
+// A slot's body fell into a ragdoll: the rising edge of the pose's ragdoll bit, as the fall's display reads it.
+using FallFn = void (*)(uint8_t slot);
+
 // Adds a listener once (the same function again is a no-op that answers true). False only for a null function.
 bool AddLifeListener(LifeFn fn);
+bool AddFallListener(FallFn fn);
 bool AddPoseListener(PoseFn fn);
 
 // The puppet drive calls it once per fresh pose of `slot`, after the pose reached the puppet: the life edge first, then
@@ -34,6 +38,9 @@ bool AddPoseListener(PoseFn fn);
 // state, so its health is held as unknown, raises nothing and changes nothing; the first pose at or after it is the
 // first one. The pose listeners still hear every pose.
 void Announce(uint8_t slot, const coop::net::PoseSnapshot& pose, bool worldReady);
+
+// The fall's display (peer_ragdoll) calls it once per rising edge. A slot of no peer is ignored.
+void AnnounceFall(uint8_t slot);
 
 // The slot's puppet is gone (a leave, a session end): its alive state is forgotten, so the next puppet's first pose
 // has no "from" again.

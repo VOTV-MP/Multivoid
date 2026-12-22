@@ -29,6 +29,7 @@ struct SlotState {
     std::wstring key;            // the ATV the peer sits on
     uint8_t seatIndex = 0;
     void* seatedBody = nullptr;  // the body this owner seated: compared, never dereferenced
+    uint8_t seatedIndex = 0;     // the seat the body was placed at, meaningful while seatedBody is set
     void* atvAttached = nullptr; // the ATV the attach used, set only while the body is attached: compared, index-checked
     int32_t atvIdx = -1;
     std::wstring seatedKey;      // the ATV the body was seated under, for the release's record
@@ -96,8 +97,9 @@ void Seat(int slot, SlotState& s, RemotePlayer& p, void* body) {
         return;
     }
     void* parent = nullptr;
-    // The parent is read here, at the event, never per pose.
-    if (E::GetAttachParentActor(body, parent) && parent == atv) {
+    // The parent is read here, at the event, never per pose. A body that hangs on the right ATV at another seat is placed
+    // anew: the attach keeps the place it is given.
+    if (E::GetAttachParentActor(body, parent) && parent == atv && s.seatedBody == body && s.seatedIndex == s.seatIndex) {
         s.atvAttached = atv;
         s.atvIdx = atvIdx;
     } else {
@@ -118,6 +120,7 @@ void Seat(int slot, SlotState& s, RemotePlayer& p, void* body) {
     E::SetActorEnableCollision(body, false);
     if (!ue_wrap::puppet::SetOnAtv(body, true)) WarnOnce(slot, s, "the AnimBP took no seat pose");
     s.seatedBody = body;
+    s.seatedIndex = s.seatIndex;
     s.seatedKey = s.key;
     Notify(slot, s.atvAttached ? kAttached : kResolveFailed, s.key, body, atv);
 }
@@ -162,11 +165,12 @@ void Set(uint8_t slot, const std::wstring& key, uint8_t seatIndex) {
     Apply(slot);
 }
 
-void Clear(uint8_t slot, const std::wstring& key) {
+void Clear(uint8_t slot, const std::wstring& key, uint8_t seatIndex) {
     UE_ASSERT_GAME_THREAD("puppet_seat::Clear");
     if (slot >= kSlots) return;
     SlotState& s = g_slots[slot];
-    if (!s.hasTarget || s.key != key) return;   // a stale record of another ATV changes nothing, and re-seats nothing
+    // A stale record of another ATV or another seat changes nothing, and re-seats nothing.
+    if (!s.hasTarget || s.key != key || s.seatIndex != seatIndex) return;
     s.hasTarget = false;
     s.key.clear();
     Apply(slot);
@@ -216,6 +220,8 @@ bool HoldsBody(uint8_t slot) {
     const SlotState& s = g_slots[slot];
     return s.hasTarget && s.atvAttached && R::IsLiveByIndex(s.atvAttached, s.atvIdx);
 }
+
+bool HasTarget(uint8_t slot) { return slot < kSlots && g_slots[slot].hasTarget; }
 
 void Forget(uint8_t slot) {
     if (slot >= kSlots) return;

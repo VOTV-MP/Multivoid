@@ -95,8 +95,10 @@ void NoteRideCleared(uint32_t eid, const std::wstring& key) {
 }
 
 // The body subscriber, on every peer: a slot other than this peer's own that takes the seat is seated, and one that leaves it
-// is let go. The host's own seat appears on a client as slot 0, so a client seats the host's body by the same rule.
+// is let go. The host's own seat appears on a client as slot 0, so a client seats the host's body by the same rule. A
+// passenger row's change is the passenger subscriber's: this one reads the driver's seat only.
 void OnSeatChange(const coop::atv_seat_table::Change& c) {
+    if (c.kind == coop::atv_seat_table::Kind::Passenger) return;
     // The riders drill's reds: `release_seat_off` (a seat's end does not release the body), `mirror_ride_off` (the stamp's
     // rider is not applied) and `release_ride_off` (the rider's end does not unseat the mirror).
     static const bool s_redReleaseSeat = arm::Is("release_seat_off");
@@ -106,7 +108,7 @@ void OnSeatChange(const coop::atv_seat_table::Change& c) {
     const auto another = [self](uint8_t slot) { return slot != coop::players::kPeerIdUnknown && slot != self; };
     if (another(c.occupantAfter)) coop::puppet_seat::Set(c.occupantAfter, *c.key, 0);
     if (another(c.occupantBefore) && c.occupantBefore != c.occupantAfter && !s_redReleaseSeat)
-        coop::puppet_seat::Clear(c.occupantBefore, *c.key);
+        coop::puppet_seat::Clear(c.occupantBefore, *c.key, 0);
     const coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     // The host's kerfurs answer a client's seat on the seat's own edge.

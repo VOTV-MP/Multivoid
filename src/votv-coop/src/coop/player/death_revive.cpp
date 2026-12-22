@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/net/session.h"
+#include "coop/player/local_death_edge.h"
 #include "coop/player/revive_protection.h"
 #include "coop/player/shelter_spot.h"
 #include "coop/session/net_pump.h"
@@ -657,11 +658,11 @@ void Tick(coop::net::Session& session, void* localPawn) {
     bool isRagdoll = false, dead = false;
     const bool haveState = localPawn && E::ReadMainPlayerRagdollState(localPawn, isRagdoll, dead);
 
-    // The arm decision, on the rising edge of dead: about ten seconds before the travel, and the
-    // same decision as whether net_pump flees. It answers ONLY for the death chain -- the five
-    // run-endings that never set `dead` reach the seam without ever passing here, and the pump
-    // has no flee to stand down for them.
+    // The arm decision, on the rising edge of dead: about ten seconds before the travel, and the same decision as whether
+    // net_pump flees. It answers ONLY for the death chain -- the five run-endings that never set `dead` reach the seam
+    // without ever passing here, and the pump has no flee to stand down for them.
     if (haveState && dead && !g_wasDead) {
+        coop::local_death_edge::Announce();   // a seat the player holds is given up
         g_reviveRanThisDeath = false;
         if (armReady) {
             g_armed.store(true, std::memory_order_release);
@@ -730,10 +731,9 @@ void Tick(coop::net::Session& session, void* localPawn) {
     const uint64_t censusDue = g_screenCensusAtMs.load(std::memory_order_relaxed);
     if (censusDue != 0 && ::GetTickCount64() >= censusDue)
         LogScreenCensus("5 s after the cleanup", false);
-    // The screen artifacts, retried until gone; after the pending-revive block and outside every
-    // gate above it, since it must keep running once the death is over. The window counts every
-    // tick and an attempt runs on each stride-th one, so a failed attempt is followed by the next a
-    // stride later, and the window closes on its last tick.
+    // The screen artifacts, retried until gone; after the pending-revive block and outside every gate above it, since it
+    // must keep running once the death is over. The window counts every tick and an attempt runs on each stride-th one,
+    // so a failed attempt is followed by the next a stride later, and the window closes on its last tick.
     if (g_screenCleanupLeft > 0) {
         const int tick = kScreenCleanupTicks - g_screenCleanupLeft--;  // 0 on the revive's first tick
         if (tick % kScreenCleanupStride == 0 && TickScreenCleanup()) {

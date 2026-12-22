@@ -33,7 +33,8 @@ bool On() {
     static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::atv_gate_drill) != "off" ||
                            coop::config::ResolveEnum(::coop::config_registry::rows::atv_riders_drill) != "off" ||
                            coop::config::ResolveEnum(::coop::config_registry::rows::atv_engine_drill) != "off" ||
-                           coop::config::ResolveEnum(::coop::config_registry::rows::atv_cut_drill) != "off";
+                           coop::config::ResolveEnum(::coop::config_registry::rows::atv_cut_drill) != "off" ||
+                           coop::config::ResolveEnum(::coop::config_registry::rows::atv_seat_drill) != "off";
     return on;
 }
 

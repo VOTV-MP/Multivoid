@@ -1,4 +1,5 @@
-// coop/player/puppet_seat.h -- the one owner of a remote driver's body sitting in its ATV's seat.
+// coop/player/puppet_seat.h -- the one owner of a remote player's body sitting in a seat of an ATV, the driver's or a
+// passenger's.
 //
 // The seat table (coop/interactables/atv_seat_table) says which ATV a peer sits on; this owner keeps that as a target per
 // peer slot and acts on it at the events that can change the answer: the seat change, the body's birth, a ragdoll rise or stop.
@@ -32,13 +33,14 @@ using Observer = void (*)(uint8_t slot, int outcome, const std::wstring& key, fl
 // Null = no call, and none of the reads. Game thread.
 void SetObserver(Observer fn);
 
-// The slot's peer sits in seat `seatIndex` of the ATV under `key`. Level-wise: the same answer again is safe (the attach is
-// skipped; the seat is resolved and the pose and collision written again, about six engine calls).
+// The slot's peer sits in seat `seatIndex` of the ATV under `key`. Level-wise: the same answer again is safe (the move and
+// the attach are skipped; the seat is resolved and the pose and collision written again, about six engine calls). Another
+// seat of the same ATV moves the body there.
 void Set(uint8_t slot, const std::wstring& key, uint8_t seatIndex);
 
-// The slot's peer left the ATV under `key`. Clears the target only when it names that key, so a stale record of another
-// ATV never clears a newer one.
-void Clear(uint8_t slot, const std::wstring& key);
+// The slot's peer left seat `seatIndex` of the ATV under `key`. Clears the target only when it names that ATV and that seat,
+// so a stale record never clears a newer one.
+void Clear(uint8_t slot, const std::wstring& key, uint8_t seatIndex);
 
 // The slot's body was just spawned: it starts from the engine's own state, and a stored target is applied now.
 void OnPuppetSpawned(uint8_t slot);
@@ -55,6 +57,9 @@ void ReleaseForFall(uint8_t slot);
 // True while the slot's body is attached to a live ATV by this owner: its pose is the ATV's, and the stream's pose is not
 // written. A memory test, no engine call.
 bool HoldsBody(uint8_t slot);
+
+// A seat target is still kept for the slot, its ATV live or not. For the seat drill: an ATV's end must leave none.
+bool HasTarget(uint8_t slot);
 
 // The slot's occupant left: its target and latches are dropped. The body is destroyed by the caller.
 void Forget(uint8_t slot);

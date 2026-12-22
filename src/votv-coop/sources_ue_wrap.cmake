@@ -117,6 +117,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/generator.cpp
     src/ue_wrap/devices/generator_panel.cpp
     src/ue_wrap/devices/atv.cpp
+    src/ue_wrap/devices/atv_passenger_seat.cpp
     src/ue_wrap/devices/cargo_lift.cpp
     src/ue_wrap/devices/metal_detector.cpp
     src/ue_wrap/devices/atv_condition.cpp

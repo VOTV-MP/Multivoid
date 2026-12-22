@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""atv_seat_gate -- an ATV entry's seat, syncer and rider have one writer.
+"""atv_seat_gate -- an ATV entry's seat, syncer, rider and passenger rows have one writer.
 
-`AtvEntry::seatOccupant`, `seatSyncer`, `seatRider` and `seatRiderActor` are written only by
-`coop/interactables/atv_seat_table.cpp` (SetSeat, SetRider), which tells the subscribers of every
+`AtvEntry::seatOccupant`, `seatSyncer`, `seatRider`, `seatRiderActor` and the array `seatPassenger` are written only by
+`coop/interactables/atv_seat_table.cpp` (SetSeat, SetRider, SetPassenger), which tells the subscribers of every
 change. A write from anywhere else would change the seat without announcing it. Over `src/votv-coop/src`
 and `src/votv-coop/include` (comments and string literals set aside) this gate refuses an assignment (plain or compound, `<<=` and `>>=`
 too) or an increment or decrement (`++` and `--`, prefix or postfix) of
-one of the four names outside the owner, except the default member initializers of `AtvEntry` in
-`atv_sync_internal.h`.
+one of the five names (an element of `seatPassenger` included) outside the owner, except the default member initializers
+of `AtvEntry` in `atv_sync_internal.h`. The array is read only by an element, `seatPassenger[i]`: its bare name (a
+`memset`, a range-for, a pointer to it), the address of an element, a reference bound to one and an element passed to
+`std::swap` or `std::exchange` are refused too, since each can write it past the setter.
 
   python .github/ci/atv_seat_gate.py                  # PASS/FAIL over the tree
   python .github/ci/atv_seat_gate.py --tree <dir>     # the same over <dir>/src/votv-coop
@@ -22,12 +24,23 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 OWNER = "src/coop/interactables/atv_seat_table.cpp"
 DECLARING_HEADER = "include/coop/interactables/atv_sync_internal.h"
 
-FIELDS = r"(seatOccupant|seatSyncer|seatRider|seatRiderActor)"
+FIELDS = r"(seatOccupant|seatSyncer|seatRider|seatRiderActor|seatPassenger)"
+# The subscript of an array field, one level of nesting allowed: [i], [seat - 1], [idx[0]].
+INDEX = r"(?:\[(?:[^\[\]]|\[[^\[\]]*\])*\])?"
 # A plain or compound assignment (=, |=, &=, ^=, +=, -=, *=, /=, %=, <<=, >>=); never == (an equality test), <= or >=.
-WRITE = re.compile(r"\b" + FIELDS + r"\s*(?:<<|>>|[|&^+\-*/%])?=(?!=)")
-# An increment or decrement: postfix (name++) or prefix (++name, ++e.name, ++e->name).
-STEP = (re.compile(r"\b" + FIELDS + r"\s*(?:\+\+|--)"),
+WRITE = re.compile(r"\b" + FIELDS + r"\s*" + INDEX + r"\s*(?:<<|>>|[|&^+\-*/%])?=(?!=)")
+# An increment or decrement: postfix (name++, name[i]--) or prefix (++name, ++e.name, ++e->name[i]).
+STEP = (re.compile(r"\b" + FIELDS + r"\s*" + INDEX + r"\s*(?:\+\+|--)"),
         re.compile(r"(?:\+\+|--)\s*(?:\w+\s*(?:\.|->)\s*)*\b" + FIELDS + r"\b"))
+# The array's other ways to be written: its bare name (memset, fill, a range-for, a pointer to it), the address of an
+# element, a reference bound to one, and an element handed to swap or exchange. Each is a write path the setter cannot see.
+PASSENGER_PATHS = (
+    ("its bare name", re.compile(r"\bseatPassenger\b(?!\s*\[)")),
+    ("the address of an element", re.compile(r"(?:[(,={]|\breturn)\s*&\s*(?:\w+\s*(?:\.|->)\s*)*seatPassenger\b")),
+    ("a reference bound to it", re.compile(r"&\s*\w+\s*(?:=|\{)\s*(?:\w+\s*(?:\.|->)\s*)*seatPassenger\b")),
+    ("an element passed to swap or exchange",
+     re.compile(r"\b(?:std::)?(?:swap|exchange|iter_swap)\s*\([^;]*?\bseatPassenger\b")),
+)
 DECLARATION_PREFIX = re.compile(r"^\s*(?:uint8_t|uint32_t|void\s*\*)\s*$")
 SUFFIXES = (".cpp", ".h", ".hpp", ".inc")
 HEX_DIGITS = frozenset("0123456789abcdefABCDEF")  # a set: the empty string at a text edge is not a member
@@ -93,8 +106,12 @@ def check(files):
         for rx in STEP:
             hits.extend(rx.finditer(code))
         for m in sorted(hits, key=lambda h: h.start()):
-            faults.append("%s:%d: a write of %s outside %s (SetSeat and SetRider announce the change)"
+            faults.append("%s:%d: a write of %s outside %s (SetSeat, SetRider and SetPassenger announce the change)"
                           % (path, code.count("\n", 0, m.start()) + 1, m.group(1), OWNER))
+        for what, rx in PASSENGER_PATHS:
+            for m in rx.finditer(code):
+                faults.append("%s:%d: seatPassenger used by %s outside %s (only seatPassenger[i] may be read; "
+                              "SetPassenger writes it)" % (path, code.count("\n", 0, m.start()) + 1, what, OWNER))
     return faults
 
 
@@ -127,6 +144,22 @@ def drill():
         "a write in the declaring header that is no initializer": {
             DECLARING_HEADER: "uint8_t seatOccupant = 0xFF;\ninline void F(E& e) { e.seatOccupant = 1; }\n"},
         "a local named like the field": {"src/coop/x/a.cpp": "uint32_t seatRider = 5;\n"},
+        "an indexed passenger write": {"src/coop/x/a.cpp": "e.seatPassenger[0] = 3;\n"},
+        "a computed-index passenger write through a pointer": {"src/coop/x/a.cpp": "e->seatPassenger[seat - 1] = slot;\n"},
+        "a nested-index passenger write": {"src/coop/x/a.cpp": "e.seatPassenger[idx[0]] = 1;\n"},
+        "a compound passenger write": {"src/coop/x/a.cpp": "e.seatPassenger[1] |= 4;\n"},
+        "a prefix increment of a passenger row": {"src/coop/x/a.cpp": "++e.seatPassenger[2];\n"},
+        "a postfix decrement of a passenger row": {"src/coop/x/a.cpp": "e->seatPassenger[0]--;\n"},
+        "a passenger write in a header": {"include/coop/x/a.h": "inline void F(E& e) { e.seatPassenger[0] = 1; }\n"},
+        "a passenger memset": {"src/coop/x/a.cpp": "std::memset(e.seatPassenger, 0xFF, 3);\n"},
+        "a passenger range-for": {"src/coop/x/a.cpp": "for (uint8_t& r : e.seatPassenger) r = 0xFF;\n"},
+        "a pointer to the passenger rows": {"src/coop/x/a.cpp": "uint8_t* p = e.seatPassenger;\n"},
+        "the address of a passenger row": {"src/coop/x/a.cpp": "uint8_t* p = &e.seatPassenger[1];\n"},
+        "a reference to a passenger row": {"src/coop/x/a.cpp": "uint8_t& r = e.seatPassenger[1];\n"},
+        "a passenger row swapped": {"src/coop/x/a.cpp": "std::swap(e.seatPassenger[0], other);\n"},
+        "a passenger row exchanged": {"src/coop/x/a.cpp": "const uint8_t was = std::exchange(e.seatPassenger[0], 0xFF);\n"},
+        "a passenger write in the declaring header that is no initializer": {
+            DECLARING_HEADER: "uint8_t seatPassenger[3] = {0xFF, 0xFF, 0xFF};\ninline void F(E& e) { e.seatPassenger[0] = 1; }\n"},
     }
     clean = {
         "an equality test": {"src/coop/x/a.cpp": "if (e.seatOccupant == 3 && e.seatSyncer == 0) {}\n"},
@@ -142,6 +175,18 @@ def drill():
         "a write in a comment": {"src/coop/x/a.cpp": "// e.seatOccupant = 1;\n/* seatRider = 2; */\n"},
         "a write in a string": {"src/coop/x/a.cpp": 'const char* s = "seatSyncer = 1";\n'},
         "the wire payload's own names": {"src/coop/x/a.cpp": "p.occupantSlot = 1; p.syncerSlot = 2;\n"},
+        "a passenger read": {"src/coop/x/a.cpp": "if (e.seatPassenger[i] == slot || e.seatPassenger[0] != 0xFF) {}\n"},
+        "a passenger order test": {"src/coop/x/a.cpp": "if (e.seatPassenger[1] <= 2 || e->seatPassenger[2] >= 1) {}\n"},
+        "a passenger copy out": {"src/coop/x/a.cpp": "for (int i = 0; i < 3; ++i) rows[i] = e->seatPassenger[i];\n"},
+        "a passenger bitwise read": {
+            "src/coop/x/a.cpp": "const uint8_t m = e.seatPassenger[0] & 0x0F; const bool b = x & e.seatPassenger[1];\n"},
+        "the owner writes passengers": {
+            OWNER: "e.seatPassenger[seat - 1] = slot; uint8_t& r = e.seatPassenger[0]; std::memset(e.seatPassenger, 0xFF, 3);\n"},
+        "the passenger default member initializer": {
+            DECLARING_HEADER: "uint8_t  seatPassenger[3] = {0xFF, 0xFF, 0xFF};\n"},
+        "a passenger write in a comment and a string": {
+            "src/coop/x/a.cpp": '// e.seatPassenger[0] = 1;\nconst char* s = "seatPassenger = 1";\n'},
+        "a name that only starts like the field": {"src/coop/x/a.cpp": "int seatPassengerCount = 0; seatPassengerCount = 3;\n"},
     }
     bad = 0
     for name, files in cases.items():

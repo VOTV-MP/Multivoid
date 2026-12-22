@@ -303,7 +303,7 @@ void CostTick() {
             snap.y = pelvis.Y;
             snap.z = pelvis.Z;
             const int32_t idx = R::InternalIndexOf(actor);
-            g_rag[i].OnWireBit(true, actor, idx);
+            g_rag[i].OnWireBit(true, actor, idx, kNoSlot);
             if (g_rag[i].SetPose(snap, actor, idx, kNoSlot) == coop::PeerRagdoll::PoseResult::Shown && g_rag[i].OwnMesh()) ++risen;
         }
         g_riseTickMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

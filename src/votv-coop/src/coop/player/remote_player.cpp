@@ -283,7 +283,7 @@ void RemotePlayer::SetTargetPose(const coop::net::PoseSnapshot& snap) {
     // an end re-bases the presentation yaw on the wire truth, since its Update was skipped during
     // the flop.
     if (ragdoll_.OnWireBit((snap.stateBits & coop::net::kStateBitRagdoll) != 0,
-                           actor_, internalIdx_)) {
+                           actor_, internalIdx_, slot_)) {
         bodyYaw_.Reset(curYaw_);
         NoteRagdollStopped();
     }

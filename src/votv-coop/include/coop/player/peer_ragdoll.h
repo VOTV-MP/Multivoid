@@ -32,8 +32,9 @@ public:
     // the next packet; TeardownForDestroy resets the latch so a recycled puppet re-converges). A rise still pending 2 s
     // after its edge is given up here, said once, and the puppet stands. Returns true when an END ran or a pending rise gave up
     // this call: the owner re-bases its presentation yaw on the wire truth and tells the seat owner (a seat change swallowed
-    // while the display was pending is applied then).
-    bool OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetIdx);
+    // while the display was pending is applied then). The rising edge is announced for the peer's `slot`
+    // (puppet_events::AnnounceFall); a display of no peer passes a slot of none.
+    bool OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetIdx, uint8_t slot);
 
     // The ragdoll pose stream (RemotePlayer::SetRagdollPose), once per fresh packet. The first one after the edge completes
     // the rise; later ones drive the display (plush: the pelvis velocity; body: the follow). `slot` is the peer's slot, for

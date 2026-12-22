@@ -503,7 +503,7 @@ registry recycled that id. `[V]`
   `syncerSlot` (who writes the rig) are decided by the host alone (`coop/interactables/atv_authority`): a client
   asks with `AtvSeat` (sit or leave) and `AtvTakeover` (a grab), each judged and answered with `AtvAnswer`; the
   host's own player is judged by the same table. The three are never aliased: the host's index row (the birth
-  owner), the occupant, the syncer. `[?]`
+  owner), the occupant, the syncer. Passenger seats: `coop/interactables/atv_passenger_judge` (`docs/vehicles.md`). `[?]`
 - **Authority: the wheels and the spare are the host's.** Which tyres are on and whether the spare is change on the host's
   copy alone. A client's wheel unbolt, fit, stow or spare take is cancelled at the script gate and asked with `AtvPartIntent`;
   the host judges it and runs it, the wheel's birth crosses as the host's, and presence follows in `AtvState`

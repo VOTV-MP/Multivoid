@@ -3,11 +3,13 @@
 // entry whose table changed. atv_sync.cpp owns the map these read and the stream that calls them.
 
 #include "coop/dev/atv_riders_arm.h"
+#include "coop/dev/atv_seat_arm.h"
 #include "coop/interactables/atv_drill_events.h"
 #include "coop/interactables/atv_sync_internal.h"
 #include "coop/interactables/atv_condition_sync.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/atv_index_internal.h"
+#include "coop/interactables/atv_seat_table.h"
 
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -34,7 +36,7 @@ using detail::g_atvs;
 
 // An AtvStatePayload from a live read; false if the transform read fails. `grabbed` marks the
 // sender's grav hand as holding it (bit 2); `occupantSlot` and `syncerSlot` are the table's values,
-// the stamp a host block carries. The control bits are the entry's (BlockControlBits): the host's block of an ATV a client
+// the stamp a host block carries; the passenger rows are the entry's own. The control bits are the entry's (BlockControlBits): the host's block of an ATV a client
 // syncs carries that client's last horn level.
 bool ReadPayload(AtvEntry& e, const std::wstring& key, uint8_t occupantSlot, uint8_t syncerSlot,
                  bool adopt, coop::net::AtvStatePayload& p, bool grabbed) {
@@ -54,6 +56,16 @@ bool ReadPayload(AtvEntry& e, const std::wstring& key, uint8_t occupantSlot, uin
     p.angVelX = ang.X; p.angVelY = ang.Y; p.angVelZ = ang.Z;
     p.occupantSlot = occupantSlot;
     p.syncerSlot   = syncerSlot;
+    // Every row is written: the zero-fill above would name the host in an empty seat.
+    // The seat drill's reds: `rows_wire_off` (the block writes no rows, so they stay the zero-fill), `rejoin_rows_off` (a
+    // connect stamp, the one with `adopt`, names every row free) and `resend_rows_off` (a client's own block names every row
+    // free, and the host's re-send of it keeps those bytes).
+    static const bool s_redRowsWire = coop::dev::atv_seat_arm::Is("rows_wire_off");
+    static const bool s_redRejoinRows = coop::dev::atv_seat_arm::Is("rejoin_rows_off");
+    static const bool s_redResendRows = coop::dev::atv_seat_arm::Is("resend_rows_off");
+    if (!s_redRowsWire)
+        for (int i = 0; i < coop::atv_seat_table::kPassengerSeats; ++i)
+            p.passengerSlot[i] = (adopt && s_redRejoinRows) || (!host && s_redResendRows) ? uint8_t{0xFF} : e.seatPassenger[i];
     uint8_t sb = BlockControlBits(e, host && syncerSlot != 0);
     if (A::IsDriven(actor)) sb |= 0x1;
     if (grabbed)            sb |= 0x4;
