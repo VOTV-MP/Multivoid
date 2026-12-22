@@ -13,13 +13,8 @@
 
 #include "atv_spawn_near.h"  // co-located private header (src tree, not include/)
 
-#include "coop/interactables/atv_sync.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
-
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/engine/engine.h"
 
 #include <cmath>
 #include <cstdint>
@@ -29,63 +24,12 @@
 namespace coop::dev::atv_gate_drill::detail {
 namespace {
 
-namespace E = ue_wrap::engine;
 namespace SN = coop::dev::atv_spawn_near;
-using ue_wrap::FVector;
 
 constexpr float kSeedFuel = 37.f;      // distinct from the other steps' values (20, 30, 10) and from a new ATV's own
 constexpr float kSeedHealth = 77.f;
 constexpr float kSame = 0.5f;          // the copy's fuel and health agree with the host's within this
-constexpr float kClearCm = 700.f;      // the spawn point is this far, on the ground plane, from every player
-constexpr float kRingsCm[] = {2000.f, 1500.f, 1000.f, 700.f};   // from the base ATV, the farthest first
-constexpr int   kBearings = 8;
 constexpr int   kKeyS = 20;            // the host's table holds the new ATV within this of its spawn
-
-float Flat(const FVector& a, const FVector& b) {
-    const float dx = a.X - b.X, dy = a.Y - b.Y;
-    return std::sqrt(dx * dx + dy * dy);
-}
-
-// Whether `p` is clear of the host's player and of every puppet this peer holds.
-bool ClearOfPlayers(const FVector& p, const FVector& host) {
-    if (Flat(p, host) < kClearCm) return false;
-    for (uint8_t i = 0; i < coop::players::kMaxPeers; ++i) {
-        coop::RemotePlayer* r = coop::players::Registry::Get().Puppet(i);
-        FVector at{};
-        if (r && r->valid() && r->actor() && E::TryGetActorLocation(r->actor(), at) && Flat(p, at) < kClearCm) return false;
-    }
-    return true;
-}
-
-// Game thread: the second ATV, born on the NavMesh at a bearing and distance from the base ATV that no player stands near.
-bool SpawnApart(const std::wstring& baseKey, ue_wrap::CachedObjRef& out, std::string& why) {
-    void* me = coop::players::Registry::Get().Local();
-    coop::atv_sync::TableView tv;
-    FVector mine{}, base{};
-    if (!me || !E::TryGetActorLocation(me, mine) || !coop::atv_sync::ReadTable(baseKey, tv) ||
-        !E::TryGetActorLocation(tv.actor, base)) {
-        why = "the host's player or the base ATV does not read a place";
-        return false;
-    }
-    for (const float ring : kRingsCm) {
-        for (int d = 0; d < kBearings; ++d) {
-            const float a = static_cast<float>(d) * 6.2831853f / static_cast<float>(kBearings);
-            const FVector pt{base.X + ring * std::cos(a), base.Y + ring * std::sin(a), base.Z + SN::kLiftCm};
-            if (!ClearOfPlayers(pt, mine)) continue;
-            SN::Spawned sp;
-            if (SN::SpawnAtNav(me, pt, sp)) {
-                out.Set(sp.actor);
-                return true;
-            }
-            if (!sp.noNav) {
-                why = std::string(sp.what) + ": " + sp.got;
-                return false;
-            }
-        }
-    }
-    why = "no NavMesh point at any of 8 bearings and 4 distances from the base ATV is clear of the players";
-    return false;
-}
 
 std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
 
@@ -98,7 +42,8 @@ bool UnadoptedKept(const DE::Rec& r, int32_t tag) { return r.i2 == tag && r.i1 !
 bool SpawnSecondAtv(Ctx& c, std::string& why) {
     ue_wrap::CachedObjRef atv;
     bool spawned = false;
-    OnGt([&] { spawned = SpawnApart(c.key, atv, why); });
+    int next = 0;
+    OnGt([&] { spawned = SN::SpawnApart(c.key, atv, why, next); });
     if (!spawned) return false;
     std::wstring key;
     const char* bad = nullptr;

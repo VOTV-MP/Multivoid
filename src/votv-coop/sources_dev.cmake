@@ -561,6 +561,13 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_engine_drill.cpp
     src/coop/dev/atv_probe.cpp
     src/coop/dev/atv_seat.cpp
+    src/coop/dev/atv_seat_drill.cpp
+    src/coop/dev/atv_seat_drill_client.cpp
+    src/coop/dev/atv_seat_drill_host.cpp
+    src/coop/dev/atv_seat_drill_reads.cpp
+    src/coop/dev/atv_seat_drill_script.cpp
+    src/coop/dev/atv_seat_drill_steps.cpp
+    src/coop/dev/atv_seat_drill_view.cpp
     src/coop/dev/atv_tire_probe.cpp
     src/coop/dev/pinecone_probe.cpp
     src/coop/dev/event_trigger.cpp

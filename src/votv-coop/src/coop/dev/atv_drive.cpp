@@ -135,23 +135,31 @@ bool TurboOff(const std::wstring& key, std::string& why) {
     return PressAtv(key, L"InpActEvt_atv_turbo_K2Node_InputActionEvent_13", why);
 }
 
-namespace {
-
-// The seated player drives: the brake off (a parked ATV sits on its handbrake), the turbo up, then the throttle key `down`
-// pressed and held until the driver's own fuel has fallen or the bound runs out.
-bool HoldThrottle(const std::wstring& key, const wchar_t* down, std::string& why) {
+// A parked ATV sits on its handbrake, so the brake goes off first. The ATV's reverse is its own `atv_back` action: the press sets
+// input_back, which the tick reads as the opposite sign of the forward axis.
+bool ThrottleDown(const std::wstring& key, bool forward, std::string& why) {
     bool braked = false, turbo = false;
-    float fuel0 = -1.f;
     OnGt([&] {
         void* atv = Atv(key);
         braked = atv && ue_wrap::atv::GetBrake(atv);
         turbo = atv && ue_wrap::atv::GetTurbo(atv);
-        if (atv) ReadFloat(atv, L"fuel", fuel0);
     });
     if (braked && !Brake(key, why)) return false;
     // Step 5 leaves the turbo key down; at turbo speed the ATV struck something within 2 s and threw its driver out (f3-green).
     if (turbo && !TurboOff(key, why)) return false;
-    if (!PressAtv(key, down, why)) return false;
+    return PressAtv(key, forward ? L"InpActEvt_atv_forward_K2Node_InputActionEvent_4" : L"InpActEvt_atv_back_K2Node_InputActionEvent_6",
+                    why);
+}
+
+namespace {
+
+// The seated player drives: the key pressed and held until the driver's own fuel has fallen or the bound runs out.
+bool HoldThrottle(const std::wstring& key, bool forward, std::string& why) {
+    float fuel0 = -1.f;
+    OnGt([&] {
+        if (void* atv = Atv(key)) ReadFloat(atv, L"fuel", fuel0);
+    });
+    if (!ThrottleDown(key, forward, why)) return false;
     // Decided on whichever comes first: the driver's own fuel falls, or the driver is out of the seat (nothing burns then).
     bool thrown = false;
     const bool burned = PS::WaitFor("the driver's own fuel falls", kBurnS, [&] {
@@ -168,7 +176,7 @@ bool HoldThrottle(const std::wstring& key, const wchar_t* down, std::string& why
 
 // The throttle stays down for the step; DriveOff lets it go.
 bool DriveOn(const std::wstring& key, std::string& why) {
-    return HoldThrottle(key, L"InpActEvt_atv_forward_K2Node_InputActionEvent_4", why);
+    return HoldThrottle(key, true, why);
 }
 
 void DriveOff(const std::wstring& key) {
@@ -176,10 +184,9 @@ void DriveOff(const std::wstring& key) {
     PressAtv(key, L"InpActEvt_atv_forward_K2Node_InputActionEvent_5", unused);
 }
 
-// The ATV's reverse is its own `atv_back` action: the press sets input_back, which the tick reads as the opposite sign of the
-// forward axis; DriveBackOff is the release.
+// The reverse key down; DriveBackOff is the release.
 bool DriveBack(const std::wstring& key, std::string& why) {
-    return HoldThrottle(key, L"InpActEvt_atv_back_K2Node_InputActionEvent_6", why);
+    return HoldThrottle(key, false, why);
 }
 
 void DriveBackOff(const std::wstring& key) {

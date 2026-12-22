@@ -56,9 +56,11 @@ bool PressAtv(const std::wstring& key, const wchar_t* fn, std::string& why);
 bool Brake(const std::wstring& key, std::string& why);       // the brake key
 bool TurboOff(const std::wstring& key, std::string& why);    // the turbo key up
 bool Leave(const std::wstring& key, std::string& why);       // the dismount key
-bool DriveOn(const std::wstring& key, std::string& why);     // the brake off and the throttle key down
+bool DriveOn(const std::wstring& key, std::string& why);     // the brake off and the throttle key down, until fuel burns
+// The brake off and the throttle (or the reverse) key down, returned at once: the caller watches the drive from its first metre.
+bool ThrottleDown(const std::wstring& key, bool forward, std::string& why);
 void DriveOff(const std::wstring& key);                      // the throttle key up
-bool DriveBack(const std::wstring& key, std::string& why);   // the brake off and the reverse key down
+bool DriveBack(const std::wstring& key, std::string& why);   // the same on the reverse key
 void DriveBackOff(const std::wstring& key);                  // the reverse key up
 
 }  // namespace coop::dev::atv_drive

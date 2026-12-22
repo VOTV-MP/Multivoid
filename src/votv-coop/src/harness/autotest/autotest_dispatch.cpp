@@ -14,6 +14,7 @@
 #include "coop/dev/atv_cut_drill.h"
 #include "coop/dev/atv_engine_drill.h"
 #include "coop/dev/atv_riders_drill.h"
+#include "coop/dev/atv_seat_drill.h"
 #include "coop/dev/cremator_drill.h"
 #include "coop/dev/bulk_record_drill.h"
 #include "coop/dev/drive_box_drill.h"
@@ -347,6 +348,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::atv_engine_drill, "ATV engine drill", &coop::dev::atv_engine_drill::Thread, role);
     // An ATV's copy cut to its author's pose: it takes the author's motion and keeps none of its own.
     SpawnIfEnum(coop::config_registry::rows::atv_cut_drill, "ATV cut drill", &coop::dev::atv_cut_drill::Thread, role);
+    // The ATV's passenger seats: the clients take the seats of an ATV the host drives, green and its reds.
+    SpawnIfEnum(coop::config_registry::rows::atv_seat_drill, "ATV seat drill", &coop::dev::atv_seat_drill::Thread, role);
     SpawnIfEnum(coop::config_registry::rows::media_device_drill, "media device drill", &MediaDeviceDrillThread, role);
     // A light's and the hot plate's switch: the client's press is asked of the host, a joiner is sent every switch.
     SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
