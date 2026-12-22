@@ -34,6 +34,7 @@ constexpr size_t kShownNames = 5;      // unknown keys named before the rest are
 
 std::atomic<bool> g_armed{false};
 bool g_checked = false;                // game thread: this run's check has run
+std::atomic<uint32_t> g_checks{0};     // how many checks have run, for the drill to wait on
 
 // What the Tidy up just pressed did, said over the findings that remain.
 enum class Tidied { NotPressed, Done, NotText, ReadFailed, WriteFailed };
@@ -275,6 +276,7 @@ void OnMainMenuFrame(void* /*menu*/) {
     if (g_checked || !g_armed.load(std::memory_order_acquire) || coop::join_progress::Active()) return;
     g_checked = true;
     Sync();
+    g_checks.fetch_add(1, std::memory_order_release);
 }
 
 }  // namespace
@@ -282,5 +284,9 @@ void OnMainMenuFrame(void* /*menu*/) {
 void Arm() { g_armed.store(true, std::memory_order_release); }
 
 void Init() { coop::multiplayer_menu::mainFrame.Add(&OnMainMenuFrame); }
+
+void DevRecheck() { g_checked = false; }
+
+uint32_t DevChecks() { return g_checks.load(std::memory_order_acquire); }
 
 }  // namespace ui::settings_check_dialog

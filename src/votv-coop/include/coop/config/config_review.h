@@ -52,4 +52,9 @@ struct ReformatOutcome {
 };
 ReformatOutcome ReformatNow();
 
+// [dev] For the settings-check drill: the sweep and the tidy work on the file at `path` instead of multivoid.ini, until
+// this is called with an empty path. `keepDiffering` makes the tidy leave a differing duplicate as it was (the drill's
+// red arm). Any thread.
+void DevUseFile(const std::wstring& path, bool keepDiffering);
+
 }  // namespace coop::config_review

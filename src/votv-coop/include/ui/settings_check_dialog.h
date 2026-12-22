@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ui::settings_check_dialog {
 
 // The boot sweep has run: the next main-menu tick may check its findings. Any thread.
@@ -15,5 +17,11 @@ void Arm();
 
 // Subscribes to the main menu's tick. Once, from the harness, at boot.
 void Init();
+
+// [dev] For the settings-check drill, game thread: the next main-menu tick checks again, as the run's first did.
+void DevRecheck();
+
+// [dev] How many checks have run (any thread).
+uint32_t DevChecks();
 
 }  // namespace ui::settings_check_dialog

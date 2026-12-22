@@ -167,6 +167,9 @@ void SessionLayerPutNoNotify(const config_registry::Row* row, const std::string&
 // else the row's DefaultText, or a fail-closed row's fail value, logged without the value. `why`
 // names the caller in that line.
 std::string SessionSafe(const config_registry::Row* row, const std::string& raw, const char* why);
+// The reformat of the ini at `path` under the ini lock, for the review of a file that is not multivoid.ini.
+// `keepDiffering` leaves a differing duplicate live (the settings-check drill's red arm).
+bool ReformatIniAtPath(const std::wstring& path, ReformatStats& stats, bool keepDiffering);
 // SetValue's whole body, with the ini to write as a parameter: SetValue passes LiveIniPath(), the
 // selftest a scratch file.
 SetResult SetValueAt(const std::wstring& iniPath, const config_registry::Row* row,

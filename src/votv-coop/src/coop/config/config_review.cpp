@@ -18,6 +18,8 @@ namespace {
 
 std::mutex g_mu;
 std::vector<Row> g_rows;
+std::wstring g_devFile;         // [dev] the file reviewed instead of multivoid.ini; empty: multivoid.ini
+bool g_devKeepDiffering = false;
 
 std::string LowerAscii(std::string s) {
     for (char& c : s) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
@@ -30,10 +32,22 @@ std::string DisplayValue(const std::string& v) {
     return coop::config::internal::CookIniValue(v, true);
 }
 
+// The lines of a file that is not multivoid.ini, with ListLiveIniLines's codes.
+int ListFileLines(const std::wstring& path, std::vector<std::string>& out, coop::config::IniFault& fault) {
+    std::lock_guard<std::mutex> lk(coop::config::internal::IniMutex());
+    return static_cast<int>(coop::config::internal::ScanIniFile(
+        path, [&](const std::string& line) { out.push_back(line); }, &fault));
+}
+
 void SweepInto(std::vector<Row>& rows) {
     std::vector<std::string> lines;
     coop::config::IniFault fault{};
-    const int scan = coop::config::ListLiveIniLines(lines, &fault);
+    std::wstring devFile;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        devFile = g_devFile;
+    }
+    const int scan = devFile.empty() ? coop::config::ListLiveIniLines(lines, &fault) : ListFileLines(devFile, lines, fault);
     if (scan == 2) {  // Unreadable: the ini layer dropped out for this launch
         Row r;
         r.type = Row::Type::IniUnreadable;
@@ -212,13 +226,27 @@ void GetSnapshot(std::vector<Row>& out) {
 ReformatOutcome ReformatNow() {
     ReformatOutcome o;
     coop::config::ReformatStats st;
-    o.ok = coop::config::ReformatLiveIni(st);
+    std::wstring devFile;
+    bool keepDiffering = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        devFile = g_devFile;
+        keepDiffering = g_devKeepDiffering;
+    }
+    o.ok = devFile.empty() ? coop::config::ReformatLiveIni(st)
+                           : coop::config::internal::ReformatIniAtPath(devFile, st, keepDiffering);
     o.collapsed = st.collapsed;
     o.placed = st.placed;
     o.retired = st.retired;
     o.fault = st.fault;
     if (o.ok) RunBootSweep();
     return o;
+}
+
+void DevUseFile(const std::wstring& path, bool keepDiffering) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_devFile = path;
+    g_devKeepDiffering = keepDiffering;
 }
 
 }  // namespace coop::config_review

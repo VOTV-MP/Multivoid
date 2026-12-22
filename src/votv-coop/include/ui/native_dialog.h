@@ -87,6 +87,9 @@ void* ButtonWidget(Role role);
 void* CheckWidget(size_t index);
 void* WindowWidget();
 
+// For a drill, game thread: the texts of the body lines of the dialog up now, in order; empty when none is up.
+std::vector<std::string> BodyTexts();
+
 // For a drill, game thread: whether a click would answer now (the dialog is up, the window since its appearance has passed, and
 // the last press is older than the double-click time, so the next one begins a burst of its own); and how many clicks on a
 // button the rule has ignored, over every dialog since the process began.

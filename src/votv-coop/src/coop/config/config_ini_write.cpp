@@ -331,7 +331,8 @@ bool RemoveIniKeyAtPath(const std::wstring& path, const char* key, int& removed)
 }
 }  // namespace internal
 
-static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
+// `keepDiffering` leaves a differing duplicate as it was: the settings-check drill's red arm, false for every other caller.
+static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool keepDiffering = false) {
     std::vector<std::string> lines;
     if (internal::ScanIniFile(path, [&](const std::string& l) { lines.push_back(l); },
                               &stats.fault) != IniScan::Ok) {
@@ -388,6 +389,7 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats) {
         bool identical = true;
         for (size_t j = 1; j < g.second.size(); ++j)
             if (cls[g.second[j]].value != cls[g.second[0]].value) { identical = false; break; }
+        if (!identical && keepDiffering) continue;
         for (size_t j = 1; j < g.second.size(); ++j) {
             const size_t idx = g.second[j];
             if (identical) {
@@ -499,6 +501,13 @@ bool ReformatLiveIni(ReformatStats& stats) {
     std::lock_guard<std::mutex> lk(internal::IniMutex());
     return ReformatIniAt(internal::LiveIniPath(), stats);
 }
+
+namespace internal {
+bool ReformatIniAtPath(const std::wstring& path, ReformatStats& stats, bool keepDiffering) {
+    std::lock_guard<std::mutex> lk(IniMutex());
+    return ReformatIniAt(path, stats, keepDiffering);
+}
+}  // namespace internal
 
 bool SelftestReformat(const std::wstring& path, ReformatStats& stats) {
     return ReformatIniAt(path, stats);

@@ -453,6 +453,13 @@ void* CheckWidget(size_t index) { return g_active && index < g_cur.checks.size()
 
 void* WindowWidget() { return g_active ? g_cur.window : nullptr; }
 
+std::vector<std::string> BodyTexts() {
+    std::vector<std::string> out;
+    if (!g_active) return out;
+    for (const Line& line : g_cur.spec.body) out.push_back(line.text);
+    return out;
+}
+
 bool TakesClicks() {
     if (!g_active) return false;
     if (ComesTooSoon(static_cast<uint32_t>(::GetTickCount()), g_cur.appearedMs, Window())) return false;
