@@ -316,12 +316,19 @@ void NameCases(Checker& check) {
           "the folders every machine has");
     check(user("at C:\\Users\\O'Neil\\x") == "at C:\\Users\\user#3\\x", "a quote in the name");
     check(user("copy 'C:\\Users\\Bob' ok") == "copy 'C:\\Users\\user#1' ok", "the quote that opened the path ends it");
+    check(user("copy 'C:\\Users\\O'Neil\\x' ok") == "copy 'C:\\Users\\user#3\\x' ok", "a quote in the name of a quoted path");
+    check(user("copy 'C:\\Users\\O'Neil' ok") == "copy 'C:\\Users\\user#3' ok", "a quote in the name that ends a quoted path");
+    check(user("open 'C:\\Users\\Bob' failed for " + L::Name("Alice") + " see D:\\x").find("Alice") == std::string::npos,
+          "a mark after a quoted path keeps its rule");
+    check(user("C:\\Users\\Bob, " + L::Name("Alice") + " D:\\x").find("Alice") == std::string::npos, "and after a comma");
+    check(user("from 'C:\\Users\\Bob' to 'D:\\y'") == "from 'C:\\Users\\user#1' to 'D:\\y'", "a second quoted path");
     check(user("C:\\Users\\Bob:x C:\\Users\\Bob*y C:\\Users\\Bob?z") == "C:\\Users\\user#1:x C:\\Users\\user#1*y C:\\Users\\user#1?z",
           "a byte Windows forbids ends the name");
     check(user("D:\\Users\\Bob\\x") == "D:\\Users\\user#1\\x", "any drive");
     check(user("C:\\Users\\Pat Example\\x") == "%USERPROFILE%\\x", "the reporter's own folder is still its token");
     check(user("C:\\MyUsers\\Bob\\x") == "C:\\MyUsers\\Bob\\x", "a folder that only ends in Users");
-    check(users.Counts().users == 10, "users counted by replacement");
+    check(user("'C:\\Users\\Bob' next D:\\Users\\Ann\\x") == "'C:\\Users\\user#1' next D:\\Users\\user#2\\x", "a bare path after a quoted one");
+    check(users.Counts().users == 17, "users counted by replacement");
 
     Redactor ends(fx);
     const auto end = [&](const std::string& in) { return ends.Apply(in); };

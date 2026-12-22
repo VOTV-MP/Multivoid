@@ -29,6 +29,7 @@ constexpr std::string_view kOpen = ue_wrap::log::kAddrOpen;
 constexpr std::string_view kNameOpen = ue_wrap::log::kNameOpen;
 constexpr std::string_view kTextOpen = ue_wrap::log::kTextOpen;
 constexpr std::string_view kClose = ue_wrap::log::kAddrClose;
+constexpr std::string_view kMarkBegin = kOpen.substr(0, 3);   // U+27E8, which all three open with
 constexpr size_t kNone = std::string_view::npos;
 
 bool IsDigit(char c) { return c >= '0' && c <= '9'; }
@@ -178,12 +179,32 @@ bool SlashBeforeQuote(std::string_view l, size_t from) {
     return false;
 }
 
+// A byte, other than the slashes, that Windows forbids in a file name.
+bool IsForbiddenInName(char c) {
+    return c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|';
+}
+
+// Whether the quote at `at`, in a path a quote opened, closes it: no letter, digit or non-ASCII character
+// follows, and no slash does before the next quote, forbidden byte or mark. An apostrophe before a space
+// in a path that ends at this folder (`'C:\Users\O' Brien'`) reads as the close.
+bool QuoteCloses(std::string_view l, size_t at) {
+    for (size_t k = at + 1; k < l.size(); ++k) {
+        const char c = l[k];
+        if (c == '\'' || c == '\r' || c == '\n' || IsForbiddenInName(c) || StartsWith(l.substr(k), kMarkBegin)) return true;
+        if (IsSlash(c)) return false;
+        if (k == at + 1 && (IsAsciiLetter(c) || IsDigit(c) || static_cast<unsigned char>(c) >= 0x80)) return false;
+    }
+    return true;
+}
+
 // `<sep>Users<sep>SEGMENT` with `at` on the first slash of the first separator, a separator being any run
 // of slashes of either kind (a path escaped twice has four) and "Users" in any ASCII case. The segment
-// ends at a slash, at a byte Windows forbids in a file name, at a control byte, at the line's end, at a
-// single quote only when that quote opened the path (`'C:\Users\O'Neil\x'` is a name with a quote in it),
-// and at `)`, `]`, `,` or `;` that a space or the line's end follows when no slash follows it before the
-// next quote ("Smith, John\x" stays whole). False when the text there is no such path.
+// ends at a slash, at a byte Windows forbids in a file name, at a control byte, at a mark (whose value has
+// its own rule), at the line's end, at a single quote only when that quote opened the path and this one
+// closes it (`'C:\Users\O'Neil'` is a name with a quote in it), and at `)`, `]`, `,` or `;` that a space or
+// the line's end follows when no slash follows it before the next quote. Windows allows none of those four
+// but `)` in an account's name, so a folder that ends its line there is cut at that byte. False when the
+// text there is no such path.
 bool UsersSegment(std::string_view l, size_t at, size_t& begin, size_t& end) {
     const size_t n = l.size();
     if (at >= n || !IsSlash(l[at]) || (at > 0 && IsSlash(l[at - 1]))) return false;
@@ -205,8 +226,9 @@ bool UsersSegment(std::string_view l, size_t at, size_t& begin, size_t& end) {
     size_t e = segBegin;
     while (e < n) {
         const unsigned char c = static_cast<unsigned char>(l[e]);
-        if (IsSlash(l[e]) || c < 0x20 || (quoteOpened && c == '\'')) break;
-        if (c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') break;
+        if (IsSlash(l[e]) || c < 0x20 || StartsWith(l.substr(e), kMarkBegin) || StartsWith(l.substr(e), kClose)) break;
+        if (quoteOpened && c == '\'' && QuoteCloses(l, e)) break;
+        if (IsForbiddenInName(l[e])) break;
         if ((c == ')' || c == ']' || c == ',' || c == ';') && (e + 1 == n || l[e + 1] == ' ') &&
             !SlashBeforeQuote(l, e + 1))
             break;

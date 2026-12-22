@@ -150,9 +150,9 @@ void RefuseHand(uint8_t slot, uint32_t requestId, const SR::SaveRecord& record, 
         sl.handSaid = true;
         std::wstring name;
         SR::RecordName(record, name);
-        UE_LOGW("bury: slot %u's use %u refused as hand: the record names class '%ls' name '%ls'; the hand lane shows class '%ls' name '%s'; "
+        UE_LOGW("bury: slot %u's use %u refused as hand: the record names class '%ls' name '%ls'; the hand lane shows class '%ls' name '%ls'; "
                 "the test that failed: %s (HeldWithin's window %llu ms) -- said once per sender", static_cast<unsigned>(slot), requestId,
-                record.className.c_str(), name.c_str(), coop::hand_item::HeldClass(slot).c_str(), ue_wrap::log::Text(coop::hand_item::HeldName(slot)).c_str(), test,
+                record.className.c_str(), name.c_str(), coop::hand_item::HeldClass(slot).c_str(), coop::hand_item::HeldName(slot).c_str(), test,
                 static_cast<unsigned long long>(HC::kHandLagMs));
     }
     Refuse(slot, requestId, N::bury_reason::kHand);
