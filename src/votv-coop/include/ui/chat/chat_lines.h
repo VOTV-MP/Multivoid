@@ -10,6 +10,9 @@ namespace ui::chat_lines {
 // every tick; it returns at once while nothing is open, moving or waiting.
 void Tick();
 
+// The width the chat's lines take, in Slate units, which the typing bar takes too. False without a viewport.
+bool MeasureWidth(float& out);
+
 // The history shows and can be scrolled. False shuts it and follows the newest line again.
 void SetOpen(bool open);
 

@@ -11,7 +11,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
 #, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr "  ...（%1$d/%2$d）"
@@ -1356,7 +1356,7 @@ msgstr "这个游戏里没有表情符号。"
 msgid "Emoji are still loading..."
 msgstr "表情符号仍在加载..."
 
-#: src/ui/chat_emoji_picker.cpp
+#: src/ui/chat/chat_bar.cpp src/ui/chat_emoji_picker.cpp
 #, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "表情符号：点一个添加，或输入 : 加名称"
@@ -1366,7 +1366,7 @@ msgstr "表情符号：点一个添加，或输入 : 加名称"
 msgid "Empty it before putting it in a shared container."
 msgstr "放进共用容器之前，请先把它清空。"
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_bar.cpp src/ui/chat_input.cpp
 #, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = 发送，Esc = 关闭，上/下 = 历史记录"
@@ -3038,7 +3038,7 @@ msgstr "太阳位置"
 msgid "System default"
 msgstr "系统默认"
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"

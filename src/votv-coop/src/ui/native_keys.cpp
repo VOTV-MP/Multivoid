@@ -31,6 +31,7 @@ std::atomic<uint32_t> g_keysSeen{0};
 std::atomic<bool>     g_leftSeen{false};   // a press has been seen
 std::atomic<uint32_t> g_lastPressMs{0};    // GetMessageTime of the last press
 std::atomic<uint32_t> g_burstStartMs{0};   // GetMessageTime of the press that began the current burst
+std::atomic<uint32_t> g_leftPresses{0};    // presses seen
 
 int NavSlot(uintptr_t vk) {
     switch (vk) {
@@ -131,6 +132,8 @@ uint32_t MsSinceLeftPress() {
     return static_cast<uint32_t>(::GetTickCount()) - g_lastPressMs.load(std::memory_order_relaxed);
 }
 
+uint32_t LeftPresses() { return g_leftPresses.load(std::memory_order_relaxed); }
+
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
         // The time the message carries is the time of the press, not of the moment this procedure handles it: a press made
@@ -141,6 +144,7 @@ bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
             g_burstStartMs.store(now, std::memory_order_relaxed);
         g_lastPressMs.store(now, std::memory_order_relaxed);
         g_leftSeen.store(true, std::memory_order_relaxed);
+        g_leftPresses.fetch_add(1, std::memory_order_relaxed);
         TellCaretMoved();
         return false;
     }

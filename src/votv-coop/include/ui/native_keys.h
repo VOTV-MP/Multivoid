@@ -67,6 +67,10 @@ bool LeftPressSeen();
 uint32_t LeftBurstStartMs();
 uint32_t MsSinceLeftPress();
 
+// How many left presses the window procedure has seen, so that a sink told CaretMoved tells a press from a caret key: a
+// press moved the count. Any thread.
+uint32_t LeftPresses();
+
 // Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's
 // navigation keys and the left button's presses, and drops a press in progress when the window loses the keyboard, whose release
 // it will never see. True when a modal key sink consumed the message (the caller drops it: the game must not see it); a key

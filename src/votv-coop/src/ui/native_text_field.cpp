@@ -288,8 +288,11 @@ void SetOnChange(Field* f, Callback cb, void* ctx) {
 
 bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_tookPress; }
 
+// Only a box without the keyboard asks for it: the engine hands the focus to the text inside the box, so a second ask takes it
+// from that text and gives it back, and the text commits as moved. An owner that answers the move with Focus would then never
+// leave the drain that runs its answer.
 void Focus(Field* f) {
-    if (f) U::SetUserFocus(f->edit);
+    if (f && !Focused(f)) U::SetUserFocus(f->edit);
 }
 
 bool Focused(const Field* f) {

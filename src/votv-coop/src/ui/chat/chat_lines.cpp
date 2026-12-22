@@ -727,6 +727,13 @@ void Tick() {
     if (!g_paused) RunAnimations();   // under the pause menu nothing of the chat is drawn
 }
 
+bool MeasureWidth(float& out) {
+    Metrics metrics;
+    if (!ReadMetrics(metrics)) return false;
+    out = metrics.width;
+    return true;
+}
+
 void SetOpen(bool open) {
     if (open == g_open) return;
     g_open = open;

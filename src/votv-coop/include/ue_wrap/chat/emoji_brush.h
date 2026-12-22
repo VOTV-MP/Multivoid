@@ -7,7 +7,9 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace ue_wrap::chat_emoji {
 
@@ -22,6 +24,12 @@ BrushState BrushTable();
 // The brush of the emoji `shortcode` names (any case), the address of the FSlateBrush inside the pinned table's row, valid
 // while the process lives. Null when the table is not Ready or has no such row.
 const void* BrushFor(std::string_view shortcode);
+
+// Every shortcode of the table, as the table writes it and in its order. Empty until Ready.
+const std::vector<std::string>& Names();
+
+// The shortcodes that begin with `prefix`, then those that hold it elsewhere (any case), each part in the table's order.
+std::vector<std::string> Suggest(std::string_view prefix);
 
 // Increments when the table becomes Ready, for a cache of anything built from a line's shortcodes.
 uint32_t BrushRevision();

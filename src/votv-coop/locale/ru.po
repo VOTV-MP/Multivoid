@@ -8,7 +8,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
 #, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr "  ... (%1$d/%2$d)"
@@ -1369,7 +1369,7 @@ msgstr "Эмодзи недоступны в этой игре."
 msgid "Emoji are still loading..."
 msgstr "Эмодзи ещё загружаются..."
 
-#: src/ui/chat_emoji_picker.cpp
+#: src/ui/chat/chat_bar.cpp src/ui/chat_emoji_picker.cpp
 #, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "Эмодзи: щёлкните, чтобы добавить, или введите : и название"
@@ -1379,7 +1379,7 @@ msgstr "Эмодзи: щёлкните, чтобы добавить, или вв
 msgid "Empty it before putting it in a shared container."
 msgstr "Опустошите его, прежде чем класть в общий контейнер."
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_bar.cpp src/ui/chat_input.cpp
 #, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = отправить, Esc = закрыть, Вверх/Вниз = история"
@@ -3070,7 +3070,7 @@ msgstr "Положение солнца"
 msgid "System default"
 msgstr "Системное по умолчанию"
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелчок = подставить"

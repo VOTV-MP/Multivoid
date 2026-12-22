@@ -7,7 +7,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
 #, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr ""
@@ -1195,7 +1195,7 @@ msgstr ""
 msgid "Emoji are still loading..."
 msgstr ""
 
-#: src/ui/chat_emoji_picker.cpp
+#: src/ui/chat/chat_bar.cpp src/ui/chat_emoji_picker.cpp
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr ""
 
@@ -1203,7 +1203,7 @@ msgstr ""
 msgid "Empty it before putting it in a shared container."
 msgstr ""
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_bar.cpp src/ui/chat_input.cpp
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr ""
 
@@ -2566,7 +2566,7 @@ msgstr ""
 msgid "System default"
 msgstr ""
 
-#: src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr ""
 
