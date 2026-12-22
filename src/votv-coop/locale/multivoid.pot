@@ -458,6 +458,16 @@ msgstr[1] ""
 msgid "%s (latest)"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, c-format
+msgid "%s (now: allowed)"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, c-format
+msgid "%s (now: not allowed)"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 #, c-format
 msgid "%s (without passwords)"

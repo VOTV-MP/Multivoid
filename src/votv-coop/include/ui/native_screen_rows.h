@@ -31,8 +31,8 @@ bool BuildRow(void* section, const wchar_t* label, Row& out);
 
 // A value button in `row`: a flat button around a small light box that shows its current answer (`text`) centred, and
 // flips between its answers when clicked. The caller binds its click and sets the new text on each flip
-// (SetValueText). Null when a widget did not spawn.
-void* BuildValueButton(const Row& row, const wchar_t* text);
+// (SetValueText). `width` is for a row whose answers do not fit kComboW. Null when a widget did not spawn.
+void* BuildValueButton(const Row& row, const wchar_t* text, float width = kComboW);
 void SetValueText(void* valueButton, const wchar_t* text);
 
 // A check button in `row`: a flat button around an image, kCheckPx square. `outImage` is what SetCheck paints. Null when a widget

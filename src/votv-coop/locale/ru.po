@@ -469,6 +469,16 @@ msgstr[2] "%llu серверов"
 msgid "%s (latest)"
 msgstr "%s (последняя)"
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "%s (now: allowed)"
+msgstr "%s (сейчас: разрешено)"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "%s (now: not allowed)"
+msgstr "%s (сейчас: запрещено)"
+
 #: src/ui/bug_report_pane.cpp
 #, fuzzy, c-format
 msgid "%s (without passwords)"

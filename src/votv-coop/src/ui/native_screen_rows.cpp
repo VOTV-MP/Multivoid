@@ -70,7 +70,7 @@ bool BuildRow(void* section, const wchar_t* label, Row& out) {
     return out.label != nullptr;
 }
 
-void* BuildValueButton(const Row& row, const wchar_t* text) {
+void* BuildValueButton(const Row& row, const wchar_t* text, float width) {
     if (!row.controls) return nullptr;
     void* const box = NS::Spawn(L"SizeBox", row.controls);
     void* const btn = box ? NS::Spawn(P::name::ButtonClass, box) : nullptr;
@@ -84,7 +84,7 @@ void* BuildValueButton(const Row& row, const wchar_t* text) {
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 6.f, 0.f, 6.f, 0.f);
     }
     if (!U::WrapFlat(btn, face)) return nullptr;
-    U::SetSizeBoxWidth(box, kComboW);
+    U::SetSizeBoxWidth(box, width);
     U::SetSizeBoxHeight(box, kComboH);
     U::SetContent(box, btn);
     NS::AddHFill(row.controls, box, 0.f, NS::kRight, NS::kCenter);

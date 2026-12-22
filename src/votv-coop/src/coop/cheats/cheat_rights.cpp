@@ -23,6 +23,7 @@ namespace PH = coop::permissions::host;
 std::atomic<bool> g_sandbox{false};
 std::atomic<bool> g_rowMoved{true};
 std::atomic<coop::net::Session*> g_session{nullptr};
+uint32_t g_moves = 0;   // the passes on which Moved() answered true (game thread)
 
 void OnRowChanged() { g_rowMoved.store(true, std::memory_order_release); }
 
@@ -46,6 +47,19 @@ G::OwnAnswer OwnAnswerOf(const std::string& id) {
     return orNo ? G::OwnAnswer::Allowed : G::OwnAnswer::Denied;
 }
 
+// The entry the Players page writes: it holds everywhere. One bound to a context is a hand edit of the file.
+G::OwnAnswer PageEntryOf(const std::string& id) {
+    const coop::permissions::Holder* const user = PH::Live().FindUser(id);
+    if (!user) return G::OwnAnswer::Unset;
+    const char* const node = G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
+    const int64_t now = PH::NowSeconds();
+    for (const coop::permissions::Node& n : user->nodes.Nodes()) {
+        if (n.key != node || !n.contexts.Empty() || !coop::permissions::Applies(n, now)) continue;
+        return n.value ? G::OwnAnswer::Allowed : G::OwnAnswer::Denied;
+    }
+    return G::OwnAnswer::Unset;
+}
+
 G::CheatRights Decide(const std::string& id, bool owner, bool askNode) {
     // The host is answered before any entry is read: neither the setting nor a group's deny binds him.
     if (owner) return G::DecideCheatRights(true, G::OwnAnswer::Unset, G::CheatRow::No, false);
@@ -65,23 +79,17 @@ G::CheatRights OfSender(const coop::net::Session& s, uint8_t slot) {
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
 
-bool ReadPlayerEntry(int slot, G::OwnAnswer& out) {
+bool ReadPlayerRight(int slot, PlayerRight& out) {
     const coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || s->role() != coop::net::Role::Host || slot < 1 || slot >= coop::net::kMaxPeers)
         return false;
     const std::string id = s->ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration);
     if (id.empty()) return false;
-    out = G::OwnAnswer::Unset;
-    const coop::permissions::Holder* const user = PH::Live().FindUser(id);
-    if (!user) return true;
-    const char* const node = G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
-    const int64_t now = PH::NowSeconds();
-    // The entry the page writes holds everywhere; one bound to a context is a hand edit of the file, not shown here.
-    for (const coop::permissions::Node& n : user->nodes.Nodes()) {
-        if (n.key != node || !n.contexts.Empty() || !coop::permissions::Applies(n, now)) continue;
-        out = n.value ? G::OwnAnswer::Allowed : G::OwnAnswer::Denied;
-        break;
-    }
+    const G::CheatRow row = Row();
+    const bool sandbox = g_sandbox.load(std::memory_order_acquire);
+    out.entry = PageEntryOf(id);
+    out.ofEntry = G::DecideCheatRights(false, out.entry, row, sandbox);
+    out.inForce = G::DecideCheatRights(false, OwnAnswerOf(id), row, sandbox);
     return true;
 }
 
@@ -102,7 +110,10 @@ bool Moved() {
     const bool sandbox = ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
     const bool modeMoved = g_sandbox.exchange(sandbox, std::memory_order_acq_rel) != sandbox;
     const bool rowMoved = g_rowMoved.exchange(false, std::memory_order_acq_rel);
+    if (modeMoved || rowMoved) ++g_moves;
     return modeMoved || rowMoved;
 }
+
+uint32_t Moves() { return g_moves; }
 
 }  // namespace coop::cheats::rights

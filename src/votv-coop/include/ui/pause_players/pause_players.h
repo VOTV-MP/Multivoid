@@ -90,7 +90,7 @@ void ForgetDetails();
 // ui/pause_players/pause_players_right.cpp: the host's row for one player's right to the Sandbox menu and the cheats.
 bool BuildRightRow(void* column);
 void RightRefresh();          // follows the pick: collapsed where the host has no answer to give
-void RightFollow();           // a frame of the shown page: repaints when the permission model changed
+void RightFollow();           // a frame of the shown page: repaints when the answer it shows may have changed
 void ForgetRightRow();
 
 }  // namespace detail

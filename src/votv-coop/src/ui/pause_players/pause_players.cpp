@@ -418,7 +418,7 @@ void OnPauseFrame(void* menu) {
     if (!g_menu.Is(menu)) return;
     Validate();
     if (!g_owner.Shown() || !g_pageBuilt) return;
-    // The permission model announces no change, so the shown page compares its count, one integer.
+    // The permission model announces no change, so the shown page compares its count and the rights', two integers.
     detail::RightFollow();
     if (ui::skin_thumbs::Pending() == 0) return;
     ui::skin_thumbs::Tick(true);

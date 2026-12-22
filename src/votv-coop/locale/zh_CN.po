@@ -458,6 +458,16 @@ msgstr[0] "%llu 个服务器"
 msgid "%s (latest)"
 msgstr "%s（最新）"
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "%s (now: allowed)"
+msgstr "%s（当前：允许）"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy, c-format
+msgid "%s (now: not allowed)"
+msgstr "%s（当前：不允许）"
+
 #: src/ui/bug_report_pane.cpp
 #, fuzzy, c-format
 msgid "%s (without passwords)"

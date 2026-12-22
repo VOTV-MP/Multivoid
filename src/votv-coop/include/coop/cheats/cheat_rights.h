@@ -18,10 +18,18 @@ namespace coop::cheats::rights {
 // Cache the session; the Players page asks by slot. Once, at boot.
 void Install(coop::net::Session* session);
 
-// The host's own entry about the player in `slot` (1..), as his page shows and writes it: the node on that player's own
-// holder, not what a group or a wildcard gives him. False where this machine hosts no session, and for a player with no
-// proved id.
-bool ReadPlayerEntry(int slot, coop::permissions::grants::OwnAnswer& out);
+// What the host's page shows about one player.
+struct PlayerRight {
+    // The host's own entry on him, which the page writes: the node on that player's own holder, bound to no context.
+    coop::permissions::grants::OwnAnswer entry = coop::permissions::grants::OwnAnswer::Unset;
+    coop::permissions::grants::CheatRights ofEntry;   // what that entry and the host's setting alone would give
+    // What he holds now, as the grants bits carry it: groups, wildcards, bound and temporary entries included.
+    coop::permissions::grants::CheatRights inForce;
+};
+
+// The page's answer about the player in `slot` (1..). False where this machine hosts no session, and for a player with
+// no proved id.
+bool ReadPlayerRight(int slot, PlayerRight& out);
 
 // The rights of the player `id`; `owner` is true for the host's own id alone, which has both. An empty id that is not
 // the owner's has neither.
@@ -35,5 +43,8 @@ bool SenderMayUseMenu(const coop::net::Session& s, uint8_t slot);
 // Each pass of the host's grants tick: true when an answer may differ from the last pass for a reason the permission
 // model's revision does not carry, which is the host's setting or the running world's mode. It reads the mode.
 bool Moved();
+
+// How many of those passes answered true: a shown page compares it beside the model's revision.
+uint32_t Moves();
 
 }  // namespace coop::cheats::rights

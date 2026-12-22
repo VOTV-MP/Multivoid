@@ -375,6 +375,14 @@ msgid "%s (latest)"
 msgstr "[[%s (latest)]]"
 
 #, c-format
+msgid "%s (now: allowed)"
+msgstr "[[%s (now: allowed)]]"
+
+#, c-format
+msgid "%s (now: not allowed)"
+msgstr "[[%s (now: not allowed)]]"
+
+#, c-format
 msgid "%s (without passwords)"
 msgstr "[[%s (without passwords)]]"
 

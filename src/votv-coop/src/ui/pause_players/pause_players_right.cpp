@@ -2,8 +2,10 @@
 // player use the Sandbox menu and the cheats. See ui/pause_players/pause_players.h.
 //
 // Shown to the host alone, for another player whose id is proved. The button shows the host's own entry on the player
-// -- "As in Settings" with none, "Allowed", "Not allowed" -- and a press writes the next one through the permission
-// command a person types (/mv user ... permission set | unset), so it is stored, logged and told the same way.
+// -- "As in Settings" with none, "Allowed", "Not allowed" -- and, when what the player holds differs from what that
+// entry would give (a group, a wildcard, a bound or temporary entry, an unreadable permission file), what is in force:
+// "(now: allowed)" or "(now: not allowed)". A press writes the next entry through the permission command a person types
+// (/mv user ... permission set | unset), so it is stored, logged and told the same way.
 
 #include "ui/pause_players/pause_players.h"
 
@@ -29,6 +31,7 @@
 namespace ui::pause_players::detail {
 namespace {
 
+namespace CR = coop::cheats::rights;
 namespace G  = coop::permissions::grants;
 namespace NS = ui::native_screen;
 namespace NR = ui::native_screen_rows;
@@ -43,8 +46,22 @@ struct Widgets {
 };
 Widgets g_w;
 int      g_heldVis = -1;
-int      g_heldAnswer = -1;
+int      g_heldText = -1;         // the button's text as TextKey names it
 uint64_t g_paintedRevision = 0;   // the permission model's count the row was last painted from
+uint32_t g_paintedMoves = 0;      // and the count of the setting's and the world's mode's changes
+
+// The button holds the longest answer with its "(now: ...)" whole; the details column is 600 wide.
+constexpr float kButtonW = 320.f;
+
+// What the button says beyond the entry: nothing, or what the player holds where that differs from the entry's own.
+enum class Now : uint8_t { AsShown, Allowed, NotAllowed };
+
+Now NowOf(const CR::PlayerRight& r) {
+    if (r.inForce.sandboxMenu == r.ofEntry.sandboxMenu && r.inForce.cheats == r.ofEntry.cheats) return Now::AsShown;
+    return (r.inForce.sandboxMenu || r.inForce.cheats) ? Now::Allowed : Now::NotAllowed;
+}
+
+int TextKey(const CR::PlayerRight& r) { return static_cast<int>(r.entry) * 3 + static_cast<int>(NowOf(r)); }
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
@@ -56,23 +73,33 @@ const char* AnswerText(G::OwnAnswer a) {
     }
 }
 
+std::wstring ButtonText(const CR::PlayerRight& r) {
+    const char* const entry = AnswerText(r.entry);
+    const Now now = NowOf(r);
+    if (now == Now::AsShown) return Wide(entry);
+    char line[192];
+    const int n = now == Now::Allowed ? l10n::Fmt(line, sizeof(line), l10n::T("%s (now: allowed)"), entry)
+                                      : l10n::Fmt(line, sizeof(line), l10n::T("%s (now: not allowed)"), entry);
+    return Wide(n < 0 ? entry : line);
+}
+
 // The picked row the host may answer for, with his answer as it stands; null for any other.
-const M::Entry* Target(G::OwnAnswer& answer) {
+const M::Entry* Target(CR::PlayerRight& right) {
     const M::Entry* e = M::ByPlayerNo(M::PickedNo());
     if (!e || e->synthetic || e->isLocal || !M::ViewerIsHost()) return nullptr;
-    return coop::cheats::rights::ReadPlayerEntry(e->slot, answer) ? e : nullptr;
+    return CR::ReadPlayerRight(e->slot, right) ? e : nullptr;
 }
 
 void OnClicked(void*, void*) {
     if (!page_state::PageShown()) return;
-    G::OwnAnswer answer = G::OwnAnswer::Unset;
-    const M::Entry* e = Target(answer);
+    CR::PlayerRight right;
+    const M::Entry* e = Target(right);
     if (!e) return;
     const std::string head = "mv user #" + std::to_string(e->playerNo) + " permission ";
     const std::string node = G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
     // As in Settings -> Allowed -> Not allowed -> As in Settings.
-    if (answer == G::OwnAnswer::Unset) coop::command_sync::Submit(head + "set " + node + " true");
-    else if (answer == G::OwnAnswer::Allowed) coop::command_sync::Submit(head + "set " + node + " false");
+    if (right.entry == G::OwnAnswer::Unset) coop::command_sync::Submit(head + "set " + node + " true");
+    else if (right.entry == G::OwnAnswer::Allowed) coop::command_sync::Submit(head + "set " + node + " false");
     else coop::command_sync::Submit(head + "unset " + node);
 }
 
@@ -80,8 +107,9 @@ void OnClicked(void*, void*) {
 
 bool BuildRightRow(void* column) {
     g_w = Widgets{};
-    g_heldVis = g_heldAnswer = -1;
+    g_heldVis = g_heldText = -1;
     g_paintedRevision = 0;
+    g_paintedMoves = 0;
     void* const frame = NS::AddFramedBox(column, NS::RowBg(), 2.f);
     void* const hb = frame ? NS::Spawn(L"HorizontalBox", frame) : nullptr;
     if (!hb) return false;
@@ -94,7 +122,7 @@ bool BuildRightRow(void* column) {
         return false;
     NR::Row row;
     row.controls = hb;
-    g_w.button = NR::BuildValueButton(row, Wide(AnswerText(G::OwnAnswer::Unset)).c_str());
+    g_w.button = NR::BuildValueButton(row, Wide(AnswerText(G::OwnAnswer::Unset)).c_str(), kButtonW);
     if (!g_w.button || !WC::BindClicked(g_w.button, &OnClicked)) {
         UE_LOGE("pause_players: the row for a player's cheats right did not build or bind");
         return false;
@@ -106,23 +134,27 @@ bool BuildRightRow(void* column) {
 void RightRefresh() {
     if (!g_w.box) return;
     g_paintedRevision = coop::permissions::host::Revision();
-    G::OwnAnswer answer = G::OwnAnswer::Unset;
-    const bool shown = Target(answer) != nullptr;
+    g_paintedMoves = CR::Moves();
+    CR::PlayerRight right;
+    const bool shown = Target(right) != nullptr;
     cache::PutVisible(g_w.box, g_heldVis, shown ? 0 : 1);
-    if (!shown || g_heldAnswer == static_cast<int>(answer)) return;
-    NR::SetValueText(g_w.button, Wide(AnswerText(answer)).c_str());
-    g_heldAnswer = static_cast<int>(answer);
+    if (!shown || g_heldText == TextKey(right)) return;
+    NR::SetValueText(g_w.button, ButtonText(right).c_str());
+    g_heldText = TextKey(right);
 }
 
 void RightFollow() {
-    if (g_w.box && M::ViewerIsHost() && coop::permissions::host::Revision() != g_paintedRevision) RightRefresh();
+    if (g_w.box && M::ViewerIsHost() &&
+        (coop::permissions::host::Revision() != g_paintedRevision || CR::Moves() != g_paintedMoves))
+        RightRefresh();
 }
 
 void ForgetRightRow() {
     if (g_w.button) WC::Unbind(g_w.button);
     g_w = Widgets{};
-    g_heldVis = g_heldAnswer = -1;
+    g_heldVis = g_heldText = -1;
     g_paintedRevision = 0;
+    g_paintedMoves = 0;
 }
 
 }  // namespace ui::pause_players::detail
