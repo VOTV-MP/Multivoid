@@ -3128,6 +3128,9 @@ msgstr "[[nearest player]]"
 msgid "new"
 msgstr "[[new]]"
 
+msgid "new messages below"
+msgstr "[[new messages below]]"
+
 msgid "no microphone"
 msgstr "[[no microphone]]"
 

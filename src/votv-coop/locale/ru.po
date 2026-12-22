@@ -4926,6 +4926,10 @@ msgstr "ближайший игрок"
 msgid "new"
 msgstr "новый"
 
+#: src/ui/chat/chat_lines.cpp
+msgid "new messages below"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
 msgid "no microphone"

@@ -68,6 +68,7 @@ FnCache g_scrollGet  {L"ScrollBox",      L"GetScrollOffset",      nullptr, false
 FnCache g_scrollEnd  {L"ScrollBox",      L"GetScrollOffsetOfEnd", nullptr, false};
 FnCache g_scrollInto {L"ScrollBox",      L"ScrollWidgetIntoView", nullptr, false};
 FnCache g_scrollFrac {L"ScrollBox",      L"GetViewOffsetFraction", nullptr, false};
+FnCache g_scrollToEnd{L"ScrollBox",      L"ScrollToEnd",           nullptr, false};
 FnCache g_cachedGeom {L"Widget",         L"GetCachedGeometry",    nullptr, false};
 FnCache g_setEnabled {P::name::WidgetClass, P::name::WidgetSetIsEnabledFn, nullptr, false};
 FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",   nullptr, false};
@@ -183,6 +184,13 @@ bool ScrollOffset(void* scrollBox, float& out) {
     if (!Call(scrollBox, f)) return false;
     out = f.Get<float>(L"ReturnValue");
     return true;
+}
+
+bool ScrollToEnd(void* scrollBox) {
+    void* fn = Resolve(g_scrollToEnd);
+    if (!scrollBox || !fn) return false;
+    ParamFrame f(fn);
+    return Call(scrollBox, f);
 }
 
 bool ScrollOffsetOfEnd(void* scrollBox, float& out) {

@@ -4057,6 +4057,10 @@ msgstr ""
 msgid "new"
 msgstr ""
 
+#: src/ui/chat/chat_lines.cpp
+msgid "new messages below"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "no microphone"
 msgstr ""
