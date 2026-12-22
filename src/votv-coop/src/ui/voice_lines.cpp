@@ -239,7 +239,7 @@ Own RedKept(Own now, Own before) {
 Key Read(const coop::net::Session* session) {
     Key key;
     key.shown = session && session->running() && session->connected() && !ui::pause_menu_state::IsPauseMenuOpen() &&
-                VC::Started();
+                VC::Enabled();
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot)
         if (VC::HeardOnRadio(slot)) key.radio |= 1u << slot;
     key.own = OwnNow();

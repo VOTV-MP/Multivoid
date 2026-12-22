@@ -71,9 +71,8 @@ void OnDisconnect();
 PeerVoiceState PeerVoiceStateFor(int slot);
 VoiceIcon IconForSlot(int slot);   // remote-player priority chain
 VoiceIcon LocalHudIcon();          // local priority chain
-bool  Enabled();
 // Voice is on and its devices are open in this session.
-bool  Started();
+bool  Enabled();
 // Another player is heard here over the radio now; false for the own slot and with voice not started.
 bool  HeardOnRadio(int slot);
 // Push-to-talk: a talk key is held and no microphone opened; false with voice not started.

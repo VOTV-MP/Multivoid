@@ -267,7 +267,7 @@ void ListenHostTick(coop::net::Session& session) {
     }
     switch (g.phase) {
     case Phase::Wait: {
-        if (!VC::Started() || !player || !emitter || !ue_wrap::reflection::IsLive(emitter)) return;
+        if (!VC::Enabled() || !player || !emitter || !ue_wrap::reflection::IsLive(emitter)) return;
         if (DM::Count(kTag) <= g.base) return;   // the speaker's ready marker
         if (!session.IsSlotWorldReady(kSpeakerSlot)) return;   // the host's sends skip a slot until its world-ready lands
         if (arm == Arm::RadioFar) {

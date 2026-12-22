@@ -45,7 +45,7 @@ bool g_enabled = false;
 bool g_started = false;  // devices opened this session
 // Install's OWN idempotency latch, separate from g_started on purpose. g_started means
 // "the capture/playback devices are open" and the module's answers depend on that meaning
-// (Started(), LocalHudIcon() and the rest below), so it cannot
+// (Enabled(), LocalHudIcon() and the rest below), so it cannot
 // double as "Install has already decided". It never could: with voice.enabled=0 Install
 // returned BEFORE setting g_started, so every tick of subsystems::Install re-entered the
 // whole body -- re-resolving the config, clearing every peer's WireState, resetting
@@ -509,7 +509,6 @@ VoiceIcon LocalHudIcon() {
 }
 
 bool Enabled() { return g_enabled && g_started; }
-bool Started() { return g_enabled && g_started; }
 bool HeardOnRadio(int slot) {
     return g_started && slot != coop::players::Registry::Get().LocalPeerId() && g_playback.IsOnRadio(slot);
 }

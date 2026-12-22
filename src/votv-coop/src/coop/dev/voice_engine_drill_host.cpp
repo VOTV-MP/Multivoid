@@ -161,7 +161,7 @@ void HostTick(coop::net::Session& session) {
     const bool here = player && ue_wrap::reflection::IsLive(player) && emitter && ue_wrap::reflection::IsLive(emitter);
 
     if (g.phase == Phase::Wait) {
-        if (!here || !VC::Started()) return;
+        if (!here || !VC::Enabled()) return;
         if (ArmOf() != Arm::Switch && !VC::ThroughGame()) {
             Invalid("voice.through_game is off: this arm measures the engine voice");
             return;
