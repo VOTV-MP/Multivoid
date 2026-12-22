@@ -44,6 +44,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantEdit:
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
+    case ReliableKind::RdroneIntent:
+    case ReliableKind::RdroneControl:
     case ReliableKind::PictureWant:   // a client asks for the picture of an id the host announced
     case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CraftAsk:
@@ -295,6 +297,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodState:
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
+    case ReliableKind::RdroneState:
     case ReliableKind::PictureId:     // the host's picture table: no client authors a row
     case ReliableKind::PictureDeny:   // the host's refusal of a Want: no client authors one
     case ReliableKind::WindowDraw:    // the host's numbered draw of its window: no client authors one

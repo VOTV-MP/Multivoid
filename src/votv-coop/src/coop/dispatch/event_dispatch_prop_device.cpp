@@ -12,6 +12,7 @@
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/object_content/kinds/custom_picture.h"        // the host's picture table: PictureId, PictureWant, PictureDeny
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
+#include "coop/props/rdrone_sync.h"  // the recon drone's state, intents and flight controls, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/props/miner_bounds.h"  // what a mining rig can hold
@@ -231,6 +232,58 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::roomba_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::roomba_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::RdroneState: {
+        // RdroneState HOST->ALL (coop/props/rdrone_sync). Exact length and range check.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 ||
+            msg.payloadLen != sizeof(net::RdroneStatePayload)) {
+            UE_LOGW("event_feed: a recon drone state the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::RdroneStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || (p.flags & ~0x07u) != 0 || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0 ||
+            !std::isfinite(p.energy) || p.energy < 0.f || p.energy > 100.f) {
+            UE_LOGW("event_feed: a recon drone state malformed -- dropping");
+            break;
+        }
+        ::coop::rdrone_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::RdroneIntent: {
+        // RdroneIntent CLIENT->HOST (coop/props/rdrone_sync). Exact length and range check.
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::RdroneIntentPayload)) {
+            UE_LOGW("event_feed: a recon drone intent the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::RdroneIntentPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || p.op > 1 || p.value > 1 || p.pad[0] != 0 || p.pad[1] != 0) {
+            UE_LOGW("event_feed: a recon drone intent malformed from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        ::coop::rdrone_sync::OnIntent(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::RdroneControl: {
+        // RdroneControl CLIENT->HOST (coop/props/rdrone_sync). Exact length and bounds check.
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::RdroneControlPayload)) {
+            UE_LOGW("event_feed: a recon drone control the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::RdroneControlPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || !std::isfinite(p.forward) || !std::isfinite(p.rot) || !std::isfinite(p.up) ||
+            std::fabs(p.forward) > net::kMaxRdroneThrust || std::fabs(p.rot) > net::kMaxRdroneRot ||
+            std::fabs(p.up) > net::kMaxRdroneThrust) {
+            UE_LOGW("event_feed: a recon drone control out of range from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        ::coop::rdrone_sync::OnControl(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::GeneratorState:
