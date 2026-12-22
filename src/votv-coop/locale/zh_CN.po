@@ -1464,10 +1464,11 @@ msgstr "自由相机"
 msgid "Free camera: the host has not allowed this."
 msgstr "自由相机：房主不允许这样做。"
 
+# draft before the English changed: "Friends outside your network cannot reach your game (check the port)" -> "你的网络之外的朋友无法连接到你的游戏（请检查端口）"
 #: src/coop/session/host_code.cpp
-#, fuzzy
-msgid "Friends outside your network cannot reach your game (check the port)"
-msgstr "你的网络之外的朋友无法连接到你的游戏（请检查端口）"
+#, c-format
+msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
+msgstr ""
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2285,6 +2286,12 @@ msgstr "这只改变太阳的角度；上面的时钟才是事件和存档所依
 msgid "Open Settings"
 msgstr "打开设置"
 
+#: src/coop/session/host_start.cpp
+#, fuzzy, c-format
+#| msgid "Open port %u for friends outside your network."
+msgid "Open UDP port %u in your router for friends outside your network."
+msgstr "为你网络之外的好友开放端口 %u。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Open mic"
@@ -2294,11 +2301,6 @@ msgstr "开放麦克风"
 #, fuzzy
 msgid "Open port"
 msgstr "开放端口"
-
-#: src/coop/session/host_start.cpp
-#, fuzzy, c-format
-msgid "Open port %u for friends outside your network."
-msgstr "为你网络之外的好友开放端口 %u。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy

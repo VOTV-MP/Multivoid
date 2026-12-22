@@ -35,6 +35,7 @@ struct View {
     bool        renewBusy = false;      // a renew is in flight: the New code button is disabled
     bool        canRenew = false;       // New code is offered: a Code, services on, a master that is not cleartext
     bool        canRetry = false;       // Retry is offered: Unreachable or Refused, with something to run again, services on
+    uint16_t    openPort = 0;           // the UDP port a Direct listener of ours listens on; 0 for an Automatic game
 };
 
 const char* StateName(State s);
@@ -49,21 +50,22 @@ extern subscription::SubscriberList<> announceStepEnded;
 void Install();
 
 // The host session began (StartHostingWorld, game thread): clears the last session's state. `masterUrl` is the master this host will
-// announce to; ServicesOff and Insecure are decided from it here, before any request. `direct` is an Open port host, for the
-// closed-port notice of its hidden row.
-void BeginSession(const std::string& masterUrl, bool direct);
+// announce to; ServicesOff and Insecure are decided from it here, before any request. `openPort` is the port an Open port host
+// listens on, 0 for an Automatic game: the view carries it, and the closed-port notice is for a row that has one. A session with a
+// port is published at once, whatever its state.
+void BeginSession(const std::string& masterUrl, uint16_t openPort);
 
 // An announce worker is about to ask `masterUrl` (the one chosen now): Getting, or ServicesOff / Insecure when that is what the
-// master is. `direct`: the row it announces is a Direct listener's, which the closed-port notice is for, listed or hidden. Any thread.
-void AnnounceBegin(const std::string& masterUrl, bool direct);
+// master is. Any thread.
+void AnnounceBegin(const std::string& masterUrl);
 
 // An announce that returned not ok: ServicesOff, Refused (the master's word waiting cannot clear: the page shows it) or Unreachable
 // (everything else, which the announcer retries). Any thread.
 void AnnounceFailed(const net::lobby::HostInfo& info);
 
-// A host whose announce failed hosts as a Direct listener from now on (an Automatic host that fell back to a LanDirect listen): the
-// closed-port notice is for its row too. Any thread.
-void BecameDirect();
+// A host whose announce failed hosts as a Direct listener on `port` from now on (an Automatic host that fell back to a LanDirect
+// listen): the view carries the port and the closed-port notice is for its row too. Any thread.
+void BecameDirect(uint16_t port);
 
 // An announce step is over: the start's, or one a retry or Online services coming on made. `skipped` when no announce was made (the
 // drill's red). Any thread.

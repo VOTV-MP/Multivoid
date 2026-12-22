@@ -46,8 +46,9 @@ net::Refusal StartRefusal(const net::Config& cfg) {
 }
 
 void SayOpenPort(uint16_t port) {
-    char text[160];
-    l10n::Fmt(text, sizeof(text), l10n::T("Open port %u for friends outside your network."), static_cast<unsigned>(port));
+    char text[256];
+    l10n::Fmt(text, sizeof(text), l10n::T("Open UDP port %u in your router for friends outside your network."),
+              static_cast<unsigned>(port));
     host_notice::Say(text);
 }
 
@@ -125,7 +126,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
             return false;
         }
         hs::g_listedState.store(false, std::memory_order_relaxed);
-        host_code::BeginSession(masterUrl, /*direct=*/true);
+        host_code::BeginSession(masterUrl, port);
         hs::ArmDeferredAnnounce(name, world, locked, static_cast<int>(port), /*listed=*/false, /*direct=*/true);
         hs::QueueStart(cfg, generation);
         UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- the hidden announce runs beside the start",
@@ -139,7 +140,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
     // The announcer's generation as of this session's beginning: a session end before the worker's Host() moves it, and Host() then
     // asks the master nothing (the same stamp AnnounceArmed carries for the kept announce).
     const uint64_t announcerGen = hs::Announcer().Generation();
-    host_code::BeginSession(masterUrl, direct);
+    host_code::BeginSession(masterUrl, direct ? port : uint16_t{0});
     host_notice::Say(l10n::T("Starting multiplayer..."));
     std::thread([masterUrl, name, world, locked, listed, direct, lobbyPw, port, generation, announcerGen] {
         // An exception escaping a detached thread is std::terminate; the store(false) is outside the try so the latch clears on
@@ -152,7 +153,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         };
         try {
             if (coop::shutdown::IsShuttingDown()) { g_actionBusy.store(false); return; }
-            host_code::AnnounceBegin(masterUrl, direct);
+            host_code::AnnounceBegin(masterUrl);
             const lobby::HostInfo info = hs::Announcer().Host(masterUrl, name, world, locked, listed, 8000,
                                                               direct ? static_cast<int>(port) : 0, announcerGen);
             announced = info.ok;
@@ -184,7 +185,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                             slots::LogName(masterUrl).c_str(),
                             info.servicesOff ? "services off" : info.refusedStatus != 0 ? "refused" : "unreachable",
                             static_cast<unsigned>(port));
-                    host_code::BecameDirect();
+                    host_code::BecameDirect(port);
                     host_code::AnnounceFailed(info);
                     // What may clear is retried by the announcer itself, with the Direct request just armed.
                     hs::KeepTryingArmed(info, masterUrl);
@@ -194,6 +195,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                         host_notice::SayRefused(info);
                     else if (listed)
                         host_notice::Say(l10n::T("Server list unreachable: hosting by address."), hs::HostStatusKind::Unlisted);
+                    SayOpenPort(port);
                 }
             } else {
                 hs::g_listedState.store(true, std::memory_order_relaxed);

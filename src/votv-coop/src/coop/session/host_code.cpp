@@ -62,7 +62,7 @@ struct Core {
     std::string prevCode;      // the last code this session showed: "changed" is said only when a later Code differs from it
     std::string masterUrl;     // the master this host announces to, for the services-off and cleartext questions
     bool active = false;       // a hosted session began and has not ended
-    bool direct = false;       // the row announced is a Direct listener's, listed or hidden: the closed-port notice is for it
+    uint16_t openPort = 0;     // the port our Direct listener is on, listed or hidden (0: Automatic); the closed-port notice needs one
     bool hintedFirst = false;  // "your code is in the pause menu" was said this session
     bool untilGameEnds = false;
     bool renewBusy = false;
@@ -76,20 +76,28 @@ struct Out {
     unsigned hints = kHintNone;
 };
 
-Out Begin(Core& c, const std::string& url, bool direct, bool servicesOff, bool insecure) {
+// A Direct begin is told even when the state does not move: the view's port did.
+Out Begin(Core& c, const std::string& url, uint16_t openPort, bool servicesOff, bool insecure) {
     const State before = c.state;
+    const uint16_t portBefore = c.openPort;
     c = Core{};
     c.active = true;
-    c.direct = direct;
+    c.openPort = openPort;
     c.masterUrl = url;
     c.state = servicesOff ? State::ServicesOff : insecure ? State::Insecure : State::Empty;
-    return {before != c.state, kHintNone};
+    return {before != c.state || portBefore != c.openPort, kHintNone};
 }
 
-Out AnnounceBegin(Core& c, const std::string& url, bool direct, bool servicesOff, bool insecure) {
+// Told at once: the failure that brings a fallback may move no state (services off, a cleartext master).
+Out Direct(Core& c, uint16_t port) {
+    if (!c.active || c.openPort == port) return {};
+    c.openPort = port;
+    return {true, kHintNone};
+}
+
+Out AnnounceBegin(Core& c, const std::string& url, bool servicesOff, bool insecure) {
     if (!c.active) return {};
     c.masterUrl = url;
-    c.direct = direct;
     const State before = c.state;
     c.state = servicesOff ? State::ServicesOff : insecure ? State::Insecure : State::Getting;
     c.code.clear();
@@ -155,7 +163,7 @@ Out OnEvent(Core& c, const lobby::HeldCodeEvent& ev) {
     // The master's own check of a Direct row, listed or hidden: told once for each time it finds the port closed. A listed row the
     // master finds unreachable is kept out of the browser, so a host who chose Listed learns here why nobody sees the game.
     if (ev.reach == lobby::Reach::Unreachable) {
-        if (c.direct && !c.reachSaid) {
+        if (c.openPort != 0 && !c.reachSaid) {
             c.reachSaid = true;
             out.hints |= kHintReach;
         }
@@ -200,6 +208,7 @@ View ViewOf(const Core& c, bool retryable, bool offForMaster) {
     v.renewBusy = c.renewBusy;
     v.canRenew = c.active && c.state == State::Code && !c.untilGameEnds && !offForMaster;
     v.canRetry = c.active && (c.state == State::Unreachable || c.state == State::Refused) && retryable && !offForMaster;
+    v.openPort = c.openPort;
     return v;
 }
 
@@ -233,13 +242,17 @@ void Publish(const View& v, uint32_t gen) {
     });
 }
 
-void SayHints(unsigned hints) {
+void SayHints(unsigned hints, uint16_t openPort) {
     namespace HF = coop::hint_feed;
     // None of these carries the code: the code is in the menu and nowhere else.
     if (hints & kHintWhere) HF::Say(l10n::T("Your join code is in the pause menu (Players)"), HF::Kind::HostNotice);
     if (hints & kHintChanged) HF::Say(l10n::T("Your join code changed"), HF::Kind::HostNotice);
-    if (hints & kHintReach)
-        HF::Say(l10n::T("Friends outside your network cannot reach your game (check the port)"), HF::Kind::HostNotice);
+    if (hints & kHintReach) {
+        char text[256];
+        l10n::Fmt(text, sizeof(text), l10n::T("Friends outside your network cannot reach your game: open UDP port %u in your router"),
+                  static_cast<unsigned>(openPort));
+        HF::Say(text, HF::Kind::HostNotice);
+    }
 }
 
 // Runs `f` on the state under the lock, then (lock released) logs, publishes and says what it asked.
@@ -260,7 +273,7 @@ void Mutate(F&& f) {
         Publish(view, gen);
     }
     // A line for a session that has ended is not said (the state it was made for is gone).
-    if (out.hints != kHintNone && gen == g_gen.load()) SayHints(out.hints);
+    if (out.hints != kHintNone && gen == g_gen.load()) SayHints(out.hints, view.openPort);
 }
 
 void OnAnnouncerEvent(const lobby::HeldCodeEvent& ev) {
@@ -277,7 +290,7 @@ void OnAnnouncerEvent(const lobby::HeldCodeEvent& ev) {
 }
 
 // host_state's lists: the kept announce is about to ask a master, was not made, and the lobby is over.
-void OnAnnounceBegan(const hs::AnnounceTarget& target) { coop::host_code::AnnounceBegin(target.master, target.direct); }
+void OnAnnounceBegan(const std::string& master) { coop::host_code::AnnounceBegin(master); }
 void OnAnnounceFailed(const lobby::HostInfo& info) { coop::host_code::AnnounceFailed(info); }
 
 // Try now, on a worker (the announce blocks, and the callers are the game thread's): the kept announce when one is armed, else the
@@ -319,19 +332,19 @@ void Install() {
     coop::net::online_services::OnChange(&OnServicesChanged);
 }
 
-void BeginSession(const std::string& masterUrl, bool direct) {
+void BeginSession(const std::string& masterUrl, uint16_t openPort) {
     const bool off = slots::ServicesOffFor(masterUrl);
     const bool insecure = !off && !lobby::CodesAllowedFor(masterUrl);
     Mutate([&](Core& c) {
         g_gen.fetch_add(1);
-        return Begin(c, masterUrl, direct, off, insecure);
+        return Begin(c, masterUrl, openPort, off, insecure);
     });
 }
 
-void AnnounceBegin(const std::string& masterUrl, bool direct) {
+void AnnounceBegin(const std::string& masterUrl) {
     const bool off = slots::ServicesOffFor(masterUrl);
     const bool insecure = !off && !lobby::CodesAllowedFor(masterUrl);
-    Mutate([&](Core& c) { return AnnounceBegin(c, masterUrl, direct, off, insecure); });
+    Mutate([&](Core& c) { return AnnounceBegin(c, masterUrl, off, insecure); });
 }
 
 void AnnounceFailed(const lobby::HostInfo& info) {
@@ -340,11 +353,8 @@ void AnnounceFailed(const lobby::HostInfo& info) {
     Mutate([&](Core& c) { return Failed(c, how, word); });
 }
 
-void BecameDirect() {
-    Mutate([](Core& c) {
-        if (c.active) c.direct = true;
-        return Out{};
-    });
+void BecameDirect(uint16_t port) {
+    Mutate([port](Core& c) { return Direct(c, port); });
 }
 
 void AnnounceStepFinished(bool skipped) {
@@ -428,6 +438,7 @@ bool RunSelftest() {
         UE_LOGE("host_code selftest: FAIL %s", what);
     };
     const std::string kA = "KQ7MX2WD", kB = "ZZ99ZZ99";
+    constexpr uint16_t kPort = 47700;   // a Direct listener's port
     const auto code = [](const std::string& c, lobby::Reach r = lobby::Reach::Unknown) {
         lobby::HeldCodeEvent ev;
         ev.code = c;
@@ -438,18 +449,18 @@ bool RunSelftest() {
 
     // The start: services off and a cleartext master are decided from the master's address, before any request.
     Core c;
-    check(Begin(c, "m", true, true, false).changed && c.state == State::ServicesOff, "services off at the start is ServicesOff");
-    check(AnnounceBegin(c, "m", true, true, false).changed == false, "an announce that finds services off stays ServicesOff");
-    check(AnnounceBegin(c, "m", true, false, false).changed && c.state == State::Getting, "services on: the announce is Getting");
-    Begin(c, "http://master.example:1", true, false, true);
+    check(Begin(c, "m", kPort, true, false).changed && c.state == State::ServicesOff, "services off at the start is ServicesOff");
+    check(AnnounceBegin(c, "m", true, false).changed == false, "an announce that finds services off stays ServicesOff");
+    check(AnnounceBegin(c, "m", false, false).changed && c.state == State::Getting, "services on: the announce is Getting");
+    Begin(c, "http://master.example:1", kPort, false, true);
     check(c.state == State::Insecure, "a cleartext master is Insecure");
     check(!OnEvent(c, code(kA)).changed && c.state == State::Insecure && c.code.empty(),
           "an answer's code is ignored under Insecure");
     check(!Failed(c, Failure::Unreachable, std::string()).changed && c.state == State::Insecure, "a failed announce keeps Insecure");
 
     // The codes: the first says where it is, a repeat says nothing, a different one says it changed.
-    Begin(c, "m", true, false, false);
-    AnnounceBegin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
+    AnnounceBegin(c, "m", false, false);
     Out o = OnEvent(c, code(kA));
     check(c.state == State::Code && c.code == kA && o.changed && o.hints == kHintWhere, "the first code is told once, with where it is");
     o = OnEvent(c, code(kA));
@@ -496,13 +507,13 @@ bool RunSelftest() {
           "a refusal with a code held is Refused, with no code, and Retry is offered");
 
     // Two publishers, two orders: an older event is dropped.
-    Begin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
     lobby::HeldCodeEvent newer = code(kB), older = code(kA);
     newer.seq = 9;
     older.seq = 8;
     OnEvent(c, newer);
     check(!OnEvent(c, older).changed && c.code == kB, "an event older than the last applied is dropped");
-    Begin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
     lobby::HeldCodeEvent reachLater;
     reachLater.reachOnly = true;
     reachLater.reach = lobby::Reach::Checking;
@@ -514,10 +525,10 @@ bool RunSelftest() {
     check(c.state == State::Code && c.code == kA, "a code event older than a reach-only one still sets the code");
 
     // An answer without a code, and the ways an announce fails.
-    Begin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
     OnEvent(c, code(std::string()));
     check(c.state == State::Unsupported, "an answer with no code is Unsupported");
-    Begin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
     Failed(c, Failure::Unreachable, std::string());
     check(c.state == State::Unreachable, "an announce nobody answered is Unreachable");
     Failed(c, Failure::Refused, "blocked");
@@ -526,7 +537,7 @@ bool RunSelftest() {
     check(c.state == State::ServicesOff && c.refusedWord.empty(), "an announce refused for services is ServicesOff");
 
     // The offers follow the state and the switch.
-    Begin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
     OnEvent(c, code(kA));
     check(ViewOf(c, false, false).canRenew && !ViewOf(c, true, false).canRetry, "a Code offers New code and no Retry");
     ServicesChanged(c, true);
@@ -546,18 +557,19 @@ bool RunSelftest() {
           "Unreachable offers Retry only with something to run and services on");
 
     // The closed-port notice: every Direct row, listed or hidden, once for each time the master finds the port closed.
-    Begin(c, "m", true, false, false);
+    Begin(c, "m", kPort, false, false);
     OnEvent(c, code(kA));
     o = OnEvent(c, code(kA, lobby::Reach::Unreachable));
     check(o.hints == kHintReach && !o.changed, "a Direct row is told its port is closed, listed or hidden");
     check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintNone, "the same word is not told twice");
     OnEvent(c, code(kA, lobby::Reach::Reached));
     check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintReach, "a closed port after an open one is told again");
-    Begin(c, "m", false, false, false);
+    Begin(c, "m", 0, false, false);
     check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintWhere, "an Automatic host is not told here");
-    AnnounceBegin(c, "m", true, false, false);
+    check(Direct(c, kPort).changed && ViewOf(c, false, false).openPort == kPort,
+          "a host that fell back to a Direct listen carries its port, and is told of it");
     check(OnEvent(c, code(kA, lobby::Reach::Unreachable)).hints == kHintReach,
-          "a host that fell back to a Direct listen is told, as the row it announces now");
+          "a host that fell back to a Direct listen is told its port is closed");
 
     // An announce whose session ended between the caller's read of the generation and Host() asks nothing: a local announcer stands for
     // the shared one, and a stale `sinceGen` is a request that was never made (HostInfo::gen zero, no lobby held).
@@ -581,6 +593,23 @@ bool RunSelftest() {
     static_assert(hs::SessionStillCurrent(8, 7, 8), "moved by that Host()'s own Stop() only");
     static_assert(!hs::SessionStillCurrent(9, 7, 8), "an end came after that Host()");
     static_assert(!hs::SessionStillCurrent(8, 7, 0), "an end came before Host(), which was refused");
+
+    // The port: a Direct begin carries it and is published whatever the state, an Automatic one has none, an announce step keeps
+    // it, a fallback sets it and the end drops it.
+    Core p;
+    check(Begin(p, "m", kPort, false, false).changed && p.state == State::Empty && ViewOf(p, false, false).openPort == kPort,
+          "a Direct begin carries the port and is told with no change of state");
+    AnnounceBegin(p, "m", false, false);
+    check(ViewOf(p, false, false).openPort == kPort, "an announce step keeps the port");
+    End(p);
+    check(ViewOf(p, false, false).openPort == 0, "the end clears the port");
+    check(!Direct(p, kPort).changed && p.openPort == 0, "a fallback after the end sets no port");
+    Begin(p, "m", 0, true, false);
+    check(ViewOf(p, false, false).openPort == 0, "an Automatic begin has no port");
+    AnnounceBegin(p, "m", true, false);
+    check(ViewOf(p, false, false).openPort == 0, "an announce step invents no port");
+    check(Direct(p, kPort).changed && p.state == State::ServicesOff && ViewOf(p, false, false).openPort == kPort,
+          "a fallback with services off is told, with its port");
 
     // The end and a late event.
     check(End(c).changed && c.state == State::Empty && !c.active && c.code.empty(), "the end drops the state and the code");

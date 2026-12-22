@@ -22,7 +22,7 @@ namespace coop::host_state {
 namespace lobby = coop::net::lobby;
 std::atomic<bool> g_actionBusy{false};
 std::atomic<bool> g_listedState{true};
-subscription::SubscriberList<const AnnounceTarget&> announceBegan{"host_state.announceBegan"};
+subscription::SubscriberList<const std::string&> announceBegan{"host_state.announceBegan"};
 subscription::SubscriberList<const net::lobby::HostInfo&> announceFailed{"host_state.announceFailed"};
 subscription::SubscriberList<> lobbyEnded{"host_state.lobbyEnded"};
 
@@ -137,7 +137,7 @@ void AnnounceArmed(bool showTick) {
     }
     const std::string master = coop::net::master_slots::Selected().url;
     const bool listed = showTick || d.listed;
-    announceBegan.Call(AnnounceTarget{master, d.direct});
+    announceBegan.Call(master);
     // The network call, outside every lock the lobby's end takes.
     const lobby::HostInfo info =
         Announcer().Host(master, d.name, d.world, d.locked, listed, 8000, d.direct ? d.directPort : 0, announcerGen);

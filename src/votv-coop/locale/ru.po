@@ -1476,10 +1476,11 @@ msgstr "Свободная камера"
 msgid "Free camera: the host has not allowed this."
 msgstr "Свободная камера: хост этого не разрешил."
 
+# draft before the English changed: "Friends outside your network cannot reach your game (check the port)" -> "Друзья вне вашей сети не могут подключиться к вашей игре (проверьте порт)"
 #: src/coop/session/host_code.cpp
-#, fuzzy
-msgid "Friends outside your network cannot reach your game (check the port)"
-msgstr "Друзья вне вашей сети не могут подключиться к вашей игре (проверьте порт)"
+#, c-format
+msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
+msgstr ""
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2301,6 +2302,12 @@ msgstr "Только угол солнца; события и сохранени
 msgid "Open Settings"
 msgstr "Открыть настройки"
 
+#: src/coop/session/host_start.cpp
+#, fuzzy, c-format
+#| msgid "Open port %u for friends outside your network."
+msgid "Open UDP port %u in your router for friends outside your network."
+msgstr "Откройте порт %u для друзей вне вашей сети."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Open mic"
@@ -2310,11 +2317,6 @@ msgstr "Открытый микрофон"
 #, fuzzy
 msgid "Open port"
 msgstr "Открытый порт"
-
-#: src/coop/session/host_start.cpp
-#, fuzzy, c-format
-msgid "Open port %u for friends outside your network."
-msgstr "Откройте порт %u для друзей вне вашей сети."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy

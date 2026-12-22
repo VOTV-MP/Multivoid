@@ -1280,7 +1280,8 @@ msgid "Free camera: the host has not allowed this."
 msgstr ""
 
 #: src/coop/session/host_code.cpp
-msgid "Friends outside your network cannot reach your game (check the port)"
+#, c-format
+msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1939,17 +1940,17 @@ msgstr ""
 msgid "Open Settings"
 msgstr ""
 
+#: src/coop/session/host_start.cpp
+#, c-format
+msgid "Open UDP port %u in your router for friends outside your network."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Open mic"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp src/ui/server_browser_pane.cpp
 msgid "Open port"
-msgstr ""
-
-#: src/coop/session/host_start.cpp
-#, c-format
-msgid "Open port %u for friends outside your network."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp

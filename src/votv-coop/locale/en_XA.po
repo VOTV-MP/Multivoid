@@ -999,8 +999,9 @@ msgstr "[[Free camera]]"
 msgid "Free camera: the host has not allowed this."
 msgstr "[[Free camera: the host has not allowed this.]]"
 
-msgid "Friends outside your network cannot reach your game (check the port)"
-msgstr "[[Friends outside your network cannot reach your game (check the port)]]"
+#, c-format
+msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
+msgstr "[[Friends outside your network cannot reach your game: open UDP port %u in your router]]"
 
 msgid "From servers"
 msgstr "[[From servers]]"
@@ -1503,15 +1504,15 @@ msgstr "[[Only the sun's angle; the clock above is what events and the save foll
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
 
+#, c-format
+msgid "Open UDP port %u in your router for friends outside your network."
+msgstr "[[Open UDP port %u in your router for friends outside your network.]]"
+
 msgid "Open mic"
 msgstr "[[Open mic]]"
 
 msgid "Open port"
 msgstr "[[Open port]]"
-
-#, c-format
-msgid "Open port %u for friends outside your network."
-msgstr "[[Open port %u for friends outside your network.]]"
 
 msgid "Orange"
 msgstr "[[Orange]]"

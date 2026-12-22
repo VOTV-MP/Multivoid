@@ -117,11 +117,7 @@ extern std::atomic<bool> g_listedState;
 
 // What the listing tells whoever follows it (host_code adds at its Install; host_state includes none of them). Each is called on the
 // thread that made the step, outside no lock but the listing mutex.
-struct AnnounceTarget {
-    std::string master;       // the master url the announce is about to ask
-    bool direct = false;      // the row it announces is a Direct listener's: the closed-port notice is for it
-};
-extern subscription::SubscriberList<const AnnounceTarget&> announceBegan;              // an announce is about to ask this master
+extern subscription::SubscriberList<const std::string&> announceBegan;                 // an announce is about to ask this master url
 extern subscription::SubscriberList<const net::lobby::HostInfo&> announceFailed;       // the kept announce was not made
 extern subscription::SubscriberList<> lobbyEnded;                                      // EndHostedLobby: the hosted session is over
 
