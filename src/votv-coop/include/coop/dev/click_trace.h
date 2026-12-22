@@ -18,10 +18,12 @@ void Begin(void* widget);
 // The target was seen to read pressed.
 void Landed();
 
-// Why the click says nothing about its target: it was gone at the release AND something from outside the game came between. Null
+// Why the click says nothing about its target: it was gone at the release AND something from outside the game took it (another
+// window in front of the game's at the landing, or a message in between). Null
 // otherwise, and a missing effect is then the drill's own FAIL: the target held the click to the end, or it lost it with nothing
 // from outside seen, as when the mod's own repaint moves a row away under the pointer, which a player would lose too. The trace
-// goes to the log in one line, once per click: always when `effectMissing`, else only when the click was gone.
+// goes to the log in one line, once per click: always when `effectMissing`, else only when the click was gone. The readings alone
+// are logged for every click, at its release: a lost one is told from a good one only beside it.
 const char* Tell(bool effectMissing);
 
 }  // namespace coop::dev::click_trace
