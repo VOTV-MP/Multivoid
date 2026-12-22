@@ -5,8 +5,8 @@ The gate reads the registry's row lists and the settings table. This drill copie
 reads into a throwaway tree, requires the gate to PASS it, and then breaks one thing per tree: a
 control line removed, a line for a row that is no server rule, a line written twice, a new labelled
 server rule with no line, an unlabelled server rule that must NOT be asked for a line, a Settings
-place with no line, and a line for a row with no place. Every mutant must turn the gate RED for the
-reason it is about (the unlabelled rule must stay GREEN).
+place with no line, a line for a row with no place, and a product row that says no place. Every
+mutant must turn the gate RED for the reason it is about (the unlabelled rule must stay GREEN).
 
 Each tree has its own folder under the work directory and is written afresh on every run.
 
@@ -66,7 +66,8 @@ def mutate(tree, rel, old, new):
 
 def extra_mutants():
     """The arms that need text appended, not swapped, as (name, file, text, exit code, output): a new labelled
-    server rule (RED), an unlabelled one (GREEN), a Settings place with no line and a line with no place (both RED)."""
+    server rule (RED), an unlabelled one (GREEN), a Settings place with no line, a line with no place and a product
+    row that says no place (all RED)."""
     labelled = ("CFG_FLAG(drill_rule, \"drill.rule\", \"net\", false, nullptr, \"x\")\n"
                 "CFG_ROWFLAGS(drill_rule, kRowServer | kRowLive)\n"
                 "CFG_LABEL(drill_rule, \"Drill rule\")\n"
@@ -77,12 +78,16 @@ def extra_mutants():
     placed = ("CFG_FLAG(drill_place, \"drill.place\", \"ui\", false, nullptr, \"x\")\n"
               "CFG_PLACE(drill_place, Settings)\n")
     unplaced = "MS_CHECK(drill_unplaced, kProfile, \"x\", \"x\")\n"
+    nowhere = ("CFG_FLAG(drill_nowhere, \"drill.nowhere\", \"ui\", false, nullptr, \"x\")\n"
+               "CFG_SCOPE(drill_nowhere, Machine)\n")
     return [("a new labelled server rule with no line", REGISTRY, labelled, 1,
              "drill_rule: a labelled server rule placed Settings with no MS_SERVER_* line"),
             ("an unlabelled server rule needs no line", REGISTRY, unlabelled, 0, "PASS"),
             ("a Settings place with no line", REGISTRY, placed, 1, "drill_place: placed Settings with no MS_* line"),
             ("a line with no place", gate.TABLE, unplaced, 1,
-             "drill_unplaced: an MS_* line for a row that is not placed Settings")]
+             "drill_unplaced: an MS_* line for a row that is not placed Settings"),
+            ("a product row with no place", REGISTRY, nowhere, 1,
+             "drill_nowhere: a product row with neither CFG_PLACE nor CFG_FILE_ONLY")]
 
 
 def main():

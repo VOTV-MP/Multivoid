@@ -165,7 +165,7 @@ jobs:
       - name: Settings rows gate drill
         run: python3 .github/ci/settings_rows_gate_drill.py
 
-      - name: Settings rows gate (every row placed in Settings has its control there, and every control such a row)
+      - name: Settings rows gate (every product row has a place, and the rows placed in Settings are the screen's)
         run: python3 .github/ci/settings_rows_gate.py
 
       - name: Workflow expression gate (a run script reads its values through env, never a pasted expression)
