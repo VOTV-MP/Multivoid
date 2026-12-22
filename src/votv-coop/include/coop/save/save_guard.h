@@ -15,11 +15,16 @@
 namespace coop::save_guard {
 
 // Snapshot the SaveGames directory (the one the engine names, ue_wrap/engine/save_browser's SaveGamesDir) into a timestamped
-// SaveGames\coop_backup\<YYYYMMDD_HHMMSS>\ directory, pruning to the newest few.
+// SaveGames\coop_backup\<YYYYMMDD_HHMMSS>\ directory, pruning to the newest few. The directory is named <stamp>_partial
+// until every entry is in it, and keeps that name when one could not be copied or the process died in the copy; partial
+// backups are pruned apart, so they never push a complete one out.
 // Idempotent per process (first call wins). Synchronous filesystem work; call it
 // off the game thread (the harness bringup thread) BEFORE the coop session starts
 // injecting state, so the snapshot reflects the pre-coop save. No-op (logged) if
 // the save dir is absent (e.g. a brand-new game).
 void BackupSaveOnSessionStart();
+
+// Which backups the prune takes, checked on fixed names. No file is touched.
+bool RunSelftest();
 
 }  // namespace coop::save_guard

@@ -39,6 +39,7 @@
 #include "coop/props/container_birth.h"
 #include "coop/props/container_park.h"
 #include "coop/props/prop_act_host.h"
+#include "coop/save/save_guard.h"
 #include "coop/server_profile/server_profile.h"
 #include "coop/session/boot_selftests.h"
 #include "coop/world/explosion_recipe.h"
@@ -165,6 +166,8 @@ void RunAll() {
     coop::ban_list::RunSelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
+    // And which save backups the prune takes: a wrong rule deletes the only good copy of a world.
+    coop::save_guard::RunSelftest();
     // And the pacing of our rows in the game's hint feed: a burst is one row, a standing text is not repeated, three stand at once
     // and the rest wait. Pure arithmetic over a clock the test moves; a wrong rule floods the screen without crashing.
     coop::hint_feed::RunSelftest();

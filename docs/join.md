@@ -257,7 +257,8 @@ menu and may rejoin. The host owns the save throughout. A client cannot write th
 native detour at the engine's one write chokepoint cancels the world-save container on a client
 (`coop/save/save_block`), the pause-menu Save button is greyed out to say so
 (`coop/save/save_button_disable`), and the host's save directory is backed up before a session
-because the game's in-place writes leave no other recovery (`coop/save/save_guard`). Every player
+because the game's in-place writes leave no other recovery (`coop/save/save_guard`; the newest three
+complete backups are kept, and one named `_partial` when a file could not be copied). Every player
 still learns of a save (`coop/save/save_notice`): when the engine writes the hosted world's save
 object under a slot of the game's own -- the player's save or the autosave, not a join's scratch
 capture or the save-slot menu's own writes -- the host puts "<host> saved the game" in its chat feed
