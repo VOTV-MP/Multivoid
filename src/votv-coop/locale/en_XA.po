@@ -2376,6 +2376,10 @@ msgstr "[[The report could not be made.]]"
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
 
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr "[[The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder.]]"
+
 msgid "The server is full."
 msgstr "[[The server is full.]]"
 
@@ -2797,6 +2801,9 @@ msgstr "[[You can't see that from there]]"
 
 msgid "You cannot draw on this board from here."
 msgstr "[[You cannot draw on this board from here.]]"
+
+msgid "You carry more than the host can save. Put some items down, or your newest items are lost when you leave."
+msgstr "[[You carry more than the host can save. Put some items down, or your newest items are lost when you leave.]]"
 
 msgid "You change these in Start game, before the world is loaded."
 msgstr "[[You change these in Start game, before the world is loaded.]]"

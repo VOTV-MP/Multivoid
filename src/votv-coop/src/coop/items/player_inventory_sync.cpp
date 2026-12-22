@@ -10,10 +10,14 @@
 #include "coop/items/player_profile.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/roster_ledger.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/props/prop_synth_key.h"  // RandomKeyString, the fresh key of a copied record
 #include "coop/session/player_handshake.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/actors/begin_equipment.h"  // GiveFromClass, the starter-kit probe
 #include "ue_wrap/actors/effects.h"  // ResetOnSaveObject, the host's effects out of the joiner's save
 #include "ue_wrap/engine/engine.h"      // SetSaveObjectReadyHook, the pre-materialise apply point
@@ -162,6 +166,9 @@ static bool SendProfile(coop::net::Session* s, std::vector<uint8_t> blob, uint64
             UE_LOGE("player_inventory[client]: the profile is %zu bytes (%zu carried), past the "
                     "%zu-byte transport ceiling -- NOT sent; the host keeps the last one that fitted",
                     blob.size(), carried, coop::blob_chunks::MaxBlobBytes());
+            coop::hint_feed::Say(l10n::T("You carry more than the host can save. Put some items down, or your newest items "
+                                         "are lost when you leave."),
+                                 coop::hint_feed::Kind::HostNotice);
         }
         return false;
     }
@@ -624,10 +631,18 @@ bool SendInventoryToSlot(int peerSlot) {
     namespace PS = coop::player_profile_store;
     const PS::Found found = PS::Get(guid, blob);
     // A profile that is there and does not read (a corrupt or locked file, a blob of a build this
-    // one cannot parse) is a RETURNING player: they get the kit for this session, and nothing they
-    // stream back may be written over what is on disk.
+    // one cannot parse) is a RETURNING player: they get the kit, the store sets the file aside, and
+    // the host is told.
     const bool usable = found == PS::Found::Yes && LiftProjectionProfile(blob);
-    if (!usable && found != PS::Found::Absent) PS::Quarantine(guid);
+    if (!usable && found != PS::Found::Absent) {
+        PS::Quarantine(guid);
+        char line[320];
+        if (l10n::Fmt(line, sizeof(line),
+                      l10n::T("The saved items of %1$s could not be read, so they start again. The old file is kept in the "
+                              "Multivoid folder."),
+                      coop::text::ToUtf8(coop::roster_ledger::DisplayName(peerSlot)).c_str()) >= 0)
+            coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
+    }
     if (!usable) {
         // First join (nothing held and no stored file), or the quarantined case above: seed the starter kit so the
         // player is not dropped into the host's world empty-handed (a loaded coop save runs no

@@ -86,6 +86,7 @@ ALLOWLIST = [
     "src/coop/dispatch/event_feed.cpp",
     "src/coop/interactables/atv_spawn_ask.cpp",
     "src/coop/interactables/claim_deny_gate.cpp",
+    "src/coop/items/player_inventory_sync.cpp",
     "src/coop/mod_environment/mods_notice.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/notice/hint_queue.cpp",

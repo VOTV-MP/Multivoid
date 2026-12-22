@@ -3682,6 +3682,11 @@ msgstr "无法生成报告。"
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "用代码表示的同一颜色，例如 #FF8900。留空为默认颜色。"
 
+#: src/coop/items/player_inventory_sync.cpp
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "The server is full."
@@ -4366,6 +4371,10 @@ msgstr "你从那里看不到那个"
 #, fuzzy
 msgid "You cannot draw on this board from here."
 msgstr "你在这里不能在这块板子上画画。"
+
+#: src/coop/items/player_inventory_sync.cpp
+msgid "You carry more than the host can save. Put some items down, or your newest items are lost when you leave."
+msgstr ""
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy

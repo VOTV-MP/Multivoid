@@ -3076,6 +3076,11 @@ msgstr ""
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr ""
 
+#: src/coop/items/player_inventory_sync.cpp
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
 msgstr ""
@@ -3627,6 +3632,10 @@ msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "You cannot draw on this board from here."
+msgstr ""
+
+#: src/coop/items/player_inventory_sync.cpp
+msgid "You carry more than the host can save. Put some items down, or your newest items are lost when you leave."
 msgstr ""
 
 #: src/ui/world_rules_window.cpp

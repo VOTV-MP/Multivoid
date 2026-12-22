@@ -28,7 +28,8 @@ namespace coop::player_profile_store {
 std::string NickForJson(const std::wstring& nick);
 
 // What a Put did with a blob. Stored: `blob` is now the newest profile of the GUID. Same: it was byte-identical to the one held,
-// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read, so nothing of theirs is held.
+// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read and
+// could not be moved aside, so nothing of theirs is held.
 // InvalidGuid: the GUID is not 32 hex characters.
 enum class PutOutcome : uint8_t { Stored, Same, Quarantined, InvalidGuid };
 
@@ -67,8 +68,10 @@ enum class Found { Yes, Absent, Unreadable };
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 
 // This player's stored profile did not read, or was written by a build this one cannot parse.
-// Nothing of theirs is held or written for the rest of this hosted world, so the files stay as
-// they are for recovery: a starter kit streamed back must not overwrite them.
+// Its files are renamed to <name>.unread-<epoch seconds> beside the set, for recovery by hand, and the
+// player starts a new profile that is kept as any other. When a file cannot be moved (another program
+// holds it), nothing of theirs is held or written for the rest of this hosted world instead: a starter
+// kit streamed back must not overwrite what is there.
 void Quarantine(const std::string& guid);
 
 // At a host session start: notes once (coop/mod_data/legacy_note) that a `coop_players` folder an

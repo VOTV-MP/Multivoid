@@ -42,7 +42,7 @@ struct Held {
     bool                 uncut = false;     // gathered, not yet on disk
 };
 std::unordered_map<std::string, Held> g_held;
-std::unordered_set<std::string> g_quarantined;  // stored profile unreadable: never written over
+std::unordered_set<std::string> g_quarantined;  // stored profile unreadable and not movable: never written over
 
 // The slot whose directory holds this world's profile set on disk: the slot the world was loaded
 // from, then whichever slot a save of it was last written to. Empty while the world has no file.
@@ -226,8 +226,9 @@ bool WriteFile(const std::string& guid, const std::vector<uint8_t>& blob, const 
     const fs::path file = PlayerFilePath(guid);
     if (file.empty()) return false;
     std::error_code ec;
-    // Keep the last good file as .bak before overwriting.
-    if (fs::exists(file, ec))
+    // Keep the last good file as .bak before overwriting: a primary that does not read (this profile came from the .bak)
+    // must not take the good copy's place.
+    if (std::vector<uint8_t> good; ParseBlobFile(file, good))
         fs::copy_file(file, fs::path(file).concat(L".bak"), fs::copy_options::overwrite_existing, ec);
     const uint64_t fnv = coop::blob_chunks::Fnv64(blob);
     const long long epoch = std::chrono::duration_cast<std::chrono::seconds>(
@@ -422,10 +423,28 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
 void Quarantine(const std::string& guid) {
     DropHeldOfAnotherWorld();
     g_held.erase(guid);
+    const fs::path file = PlayerFilePath(guid);
+    if (!file.empty() && !g_quarantined.count(guid)) {
+        // The name no longer ends in .json or .bak, so the set's copies and removals leave the files alone.
+        const std::wstring aside = L".unread-" + std::to_wstring(
+            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+        bool moved = true;
+        for (const fs::path& f : {file, fs::path(file).concat(L".bak")}) {
+            std::error_code ec;
+            fs::rename(f, fs::path(f).concat(aside), ec);
+            if (ec && ec != std::errc::no_such_file_or_directory) moved = false;
+        }
+        if (moved) {
+            UE_LOGE("player_profile: the stored profile of guid=%s did NOT read -- its files are kept beside the "
+                    "set as '*%s' for recovery, and this player starts a new profile", guid.c_str(),
+                    ue_wrap::log::Text(aside).c_str());
+            return;
+        }
+    }
     if (g_quarantined.insert(guid).second)
-        UE_LOGE("player_profile: the stored profile of guid=%s did NOT read -- nothing of this player "
-                "is held or written for the rest of this hosted world; the files are left as they "
-                "are for recovery", guid.c_str());
+        UE_LOGE("player_profile: the stored profile of guid=%s did NOT read and could not be moved aside -- "
+                "nothing of this player is held or written for the rest of this hosted world; the files are left "
+                "as they are for recovery", guid.c_str());
 }
 
 void NoteLegacyFolder() {
