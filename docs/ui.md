@@ -181,6 +181,10 @@ cheats", `net.allow_player_cheats`: `by_mode`, `yes` or `no`, also in Settings >
 answer for that player), Teleport to the host and the same Items,
 Economy and Events panes. `[?]` The panes call `coop/cheats/cheat_request`: the host's call runs at once; a client's
 is a `CheatRequest` the host checks and runs ([players.md](players.md)), so a client never writes the world.
+The game's own Sandbox menu follows the same host's answer (`coop/cheats/sandbox_gate`): for a client without that
+right its key, its click and the toolgun's use are refused (the Remover and Properties tools excepted, which the host
+judges by their own permissions), an open menu closes, and a hint says the host turned it off; the game's cheat menu
+(NumPad0) stays shut for every client. `[?]`
 The developer's diagnostics (the object and bone overlays, the stamina test) stay under Player in the developer
 switch. The config review panel shows the
 boot sweep's findings on the ini before any session exists.

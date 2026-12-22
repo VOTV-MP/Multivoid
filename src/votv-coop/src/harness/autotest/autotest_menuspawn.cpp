@@ -14,10 +14,13 @@
 
 #include "harness/autotest.h"
 
-#include "coop/config/config.h"          // ReadEnv -- the early arm's switch
+#include "coop/config/config.h"          // ReadEnv -- the early arm's switch; SetForSession
+#include "coop/config/config_registry.h"
+#include "coop/permissions/grants_core.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/join_membership_sweep.h"  // the predicate the divergence sweep dooms by
 #include "coop/session/join_progress.h"
+#include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/call.h"
@@ -241,7 +244,23 @@ void RunMenuSpawnDrill() {
             }
             ::Sleep(250);
         }
+        // A client uses the menu only with the host's right (coop/cheats/sandbox_gate): given for this session alone.
+        OnGameThread([] {
+            coop::config::SetForSession(coop::config_registry::rows::net_allow_player_cheats, "yes");
+        });
         UE_LOGI("menuspawn: a peer is seated -- watching for the client's menu spawn to arrive");
+    } else {
+        bool given = false;
+        for (int waited = 0; !given; waited += 250) {
+            given = coop::session::local_grants::Has(coop::permissions::grants::Projected::SandboxMenu);
+            if (given) break;
+            if (waited >= kPeerCeilingMs) {
+                UE_LOGW("menuspawn: DONE role=client row='%ls' spawned=0 crossed=0 key='' waited=%ds "
+                        "-- the host never gave this player the Sandbox menu", rowText.c_str(), waited / 1000);
+                return;
+            }
+            ::Sleep(250);
+        }
     }
 
     // The host holds its baseline and watches; only the client spawns. The client's own spawn is

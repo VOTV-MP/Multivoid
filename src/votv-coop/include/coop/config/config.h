@@ -80,6 +80,7 @@ SetResult SetValue(const config_registry::StringRow& row, const char* value);
 SetResult SetForSession(const config_registry::FlagRow& row, const char* value);
 SetResult SetForSession(const config_registry::IntRow& row, const char* value);
 SetResult SetForSession(const config_registry::EnumRow& row, const char* value);
+SetResult SetForSession(const config_registry::FailClosedEnumRow& row, const char* value);
 SetResult SetForSession(const config_registry::StringRow& row, const char* value);
 
 // Return a row to its default while the game runs: the runtime layer forgets it, its line leaves

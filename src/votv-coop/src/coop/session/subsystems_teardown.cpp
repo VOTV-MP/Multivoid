@@ -53,6 +53,7 @@
 #include "coop/props/host_spawn_watcher.h"  // HOST mirror of those ambient spawner outputs (the pinecone scare)
 #include "coop/props/prop_drop_intent.h"  // client-place -> host-auth keyed-prop DROP INTENT
 #include "coop/cheats/cheat_request.h"  // the host's cheat tools, and a player's request for one
+#include "coop/cheats/sandbox_gate.h"   // a client without the right does not use the Sandbox menu
 #include "coop/player/hit_intent.h"  // a client's hit on a host entity as an intent the host judges
 #include "coop/props/prop_damage_gate.h"  // a client never decides the damage of a prop it does not author
 #include "coop/props/container_act_host.h"  // a client's take of a record out of a world container, judged and held on the host
@@ -228,6 +229,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::requester_feedback::OnDisconnect();  // say the routed counts, close the scope
     coop::subsystems::props::OnDisconnect();  // the props lanes' state, tallies and latches (from the remover queues to the driven props)
     coop::cheats::OnDisconnect();  // forget the last cheat's status
+    coop::cheats::sandbox_gate::OnDisconnect();  // a client's menu watches are retired
     coop::hit_intent::OnDisconnect();  // forget the once-per-session log latches
     coop::cremator_hit::OnDisconnect();  // say the cremator hits sent and applied, forget the once-per-session latches
     coop::vent_crawler_sync::OnDisconnect();

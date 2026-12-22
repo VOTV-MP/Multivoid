@@ -219,6 +219,8 @@ bool Open(void* localPlayer) {
 
 bool IsOpen() { return g_open.load(std::memory_order_acquire); }
 
+bool Visible() { return Shown(ReadVis(FindSpawnMenuWidget())); }
+
 bool Close(void* localPlayer) {
     SetOpen(false);
     // (1) THE LOAD-BEARING UN-STICK: restore SetInputMode_GameOnly + hide the cursor. Open() leaves

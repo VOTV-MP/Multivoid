@@ -2,6 +2,7 @@
 
 #include "coop/props/prop_spawn_authoring.h"
 
+#include "coop/cheats/sandbox_gate.h"     // the menu's click of a client without the right is refused here
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_spawn_ask.h"  // a spawn-menu ATV is asked of the host and cancelled here
@@ -91,14 +92,17 @@ bool GunShotFrame(void* fn) {
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
 // bracket, and `BirthIsPlayerAuthored` reads it. This callback only resolves the menu's spawn()
 // pointer the first time the menu is the caller -- the widget class is loaded by definition there,
-// since its bytecode is what is running -- counts the two columns the run is judged on, and lets the menu's ATV row be
-// cancelled and asked of the host (atv_spawn_ask); no other call is refused.
+// since its bytecode is what is running -- counts the two columns the run is judged on, lets the menu's ATV row be
+// cancelled and asked of the host (atv_spawn_ask), and refuses the menu's click of a client without the right to it
+// (coop/cheats/sandbox_gate); no other call is refused.
 sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
     if (!g_menuSpawnFn && FunctionIs(call.callerFunction, g_menuSpawnName, L"ui_spawnmenu_C"))
         g_menuSpawnFn = call.callerFunction;
     if (call.callerFunction && call.callerFunction == g_menuSpawnFn) {
         // An ATV the menu takes is the host's to make: this client's own spawn does not run (coop/interactables/atv_spawn_ask).
         if (coop::atv_spawn_ask::OnMenuSpawn(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
+        // Any other row, for a client the host has not given the menu. Asked after the ATV, whose ask says its own no.
+        if (coop::cheats::sandbox_gate::OnMenuClick() == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         ++g_verbFromMenu;
     } else {
         ++g_verbFromOther;
@@ -120,7 +124,7 @@ sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
             }
         }
     }
-    return sg::Verdict::Run;                    // every other spawn runs: only an ATV the menu takes is cancelled
+    return sg::Verdict::Run;                    // every spawn that is not refused above runs
 }
 
 }  // namespace

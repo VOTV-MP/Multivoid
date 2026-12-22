@@ -1,0 +1,166 @@
+// coop/cheats/sandbox_gate.cpp -- see coop/cheats/sandbox_gate.h.
+
+#include "coop/cheats/sandbox_gate.h"
+
+#include "coop/net/session.h"
+#include "coop/net/session_serial.h"
+#include "coop/notice/hint_feed.h"
+#include "coop/permissions/grants_core.h"
+#include "coop/player/players_registry.h"
+#include "coop/session/local_grants.h"
+#include "l10n/l10n.h"
+#include "ue_wrap/actors/toolgun.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/spawn_menu.h"
+#include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/game_mode.h"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <string>
+
+namespace coop::cheats::sandbox_gate {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace sg = ue_wrap::script_gate;
+namespace LG = coop::session::local_grants;
+
+// The game's own input events (mainPlayer.cpp:11678 opens the spawn menu, :11788 toggles the cheat menu) and the
+// toolgun's two uses (prop_toolgun.cpp:367, 435).
+UE_FACT_FN(kRowMenuKey, "sandbox_gate", L"mainPlayer_C", L"InpActEvt_spawnmenu_K2Node_InputActionEvent_2", Declared);
+UE_FACT_FN(kRowCheatKey, "sandbox_gate", L"mainPlayer_C", L"InpActEvt_cheatmenu_K2Node_InputActionEvent_12", Declared);
+UE_FACT_FN(kRowGunPrimary, "sandbox_gate", L"prop_toolgun_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowGunSecondary, "sandbox_gate", L"prop_toolgun_C", L"playerHandUse_RMB", Declared);
+constexpr int kTagMenuKey = 0x53424D4B;    // 'SBMK'
+constexpr int kTagCheatKey = 0x5342434B;   // 'SBCK'
+constexpr int kTagGunPrimary = 0x53424C4D;    // 'SBLM'
+constexpr int kTagGunSecondary = 0x5342524D;  // 'SBRM'
+
+constexpr uint64_t kSayEveryMs = 5000;
+
+coop::net::Session* g_session = nullptr;
+bool g_armed = false;
+uint64_t g_saidMenu = 0, g_saidCheat = 0;   // when each hint was last said
+bool g_saidNoTool = false;
+
+bool ClientSession() {
+    return g_session && g_session->running() && g_session->role() == coop::net::Role::Client;
+}
+
+// A client the host has not given the Sandbox menu, or has not told yet.
+bool Refused() { return ClientSession() && !LG::Has(coop::permissions::grants::Projected::SandboxMenu); }
+
+void Say(const char* line, uint64_t& saidAt) {
+    const uint64_t now = ::GetTickCount64();
+    if (saidAt != 0 && now - saidAt < kSayEveryMs) return;
+    saidAt = now;
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);
+}
+
+// Until the host's first bits arrive the refusal is silent: the host has said nothing yet.
+void SayMenuOff() {
+    if (LG::AppliedSerial() != coop::net::session_serial::Current()) return;
+    Say(l10n::T("The host has turned the Sandbox menu off."), g_saidMenu);
+}
+
+// Whether the game itself would open one of its two menus on this key press: where it would not, there is nothing to
+// refuse and nothing to say.
+bool GameWouldOpen() {
+    bool allowed = false;
+    return ue_wrap::game_mode::CheatsAllowed(allowed) && allowed;
+}
+
+sg::Verdict OnMenuKey(const sg::Call&) {
+    if (!Refused() || !GameWouldOpen()) return sg::Verdict::Run;
+    SayMenuOff();
+    UE_LOGI("sandbox_gate: the spawn menu's key is refused");
+    return sg::Verdict::Cancel;
+}
+
+// The cheat menu stays shut for every client: most of its buttons change only this player's own copy of the world.
+sg::Verdict OnCheatKey(const sg::Call&) {
+    if (!ClientSession() || !GameWouldOpen()) return sg::Verdict::Run;
+    Say(l10n::T("The cheat menu works only for the host in co-op."), g_saidCheat);
+    UE_LOGI("sandbox_gate: the cheat menu's key is refused");
+    return sg::Verdict::Cancel;
+}
+
+// The two tools whose use the host judges by their own nodes (coop/props/remover_request, prop_tool_flags), so a player
+// without the menu still holds them.
+bool JudgedByTheHost(void* toolClass) {
+    return toolClass && (R::NameEquals(R::NameOf(toolClass), L"tool_remover_C") ||
+                         R::NameEquals(R::NameOf(toolClass), L"tool_propProps_C"));
+}
+
+sg::Verdict OnGunUse(const sg::Call& c) {
+    if (!Refused()) return sg::Verdict::Run;
+    ue_wrap::toolgun::PressTools tools;
+    if (!ue_wrap::toolgun::ReadPressTools(c.object, tools)) {
+        if (!g_saidNoTool) {
+            g_saidNoTool = true;
+            UE_LOGW("sandbox_gate: the toolgun's active tool does not read -- its use is left to run (said once)");
+        }
+        return sg::Verdict::Run;
+    }
+    if (JudgedByTheHost(tools.picked) && (!tools.pending || JudgedByTheHost(tools.pending))) return sg::Verdict::Run;
+    SayMenuOff();
+    UE_LOGI("sandbox_gate: the toolgun's use is refused");
+    return sg::Verdict::Cancel;
+}
+
+struct Watch {
+    const ue_wrap::facts::Function& row;
+    int tag;
+    sg::PreFn pre;
+};
+const Watch kWatches[] = {
+    {kRowMenuKey, kTagMenuKey, &OnMenuKey},
+    {kRowCheatKey, kTagCheatKey, &OnCheatKey},
+    {kRowGunPrimary, kTagGunPrimary, &OnGunUse},
+    {kRowGunSecondary, kTagGunSecondary, &OnGunUse},
+};
+
+// The host's bits changed: a menu that is up when the right is gone is closed, by the game's own close, also while its
+// search box holds the keyboard.
+void OnBits(uint32_t, uint32_t) {
+    if (!g_armed || !Refused() || !ue_wrap::spawn_menu::Visible()) return;
+    ue_wrap::spawn_menu::Close(coop::players::Registry::Get().Local());
+    SayMenuOff();
+    UE_LOGI("sandbox_gate: the open spawn menu is closed -- the right is gone");
+}
+
+}  // namespace
+
+void Install(coop::net::Session* session) {
+    if (g_armed || !session || !session->running() || session->role() != coop::net::Role::Client) return;
+    g_session = session;
+    g_armed = true;
+    // One slot of the observer list for the whole module; a function added again is kept once.
+    LG::AddBitsObserver(&OnBits);
+    for (const Watch& w : kWatches)
+        if (!sg::WatchName(w.row, w.tag, w.pre, nullptr))
+            UE_LOGE("sandbox_gate: the watch on %ls::%ls was refused -- a player without the right keeps that route",
+                    w.row.Class(), w.row.Name());
+    UE_LOGI("sandbox_gate: armed for this client session");
+}
+
+void OnDisconnect() {
+    if (!g_armed) return;
+    for (const Watch& w : kWatches) sg::UnwatchName(w.row, w.tag, w.pre, nullptr);
+    g_armed = false;
+    g_session = nullptr;
+    g_saidMenu = g_saidCheat = 0;
+    g_saidNoTool = false;
+}
+
+sg::Verdict OnMenuClick() {
+    if (!Refused()) return sg::Verdict::Run;
+    SayMenuOff();
+    UE_LOGI("sandbox_gate: the spawn menu's click is refused");
+    return sg::Verdict::Cancel;
+}
+
+}  // namespace coop::cheats::sandbox_gate

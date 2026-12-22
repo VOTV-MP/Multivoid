@@ -54,6 +54,9 @@ bool CloseUnlessTyping(void* localPlayer);
 // visibility once and ends the debt; a world change ends it too, the widget going with the world.
 bool IsOpen();
 
+// Whether the menu is drawn now, whoever opened it, the game's own key included. GAME THREAD ONLY.
+bool Visible();
+
 // Whether the menu's own spawn(name) can be driven: its widget stands in this world (the game's propProcessor
 // creates it while the world starts) and carries the function. GAME THREAD ONLY.
 bool SpawnReady();

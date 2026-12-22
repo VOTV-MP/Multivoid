@@ -3223,6 +3223,11 @@ msgstr "Адрес вашего собственного списка серве
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "В файле банов есть записи, которые эта версия не может прочитать, поэтому новые баны действуют только до остановки сервера. Подробности в журнале."
 
+#: src/coop/cheats/sandbox_gate.cpp
+#, fuzzy
+msgid "The cheat menu works only for the host in co-op."
+msgstr "В кооперативе меню читов работает только у хоста."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
@@ -3462,6 +3467,11 @@ msgstr "Хост не разрешил читы."
 #, fuzzy
 msgid "The host has not allowed you to use the printer"
 msgstr "Хост не разрешил вам пользоваться принтером"
+
+#: src/coop/cheats/sandbox_gate.cpp
+#, fuzzy
+msgid "The host has turned the Sandbox menu off."
+msgstr "Хост отключил меню песочницы."
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
