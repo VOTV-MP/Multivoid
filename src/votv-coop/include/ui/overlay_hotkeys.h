@@ -1,6 +1,6 @@
-// ui/overlay_hotkeys.h -- the keys Multivoid itself takes, and what each does. The overlay's window procedure dispatches
-// three of them with no config row (the menu, the chat, the voice panel), which are named here once and
-// read by that dispatch and by the question below; the four voice keys have rows (voice.ptt_key, voice.radio_ptt_key,
+// ui/overlay_hotkeys.h -- the keys Multivoid itself takes, and what each does. The window's filter takes three of them
+// with no config row (the menu and the voice panel in ui/imgui_overlay, the chat in ui/window_filter), which are named here
+// once and read by those two and by the question below; the four voice keys have rows (voice.ptt_key, voice.radio_ptt_key,
 // voice.whisper_key, voice.mute_key) and are read from them. A key bound to an event may be none of these: the pane asks which Multivoid
 // function holds a key, and refuses it.
 
@@ -12,7 +12,7 @@ namespace ui::overlay_hotkeys {
 
 // Windows virtual-key codes (static_asserted against windows.h in overlay_hotkeys.cpp).
 constexpr unsigned kMenuVk = 0x70;        // VK_F1: toggles the menu
-constexpr unsigned kChatVk = 'T';         // opens the chat input
+constexpr unsigned kChatVk = 'T';         // opens the chat's typing bar
 constexpr unsigned kVoicePanelVk = 'V';   // toggles the voice panel
 
 enum class Function : uint8_t { None, Menu, Chat, VoicePanel, PushToTalk, Whisper, MicMute, CloseWindow, Radio };

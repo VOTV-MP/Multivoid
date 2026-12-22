@@ -7,7 +7,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp
 #, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr ""
@@ -832,10 +832,6 @@ msgstr ""
 msgid "Changed from the game's defaults: %s."
 msgstr ""
 
-#: src/ui/fonts.cpp
-msgid "Chat"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat bubble"
 msgstr ""
@@ -1187,15 +1183,7 @@ msgstr ""
 msgid "Economy"
 msgstr ""
 
-#: src/ui/chat_emoji_picker.cpp
-msgid "Emoji are not available in this game."
-msgstr ""
-
-#: src/ui/chat_emoji_picker.cpp
-msgid "Emoji are still loading..."
-msgstr ""
-
-#: src/ui/chat/chat_bar.cpp src/ui/chat_emoji_picker.cpp
+#: src/ui/chat/chat_bar.cpp
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr ""
 
@@ -1203,7 +1191,7 @@ msgstr ""
 msgid "Empty it before putting it in a shared container."
 msgstr ""
 
-#: src/ui/chat/chat_bar.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_bar.cpp
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr ""
 
@@ -1572,7 +1560,7 @@ msgid "MULTIVOID SETTINGS CHECK"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2566,7 +2554,7 @@ msgstr ""
 msgid "System default"
 msgstr ""
 
-#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr ""
 
@@ -2776,10 +2764,6 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The download of the host's world stopped part way through."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The font of the chat."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4165,10 +4149,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "rockThrower_C x3 (rocks at window)"
-msgstr ""
-
-#: src/ui/chat_input.cpp
-msgid "say:"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp

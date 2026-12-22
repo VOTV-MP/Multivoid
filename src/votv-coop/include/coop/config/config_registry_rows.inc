@@ -423,16 +423,12 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "removed. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 CFG_PLACE(ui_event_binds, HostTools)
-// The composed font family, per-role enum rows. The default family per role: the menus, chat
+// The composed font family, per-role enum rows. The default family per role: the menus
 // and the toast use fixedsys; the family index order is the font family token list.
 CFG_FONTROLE(ui_font_menu, "ui.font.menu", "menu", 3,
     "Font family for the mod's menus and panels.")
 CFG_SCOPE(ui_font_menu, Machine)
 CFG_PLACE(ui_font_menu, Settings)
-CFG_FONTROLE(ui_font_chat, "ui.font.chat", "chat", 3,
-    "Font family for the chat feed.")
-CFG_SCOPE(ui_font_chat, Machine)
-CFG_PLACE(ui_font_chat, Settings)
 
 // The [voice] section.
 CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED",

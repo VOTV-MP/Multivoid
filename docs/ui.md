@@ -197,11 +197,18 @@ boot sweep's findings on the ini before any session exists.
 
 The HUD is passive and always on: nameplates projected over remote players in the viewer's own style (name, and by preset the
 ping, health as a number, sticks or a bar, hunger and sleep, the voice icon and a dark box), greyed and half-transparent
-behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/nameplate_widget`); the chat feed with a fading tail; the voice indicators (`ui/hud`,
-`ui/voice_icons`). T opens the chat bar, Enter sends, Escape
-closes without sending and falls through to the game's pause menu (`ui/chat_input`). The tilde
+behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/nameplate_widget`); the chat's lines with a
+fading tail (`ui/chat/chat_lines`); the voice indicators (`ui/hud`,
+`ui/voice_icons`). T opens the chat bar, Enter sends, and one Escape
+closes it without sending; the next Escape opens the game's pause menu (`ui/chat/chat_bar`). The tilde
 key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's own surfaces play the game's own menu
 sounds through the game's audio engine so they honour its volume settings (`ui/menu_sfx`).
+
+The chat is two surfaces of the game's own widgets. The lines take no input and stand under everything; the bar is modal
+while it is open, and a dialog that comes up replaces it. A line is built once, when it arrives, by the builder the
+nameplate bubble uses (`ui/chat_line`), and the history is filled two rows a tick, so opening the bar builds nothing.
+While the bar is open the history scrolls by the wheel, the scrollbar and Page Up and Page Down; scrolled up, it stays
+where it is and says when new messages are below. The text size is the player's own row `ui.chat.size`.
 
 With Show network stats on (Settings > Multiplayer: Interface, off by default), three lines stand in the lower right corner
 while another player is connected and the pause menu is closed: the ping and the share of packets lost (on the host, the
@@ -246,7 +253,7 @@ subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of p
 whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
 Multiplayer: Custom content, Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
-players' actions, skin changes, network stats, language, the two Hide rows, the mod's size and fonts), and Multiplayer:
+players' actions, skin changes, the chat's text size, network stats, language, the two Hide rows, the mod's size and fonts), and Multiplayer:
 Nameplates (a style: Minimal, HUD stats,
 Terminal, Classic bar or Custom; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
@@ -380,7 +387,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/admin_panel`, `ui/bug_report_pane`, `ui/config_review_panel` |
-| the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
+| the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`) and the network stats drill (`netstats_drill`, two players) |

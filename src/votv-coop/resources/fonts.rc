@@ -6,11 +6,8 @@
 #include "font_resource_ids.h"
 
 IDR_FONT_ROBOTO_REGULAR   RCDATA "../assets/fonts/Roboto-Regular.ttf"
-IDR_FONT_ROBOTO_BOLD      RCDATA "../assets/fonts/Roboto-Bold.ttf"
 IDR_FONT_JBMONO_REGULAR   RCDATA "../assets/fonts/JetBrainsMono-Regular.ttf"
-IDR_FONT_JBMONO_BOLD      RCDATA "../assets/fonts/JetBrainsMono-Bold.ttf"
 IDR_FONT_CASCADIA_REGULAR RCDATA "../assets/fonts/CascadiaCode-Regular.ttf"
-IDR_FONT_CASCADIA_BOLD    RCDATA "../assets/fonts/CascadiaCode-Bold.ttf"
 IDR_FONT_FIXEDSYS_REGULAR RCDATA "../assets/fonts/FSEX300.ttf"
 // The emoji donor (Twemoji Mozilla, CC-BY 4.0 artwork + Apache 2.0 build;
 // LICENSE-TwemojiMozilla.txt). Generated, not vendored by hand --

@@ -6,15 +6,14 @@ CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|com
     "Developer: chat checks judged in memory -- history (the host), seed (the second joiner), i18n "
     "(every peer), span (every peer: a mid-line nick's span through the feed), complete (every peer types "
     "a two-candidate prefix and Tabs twice, then a /help prefix and Tab, into the chat bar and submits it), "
-    "rich (the host and client 1: a [shake] line and :smile: parsed as the view parses them, the parser's cap on "
-    "a long line, the emoji atlas loaded once, the animation budget), bubble (the host and client 1: with client 1's plate on the "
+    "rich (the host and client 1: a [shake] line and :smile: parsed as the chat parses them, the parser's cap on "
+    "a long line, the emoji table loaded once, the animation budget), bubble (the host and client 1: with client 1's plate on the "
     "host's screen the host says go, client 1 says one line with emotes and a [shake] run, and the host judges from its "
     "own bubble cache that the bubble drew an emote and an animated run, `rig: VERDICT chat-bubble`); each prints "
     "[CHAT-DRILL] PASS, FAIL or ABORT.")
-CFG_ENUM(l10n_drill, "l10n_drill", "dev", "off", "off|translated|english|atlas", "VOTVCOOP_L10N_DRILL",
+CFG_ENUM(l10n_drill, "l10n_drill", "dev", "off", "off|translated|english", "VOTVCOOP_L10N_DRILL",
     "Developer: the interface-language drill on each peer -- opens one F1 pane, waits for the join line, "
-    "then expects them translated or English; atlas floods the chat with ideographs under the Chinese pack "
-    "and measures the font atlas; prints [L10N-DRILL] DONE or FAIL.")
+    "then expects them translated or English; prints [L10N-DRILL] DONE or FAIL.")
 CFG_FLAG(chat_span_prefix, "chat_span_prefix", "dev", false, "VOTVCOOP_CHAT_SPAN_PREFIX",
     "Developer: keep a peer action's nick as a prefix wherever its sentence put it (the chat drill's span red).")
 CFG_FLAG(chat_drill_bad_nick, "chat_drill_bad_nick", "dev", false, "VOTVCOOP_CHAT_DRILL_BAD_NICK",
@@ -27,9 +26,7 @@ CFG_FLAG(chat_complete_break, "chat_complete_break", "dev", false, "VOTVCOOP_CHA
     "Developer: the chat bar's command completion finds nothing (the chat drill's complete red).")
 CFG_FLAG(chat_rich_nocap, "chat_rich_nocap", "dev", false, "VOTVCOOP_CHAT_RICH_NOCAP",
     "Developer: the chat parser reads tags and emotes to the end of a line, whatever its length (the chat drill's rich red).")
-CFG_FLAG(chat_view_nobudget, "chat_view_nobudget", "dev", false, "VOTVCOOP_CHAT_VIEW_NOBUDGET",
-    "Developer: no animation budget: the chat view and the overhead bubbles animate every [shake] and [rainbow] character, past their per-frame budgets (the chat drill's rich red).")
+CFG_FLAG(chat_line_nobudget, "chat_line_nobudget", "dev", false, "VOTVCOOP_CHAT_LINE_NOBUDGET",
+    "Developer: no animation budget: a chat line and an overhead bubble animate their [shake] and [rainbow] characters past the step's budget (the chat drill's rich red).")
 CFG_FLAG(chat_bubble_rich_off, "chat_bubble_rich_off", "dev", false, "VOTVCOOP_CHAT_BUBBLE_RICH_OFF",
     "Developer: an overhead chat bubble draws its line as plain text, no emotes and no [shake] or [rainbow] runs (the chat drill's bubble red).")
-CFG_FLAG(chat_emoji_fail, "chat_emoji_fail", "dev", false, "VOTVCOOP_CHAT_EMOJI_FAIL",
-    "Developer: every emoji atlas load fails, so its bounded retries end in off (the chat drill's rich red).")

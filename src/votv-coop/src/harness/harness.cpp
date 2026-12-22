@@ -72,6 +72,8 @@
 #include "ui/dev_menu.h"
 #include "ui/imgui_overlay.h"
 #include "ui/window_filter.h"
+#include "ui/chat/chat_bar.h"
+#include "coop/session/session_ended.h"
 #include "ui/console.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
@@ -635,6 +637,8 @@ void Start() {
     }
     // Before the first subclass of the window, and not behind the overlay: the native screens' keys do not need it.
     ui::window_filter::Init();
+    // The chat's typing bar holds a session's text, so it closes when the session ends (coop::session_ended).
+    coop::session_ended::surfaces.Add(&ui::chat_bar::Close);
     if (!ui::imgui_overlay::Init()) {
         UE_LOGW("harness: imgui_overlay::Init failed -- F1 menu unavailable this run");
     }

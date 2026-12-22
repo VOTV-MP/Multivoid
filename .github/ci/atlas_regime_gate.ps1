@@ -129,9 +129,8 @@ function Invoke-Gate([hashtable]$mutate, [string[]]$gone = @()) {
     # --- 3. the atlas ceiling is EXPLICIT ------------------------------------
     # ImGui defaults TexMax to 8192. Inheriting it raises the worst DX12 upload
     # behind an unbounded fence wait from 16.8 MB to 268 MB. Two ceilings are
-    # pinned: 2048, and 4096 under a script face, whose peer text accumulates
-    # (measured by the l10n drill's atlas arm); both are named
-    # constants and both sides of the texture take them.
+    # pinned: 2048, and 4096 under a script face, whose peer text accumulates;
+    # both are named constants and both sides of the texture take them.
     $f = $text['src\votv-coop\src\ui\fonts.cpp']
     if ($f -notmatch 'kAtlasMax\s*=\s*2048' -or $f -notmatch 'kAtlasMaxScript\s*=\s*4096' -or
         $f -notmatch 'TexMaxWidth\s*=\s*io\.Fonts->TexMaxHeight\s*=\s*ActiveScript\(\)\s*\?\s*kAtlasMaxScript\s*:\s*kAtlasMax') {

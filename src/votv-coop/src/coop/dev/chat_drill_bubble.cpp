@@ -96,7 +96,7 @@ void StepHost(uint64_t now) {
     case Phase::HostWaitReady: {
         if (now - g_lastPollMs < kPollMs) return;
         g_lastPollMs = now;
-        // The bubble's emoji are the game's own brushes: the table is loaded by this step, not by the overlay's atlas.
+        // The bubble's emoji are the game's own brushes: this step loads their table.
         const ue_wrap::chat_emoji::BrushState st = ue_wrap::chat_emoji::BrushTable();
         if (st == ue_wrap::chat_emoji::BrushState::Off) {
             Fail("the game's emoji table gave no brush, so no shortcode is an emote");

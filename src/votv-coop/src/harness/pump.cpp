@@ -48,6 +48,8 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/shutdown.h"
+#include "ui/chat/chat_bar.h"
+#include "ui/chat/chat_lines.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/settings_opener.h"
@@ -146,6 +148,8 @@ void TickFrameTail() {
     coop::vidcam_hint::Install();  // the watch on the video camera overlay's state, for the HUD's hint line
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();
+    ui::chat_bar::Tick();     // the typing bar gives way to the pause menu
+    ui::chat_lines::Tick();   // the chat's lines follow the store just ticked
     coop::hint_feed::Tick();   // the rows our system lines wait in, for the game's hint feed
     coop::dev::hint_feed_drill::Tick();   // [dev] the hint feed drill, after the feed's own tick (a no-op when off)
     coop::dev::mods_drill::Tick();   // [dev] the other-mods drill, after the feed's own tick (a no-op when off)

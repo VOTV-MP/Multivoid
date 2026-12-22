@@ -1,5 +1,5 @@
 // coop/dev/l10n_drill.h -- drill: the interface's language, judged on each peer (ini l10n_drill=
-// off|translated|english|atlas / env VOTVCOOP_L10N_DRILL).
+// off|translated|english / env VOTVCOOP_L10N_DRILL).
 //
 // `translated` first asks the loaded pack (l10n::HasTranslation, marking nothing) whether it holds a
 // translation of the sub's name and this peer's join line; a pack that lacks one (a fuzzy draft or an
@@ -8,9 +8,8 @@
 // Once the world is up (the host: the client's) it opens F1 on Report a bug > Report, waiting until the render
 // thread DREW the pane, and waits for the join line naming the other peer. `translated`
 // passes when the sub (l10n::WasFound) and the join line (the form the feed holds) are both translated,
-// `english` when the interface is English and none is. `atlas` instead pushes the CJK block into the chat
-// a line at a time, an atlas census after each, until a codepoint fails to pack or the block ends. Each
-// prints a DONE or FAIL line tagged [L10N-DRILL]. Readiness throughout, never a clock.
+// `english` when the interface is English and none is. Each prints a DONE or FAIL line tagged
+// [L10N-DRILL]. Readiness throughout, never a clock.
 
 #pragma once
 

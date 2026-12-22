@@ -1,7 +1,7 @@
 // coop/dev/native_dialog_drill.h -- [dev] the proof of the native dialog kit (ui/native_dialog over ui/native_surface).
 // One peer launched to the main menu, row native_dialog_drill. The drill's thread, spawned with the menu drills, judges:
 //   menu    the end-of-session and install-problem dialogs and a two-button sample, each answered by a posted click, Escape and
-//           Enter: it closes, the right handler runs once, and the surfaces held fall back to what they were.
+//           Enter: it closes, the right handler runs once, and the modal surfaces held fall back to what they were.
 //   world   the save loads; the end-of-session dialog over the world takes the input (the cursor is shown) and returns it.
 //   offer   the content offer, at the menu and over the world, armed with a token the policy refuses (nothing is applied):
 //           Enter answers nothing; a click on the Pictures check unticks it; Download posts Pictures=No; Escape posts Not now;

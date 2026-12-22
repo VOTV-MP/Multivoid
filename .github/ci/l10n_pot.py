@@ -133,8 +133,6 @@ ALLOWLIST = [
     "src/ui/chat/chat_bar.cpp",
     "src/ui/chat/chat_lines.cpp",
     "src/ui/chat/chat_suggest.cpp",
-    "src/ui/chat_emoji_picker.cpp",
-    "src/ui/chat_input.cpp",
     "src/ui/config_review_panel.cpp",
     "src/ui/console.cpp",
     "src/ui/content_offer_dialog.cpp",

@@ -79,7 +79,7 @@ struct State {
     PC::Aim  aim;
     int      ticks = 0;
     bool     started = false;
-    int      surfacesBefore = 0;   // native surfaces held by owners other than the window, when it first stood
+    int      surfacesBefore = 0;   // modal surfaces held by owners other than the window, when it first stood
     std::string firstName;     // what the name box read when the window first opened: the answers the window opens with
     std::string before;        // the box's text just before the key was posted
     unsigned armedBefore = 0;  // the intent's armed tally when the first leg began
@@ -422,8 +422,8 @@ WindowVerdict WindowTick(void* menu) {
         g.started = true;
         g.firstName = HSS::NameText();
         g.armedBefore = coop::host_intent::Tallies().armed;
-        // The window is one of the surfaces held now; the others are not its to answer for.
-        g.surfacesBefore = ui::native_surface::HeldCount() - (HSS::IsOpen() ? 1 : 0);
+        // The window is one of the modal surfaces held now; the others are not its to answer for.
+        g.surfacesBefore = ui::native_surface::ModalCount() - (HSS::IsOpen() ? 1 : 0);
         UE_LOGI("hs_drill: window: the name box reads '%s'; the key steps begin", g.firstName.c_str());
     }
     switch (g.phase) {
@@ -442,7 +442,7 @@ WindowVerdict WindowTick(void* menu) {
 }
 
 bool SurfaceHeld(int& held, int& before) {
-    held = ui::native_surface::HeldCount();
+    held = ui::native_surface::ModalCount();
     before = g.surfacesBefore;
     return held > before;
 }

@@ -18,6 +18,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ui/chat/chat_lines.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_dialog.h"
 #include "ui/native_surface.h"
@@ -73,7 +74,7 @@ std::atomic<int> g_role{kNone};
 Step             g_step = Step::Start;
 uint64_t         g_stepMs = 0;
 uint32_t         g_stepSeq = 0;
-int              g_held = 0;          // native_surface::HeldCount with the lines off
+int              g_held = 0;          // HeldBesideChat with the lines off
 uint32_t         g_linkSeq = 0;       // the publish the other player was first counted in; 0 = not yet
 std::wstring     g_shownText;         // the three lines as first seen
 bool             g_wasOn = false;     // ui.netstats as the drill found it
@@ -82,6 +83,9 @@ bool Armed() {
     static const bool s = coop::config::ResolveEnum(CR::rows::netstats_drill) != "off";
     return s;
 }
+
+// The held surfaces less the chat's lines, which come and go with the chat's store and are not the network stats'.
+int HeldBesideChat() { return SF::HeldCount() - (ui::chat_lines::Held() ? 1 : 0); }
 
 uint32_t Seq() {
     NT::Snapshot s;
@@ -170,13 +174,13 @@ const char* Missing(std::wstring& all, Rc (&rects)[3]) {
     return nullptr;
 }
 
-bool Gone() { return !NP::Look().shown && SF::HeldCount() == g_held; }
+bool Gone() { return !NP::Look().shown && HeldBesideChat() == g_held; }
 
 // A step that waits for the panel: FAIL once the looks are spent, INVALID when the publishes stopped coming.
 void Owed(const char* what, const char* missing = nullptr) {
     if (Seq() >= g_stepSeq + kLooks) {
         Finish(RV::Outcome::Fail, "%s%s%s (shown %d, held %d, held before %d)", what, missing ? ": " : "", missing ? missing : "",
-               NP::Look().shown ? 1 : 0, SF::HeldCount(), g_held);
+               NP::Look().shown ? 1 : 0, HeldBesideChat(), g_held);
     } else if (Past(kStepBoundMs)) {
         Finish(RV::Outcome::Invalid, "%s, and no two publishes came within the bound", what);
     }
@@ -240,7 +244,7 @@ void Tick(const coop::net::Session* session) {
         return;
     case Step::WaitOff:
         if (!NP::Look().enabled && !NP::Look().shown) {
-            g_held = SF::HeldCount();
+            g_held = HeldBesideChat();
             Turn("1");
             Go(host ? Step::Alone : Step::Appear);
         } else {
@@ -257,7 +261,7 @@ void Tick(const coop::net::Session* session) {
         } else if (!Gone()) {
             Finish(DialogInTheCount() ? RV::Outcome::Invalid : RV::Outcome::Fail,
                    "not gone with no other player (shown %d, held %d, held before %d, a dialog of ours up %d)",
-                   NP::Look().shown ? 1 : 0, SF::HeldCount(), g_held, ui::native_dialog::IsOpen() ? 1 : 0);
+                   NP::Look().shown ? 1 : 0, HeldBesideChat(), g_held, ui::native_dialog::IsOpen() ? 1 : 0);
         } else {
             UE_LOGI("[NETSTATS-DRILL] host: alone with the switch on, nothing shows");
             Go(Step::Appear);

@@ -36,15 +36,15 @@ void Install(coop::net::Session* s);
 // into it. Game thread.
 coop::commands::Registry& Commands();
 
-// Thread-safe snapshot of the command tree for render-thread autocomplete. Null until the
-// game thread builds it; calling this triggers an async build if none exists yet.
+// A snapshot of the command tree for autocomplete, safe from any thread. Null until the game
+// thread builds it; calling this queues the build if none exists yet.
 std::shared_ptr<const coop::commands::CompletionCatalog> CompletionSnapshot();
 
-// The text after a chat line's `/`. Any thread (the chat input calls it on the render thread); it
-// posts to the game thread, where a line longer than a CommandRequest carries is refused on every
-// peer with "That line is too long.", a process with no running session or a host runs the line
-// itself and a client in a running session sends it to the host as a CommandRequest. A client never
-// dispatches: its bare `/` shows the help hint itself, with nothing sent.
+// The text after a chat line's `/`. Any thread; it posts to the game thread, where a line longer
+// than a CommandRequest carries is refused on every peer with "That line is too long.", a process
+// with no running session or a host runs the line itself and a client in a running session sends it
+// to the host as a CommandRequest. A client never dispatches: its bare `/` shows the help hint
+// itself, with nothing sent.
 void Submit(std::string line);
 
 // HOST: a client's CommandRequest, called by the world dispatcher for the transport slot `slot`.

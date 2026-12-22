@@ -64,6 +64,7 @@ constexpr size_t kHistoryMax = 16;
 constexpr float kLeftPx = 14.f;       // to the screen's left edge
 constexpr float kBelowPx = 6.f;       // under the lines' bottom edge, which is half way down the screen
 constexpr float kButtonPx = 34.f;     // the emoji button, square
+constexpr float kButtonEmojiPx = 20.f;   // the emoji on it
 constexpr float kPanelGapPx = 4.f;    // between the field and the panels under it
 constexpr float kBaseTextPx = 14.f;
 constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3, kSelfHitTestInvisible = 4, kVisible = 0;
@@ -74,6 +75,7 @@ struct Bar {
     void* tree = nullptr;
     void* panels = nullptr;       // the suggestions and the grid
     void* button = nullptr;       // the emoji button
+    void* mark = nullptr;         // the emoji on it
     TF::Field* field = nullptr;
     float textPx = 0.f;
     bool buttonShown = false;
@@ -160,10 +162,11 @@ void OnEmojiPicked(const std::string& name) {
     Apply(CS::Edit{g_caret.value_or(g_text.size()), 0, ":" + name + ": "});
 }
 
-// The button stands once the emoji table is up.
+// The button stands once the emoji table is up, which its own emoji comes from.
 void ShowButton() {
     if (g_bar.buttonShown || CE::BrushTable() != CE::BrushState::Ready) return;
     g_bar.buttonShown = true;
+    if (const void* const smile = CE::BrushFor("smile")) U::SetBrush(g_bar.mark, smile, kButtonEmojiPx);
     E::SetWidgetVisibility(g_bar.button, kVisible);
 }
 
@@ -308,7 +311,8 @@ bool BuildTree(void*& root) {
     void* const button = NS::Spawn(P::name::ButtonClass, tree);
     void* const face = NS::Spawn(L"Overlay", tree);
     void* const back = NS::Spawn(L"Image", tree);
-    if (!canvas || !col || !line || !panels || !size || !button || !face || !back) return false;
+    void* const mark = NS::Spawn(L"Image", tree);
+    if (!canvas || !col || !line || !panels || !size || !button || !face || !back || !mark) return false;
 
     U::AddChild(ovl, canvas);
     U::SetSlotAlign(NS::SlotOf(canvas), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
@@ -337,9 +341,8 @@ bool BuildTree(void*& root) {
     U::SetImageTintRaw(back, NS::Srgb(64, 64, 64));
     U::AddChild(face, back);
     U::SetSlotAlign(NS::SlotOf(back), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
-    // The face's mark is a text smiley: not a sentence, so not translated.
-    if (void* const mark = NS::AddText(face, L":)", static_cast<int32_t>(kBaseTextPx), NS::Text(), NS::kJustCenter, 0.f))
-        U::SetSlotAlign(NS::SlotOf(mark), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
+    U::AddChild(face, mark);
+    U::SetSlotAlign(NS::SlotOf(mark), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kCenter, NS::kCenter);
     E::SetWidgetVisibility(face, kHitTestInvisible);
     if (!U::WrapFlat(button, face)) return false;
     U::SetContent(size, button);
@@ -347,6 +350,7 @@ bool BuildTree(void*& root) {
     NS::SetSlotPadding(NS::SlotOf(size), P::off::UHorizontalBoxSlot_Padding, kPanelGapPx, 0.f, 0.f, 0.f);
     if (!WC::BindClicked(button, &OnButtonClicked)) return false;
     g_bar.button = button;
+    g_bar.mark = mark;
     E::SetWidgetToolTip(button, W(l10n::T("Emoji: click one to add it, or type : and a name")).c_str());
     E::SetWidgetVisibility(button, kCollapsed);
 

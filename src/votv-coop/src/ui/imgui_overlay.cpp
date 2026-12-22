@@ -21,8 +21,8 @@
 #include "ui/loading_screen.h"
 #include "ui/console.h"
 #include "ui/hud.h"
-#include "ui/chat_input.h"
 #include "ui/atlas_watch.h"
+#include "ui/chat/chat_bar.h"
 #include "ui/overlay_diag.h"
 #include "ui/overlay_test_arm.h"
 #include "ui/overlay_texture_probe.h"
@@ -31,7 +31,6 @@
 #include "ui/scale.h"
 #include "ui/style.h"
 #include "ui/voice_panel.h"
-#include "coop/comms/chat_sync.h"
 #include "ui/pause_menu_state.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/join_curtain.h"  // instant-world: the short curtain (full-viewport alpha-fade cover)
@@ -82,21 +81,19 @@ std::atomic<bool> g_visible{false};        // F1 dev menu shown
 inline bool MenuOpen()    { return g_visible.load(std::memory_order_relaxed); }
 inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
 inline bool ConsoleOpen() { return ui::console::IsOpen(); }
-inline bool ChatOpen()    { return ui::chat_input::IsOpen(); }
 inline bool VoiceOpen()   { return ui::voice_panel::IsOpen(); }
 inline bool ConfigReviewOpen()  { return ui::config_review_panel::IsOpen(); }
 // VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
-// and the chat never draw over it.
+// never draws over it.
 inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
-inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
+inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen() ||
                                    ConfigReviewOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
     // drawn surface would only suppress the cursor recentre and the game's input.
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input.
-    return MenuOpen() || LoadingOpen() || ConsoleOpen() ||
-           ChatOpen() || VoiceOpen() ||
+    return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen() ||
            ConfigReviewOpen();
 }
 
@@ -117,7 +114,7 @@ BOOL WINAPI SetCursorPosDetour(int x, int y) {
 inline void ProbeKeyMsg(UINT msg, WPARAM wParam, const char* verdict) {
     if (!coop::dev::input_focus_probe::IsArmed()) return;
     ui::overlay_diag::NoteKeyMsg(msg, wParam, verdict,
-                                 {CaptureActive(), ChatOpen(), PauseMenuOpen()});
+                                 {CaptureActive(), ui::chat_bar::IsOpen(), PauseMenuOpen()});
 }
 
 // First-present bring-up; true once ImGui and the RHI backend are live. On any failure it releases
@@ -191,7 +188,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         ui::atlas_watch::OnFrame();
         ui::overlay_texture_probe::OnFrame();  // dev probe of CreateTextureFromBgra; silent unless armed
 
-        // The always-on passive HUD (nameplates, the chat and event feed), drawn first so the
+        // The always-on passive HUD (the voice indicators and the content lines), drawn first so the
         // surfaces sit on top; it never captures input. Suppressed under the native pause menu,
         // which our pass would otherwise draw over.
         if (ui::hud::IsActive() && !PauseMenuOpen()) ui::hud::Render();
@@ -201,7 +198,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // The config review (the settings check): persistent until dismissed, over the
         // regular surfaces.
         if (ConfigReviewOpen()) ui::config_review_panel::Render();
-        if (ChatOpen() && !PauseMenuOpen()) ui::chat_input::Render();
         // The console, then the loading screen, draw last, so the connecting UI sits on top during
         // a join.
         if (ConsoleOpen()) ui::console::Render();
@@ -213,8 +209,8 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
 
         // Publish "the overlay is capturing typed text" for the hotkey pollers (voice PTT, freecam,
         // the spawn menu), whose GetAsyncKeyState reads must not fire on a keystroke meant for a
-        // field. WantTextInput, or the chat-open latch for the one focus-handoff frame.
-        const bool overlayText = ImGui::GetIO().WantTextInput || ui::chat_input::IsOpen();
+        // field.
+        const bool overlayText = ImGui::GetIO().WantTextInput;
         coop::input::input_owner::PublishOverlayOwnsText(overlayText);
 
         // The cursor ownership transition (MTA's CLocalGUI::Draw shape), before the probe so it
@@ -235,10 +231,9 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // connecting) and the console.
         ui::loading_screen::Close();
         ui::console::Close();
-        // Unlatch the text-capture publish: a fault above skips the per-frame publish, and with the
-        // chat open at the fault every gated hotkey would stay dead. Close the field and publish
-        // keys-live, the frame's normal end state.
-        ui::chat_input::Close();
+        // Unlatch the text-capture publish: a fault above skips the per-frame publish, and with a
+        // text field up at the fault every gated hotkey would stay dead. Publish keys-live, the
+        // frame's normal end state.
         coop::input::input_owner::PublishOverlayOwnsText(false);
     }
 }
@@ -321,28 +316,7 @@ bool BringUpFromSeam(const overlay_backend::FrameTarget& t) {
 // longer draws.
 void OverlayDown() { g_imguiReady.store(false, std::memory_order_release); }
 
-// The gate that keeps T from opening the chat bar, in the order the hotkey asks them; null when none does.
-// The window procedure opens the bar on exactly this answer, so a name it gives is the gate in the way.
-const char* ChatOpenGate(bool ignoreForeground) {
-    if (!g_imguiReady.load(std::memory_order_acquire)) return "ImGui is not up";
-    if (CaptureActive()) return "a surface holds input";
-    if (PauseMenuOpen()) return "the pause menu is open";
-    if (!ignoreForeground && !coop::input::input_owner::IsForeground())
-        return "this process's window is not the foreground window";
-    if (!coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kChatVk)) return "the game or a menu owns text input";
-    if (!coop::chat_sync::SessionActive()) return "no coop session is active";
-    return nullptr;
-}
-
 }  // namespace
-
-std::string ChatOpenBlocker(bool ignoreForeground) {
-    const char* gate = ChatOpenGate(ignoreForeground);
-    if (!gate) return std::string();
-    std::string out = gate;
-    if (CaptureActive()) out += " (" + CaptureOwners() + ")";
-    return out;
-}
 
 bool HoldsInput() { return CaptureActive(); }
 
@@ -371,17 +345,6 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         result = 0;
         return true;
     }
-    // T opens the chat input, only mid-session and only when no surface owns input (typing 't' into
-    // the browser's name field must not pop the chat); the press is swallowed so the bar does not
-    // start with a "t". Known gap: !CaptureActive() means the loading screen, which owns input but no text, still
-    // swallows T, so chat is unreachable during a
-    // join; curing it means splitting CaptureActive by whether the surface takes typed text.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kChatVk && imguiUp && ChatOpenGate(false) == nullptr) {
-        ProbeKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey");
-        ui::chat_input::Open();
-        result = 0;
-        return true;
-    }
     // V toggles the voice settings panel: opens only while voice runs and no surface owns typed
     // input, closes whenever the panel is up; both edges are swallowed. Surfaces with text fields
     // never coexist with the panel, so the close path cannot eat a typed letter.
@@ -394,18 +357,12 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
             return true;
         }
     }
-    // ESC with the chat open closes it and falls through, so the pause menu opens as it normally
-    // would; after Close() the capture block below no longer swallows this keydown.
-    if (msg == WM_KEYDOWN && wParam == VK_ESCAPE && imguiUp && ChatOpen()) {
-        ui::chat_input::Close();
-    }
     // The block below calls ImGui, so it too waits for the bring-up.
     if (imguiUp) {
         // ImGui must see the release of every key it saw pressed: a surface can close on a key's
-        // WM_KEYDOWN (chat's Enter-submit, the ESC-close above), and an up routed to the game would
-        // latch that key down in ImGui, so every later InputText insta-submits. Releases and
-        // WM_CHAR are fed unconditionally; feeding alone never captures, since the swallow below
-        // stays gated.
+        // WM_KEYDOWN, and an up routed to the game would latch that key down in ImGui, so every
+        // later InputText insta-submits. Releases and WM_CHAR are fed unconditionally; feeding
+        // alone never captures, since the swallow below stays gated.
         const bool release = (msg == WM_KEYUP || msg == WM_SYSKEYUP || msg == WM_CHAR);
         if (CaptureActive() || release)
             ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam);
@@ -443,8 +400,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
 }
 
 bool Init() {
-    // The two panels that hold a session's text close when the session ends (coop::session_ended).
-    coop::session_ended::surfaces.Add(&ui::chat_input::Close);
+    // The voice panel holds a session's text, so it closes when the session ends (coop::session_ended).
     coop::session_ended::surfaces.Add(&ui::voice_panel::Close);
     // The overlay judges its draw seams at the first milestone that means a world is up (coop::rig_ready).
     coop::rig_ready::milestones.Add(&OnMilestone);
@@ -504,7 +460,6 @@ std::string CaptureOwners() {
     if (MenuOpen())          add("devMenu(F1)");
     if (LoadingOpen())       add("loading");
     if (ConsoleOpen())       add("console");
-    if (ChatOpen())          add("chat");
     if (VoiceOpen())         add("voice");
     if (ConfigReviewOpen())  add("configReview");
     return buf.empty() ? std::string("none") : buf;

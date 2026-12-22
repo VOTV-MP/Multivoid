@@ -24,7 +24,6 @@ void Render();
 
 // Open while user-toggled OR while a client join is in progress (auto-show).
 bool IsOpen();
-void Open();
 void Close();
 void Toggle();
 

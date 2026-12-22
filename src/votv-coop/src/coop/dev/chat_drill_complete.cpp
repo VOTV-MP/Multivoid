@@ -10,8 +10,8 @@
 #include "coop/session/host_world_settle.h"
 
 #include "ue_wrap/core/log.h"
-#include "ui/chat_input.h"
-#include "ui/imgui_overlay.h"
+#include "ui/chat/chat_bar.h"
+#include "ui/window_filter.h"
 
 #include <windows.h>
 
@@ -88,7 +88,7 @@ void Observe(std::string_view line);
 // Every exit path ends here: the reply observer is cleared and a bar still open is closed.
 void Finish() {
     CS::RemoveReplyObserver(&Observe);
-    if (ui::chat_input::IsOpen()) ui::chat_input::Close();
+    if (ui::chat_bar::IsOpen()) ui::chat_bar::Close();
     g_phase = Phase::Done;
 }
 
@@ -106,7 +106,7 @@ void Fail(const char* why) {
 // A wait that never got its event ends here as INVALID, not a verdict: what it waited for, how long, and
 // what the bar showed, so a stall names itself.
 void Abort() {
-    const ui::chat_input::DrillView v = ui::chat_input::ReadForDrill();
+    const ui::chat_bar::DrillView v = ui::chat_bar::ReadForDrill();
     UE_LOGW("[CHAT-DRILL] %s ABORT: INVALID, %s not reached in %u s (stage %zu, field %s, text '%s', "
             "tabs handled %u, inserts %u)",
             g_role, g_what, g_budgetS, g_stage, v.fieldActive ? "active" : "inactive", v.line, v.tabsHandled,
@@ -213,8 +213,7 @@ void Tick(coop::net::Session* session) {
     case Phase::Ready: {
         g_isHost = session->role() == coop::net::Role::Host;
         // A host types once its world has settled and its first client's world is up: every window of the
-        // run exists by then, so none takes the foreground while the bar is open (a window that loses
-        // focus with a surface open has the keys of that frame dropped by ImGui).
+        // run exists by then, so none takes the foreground from under the drill's typing.
         if (g_isHost ? !(coop::host_world_settle::Settled() && session->IsSlotWorldReady(1))
                      : !coop::dev::command_drill::ClientReady(session))
             return;
@@ -232,7 +231,7 @@ void Tick(coop::net::Session* session) {
         return;
     }
     case Phase::OpenBar: {
-        if (ui::chat_input::IsOpen()) {
+        if (ui::chat_bar::IsOpen()) {
             Enter(Phase::WaitField, "the field holding the keyboard");
             return;
         }
@@ -241,9 +240,9 @@ void Tick(coop::net::Session* session) {
         // must not take the keyboard from whoever is using the machine, so that one gate is
         // bypassed and said so; the arm is about completion, not about T. Everything typed after this goes
         // through the window procedure as keys and characters do. A budget that runs out names the gate.
-        const std::string blocker = ui::imgui_overlay::ChatOpenBlocker(/*ignoreForeground=*/true);
+        const std::string blocker = ui::window_filter::ChatOpenBlocker(/*ignoreForeground=*/true);
         if (BudgetOut(now)) {
-            AbortWhy(blocker.empty() ? std::string("chat_input::Open was called and the bar stayed shut")
+            AbortWhy(blocker.empty() ? std::string("chat_bar::Open was called and the bar stayed shut")
                                      : "the chat bar cannot open: " + blocker);
             return;
         }
@@ -251,12 +250,12 @@ void Tick(coop::net::Session* session) {
             g_opened = true;
             UE_LOGI("[CHAT-DRILL] %s opens the chat bar directly: the foreground-window gate is bypassed for the "
                     "drill (every other gate of the T hotkey holds)", g_role);
-            ui::chat_input::Open();
+            ui::chat_bar::Open();
         }
         return;
     }
     case Phase::WaitField: {
-        if (!ui::chat_input::ReadForDrill().fieldActive) {
+        if (!ui::chat_bar::ReadForDrill().fieldActive) {
             if (BudgetOut(now)) Abort();
             return;
         }
@@ -275,7 +274,7 @@ void Tick(coop::net::Session* session) {
     case Phase::Type: {
         // One character at a time: the next is posted once the field shows the last, so a character
         // is never typed into a field that has not taken the one before it.
-        const ui::chat_input::DrillView v = ui::chat_input::ReadForDrill();
+        const ui::chat_bar::DrillView v = ui::chat_bar::ReadForDrill();
         const std::string_view line(v.line);  // the bar keeps its text NUL-terminated
         const std::string_view typed = g_stages[g_stage].typed;
         if (line.size() >= g_posted && line != typed.substr(0, g_posted)) {
@@ -299,9 +298,9 @@ void Tick(coop::net::Session* session) {
         return;
     }
     case Phase::AfterTab: {
-        const ui::chat_input::DrillView v = ui::chat_input::ReadForDrill();
-        // The verdict waits for the event: the bar has handled this Tab (its callback ran and the frame
-        // that ran it has published the field), whatever the callback then did to the text.
+        const ui::chat_bar::DrillView v = ui::chat_bar::ReadForDrill();
+        // The verdict waits for the event: the bar has handled this Tab, whatever it then did to the text
+        // (it counts the Tab and edits the line in one game-thread call).
         if (v.tabsHandled <= g_tabsBefore) {
             if (BudgetOut(now)) Abort();
             return;
@@ -326,7 +325,7 @@ void Tick(coop::net::Session* session) {
             // Another candidate through the function a click on it calls, over the Tab cycle: the field
             // must then hold that candidate in place of the one the cycle inserted.
             g_appliedBefore = v.applied;
-            ui::chat_input::PickForDrill(0);
+            ui::chat_bar::PickForDrill(0);
             Enter(Phase::AfterPick, "the pick applied");
             return;
         }
@@ -334,7 +333,7 @@ void Tick(coop::net::Session* session) {
         return;
     }
     case Phase::AfterPick: {
-        const ui::chat_input::DrillView v = ui::chat_input::ReadForDrill();
+        const ui::chat_bar::DrillView v = ui::chat_bar::ReadForDrill();
         if (v.applied <= g_appliedBefore) {
             if (BudgetOut(now)) Abort();
             return;
@@ -352,7 +351,7 @@ void Tick(coop::net::Session* session) {
     }
     case Phase::Clear: {
         // One Backspace at a time, the next once the field has shrunk, until it is empty.
-        const std::string_view line(ui::chat_input::ReadForDrill().line);
+        const std::string_view line(ui::chat_bar::ReadForDrill().line);
         if (line.empty()) { Enter(Phase::Type, "the typed line in the field"); return; }
         if (g_backPending && line.size() > g_backWant) {
             if (BudgetOut(now)) Abort();
@@ -373,8 +372,8 @@ void Tick(coop::net::Session* session) {
 
 void OnDisconnect() {
     CS::RemoveReplyObserver(&Observe);
-    if (g_phase != Phase::Ready && g_phase != Phase::Done && ui::chat_input::IsOpen())
-        ui::chat_input::Close();
+    if (g_phase != Phase::Ready && g_phase != Phase::Done && ui::chat_bar::IsOpen())
+        ui::chat_bar::Close();
     g_phase = Phase::Ready;
     g_stage = 0;
     g_posted = 0;

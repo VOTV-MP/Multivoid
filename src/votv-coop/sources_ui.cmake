@@ -102,11 +102,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/nameplate_compose.cpp
     src/ui/nameplate_heart.cpp
     src/ui/net_stats_panel.cpp
-    src/ui/chat_input.cpp
-    src/ui/chat_view.cpp
-    src/ui/chat_emotes.cpp
-    src/ui/chat_emoji_popup.cpp
-    src/ui/chat_emoji_picker.cpp
     src/ui/server_browser_pane.cpp
     src/ui/server_browser_page.cpp
     src/ui/server_browser_selftest_esc.cpp

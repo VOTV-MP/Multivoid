@@ -15,7 +15,6 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
-#include <mutex>
 #include <string>
 
 namespace coop::chat_feed {
@@ -50,14 +49,8 @@ struct Pending {
 };
 std::deque<Pending> g_pending;
 
-std::mutex       g_mu;
-Snapshot         g_pub;
-std::atomic<int> g_count{0};
-
-// The reveal state, the one place that answers whether the history is on screen. Written from
-// whichever thread closed the chat surface (the window-procedure escape path, the render-thread
-// submit, the SEH unlatch, the game-thread chat drill), so atomics only; it never touches the line
-// store, which stays game-thread-only.
+// The reveal state, the one place that answers whether the history is being read. Set by the chat bar and by the chat
+// drill, both on the game thread; atomics, and it never touches the line store.
 std::atomic<bool>     g_chatOpen{false};
 std::atomic<uint64_t> g_closeAtMs{0};
 std::atomic<bool>     g_retentionFrozen{false};
@@ -70,12 +63,10 @@ uint64_t NowMs() {
 
 // The suspended TTL clock, game thread. While the reveal is up the TTL must not advance, or a
 // player reading history watches it expire under them. Stamping the birth forward is not
-// available, since the open and close edges arrive on different threads (the window procedure, the
-// render thread, the game thread's chat drill) while the store
-// is game-thread-only; so wall time keeps running and the suspended portion is accumulated,
-// then subtracted. The subtraction is the trap: a line born during a reveal has a near-zero
-// wall age while the accumulator is large, so a global total would underflow an unsigned age
-// straight past the TTL and pop the message one tick after it arrived. Each entry therefore
+// available, since the open edge only writes an atomic and never the store; so wall time keeps
+// running and the suspended portion is accumulated, then subtracted. The subtraction is the
+// trap: a line born during a reveal has a near-zero wall age while the accumulator is large, so
+// a global total would underflow an unsigned age straight past the TTL and pop the message. Each entry therefore
 // snapshots the accumulator at birth and is aged against the suspension accrued since, which
 // is bounded above by the wall time since birth: non-negative by construction. The
 // accumulator only advances forward, only on the game thread, at the top of every entry point
@@ -115,10 +106,10 @@ uint64_t EffectiveAgeMs(const Entry& e, uint64_t now) {
 // A composed line is up to 285 bytes (the nick cap, the separator and the wire text) against a
 // 256-byte line, so it can overflow, and it must be cut on a character boundary: a byte cut
 // splits a multi-byte sequence and puts ill-formed UTF-8 on the exact surface the receive
-// boundary was hardened to keep it off. Cut once, at birth, so the per-tick publish never
-// truncates.
+// boundary was hardened to keep it off. Cut once, at birth, so no reader truncates again.
+constexpr size_t kMaxTextBytes = 255;
 void SetText(Entry& e, const std::string& utf8) {
-    e.text = coop::text::CapUtf8Bytes(utf8, sizeof(Line{}.text) - 1);
+    e.text = coop::text::CapUtf8Bytes(utf8, kMaxTextBytes);
 }
 
 // The total order (chat_feed.h): one key, two producers. A wire row sits at (its host line
@@ -153,15 +144,12 @@ bool SpanAsPrefix() {
 // out again. Static analysis says the store cannot do it (a per-entry alpha rises only during
 // the arrival ramp and is monotone-decreasing after), so the mechanism is either a duplicate
 // re-push of the same text or something outside this file. Permanent cheap logging so the next
-// sighting's log names the path: every push and every destruction is logged; a push whose
-// text matches a line destroyed within a minute is flagged, and the republish cross-checks the
-// published alpha against the previous one for an impossible rise on the same entry in its
-// fade-out tail, the cannot-happen detector. The probe keys on the key, not the birth stamp:
-// two lines promoted in one tick carry the same birth stamp. A retired line is not noted as
+// sighting's log names the path: every push and every destruction is logged, and a push whose
+// text matches a line destroyed within a minute is flagged. The probe keys on the key, not the
+// birth stamp: two lines promoted in one tick carry the same birth stamp. A retired line is not noted as
 // expired, since it still exists and a legitimate re-push must not read as a resurrection.
-// No feed log line carries a line's text: each names the entry's key and, except ALPHA-JUMP, its
-// byte count, and the record keeps the destroyed entry's key so a RESURRECT line pairs with that
-// entry's retire line.
+// No feed log line carries a line's text: each names the entry's key and its byte count, and the
+// record keeps the destroyed entry's key so a RESURRECT line pairs with that entry's retire line.
 struct Expired {
     char               text[64] = {};
     uint64_t           atMs = 0;
@@ -229,8 +217,6 @@ class Store {
 public:
     const std::deque<Entry>& live() const { return live_; }
     const std::deque<Entry>& retained() const { return retained_; }
-    bool retainedDirty() const { return retainedDirty_; }
-    void clearRetainedDirty() { retainedDirty_ = false; }
     uint32_t revision() const { return revision_; }
 
     void Birth(Entry&& e, const char* via) {
@@ -258,7 +244,6 @@ public:
     void ClearAll() {
         live_.clear();
         retained_.clear();
-        retainedDirty_ = true;
         ++revision_;
     }
 
@@ -289,13 +274,12 @@ private:
     // row retires after a seed has applied. The joiner announcement is exactly that row: it fires
     // at puppet spawn and races the seed, so with the wire base still 0 it keys below every seeded
     // row, and an append would put it behind all of them, making the documented ascending-by-key
-    // order false, which the view's pin anchor search relies on.
+    // order false, which the chat's view relies on: it searches its rows by key.
     void InsertRetained(Entry&& e) {
         const uint64_t k = e.key;
         auto at = retained_.end();
         while (at != retained_.begin() && (at - 1)->key > k) --at;
         retained_.insert(at, std::move(e));
-        retainedDirty_ = true;
     }
 
     void CapRetained() {
@@ -311,100 +295,17 @@ private:
             }
             NoteDestroyed(retained_.front().text, retained_.front().key, NowMs());
             retained_.pop_front();
-            retainedDirty_ = true;
             ++revision_;
         }
     }
 
     std::deque<Entry> live_;
     std::deque<Entry> retained_;
-    bool              retainedDirty_ = true;
     uint32_t          revision_ = 0;   // chat_feed.h's Revision
 };
 
 Store g_store;
 uint32_t g_epoch = 0;   // the resets, game thread
-
-// Published-state bookkeeping, guarded by the mutex, written on the game thread.
-int  g_pubRetained = 0;      // rows currently occupying the snapshot's history prefix
-bool g_pubRevealing = false;
-
-// The previous publish's live alphas, for the alpha-jump probe. Bounded by the live cap: the
-// probe never walks the history, whose store alpha is a constant 0 and cannot jump.
-struct PrevAlpha { uint64_t key; float alpha; };
-PrevAlpha g_prevLive[kMaxLines];
-int       g_prevLiveCount = 0;
-
-void FillLine(Line& l, const Entry& e, float alpha) {
-    std::snprintf(l.text, sizeof(l.text), "%s", e.text.c_str());
-    l.alpha    = alpha;
-    l.key      = e.key;
-    l.nickArgb = e.nickArgb;
-    l.nickBegin = e.nickBegin;
-    l.nickLen  = e.nickLen;
-    l.action   = e.action;
-}
-
-// Rebuild the published snapshot, then store it for the render thread. Game thread. The
-// history prefix is rewritten only when it changed or when the reveal opened or closed; the
-// per-tick work is the handful of live rows. A retained row's store alpha is a constant 0,
-// nothing to recompute, and publishing a hundred of them at frame rate would be tens of
-// kilobytes of copying per tick for no new information.
-void Republish(uint64_t now) {
-    const bool reveal = RevealActiveNow();
-    std::lock_guard<std::mutex> lk(g_mu);
-
-    if (reveal != g_pubRevealing || g_store.retainedDirty()) {
-        g_pubRetained = 0;
-        if (reveal) {
-            // Publish the whole held tier. The array is sized to the same derived ceiling as the
-            // store, so the bound below can never truncate; it is a guard, not a policy, and the
-            // live rows below always fit, since the snapshot size is the live cap plus the held
-            // cap. A walk that stopped at the base cap while the store held more left a reader
-            // paged back past it with the newest rows silently outside the published window.
-            for (const Entry& e : g_store.retained()) {
-                if (g_pubRetained >= kMaxHeldLines) break;
-                FillLine(g_pub.lines[g_pubRetained++], e, 0.f);
-            }
-        }
-        g_pubRevealing = reveal;
-        g_store.clearRetainedDirty();
-    }
-
-    int n = g_pubRetained;
-    PrevAlpha nowLive[kMaxLines];
-    int nowLiveCount = 0;
-    for (const Entry& e : g_store.live()) {
-        if (n >= kMaxSnapshotLines) break;
-        const uint64_t age = EffectiveAgeMs(e, now);
-        const uint64_t wallAge = (now > e.bornMs) ? (now - e.bornMs) : 0;
-        const float a = ComposeAlpha(wallAge, age);
-        FillLine(g_pub.lines[n], e, a);
-        // The same entry rising in alpha while it sits in its fade-out tail is impossible by this
-        // store's math (the only legitimate rise is the arrival ramp, excluded by the tail gate).
-        // If it ever logs, the mechanism is inside this file after all, and the log carries the
-        // numbers.
-        if (age > kTtlMs - kFadeMs) {
-            for (int p = 0; p < g_prevLiveCount; ++p) {
-                if (g_prevLive[p].key == e.key && g_prevLive[p].alpha < 0.5f &&
-                    a > g_prevLive[p].alpha + 0.25f) {
-                    UE_LOGW("feed: ALPHA-JUMP -- (key=%llu) published alpha %.2f -> %.2f",
-                            static_cast<unsigned long long>(e.key), g_prevLive[p].alpha, a);
-                }
-            }
-        }
-        if (nowLiveCount < kMaxLines) nowLive[nowLiveCount++] = {e.key, a};
-        ++n;
-    }
-
-    std::memcpy(g_prevLive, nowLive, sizeof(PrevAlpha) * static_cast<size_t>(nowLiveCount));
-    g_prevLiveCount = nowLiveCount;
-
-    g_pub.count     = n;
-    g_pub.liveCount = n - g_pubRetained;
-    ++g_pub.gen;
-    g_count.store(g_pub.liveCount, std::memory_order_relaxed);
-}
 
 }  // namespace
 
@@ -434,7 +335,6 @@ void PushLine(const std::string& utf8Line, Keep keep) {
     e.bornSuspendedMs = g_suspendedMs;
     e.keep = keep;
     g_store.Birth(std::move(e), "event");
-    Republish(now);
 }
 
 }  // namespace
@@ -470,7 +370,6 @@ void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nic
     } else {
         g_store.Birth(std::move(e), "chat");
     }
-    Republish(now);
 }
 
 void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb) {
@@ -492,7 +391,6 @@ void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByte
     e.action   = 1;
     e.keep     = Keep::History;
     g_store.Birth(std::move(e), "action");
-    Republish(now);
 }
 
 void PushDelayed(const std::string& utf8Line, uint64_t delayMs, Keep keep) {
@@ -509,7 +407,7 @@ void Tick() {
     AdvanceSuspension(now);
 
     // Promote any delayed lines whose time has come, born now, so their TTL and fade start here
-    // and their key sorts after everything already published.
+    // and their key sorts after everything already stored.
     for (auto it = g_pending.begin(); it != g_pending.end();) {
         if (now >= it->dueMs) {
             Entry e;
@@ -526,29 +424,6 @@ void Tick() {
     }
 
     g_store.RetireExpired(now);
-
-    // The cheap idle path: nothing live, no history to publish or unpublish, the reveal state
-    // unchanged, so the published snapshot is already correct.
-    if (g_store.live().empty() && RevealActiveNow() == g_pubRevealing &&
-        !g_store.retainedDirty())
-        return;
-    Republish(now);
-}
-
-bool GetSnapshotIfNewer(Snapshot& out, uint32_t& gen) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    if (g_pub.gen == gen) return false;
-    gen           = g_pub.gen;
-    out.count     = g_pub.count;
-    out.liveCount = g_pub.liveCount;
-    out.gen       = g_pub.gen;
-    if (g_pub.count > 0)
-        std::memcpy(out.lines, g_pub.lines, sizeof(Line) * static_cast<size_t>(g_pub.count));
-    return true;
-}
-
-bool HasAny() {
-    return g_count.load(std::memory_order_relaxed) > 0;
 }
 
 void ForEachRow(const std::function<void(const RowView&)>& fn) {
@@ -609,8 +484,6 @@ void SetChatOpen(bool open) {
     if (!was && open) g_closeAtMs.store(0, std::memory_order_relaxed);
 }
 
-bool RevealActive() { return RevealActiveNow(); }
-
 void SetRetentionFrozen(bool frozen) {
     g_retentionFrozen.store(frozen, std::memory_order_relaxed);
 }
@@ -624,16 +497,6 @@ void Reset() {
     g_revealLatched = false;
     g_tiebreak = 0;
     g_wireBase = 0;
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_pub.count = 0;
-        g_pub.liveCount = 0;
-        ++g_pub.gen;
-        g_pubRetained = 0;
-        g_pubRevealing = false;
-        g_prevLiveCount = 0;
-    }
-    g_count.store(0, std::memory_order_relaxed);
 }
 
 }  // namespace coop::chat_feed

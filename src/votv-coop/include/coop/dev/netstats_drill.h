@@ -15,8 +15,9 @@ namespace coop::net { class Session; }
 namespace coop::dev::netstats_drill {
 
 // The lines "stand" when the surface is on the viewport, each has its text (the first the ping) and each is drawn in the
-// window's lower right quarter, none over another. "Gone" is no surface and native_surface::HeldCount back to its value before
-// the switch went on; a dialog of ours in that count makes it INVALID. A state not reached within two later publishes of the
+// window's lower right quarter, none over another. "Gone" is no surface and native_surface::HeldCount (the chat's lines, which
+// come and go with the store, not counted) back to its value before the switch went on; a dialog of ours in that count
+// makes it INVALID. A state not reached within two later publishes of the
 // session's once-a-second numbers (five for the first showing) is FAIL; a wait on anything else ends INVALID on a time bound.
 // `red`: the panel takes no later publish once its lines stand with a ping, so the change step must FAIL. The verdict is
 // `rig: VERDICT netstats PASS|FAIL|INVALID`; only the host says PASS, the client logs `[NETSTATS-DRILL] client: steps done, all

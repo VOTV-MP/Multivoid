@@ -71,9 +71,12 @@ void Hide(Handle handle);
 // key-down while the surface is up and the sink posts it to the game thread, an event and not a poll; with no such surface
 // nothing changes.
 
-// The surface is on the viewport now; how many surfaces are held (shown or waiting). For a drill: "no surface stays pinned".
+// The surface is on the viewport now; how many surfaces are held (shown or waiting), and how many of them are Modal. For a
+// drill: "no surface stays pinned". A drill about dialogs and windows counts the Modal ones, since a surface that takes no
+// input (the chat's lines, the network stats) comes and goes by itself.
 bool IsShown(Handle handle);
 int HeldCount();
+int ModalCount();
 
 // A Modal surface is on the viewport now, whoever owns it: a hotkey that would open another asks first. Game thread, which
 // the window procedure runs on.

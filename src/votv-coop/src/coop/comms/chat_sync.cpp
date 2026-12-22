@@ -295,8 +295,8 @@ bool SessionActive() {
 }
 
 void QueueSend(const std::string& utf8Text) {
-    // Hop to the game thread: the send, the record and the feed are all game-thread paths, and
-    // the input bar submits on the render thread.
+    // Hop to the game thread: the send, the record and the feed are all game-thread paths, and a
+    // caller may stand on another thread.
     GT::Post([utf8Text] {
         auto* s = g_session.load(std::memory_order_acquire);
         if (!s || !s->running()) return;  // session died between type + send

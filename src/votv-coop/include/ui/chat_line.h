@@ -56,7 +56,10 @@ struct Built {
     Fault    fault = Fault::None;
 };
 
-// One effect step's account of animated characters. Each user owns one: its lines share it, at most 96 characters a step.
+// The most characters one effect step animates over the lines of one budget.
+inline constexpr unsigned kStepBudget = 96;
+
+// One effect step's account of animated characters. Each user owns one: its lines share it, at most kStepBudget a step.
 // Counted are the characters under [shake] and [rainbow]; an emote's effect is written without being counted. Lines are
 // served in the order the user runs them, and one the step has no room for waits: the chat runs its newest first, so
 // older animated rows wait while newer ones spend the step's budget.

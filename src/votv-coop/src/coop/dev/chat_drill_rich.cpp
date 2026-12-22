@@ -11,16 +11,15 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/host_world_settle.h"
 
-#include "ue_wrap/chat/emoji_sheet.h"
+#include "ue_wrap/chat/emoji_brush.h"
 #include "ue_wrap/core/log.h"
-#include "ui/chat_emotes.h"
-#include "ui/chat_view.h"
+#include "ui/chat/chat_lines.h"
+#include "ui/chat_line.h"
 
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <functional>
-#include <memory>
 #include <string>
 #include <string_view>
 
@@ -29,8 +28,9 @@ namespace {
 
 namespace CF = coop::chat_feed;
 namespace CR = coop::chat_rich;
+namespace CE = ue_wrap::chat_emoji;
 
-// What client 1 says. The heads are what the host finds the lines by; the bodies are what the chat view
+// What client 1 says. The heads are what the host finds the lines by; the bodies are what the chat
 // would parse. The long line is the head, one [shake] tag and a run of x longer than the cap leaves room for.
 constexpr std::string_view kShortHead = "[chat-drill] c1 rich ";
 constexpr std::string_view kShortTail = "[shake]hi :smile:";
@@ -43,14 +43,16 @@ static_assert(kLongHead.size() + kShakeTag.size() + kLongRun <= 203, "the long l
 
 // The characters the long line's effect animates once the parser's cap has cut it (ASCII: a byte each).
 constexpr unsigned kLongGlyphs = static_cast<unsigned>(CR::kMaxEffectBytes - kLongHead.size() - kShakeTag.size());
-static_assert(kLongGlyphs > ui::chat_emotes::kAnimGlyphBudget, "the long line must be longer than the budget");
+// The builder animates at most 96 characters of a line, so the long line alone spends a step's whole budget, and the
+// short line's three have no room in that step.
+static_assert(kLongGlyphs > ui::chat_line::kStepBudget, "the long line must be longer than a step's budget");
 
-constexpr unsigned kWaitS = 60;      // the host's wait for a line to cross
-constexpr unsigned kAtlasWaitS = 120; // the atlas: the game's assets, then the bounded retries
-constexpr unsigned kDrawWaitS = 30;   // a frame that draws the long line
+constexpr unsigned kWaitS = 60;       // the host's wait for a line to cross
+constexpr unsigned kEmojiWaitS = 120; // the emoji table: the game's assets, then the bounded retries
+constexpr unsigned kDrawWaitS = 30;   // an effect step that writes the long line
 constexpr uint64_t kPollMs = 100;
 
-enum class Phase : uint8_t { Ready, ClientSecond, HostWaitLines, HostWaitAtlas, HostWaitDraw, Done };
+enum class Phase : uint8_t { Ready, ClientSecond, HostWaitLines, HostWaitEmoji, HostWaitDraw, Done };
 
 Phase g_phase = Phase::Ready;
 bool g_isHost = false;
@@ -61,7 +63,6 @@ const char* g_what = "";
 uint64_t g_lastScanMs = 0;
 uint64_t g_secondAtMs = 0;
 std::string g_short, g_long;  // the two lines as the host's feed holds them, once seen
-unsigned g_cappedBefore = 0;  // the view's capped frames when this run began: the arm judges its own
 
 uint64_t NowMs() {
     using namespace std::chrono;
@@ -94,21 +95,7 @@ void AbortBudget() {
     g_phase = Phase::Done;
 }
 
-bool InAtlas(std::string_view name, void* user) {
-    const auto* atlas = static_cast<const ue_wrap::chat_emoji::Atlas*>(user);
-    for (const auto& e : atlas->entries) {
-        if (e.name.size() != name.size()) continue;
-        bool same = true;
-        for (size_t i = 0; i < name.size() && same; ++i) {
-            const char a = e.name[i], b = name[i];
-            const char la = (a >= 'A' && a <= 'Z') ? static_cast<char>(a + 32) : a;
-            const char lb = (b >= 'A' && b <= 'Z') ? static_cast<char>(b + 32) : b;
-            same = la == lb;
-        }
-        if (same) return true;
-    }
-    return false;
-}
+bool InTable(std::string_view name, void*) { return CE::BrushFor(name) != nullptr; }
 
 // The host's scan: the first row of each head, copied (the row's view ends with the callback).
 void Scan() {
@@ -148,8 +135,8 @@ bool JudgeLong() {
 }
 
 // "[chat-drill] c1 rich " plain, "hi " shaking, a shaking smile.
-bool JudgeShort(const ue_wrap::chat_emoji::Atlas& atlas) {
-    const auto segs = CR::Parse(g_short, 0, 0, &InAtlas, const_cast<ue_wrap::chat_emoji::Atlas*>(&atlas));
+bool JudgeShort() {
+    const auto segs = CR::Parse(g_short, 0, 0, &InTable, nullptr);
     const bool ok = segs.size() == 3 &&
         segs[0].kind == CR::Segment::Kind::Text && !segs[0].shake && !segs[0].rainbow && !segs[0].isNick &&
         segs[0].text == kShortHead &&
@@ -179,8 +166,6 @@ void Tick(coop::net::Session* session) {
             return;
         if (g_isHost) {
             std::snprintf(g_role, sizeof(g_role), "host");
-            ui::chat_view::ResetAnimPeak();
-            g_cappedBefore = ui::chat_view::ReadAnimStats().cappedFrames;
             Enter(Phase::HostWaitLines, kWaitS, "client 1's two lines in the feed");
             return;
         }
@@ -215,52 +200,47 @@ void Tick(coop::net::Session* session) {
             if (BudgetOut(now)) AbortBudget();
             return;
         }
-        // The cap's verdict does not wait for the atlas: it needs no emote.
+        // The cap's verdict does not wait for the emoji table: it needs no emote.
         if (!JudgeLong()) return;
-        Enter(Phase::HostWaitAtlas, kAtlasWaitS, "the emoji atlas up or off");
+        Enter(Phase::HostWaitEmoji, kEmojiWaitS, "the emoji table ready or off");
         return;
     }
-    case Phase::HostWaitAtlas: {
-        const ui::chat_emotes::LoadStatus st = ui::chat_emotes::Status();
-        if (st == ui::chat_emotes::LoadStatus::Off) {
-            Fail("the emoji atlas ended off after " + std::to_string(ue_wrap::chat_emoji::LoadAttempts()) +
-                 " load attempts");
+    case Phase::HostWaitEmoji: {
+        const CE::BrushState st = CE::BrushTable();
+        if (st == CE::BrushState::Off) {
+            Fail("the emoji table ended off");
             return;
         }
-        if (st != ui::chat_emotes::LoadStatus::Ready) {
+        if (st != CE::BrushState::Ready) {
             if (BudgetOut(now)) AbortBudget();
             return;
         }
-        const auto atlas = ue_wrap::chat_emoji::Snapshot();
-        if (!atlas) return;  // the status is set after the snapshot: not reachable, but never dereferenced blind
-        if (!JudgeShort(*atlas)) return;
-        // Successes, not attempts: an honest retry after a failed first attempt is not a second extraction.
-        const unsigned extracts = ue_wrap::chat_emoji::LoadsDone();
-        const unsigned uploads = ui::chat_emotes::UploadCount();
-        UE_LOGI("[CHAT-DRILL] %s rich: atlas extracts=%u uploads=%u emoji=%zu attempts=%u", g_role, extracts, uploads,
-                atlas->entries.size(), ue_wrap::chat_emoji::LoadAttempts());
-        if (extracts != 1 || uploads != 1) {
-            Fail("the atlas loaded " + std::to_string(extracts) + " times and uploaded " +
-                 std::to_string(uploads) + " times, once each expected");
+        if (!JudgeShort()) return;
+        // The revision counts the times the table became ready: an honest retry after a failed attempt adds none.
+        const unsigned revision = CE::BrushRevision();
+        const size_t names = CE::Names().size();
+        UE_LOGI("[CHAT-DRILL] %s rich: emoji table ready, names=%zu loaded=%u", g_role, names, revision);
+        if (names == 0 || revision != 1) {
+            Fail("the emoji table became ready " + std::to_string(revision) + " times with " + std::to_string(names) +
+                 " names, once with names expected");
             return;
         }
-        Enter(Phase::HostWaitDraw, kDrawWaitS, "a frame that draws the long line");
+        Enter(Phase::HostWaitDraw, kDrawWaitS, "an effect step that writes the long line");
         return;
     }
     case Phase::HostWaitDraw: {
-        // The event: a frame drew the long line, either stopped at the budget (a capped frame since this arm
-        // began) or past it (a frame that animated every glyph of the line, which only a lifted budget does).
-        const ui::chat_view::AnimStats st = ui::chat_view::ReadAnimStats();
-        const unsigned capped = st.cappedFrames - g_cappedBefore;
-        if (capped == 0 && st.peakGlyphs < kLongGlyphs) {
+        // The event: an effect step has written a whole budget, which the long line does by itself; past the budget is a
+        // step that wrote the short line after it, which only a lifted budget does.
+        const unsigned peak = ui::chat_lines::EffectPeak();
+        if (peak < ui::chat_line::kStepBudget) {
             if (BudgetOut(now)) AbortBudget();
             return;
         }
-        UE_LOGI("[CHAT-DRILL] %s rich: animated glyphs peak=%u budget=%u capped frames=%u", g_role, st.peakGlyphs,
-                ui::chat_emotes::kAnimGlyphBudget, capped);
-        if (st.peakGlyphs > ui::chat_emotes::kAnimGlyphBudget) {
-            Fail("a frame animated " + std::to_string(st.peakGlyphs) + " glyphs, the budget is " +
-                 std::to_string(ui::chat_emotes::kAnimGlyphBudget));
+        UE_LOGI("[CHAT-DRILL] %s rich: animated characters in one step peak=%u budget=%u", g_role, peak,
+                ui::chat_line::kStepBudget);
+        if (peak > ui::chat_line::kStepBudget) {
+            Fail("a step animated " + std::to_string(peak) + " characters, the budget is " +
+                 std::to_string(ui::chat_line::kStepBudget));
             return;
         }
         Pass();

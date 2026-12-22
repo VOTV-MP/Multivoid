@@ -71,7 +71,7 @@ bool OfferLeg(int base, const wchar_t* shot) {
         if (!WaitUntil("the content offer to show", [] { return ND::IsShown(); })) return false;
         if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
         int held = 0;
-        Q([&] { held = SF::HeldCount(); return true; });
+        Q([&] { held = SF::ModalCount(); return true; });
         if (held != base + 1)
             return Say(RV::Outcome::Fail, "content_offer: %d surfaces held while the offer shows, expected %d", held, base + 1);
         if (round == 0) {
@@ -97,7 +97,7 @@ bool OfferLeg(int base, const wchar_t* shot) {
             posts = g_offerPosts.load();
             pictures = g_offerPictures.load();
             remember = g_offerRemember.load();
-            held = SF::HeldCount();
+            held = SF::ModalCount();
             return true;
         });
         const char* by = round == 0 ? "Download after the Pictures check was unticked" : "Escape";
@@ -443,7 +443,7 @@ bool HiddenHalfLeg(int base) {
     UE_LOGI("native_dialog_drill: content_offer hidden half, check: the window took the press, the offer stayed open");
     if (!KeyAnswer(How::Esc)) return false;   // closes it: Not now
     int held = 0;
-    Q([&] { held = SF::HeldCount(); return true; });
+    Q([&] { held = SF::ModalCount(); return true; });
     if (held != base)
         return Say(RV::Outcome::Fail, "content_offer: %d surfaces still held after the hidden-half leg, expected %d", held, base);
     return true;
@@ -500,7 +500,7 @@ bool MergeLeg(int base) {
         posts = g_offerPosts.load();
         pictures = g_offerPictures.load();
         remember = g_offerRemember.load();
-        held = SF::HeldCount();
+        held = SF::ModalCount();
         return true;
     });
     if (posts != 1)
@@ -550,7 +550,7 @@ bool AppearanceLeg(int base) {
     UE_LOGI("native_dialog_drill: content_offer appearance, check: the early click was ignored, the offer stayed open");
     if (!KeyAnswer(How::Esc)) return false;   // closes it: Not now
     int held = 0;
-    Q([&] { held = SF::HeldCount(); return true; });
+    Q([&] { held = SF::ModalCount(); return true; });
     if (held != base)
         return Say(RV::Outcome::Fail, "content_offer: %d surfaces still held after the appearance leg, expected %d", held, base);
     return true;

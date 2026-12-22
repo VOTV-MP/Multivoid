@@ -260,7 +260,6 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/ground_hose.cpp
     src/ue_wrap/actors/grime_spill.cpp
     src/ue_wrap/actors/whiteboard.cpp
-    src/ue_wrap/chat/emoji_sheet.cpp
     src/ue_wrap/chat/emoji_brush.cpp
     src/ue_wrap/actors/main_gamemode_pictures.cpp
     src/ue_wrap/actors/picture_pieces.cpp

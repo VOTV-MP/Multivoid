@@ -212,7 +212,7 @@ void MovementTick() {
     // Foreground-window gate (same reason as the hotkey thread): the WASD / Space / Ctrl / Shift
     // KeyDown reads are GLOBAL, so without this the freecam would still move when the user types in
     // the OTHER instance's window. Stop moving immediately when our window loses focus. Also stop
-    // while OUR overlay is capturing typed text: WASD typed into the chat/rebind field must not
+    // while one of our text fields is capturing typed text: WASD typed into the chat bar or a rebind box must not
     // ALSO fly the camera.
     if (!::coop::input::input_owner::IsForeground() ||
         ::coop::input::input_owner::OverlayOwnsText()) return;

@@ -41,8 +41,8 @@ void Init();
 // rather than sweep for the answer; not done, since a naive move makes a press pay the walk.
 void TickGameThread(bool doFullScan);
 
-// Render thread, once per frame, from the overlay: does one of our text fields have focus
-// (the ImGui text-input want, or the chat bar's own open latch).
+// Render thread, once per frame, from the overlay: does one of its ImGui text fields have focus
+// (the ImGui text-input want).
 void PublishOverlayOwnsText(bool owns);
 
 // Game thread, from a native surface of ours with a text field, when it opens and when it goes: the overlay's term for a

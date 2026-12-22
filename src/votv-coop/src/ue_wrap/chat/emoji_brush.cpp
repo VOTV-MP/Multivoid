@@ -2,7 +2,6 @@
 
 #include "ue_wrap/chat/emoji_brush.h"
 
-#include "ue_wrap/chat/emoji_sheet.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
@@ -15,7 +14,10 @@
 #endif
 #include <windows.h>
 
+#include <algorithm>
+#include <iterator>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -24,6 +26,11 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
+// The game's emoji table: one row per shortcode, each carrying the FSlateBrush the game draws that emoji with.
+constexpr const wchar_t* kEmojiTablePath = L"/Game/main/datatables/list_emailEmojis.list_emailEmojis";
+// The rows whose cell of the game's sheet (/Game/textures/ui/emojiSheet, the same in 0.9.0n and 0.10) has no visible pixel:
+// the game draws nothing for them, so they are not indexed and their shortcode stays text.
+constexpr std::string_view kNoPicture[] = {"alien", "corpse", "ghost", "skulls", "ufo"};
 constexpr unsigned kMaxAttempts = 3;
 constexpr ULONGLONG kRetryMs = 1000;   // between two attempts
 
@@ -65,6 +72,7 @@ bool Load() {
     for (const auto& r : rows) {
         const std::wstring written = R::ToString(r.key);
         const std::string key = KeyOf(written);
+        if (std::find(std::begin(kNoPicture), std::end(kNoPicture), key) != std::end(kNoPicture)) continue;
         if (key.empty() || !g_brushes.emplace(key, r.row + brushOff).second) continue;
         std::string name;
         name.reserve(written.size());

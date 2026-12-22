@@ -291,7 +291,7 @@ void RunConfigSelftest() {
             expect("no line splice: freecam=1 readable AND devkeys=1 intact",
                    fc.found && fc.value == "1" && dk.found && dk.value == "1");
         }
-        // Drill F: a COMPOSED key (ui.font.chat) gets section
+        // Drill F: a COMPOSED key (ui.font.menu) gets section
         // placement too -- same SectionForKey as the reformat.
         {
             FILE* f = nullptr;
@@ -299,10 +299,10 @@ void RunConfigSelftest() {
                 std::fputs("[ui]\n\n[dev]\ndevkeys=1\n", f);
                 std::fclose(f);
             }
-            expect("write ui.font.chat=roboto returns true",
-                   cfg::SelftestWriteValue(wrk, "ui.font.chat", "roboto"));
+            expect("write ui.font.menu=roboto returns true",
+                   cfg::SelftestWriteValue(wrk, "ui.font.menu", "roboto"));
             const int ui = lineIndexOf("[ui]");
-            const int k = lineIndexOf("ui.font.chat=roboto");
+            const int k = lineIndexOf("ui.font.menu=roboto");
             const int dev = lineIndexOf("[dev]");
             expect("composed key landed inside [ui]", ui >= 0 && k > ui && k < dev);
         }

@@ -8,7 +8,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp
 #, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr "  ... (%1$d/%2$d)"
@@ -925,11 +925,6 @@ msgstr "Клавиши голоса меняются в Настройках, в
 msgid "Changed from the game's defaults: %s."
 msgstr "Изменено относительно значений игры по умолчанию: %s."
 
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Chat"
-msgstr "Чат"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Chat bubble"
@@ -1359,17 +1354,7 @@ msgstr "Пасха"
 msgid "Economy"
 msgstr "Экономика"
 
-#: src/ui/chat_emoji_picker.cpp
-#, fuzzy
-msgid "Emoji are not available in this game."
-msgstr "Эмодзи недоступны в этой игре."
-
-#: src/ui/chat_emoji_picker.cpp
-#, fuzzy
-msgid "Emoji are still loading..."
-msgstr "Эмодзи ещё загружаются..."
-
-#: src/ui/chat/chat_bar.cpp src/ui/chat_emoji_picker.cpp
+#: src/ui/chat/chat_bar.cpp
 #, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "Эмодзи: щёлкните, чтобы добавить, или введите : и название"
@@ -1379,7 +1364,7 @@ msgstr "Эмодзи: щёлкните, чтобы добавить, или вв
 msgid "Empty it before putting it in a shared container."
 msgstr "Опустошите его, прежде чем класть в общий контейнер."
 
-#: src/ui/chat/chat_bar.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_bar.cpp
 #, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = отправить, Esc = закрыть, Вверх/Вниз = история"
@@ -1843,7 +1828,8 @@ msgstr "ПРОВЕРКА НАСТРОЕК MULTIVOID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+#| msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "Делает меню, чат и таблички с именами мода крупнее или мельче, поверх автоматического масштаба под ваш экран."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3070,7 +3056,7 @@ msgstr "Положение солнца"
 msgid "System default"
 msgstr "Системное по умолчанию"
 
-#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелчок = подставить"
@@ -3336,11 +3322,6 @@ msgstr "Устройство, с которого берётся ваш голо
 #, fuzzy
 msgid "The download of the host's world stopped part way through."
 msgstr "Загрузка мира хоста оборвалась на полпути."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the chat."
-msgstr "Шрифт чата."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5059,11 +5040,6 @@ msgstr "по репутации"
 #, fuzzy
 msgid "rockThrower_C x3 (rocks at window)"
 msgstr "rockThrower_C x3 (камни в окно)"
-
-#: src/ui/chat_input.cpp
-#, fuzzy
-msgid "say:"
-msgstr "сказать:"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

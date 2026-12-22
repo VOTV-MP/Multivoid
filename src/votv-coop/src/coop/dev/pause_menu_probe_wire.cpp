@@ -29,9 +29,9 @@ struct Window {
 };
 Window g_w;
 
-// What the hotkeys' handlers consult, read as they read it. Chat's T (ui/imgui_overlay.cpp:392) needs no overlay
-// capture, the pause menu NOT open, the input owner's yes for the key and a chat session; F1 (:360) needs the
-// overlay menu open or the input owner's yes.
+// What the hotkeys' handlers consult, read as they read it. Chat's T (ui/window_filter.cpp ChatOpenGate) needs no surface
+// holding input, the pause menu NOT open, the input owner's yes for the key and a chat session; F1 (ui/imgui_overlay.cpp)
+// needs the overlay menu open or the input owner's yes.
 void LogHotkeys(const char* who) {
     const bool menu = ui::pause_menu_state::IsPauseMenuOpen();
     const bool f1 = coop::input::input_owner::MayTakeKey(VK_F1);

@@ -7,8 +7,8 @@
 // (PRM_UseShowOnlyList), so the world behind the subject is the render target's clear colour.
 //
 // Shoot2 is the picture the mod keeps: two rigs, one drawing the albedo (BaseColor) and one the unlit final colour, read back
-// and composited by the larger of each colour channel, opaque. The readback is LowEntry's TextureRenderTarget2DToBytes (the
-// call the emoji sheet reads its render passes with), which returns PNG bytes that png_codec decodes.
+// and composited by the larger of each colour channel, opaque. The readback is LowEntry's TextureRenderTarget2DToBytes,
+// which returns PNG bytes that png_codec decodes.
 //
 // Every engine member is found by reflection and refused on a mismatch (a class, a function parameter or a property the
 // build does not declare, or of another type), said once. Game thread only.

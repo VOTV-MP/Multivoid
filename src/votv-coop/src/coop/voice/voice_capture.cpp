@@ -247,10 +247,9 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // mic thread -- and so is activation-mode capture, so there is no hot mic while alt-tabbed.
     // Tone mode is exempt: the headless smoke has no focused window at all.
     const bool foreground = toneMode_ || coop::input::input_owner::IsForeground();
-    // Text-capture gate: while OUR overlay is capturing typed text (chat input, a rebind box), a
-    // physical KEY must not drive the mic. ImGui has already eaten the char for the field, so a
-    // PTT or whisper poll here would double-fire -- typing T into chat and then G would open the
-    // voice channel. KEY reads only; the activation-mode MIC path below is unaffected, since
+    // Text-capture gate: while one of OUR text fields is capturing typed text (the chat bar, a rebind box), a
+    // physical KEY must not drive the mic. The field takes the character, so a PTT or whisper poll here would
+    // double-fire -- typing T into chat and then G would open the voice channel. KEY reads only; the activation-mode MIC path below is unaffected, since
     // typing does not change the mic level. Tone mode, headless and overlay-less, stays exempt.
     const bool keysLive = foreground &&
         (toneMode_ || !coop::input::input_owner::OverlayOwnsText());

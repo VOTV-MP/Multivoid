@@ -341,6 +341,13 @@ bool IsShown(Handle handle) {
 
 int HeldCount() { return static_cast<int>(g_entries.size()); }
 
+int ModalCount() {
+    int n = 0;
+    for (const Entry& e : g_entries)
+        if (e.input == Input::Modal) ++n;
+    return n;
+}
+
 bool ModalShown() {
     for (const Entry& e : g_entries)
         if (e.onViewport && e.input == Input::Modal) return true;

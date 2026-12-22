@@ -145,6 +145,10 @@ uint64_t g_pinNewest = 0;         // the newest key when the view was pinned
 bool g_moreShown = false;
 bool g_animShown = false;
 bool g_viewMoved = false;         // a scroll: other animated rows may have come into view
+// The ticks left on which the screen's size is read again after the window changed: the engine resizes its viewport at its
+// next paint, after the window's message, and nothing says when, so this count is the one clock here.
+int g_resizeTicks = 0;
+constexpr int kResizeTicks = 3;
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -702,6 +706,10 @@ void Tick() {
         SF::AddReadyListener(&OnReady);
     }
     if (!g_brushesSettled) g_brushesSettled = CE::BrushTable() != CE::BrushState::Idle;
+    if (g_resizeTicks > 0) {
+        --g_resizeTicks;
+        g_dirty = true;
+    }
 
     // The pause menu's state has no event: the whole root leaves the screen under it.
     g_paused = ui::pause_menu_state::IsPauseMenuOpen();
@@ -726,6 +734,12 @@ void Tick() {
     FeedQueue();
     if (!g_paused) RunAnimations();   // under the pause menu nothing of the chat is drawn
 }
+
+void OnViewportResized() { g_resizeTicks = kResizeTicks; }
+
+bool Held() { return HaveTree(); }
+
+unsigned EffectPeak() { return g_budget.peak; }
 
 bool MeasureWidth(float& out) {
     Metrics metrics;

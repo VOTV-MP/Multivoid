@@ -7,10 +7,10 @@
 // Thread: the game thread (TearDownSession asserts it), once per session end.
 // Order: the order the surfaces were added, called where the two Close calls stood in TearDownSession,
 //   after the nameplates' reset and before the peer-leave edges are suppressed.
-// Add sites: the top of ui::imgui_overlay::Init, which the boot sequence runs once before any session can
-//   exist: chat_input::Close, then voice_panel::Close; then ui::pause_players::Install (harness boot, after the overlay's Init):
-//   the pause menu's Players page; then ui::host_tools::spawn_menu_tools::Install (harness boot): the spawn menu's
-//   switch. A session cannot end before that, so no replay.
+// Add sites, in the harness boot, which runs once before any session can exist: ui::host_tools::spawn_menu_tools::Install
+//   (the spawn menu's switch), then chat_bar::Close (beside the window filter's Init), then voice_panel::Close (the top of
+//   ui::imgui_overlay::Init), then ui::pause_players::Install (after the overlay's Init): the pause menu's Players page. A
+//   session cannot end before that, so no replay.
 
 #pragma once
 

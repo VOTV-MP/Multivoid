@@ -661,9 +661,6 @@ msgstr "[[Change the voice keys in Settings, under Binds.]]"
 msgid "Changed from the game's defaults: %s."
 msgstr "[[Changed from the game's defaults: %s.]]"
 
-msgid "Chat"
-msgstr "[[Chat]]"
-
 msgid "Chat bubble"
 msgstr "[[Chat bubble]]"
 
@@ -928,12 +925,6 @@ msgstr "[[Easter]]"
 
 msgid "Economy"
 msgstr "[[Economy]]"
-
-msgid "Emoji are not available in this game."
-msgstr "[[Emoji are not available in this game.]]"
-
-msgid "Emoji are still loading..."
-msgstr "[[Emoji are still loading...]]"
 
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "[[Emoji: click one to add it, or type : and a name]]"
@@ -1221,8 +1212,8 @@ msgstr "[[MULTIPLAYER]]"
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
-msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgstr "[[Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
+msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgstr "[[Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
 
 msgid "Makes the text of the chat bigger or smaller, on your screen only."
 msgstr "[[Makes the text of the chat bigger or smaller, on your screen only.]]"
@@ -2151,9 +2142,6 @@ msgstr "[[The device your voice comes from.]]"
 
 msgid "The download of the host's world stopped part way through."
 msgstr "[[The download of the host's world stopped part way through.]]"
-
-msgid "The font of the chat."
-msgstr "[[The font of the chat.]]"
 
 msgid "The font of the mod's menus and panels."
 msgstr "[[The font of the mod's menus and panels.]]"
@@ -3210,9 +3198,6 @@ msgstr "[[rep-gated]]"
 
 msgid "rockThrower_C x3 (rocks at window)"
 msgstr "[[rockThrower_C x3 (rocks at window)]]"
-
-msgid "say:"
-msgstr "[[say:]]"
 
 msgid "shooting-star/meteor emitter (eff_shootingStar_rain)"
 msgstr "[[shooting-star/meteor emitter (eff_shootingStar_rain)]]"

@@ -1,25 +1,31 @@
-// ui/window_filter.h -- what Multivoid does with a message of the game's window before the game sees it. The one filter of
-// coop/input/game_window_proc, which owns the subclass of the window and calls this on every message, on the window
-// procedure's thread. True means the message is consumed and goes no further.
-//
-// The order, and why it is this one:
-//   0. the overlay's two diagnostics, which count the messages consumed below too;
-//   1. ui/native_pointer: records a drill's posted pointer and consumes nothing. First, so the pointer a click handler reads
-//      is already the one of the very message that causes the click;
-//   2. ui/native_keys: the keys of our native screens. A modal surface takes them whole, so nothing below may act on its
-//      Escape and Enter: one press must not answer a dialog and also close the chat or fire an event;
-//   3. a key bound to a game event (ui/cheat_event_binds), while no overlay surface holds input, the pause menu is
-//      closed and no text field would type it (F1 to F24 type nothing, so those pass a field). The overlay's own keys cannot
-//      be bound (overlay_hotkeys::FunctionOnKey refuses them), so it may stand before them;
-//   4. ui/imgui_overlay: its keys, ImGui's input and the swallow while one of its surfaces is up. Last, for it takes
+// ui/window_filter.h -- what Multivoid does with a message of the game's window before the game sees it: the one filter of
+// coop/input/game_window_proc, run on the window procedure's thread. True means the message is consumed. The order:
+//   0. the overlay's diagnostics, which count the consumed messages too;
+//   1. ui/native_pointer records a drill's posted pointer, first, so a click handler reads the pointer of its own message;
+//      a change of the window's size is told to the chat's lines (ui/chat/chat_lines). Neither consumes;
+//   2. ui/native_keys: a modal surface takes its keys whole, so one Escape or Enter never also fires something below;
+//   3. a key bound to a game event (ui/cheat_event_binds), while no overlay surface holds input, the typing bar is down,
+//      the pause menu is closed and no text field would type it. The overlay's own keys cannot be bound;
+//   4. the chat key, which opens the typing bar (ui/chat/chat_bar) and takes the repeats and characters of that press.
+//      It needs no ImGui. F1 with the bar up closes it here and is passed on;
+//   5. ui/imgui_overlay: its keys, ImGui's input, and the swallow while one of its surfaces is up. Last, since it takes
 //      everything while it captures.
 
 #pragma once
 
+#include <string>
+
 namespace ui::window_filter {
 
 // Sets the filter. Once at boot, before the window is first subclassed and before the overlay's Init, on which it does not
-// depend: the native screens' keys work whether or not the overlay comes up.
+// depend: the native screens' keys and the chat key work whether or not the overlay comes up.
 void Init();
+
+// Why the chat key would not open the typing bar this moment, in words ("a surface holds input (console)", "this
+// process's window is not the foreground window", "no coop session is active"), or "" when nothing blocks it. The key opens
+// the bar on the same answer, so it never differs from what a pressed key does. With `ignoreForeground` the
+// foreground-window gate is left out: a dev drill in a window nobody has focused asks whether every OTHER gate holds.
+// Game thread.
+std::string ChatOpenBlocker(bool ignoreForeground = false);
 
 }  // namespace ui::window_filter

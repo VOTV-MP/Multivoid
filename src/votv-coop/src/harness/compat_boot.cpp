@@ -49,7 +49,7 @@ constexpr ScanCost kCosts[] = {
     {"SaveGameToSlot", CR::Severity::Important,
      "the world-save gate: a client in a session can save the host's world over its own",
      "tried when a multiplayer session starts"},
-    {"OverlayDraw", CR::Severity::Important, "the overlay: no Multivoid menu, chat, HUD or dialogs",
+    {"OverlayDraw", CR::Severity::Important, "the overlay: no Multivoid menu, HUD or dialogs",
      "tried when the overlay starts"},
     {"OverlayResize", CR::Severity::Important,
      "a window resize or a fullscreen switch can end the game in an engine Fatal (the overlay still holds the "
@@ -58,10 +58,10 @@ constexpr ScanCost kCosts[] = {
     {"ActorEndPlay", CR::Severity::Important,
      "actors ending play go unseen: synced entities the world destroyed stay registered", "not tried yet"},
     {"VulkanPresent", CR::Severity::Important,
-     "under the Vulkan renderer the overlay has no draw seam: no Multivoid menu, chat, HUD or dialogs",
+     "under the Vulkan renderer the overlay has no draw seam: no Multivoid menu, HUD or dialogs",
      "tried when the overlay starts"},
     {"VulkanPixelFormats", CR::Severity::Important,
-     "under the Vulkan renderer the overlay cannot learn the back buffer's format: no Multivoid menu, chat, HUD "
+     "under the Vulkan renderer the overlay cannot learn the back buffer's format: no Multivoid menu, HUD "
      "or dialogs",
      "tried when the overlay starts"},
 };

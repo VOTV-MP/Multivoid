@@ -1,4 +1,4 @@
-// ui/fonts.cpp -- the overlay's fonts: one baked face per role (menu, chat),
+// ui/fonts.cpp -- the overlay's fonts: one baked face per role (the menu is the one left),
 // each from an embedded family at the live pixel scale, with the other
 // families and the colour emoji donor merged in as backstops, and the generated exclude list
 // applied to every source. See ui/fonts.h.
@@ -51,16 +51,14 @@ std::atomic<uint32_t> g_rowsApplies{0};
 // keeps the UI-only columns.
 struct FamilyDesc {
     const char* label;     // UI label
-    int regularId;         // RCDATA ids
-    int boldId;
+    int regularId;         // RCDATA id
 };
 constexpr FamilyDesc kFamilies[kFamilyCount] = {
-    { "JetBrains Mono", IDR_FONT_JBMONO_REGULAR,   IDR_FONT_JBMONO_BOLD },
-    { "Roboto",         IDR_FONT_ROBOTO_REGULAR,   IDR_FONT_ROBOTO_BOLD },
-    { "Cascadia Code",  IDR_FONT_CASCADIA_REGULAR, IDR_FONT_CASCADIA_BOLD },
-    // The game's own terminal pixel font, single weight, so the chat's bold face reuses Regular.
-    // Covers Cyrillic.
-    { "Fixedsys (VOTV)", IDR_FONT_FIXEDSYS_REGULAR, IDR_FONT_FIXEDSYS_REGULAR },
+    { "JetBrains Mono", IDR_FONT_JBMONO_REGULAR },
+    { "Roboto",         IDR_FONT_ROBOTO_REGULAR },
+    { "Cascadia Code",  IDR_FONT_CASCADIA_REGULAR },
+    // The game's own terminal pixel font. Covers Cyrillic.
+    { "Fixedsys (VOTV)", IDR_FONT_FIXEDSYS_REGULAR },
 };
 static_assert(coop::config_registry::kFontFamilyCount ==
                   static_cast<size_t>(kFamilyCount),
@@ -71,11 +69,9 @@ static_assert(coop::config_registry::kFontFamilyCount ==
 struct RoleDesc {
     const char* label;       // UI label
     float  basePx;           // 1080p base size (baked at basePx * ui::scale)
-    bool   bold;             // use the family's Bold face
 };
 constexpr RoleDesc kRoles[kRoleCount] = {
-    { L10N_MARK("Menu / panels"), kUiPx,        false },  // Role::Menu (== ImGui default)
-    { L10N_MARK("Chat"),          kChatPx,      true  },  // Role::Chat
+    { L10N_MARK("Menu / panels"), kUiPx },  // Role::Menu (== ImGui default)
 };
 // The per-role default family, owned by the registry's row list.
 inline Family RoleDefaultFam(int r) {
@@ -210,10 +206,10 @@ constexpr ScriptDesc kHans = {"Hans", kHansRanges, sizeof(kHansRanges) / sizeof(
                               &g_hansState};
 
 // The atlas ceilings (Load). A script face's text is not bounded as the repertoire is: it bakes each
-// ideograph the first time something draws it, and a baked drawn every frame (the chat) keeps every
-// glyph it took, so peer text accumulates. Measured by the l10n drill's atlas arm: the whole CJK block,
-// 20,992 ideographs, packs into 67% of 2048 squared at a 15 px chat, about 134 px squared each; by area,
-// at full fill, about 3,500 at 4K's 45 px and 1,400 at the scale cap's 72, against the few thousand
+// ideograph the first time something draws it, and a baked drawn every frame keeps every glyph it
+// took, so peer text accumulates. Measured: the whole CJK block, 20,992 ideographs, packs into 67% of
+// 2048 squared at 15 px, about 134 px squared each; by area, at full fill, about 3,500 at 45 px and
+// 1,400 at 72 px, against the few thousand
 // everyday Chinese uses. So under a script face the ceiling is 4096, reached only by a session that draws that many,
 // which alone pays the larger upload and repack peak. The pack-failure detector says when it fills.
 constexpr int kAtlasMax       = 2048;
@@ -354,12 +350,12 @@ ImFont* AddFromResource(int id, float px, const ImFontConfig& baseCfg) {
 // dingbat keeps drawing it; ImGui's glyph load walks a font's sources in order and returns on
 // the first that produces the glyph. The fallback glyph U+FFFD is baked because the repertoire
 // table contains it, not because of this merge.
-void MergeBackstops(int chosenFamily, bool bold, float px) {
+void MergeBackstops(int chosenFamily, float px) {
     ImFontConfig merge;
     merge.MergeMode = true;
     for (int o = 0; o < kFamilyCount; ++o) {
         if (o == chosenFamily) continue;
-        AddFromResource(bold ? kFamilies[o].boldId : kFamilies[o].regularId, px, merge);
+        AddFromResource(kFamilies[o].regularId, px, merge);
     }
     // The colour flag is not optional: without it the COLR layers are skipped and every emoji bakes
     // invisible rather than missing, a state a "did the donor load?" check passes.
@@ -378,11 +374,10 @@ ImFont* AddFromFile(const std::string& path, float px, const ImFontConfig& baseC
     return ImGui::GetIO().Fonts->AddFontFromFileTTF(path.c_str(), px, &cfg, nullptr);
 }
 
-// Bake every role from the embedded families, deduping an identical (family, size, weight), so
-// a single-family configuration adds one regular and one bold entry. True if at least one role
-// baked. Menu is baked first.
+// Bake every role from the embedded families, deduping an identical (family, size), so a
+// single-family configuration adds one entry. True if at least one role baked. Menu is baked first.
 bool BakeEmbeddedRoles(float s, const ImFontConfig& cfg) {
-    struct Baked { int fam; int pxi; bool bold; ImFont* font; };
+    struct Baked { int fam; int pxi; ImFont* font; };
     Baked cache[kRoleCount];
     int nCache = 0;
     bool any = false;
@@ -393,16 +388,16 @@ bool BakeEmbeddedRoles(float s, const ImFontConfig& cfg) {
         const int   pxi = static_cast<int>(px * 4.f + 0.5f);   // quantize for dedup
         ImFont* font = nullptr;
         for (int c = 0; c < nCache; ++c)
-            if (cache[c].fam == fi && cache[c].pxi == pxi && cache[c].bold == rd.bold) {
+            if (cache[c].fam == fi && cache[c].pxi == pxi) {
                 font = cache[c].font; break;
             }
         if (!font) {
             const FamilyDesc& fam = kFamilies[fi];
-            font = AddFromResource(rd.bold ? fam.boldId : fam.regularId, px, cfg);
+            font = AddFromResource(fam.regularId, px, cfg);
             if (font) {
-                MergeBackstops(fi, rd.bold, px);
+                MergeBackstops(fi, px);
                 any = true;
-                cache[nCache++] = { fi, pxi, rd.bold, font };
+                cache[nCache++] = { fi, pxi, font };
             }
         }
         g_roleFont[r] = font;
@@ -412,8 +407,6 @@ bool BakeEmbeddedRoles(float s, const ImFontConfig& cfg) {
 }
 
 }  // namespace
-
-bool ScriptFaceActive() { return ActiveScript() != nullptr; }
 
 void Load() {
     ImGuiIO& io = ImGui::GetIO();
@@ -467,11 +460,8 @@ void Load() {
         ImFont* def = g_roleFont[static_cast<int>(Role::Menu)];
         if (!def) for (int r = 0; r < kRoleCount; ++r) if (g_roleFont[r]) { def = g_roleFont[r]; break; }
         for (int r = 0; r < kRoleCount; ++r) if (!g_roleFont[r]) g_roleFont[r] = def;
-        UE_LOGI("fonts: roles menu=%s chat=%s (embedded; ui %.0f px, "
-                "chat %.0f px, scale %.2f, repertoire+emoji, cross-merged, freetype)",
-                kFamilies[static_cast<int>(g_roleFamily[0])].label,
-                kFamilies[static_cast<int>(g_roleFamily[1])].label,
-                g_rolePx[0], g_rolePx[1], s);
+        UE_LOGI("fonts: menu=%s (embedded; ui %.0f px, scale %.2f, repertoire+emoji, cross-merged, freetype)",
+                kFamilies[static_cast<int>(g_roleFamily[0])].label, g_rolePx[0], s);
         // Nothing is baked here: the lazy atlas rasterises across the frames that draw new text,
         // and the first build happens inside the first NewFrame, after the renderer backend has set
         // its capability flag (an eager build here would sample the flag too early). The geometry
@@ -480,8 +470,7 @@ void Load() {
         return;
     }
 
-    // The fallback: one Windows system font for every role, shared across the roles and the chat
-    // size.
+    // The fallback: one Windows system font, shared by every role.
     char windir[MAX_PATH] = {};
     ::GetWindowsDirectoryA(windir, sizeof(windir));
     const std::string win = windir[0] ? std::string(windir) + "\\Fonts\\" : std::string();
@@ -496,11 +485,8 @@ void Load() {
         // The donor still merges here (RCDATA in the same DLL). The fold does not follow: the fold
         // key stays on the compile-time table whatever baked, so peers agree about names on a
         // machine whose atlas came out short.
-        MergeBackstops(-1, false, kUiPx * s);
-        ImFont* chat = AddFromFile(c.reg, kChatPx * s, cfg);
-        if (chat) MergeBackstops(-1, false, kChatPx * s);
+        MergeBackstops(-1, kUiPx * s);
         g_roleFont[static_cast<int>(Role::Menu)]      = menu; g_rolePx[0] = kUiPx * s;
-        g_roleFont[static_cast<int>(Role::Chat)]      = chat ? chat : menu; g_rolePx[1] = (chat ? kChatPx : kUiPx) * s;
         // The warning says both halves. Under the lazy atlas the exclude list is subtractive, so a
         // system face is asked for whatever it has, and one carrying scripts our families do not
         // makes the atlas a superset while the fold key still maps those codepoints to the

@@ -2,7 +2,6 @@
 
 #include "ui/hud.h"
 
-#include "coop/comms/chat_feed.h"
 #include "coop/content_policy/offer.h"
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/dev/object_overlay.h"
@@ -12,7 +11,6 @@
 #include "coop/player/roster.h"   // the radio list's names
 #include "coop/player/vidcam_hint.h"
 #include "coop/voice/voice_chat.h"
-#include "ui/chat_view.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
 
@@ -114,13 +112,7 @@ void DrawObjectOverlay() {
 }  // namespace
 
 bool IsActive() {
-    // The live-lines check covers only live lines; the reveal check is the other half: while the
-    // chat history is on screen, including the fade-out after a close, the frame must keep being
-    // built even if every live line expired, or the fade draws zero frames and the block vanishes
-    // instead of dimming.
-    return coop::chat_feed::HasAny() ||
-           coop::chat_feed::RevealActive() ||
-           coop::dev::object_overlay::IsEnabled() ||
+    return coop::dev::object_overlay::IsEnabled() ||
            coop::dev::ragdoll_bone_overlay::IsEnabled() ||
            coop::content_policy::offer::MoreOffered() || coop::content_policy::transfer_hud::Active() ||
            coop::voice_chat::Enabled() ||  // the local mic indicator works before a join too
@@ -267,9 +259,8 @@ void DrawRagdollBones() {
 }
 
 void Render() {
-    DrawObjectOverlay();   // first: debug labels sit UNDER the chat feed
+    DrawObjectOverlay();   // first: debug labels sit UNDER the rest
     DrawRagdollBones();    // skeleton lines too
-    ui::chat_view::Draw();  // the feed + the T-activated history reveal (ui/chat_view.h)
     DrawLocalVoiceIcon();
     DrawRadioList();
     DrawVidcamHint();

@@ -86,7 +86,6 @@ void Init() { ue_wrap::log::SetSink(&OnLog); }
 std::atomic<bool> g_focusPending{false};
 
 bool IsOpen() { return g_userOpen.load(std::memory_order_relaxed) || jp::Active(); }
-void Open()  { g_userOpen.store(true, std::memory_order_relaxed); g_focusPending.store(true, std::memory_order_relaxed); }
 void Close() { g_userOpen.store(false, std::memory_order_relaxed); }
 void Toggle(){
     const bool was = g_userOpen.load(std::memory_order_relaxed);

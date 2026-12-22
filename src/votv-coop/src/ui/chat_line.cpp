@@ -3,6 +3,8 @@
 #include "ui/chat_line.h"
 
 #include "coop/comms/chat_rich.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
 
@@ -322,13 +324,14 @@ bool Build(void* tree, void* holder, std::string_view line, size_t nickBegin, si
     return true;
 }
 
-// The effects run in steps of 1/30 s, and the characters animated in one step, over every line of one budget, are at most this
-// many: a line the step's budget does not reach is tried again next step.
+// The effects run in steps of 1/30 s, and the characters animated in one step, over every line of one budget, are at most
+// kStepBudget: a line the step's budget does not reach is tried again next step.
 constexpr float kEffectHz = 30.f;
-constexpr unsigned kStepBudget = 96;
 
 void RunEffects(Built& built, float px, Budget& budget) {
     if (built.anims.empty()) return;
+    // Developer red arm: the step's budget is lifted.
+    static const bool s_noBudget = coop::config::ResolveFlag(::coop::config_registry::rows::chat_line_nobudget);
     const float t = NowSec();
     const int64_t step = static_cast<int64_t>(t * kEffectHz);
     if (step == built.effectStep) return;
@@ -336,7 +339,7 @@ void RunEffects(Built& built, float px, Budget& budget) {
         budget.step = step;
         budget.used = 0;
     }
-    if (budget.used > 0 && budget.used + built.animChars > kStepBudget) return;
+    if (!s_noBudget && budget.used > 0 && budget.used + built.animChars > kStepBudget) return;
     budget.used += built.animChars;
     budget.peak = std::max(budget.peak, budget.used);
     built.effectStep = step;

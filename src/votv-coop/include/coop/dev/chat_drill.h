@@ -12,7 +12,7 @@
 // Lines tagged [CHAT-DRILL]: "<role> PASS", "<role> FAIL: <why>" (roles, indices, counts; never chat text), "<role> ABORT: <why>" (not a measurement: a
 // wait ran out or the case could not be exercised), and the seed arm's rig cue "host HAS c1 4".
 // Reds: chat_no_retain (history), chat_seed_suppress (seed), chat_drill_bad_nick (i18n, on c1),
-// chat_span_prefix (span), chat_complete_break (complete), chat_rich_nocap, chat_emoji_fail, chat_view_nobudget (rich), chat_bubble_rich_off (bubble).
+// chat_span_prefix (span), chat_complete_break (complete), chat_rich_nocap, chat_line_nobudget (rich), chat_bubble_rich_off (bubble).
 
 #pragma once
 

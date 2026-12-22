@@ -327,7 +327,7 @@ void Install(coop::net::Session& session) {
     coop::building_lifecycle::Install(&session);  // the walls, nails and posters: the host's rows, a joiner's adoption
     coop::inventory_pickup_sync::Install(&session);  // inventory-collect blip (PlaySound2D observer)
     coop::chat_rich::RunSelftest();  // the chat line parser on malformed and over-long text (un-gated, pure)
-    coop::chat_sync::Install(&session);  // T-chat (the ui/chat_input send path)
+    coop::chat_sync::Install(&session);  // T-chat (the ui/chat/chat_bar send path)
     coop::command_sync::Install(&session);  // the chat input's `/` route: the host's own line, a client's request
     coop::moderation::cremate::Install(&session);  // /cremate: the session its order goes through, the pose, burn-volume and lever listeners
     coop::puppet_events::RunSelftest();  // the life edges' truth table on pinned poses (un-gated, pure)

@@ -11,7 +11,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp
 #, fuzzy, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr "  ...（%1$d/%2$d）"
@@ -915,11 +915,6 @@ msgstr "在设置的「按键绑定」里更改语音按键。"
 msgid "Changed from the game's defaults: %s."
 msgstr "与游戏默认值不同：%s。"
 
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Chat"
-msgstr "聊天"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Chat bubble"
@@ -1346,17 +1341,7 @@ msgstr "复活节"
 msgid "Economy"
 msgstr "经济"
 
-#: src/ui/chat_emoji_picker.cpp
-#, fuzzy
-msgid "Emoji are not available in this game."
-msgstr "这个游戏里没有表情符号。"
-
-#: src/ui/chat_emoji_picker.cpp
-#, fuzzy
-msgid "Emoji are still loading..."
-msgstr "表情符号仍在加载..."
-
-#: src/ui/chat/chat_bar.cpp src/ui/chat_emoji_picker.cpp
+#: src/ui/chat/chat_bar.cpp
 #, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "表情符号：点一个添加，或输入 : 加名称"
@@ -1366,7 +1351,7 @@ msgstr "表情符号：点一个添加，或输入 : 加名称"
 msgid "Empty it before putting it in a shared container."
 msgstr "放进共用容器之前，请先把它清空。"
 
-#: src/ui/chat/chat_bar.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_bar.cpp
 #, fuzzy
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = 发送，Esc = 关闭，上/下 = 历史记录"
@@ -1829,7 +1814,8 @@ msgstr "MULTIVOID 设置检查"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+#| msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和名牌调大或调小。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3038,7 +3024,7 @@ msgstr "太阳位置"
 msgid "System default"
 msgstr "系统默认"
 
-#: src/ui/chat/chat_suggest.cpp src/ui/chat_input.cpp
+#: src/ui/chat/chat_suggest.cpp
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
@@ -3304,11 +3290,6 @@ msgstr "采集你声音的设备。"
 #, fuzzy
 msgid "The download of the host's world stopped part way through."
 msgstr "下载房主的世界时中途停止了。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the chat."
-msgstr "聊天的字体。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5016,10 +4997,6 @@ msgstr "受声望限制"
 #, fuzzy
 msgid "rockThrower_C x3 (rocks at window)"
 msgstr "rockThrower_C x3（朝窗户扔石头）"
-
-#: src/ui/chat_input.cpp
-msgid "say:"
-msgstr "说："
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

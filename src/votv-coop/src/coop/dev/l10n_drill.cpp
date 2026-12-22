@@ -2,7 +2,6 @@
 
 #include "coop/dev/l10n_drill.h"
 
-#include "coop/comms/chat_feed.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -11,8 +10,6 @@
 #include "coop/session/player_handshake.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/atlas_watch.h"
-#include "ui/fonts.h"
 #include "ui/dev_menu.h"
 #include "ui/imgui_overlay.h"
 
@@ -25,14 +22,13 @@
 namespace coop::dev::l10n_drill {
 namespace {
 
-enum class Expect : uint8_t { Off, Translated, English, Atlas };
+enum class Expect : uint8_t { Off, Translated, English };
 
 Expect ExpectNow() {
     static const Expect e = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::l10n_drill);
         return v == "translated" ? Expect::Translated
              : v == "english"    ? Expect::English
-             : v == "atlas"      ? Expect::Atlas
                                  : Expect::Off;
     }();
     return e;
@@ -40,7 +36,7 @@ Expect ExpectNow() {
 
 const char* ExpectName() { return ExpectNow() == Expect::Translated ? "translated" : "english"; }
 
-enum class Step : uint8_t { WaitWorld, OpenPane, WaitPane, WaitJoinLine, Flood, Done };
+enum class Step : uint8_t { WaitWorld, OpenPane, WaitPane, WaitJoinLine, Done };
 Step g_step = Step::WaitWorld;
 bool g_menuOpened = false;
 
@@ -130,49 +126,6 @@ void Judge(Line join) {
             found, kProbes, l10n::FoundCount());
 }
 
-// The atlas arm: the chat flooded with distinct ideographs, a line at a time, until a pack failure or
-// the end of the block -- how much peer text the atlas holds under a script face, since the chat
-// baked keeps every glyph it ever drew. After each line two censuses, so a frame has drawn the line
-// before the second answers; a progress line each kFloodReportEvery ideographs.
-constexpr uint32_t kFloodFirst = 0x4E00, kFloodLast = 0x9FFF;
-constexpr uint32_t kFloodPerLine = 40;
-constexpr uint32_t kFloodReportEvery = 2000;
-uint32_t g_floodNext = kFloodFirst;
-uint32_t g_floodRequest = 0;
-bool g_floodSecond = false;
-
-void FloodStep() {
-    if (g_floodRequest == 0) {   // the next line
-        std::wstring line;
-        for (uint32_t k = 0; k < kFloodPerLine && g_floodNext <= kFloodLast; ++k)
-            line.push_back(static_cast<wchar_t>(g_floodNext++));
-        coop::chat_feed::Push(line, coop::chat_feed::Keep::Transient);
-        g_floodRequest = ui::atlas_watch::RequestCensus();
-        g_floodSecond = false;
-        return;
-    }
-    ui::atlas_watch::Census c;
-    if (!ui::atlas_watch::CensusFor(g_floodRequest, &c)) return;
-    if (!g_floodSecond) {
-        g_floodRequest = ui::atlas_watch::RequestCensus();
-        g_floodSecond = true;
-        return;
-    }
-    g_floodRequest = 0;
-    const uint32_t drawn = g_floodNext - kFloodFirst;
-    const double full = c.maxW > 0 && c.maxH > 0 ? 100.0 * c.packedPx / (double(c.maxW) * c.maxH) : 0.0;
-    if (c.failures == 0 && g_floodNext <= kFloodLast) {
-        if (drawn % kFloodReportEvery < kFloodPerLine)
-            UE_LOGI("[L10N-DRILL] atlas: %u ideographs drawn, atlas %dx%d, packed %d px (%.1f%% of %dx%d), chat %.1f px "
-                    "at scale %.2f", drawn, c.texW, c.texH, c.packedPx, full, c.maxW, c.maxH, c.chatPx, c.uiScale);
-        return;
-    }
-    g_step = Step::Done;
-    UE_LOGI("[L10N-DRILL] DONE expect=atlas locale=%s pushed=%u atlas=%dx%d packed=%d px (%.1f%% of %dx%d) "
-            "failures=%d first=U+%04X chat=%.1fpx scale=%.2f", l10n::ActiveLocale(), drawn, c.texW, c.texH, c.packedPx,
-            full, c.maxW, c.maxH, c.failures, c.firstFailure, c.chatPx, c.uiScale);
-}
-
 }  // namespace
 
 void Tick(coop::net::Session* session) {
@@ -189,16 +142,6 @@ void Tick(coop::net::Session* session) {
     switch (g_step) {
     case Step::WaitWorld:
         if (isHost ? !session->IsSlotWorldReady(1) : !coop::net_pump::HasAnnouncedWorldReady()) return;
-        if (ExpectNow() == Expect::Atlas) {
-            if (!ui::fonts::ScriptFaceActive()) {
-                g_step = Step::Done;
-                UE_LOGW("[L10N-DRILL] FAIL expect=atlas locale=%s -- the arm floods ideographs and needs a "
-                        "language whose script a Windows face draws", l10n::ActiveLocale()[0] ? l10n::ActiveLocale() : "-");
-                return;
-            }
-            g_step = Step::Flood;
-            return;
-        }
         ui::imgui_overlay::SetVisible(true);
         g_menuOpened = true;
         g_step = Step::OpenPane;
@@ -219,9 +162,6 @@ void Tick(coop::net::Session* session) {
         Judge(join);
         return;
     }
-    case Step::Flood:
-        FloodStep();
-        return;
     case Step::Done:
         return;
     }
@@ -230,8 +170,6 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     CloseMenu();
     g_step = g_packInvalid ? Step::Done : Step::WaitWorld;
-    g_floodNext = kFloodFirst;
-    g_floodRequest = 0;
 }
 
 }  // namespace coop::dev::l10n_drill

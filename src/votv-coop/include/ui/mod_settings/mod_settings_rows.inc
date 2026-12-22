@@ -116,14 +116,13 @@ MS_CHECK(multiplayer_menu_off, kInterface, L10N_MARK("Hide Join a game in the ma
 MS_CHECK(ui_hide_thanks, kInterface, L10N_MARK("Hide the thanks list in the main menu"),
          L10N_MARK("Takes the list of people behind Multivoid off the main menu."))
 MS_FLOAT(ui_scale, kInterface, L10N_MARK("Mod interface size"),
-         L10N_MARK("Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your "
+         L10N_MARK("Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your "
                    "screen."),
          0.75, 1.75, 2)
 MS_FLOAT(ui_chat_size, kInterface, L10N_MARK("Chat text size"),
          L10N_MARK("Makes the text of the chat bigger or smaller, on your screen only."),
          0.75, 2.0, 2)
 MS_FONT(ui_font_menu, 0, kInterface, L10N_MARK("The font of the mod's menus and panels."))
-MS_FONT(ui_font_chat, 1, kInterface, L10N_MARK("The font of the chat."))
 
 MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),
