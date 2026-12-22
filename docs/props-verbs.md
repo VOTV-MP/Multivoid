@@ -103,7 +103,8 @@ it), the reply's count for the drill, and the six-byte state.
   as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
   the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check (the knife's own 20 cm test around
   the asker, against the altar's bounds, with 60 cm for the puppet's lag), and the held time clock's press (run on the host's
-  mirror of the asker's clock). Each is a held item's own use: the judge asks the asker's hand for it (the egg and a hand's food
+  mirror of the asker's clock; the world speed it sets is sent to every player and to a joiner, and set again after a sleep,
+  `coop/world/world_speed_sync`, drill `world_speed_drill`). Each is a held item's own use: the judge asks the asker's hand for it (the egg and a hand's food
   were eaten, so the hand's last; one leftover to each hold). A leftover naming a world food is refused unless that food is live
   on the host, or the host's own eat commit ended it for that slot (the last four are kept), of that kind and within reach of
   the asker.

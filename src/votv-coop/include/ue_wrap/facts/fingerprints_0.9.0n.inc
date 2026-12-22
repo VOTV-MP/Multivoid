@@ -721,6 +721,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_swinger_c", L"open", L"prop_swinger_c.open", 0xd596962f150e33d7ull, 0xd833179adf05be04ull},
     {L"prop_tableclock_c", L"actionoptionindex", L"prop_tableclock_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xaaea0d0b74264845ull},
     {L"prop_tableclock_c", L"setalarmed", L"prop_tableclock_c.setalarmed", 0x6a2d5d90ab51fa2dull, 0x545f7c9628d9a2f8ull},
+    {L"prop_timeclock_c", L"a__finishedfunc", L"prop_timeclock_c.a__finishedfunc", 0x6a2d5d90ab51fa2dull, 0xebb94bc1f4ad2bd7ull},
+    {L"prop_timeclock_c", L"a__updatefunc", L"prop_timeclock_c.a__updatefunc", 0x6a2d5d90ab51fa2dull, 0x7df9a5cea3defb1bull},
     {L"prop_timeclock_c", L"playerhanduse_rmb", L"prop_timeclock_c.playerhanduse_rmb", 0x5de5f12d89a97b5eull, 0x97e9c024d92dd1bdull},
     {L"prop_toiletpaperroll_c", L"actionoptionindex", L"prop_toiletpaperroll_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x9f7c6f018c54f9b7ull},
     {L"prop_toiletpaperroll_c", L"bndevt__prop_poo_physicsimpact_k2node_componentboundevent_1_hitevent__delegatesignature", L"prop_toiletpaperroll_c.bndevt__prop_poo_physicsimpact_k2node_componentboundevent_1_hitevent__delegatesignature", 0x28c5926c7d6d77e6ull, 0x3e3cfdda372eebf1ull},
