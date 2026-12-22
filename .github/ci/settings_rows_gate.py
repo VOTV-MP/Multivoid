@@ -44,9 +44,10 @@ SERVER_LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT)\(\s*(\w+)
 
 
 def code_of(path):
-    """The text of `path` without its comment lines (a line that starts with //)."""
+    """The text of `path` without its comment lines (//) and its preprocessor lines (#): a row list defines the
+    annotation macros it uses, and such a definition names no row."""
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    return "\n".join(ln for ln in lines if not ln.lstrip().startswith("//"))
+    return "\n".join(ln for ln in lines if not ln.lstrip().startswith(("//", "#")))
 
 
 def registry(root):

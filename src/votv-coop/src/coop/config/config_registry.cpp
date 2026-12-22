@@ -48,23 +48,7 @@ enum RowIndex : size_t {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) RowIndex_##ident,
 #define CFG_IDENTITY(ident, key, section, desc) RowIndex_##ident,
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -95,23 +79,7 @@ constexpr Row kRows[] = {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) \
     Row{key, "ui", Kind::Enum, kNoRange, kNoRange, kFontFamilyTokensJoined, nullptr, false, false, 0, 0.0f, \
         kFontFamilyTokens[defFam], desc},
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -139,22 +107,7 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc)
 #define CFG_ROWFLAGS(ident, flags) \
     a[RowIndex_##ident] = (a[RowIndex_##ident] != 0 ? throw "a row is marked twice" : (flags));
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -184,23 +137,8 @@ constexpr RowLabelEntry kRowLabels[] = {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc)
-#define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text) {&kRows[RowIndex_##ident], text},
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -247,27 +185,15 @@ constexpr ScopeTable BuildRowScopes() {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) ++seen;
 #define CFG_IDENTITY(ident, key, section, desc) ++seen;
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) ++seen;
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, which) \
     t.scopes[RowIndex_##ident] = (t.scopes[RowIndex_##ident] != kScopeUnset ? throw "a row has two scopes" \
                                                                             : static_cast<uint8_t>(RowScope::which));
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, bkind, btext) \
     t.bounds[RowIndex_##ident] = (t.bounds[RowIndex_##ident].text != nullptr ? throw "a row has two bounds" \
                                                                              : RowBound{BoundKind::bkind, btext});
 #define CFG_DEV_DEFAULT_SCOPE devFrom = seen;
 #define CFG_DEV_END devTo = seen;
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -300,27 +226,13 @@ constexpr std::array<PlaceEntry, kRowCountIndex> BuildRowPlaces() {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc)
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
 #define CFG_PLACE(ident, where)                                                                                     \
     a[RowIndex_##ident] = (a[RowIndex_##ident].place != RowPlace::Unset ? throw "a row has two places"              \
                                                                         : PlaceEntry{RowPlace::where, nullptr});
 #define CFG_FILE_ONLY(ident, why)                                                                                   \
     a[RowIndex_##ident] = (a[RowIndex_##ident].place != RowPlace::Unset ? throw "a row has two places"              \
                                                                         : PlaceEntry{RowPlace::FileOnly, why});
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_SCOPE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -374,23 +286,7 @@ constexpr size_t kFontRoleRowIndex[] = {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -516,23 +412,7 @@ namespace rows {
     const IdentityRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) \
     const EnumRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -554,23 +434,7 @@ const EnumRow* const kFontRoleRows[] = {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) &rows::ident,
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT

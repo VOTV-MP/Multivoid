@@ -265,23 +265,7 @@ namespace rows {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) extern const StringRow ident;
 #define CFG_IDENTITY(ident, key, section, desc) extern const IdentityRow ident;
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) extern const EnumRow ident;
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT
@@ -320,23 +304,7 @@ inline constexpr int kFontRoleDefaultFamily[] = {
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) defFam,
-#define CFG_ROWFLAGS(ident, flags)
-#define CFG_LABEL(ident, text)
-#define CFG_SCOPE(ident, scope)
-#define CFG_PLACE(ident, place)
-#define CFG_FILE_ONLY(ident, why)
-#define CFG_BOUND(ident, kind, text)
-#define CFG_DEV_DEFAULT_SCOPE
-#define CFG_DEV_END
 #include "coop/config/config_registry_rows.inc"
-#undef CFG_DEV_END
-#undef CFG_DEV_DEFAULT_SCOPE
-#undef CFG_BOUND
-#undef CFG_SCOPE
-#undef CFG_FILE_ONLY
-#undef CFG_PLACE
-#undef CFG_LABEL
-#undef CFG_ROWFLAGS
 #undef CFG_FLAG
 #undef CFG_INT
 #undef CFG_FLOAT

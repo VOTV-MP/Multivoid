@@ -15,6 +15,35 @@
 // Directly under CFG_SCOPE, every row but a Dev one says where a player changes it: CFG_PLACE(ident, Place) with Settings, Binds,
 // Browser, HostWindow or PlayersPage, or CFG_FILE_ONLY(ident, "why") for a row only multivoid.ini changes.
 
+// An expansion defines every ROW KIND (CFG_FLAG, CFG_INT, CFG_FLOAT, CFG_ENUM, CFG_ENUM_FAILCLOSED, CFG_STRING,
+// CFG_IDENTITY, CFG_FONTROLE), so a new kind does not compile where it was forgotten, and only the ANNOTATIONS it
+// uses: the others are empty by the definitions below, and every annotation is undefined again at the list's end.
+
+#ifndef CFG_ROWFLAGS
+#define CFG_ROWFLAGS(ident, flags)
+#endif
+#ifndef CFG_LABEL
+#define CFG_LABEL(ident, text)
+#endif
+#ifndef CFG_SCOPE
+#define CFG_SCOPE(ident, scope)
+#endif
+#ifndef CFG_PLACE
+#define CFG_PLACE(ident, place)
+#endif
+#ifndef CFG_FILE_ONLY
+#define CFG_FILE_ONLY(ident, why)
+#endif
+#ifndef CFG_BOUND
+#define CFG_BOUND(ident, kind, text)
+#endif
+#ifndef CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_DEFAULT_SCOPE
+#endif
+#ifndef CFG_DEV_END
+#define CFG_DEV_END
+#endif
+
 // The [net] section.
 CFG_FLAG(net_online_services, "net.online_services", "net", false, "VOTVCOOP_NET_ONLINE_SERVICES",
     L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
@@ -605,3 +634,11 @@ CFG_DEV_DEFAULT_SCOPE
 #include "coop/config/config_registry_rows_dev_test_knobs.inc"
 // End of the [dev] rows: a row below this line is a product row and declares its CFG_SCOPE.
 CFG_DEV_END
+#undef CFG_ROWFLAGS
+#undef CFG_LABEL
+#undef CFG_SCOPE
+#undef CFG_PLACE
+#undef CFG_FILE_ONLY
+#undef CFG_BOUND
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_DEV_END
