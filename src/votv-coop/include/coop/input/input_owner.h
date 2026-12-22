@@ -45,6 +45,10 @@ void TickGameThread(bool doFullScan);
 // (the ImGui text-input want, or the chat bar's own open latch).
 void PublishOverlayOwnsText(bool owns);
 
+// Game thread, from a native surface of ours with a text field, when it opens and when it goes: the overlay's term for a
+// field the game's widgets draw.
+void PublishNativeOwnsText(bool owns);
+
 // Readers, any thread, lock-free.
 
 // A game UI holds keyboard focus: the console, the notebook, the laptop, the inventory search,
@@ -52,7 +56,7 @@ void PublishOverlayOwnsText(bool owns);
 // treats it as do-not-take-the-key rather than as permission.
 bool GameOwnsText();
 
-// One of our ImGui text fields has focus. Our own state; exact.
+// One of our text fields owns the keyboard: an ImGui one has focus, or a native surface with one is up. Our own state; exact.
 bool OverlayOwnsText();
 
 // The local player's active interface is valid (the in-game computer, the notebook, a console): the game has put its own
@@ -75,7 +79,7 @@ bool IsForeground();
 // can type at the console and chat.
 bool MayTakeKey(unsigned vk);
 
-// MayTakeKey without the foreground term: only whether the game or a menu text widget owns `vk` right
+// MayTakeKey without the foreground term: only whether the game, a menu text widget or a native field of ours owns `vk` right
 // now. A dev drill running in a window nobody has focused asks this to learn every other gate holds.
 bool KeyFreeOfTextOwner(unsigned vk);
 

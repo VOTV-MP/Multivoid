@@ -44,6 +44,8 @@ struct Field {
     bool        ourBlur = false;      // set around our own focus clear, whose commit is not an Escape
     Callback    onSubmit = nullptr;
     void*       submitCtx = nullptr;
+    Callback    onFocusMoved = nullptr;
+    void*       focusCtx = nullptr;
     Callback    onChange = nullptr;
     void*       changeCtx = nullptr;
     std::string utf8;               // cache so Text() can return a reference
@@ -149,6 +151,15 @@ void PostSubmit(const Field* f) {
     });
 }
 
+// The owner's focus-moved, posted as the submit is.
+void PostFocusMoved(const Field* f) {
+    const uint64_t id = f->id;
+    GT::Post([id] {
+        Field* g = ById(id);
+        if (g && g->onFocusMoved) g->onFocusMoved(g->focusCtx);
+    });
+}
+
 // OnTextChanged, caught: the text over the cap is cut back to it, in code points, and the owner hears the change. The
 // owner's callback is a plain call inside the delegate's dispatch: it reads Text() and never releases the field.
 void OnChanged(void* widget, void* params) {
@@ -164,7 +175,7 @@ void OnChanged(void* widget, void* params) {
 // Escape is down (or its release has not been read yet: the engine handles a key after the window procedure has seen the
 // whole press) is that press taken by this box, unless the clear was ours; the id is recorded here, inside the commit, so
 // the screen reading the press's release finds it. A commit that moved the focus (the user clicked or tabbed away) is
-// nothing.
+// the focus-moved callback; our own Blur's commit is neither.
 void OnCommitted(void* widget, void* params) {
     Field* f = ByEdit(widget);
     if (!f || !params) return;
@@ -173,8 +184,13 @@ void OnCommitted(void* widget, void* params) {
         PostSubmit(f);
         return;
     }
+    if (f->ourBlur) return;
+    if (method != kCommitOnCleared) {
+        PostFocusMoved(f);
+        return;
+    }
     uint32_t press = 0;
-    if (method != kCommitOnCleared || f->ourBlur || !ui::native_keys::EscapeDown(press)) return;
+    if (!ui::native_keys::EscapeDown(press)) return;
     // The drill's red arm leaves the press unrecorded: the screen then reads the release as its own Escape and closes.
     if (!coop::dev::text_field_drill::EscapeTakeOff()) g_tookPress = press;
     // The box keeps the keyboard after its Escape commit (ClearKeyboardFocusOnCommit is off, so Enter commits once), so
@@ -189,7 +205,7 @@ void OnCommitted(void* widget, void* params) {
 }  // namespace
 
 Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password,
-              const ue_wrap::FLinearColor* foreground) {
+              const ue_wrap::FLinearColor* foreground, bool selectAllOnFocus) {
     if (!parent) return nullptr;
 
     // A real SizeBox carries the width and the box goes inside it. Writing a size-box width onto another widget lands a
@@ -203,12 +219,12 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
 
     // The style and the behaviour flags are written before the box is attached: UMG bakes them into the Slate widget
     // when the tree goes live. Enter then commits once and leaves the focus where it is, so a commit that clears the
-    // focus is an Escape; the box selects its text when a click or Tab focuses it.
+    // focus is an Escape; `selectAllOnFocus` says whether the box selects its text when it is focused.
     if (void* donor = StyleDonor()) TS::CopyTextBoxStyle(edit, donor);
     if (foreground) TS::SetForeground(edit, *foreground);
     WriteBool(edit, L"ClearKeyboardFocusOnCommit", false);
     WriteBool(edit, L"RevertTextOnEscape", false);
-    WriteBool(edit, L"SelectAllTextWhenFocused", true);
+    WriteBool(edit, L"SelectAllTextWhenFocused", selectAllOnFocus);
     // A password box that cannot mask what is typed is not built: nothing is attached yet, so the two widgets are
     // unreferenced and the engine collects them.
     if (password && !WriteBool(edit, L"IsPassword", true)) return nullptr;
@@ -256,6 +272,12 @@ void SetOnSubmit(Field* f, Callback cb, void* ctx) {
     if (!f) return;
     f->onSubmit = cb;
     f->submitCtx = ctx;
+}
+
+void SetOnFocusMoved(Field* f, Callback cb, void* ctx) {
+    if (!f) return;
+    f->onFocusMoved = cb;
+    f->focusCtx = ctx;
 }
 
 void SetOnChange(Field* f, Callback cb, void* ctx) {

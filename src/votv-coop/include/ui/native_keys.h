@@ -3,7 +3,8 @@
 // The native screens used to poll this key (GetAsyncKeyState), which reads the OS and which a posted message never
 // changes, so a drill that presses a key through the window's queue could not exercise what the screens do with it. It
 // is now what the window procedure records: each WM_KEYDOWN that begins a press is counted, and each WM_KEYUP is one
-// release edge. A hand's key and a drill's posted one arrive alike. Tab is left to the engine's own Slate navigation.
+// release edge. A hand's key and a drill's posted one arrive alike. Tab is left to the engine's own Slate navigation, except
+// while a modal sink set with the list's keys takes it.
 //
 // A press has an id, so a screen and a text box can agree on which Escape they mean: the box that takes a press (it
 // leaves the box and keeps the screen open) records the id, and the screen skips the release of that same id.
@@ -35,15 +36,20 @@ int TakeNav(Nav key);
 // The screen became live: presses before it are not its.
 void ResetNav();
 
-// The two keys a modal native surface takes (ui/native_surface): Escape is Back, Enter is Confirm.
-enum class ModalKey : uint8_t { Back, Confirm };
+// The keys a modal native surface takes (ui/native_surface). Escape is Back and Enter is Confirm, for every sink. The rest
+// reach only a sink set with the list's keys: Tab, Up, Down, PageUp and PageDown, and CaretMoved, which says that a press
+// of the left button or of Left, Right, Home or End may have moved a text field's caret.
+enum class ModalKey : uint8_t { Back, Confirm, Tab, Up, Down, PageUp, PageDown, CaretMoved };
 using ModalKeySink = void (*)(ModalKey key);
 
 // Sets (or, with null, clears) the modal key sink: while one is set, a key-down of Escape or Enter is consumed by
 // OnWindowMessage, the game and the screens beneath never see it, and the sink is called with it (once per press, never for an
-// auto-repeat). The sink runs on the window procedure's thread and must only hand the key on (native_surface posts it to the
-// game thread). With none set, nothing changes. Any thread.
-void SetModalKeySink(ModalKeySink sink);
+// auto-repeat). With `navKeys`, a key-down of Tab, Up, Down, PageUp or PageDown is consumed and handed over too, each
+// auto-repeat as well, so a held key walks a list; the character message of a consumed Tab, Enter or Escape is consumed;
+// and the sink is told CaretMoved for the left button and Left, Right, Home and End, whose messages are NOT consumed. The
+// sink runs on the window procedure's thread and must only hand the key on (native_surface posts it to the game thread).
+// With none set, nothing changes. Any thread.
+void SetModalKeySink(ModalKeySink sink, bool navKeys);
 
 // How many Escape or Enter presses (not auto-repeats) the window procedure has seen, whether a sink took them or not: the
 // event a drill waits on to know a posted key has been handled. Any thread.
@@ -63,7 +69,8 @@ uint32_t MsSinceLeftPress();
 
 // Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's
 // navigation keys and the left button's presses, and drops a press in progress when the window loses the keyboard, whose release
-// it will never see. True when a modal key sink consumed the message (the caller drops it: the game must not see it).
+// it will never see. True when a modal key sink consumed the message (the caller drops it: the game must not see it); a key
+// the sink consumed is not recorded in the list's navigation counts.
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 
 // A screen's reading of Escape: the release edge of a press that began while the screen was live. A press held as the

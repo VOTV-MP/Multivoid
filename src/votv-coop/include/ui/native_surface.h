@@ -23,18 +23,22 @@ enum class Input : uint8_t {
     Modal,  // it owns the keyboard and the cursor while it shows
 };
 
-// The two keys a Modal takes: Escape (Back) and Enter (Confirm).
+// The keys a Modal takes: Escape (Back) and Enter (Confirm), and with Callbacks::navKeys the list's.
 using Key = ui::native_keys::ModalKey;
 
 // Runs on the game thread when a Modal surface that is on the viewport takes its key.
 using KeyHandler = void (*)(Key key);
-// Runs on the game thread after a surface was released by a level travel or by the menu going, or dropped because a waiting
-// one was refused on the viewport; never after Hide, and never for the Show call that returned an invalid handle.
+// Runs on the game thread after a surface was released by a level travel or by the menu going, taken off for a waiting one
+// (Callbacks::yields), or dropped because a waiting one was refused on the viewport; never after Hide, and never for the
+// Show call that returned an invalid handle.
 using ReleasedFn = void (*)();
 
 struct Callbacks {
     KeyHandler onKey = nullptr;
     ReleasedFn onReleased = nullptr;
+    bool navKeys = false;          // a Modal with onKey also takes the list's keys and hears the caret's (ui/native_keys)
+    bool yields = false;           // a shown Modal that gives way: a waiting Modal takes it off and shows in its place
+    uint8_t rootVisibility = 0;    // the root's ESlateVisibility on the viewport; 0 = Visible, which takes the clicks
 };
 
 struct Handle {
@@ -49,25 +53,30 @@ struct Handle {
 // open (the in-game computer), the input mode and the cursor are left alone: the owner of the input already has them, and
 // Hide gives back no mode; the last Hide gives the menu's keyboard focus back when the menu held it and is still on the screen.
 // An invalid handle when the root is null, cannot be pinned, or the engine refused it on the viewport right away. A Modal
-// behind another, and any Show before a viewport exists, waits and shows when its turn comes; if the engine refuses it
-// then, the surface is dropped and its onReleased runs.
+// behind another that does not yield, and any Show before a viewport exists, waits and shows when its turn comes; if the
+// engine refuses it then, the surface is dropped and its onReleased runs.
 Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks = {});
 
 // Takes the surface off the viewport if it is still live, gives back what Show changed (game-only input, cursor off) and, for
-// the last Modal, the menu's keyboard focus (see the file head), and unpins. Safe for an invalid, stale or already hidden handle.
+// the last Modal, the menu's keyboard focus (see the file head), and unpins. The input mode is not given back while a menu or
+// the game's interface owns the input by then (a pause menu that opened over the surface): its mode stays. Safe for an
+// invalid, stale or already hidden handle.
 void Hide(Handle handle);
 
 // The release rule: every surface on the viewport is hidden and unpinned at a level travel (world_identity's change edge)
 // and when the game's menu widget goes (class_ready's gone edge of ui_menu_C), since the pin lives only while the surface
 // can show; Callbacks::onReleased tells the owner, who decides whether to build again.
 //
-// Keys: a Modal with an onKey handler takes Escape and Enter. native_keys consumes the key-down while the surface is up
-// and the sink posts it to the game thread, an event and not a poll; with no such surface nothing changes.
+// Keys: a Modal with an onKey handler takes Escape and Enter, and with navKeys the list's keys. native_keys consumes the
+// key-down while the surface is up and the sink posts it to the game thread, an event and not a poll; with no such surface
+// nothing changes.
 
 // The surface is on the viewport now; how many surfaces are held (shown or waiting). For a drill: "no surface stays pinned".
 bool IsShown(Handle handle);
 int HeldCount();
-// A Modal surface is on the viewport now, owning the keyboard and the cursor.
+
+// A Modal surface is on the viewport now, whoever owns it: a hotkey that would open another asks first. Game thread, which
+// the window procedure runs on.
 bool ModalShown();
 
 // A viewport exists to show on: a live world and a viewport size.

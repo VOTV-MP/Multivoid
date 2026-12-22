@@ -36,6 +36,7 @@ namespace {
 std::atomic<bool> g_ifaceOwnsText{false};
 std::atomic<bool> g_scanOwnsText{false};
 std::atomic<bool> g_overlayOwnsText{false};
+std::atomic<bool> g_nativeOwnsText{false};
 // The game thread has not been observed yet, so nothing is known and MayTakeKey says no.
 std::atomic<bool> g_everTicked{false};
 
@@ -529,11 +530,17 @@ void PublishOverlayOwnsText(bool owns) {
     g_overlayOwnsText.store(owns, std::memory_order_relaxed);
 }
 
+void PublishNativeOwnsText(bool owns) {
+    g_nativeOwnsText.store(owns, std::memory_order_relaxed);
+}
+
 bool GameOwnsText() {
     return g_ifaceOwnsText.load(std::memory_order_relaxed) ||
            g_scanOwnsText.load(std::memory_order_relaxed);
 }
-bool OverlayOwnsText() { return g_overlayOwnsText.load(std::memory_order_relaxed); }
+bool OverlayOwnsText() {
+    return g_overlayOwnsText.load(std::memory_order_relaxed) || g_nativeOwnsText.load(std::memory_order_relaxed);
+}
 
 bool InterfaceOwnsInput() { return ActiveInterfaceCached() != nullptr; }
 
@@ -573,6 +580,8 @@ bool KeyFreeOfTextOwner(unsigned vk) {
     // A key the game cannot turn into text is ours whoever owns the keyboard; F1 works inside the
     // console.
     if (!KeyCouldBeConsumedByText(vk)) return true;
+    // A native field of ours is up: the key is its text, on either path below.
+    if (g_nativeOwnsText.load(std::memory_order_relaxed)) return false;
     // Not yet observed from the game thread: unknown, so fail open toward the game.
     if (!g_everTicked.load(std::memory_order_relaxed)) return false;
 

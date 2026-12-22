@@ -60,12 +60,6 @@ std::vector<ReadyFn> g_ready;
 // main menu's save page answers nothing) it would hear it no more. Hide of the last modal gives the focus back.
 ue_wrap::CachedObjRef g_menuFocus;
 
-bool AnyModalShown() {
-    for (const Entry& e : g_entries)
-        if (e.onViewport && e.input == Input::Modal) return true;
-    return false;
-}
-
 // A menu is on the screen in the menu world and while the pause menu is up. Unknown (a travel in flight) is the menu's.
 bool MenuOnScreen() {
     return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || ui::pause_menu_state::IsPauseMenuOpen();
@@ -134,16 +128,20 @@ void OnKeySink(Key key) {
 
 void UpdateSink() {
     uint32_t keyed = 0;
-    for (const Entry& e : g_entries)
-        if (e.onViewport && e.input == Input::Modal && e.cb.onKey) keyed = e.id;
+    bool navKeys = false;
+    for (const Entry& e : g_entries) {
+        if (!e.onViewport || e.input != Input::Modal || !e.cb.onKey) continue;
+        keyed = e.id;
+        navKeys = e.cb.navKeys;
+    }
     // The native_dialog_drill's red arm: no key sink, so Escape and Enter reach nobody.
     if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::Keys)) keyed = 0;
     g_keySurface.store(keyed, std::memory_order_relaxed);
-    ui::native_keys::SetModalKeySink(keyed != 0 ? &OnKeySink : nullptr);
+    ui::native_keys::SetModalKeySink(keyed != 0 ? &OnKeySink : nullptr, keyed != 0 && navKeys);
 }
 
 bool ShowNow(Entry& e) {
-    E::SetWidgetVisibility(e.root, 0);   // Visible: the scrim of a dialog takes the clicks
+    E::SetWidgetVisibility(e.root, e.cb.rootVisibility);   // Visible by default: the scrim of a dialog takes the clicks
     if (!E::AddWidgetToViewport(e.root, e.z)) {
         UE_LOGE("native_surface: AddToViewport refused surface %u (root %p) -- it cannot show", e.id, e.root);
         return false;
@@ -179,14 +177,41 @@ void TakeOff(Entry& e, bool restoreInput) {
     e.setMode = e.setCursor = false;
 }
 
+// The shown Modal that gives way to a waiting one, as its index; g_entries.size() when there is none.
+size_t YieldingShown() {
+    for (size_t i = 0; i < g_entries.size(); ++i) {
+        const Entry& e = g_entries[i];
+        if (e.onViewport && e.input == Input::Modal && e.cb.yields) return i;
+    }
+    return g_entries.size();
+}
+
+// Takes a surface off for a waiting one: the input given back, the entry and its pin gone, then its owner told, who may
+// Show or Hide from there.
+void GiveWay(size_t i) {
+    const ReleasedFn told = g_entries[i].cb.onReleased;
+    UE_LOGI("native_surface: surface %u released (it gave way) -- hidden and unpinned", g_entries[i].id);
+    TakeOff(g_entries[i], /*restoreInput*/ !InputOwnedElsewhere());
+    g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
+    if (told) told();
+}
+
 // Shows what waits and can show. A surface that cannot be put on the viewport leaves the list; its owner is told through
 // onReleased, except the one `caller` is showing right now, whose owner learns of it from the invalid handle Show returns.
 void Pump(uint32_t caller = 0) {
     std::vector<ReleasedFn> told;
     for (size_t i = 0; i < g_entries.size();) {
         Entry& e = g_entries[i];
-        if (e.onViewport || (e.input == Input::Modal && AnyModalShown())) { ++i; continue; }
+        if (e.onViewport) { ++i; continue; }
+        const bool behind = e.input == Input::Modal && ModalShown();
+        const size_t yielding = behind ? YieldingShown() : g_entries.size();
+        if (behind && yielding == g_entries.size()) { ++i; continue; }
         if (!ViewportReady()) break;
+        if (behind) {
+            GiveWay(yielding);
+            i = 0;   // the entries moved, and the owner told may have changed them: the walk starts again
+            continue;
+        }
         if (!ShowNow(e)) {
             if (e.id != caller && e.cb.onReleased) told.push_back(e.cb.onReleased);
             g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
@@ -218,7 +243,7 @@ void ReleaseShown(bool all) {
         if (e.cb.onReleased) told.push_back(e.cb.onReleased);
         g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
     }
-    if (!AnyModalShown()) ForgetMenuFocus(/*give*/ false);
+    if (!ModalShown()) ForgetMenuFocus(/*give*/ false);
     UpdateSink();
     for (ReleasedFn fn : told) fn();
     NotifyReady();
@@ -300,10 +325,10 @@ void Hide(Handle handle) {
     if (!handle.valid()) return;
     for (size_t i = 0; i < g_entries.size(); ++i) {
         if (g_entries[i].id != handle.id) continue;
-        TakeOff(g_entries[i], /*restoreInput*/ true);
+        TakeOff(g_entries[i], /*restoreInput*/ !InputOwnedElsewhere());
         g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));   // the pin goes with the entry
         Pump();   // the next waiting modal takes its turn
-        if (!AnyModalShown()) ForgetMenuFocus(/*give*/ true);
+        if (!ModalShown()) ForgetMenuFocus(/*give*/ true);
         return;
     }
 }
@@ -315,6 +340,11 @@ bool IsShown(Handle handle) {
 }
 
 int HeldCount() { return static_cast<int>(g_entries.size()); }
-bool ModalShown() { return AnyModalShown(); }
+
+bool ModalShown() {
+    for (const Entry& e : g_entries)
+        if (e.onViewport && e.input == Input::Modal) return true;
+    return false;
+}
 
 }  // namespace ui::native_surface

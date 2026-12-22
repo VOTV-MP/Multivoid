@@ -21,6 +21,10 @@ Key g_escape;
 std::atomic<int> g_nav[3];   // Up, Down, Enter: key-down messages not yet taken
 
 std::atomic<ModalKeySink> g_modalSink{nullptr};   // set while a modal native surface with a key handler is up
+std::atomic<bool> g_sinkNavKeys{false};           // the sink takes the list's keys and hears the caret's
+// The character message a consumed Tab, Enter or Escape still owes (its virtual-key code is the character), 0 for none. It is
+// kept past the sink: the key may close the surface before its character arrives.
+std::atomic<uint32_t> g_charOwed{0};
 std::atomic<uint32_t> g_keysSeen{0};
 // The left button's presses. The window procedure writes them and runs on the game thread (gate3 measured it), as does every
 // reader (the dialog's click handler and the drill's queries); the atomics only keep another reader's view whole.
@@ -35,6 +39,26 @@ int NavSlot(uintptr_t vk) {
     case VK_RETURN: return 2;
     default: return -1;
     }
+}
+
+// The keys a sink set with the list's keys takes besides Escape and Enter.
+bool ListKey(uintptr_t vk, ModalKey& out) {
+    switch (vk) {
+    case VK_TAB: out = ModalKey::Tab; return true;
+    case VK_UP: out = ModalKey::Up; return true;
+    case VK_DOWN: out = ModalKey::Down; return true;
+    case VK_PRIOR: out = ModalKey::PageUp; return true;
+    case VK_NEXT: out = ModalKey::PageDown; return true;
+    default: return false;
+    }
+}
+
+bool CaretKey(uintptr_t vk) { return vk == VK_LEFT || vk == VK_RIGHT || vk == VK_HOME || vk == VK_END; }
+
+// Only a sink set with the list's keys hears it: a dialog's handler reads any key but Confirm as an answer.
+void TellCaretMoved() {
+    const ModalKeySink sink = g_modalSink.load(std::memory_order_acquire);
+    if (sink && g_sinkNavKeys.load(std::memory_order_relaxed)) sink(ModalKey::CaretMoved);
 }
 
 // lParam bit 30: the key was already down, so the message is an auto-repeat of a press already counted.
@@ -91,7 +115,10 @@ void ResetNav() {
     for (auto& n : g_nav) n.store(0, std::memory_order_release);
 }
 
-void SetModalKeySink(ModalKeySink sink) { g_modalSink.store(sink, std::memory_order_release); }
+void SetModalKeySink(ModalKeySink sink, bool navKeys) {
+    g_sinkNavKeys.store(navKeys, std::memory_order_relaxed);
+    g_modalSink.store(sink, std::memory_order_release);
+}
 
 uint32_t ModalKeysSeen() { return g_keysSeen.load(std::memory_order_acquire); }
 
@@ -114,6 +141,7 @@ bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
             g_burstStartMs.store(now, std::memory_order_relaxed);
         g_lastPressMs.store(now, std::memory_order_relaxed);
         g_leftSeen.store(true, std::memory_order_relaxed);
+        TellCaretMoved();
         return false;
     }
     if (msg == WM_KILLFOCUS) {
@@ -127,7 +155,26 @@ bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
         const bool fresh = (lParam & kWasDown) == 0;
         if (sink && fresh) sink(wParam == VK_ESCAPE ? ModalKey::Back : ModalKey::Confirm);
         if (fresh) g_keysSeen.fetch_add(1, std::memory_order_release);   // after the hand-over, so a reader sees it handed
-        if (sink) return true;
+        if (sink) {
+            if (g_sinkNavKeys.load(std::memory_order_relaxed)) g_charOwed.store(static_cast<uint32_t>(wParam), std::memory_order_relaxed);
+            return true;
+        }
+    }
+    if (msg == WM_CHAR && (wParam == VK_TAB || wParam == VK_RETURN || wParam == VK_ESCAPE)) {
+        uint32_t owed = static_cast<uint32_t>(wParam);
+        if (g_charOwed.compare_exchange_strong(owed, 0, std::memory_order_relaxed)) return true;
+        return g_modalSink.load(std::memory_order_acquire) != nullptr && g_sinkNavKeys.load(std::memory_order_relaxed);
+    }
+    if (msg == WM_KEYDOWN) {
+        const ModalKeySink sink = g_modalSink.load(std::memory_order_acquire);
+        ModalKey key{};
+        if (sink && g_sinkNavKeys.load(std::memory_order_relaxed) && ListKey(wParam, key)) {
+            if (wParam == VK_TAB) g_charOwed.store(VK_TAB, std::memory_order_relaxed);
+            sink(key);
+            return true;
+        }
+        g_charOwed.store(0, std::memory_order_relaxed);   // a key that passes owes no character
+        if (CaretKey(wParam)) TellCaretMoved();
     }
     if (wParam == VK_ESCAPE) Record(g_escape, msg, lParam);
     if (msg == WM_KEYDOWN) {

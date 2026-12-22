@@ -8,7 +8,8 @@
 // (ue_wrap/engine/widget_click) and, by its commit method, becomes the submit callback (Enter) or an Escape taken.
 // Escape in a focused box ONLY leaves the box: the text is kept, and the field records the id of that press
 // (ui/native_keys), so the screen that reads the same press's release (TookEscapePress) skips it and stays open. A
-// commit that only moves focus (a click elsewhere, Tab) is nothing, and one that follows our own Blur is not an Escape.
+// commit that only moves focus (a click elsewhere, Tab) becomes the focus-moved callback, and one that follows our own
+// Blur is neither that nor an Escape.
 // The submit callback runs on the game thread outside the delegate's dispatch, so a screen that closes and releases its
 // field never frees a widget whose delegate is still being broadcast. Game thread only.
 
@@ -28,9 +29,10 @@ struct Field;
 // `maxLen` bounds the text in code points (over the cap, the box's text is cut back to it). `password` masks what is
 // typed. Null, with nothing left in `parent`, when the widget kit fails to build, a password box cannot be masked, or
 // the box's events cannot be bound: never a half-built field. `foreground`, when given, replaces the style's foreground
-// colour, which the typed text and the hint are both drawn from.
+// colour, which the typed text and the hint are both drawn from. `selectAllOnFocus`: a click, Tab or Focus selects the
+// whole text, so the next character replaces it; a field that is focused again mid-line passes false.
 Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password = false,
-              const ue_wrap::FLinearColor* foreground = nullptr);
+              const ue_wrap::FLinearColor* foreground = nullptr, bool selectAllOnFocus = true);
 
 // Drops the handle without touching the engine: the delegate entries leave our table, the row leaves the registry, the
 // handle is freed. For a tree that died with its menu instance, where a reflection call would dispatch into a freed
@@ -41,6 +43,11 @@ void Release(Field* f);
 // field; null clears. A callback posted before the field was released does not run.
 using Callback = void (*)(void* ctx);
 void SetOnSubmit(Field* f, Callback cb, void* ctx);
+
+// The callback of a commit that is neither Enter nor the Escape's clear: the focus left the box for something else (a click
+// elsewhere, Tab). `cb(ctx)`, on the game thread, outside the delegate's dispatch, as the submit's. One per field; null
+// clears.
+void SetOnFocusMoved(Field* f, Callback cb, void* ctx);
 
 // The callback of every change of the text: `cb(ctx)`, a plain call on the game thread from the box's own OnTextChanged,
 // after the length cap has cut the text back. It runs inside the delegate's dispatch, so it reads Text() and never
