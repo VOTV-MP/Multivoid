@@ -269,11 +269,12 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // Activation. Whisper key acts as a second PTT that flags frames.
     const TalkKeys keys = ReadTalkKeys();
     const bool foreground = keys.foreground;
-    const bool whisperHeld = keys.whisper;
-    // The radio key: a third push-to-talk whose frames go to every player. A developer burst (the drill) holds a key, the radio's or the
-    // push-to-talk's, for a number of frames.
+    // A developer burst (a drill) holds one of the three keys for a number of frames.
     const int burstLeft = burstLeft_.load(std::memory_order_acquire);
-    const bool radioKey = (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) || keys.radio;
+    const Burst burst = burstKind_.load(std::memory_order_relaxed);
+    const bool whisperHeld = keys.whisper || (burstLeft > 0 && burst == Burst::Whisper);
+    // The radio key: a third push-to-talk whose frames go to every player.
+    const bool radioKey = keys.radio || (burstLeft > 0 && burst == Burst::Radio);
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
@@ -333,8 +334,8 @@ void Capture::ProcessFrame(const int16_t* samples) {
     }
 }
 
-void Capture::BurstFrames(int frames, bool radio) {
-    burstRadio_.store(radio, std::memory_order_relaxed);
+void Capture::BurstFrames(int frames, Burst kind) {
+    burstKind_.store(kind, std::memory_order_relaxed);
     burstLeft_.store(frames > 0 ? frames : 0, std::memory_order_release);
 }
 

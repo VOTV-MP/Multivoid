@@ -246,7 +246,7 @@ void SpeakerTick(bool goNow) {
     if ((sp.state == 1 || sp.state == 3) && (goNow || DM::Count(kTag) > sp.goBase)) {
         sp.goBase = DM::Count(kTag);
         const bool radio = ArmOf() != Arm::JamProximity;
-        VC::DrillBurst(kRadioBurst, radio);
+        VC::DrillBurst(kRadioBurst, radio ? coop::voice::Burst::Radio : coop::voice::Burst::Talk);
         UE_LOGI("voice-drill: burst started arm=%s frames=%d radio=%d", ArmName(), kRadioBurst, radio ? 1 : 0);
         sp.state = 2;
     } else if (sp.state == 2 && VC::DrillBurstIdle()) {

@@ -4,6 +4,7 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config.h"
 #include "coop/net/session.h"
 #include "coop/player/roster.h"
 #include "coop/text/utf8_codec.h"
@@ -26,6 +27,7 @@
 namespace ui::voice_lines {
 namespace {
 
+namespace CF = coop::config;
 namespace VC = coop::voice_chat;
 namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
@@ -227,6 +229,13 @@ Own OwnOf(const VC::UiSnapshot& vs) {
     }
 }
 
+// [dev] The red arm of coop/dev/voice_lines_drill: a line a voice raised stays after the voice stops. Read once.
+Own RedKept(Own now, Own before) {
+    static const bool red = CF::ResolveEnum(::coop::config_registry::rows::voice_lines_drill) == "red";
+    const bool voice = before == Own::Talk || before == Own::Whisper || before == Own::Radio;
+    return red && now == Own::None && voice ? before : now;
+}
+
 Key Read(const coop::net::Session* session) {
     VC::UiSnapshot vs;
     VC::GetUiSnapshot(vs);
@@ -244,7 +253,8 @@ Key Read(const coop::net::Session* session) {
 void Tick(const coop::net::Session* session) {
     // Read each tick: the talking and radio flags are the audio threads' atomics and fall on a clock, and nothing
     // announces them.
-    const Key key = Read(session);
+    Key key = Read(session);
+    key.own = RedKept(key.own, g_key.own);
     if (!g_stale && key == g_key) return;
     g_stale = false;
     g_key = key;

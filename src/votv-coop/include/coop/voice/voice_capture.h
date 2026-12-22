@@ -50,6 +50,9 @@ struct EncodedFrame {
     uint8_t  opus[coop::net::kVoiceMaxOpusBytes];
 };
 
+// [dev] Which talk key a developer burst holds: push-to-talk, the whisper key or the radio key.
+enum class Burst : uint8_t { Talk, Whisper, Radio };
+
 class Capture {
 public:
     // Open the device (or arm tone mode) + create the encoder. False on
@@ -70,9 +73,9 @@ public:
     bool  IsWhispering() const { return whispering_.load(std::memory_order_relaxed); }
     // What is sent now goes over the radio: the radio key is held, or its release hangover is still sending.
     bool  IsOnRadio() const { return onRadio_.load(std::memory_order_relaxed); }
-    // [dev] The voice engine drill: the next `frames` frames are sent as if the push-to-talk key (the radio key, when `radio`) were held,
-    // exactly that many with no release hangover, and then the stop marker. Any thread.
-    void  BurstFrames(int frames, bool radio);
+    // [dev] The voice drills: the next `frames` frames are sent as if `kind`'s key were held, exactly that many with no release
+    // hangover, and then the stop marker. Any thread.
+    void  BurstFrames(int frames, Burst kind);
     // The last burst's frames are all made and its stop marker is too (true before any burst).
     bool  BurstIdle() const { return burstLeft_.load(std::memory_order_acquire) == 0 && !transmitting_.load(std::memory_order_relaxed); }
     // Any of the three talk keys is down now, behind the same gates a frame reads them through, or a developer burst
@@ -140,7 +143,7 @@ private:
     std::atomic<bool>  onRadio_{false};
     bool radioBurst_ = false;   // the burst going out (its release frames too) is the radio's
     std::atomic<int>  burstLeft_{0};      // BurstFrames: frames still to make
-    std::atomic<bool> burstRadio_{false};  // and whether they are the radio's
+    std::atomic<Burst> burstKind_{Burst::Talk};  // and the key they hold
     std::atomic<bool>  muted_{false};
     std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};

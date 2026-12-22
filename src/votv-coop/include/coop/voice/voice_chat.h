@@ -18,6 +18,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/voice/voice_capture.h"       // Burst
 #include "coop/voice/voice_playback.h"      // SlotCounts
 
 #include <cstdint>
@@ -119,11 +120,11 @@ void GetUiSnapshot(UiSnapshot& out);
 void  SetSlotVolume(int slot, float v);
 float SlotVolume(int slot);
 
-// [dev] The voice engine drill's seams. Game thread. DrillCountsOf: what `slot`'s decoded voice was handed on as (voice_playback).
-// DrillBurst: the capture sends exactly `frames` frames as if the push-to-talk key (the radio key, when `radio`) were held, then the stop
-// marker (the test tone's capture); DrillBurstIdle is true once that stop marker is made.
+// [dev] The voice drills' seams. Game thread. DrillCountsOf: what `slot`'s decoded voice was handed on as (voice_playback).
+// DrillBurst: the capture sends exactly `frames` frames as if `kind`'s key were held, then the stop marker (the test tone's
+// capture); DrillBurstIdle is true once that stop marker is made.
 coop::voice::SlotCounts DrillCountsOf(int slot);
-void DrillBurst(int frames, bool radio);
+void DrillBurst(int frames, coop::voice::Burst kind);
 bool DrillBurstIdle();
 // The devices reopen as on a machine with no microphone (true), or as they are (false).
 void DrillNoMicrophone(bool on);

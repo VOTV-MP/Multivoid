@@ -555,7 +555,7 @@ void GetUiSnapshot(UiSnapshot& out) {
 void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
 float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
-void DrillBurst(int frames, bool radio) { g_capture.BurstFrames(frames, radio); }
+void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 
 }  // namespace coop::voice_chat
