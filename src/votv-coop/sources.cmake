@@ -197,7 +197,6 @@ set(VOTVCOOP_SOURCES
     src/coop/player/puppet_identity.cpp
     src/coop/player/puppet_identity_scan.cpp
     src/coop/element/mirror_defer.cpp
-    src/ui/join_curtain.cpp
     src/coop/creatures/npc_adoption.cpp
     src/coop/creatures/npc_mirror.cpp
     src/coop/creatures/npc_mirror_brain.cpp

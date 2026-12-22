@@ -84,7 +84,7 @@ void Tick(coop::net::Session* session) {
             if (waited > kBoundMs) Finish(RV::Outcome::Invalid, "the overlay never came up");
             return;
         }
-        // A client's join owns input until it is over (the loading screen), and the filter keeps a key while a surface of
+        // A client's join owns input until it is over (its cover), and the filter keeps a key while a surface of
         // ours captures: the press is posted once the join is idle, as the client drills start.
         if (session && session->role() == coop::net::Role::Client && !coop::dev::command_drill::ClientReady(session)) {
             if (waited > kBoundMs) Finish(RV::Outcome::Invalid, "the client's join did not finish");

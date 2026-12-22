@@ -64,16 +64,6 @@ private:
     std::deque<std::string> held_;       // the last kHeldLines lines
 };
 
-// Optional log SINK: a callback that receives every formatted line (level + the message
-// body, WITHOUT the "[ts] [TAG] " prefix) in addition to the file write. The in-game
-// console subscribes to this so it can mirror the mod's log (connect progress, errors,
-// general output) on screen. ONE sink (last set wins; nullptr clears). Invoked OUTSIDE the
-// log's critical section, so the sink may take its own lock; it MUST NOT call back into the
-// logger (no UE_LOG* inside a sink -- it would not deadlock, but it would recurse the line).
-// Keep it cheap (it runs on whatever thread logged, including hot paths).
-using Sink = void (*)(Level level, const char* msg);
-void SetSink(Sink sink);
-
 // THE STANDING GUARANTEE: the log on disk is never more than one second behind the process, quiet or not. INFO
 // rides the CRT's ~4 KB buffer for the performance reason in log.cpp, and a flusher thread started with the file
 // syncs a dirty buffer every second, so an abnormal exit -- a kill, a crash, a hang whose game thread writes nothing --

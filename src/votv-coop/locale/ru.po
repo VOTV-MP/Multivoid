@@ -18,10 +18,10 @@ msgstr "  ... (%1$d/%2$d)"
 msgid "%.0f cm"
 msgstr "%.0f см"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy, c-format
-msgid "%1$.1f / %2$.1f MB"
-msgstr "%1$.1f / %2$.1f МБ"
+msgid "%1$.1f of %2$.1f MB"
+msgstr "%1$.1f из %2$.1f МБ"
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy, c-format
@@ -412,10 +412,10 @@ msgstr[2] "%1$s: %2$llu файлов, %3$s"
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy, c-format
-msgid "%1$u / %2$u objects"
-msgstr "%1$u / %2$u объектов"
+msgid "%1$u of %2$u objects"
+msgstr "%1$u из %2$u объектов"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
@@ -456,15 +456,15 @@ msgstr "Игроков: %d"
 msgid "%d relayed"
 msgstr "%d через ретранслятор"
 
+#: src/ui/join_cover.cpp
+#, fuzzy, c-format
+msgid "%d s"
+msgstr "%d с"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
 msgid "%ds ago"
 msgstr "%d с назад"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "%llu s in this step"
-msgstr "%llu с на этом шаге"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -918,6 +918,21 @@ msgstr ""
 msgid "By the date"
 msgstr "По дате"
 
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Cancelled."
+msgstr "Отменено."
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Cancelled. Leaving the world..."
+msgstr "Отменено. Выход из мира..."
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Cancelled. Leaving when the world has loaded."
+msgstr "Отменено. Выход после загрузки мира."
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -1053,20 +1068,15 @@ msgstr "Подключаться напрямую, когда возможно"
 msgid "Connecting to %1$s's game..."
 msgstr "Подключение к игре %1$s..."
 
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Connecting to %s"
-msgstr "Подключение к %s"
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Connecting..."
+msgstr "Подключение..."
 
 #: src/ui/pause_players/pause_players_details.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Connection"
 msgstr "Подключение"
-
-#: src/ui/console.cpp
-#, fuzzy
-msgid "Console"
-msgstr "Консоль"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -1328,10 +1338,10 @@ msgstr "Загрузить и показать"
 msgid "Downloading custom content:"
 msgstr "Загрузка пользовательского контента:"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Downloading the host's world"
-msgstr "Загрузка мира хоста"
+msgid "Downloading the world..."
+msgstr "Загрузка мира..."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1398,11 +1408,6 @@ msgstr "Спят все"
 msgid "Everyone in the registry is online."
 msgstr "Все из реестра сейчас в сети."
 
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "Exchanging identities with the host"
-msgstr "Обмен данными о личности с хостом"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "Fallen players fall as the plush Kel"
@@ -1418,11 +1423,6 @@ msgstr "Файлы, которые будут включены"
 #, fuzzy
 msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
 msgstr "Заполняет строки стиля «Свой» значениями показанного выше стиля и переключает на «Свой». Ничего не сохраняется, пока вы не нажмёте «Применить»."
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Finding a route to %s"
-msgstr "Поиск маршрута до %s"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy
@@ -1728,10 +1728,15 @@ msgstr "Подключиться по коду"
 msgid "Joined %1$s's game"
 msgstr "Вы присоединились к игре игрока %1$s"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy, c-format
 msgid "Joining %s"
 msgstr "Подключение к %s"
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Joining a game"
+msgstr "Подключение к игре"
 
 #: include/ui/browser_code_window.h
 #, fuzzy
@@ -1771,6 +1776,11 @@ msgstr "Выгнать"
 msgid "Last seen"
 msgstr "Последний раз в сети"
 
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Leaving the world..."
+msgstr "Выход из мира..."
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Left the session."
@@ -1806,25 +1816,15 @@ msgstr "Игра в списке: друзья найдут вас в «Прис
 msgid "Loading players..."
 msgstr "Загрузка игроков..."
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Loading the world"
-msgstr "Загрузка мира"
+msgid "Loading the world..."
+msgstr "Загрузка мира..."
 
 #: src/ui/link_format.cpp
 #, fuzzy
 msgid "Local network"
 msgstr "Локальная сеть"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Looking up %s"
-msgstr "Поиск %s"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "MULTIPLAYER"
-msgstr "МУЛЬТИПЛЕЕР"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2588,10 +2588,10 @@ msgstr "Дождь, туман и остальная погода находят
 msgid "Reason"
 msgstr "Причина"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Receiving world from the host"
-msgstr "Получение мира от хоста"
+msgid "Receiving the host's changes..."
+msgstr "Получение изменений от хоста..."
 
 #: src/coop/session/host_code.cpp
 #, fuzzy
@@ -3545,11 +3545,6 @@ msgstr "Хост отключил меню песочницы."
 msgid "The host is printing your model."
 msgstr "Хост печатает вашу модель."
 
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "The host is settling its world"
-msgstr "Хост приводит свой мир в порядок"
-
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "The host is still busy with your last use."
@@ -3564,6 +3559,11 @@ msgstr "Хост исключил вас."
 #, fuzzy
 msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
 msgstr "Хост разрешает игрокам читы: слева -- «Предметы», «Экономика» и «События». Каждое использование -- это запрос, который хост проверяет и выполняет."
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "The host may have a large world. You can cancel at any time."
+msgstr "Возможно, у хоста большой мир. Отменить можно в любой момент."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4159,20 +4159,15 @@ msgstr "Подождите немного, прежде чем размести�
 msgid "Waiting for the %s list..."
 msgstr "Ожидание списка: %s..."
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Waiting for the host to capture its world"
-msgstr "Ожидание, пока хост запишет свой мир"
+msgid "Waiting for the host to save its world..."
+msgstr "Ожидание, пока хост сохранит свой мир..."
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Waiting for the host's settings."
 msgstr "Ожидание настроек хоста."
-
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "Waiting for the host's world"
-msgstr "Ожидание мира хоста"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5179,11 +5174,6 @@ msgstr "терминал вводит команды (event_consoleWrite_C)"
 msgid "the 'peace' signal (forceObjects)"
 msgstr "сигнал «мир» (forceObjects)"
 
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "the host"
-msgstr "хост"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
@@ -5248,11 +5238,6 @@ msgstr "похищение в домик на дереве (сон -> телеп
 #, fuzzy
 msgid "trigger"
 msgstr "срабатывание"
-
-#: src/ui/console.cpp
-#, fuzzy
-msgid "type a command -- 'help'"
-msgstr "введите команду -- 'help'"
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 #, fuzzy
@@ -5357,7 +5342,7 @@ msgctxt "field hint"
 msgid "server name"
 msgstr "название сервера"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
 msgctxt "hud"
 msgid "Cancel"

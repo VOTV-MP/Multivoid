@@ -177,7 +177,7 @@ explicitly:
    (`coop/session/subsystems`): the snapshot bracket of every synced element, a true-up for
    whatever moved since the save was written; then each state lane's current state; then the
    per-lane seeds for the lines broadcast during the load window (`coop/session/join_seed`).
-6. **Ready.** The joiner is placed, the loading screen lifts, and the per-tick streams take over.
+6. **Ready.** The joiner is placed, the join's cover lifts, and the per-tick streams take over.
 
 Mid-activity join is always handled (principle 8): a peer joining mid-event, mid-download,
 mid-drive or mid-anything converges to the host's current state, and a lane is not done until its

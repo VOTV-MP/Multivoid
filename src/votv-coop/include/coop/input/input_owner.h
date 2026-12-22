@@ -49,6 +49,13 @@ void PublishOverlayOwnsText(bool owns);
 // field the game's widgets draw.
 void PublishNativeOwnsText(bool owns);
 
+// Game thread, from ui/native_surface: a join's cover is held, so every key is taken. While it is, both
+// OverlayOwnsText and KeyFreeOfTextOwner say the keys are not free, function keys included.
+void PublishCoverUp(bool up);
+
+// A join's cover is held. Any thread.
+bool CoverUp();
+
 // Readers, any thread, lock-free.
 
 // A game UI holds keyboard focus: the console, the notebook, the laptop, the inventory search,
@@ -56,7 +63,8 @@ void PublishNativeOwnsText(bool owns);
 // treats it as do-not-take-the-key rather than as permission.
 bool GameOwnsText();
 
-// One of our text fields owns the keyboard: an ImGui one has focus, or a native surface with one is up. Our own state; exact.
+// One of our text fields owns the keyboard (an ImGui one has focus, or a native surface with one is up), or a join's cover is
+// held. Our own state; exact.
 bool OverlayOwnsText();
 
 // The local player's active interface is valid (the in-game computer, the notebook, a console): the game has put its own

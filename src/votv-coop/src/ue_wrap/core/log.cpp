@@ -84,10 +84,6 @@ long ClockOf(std::time_t now, const std::tm& local, char* out, size_t n) {
     return (static_cast<long>(local.tm_year) * 400 + local.tm_yday) * 2000 + (offsetMin + 1000);
 }
 
-// The optional log sink, the in-game console; atomic, so setting it is lock-free against a
-// write.
-std::atomic<Sink> g_sink{nullptr};
-
 // Readers may tail the live log; other processes must not rename or truncate it.
 FILE* OpenShared(const wchar_t* path) {
     HANDLE h = ::CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
@@ -220,8 +216,6 @@ void Flush() {
     g_dirty = false;
     ::LeaveCriticalSection(&g_lock);
 }
-
-void SetSink(Sink sink) { g_sink.store(sink, std::memory_order_release); }
 
 std::wstring CurrentPath() {
     EnsureOpen();
@@ -470,12 +464,6 @@ static void EmitV(Level level, const char* fmt, va_list args0) {
         g_dirty = true;
     }
     ::LeaveCriticalSection(&g_lock);
-
-    // Mirror to the sink outside our critical section, so the console's own lock can never be
-    // held under ours (no lock-order inversion). The sink must not log. Not at process exit: the sink may take a lock
-    // a dead thread holds.
-    if (g_exiting.load(std::memory_order_acquire)) return;
-    if (Sink s = g_sink.load(std::memory_order_acquire)) s(level, line);
 }
 
 void Write(Level level, const char* fmt, ...) {

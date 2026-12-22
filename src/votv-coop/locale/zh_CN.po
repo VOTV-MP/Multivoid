@@ -21,9 +21,9 @@ msgstr "  ...（%1$d/%2$d）"
 msgid "%.0f cm"
 msgstr "%.0f cm"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy, c-format
-msgid "%1$.1f / %2$.1f MB"
+msgid "%1$.1f of %2$.1f MB"
 msgstr "%1$.1f / %2$.1f MB"
 
 #: src/ui/cheat_items_pane.cpp
@@ -405,9 +405,9 @@ msgstr[0] "%1$s：%2$llu 个文件，%3$s"
 msgid "%1$s: %2$s"
 msgstr "%1$s：%2$s"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy, c-format
-msgid "%1$u / %2$u objects"
+msgid "%1$u of %2$u objects"
 msgstr "%1$u / %2$u 个对象"
 
 #: src/ui/server_browser_pane.cpp
@@ -447,15 +447,15 @@ msgstr "%d 名玩家"
 msgid "%d relayed"
 msgstr "%d 个经中继"
 
+#: src/ui/join_cover.cpp
+#, fuzzy, c-format
+msgid "%d s"
+msgstr "%d 秒"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
 msgid "%ds ago"
 msgstr "%d 秒前"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "%llu s in this step"
-msgstr "此步骤已用 %llu 秒"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -906,6 +906,21 @@ msgstr ""
 msgid "By the date"
 msgstr "按日期"
 
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Cancelled."
+msgstr "已取消。"
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Cancelled. Leaving the world..."
+msgstr "已取消。正在离开世界……"
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Cancelled. Leaving when the world has loaded."
+msgstr "已取消。世界加载完成后离开。"
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -1041,20 +1056,15 @@ msgstr "尽可能直接连接"
 msgid "Connecting to %1$s's game..."
 msgstr "正在连接到 %1$s 的游戏..."
 
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Connecting to %s"
-msgstr "正在连接到 %s"
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Connecting..."
+msgstr "正在连接……"
 
 #: src/ui/pause_players/pause_players_details.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Connection"
 msgstr "连接"
-
-#: src/ui/console.cpp
-#, fuzzy
-msgid "Console"
-msgstr "控制台"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -1316,10 +1326,10 @@ msgstr "下载并显示"
 msgid "Downloading custom content:"
 msgstr "正在下载自定义内容："
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Downloading the host's world"
-msgstr "正在下载房主的世界"
+msgid "Downloading the world..."
+msgstr "正在下载世界……"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1386,11 +1396,6 @@ msgstr "所有人都在睡觉"
 msgid "Everyone in the registry is online."
 msgstr "名单里的所有人都在线。"
 
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "Exchanging identities with the host"
-msgstr "正在与房主交换身份"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "Fallen players fall as the plush Kel"
@@ -1406,11 +1411,6 @@ msgstr "将包含的文件"
 #, fuzzy
 msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
 msgstr "用上面显示的样式填写自定义的各行，并把样式切换为“自定义”。按下“应用”之前不会保存任何内容。"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Finding a route to %s"
-msgstr "正在寻找通往 %s 的路线"
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy
@@ -1716,10 +1716,15 @@ msgstr "通过加入码加入"
 msgid "Joined %1$s's game"
 msgstr "已加入 %1$s 的游戏"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy, c-format
 msgid "Joining %s"
 msgstr "正在加入 %s"
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Joining a game"
+msgstr "正在加入游戏"
 
 #: include/ui/browser_code_window.h
 #, fuzzy
@@ -1759,6 +1764,11 @@ msgstr "踢出"
 msgid "Last seen"
 msgstr "最后在线"
 
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "Leaving the world..."
+msgstr "正在离开世界……"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Left the session."
@@ -1794,25 +1804,15 @@ msgstr "已列出：好友可在「加入游戏」中找到你。"
 msgid "Loading players..."
 msgstr "正在加载玩家……"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Loading the world"
-msgstr "正在加载世界"
+msgid "Loading the world..."
+msgstr "正在加载世界……"
 
 #: src/ui/link_format.cpp
 #, fuzzy
 msgid "Local network"
 msgstr "本地网络"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy, c-format
-msgid "Looking up %s"
-msgstr "正在查找 %s"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "MULTIPLAYER"
-msgstr "多人游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2570,10 +2570,10 @@ msgstr "雨、雾和其他天气在 事件 > 天气 里。"
 msgid "Reason"
 msgstr "原因"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Receiving world from the host"
-msgstr "正在从房主接收世界"
+msgid "Receiving the host's changes..."
+msgstr "正在接收房主的改动……"
 
 #: src/coop/session/host_code.cpp
 #, fuzzy
@@ -3523,11 +3523,6 @@ msgstr "房主已关闭沙盒菜单。"
 msgid "The host is printing your model."
 msgstr "房主正在打印你的模型。"
 
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "The host is settling its world"
-msgstr "房主正在整理它的世界"
-
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "The host is still busy with your last use."
@@ -3542,6 +3537,11 @@ msgstr "房主把你踢出了。"
 #, fuzzy
 msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
 msgstr "房主允许玩家使用作弊：左边有物品、经济和事件。每次使用都是一个请求，由房主检查并执行。"
+
+#: src/ui/join_cover.cpp
+#, fuzzy
+msgid "The host may have a large world. You can cancel at any time."
+msgstr "房主的世界可能很大。你可以随时取消。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4137,20 +4137,15 @@ msgstr "请稍等片刻，再放置下一个。"
 msgid "Waiting for the %s list..."
 msgstr "正在等待%s列表..."
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 #, fuzzy
-msgid "Waiting for the host to capture its world"
-msgstr "正在等待房主抓取它的世界"
+msgid "Waiting for the host to save its world..."
+msgstr "正在等待房主保存世界……"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Waiting for the host's settings."
 msgstr "正在等待房主的设置。"
-
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "Waiting for the host's world"
-msgstr "正在等待房主的世界"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5153,11 +5148,6 @@ msgstr "终端输入命令 (event_consoleWrite_C)"
 msgid "the 'peace' signal (forceObjects)"
 msgstr "“和平”信号 (forceObjects)"
 
-#: src/ui/loading_screen.cpp
-#, fuzzy
-msgid "the host"
-msgstr "房主"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "the radio"
@@ -5222,11 +5212,6 @@ msgstr "树屋绑架（睡眠 -> 传送）"
 #, fuzzy
 msgid "trigger"
 msgstr "触发"
-
-#: src/ui/console.cpp
-#, fuzzy
-msgid "type a command -- 'help'"
-msgstr "输入命令——'help'"
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 #, fuzzy
@@ -5329,7 +5314,7 @@ msgctxt "field hint"
 msgid "server name"
 msgstr "服务器名称"
 
-#: src/ui/loading_screen.cpp
+#: src/ui/join_cover.cpp
 msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"

@@ -123,12 +123,16 @@ keyed by tier tag, one name per line.
 
 ### Joining, and when it fails
 
-While a client joins, the menu's widgets are hidden so only the 3D backdrop remains, and the
-loading screen draws a centred progress bar with a Cancel button over it, in four phases, the
-first of them naming the step it is in and every step showing the seconds spent in it once
-they add up (`ui/loading_screen`); the console auto-shows beside it so the connect log is
-visible (`ui/console`). A full-screen curtain hides the world's assembly and fades out when
-the host's snapshot has landed (`ui/join_curtain`). A join that cannot be established shows a
+While a client joins, the menu's widgets are hidden, and from the press of Join to the finished
+world one black cover with one panel is on screen (`ui/join_cover`, a native widget tree of the
+cover kind of `ui/native_surface`, which is built again in each new world). The title names the
+host; a line names the step (connecting, waiting for the host to save its world, downloading,
+loading, receiving the host's changes); a bar shows the bytes or the objects where there are
+numbers, and the seconds spent in the step where there are none; Cancel and Escape answer at
+once, and our other hotkeys do nothing. The cover fades out when the host's snapshot has landed.
+A join that ends early keeps it up until the main menu is on screen, or for a minute when the travel never arrives
+(`coop/session/join_curtain_state`) [?]. When the host sends its world again to a player already in the game, the cover's
+Cancel and Escape show the world and keep the player in the session [?]. A join that cannot be established shows a
 "could not connect" modal over the reopened browser, and a session the host or the
 transport ends after the join shows a "disconnected" one over the menu: one sentence, the
 site's own words, and a stable code to paste into a report, listed in
@@ -365,7 +369,7 @@ the two tables published 233 ms apart in that run.
 | the browser's list | the master chosen with the tabs | fetched on open, on refresh and on a tab switch |
 | which master is chosen | the player, in the ini's `net.master` | written on a tab click |
 | the hosting choices | the host, in the Host this game window | read when the world is up; the reachability and the listing are announced once |
-| the loading state | the joining client | a snapshot the screen renders |
+| the loading state | the joining client | a snapshot the cover shows |
 | the version line's verdict | the master's latest record | silent without one |
 | the thanks list | `assets/thanks/thanks.txt`, published to the master | the higher revision of the build's copy and the master's last word |
 | nameplates | a game-thread snapshot | the game's own UI widgets, placed on the game thread |
@@ -380,7 +384,7 @@ update check and the thanks list are the master server's HTTP.
 
 ## Late join
 
-The loading screen, the curtain and the console are the joiner's own view of the join; the
+The join's cover is the joiner's own view of the join; the
 Players page fills as roster rows arrive; nameplates appear with each puppet's first pose.
 
 ## Known limits
@@ -397,7 +401,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 |---|---|
 | the thanks roll | `ui/thanks_roll`, `coop/thanks/thanks_list`, `assets/thanks/thanks.txt`, `resources/thanks.rc` |
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
-| joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
+| joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/admin_panel`, `ui/bug_report_pane` |

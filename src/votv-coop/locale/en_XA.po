@@ -17,8 +17,8 @@ msgid "%.0f cm"
 msgstr "[[%.0f cm]]"
 
 #, c-format
-msgid "%1$.1f / %2$.1f MB"
-msgstr "[[%1$.1f / %2$.1f MB]]"
+msgid "%1$.1f of %2$.1f MB"
+msgstr "[[%1$.1f of %2$.1f MB]]"
 
 #, c-format
 msgid "%1$d of %2$d items"
@@ -331,8 +331,8 @@ msgid "%1$s: %2$s"
 msgstr "[[%1$s: %2$s]]"
 
 #, c-format
-msgid "%1$u / %2$u objects"
-msgstr "[[%1$u / %2$u objects]]"
+msgid "%1$u of %2$u objects"
+msgstr "[[%1$u of %2$u objects]]"
 
 #, c-format
 msgid "%d direct"
@@ -365,12 +365,12 @@ msgid "%d relayed"
 msgstr "[[%d relayed]]"
 
 #, c-format
-msgid "%ds ago"
-msgstr "[[%ds ago]]"
+msgid "%d s"
+msgstr "[[%d s]]"
 
 #, c-format
-msgid "%llu s in this step"
-msgstr "[[%llu s in this step]]"
+msgid "%ds ago"
+msgstr "[[%ds ago]]"
 
 #, c-format
 msgid "%llu server"
@@ -657,6 +657,15 @@ msgstr ""
 msgid "By the date"
 msgstr "[[By the date]]"
 
+msgid "Cancelled."
+msgstr "[[Cancelled.]]"
+
+msgid "Cancelled. Leaving the world..."
+msgstr "[[Cancelled. Leaving the world...]]"
+
+msgid "Cancelled. Leaving when the world has loaded."
+msgstr "[[Cancelled. Leaving when the world has loaded.]]"
+
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
@@ -742,15 +751,11 @@ msgstr "[[Connect directly when possible]]"
 msgid "Connecting to %1$s's game..."
 msgstr "[[Connecting to %1$s's game...]]"
 
-#, c-format
-msgid "Connecting to %s"
-msgstr "[[Connecting to %s]]"
+msgid "Connecting..."
+msgstr "[[Connecting...]]"
 
 msgid "Connection"
 msgstr "[[Connection]]"
-
-msgid "Console"
-msgstr "[[Console]]"
 
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "[[Contact (optional, e.g. a Discord name)]]"
@@ -912,8 +917,8 @@ msgstr "[[Download and show]]"
 msgid "Downloading custom content:"
 msgstr "[[Downloading custom content:]]"
 
-msgid "Downloading the host's world"
-msgstr "[[Downloading the host's world]]"
+msgid "Downloading the world..."
+msgstr "[[Downloading the world...]]"
 
 msgid "Dream"
 msgstr "[[Dream]]"
@@ -954,9 +959,6 @@ msgstr "[[Everyone asleep]]"
 msgid "Everyone in the registry is online."
 msgstr "[[Everyone in the registry is online.]]"
 
-msgid "Exchanging identities with the host"
-msgstr "[[Exchanging identities with the host]]"
-
 msgid "Fallen players look like the plush Kel"
 msgstr "[[Fallen players look like the plush Kel]]"
 
@@ -965,10 +967,6 @@ msgstr "[[Files that will be included]]"
 
 msgid "Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply."
 msgstr "[[Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you press Apply.]]"
-
-#, c-format
-msgid "Finding a route to %s"
-msgstr "[[Finding a route to %s]]"
 
 msgid "Finish saving your other board first."
 msgstr "[[Finish saving your other board first.]]"
@@ -1158,6 +1156,9 @@ msgstr "[[Joined %1$s's game]]"
 msgid "Joining %s"
 msgstr "[[Joining %s]]"
 
+msgid "Joining a game"
+msgstr "[[Joining a game]]"
+
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.]]"
 
@@ -1178,6 +1179,9 @@ msgstr "[[Kick]]"
 
 msgid "Last seen"
 msgstr "[[Last seen]]"
+
+msgid "Leaving the world..."
+msgstr "[[Leaving the world...]]"
 
 msgid "Left the session."
 msgstr "[[Left the session.]]"
@@ -1200,18 +1204,11 @@ msgstr "[[Listed: friends find you in Join a game.]]"
 msgid "Loading players..."
 msgstr "[[Loading players...]]"
 
-msgid "Loading the world"
-msgstr "[[Loading the world]]"
+msgid "Loading the world..."
+msgstr "[[Loading the world...]]"
 
 msgid "Local network"
 msgstr "[[Local network]]"
-
-#, c-format
-msgid "Looking up %s"
-msgstr "[[Looking up %s]]"
-
-msgid "MULTIPLAYER"
-msgstr "[[MULTIPLAYER]]"
 
 msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "[[Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
@@ -1685,8 +1682,8 @@ msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
 msgid "Reason"
 msgstr "[[Reason]]"
 
-msgid "Receiving world from the host"
-msgstr "[[Receiving world from the host]]"
+msgid "Receiving the host's changes..."
+msgstr "[[Receiving the host's changes...]]"
 
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "[[Reconnecting to the server list, try again in a moment]]"
@@ -2270,9 +2267,6 @@ msgstr "[[The host has turned the Sandbox menu off.]]"
 msgid "The host is printing your model."
 msgstr "[[The host is printing your model.]]"
 
-msgid "The host is settling its world"
-msgstr "[[The host is settling its world]]"
-
 msgid "The host is still busy with your last use."
 msgstr "[[The host is still busy with your last use.]]"
 
@@ -2281,6 +2275,9 @@ msgstr "[[The host kicked you.]]"
 
 msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
 msgstr "[[The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs.]]"
+
+msgid "The host may have a large world. You can cancel at any time."
+msgstr "[[The host may have a large world. You can cancel at any time.]]"
 
 msgid "The host never finished preparing its world for you."
 msgstr "[[The host never finished preparing its world for you.]]"
@@ -2651,14 +2648,11 @@ msgstr "[[Wait a moment before placing another.]]"
 msgid "Waiting for the %s list..."
 msgstr "[[Waiting for the %s list...]]"
 
-msgid "Waiting for the host to capture its world"
-msgstr "[[Waiting for the host to capture its world]]"
+msgid "Waiting for the host to save its world..."
+msgstr "[[Waiting for the host to save its world...]]"
 
 msgid "Waiting for the host's settings."
 msgstr "[[Waiting for the host's settings.]]"
-
-msgid "Waiting for the host's world"
-msgstr "[[Waiting for the host's world]]"
 
 msgid "Waits for a volume"
 msgstr "[[Waits for a volume]]"
@@ -3268,9 +3262,6 @@ msgstr "[[terminal types commands (event_consoleWrite_C)]]"
 msgid "the 'peace' signal (forceObjects)"
 msgstr "[[the 'peace' signal (forceObjects)]]"
 
-msgid "the host"
-msgstr "[[the host]]"
-
 msgid "the radio"
 msgstr "[[the radio]]"
 
@@ -3309,9 +3300,6 @@ msgstr "[[treehouse kidnapping (sleep -> teleport)]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"
-
-msgid "type a command -- 'help'"
-msgstr "[[type a command -- 'help']]"
 
 msgid "unknown"
 msgstr "[[unknown]]"

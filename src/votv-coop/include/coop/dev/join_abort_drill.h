@@ -1,5 +1,5 @@
 // coop/dev/join_abort_drill.h -- [dev] the proof of the client session-end seam.
-// A client presses the loading screen's Cancel mid-join (join_progress::RequestCancel), the
+// A client presses the join cover's Cancel mid-join (join_progress::RequestCancel), the
 // abort routes through harness::session_runtime::EndClientSession, and the drill judges that the
 // session's end tore the coop state down:
 //   - arm 'download' (window A, before the pawn): no per-player apply blob survives the abort, so an

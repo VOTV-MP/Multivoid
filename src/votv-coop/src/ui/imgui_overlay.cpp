@@ -17,8 +17,6 @@
 #include "ui/dev_menu.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
-#include "ui/loading_screen.h"
-#include "ui/console.h"
 #include "ui/hud.h"
 #include "ui/atlas_watch.h"
 #include "ui/chat/chat_bar.h"
@@ -32,7 +30,6 @@
 #include "ui/voice_panel.h"
 #include "ui/pause_menu_state.h"
 #include "coop/voice/voice_chat.h"
-#include "ui/join_curtain.h"  // instant-world: the short curtain (full-viewport alpha-fade cover)
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
@@ -77,20 +74,20 @@ std::atomic<bool> g_visible{false};        // F1 dev menu shown
 // ---- surface state ----
 // The F1 dev menu is always interactive. Capture = the cursor, the input swallow and the recentre no-op, on whenever an
 // interactive surface is up.
-inline bool MenuOpen()    { return g_visible.load(std::memory_order_relaxed); }
-inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
-inline bool ConsoleOpen() { return ui::console::IsOpen(); }
-inline bool VoiceOpen()   { return ui::voice_panel::IsOpen(); }
+// Under a join's cover nothing of the overlay shows: a surface that was open waits and comes back with the world.
+inline bool CoverUp()     { return coop::input::input_owner::CoverUp(); }
+inline bool MenuOpen()    { return !CoverUp() && g_visible.load(std::memory_order_relaxed); }
+inline bool VoiceOpen()   { return !CoverUp() && ui::voice_panel::IsOpen(); }
 // VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
 // never draws over it.
 inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
-inline bool AnyOpen()     { return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen(); }
+inline bool AnyOpen()     { return MenuOpen() || VoiceOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
     // drawn surface would only suppress the cursor recentre and the game's input.
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input.
-    return MenuOpen() || LoadingOpen() || ConsoleOpen() || VoiceOpen();
+    return MenuOpen() || VoiceOpen();
 }
 
 // While an interactive surface owns input, swallow UE4's per-tick cursor recentre so the one OS
@@ -187,18 +184,10 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // The always-on passive HUD (the voice indicators and the content lines), drawn first so the
         // surfaces sit on top; it never captures input. Suppressed under the native pause menu,
         // which our pass would otherwise draw over.
-        if (ui::hud::IsActive() && !PauseMenuOpen()) ui::hud::Render();
+        if (ui::hud::IsActive() && !PauseMenuOpen() && !CoverUp()) ui::hud::Render();
 
         if (MenuOpen())    ui::dev_menu::Render();
         if (VoiceOpen())   ui::voice_panel::Render();
-        // The console, then the loading screen, draw last, so the connecting UI sits on top during
-        // a join.
-        if (ConsoleOpen()) ui::console::Render();
-        // The join curtain: a full-viewport cover on the background draw list, drawn
-        // unconditionally (it no-ops when inactive) because its fade runs after the loading panel
-        // closes at SnapshotComplete.
-        coop::join_curtain::Render();
-        if (LoadingOpen()) ui::loading_screen::Render();
 
         // Publish "the overlay is capturing typed text" for the hotkey pollers (voice PTT, freecam,
         // the spawn menu), whose GetAsyncKeyState reads must not fire on a keystroke meant for a
@@ -219,11 +208,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_lastFrameHeldInput = false;  // the handler below publishes the release itself
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
-        ui::voice_panel::Close();  // re-fault guard, same as the loading screen below
-        // The loading screen (which also resets join_progress, so a faulted join does not stay
-        // connecting) and the console.
-        ui::loading_screen::Close();
-        ui::console::Close();
+        ui::voice_panel::Close();  // re-fault guard
         // Unlatch the text-capture publish: a fault above skips the per-frame publish, and with a
         // text field up at the fault every gated hotkey would stay dead. Publish keys-live, the
         // frame's normal end state.
@@ -268,19 +253,15 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
         // Not brought up yet: present normally.
     }
 
-    // Render when a surface is open, the passive HUD has something to show, or the join curtain is
-    // fading (it must keep drawing for its 0.4 s fade after the loading panel drops). The curtain
-    // is in the render gate only, not AnyOpen, which also gates input and the cursor. A frame that
+    // Render when a surface is open or the passive HUD has something to show. A frame that
     // published an input claim is followed by one more, which publishes its release and runs the cursor's
-    // exit edge: without it a peer with no HUD and no curtain, once its last surface closed, would keep
+    // exit edge: without it a peer with no HUD, once its last surface closed, would keep
     // the claim published (typed-text capture, the cursor's capture state) until the next surface opened.
     // The probe's want is asked on its own, before the chain, so that it reads its arm on the first
     // ready present whatever the other operands say (a short-circuited operand is never evaluated).
     const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
     const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
-    if (imguiReady &&
-        (AnyOpen() || ui::hud::IsActive() || coop::join_curtain::IsActive() || g_lastFrameHeldInput ||
-         probeWantsFrame)) {
+    if (imguiReady && (AnyOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame)) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);
     }
@@ -451,8 +432,6 @@ std::string CaptureOwners() {
         buf += n;
     };
     if (MenuOpen())          add("devMenu(F1)");
-    if (LoadingOpen())       add("loading");
-    if (ConsoleOpen())       add("console");
     if (VoiceOpen())         add("voice");
     return buf.empty() ? std::string("none") : buf;
 }

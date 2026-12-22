@@ -132,7 +132,7 @@ bool Build(const Spec& spec, Frame& out) {
     // The scrim: it dims what is behind and takes the clicks that miss the window.
     void* scrim = Spawn(L"Image", ovl);
     if (!scrim) return false;
-    U::SetImageTintRaw(scrim, ue_wrap::FLinearColor{0.f, 0.f, 0.f, 0.5f});
+    U::SetImageTintRaw(scrim, ue_wrap::FLinearColor{0.f, 0.f, 0.f, spec.scrimAlpha});
     E::SetWidgetVisibility(scrim, 0);
     U::AddChild(ovl, scrim);
     CenterSlot(scrim, NS::kFill, NS::kFill);
@@ -188,12 +188,14 @@ bool Build(const Spec& spec, Frame& out) {
     U::SetSizeBoxHeight(band, kTitleBandPx);
     U::SetContent(band, bandOvl);
     Passive(bandOvl);
+    out.titleBand = bandOvl;
     if (out.haveArt) {
         void* titleFrame = FillImage(bandOvl, out.art.border, NS::Border());
         if (titleFrame)
             NS::SetSlotPadding(NS::SlotOf(titleFrame), P::off::UOverlaySlot_Padding, 0.f, kFrameInsetPx, 0.f, 0.f);
     }
     if (void* title = NS::AddText(bandOvl, W(spec.title).c_str(), kTitlePx, NS::Text(), NS::kJustCenter, 0.f)) {
+        out.title = title;
         Face(title);
         Inert(title);
         CenterSlot(title, NS::kFill, NS::kCenter);
@@ -207,6 +209,7 @@ bool Build(const Spec& spec, Frame& out) {
     out.column = col;
     out.buttonRow = row;
     out.fill = fill;
+    out.window = winBox;
     return true;
 }
 

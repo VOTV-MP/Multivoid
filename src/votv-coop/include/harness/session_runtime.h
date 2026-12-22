@@ -48,6 +48,11 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why =
 // TimelineThread.
 bool EndClientSession(const char* why);
 
+// Keep the join's cover over the way back to the menu: each site that drops a join's state and then ends its
+// session calls this first, since join_progress::Reset drops the cover. Nothing is kept unless a client session is
+// running or a leave is already travelling, or at the menu. TimelineThread.
+void CoverTheWayOut();
+
 // Spawn the static 2nd player the instant the local mainPlayer_C exists
 // ([dev] static_2nd_player solo visual aid; the play scenario's non-net arm).
 void SpawnSecondPlayerWhenReady();

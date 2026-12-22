@@ -88,8 +88,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/content_offer_dialog.cpp
     src/ui/settings_check_dialog.cpp
     src/ui/end_reason_dialog.cpp
-    src/ui/loading_screen.cpp
-    src/ui/console.cpp
+    src/ui/join_cover.cpp
     src/ui/hud.cpp
     src/ui/nameplate_widget.cpp
     src/ui/nameplate_bubble.cpp

@@ -142,7 +142,7 @@ void ResolvePending() {
     // A candidate is used only by a pending entry of its exact class, so the walk is each pending class's own
     // instances, from the object index. While the index trails the engine (a level load's backlog) the whole
     // array is walked instead: about 40 ms a pass, five passes a second, which a joiner felt as stutter for the
-    // seconds after its loading screen dropped.
+    // seconds after its join cover dropped.
     // A scan that may fresh-spawn below (the load tail quiesced, or an entry timed out) acts on a miss, and that "no
     // twin" must be true now: Backlog() is zero only as of the last budgeted drain, so the index is drained whole
     // first (object_index.h: DrainAll answers a miss, never a tick; until then a scan drains nothing extra). A drain

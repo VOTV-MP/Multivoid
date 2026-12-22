@@ -62,7 +62,7 @@ bool InjectTextRowAbove(void* refText, const wchar_t* initial,
                         void** outText, FLinearColor* outColor);
 
 // UWidget::SetVisibility (0 Visible, 1 Collapsed, 2 Hidden, 3 HitTestInvisible, 4
-// SelfHitTestInvisible). The loading state hides the game's menu with HitTestInvisible plus
+// SelfHitTestInvisible). A join hides the game's menu with HitTestInvisible plus
 // SetWidgetRenderOpacity(0): still a rendered state, so the menu keeps ticking and the same
 // observer can restore it. Game thread.
 bool SetWidgetVisibility(void* widget, uint8_t slateVis);

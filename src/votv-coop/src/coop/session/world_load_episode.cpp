@@ -164,7 +164,7 @@ struct TailWalk_ {
 int CountLoadTailUnsettled_() {
     // The object index lists each class's instances, so the census reads the two populations' own classes: a
     // few thousand objects, where the array holds a couple of hundred thousand (about 35 ms a walk, and the
-    // probe needs ten in a row: the stutter a joiner felt once its loading screen dropped). While the index
+    // probe needs ten in a row: the stutter a joiner felt once its join cover dropped). While the index
     // trails the engine its membership is not the array's, and the array is walked as before.
     if (ue_wrap::object_index::IsSeeded() && ue_wrap::object_index::Backlog() == 0) {
         TailWalk_ walk{0, 0, TailKind::Keyed};

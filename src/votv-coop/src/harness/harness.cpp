@@ -74,7 +74,6 @@
 #include "ui/window_filter.h"
 #include "ui/chat/chat_bar.h"
 #include "coop/session/session_ended.h"
-#include "ui/console.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/pause_players/pause_players.h"
@@ -646,9 +645,6 @@ void Start() {
     if (!ui::imgui_overlay::Init()) {
         UE_LOGW("harness: imgui_overlay::Init failed -- F1 menu unavailable this run");
     }
-    // The in-game console's logger sink, registered now so it captures the mod log from here on;
-    // it auto-shows during a client join.
-    ui::console::Init();
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,
     // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a

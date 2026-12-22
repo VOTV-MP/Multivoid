@@ -47,6 +47,7 @@
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/host_start.h"
+#include "coop/session/join_curtain_state.h"  // the cover kept over the way out
 #include "coop/session/host_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
@@ -251,7 +252,7 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
             serverDir, coop::server_profile::IdForHosting(coop::session_manager::Nickname()).id);
     }
     // The client's connecting state is not raised here but by the browser connect actions, so the
-    // loading screen is browser-join only; the env and autotest client boot reaches this function
+    // join state is browser-join only; the env and autotest client boot reaches this function
     // directly and shows nothing.
     // A player who joins a game starts it with the spawn menu's switch off.
     if (netCfg.role == coop::net::Role::Client) ui::host_tools::spawn_menu_tools::OnJoinStart();
@@ -385,6 +386,13 @@ void InstallLobbyHeartbeatSources() {
     coop::net::announce_facts::SetBeatRequester(&coop::session_manager::RequestLobbyBeat);
 }
 
+void CoverTheWayOut() {
+    // Only where a travel to the menu will follow: a client session to end, or a leave already travelling. A
+    // stale abort over a host's world must leave no cover, since no menu edge would take it down.
+    if ((g_session.running() && g_session.role() == coop::net::Role::Client) || harness::join_leave::GoingToMenu())
+        coop::join_curtain_state::Leave();
+}
+
 bool EndClientSession(const char* why) {
     // The client-role guard the three timeline stop sites carried, in one place: a stale cancel must
     // never Stop a host session that has since started (a self-join Cancel once killed the host the
@@ -432,7 +440,10 @@ bool EndClientSession(const char* why) {
     // is an asynchronous travel, which a flee makes from the session's tick on the game thread, and a timeline stop
     // site, with no tick to make it from, through join_leave's retried ask. A degraded world reader cannot tell a
     // world from the menu, so it moves nobody and the browser opens as at the menu (join_leave says so once).
-    if (!harness::join_leave::BeginReturn(kind)) ui::server_browser_surface::Open();
+    if (!harness::join_leave::BeginReturn(kind)) {
+        coop::join_curtain_state::EndLeaving();   // no travel: nothing to cover
+        ui::server_browser_surface::Open();
+    }
     return true;
 }
 
@@ -446,7 +457,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
         // multiplayer_menu restores the hidden menu once join_progress goes inactive. One drain for both
         // paths.
         if (coop::join_progress::TakeAbortRequest()) {
-            coop::join_progress::Reset();  // the cover first, as in the transfer loop's drain
+            CoverTheWayOut();              // before the Reset, which would drop the cover over a world being left
+            coop::join_progress::Reset();  // the join state first, as in the transfer loop's drain
             // Only a client join is abortable here; EndClientSession's role guard ignores a stale
             // cancel that would otherwise Stop a host session that has since started (a self-join
             // Cancel once killed the host the instant it started), ends the client session's coop
@@ -455,14 +467,14 @@ void RunPlayLoop(bool bootedIntoGameplay) {
             if (EndClientSession("join aborted -- client cancelled")) {
                 UE_LOGI("harness: join aborted -- the client session ended");
             } else if (harness::join_leave::Active()) {
-                // A join cancelled while this world is left for the menu: the cover goes. A join's
+                // A join cancelled while this world is left for the menu: the join state goes. A join's
                 // leave ends at its next step (reopening the browser once the travel had dispatched);
-                // a return goes on to the menu, where the browser opens.
-                UE_LOGI("harness: join cancelled while this world is left for the menu -- clearing the cover");
+                // a return goes on to the menu, where the browser opens. A travel under way stays covered.
+                UE_LOGI("harness: join cancelled while this world is left for the menu -- clearing the join state");
             } else {
-                // A host running, or nothing: a stale client abort; the cover is cleared only, never
+                // A host running, or nothing: a stale client abort; the join state is cleared only, never
                 // a Stop of the host or the browser over gameplay.
-                UE_LOGI("harness: stale join-abort with no client session -- clearing the cover only");
+                UE_LOGI("harness: stale join-abort with no client session -- clearing the join state only");
             }
             // A failed or cancelled join is a milestone a bug report must capture: flush the log
             // now rather than leave it in the buffered stream.
@@ -506,6 +518,13 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                         "the session has ended; restart the game if its pause menu cannot leave either",
                         /*afterJoin=*/false);
                 }
+                // The covered way out (join_curtain_state::Leaving) ends at the menu world's edge, which ui/join_cover
+                // hears. Here it ends where no such edge is coming or it has passed: a failed leave or return leaves
+                // the player in this world, under no cover, and a return that arrived is at the menu. CancelledLeft
+                // travelled and waits for the edge; Cancelled, AtMenu, Waiting and Idle set no Leaving of their own.
+                if (leave == harness::join_leave::Outcome::Failed || leave == harness::join_leave::Outcome::ReturnFailed ||
+                    leave == harness::join_leave::Outcome::Returned)
+                    coop::join_curtain_state::EndLeaving();
                 // Asked afresh, not read from `leave`: a join started above can end inside this pass and
                 // begin a return, and a pending start must not reach join_leave::Begin over it.
                 bool started = false;

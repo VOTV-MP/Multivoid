@@ -335,6 +335,12 @@ std::wstring CurrentWorldName() {
     return (world && R::IsLive(world)) ? R::ToString(R::NameOf(world)) : std::wstring();
 }
 
+void* LocalController() {
+    UE_ASSERT_GAME_THREAD("world_identity::LocalController");
+    void* const pc = CurrentPlayerController_();
+    return (pc && R::IsLive(pc)) ? pc : nullptr;
+}
+
 uint32_t Generation() { return g_generation.load(std::memory_order_relaxed); }
 
 bool AddWorldChangeListener(WorldChangeFn fn) {

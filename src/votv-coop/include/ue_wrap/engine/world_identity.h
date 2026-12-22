@@ -65,6 +65,10 @@ WorldKind KindOfWorldOf(void* obj);
 // call and not kept; empty when no live world can be determined. For a dev judge that asks which map came up. Game thread.
 std::wstring CurrentWorldName();
 
+// The local player's controller off the same chain, read at the call and not kept; null while the chain cannot be read. A
+// read of the engine's own fields, no call into the engine, so it is cheap enough for a tick. Game thread.
+void* LocalController();
+
 // Bumped every time CurrentWorld is observed to change: a cheap staleness token for callers
 // that would rather compare one integer than two pointers. Starts at 1, so a zero-initialised
 // stamp is always stale.

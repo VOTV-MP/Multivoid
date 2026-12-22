@@ -7,7 +7,6 @@
 
 #include "ui/dev_menu.h"
 #include "ui/imgui_overlay.h"
-#include "coop/session/join_progress.h"
 #include "ue_wrap/core/log.h"
 
 #include <windows.h>
@@ -35,17 +34,6 @@ void ArmFromEnv() {
             UE_LOGI("imgui_overlay: VOTVCOOP_MENU_TAB=%s/%s -- menu opens on that pane (screenshot test)",
                     tabEnv, slash + 1);
         }
-    }
-    // VOTVCOOP_TEST_LOADING=1 forces the CLIENT connecting/loading state up (no real connect)
-    // so the loading screen + the menu fade + the console can be screenshotted determin-
-    // istically. Sets a partial determinate bar (1400/2313). TEST-ONLY -- the 90 s failsafe
-    // (join_progress::MaybeTimeout) lifts it on its own.
-    char ldEnv[8] = {};
-    if (::GetEnvironmentVariableA("VOTVCOOP_TEST_LOADING", ldEnv, sizeof(ldEnv)) > 0 && ldEnv[0] == '1') {
-        coop::join_progress::BeginConnect("Test Host", coop::join_progress::Stage::Dialing);
-        coop::join_progress::BeginSnapshot(2313);
-        for (int i = 0; i < 1400; ++i) coop::join_progress::NotePropApplied();
-        UE_LOGI("imgui_overlay: VOTVCOOP_TEST_LOADING=1 -- forced the loading state (1400/2313) for a screenshot (test)");
     }
 }
 

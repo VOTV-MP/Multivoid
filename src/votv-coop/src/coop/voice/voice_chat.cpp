@@ -7,7 +7,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/session/join_progress.h"  // Active: the loading screen is up
+#include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_engine_play.h"
@@ -183,7 +183,7 @@ void StartDevices() {
             g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
 }
 
-// Said once the player stands in a world he can see: a joiner has a player long before the loading screen lifts, and a row of
+// Said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row of
 // the hint feed lives 10 s, so one raised behind the screen would be gone unread.
 void SayNoMicrophoneOnce() {
     if (g_captureOk || g_noMicSaid || coop::join_progress::Active() || !coop::players::Registry::Get().Local()) return;

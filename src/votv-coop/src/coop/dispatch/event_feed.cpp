@@ -317,8 +317,8 @@ void Update(net::Session& session, void* localPlayer) {
             break;
         }
         case net::ReliableKind::SnapshotBegin: {
-            // The host opened the connect snapshot: the client's loading screen becomes a
-            // determinate "Receiving world X/N" bar. Host-only: a client must not spoof another's
+            // The host opened the connect snapshot: the client's join cover gets a
+            // determinate "X of N objects" bar. Host-only: a client must not spoof another's
             // loading UI.
             if (msg.payloadLen < sizeof(net::SnapshotBeginPayload)) {
                 UE_LOGW("event_feed: SnapshotBegin payload too short (%zu < %zu)",
@@ -387,7 +387,7 @@ void Update(net::Session& session, void* localPlayer) {
         }
         case net::ReliableKind::SnapshotComplete: {
             // The host finished the world snapshot (the last Default-lane message after every
-            // PropSpawn): the loading screen lifts.
+            // PropSpawn): the join's cover lifts.
             if (msg.payloadLen < sizeof(net::SnapshotEndPayload)) {
                 UE_LOGW("event_feed: SnapshotComplete payload too short (%zu < %zu)",
                         static_cast<size_t>(msg.payloadLen), sizeof(net::SnapshotEndPayload));

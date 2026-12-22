@@ -28,7 +28,7 @@ enum class Keep : uint8_t { Transient, History };
 struct Style {
     int8_t   level = -1;        // the hint's type: 0 info, 1 warning, 2 error; -1 = by kind (a Refusal warns, the rest inform)
     std::string actor;          // a Join or Leave line's nick, so a window of them reads as one sentence
-    uint64_t delayMs = 0;       // the line is told this much later (the own-join line waits behind the loading screen)
+    uint64_t delayMs = 0;       // the line is told this much later (the own-join line waits behind the join's cover)
     std::optional<Keep> keep;   // the chat feed's tier when the line goes there; by kind when unset
     // A peer-action line in the chat feed: the nick's span and colour, drawn in the action colour. Unused for a hint row.
     bool     peerAction = false;

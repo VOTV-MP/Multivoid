@@ -87,7 +87,7 @@ CFG_FLAG(rehost_rejoin, "rehost_rejoin", "dev", false, "VOTVCOOP_REHOST_REJOIN",
     "host-restart arm drops it when the relaunched host is up.")
 CFG_ENUM(join_abort, "join_abort", "dev", "off", "off|download|world|inventory",
     "VOTVCOOP_JOIN_ABORT",
-    "Drill (CLIENT): press the loading screen's Cancel mid-join and prove the session-end seam tore "
+    "Drill (CLIENT): press the join cover's Cancel mid-join and prove the session-end seam tore "
     "the coop state down. 'download' (window A, before the pawn): run with the host's "
     "stall_world_stream_at_pct so the transfer cannot finish, press once the world blob is streaming "
     "with this client's apply blob held, and judge no apply blob survived the abort -- else an aborted "
@@ -147,7 +147,7 @@ CFG_FLAG(late_join_drill, "late_join_drill", "dev", false, "VOTVCOOP_LATE_JOIN_D
 
 CFG_FLAG(join_minimized_drill, "join_minimized_drill", "dev", false, "VOTVCOOP_JOIN_MINIMIZED_DRILL",
     "Drill (CLIENT): at boot the client minimizes its own game window, so the join runs with no frame ever "
-    "presented and no ImGui context. On the first tick after the join completed it says `rig: VERDICT "
-    "join-minimized FAIL` when the reconcile window is still up, INVALID when a frame was presented first. Else it "
-    "restores the window and says PASS once the first presented frame has lifted the join curtain (then prints "
-    "`join-minimized: DONE on client`), FAIL when that frame left the cover up. On a host it does nothing.")
+    "presented. On the first tick after the join completed it says `rig: VERDICT join-minimized FAIL` when the "
+    "reconcile window is still up, INVALID when a frame was presented first. Else it waits for the join's cover to "
+    "lift, restores the window and says PASS (then prints `join-minimized: DONE on client`). On a host it does "
+    "nothing.")

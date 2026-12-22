@@ -292,7 +292,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     ui::thanks_roll::OnMenuTick(self, ReadPtr(self, g_txtVersionOff));
 
     // The client loading state: while a join is in progress the whole menu widget is hidden, so
-    // only the 3D background remains for the connecting screen to draw over, and restored when
+    // only the 3D background remains under the join's cover, and restored when
     // the join completes or cancels. The hide is visual and functional: opacity 0 plus
     // hit-test-invisible, so the player cannot trigger options they cannot see, while the widget
     // keeps ticking so this observer can restore it. Edge-applied.

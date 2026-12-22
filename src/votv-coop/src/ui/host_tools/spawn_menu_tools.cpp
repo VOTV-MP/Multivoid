@@ -61,9 +61,10 @@ bool ModeOffers() {
     return ue_wrap::game_mode::CheatsAllowed(allowed) && !allowed;
 }
 
-// Another surface owns the input: the pause menu, an interface of the game, or a modal of ours.
+// Another surface owns the input: the pause menu, an interface of the game, a modal of ours or a join's cover.
 bool OwnedElsewhere(void* local) {
-    return ui::pause_menu_state::IsPauseMenuOpen() || SM::InterfaceUp(local) || ui::native_surface::ModalShown();
+    return ui::pause_menu_state::IsPauseMenuOpen() || SM::InterfaceUp(local) || ui::native_surface::ModalShown() ||
+           ui::native_surface::CoverStands();
 }
 
 // The menu goes, in the form that suits who owns the input now.

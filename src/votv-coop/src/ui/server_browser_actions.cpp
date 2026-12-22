@@ -174,7 +174,7 @@ void Join() {
     coop::net::Refusal refused;
     if (sm::JoinLobby(master, row.lobbyId, row.name, row.proto, row.game, row.gameBuild, &refused)) {
         g_lastOutcome = "connect:started";
-        SB::Close();   // accepted: the loading screen owns the player from here
+        SB::Close();   // accepted: the join's cover owns the player from here
     } else if (refused.code != coop::net::EndReason::None) {
         // Refused before the start (the version gate, a build that starts no session): the connect-failed notice says it.
         g_lastOutcome = "connect:refused";

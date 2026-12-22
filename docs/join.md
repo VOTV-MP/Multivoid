@@ -106,8 +106,8 @@ keys. The slot lives for the session (the game re-reads it for sub-level saves),
 disconnect, and a boot sweep removes stale ones older than an hour. The global progression file
 is never transferred.
 
-The loading screen (`coop/session/join_progress`, `ui/loading_screen`) shows four phases, the first
-naming its step: connecting, downloading in bytes, loading the world, receiving the snapshot.
+The join's cover (`coop/session/join_progress`, `ui/join_cover`) names each step: connecting, waiting
+for the host's save, downloading in bytes, loading the world, receiving the snapshot [?].
 
 ### 3. Pre-world state
 
@@ -213,11 +213,12 @@ are the client's save-loaded world minus the host's, and they go
 per-class completeness floor keeps a class when the host expressed fewer of it than the joiner's
 census counted, and a valve aborts a sweep that would remove more than half of what it sees.
 
-Visually the joiner never sees the reconcile. A full-screen curtain rises at connect and fades
+Visually the joiner never sees the reconcile. The join's cover stands from the press of Join and fades
 out when the primary world is assembled, at the end marker plus the spawn drain, seconds before
-quiescence (`ui/join_curtain`, its request `coop/session/join_curtain_state`). Every host mirror spawns hidden (`coop/element/mirror_defer`): an
+quiescence (`ui/join_cover`, its request `coop/session/join_curtain_state`); a join that ends early
+keeps it up until the main menu is on screen, or for a minute when the travel never arrives [?]. Every host mirror spawns hidden (`coop/element/mirror_defer`): an
 NPC or a prop held for its local twin without collision, any other prop with only the physics
-collision of each primitive it owns, so no trace reaches it yet it rests on the floor `[?]`; the confirmed ones are revealed as the curtain lifts, the ones
+collision of each primitive it owns, so no trace reaches it yet it rests on the floor `[?]`; the confirmed ones are revealed as the cover lifts, the ones
 still pending adjudication are revealed at quiescence, after the sweep has run.
 
 ### The join window
@@ -521,8 +522,8 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | The transfer runs at a rate the mod measures per connection, climbing from about 145 KB/s to whatever the link acknowledges carrying; the transport itself contributes no bandwidth estimation, so a link that genuinely is slow is still a long download | `[V]` `coop/net/send_rate_control`, `coop/net/connection_tuning` |
 | The world load is capped by one absolute deadline on the probe; a load past it announces into a world that may still be churning, logged as degraded. The wait for the world's save replay has the loading phase's budget on a join, and 120 s on a world change | `[V]` `coop/session/world_load_episode` |
 | Keyless save-loaded objects are matched by position; the index-to-id sidecar is built and transferred, and its bind is off by default, behind the `save_identity_bind` developer flag | `[V]` `coop/config/config_registry_rows.inc`, `coop/props/save_identity_bind` |
-| A host change inside the window that post-dates the snapshot (a kerfur turned off) materialises at quiescence, after the curtain has lifted, as a visible pop-in | `[V]` `coop/element/mirror_defer` holds it until quiescence |
-| A local save-loaded actor repositioned after the curtain lifts is visible: the curtain lifts at the end marker, before quiescence, a short curtain being chosen over a blank screen | `[V]` `ui/join_curtain` |
+| A host change inside the window that post-dates the snapshot (a kerfur turned off) materialises at quiescence, after the cover has lifted, as a visible pop-in | `[V]` `coop/element/mirror_defer` holds it until quiescence |
+| A local save-loaded actor repositioned after the cover lifts is visible: the cover lifts at the end marker, before quiescence, a short cover being chosen over a long blank screen | `[V]` `coop/session/join_progress` |
 | The stale fallback streams the on-disk slot, which may be older than the live world, and the meadow, signal and email seeds are skipped for that join; it is not taken while the host is loading its world, which the joiner waits for instead | `[V]` `coop/save/save_transfer` logs it |
 | NOTHING stands behind the phase tokens. The whole-join failsafe is deleted (WP-B2): a join ends when a phase's token stops or the transport dies, never because a sum of independent durations crossed a number | `[V]` `coop/session/join_progress` |
 | The tokens are driven from `harness::TickPumpWatchdogs`, on the timeline thread, NOT from the render: an overlay that fails to install is non-fatal and the game boots on without it, which would otherwise leave every join budget dead for that session | `[V]` `harness/session_runtime.cpp`, `harness.cpp` logs the non-fatal install failure |
@@ -538,7 +539,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | the browser to a session config | `coop/session/session_manager`, `coop/session/host_start` |
 | admission and identity | `coop/net/peer_identity`, `coop/net/peer_admission`, `coop/net/lobby_password` |
 | the handshake | `coop/session/player_handshake` with its version, nickname, preferences and roster halves |
-| the client join state machine and its screen | `coop/session/join_progress`, `coop/session/join_curtain_state`, `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog` |
+| the client join state machine and its screen | `coop/session/join_progress`, `coop/session/join_curtain_state`, `ui/join_cover`, `ui/end_reason_dialog` |
 | why a join or a session ended, as a code | `coop/net/end_reason` |
 | the save transfer | `coop/save/save_transfer`, `ue_wrap/engine/save_capture`, `coop/props/save_identity_map`, `coop/props/save_identity_bind` |
 | the host owns the save | `coop/save/save_guard`, `coop/save/save_block`, `coop/save/save_button_disable`, `coop/save/save_notice`, `coop/save/save_indicator_suppress` |

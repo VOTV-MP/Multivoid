@@ -220,4 +220,9 @@ Outcome Step(coop::net::Config& out) {
 
 bool Active() { return g_active; }
 
+bool GoingToMenu() {
+    if (!g_active) return false;
+    return g_return || g_dispatchedMs != 0 || (g_ask && g_ask->load(std::memory_order_acquire) == kDispatched);
+}
+
 }  // namespace harness::join_leave

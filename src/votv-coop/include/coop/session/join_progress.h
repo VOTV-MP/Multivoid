@@ -1,12 +1,12 @@
 // coop/session/join_progress.h -- the client-side join lifecycle state machine, the logic
-// layer behind the loading screen, and the owner of the notice the end-reason dialog (ui/end_reason_dialog) shows.
+// layer behind the join's cover, and the owner of the notice the end-reason dialog (ui/end_reason_dialog) shows.
 // This owns the join state (the phase, the stage inside the first phase, the counts, a host
-// label); the loading screen only renders a snapshot of it. The drivers: the browser connect
+// label); the cover (ui/join_cover) only shows a snapshot of it. The drivers: the browser connect
 // actions raise Connecting; the pump forwards the session's link stage each tick; the harness's
 // transfer wait loop reports the download and then the world load; the event feed's snapshot
 // begin, prop spawn and snapshot complete drive Receiving to hidden; the aggregate disconnect
 // resets; a master, start or transport connect failure fails. Connecting is raised only by the
-// browser connect actions, never by the env or script client boot, so the loading screen is
+// browser connect actions, never by the env or script client boot, so the join state is
 // browser-join only. The host never enters this (the connect is gated on the client role); it
 // uses the game's own native load screen, the MTA shape of a status owner and a transfer box
 // reading it. Four writer contexts: the bringup, net drain, timeline (the harness join loop) and
@@ -75,7 +75,6 @@ struct View {
     uint32_t doneBytes = 0;  // world blob received so far (0 outside Downloading)
     uint32_t totalBytes = 0; // world blob size from the Save stream's Begin (0 until it is admitted)
     uint64_t stageMs = 0;   // in the current phase, or stage while Connecting: the "still working"
-    uint8_t  hostPhase = 0;  // the host's last beacon (net::HostJoinPhase); 0 = none heard yet
 };
 
 // What the end-reason dialog shows: the code, the site's own text beside it, and whether the
@@ -145,8 +144,8 @@ const char* WorldGateText(WorldGate gate);
 void NoteWorldReady();
 
 // The host's once-a-second beacon for this joiner arrived: `phase` is a net::HostJoinPhase and
-// `done`/`total` its numerator and denominator. Two things happen -- the phase is kept for the
-// screen, and a phase change or a rise of `done` renews the current phase's wait, which is what
+// `done`/`total` its numerator and denominator. Two things happen -- the phase is kept for a
+// failed wait's words, and a phase change or a rise of `done` renews the current phase's wait, which is what
 // lets a join wait on the host's own word instead of on a clock. An unknown phase value renews it
 // once, as any change does; its repeats do not. From the event feed, game thread.
 void NoteHostBeacon(uint8_t phase, uint32_t done, uint32_t total);
@@ -163,7 +162,7 @@ void Reset();                                       // -> Idle (force hide: disc
 // Abort the in-flight join. Two sources, one harness reaction (end the session, hide the
 // cover, put the player at the menu with the browser), drained through TakeAbortRequest on the
 // harness thread, since the render and net threads must not stop the net session directly (that
-// joins the net thread): RequestCancel is the loading screen's cancel button, and Fail is a join that could
+// joins the net thread): RequestCancel is the cover's Cancel, and Fail is a join that could
 // not be established (a master or HTTP failure, a synchronous start failure, a transport
 // connect that never reached connected), its code and detail logged so they surface in the
 // console. Both are no-ops unless a join is active, and idempotent.

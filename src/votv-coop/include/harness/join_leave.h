@@ -59,4 +59,8 @@ Outcome Step(coop::net::Config& out);
 // drain names it.
 bool Active();
 
+// Whether the player is on the way to the menu: a return is under way, or a join's leave has its travel
+// dispatched. The join's cover is kept only then. TimelineThread.
+bool GoingToMenu();
+
 }  // namespace harness::join_leave

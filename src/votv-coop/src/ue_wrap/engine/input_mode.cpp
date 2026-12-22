@@ -27,10 +27,13 @@ void* LibraryFn(void* cdo, const wchar_t* name) {
 void* g_widgetLib = nullptr;
 void* g_statics = nullptr;
 
-// The bit's byte and mask on the controller's class, from the reflected bool property.
+// The bit's byte and mask on the controller's class, from the reflected bool property; held per class, since a cover reads
+// the cursor each tick.
+R::BoolOffset g_cursor{L"bShowMouseCursor"};
+
 bool CursorBit(void* pc, int32_t& byteOff, uint8_t& mask) {
     if (!pc || !R::IsLive(pc)) return false;
-    return R::FindBoolProperty(R::ClassOf(pc), L"bShowMouseCursor", byteOff, mask);
+    return g_cursor.Of(pc, byteOff, mask);
 }
 
 }  // namespace

@@ -23,6 +23,7 @@
 #include "coop/element/element_deleter.h"
 #include "coop/dispatch/event_feed.h"
 #include "coop/session/join_beacon.h"
+#include "coop/session/join_curtain_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/player/local_streams.h"
 #include "ue_wrap/engine/ui_menu.h"  // TickFn(): the death-flee bypass release condition
@@ -205,6 +206,7 @@ void FleeToMainMenu(coop::net::Session& session, const char* why, bool travel = 
         // stands -- the reason the session ended (a kick, a ban, the host's own close) comes first.
         UE_LOGE("net: %s -- ReturnToMainMenu FAILED to dispatch; still in the gameplay "
                 "world. Relaunch.", why);
+        coop::join_curtain_state::EndLeaving();   // no menu is coming: the player is not left under a cover
         if (!coop::join_progress::NoticePending())
             coop::join_progress::NoteDisconnect(coop::net::EndReason::WorldNotLeft,
                                                 "the session has ended; restart the game",
@@ -295,6 +297,9 @@ void TearDownSession(coop::net::Session& session, const char* why) {
     session.TickBulk();
     g_wasConnected = false;
     g_wasConnectedBySlot.fill(false);
+    // The aggregate-disconnect edge that drops the cover does not run for a session ended here. A cover up while the
+    // host was sending its world again would stand over the menu; a way out keeps its own.
+    coop::join_curtain_state::Reset();
     ForgetWorldReadyAnnounce();
     g_startPointOwed = false;  // owed against the announce just forgotten
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
@@ -521,6 +526,10 @@ void Tick(coop::net::Session& session) {
                 if (close.code != coop::net::EndReason::None)
                     coop::join_progress::NoteDisconnect(close.code, close.text, /*afterJoin*/false);
             }
+            // The flee takes this world to the menu, covered: a join in flight, or a cover up with no join behind it.
+            if (joinInFlight ||
+                (!isHost && coop::join_curtain_state::Get() != coop::join_curtain_state::Request::Hidden))
+                coop::join_curtain_state::Leave();
             coop::join_progress::Reset();
         }
         if (isHost) {
@@ -599,7 +608,7 @@ void Tick(coop::net::Session& session) {
     }
     // The client connect-failure edge: a browser join that never reached Connected (a dead address,
     // the host not up). The aggregate edge above needs g_wasConnected to have latched, so without
-    // this the loading screen would hang on "Connecting..." with no phase token moving. Precise:
+    // this the join's cover would hang on "Connecting..." with no phase token moving. Precise:
     // client role, a join Active, never connected, the state back at Disconnected. Fail() is
     // idempotent.
     if (!isHost && !g_wasConnected && coop::join_progress::Active() &&

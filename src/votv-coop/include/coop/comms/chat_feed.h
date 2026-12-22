@@ -73,7 +73,7 @@ void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nic
 void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb);
 
 // Append an event line after `delayMs`, promoted to the live feed by Tick once due; for the
-// join announces, since a client reports world-ready before its loading screen clears and an
+// join announces, since a client reports world-ready before its join cover clears and an
 // immediate line looks premature. The delay is wall clock: when the line appears, not how
 // long it lives. Game thread.
 

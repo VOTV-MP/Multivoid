@@ -76,7 +76,7 @@ int FetchFailures();
 // Join a master lobby by its opaque id (the join request on a worker), building a client
 // Config and queuing a session start. `masterUrl` is the master the lobby was listed on, the
 // chosen slot's: a lobby id means nothing on another master, and the relay the join is answered with is
-// that master's. `displayName` is shown on the loading screen. Raises the
+// that master's. `displayName` is shown on the join's cover. Raises the
 // browser-only loading state and drops it again on a master or HTTP failure. True when accepted
 // (the browser should close); false when it is refused before it starts (the version gate, or a build
 // that refuses every session; `refused`, reset on entry, gets the code, and the connect-failed notice is

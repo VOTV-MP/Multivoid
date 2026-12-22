@@ -1,6 +1,7 @@
 // ui/native_window_frame.h -- the window of the game's "Attention" screen (the save screen's canvas_saveMessage in ui_saveSlots_C),
-// as a frame any native window of ours is built in: a 0.5-black scrim, a window filled with inst_uiBackground and framed by
-// inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner frame), a content column under it, and plain
+// as a frame any native window of ours is built in: a black scrim (half see-through unless the owner asks), a window filled
+// with inst_uiBackground and framed by inst_uiBorder, a 60-high title band (font_ui 32, white, centred, its own inner
+// frame), a content column under it, and plain
 // 200x100 buttons whose tops sit 50 above the window's bottom edge, so only their lower half shows, hanging 50 below the frame.
 // The window and the button row are two slots of one overlay: the row is the first slot, bottom-aligned, so the window paints
 // over its upper half. The window's fill image is Visible, so it takes the pointer everywhere inside the window and the hidden
@@ -30,6 +31,7 @@ struct Spec {
     const char* tag = "";               // names the window in the frame's log lines
     // False builds the fill Inert, which a drill does to show that a click on the window then reaches the button under it.
     bool fillTakesPointer = true;
+    float scrimAlpha = 0.5f;            // the black behind the window; 1 hides what is behind it
 };
 
 struct Frame {
@@ -39,6 +41,9 @@ struct Frame {
     void* column = nullptr;             // the VerticalBox under the title band, for the owner's content
     void* buttonRow = nullptr;          // the HorizontalBox the buttons go into (AddButton)
     void* fill = nullptr;               // the window's fill image: its rect is the window's, and it takes every click inside it
+    void* window = nullptr;             // the SizeBox around the window and its buttons: collapsed, only the scrim stays
+    void* title = nullptr;              // the title's TextBlock, null when it did not spawn
+    void* titleBand = nullptr;          // the band around it, as wide as the window: what a long title is cut by
 };
 
 // Builds the scrim, the stack, the fill and border, the content column and the title band. False when a widget did not spawn

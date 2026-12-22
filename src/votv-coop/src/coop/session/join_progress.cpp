@@ -256,7 +256,7 @@ void BeginConnect(const std::string& hostLabel, Stage first) {
     g_tokenMs.store(now, std::memory_order_relaxed);
     g_stage.store(static_cast<int>(first), std::memory_order_relaxed);
     g_phase.store(static_cast<int>(Phase::Connecting), std::memory_order_release);
-    UE_LOGI("join_progress: BeginConnect -- loading screen up (stage %s)", StageName(first));
+    UE_LOGI("join_progress: BeginConnect -- cover up (stage %s)", StageName(first));
 }
 
 void NoteStage(Stage stage) {
@@ -270,10 +270,10 @@ void NoteStage(Stage stage) {
 }
 
 void BeginSnapshot(uint32_t propTotal) {
-    // Browser joins only: the loading screen tracks the snapshot only when a join raised it.
+    // Browser joins only: the join state tracks the snapshot only when a join raised it.
     // Every client receives the host's snapshot-begin marker on connect, including a scripted
-    // client already in gameplay that must not have a loading screen and console pop up over it
-    // mid-walk, so outside a join (idle) the marker is ignored. Receiving is accepted too: after
+    // client already in gameplay that no join state belongs to, so outside a join (idle) the
+    // marker is ignored. Receiving is accepted too: after
     // a mid-drain world-transition abort with no snapshot-complete, the deferred re-bracket's
     // snapshot-begin must refresh the stale denominator or the bar pegs at a wrong total for the
     // full re-stream. Downloading and loading-world are accepted for the same reason as
@@ -337,6 +337,9 @@ void BeginWorldLoad() {
             // that said it was still loading. Idempotent: the bracket's own Show is then a no-op,
             // and an in-gameplay join, which never loads a world, still raises it there.
             coop::join_curtain_state::Show();
+            // A Reset on another thread (the session ended) between the exchange above and this Show has already
+            // dropped the cover it had to drop, so this one would stand with no join to take it down.
+            if (PhaseOf() != Phase::LoadingWorld) coop::join_curtain_state::Reset();
             UE_LOGI("join_progress: LoadingWorld -- blob in, engine loading it (curtain up)");
             return;
         }
@@ -409,31 +412,29 @@ void Complete() {
     const uint32_t total = g_total.load(std::memory_order_relaxed);
     const uint32_t applied = g_applied.load(std::memory_order_relaxed);
     g_applied.store(total, std::memory_order_relaxed);  // snap to 100% for any in-flight read
-    // Symmetric with Reset, which clears these too. Harmless today (the idle early return in the
-    // loading screen gates every read), but an asymmetry here is exactly what hands the next
+    // Symmetric with Reset, which clears these too. Harmless today (the cover reads them only
+    // while the join is active), but an asymmetry here is exactly what hands the next
     // cover a stale denominator.
     g_dlDone.store(0, std::memory_order_relaxed);
     g_dlTotal.store(0, std::memory_order_relaxed);
     g_stage.store(static_cast<int>(Stage::None), std::memory_order_relaxed);
     g_phase.store(static_cast<int>(Phase::Idle), std::memory_order_release);
-    UE_LOGI("join_progress: Complete -- loading screen down (applied %u/%u, %u host beacons heard)",
+    UE_LOGI("join_progress: Complete -- cover to lift (applied %u/%u, %u host beacons heard)",
             applied, total, g_hostBeacons.load(std::memory_order_relaxed));
     coop::rig_ready::Say("joined");
     TellEnd(Ending::Joined, EndReason::None);
 }
 
 void Reset() {
-    if (g_phase.exchange(static_cast<int>(Phase::Idle), std::memory_order_release) ==
-        static_cast<int>(Phase::Idle)) {
-        return;  // already hidden -- no log spam
-    }
+    const bool wasIdle = g_phase.exchange(static_cast<int>(Phase::Idle), std::memory_order_release) ==
+                         static_cast<int>(Phase::Idle);
+    // The cover goes with the session, before the Idle return: a cover can be up with no join behind it (the host
+    // sending its world again to a player already in the game). A Leaving request stands.
+    coop::join_curtain_state::Reset();
+    if (wasIdle) return;  // no join to end -- no log spam
     ResetCounters();
     g_stage.store(static_cast<int>(Stage::None), std::memory_order_relaxed);
-    // An abort from a non-idle phase (cancel, connect failure, failsafe) reached here: the normal
-    // snapshot-complete path dismisses the curtain from the feed and calls Complete, never Reset
-    // from a non-idle phase. Drop the cover so it cannot trap the menu black.
-    coop::join_curtain_state::Reset();
-    UE_LOGI("join_progress: Reset -- loading screen hidden");
+    UE_LOGI("join_progress: Reset -- cover hidden");
     // A cover taken down with no ending told: whoever listens for the end of a join hears it here, once.
     TellEnd(Ending::Cancelled, EndReason::None);
 }
@@ -555,7 +556,6 @@ View Snapshot() {
     v.totalBytes = g_dlTotal.load(std::memory_order_relaxed);
     const int64_t stageStart = g_stageStartMs.load(std::memory_order_relaxed);
     v.stageMs = (stageStart == 0) ? 0 : static_cast<uint64_t>(NowMs() - stageStart);
-    v.hostPhase = g_hostPhase.load(std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> lk(g_hostMu);
         v.host = g_host;

@@ -541,7 +541,7 @@ void AnnouncePeerSpawned(net::Role role, int slot) {
     // gates the call on IsSlotWorldReady, so a pre-world menu pose cannot spawn the puppet early;
     // in that order OnClientWorldReady announces instead.
     if (role == net::Role::Client && slot == 0) {
-        // The self-join line, delayed 5 s: our own loading screen still covers the world at the
+        // The self-join line, delayed 5 s: our own join cover still covers the world at the
         // spawn moment. Transient.
         const std::string hostUtf8 = coop::chat_feed::ToUtf8(NicknameForSlot(0));
         char line[256];

@@ -123,7 +123,7 @@ void ClientNoteConnected();
 // Poll the state machine; the harness's join wait loop drives the join on it.
 ClientState GetClientState();
 
-// Download progress for the loading screen, in bytes, read from the bulk receiver's stream; the total is 0 until the
+// Download progress for the join's cover, in bytes, read from the bulk receiver's stream; the total is 0 until the
 // begin is admitted, and a written slot reports its full size.
 void GetProgress(uint32_t& doneBytes, uint32_t& totalBytes);
 

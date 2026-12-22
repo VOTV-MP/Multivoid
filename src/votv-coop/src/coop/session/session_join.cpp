@@ -256,14 +256,13 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
         }
     }
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- Join ignored"); return false; }
-    // Raise the browser-only loading state before the master round trip, so "Connecting to <name>"
-    // shows at once; on a master failure the worker Fails it (drops the cover, reopens the
-    // browser).
-    const std::string label = displayName.empty() ? std::string("the server") : displayName;
+    // Raise the join state before the master round trip, so the cover shows at once; on a master
+    // failure the worker Fails it (drops the cover, reopens the browser). A lobby with no name gives
+    // the cover no label.
     UE_LOGI("session_manager: JoinLobby '%s' -- connecting to lobby '%s'", lobbyId.c_str(),
-            ue_wrap::log::Text(label).c_str());
+            ue_wrap::log::Text(displayName).c_str());
     NoteAttempt(JoinRoute::BrowserRow, std::string());
-    coop::join_progress::BeginConnect(label, coop::join_progress::Stage::FindingHost);
+    coop::join_progress::BeginConnect(displayName, coop::join_progress::Stage::FindingHost);
     std::thread([masterUrl, lobbyId] {
         try {
             // Shutdown race: BeginConnect raised the cover before this worker spawned, so every
@@ -329,7 +328,7 @@ bool JoinByCode(const std::string& code, const std::string& password, net::Refus
     UE_LOGI("session_manager: JoinByCode -- asking the %s list", slots::LogName(master.url).c_str());
     NoteAttempt(JoinRoute::CodeScreen, std::string());
     CodeJoinGate().Arm();
-    coop::join_progress::BeginConnect("the server", coop::join_progress::Stage::FindingHost);
+    coop::join_progress::BeginConnect("", coop::join_progress::Stage::FindingHost);   // a code names no host
     // The code is copied into the worker's request and appears in no string it formats.
     std::thread([masterUrl = master.url, request = *sendable] {
         try {

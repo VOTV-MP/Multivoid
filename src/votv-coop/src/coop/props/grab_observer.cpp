@@ -183,7 +183,7 @@ void GrabObserver_grab_Finished_PRE(void* self, void* /*function*/, void* /*para
 void Install() {
     if (g_installed.load(std::memory_order_acquire)) return;
     // Throttle the retries to avoid four full class finds at ~60 Hz during the pre-possession
-    // window (the splash and the loading screen).
+    // window (the splash and the game's load screen).
     if (g_installRetryCountdown.load(std::memory_order_relaxed) > 0) {
         g_installRetryCountdown.fetch_sub(1, std::memory_order_relaxed);
         return;

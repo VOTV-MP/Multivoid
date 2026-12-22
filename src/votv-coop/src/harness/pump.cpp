@@ -51,6 +51,7 @@
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/join_cover.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/nameplate_widget.h"
@@ -199,6 +200,9 @@ void TickFrameTail() {
     coop::dev::key_parity_probe::Tick();
     // [dev] The walking mannequin's spawn sequence, in session or not; a single atomic read when idle.
     coop::dev::mannequin_drill::TickFrame();
+    // The join's cover: raised, written, faded and dropped here (this tail runs in the join's waits and the play
+    // loop alike); it returns at once while no join asks for one. Before the drills, which read it.
+    ui::join_cover::Tick();
     // [dev] The join-abort proof presses Cancel mid-join here (this tail runs in the join's waits and
     // the play loop alike, so it catches any abort window) and notes the rejoin's world-ready; a
     // single enum read when off.
@@ -234,11 +238,9 @@ void TickFrameTail() {
 }
 
 void TickWatchdogs() {
-    // The join watchdog lives HERE, not on the render thread. Every phase budget in join_progress
-    // used to be reachable only through ui::loading_screen::Render, i.e. through the ImGui
-    // overlay's Present hook -- and harness.cpp treats a failed overlay install as non-fatal and
-    // boots on, because the multiplayer entry point is a native UMG button, not ours. In a session
-    // like that every join budget was dead. This runs on the thread that drives the join.
+    // The join watchdog runs on the thread that drives the join, never on the render thread: harness.cpp
+    // treats a failed overlay install as non-fatal and boots on, so a budget reachable only through the
+    // Present hook would be dead in that session.
     coop::join_progress::MaybeTimeout();
     coop::death_revive::Watchdog();
 }
