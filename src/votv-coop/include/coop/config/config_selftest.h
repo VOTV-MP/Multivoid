@@ -53,21 +53,25 @@ int SelftestListLines(const std::wstring& path, std::vector<std::string>& out);
 int SelftestScanWithFailure(int failAfterLines);
 bool SelftestWriteValue(const std::wstring& path, const char* key, const char* value);
 bool SelftestReformat(const std::wstring& path, ReformatStats& stats);
+// What a group of the selftest judged. A group that could not run is one failure and no case.
+struct SelftestTally {
+    int fail = 0;
+    int cases = 0;
+};
 // The runtime layer's selftest: drives SetValue's own code against a scratch ini in the mod's folder
 // (never the live ini). `drain` returns once every notification posted so far has run;
-// `onNotifyThread` says whether the caller is on the thread notifications run on. Returns the
-// failure count; each check logs one config-selftest line. Not on the game thread.
-int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)());
+// `onNotifyThread` says whether the caller is on the thread notifications run on. Each check logs
+// one config-selftest line. Not on the game thread.
+SelftestTally SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)());
 // The quoted-value grammar's selftest on a scratch ini in the mod's folder: what the writer quotes, the
-// reader returns whole. Returns the failure count; each check logs one config-selftest line.
-int SelftestQuotedValues();
+// reader returns whole. Each check logs one config-selftest line.
+SelftestTally SelftestQuotedValues();
 // What a fail-closed row's session layer is given for a value the reader refuses and for an ini that cannot be read;
-// returns the failure count, one config-selftest line per check. Writes only a scratch ini in the mod's folder.
-int SelftestFailClosedSession();
-// ShouldAnnounce on pure inputs; returns the failure count, one config-selftest line per check.
-int SelftestAnnounce();
-// coop/config/setting_words on fixed values, no session and no row read; returns the failure count, one config-selftest
-// line per check.
-int SelftestSettingWords();
+// one config-selftest line per check. Writes only a scratch ini in the mod's folder.
+SelftestTally SelftestFailClosedSession();
+// ShouldAnnounce on pure inputs; one config-selftest line per check.
+SelftestTally SelftestAnnounce();
+// coop/config/setting_words on fixed values, no session and no row read; one config-selftest line per check.
+SelftestTally SelftestSettingWords();
 
 }  // namespace coop::config

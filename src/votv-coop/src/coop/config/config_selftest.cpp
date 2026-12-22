@@ -159,20 +159,21 @@ void NestedSetSubscriber() {
 
 }  // namespace
 
-int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
+SelftestTally SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
     namespace reg = config_registry;
     const reg::IntRow& P = reg::rows::selftest_runtime_probe;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
         UE_LOGW("config-selftest: FAIL runtime layer did not run -- no data folder");
-        return 1;
+        return {1, 0};
     }
     const std::wstring scratch = dataDir + L"\\multivoid.selftest-runtime.ini";
     const char* const kEnv = "VOTVCOOP_SELFTEST_RUNTIME_PROBE";
-    int fail = 0;
+    SelftestTally tally;
     auto expect = [&](const char* what, bool ok) {
+        ++tally.cases;
         if (ok) UE_LOGI("config-selftest: runtime layer %s ok", what);
-        else { UE_LOGW("config-selftest: FAIL runtime layer %s", what); ++fail; }
+        else { UE_LOGW("config-selftest: FAIL runtime layer %s", what); ++tally.fail; }
     };
 
     // The environment twin is cleared so check 0 sees the row's default whatever the launch pinned,
@@ -279,21 +280,22 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
 
     ::SetEnvironmentVariableA(kEnv, (oldLen > 0 && oldLen < sizeof(old)) ? old : nullptr);
     ::DeleteFileW(scratch.c_str());
-    return fail;
+    return tally;
 }
 
-int SelftestFailClosedSession() {
+SelftestTally SelftestFailClosedSession() {
     namespace reg = config_registry;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
         UE_LOGW("config-selftest: FAIL fail-closed session did not run -- no data folder");
-        return 1;
+        return {1, 0};
     }
     const std::wstring scratch = dataDir + L"\\multivoid.selftest-failclosed.ini";
-    int fail = 0;
+    SelftestTally tally;
     auto expect = [&](const char* what, bool ok) {
+        ++tally.cases;
         if (ok) UE_LOGI("config-selftest: fail-closed session %s ok", what);
-        else { UE_LOGW("config-selftest: FAIL fail-closed session %s", what); ++fail; }
+        else { UE_LOGW("config-selftest: FAIL fail-closed session %s", what); ++tally.fail; }
     };
     // A copy of the cheats row without its environment twin: the reader's validator judges it by the key, and no
     // layer holds it.
@@ -327,25 +329,26 @@ int SelftestFailClosedSession() {
     expect("an absent line is the default", below(kNoLine, sizeof(kNoLine) - 1) == "by_mode");
     expect("an ini that cannot be read whole is the fail value", below(kNotText, sizeof(kNotText) - 1) == "no");
     ::DeleteFileW(scratch.c_str());
-    return fail;
+    return tally;
 }
 
-int SelftestQuotedValues() {
+SelftestTally SelftestQuotedValues() {
     namespace reg = config_registry;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
         UE_LOGW("config-selftest: FAIL quoting did not run -- no data folder");
-        return 1;
+        return {1, 0};
     }
     const std::wstring scratch = dataDir + L"\\multivoid.selftest-quoting.ini";
     const char* const kNick = "net.nick";
     // Read here and never in the product path: a read inside the writer would take the ini lock
     // the writer already holds.
     const bool breakQuoting = ResolveFlag(reg::rows::selftest_break_quoting);
-    int fail = 0;
+    SelftestTally tally;
     auto expect = [&](const char* what, bool ok) {
+        ++tally.cases;
         if (ok) UE_LOGI("config-selftest: quoting %s ok", what);
-        else { UE_LOGW("config-selftest: FAIL quoting %s", what); ++fail; }
+        else { UE_LOGW("config-selftest: FAIL quoting %s", what); ++tally.fail; }
     };
     auto truncate = [&] {
         FILE* f = nullptr;
@@ -425,31 +428,33 @@ int SelftestQuotedValues() {
     }
 
     ::DeleteFileW(scratch.c_str());
-    return fail;
+    return tally;
 }
 
-int SelftestAnnounce() {
+SelftestTally SelftestAnnounce() {
     namespace reg = config_registry;
     const bool breakAnnounce = ResolveFlag(reg::rows::selftest_break_announce);
-    int fail = 0;
+    SelftestTally tally;
     auto expect = [&](const char* what, bool ok) {
+        ++tally.cases;
         if (ok) UE_LOGI("config-selftest: announce %s ok", what);
-        else { UE_LOGW("config-selftest: FAIL announce %s", what); ++fail; }
+        else { UE_LOGW("config-selftest: FAIL announce %s", what); ++tally.fail; }
     };
     const auto& row = *reg::rows::voice_distance_cm.row;
     expect("equal spelling", !ShouldAnnounce(row, "4800", "4800.0"));
     expect("changed", ShouldAnnounce(row, "4800", breakAnnounce ? "4800" : "6000"));
     expect("not notify", !ShouldAnnounce(*reg::rows::net_ratecontrol.row, "0", "1"));
-    return fail;
+    return tally;
 }
 
-int SelftestSettingWords() {
+SelftestTally SelftestSettingWords() {
     namespace reg = config_registry;
     namespace words = setting_words;
-    int fail = 0;
+    SelftestTally tally;
     auto expect = [&](const char* what, bool ok, const std::string& said) {
+        ++tally.cases;
         if (ok) UE_LOGI("config-selftest: words %s ok ('%s')", what, said.c_str());
-        else { UE_LOGW("config-selftest: FAIL words %s ('%s')", what, said.c_str()); ++fail; }
+        else { UE_LOGW("config-selftest: FAIL words %s ('%s')", what, said.c_str()); ++tally.fail; }
     };
     const reg::Row* range = reg::rows::voice_distance_cm.row;
     const reg::Row* sleep = reg::rows::world_sleep_speedup.row;
@@ -491,7 +496,7 @@ int SelftestSettingWords() {
                words::ReadsAsWords(range, "0") && !words::ReadsAsWords(range, "3000") &&
                !words::ReadsAsWords(limit, "8") && words::ReadsAsWords(flag, "1") && words::ReadsAsWords(flag, "0"),
            std::string());
-    return fail;
+    return tally;
 }
 
 }  // namespace coop::config

@@ -59,7 +59,7 @@ std::string Narrow(const std::wstring& w) {
 
 void RunConfigSelftest() {
     int fail = 0;
-    int cases = 0;   // judged by an expect below; a group that cannot run is a failure, never a silent skip
+    int cases = 0;   // every case judged; a group that cannot run is a failure, never a silent skip
     const std::string dirA = cfg::ReadEnv("VOTVCOOP_CONFIG_CORPUS_DIR");
     if (dirA.empty()) {
         UE_LOGI("config-selftest: VOTVCOOP_CONFIG_CORPUS_DIR unset -- no corpus is listed");
@@ -114,6 +114,7 @@ void RunConfigSelftest() {
         // ENOENT discrimination: a nonexistent file must scan Absent(1), found=false.
         const cfg::IniSelftestRead nf =
             cfg::SelftestReadValue(dir + L"\\__no_such_file__.ini", "any");
+        ++cases;
         if (nf.scan != 1 || nf.found) {
             UE_LOGW("config-selftest: FAIL absent-file check (scan=%d found=%d)", nf.scan,
                     nf.found ? 1 : 0);
@@ -744,6 +745,7 @@ void RunConfigSelftest() {
     // Fault injection (design T4 must-FAIL control): a mid-stream error must
     // yield Unreadable(2) -- with lines already delivered and with none.
     for (const int n : {2, 0}) {
+        ++cases;
         const int st = cfg::SelftestScanWithFailure(n);
         if (st != 2) {
             UE_LOGW("config-selftest: FAIL fault-injection(after=%d) -> scan=%d (want 2)", n, st);
@@ -754,13 +756,17 @@ void RunConfigSelftest() {
     }
     // The runtime layer: SetValue's own code on a scratch ini. The game thread's queue is FIFO, so
     // a task that ran means every notification posted before it ran.
-    fail += cfg::SelftestRuntimeLayer(
+    const auto add = [&](const cfg::SelftestTally& t) {
+        fail += t.fail;
+        cases += t.cases;
+    };
+    add(cfg::SelftestRuntimeLayer(
         [] { ue_wrap::game_thread::RunAndWait([](std::atomic<int>& a) { a.store(1); }); },
-        [] { return ue_wrap::game_thread::IsGameThread(); });
-    fail += cfg::SelftestQuotedValues();
-    fail += cfg::SelftestFailClosedSession();
-    fail += cfg::SelftestAnnounce();
-    fail += cfg::SelftestSettingWords();
+        [] { return ue_wrap::game_thread::IsGameThread(); }));
+    add(cfg::SelftestQuotedValues());
+    add(cfg::SelftestFailClosedSession());
+    add(cfg::SelftestAnnounce());
+    add(cfg::SelftestSettingWords());
     UE_LOGI("config-selftest: DONE fail=%d cases=%d", fail, cases);
 }
 
