@@ -60,7 +60,6 @@ constexpr PageWidgetDef kPageWidgets[5] = {
     { L"breakerComp_calc",  3 },
     { L"breakerComp_util",  4 },
 };
-int32_t g_lastSwIdx[5] = { 0, 0, 0, 0, 0 };
 // A lever is pressed within the look-at trace and the breaker page at its terminal: twice the default armLength,
 // the door and keypad lanes' reach, which coop/element/intent_authority pads with the target's bounds and the
 // puppet's lag.
@@ -84,6 +83,7 @@ ue_wrap::CachedObjRef g_pageFn;
 // What the panel's breakers were as each press body began, so the seam can tell what the press flipped.
 uint8_t g_leverSnap = 0;
 uint8_t g_pageSnap = 0;
+int32_t g_pageFace = -1;  // the pressed breaker widget's face as its page body began (PageFace)
 
 // CLIENT: my presses the host has not taken, oldest first; the last canonical, its acknowledgements already
 // taken; one that came before the panel.
@@ -423,27 +423,22 @@ void ClientSendPageClickToken(coop::net::Session* s, int bit) {
     UE_LOGI("power_panel: local page click started breaker 0x%02X -- reach token sent to host", p.bits);
 }
 
-void ClientPollPageSpinners(coop::net::Session* s) {
-    void* lap = ue_wrap::laptop_widget::Widget();
-    if (!lap || !ue_wrap::reflection::IsLive(lap)) return;
-    for (int i = 0; i < 5; ++i) {
-        const int32_t bcOff = ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(lap), kPageWidgets[i].field);
-        if (bcOff < 0) continue;
-        void* bc = nullptr;
-        std::memcpy(&bc, static_cast<const uint8_t*>(lap) + bcOff, sizeof(bc));
-        if (!bc || !ue_wrap::reflection::IsLive(bc)) continue;
-        const int32_t swOff = ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(bc), L"switcher_button");
-        if (swOff < 0) continue;
-        void* sw = nullptr;
-        std::memcpy(&sw, static_cast<const uint8_t*>(bc) + swOff, sizeof(sw));
-        if (!sw || !ue_wrap::reflection::IsLive(sw)) continue;
-        int32_t curIdx = 0;
-        const int32_t aiOff = ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(sw), L"ActiveWidgetIndex");
-        if (aiOff < 0) continue;
-        std::memcpy(&curIdx, static_cast<const uint8_t*>(sw) + aiOff, sizeof(curIdx));
-        if (g_lastSwIdx[i] == 0 && curIdx == 1) ClientSendPageClickToken(s, kPageWidgets[i].bit);
-        g_lastSwIdx[i] = curIdx;
-    }
+void* ObjectField(void* obj, const wchar_t* name) {
+    const int32_t off = obj ? ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(obj), name) : -1;
+    if (off < 0) return nullptr;
+    void* v = nullptr;
+    std::memcpy(&v, static_cast<const uint8_t*>(obj) + off, sizeof(v));
+    return v && ue_wrap::reflection::IsLive(v) ? v : nullptr;
+}
+
+// Which face the breaker widget's switcher shows: 0 its button, 1 the spinner its click starts; -1 unread.
+int32_t PageFace(void* breaker) {
+    void* const sw = ObjectField(breaker, L"switcher_button");
+    const int32_t off = sw ? ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(sw), L"ActiveWidgetIndex") : -1;
+    if (off < 0) return -1;
+    int32_t face = -1;
+    std::memcpy(&face, static_cast<const uint8_t*>(sw) + off, sizeof(face));
+    return face;
 }
 
 // Every entry of the page's ubergraph, its click and its latent flip after the delay alike, so the snapshot is
@@ -451,7 +446,18 @@ void ClientPollPageSpinners(coop::net::Session* s) {
 sg::Verdict OnPagePre(const sg::Call& call) {
     if (!g_pageFn.Is(call.function)) g_pageFn.Set(call.function);
     if (void* panel = PC::Panel()) PC::ReadPress(panel, g_pageSnap);
+    g_pageFace = PageFace(call.object);
     return sg::Verdict::Run;
+}
+
+// CLIENT: the entry that turned the button into the spinner is the click; the host judges its reach now, before the
+// page's delay lets the presser walk off.
+void OnPagePost(const sg::Call& call) {
+    auto* s = Connected();
+    if (!s || s->role() != coop::net::Role::Client || g_pageFace != 0 || PageFace(call.object) != 1) return;
+    void* const page = ue_wrap::laptop_widget::Widget();
+    for (const PageWidgetDef& w : kPageWidgets)
+        if (page && ObjectField(page, w.field) == call.object) ClientSendPageClickToken(s, w.bit);
 }
 
 // The seam: every press and every blackout ends in the panel's buttonsVisibility.
@@ -528,11 +534,12 @@ struct WatchDef {
     const ue_wrap::facts::Function* row;
     int tag;
     sg::PreFn pre;
+    sg::PostFn post = nullptr;
 };
 constexpr WatchDef kWatches[] = {
     { &kRowButtonsVisibility,    0x50504256 /*'PPBV'*/, &OnSeamPre },
     { &kRowActionOptionIndex,    0x5050414F /*'PPAO'*/, &OnLeverPre },
-    { &kRowUbergraphBreakerComp, 0x50505047 /*'PPPG'*/, &OnPagePre },
+    { &kRowUbergraphBreakerComp, 0x50505047 /*'PPPG'*/, &OnPagePre, &OnPagePost },
     { &kRowSolar,                0x5050534C /*'PPSL'*/, &OnOwnEdgePre },
     { &kRowVirusPb,              0x50505650 /*'PPVP'*/, &OnOwnEdgePre },
 };
@@ -547,7 +554,7 @@ void Install(coop::net::Session* session) {
     if (g_registered) return;
     g_registered = true;
     for (const WatchDef& w : kWatches)
-        if (!sg::WatchName(*w.row, w.tag, w.pre, nullptr))
+        if (!sg::WatchName(*w.row, w.tag, w.pre, w.post))
             UE_LOGE("power_panel: the script-body gate refused the watch on %ls::%ls", w.row->Class(),
                     w.row->Name());
 }
@@ -560,7 +567,6 @@ void Tick() {
     } else if (s) {
         // A client's panel resolves before its first canonical, so a press made before one is caught too.
         if (PC::EnsureResolved() && g_haveParked && PC::Panel()) ClientTakeCanonical(g_parked);
-        ClientPollPageSpinners(s);
     }
     if (g_settled || !g_registered) return;
     int live = 0, settled = 0;
@@ -648,7 +654,7 @@ void OnDisconnect() {
         for (auto& a : g_pageAuth[slot]) a = PageAuth{};
         g_rate[slot].Reset();
     }
-    for (int i = 0; i < 5; ++i) g_lastSwIdx[i] = 0;
+    g_pageFace = -1;
     g_owed.ClearAll();
     g_pressesSent = g_canonicalsApplied = g_refusedBlackouts = g_refusedLockouts = 0;
     g_pressesTaken = g_pressesRefused = 0;
