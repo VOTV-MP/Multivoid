@@ -529,7 +529,7 @@ CFG_LABEL(net_max_players, L10N_MARK("Player limit"))
 // nothing in a session reads either on a client; the browser gets both from the master.
 CFG_FLAG(net_list_names, "net.list_names", "net", true, "VOTVCOOP_NET_LIST_NAMES",
     L10N_MARK("For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a "
-              "game with a password shows none."))
+              "game with a password shows none. To hide only your own name: Profile."))
 CFG_SCOPE(net_list_names, Host)
 CFG_PLACE(net_list_names, Settings)
 CFG_ROWFLAGS(net_list_names, kRowServer | kRowLive)

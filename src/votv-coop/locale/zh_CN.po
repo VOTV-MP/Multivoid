@@ -1446,8 +1446,9 @@ msgstr "只涉及你自己：查看列表的人能看到你在那里玩，并能
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
-msgstr "对你的整局游戏生效：人们能在列表中看到谁在玩。自己隐藏名字的玩家仍然隐藏；有密码的游戏不显示任何人。"
+#| msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
+msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgstr "对你的整局游戏生效：人们能在列表中看到谁在玩。自己隐藏名字的玩家仍然隐藏；有密码的游戏不显示任何人。只想隐藏自己的名字：个人资料。"
 
 #: src/ui/custom_content_pane.cpp
 #, fuzzy

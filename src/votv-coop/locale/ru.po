@@ -1458,8 +1458,9 @@ msgstr "Только про вас: те, кто смотрит список, в
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
-msgstr "Для всей вашей игры: в списке видно, кто играет. Игрок, скрывший своё имя, остаётся скрытым; игра с паролем не показывает никого."
+#| msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
+msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgstr "Для всей вашей игры: в списке видно, кто играет. Игрок, скрывший своё имя, остаётся скрытым; игра с паролем не показывает никого. Чтобы скрыть только своё имя: Профиль."
 
 #: src/ui/custom_content_pane.cpp
 #, fuzzy

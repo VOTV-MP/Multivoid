@@ -986,8 +986,8 @@ msgstr "[[For the games you host. Name, password and visibility are asked when y
 msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
 msgstr "[[For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host.]]"
 
-msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
-msgstr "[[For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none.]]"
+msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
+msgstr "[[For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile.]]"
 
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
