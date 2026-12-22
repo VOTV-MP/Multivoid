@@ -60,8 +60,8 @@ bool WriteBodyLinearVelocity(void* primitiveComponent, const reflection::FName& 
 // USceneComponent::K2_DetachFromComponent, every rule KeepWorld: the component stays where it is.
 bool DetachComponentKeepWorld(void* sceneComponent);
 
-// K2_AttachToComponent to `parent`, no socket, every rule SnapToTarget (the relative transform
-// becomes identity); set the wanted relative transform after it.
+// K2_AttachToComponent to `parent`, no socket: the location and the rotation snap to it (set the wanted relative ones after),
+// the scale is kept. A remote player's Mesh is drawn at 0.9 of its size, and a snapped scale would leave it at full size.
 bool AttachComponentSnapToTarget(void* sceneComponent, void* parent);
 
 // A scene component's AttachParent, read raw; null when unattached, dead or unreadable.
