@@ -49,6 +49,19 @@ void FailJoinNoWorld_(coop::net::EndReason code, const char* detail) {
     ue_wrap::log::Flush();
 }
 
+// A join the player cancelled or the watchdog failed while this thread was still driving it, before the level open.
+// The cover first: a tick posted before this drain must not find the join active over a session the stop below has
+// already driven to Disconnected, and fail it. The player is still at the menu here, so the end opens the browser at
+// once. A link lost in the inventory wait comes through here too, but the pump has already ended that session and its
+// flee reloads the menu: then this end does nothing, and no browser opens.
+// `where` is a literal naming the wait; the log and the session's end both carry it.
+void AbortJoin_(const char* where) {
+    UE_LOGI("harness: %s", where);
+    coop::join_progress::Reset();  // cover down; this drains the abort flag too
+    harness::session_runtime::EndClientSession(where);
+    ue_wrap::log::Flush();
+}
+
 // The new_game_rules row, "key=value;key=value", handed to the fresh boot so its blank save starts
 // with those world rules. A rule is split at its first '='; one with no key or no '=' is named and
 // skipped. A key the game's rules do not have is named by the engine when it writes the save.
@@ -191,13 +204,7 @@ void DriveMenuModeJoinWorldBoot() {
         ::Sleep(16);  // ~60 Hz, same cadence as the play loop
     }
     if (aborted) {
-        UE_LOGI("harness: menu-mode join aborted during the save transfer");
-        // The cover first: a tick posted before this drain must not find the join active over
-        // a session the stop below has already driven to Disconnected, and fail it. The player is
-        // still at the menu here, so the end opens the browser at once.
-        coop::join_progress::Reset();
-        harness::session_runtime::EndClientSession("menu-mode join aborted during the save transfer");
-        ue_wrap::log::Flush();
+        AbortJoin_("menu-mode join aborted during the save transfer");
         return;
     }
     // The blob is in, or there was none. Everything past here is the engine loading a world, 30-60
@@ -208,13 +215,20 @@ void DriveMenuModeJoinWorldBoot() {
     // pre-materialise hook has this client's inventory at load time. The host pushes it the moment
     // our guid arrives, so it has almost always landed during the transfer wait; this is the safety
     // barrier.
-    // True to go on with the load. False means the join has ALREADY been failed and torn down.
+    // True to go on with the load. False means the join is over: cancelled or failed and torn down here, or the
+    // process is shutting down.
     auto waitForApplyBlob = []() -> bool {
         namespace PIS = coop::player_inventory_sync;
         if (PIS::HasPendingApply()) return true;
         const ULONGLONG w0 = ::GetTickCount64();
         while (!PIS::HasPendingApply()) {
-            if (coop::shutdown::IsShuttingDown() || !S().running()) return false;
+            if (coop::shutdown::IsShuttingDown()) return false;
+            // The frames are alive in this wait, so the loading screen's Cancel and a watchdog's Fail are heard
+            // here: the transfer loop's three questions, in its order.
+            if (coop::join_progress::TakeAbortRequest() || !coop::join_progress::Active() || !S().running()) {
+                AbortJoin_("menu-mode join aborted during the wait for the inventory");
+                return false;
+            }
             // The host sends this the moment the slot's guid arrives and retries every tick on a
             // refusal, and it always has something to send -- the stored profile, its file, or the
             // starter kit, never another player's. So a blob that never arrives is a host that is
@@ -256,6 +270,7 @@ void DriveMenuModeJoinWorldBoot() {
         while (rst->load() == 0 && !coop::shutdown::IsShuttingDown()) ::Sleep(5);
         if (!waitForApplyBlob()) return;
         coop::player_inventory_sync::BeginJoinApply();
+        // No abort is read inside the boot: a cancel after the level open would race the travel; the play loop answers it.
         if (!BootStorySaveBlocking(/*forceFresh=*/false, slot.c_str(), mode)) {
             // NOT a fresh boot. The world we were given is the world this join is about, and an
             // engine that will not load it has ended the join, not changed its subject.
@@ -272,6 +287,7 @@ void DriveMenuModeJoinWorldBoot() {
                 "host's mode %d, as asked", freshMode);
         if (!waitForApplyBlob()) return;
         coop::player_inventory_sync::BeginJoinApply();
+        // No abort is read inside the boot: a cancel after the level open would race the travel; the play loop answers it.
         if (!BootStorySaveBlocking(/*forceFresh=*/true, /*slotOverride=*/nullptr, freshMode))
             FailJoinNoWorld_(coop::net::EndReason::WorldWouldNotLoad,
                              "the engine did not reach gameplay with a fresh world");
