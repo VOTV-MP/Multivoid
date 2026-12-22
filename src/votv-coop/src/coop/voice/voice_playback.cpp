@@ -125,11 +125,11 @@ void Playback::Stop() {
 }
 
 bool Playback::SetThroughGame(bool on) {
-    if (on == throughGame_) return true;
+    if (on == throughGame_) return on || device_;   // a device that did not open is not reported as open
     throughGame_ = on;
-    if (!running_) {   // our own device had failed to open, so the playback never started
-        running_ = on || OpenDevice();
-        return running_;
+    if (!running_) {   // our own device had failed to open, so the playback never started; now it needs none
+        running_ = true;
+        return true;
     }
     coop::voice::engine_play::EndAll();
     if (on) {
