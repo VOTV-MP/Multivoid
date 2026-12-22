@@ -29,7 +29,7 @@ void NoteWndProcMsg(UINT msg);
 
 // ---- GATE 3: which thread is the WndProc? -------------------------------------
 //
-// Called from `HandleWindowMessage` on every message; logs ONCE. The answer decides an architecture, not
+// Called from `ui/window_filter` on every message; logs ONCE. The answer decides an architecture, not
 // a detail: if the WndProc runs on the GAME thread, a hotkey can ask "does the game own typed text"
 // SYNCHRONOUSLY at the keydown, exactly and with no staleness, instead of reading a value
 // republished by a polled tick. Windows delivers messages to the thread that CREATED the window and

@@ -1,6 +1,6 @@
 // coop/dev/solo_tilde_drill.h -- [dev] DOES THE OVERLAY PASS THE TILDE KEY TO THE GAME?
 // The key is the game's: the overlay keeps no surface on it, so a console-enabling mod that binds it sees every press.
-// Run on one peer in a world (`rig: READY solo-world`, or `world-ready` on a session host), `solo_tilde_drill` on. Once the
+// Run on one peer in a world (`rig: READY solo-world`, or `world-ready` on a client), `solo_tilde_drill` on. Once the
 // overlay is up, the drill posts one tilde press to the game window and reads the window filter's own count of it: met,
 // and kept from the game or not. That is the whole measurement: whether the game acts on a key posted into a window
 // nobody has focused is the rig's limit, so what the game does with the key (the console opening) is proven by hands-on.
@@ -25,7 +25,7 @@ void OnMilestone(const char* milestone);
 // Game thread.
 void Tick(coop::net::Session* session);
 
-// The window filter's probe (ui/imgui_overlay.cpp), one call per message. The virtual key the drill has posted, 0 until
+// The window filter's probe (ui/window_filter.cpp), one call per message. The virtual key the drill has posted, 0 until
 // then and whenever the drill is off. Any thread (a relaxed load).
 unsigned WatchedVk();
 

@@ -492,7 +492,7 @@ CFG_INT(bind_wait_red, "bind_wait_red", "dev", 0, 0, 1, "VOTVCOOP_BIND_WAIT_RED"
     "deferred is dropped and counted as never bound, so the drills that count what the wait replayed must fail.")
 CFG_FLAG(window_proc_red, "window_proc_red", "dev", false, "VOTVCOOP_WINDOW_PROC_RED",
     "Developer red arm: never set. 1 makes game_window_proc never subclass the game window, so no message reaches the "
-    "overlay's filter: no hotkey, and no Escape for the native screens, which read it as a window message.")
+    "message filter: no hotkey, and no Escape for the native screens, which read it as a window message.")
 CFG_FLAG(prop_act_mre_open_off, "prop_act_mre_open_off", "dev", false, "VOTVCOOP_PROP_ACT_MRE_OPEN_OFF",
     "Developer red arm: never set (HOST). 1 makes the host skip rolling the contents of an MRE a client opens or a first "
     "aid kit it unpacks, so the act drill's honest phase must FAIL at the mre step with \"the host processed the commit "

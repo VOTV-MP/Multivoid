@@ -2,15 +2,12 @@
 // deliver each present and each resize live in ui/overlay_seams.cpp and hand every frame to
 // OverlayFrame here. The first real present brings ImGui and the RHI backend up
 // (ui/overlay_backend.h); each frame runs the ImGui pass and composites the open surfaces. The
-// window's messages reach HandleWindowMessage from coop/input/game_window_proc, which owns the one
-// subclass of the game window and so works without a present. Capture (the software cursor, the
-// input swallow, the SetCursorPos no-op) follows whichever interactive surface is up.
+// window's messages reach HandleWindowMessage from ui/window_filter, after the native keys. Capture
+// (the software cursor, the input swallow, the SetCursorPos no-op) follows whichever interactive
+// surface is up.
 // The diagnostics live in ui/overlay_diag.cpp, the test-only env arming in ui/overlay_test_arm.cpp.
 
 #include "ui/imgui_overlay.h"
-#include "ui/native_keys.h"
-#include "ui/native_pointer.h"
-
 #include "ui/overlay_backend.h"
 #include "overlay_seams.h"
 #include "overlay_backend_internal.h"  // FrameTarget, Rhi
@@ -19,7 +16,6 @@
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "ui/config_review_panel.h"
-#include "coop/input/game_window_proc.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
 #include "ui/loading_screen.h"
@@ -42,7 +38,6 @@
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
-#include "coop/dev/solo_tilde_drill.h"
 #include "coop/dev/worldless_frames.h"
 #include "coop/input/input_owner.h"
 #include "ue_wrap/core/hook.h"
@@ -349,16 +344,10 @@ std::string ChatOpenBlocker(bool ignoreForeground) {
     return out;
 }
 
-static bool WindowMessageBody(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
+bool HoldsInput() { return CaptureActive(); }
+
+bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     HWND hwnd = static_cast<HWND>(hwndRaw);
-    ui::overlay_diag::NoteWndProcMsg(msg);
-    ui::overlay_diag::NoteWndProcThread();
-    ui::native_pointer::OnWindowMessage(msg, wParam, lParam);   // a drill's posted pointer, while it holds it
-    // Escape, which the native screens read as messages; a modal native surface takes Escape and Enter whole.
-    if (ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
-        result = 0;
-        return true;
-    }
     // A surface that cannot draw must not open: ImGui draws every surface, so the hotkeys below act
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
     // recentre and the game's keys alone under an RHI the overlay does not present through.
@@ -379,17 +368,6 @@ static bool WindowMessageBody(void* hwndRaw, unsigned msg, uintptr_t wParam, int
         const bool next = !g_visible.load(std::memory_order_relaxed);
         g_visible.store(next, std::memory_order_relaxed);
         if (!next) ui::cheat_panes::CancelEventBindCapture();
-        result = 0;
-        return true;
-    }
-    // A press of a user-bound event key is taken when no overlay surface captures input and the game
-    // does not own text input; its auto-repeats are taken too and fire nothing. Only the press is
-    // recorded here; the event fires from a task posted to the game thread (ui/cheat_event_binds.h).
-    // The cheap question first: with no bound key live, nothing below is asked.
-    if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && imguiUp && ui::cheat_panes::EventBindsLive() &&
-        !CaptureActive() && !PauseMenuOpen() &&
-        coop::input::input_owner::MayTakeKey(static_cast<unsigned>(wParam)) &&
-        ui::cheat_panes::TryTriggerEventBind(static_cast<uint16_t>(wParam), (lParam & (1 << 30)) != 0)) {
         result = 0;
         return true;
     }
@@ -464,22 +442,7 @@ static bool WindowMessageBody(void* hwndRaw, unsigned msg, uintptr_t wParam, int
     return false;
 }
 
-// The window filter. The drill that asks what the overlay does with the tilde key (coop/dev/solo_tilde_drill.h) is the
-// one reader of the watched key: one relaxed load per message, zero while the drill is off. A probe, not a feature.
-bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
-    namespace drill = coop::dev::solo_tilde_drill;
-    const unsigned watched = drill::WatchedVk();
-    const bool probe = watched != 0 && msg == WM_KEYDOWN && wParam == watched;
-    if (probe) drill::CountMet();
-    const bool kept = (probe && drill::RedKeep()) || WindowMessageBody(hwndRaw, msg, wParam, lParam, result);
-    if (probe && kept) drill::CountKept();
-    return kept;
-}
-
 bool Init() {
-    // First, before any early return: the hotkeys work without ImGui, so a failed
-    // Init keeps them. Init runs before the first subclass of the window (harness::Start).
-    coop::input::game_window_proc::SetMessageFilter(&HandleWindowMessage);
     // The two panels that hold a session's text close when the session ends (coop::session_ended).
     coop::session_ended::surfaces.Add(&ui::chat_input::Close);
     coop::session_ended::surfaces.Add(&ui::voice_panel::Close);

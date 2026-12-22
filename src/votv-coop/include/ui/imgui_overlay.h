@@ -5,7 +5,7 @@
 // It hooks the engine's present and resize paths (via our MinHook substrate), auto-detects the RHI
 // at the swapchain (DX11, DX12 and Vulkan draw -- the per-RHI half lives behind ui/overlay_backend.h),
 // runs the ImGui frame, and calls the active UI surface's Render(). F1 toggles visibility. Input is
-// captured only while visible. The window's messages are routed in by coop/input/game_window_proc
+// captured only while visible. The window's messages are routed in by ui/window_filter
 // through HandleWindowMessage.
 //
 // Principle 7: pure engine substrate + presentation -- NO gameplay/network logic.
@@ -30,12 +30,10 @@ namespace ui::imgui_overlay {
 // render thread the first time the game presents a frame.
 bool Init();
 
-// The overlay's share of one game-window message: the F1, tilde, T, V and ESC hotkeys and the
-// ImGui input feed and capture swallow (all only once ImGui is up), and the native text field's
-// keys. True means the message is consumed and `result` is the window procedure's return; false
-// means it goes on to the next consumer and the game. Called on every message from the window
-// procedure's thread, ahead of the shutdown handling and the game; needs no present. Init hands it to
-// coop/input/game_window_proc as its message filter, before its early returns.
+// The overlay's share of one game-window message: the key a Bind click waits for, the F1, T, V and ESC
+// hotkeys and the ImGui input feed and capture swallow, all only once ImGui is up. True means the message is consumed and
+// `result` is the window procedure's return; false means it goes on to the game. Called by
+// ui/window_filter, on the window procedure's thread, for every message nothing before it took.
 // The parameters are the window procedure's (HWND, UINT, WPARAM, LPARAM, LRESULT) in plain integer
 // types, so this header stays free of the Windows headers.
 bool HandleWindowMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam,
@@ -46,6 +44,9 @@ bool HandleWindowMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lP
 // present seams having fired by then is reported once, and the scan ledger's draw row is marked missed.
 // Any thread.
 void OnMilestone(const char* milestone);
+
+// An overlay surface that takes the cursor and the keys is up (CaptureOwners names it). Any thread.
+bool HoldsInput();
 
 // ImGui and the RHI backend are live: the game window has presented a frame and the overlay came up on it,
 // so an ImGui context exists. False before that, which for a window minimized or covered from its launch is

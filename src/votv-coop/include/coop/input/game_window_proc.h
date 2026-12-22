@@ -10,9 +10,8 @@
 //   3. coop::shutdown::OnWindowMessageForwarded (the end-session veto, once the engine answered).
 // The order is code here, not a registration. The one thing a layer above registers is the filter of
 // stage 1: a single slot, not a list, because its answer ("consumed", with the procedure's return)
-// decides whether stages 2 and 3 run, and its place is fixed. The overlay sets it as the first
-// statement of ui::imgui_overlay::Init, before the subclass exists; a message that finds the slot
-// empty goes straight on to stage 2.
+// decides whether stages 2 and 3 run, and its place is fixed. ui/window_filter sets it at boot,
+// before the subclass exists; a message that finds the slot empty goes straight on to stage 2.
 
 #pragma once
 
@@ -26,7 +25,7 @@ namespace coop::input::game_window_proc {
 // and the game. Called on every message, on the window procedure's thread.
 using MessageFilter = bool (*)(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result);
 
-// Set once, at boot, by the one layer that filters (the overlay), before Tick has subclassed any
+// Set once, at boot, by the one layer that filters (ui/window_filter), before Tick has subclassed any
 // window. The slot is read with acquire on every message.
 void SetMessageFilter(MessageFilter filter);
 
