@@ -121,6 +121,7 @@ std::vector<std::string> BuildExampleLines() {
             if (std::strcmp(r.section, sec) != 0) continue;
             out.push_back("\n");
             EmitProse(out, r.desc);
+            if (const char* note = config_registry::RowFileNote(&r)) EmitProse(out, note);
             if (r.kind == Kind::Enum && r.tokens)
                 EmitProse(out, "allowed: " + SpacedTokens(r.tokens), "  ");
             if (r.kind == Kind::Int || r.kind == Kind::Float)

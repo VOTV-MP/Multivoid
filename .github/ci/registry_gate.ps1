@@ -79,11 +79,12 @@ $rowFiles = @(Get-RowFiles $incPath)
 $selfFiles += @($rowFiles | ForEach-Object { Split-Path -Leaf $_ })
 foreach ($line in ($rowFiles | ForEach-Object { Get-Content $_ })) {
     if ($line -cmatch '^\s*CFG_(?<kind>[A-Z_]+)\(\s*(?<ident>[A-Za-z0-9_]+)\s*,') {
-        # ROWFLAGS, LABEL, SCOPE, PLACE, FILE_ONLY and BOUND mark a row declared above it (config_registry_rows.inc);
-        # none is a row.
+        # ROWFLAGS, LABEL, SCOPE, PLACE, FILE_ONLY, FILE_NOTE and BOUND mark a row declared above it
+        # (config_registry_rows.inc); none is a row.
         if ($Matches['kind'] -ceq 'ROWFLAGS' -or $Matches['kind'] -ceq 'LABEL' -or
             $Matches['kind'] -ceq 'SCOPE' -or $Matches['kind'] -ceq 'PLACE' -or
-            $Matches['kind'] -ceq 'FILE_ONLY' -or $Matches['kind'] -ceq 'BOUND') { }
+            $Matches['kind'] -ceq 'FILE_ONLY' -or $Matches['kind'] -ceq 'FILE_NOTE' -or
+            $Matches['kind'] -ceq 'BOUND') { }
         elseif ($Matches['kind'] -ceq 'FONTROLE') { $fontRoleIdents.Add($Matches['ident']) }
         else { $rowIdents.Add($Matches['ident']) }
     }

@@ -157,6 +157,32 @@ constexpr bool RowsLabelledOnce() {
 }
 static_assert(RowsLabelledOnce(), "a row is labelled twice");
 
+// ---- the sentences only the file's reader needs (CFG_FILE_NOTE lines, by row identifier) ----------------------
+struct RowNoteEntry {
+    const Row* row;
+    const char* note;
+};
+constexpr RowNoteEntry kRowNotes[] = {
+#define CFG_FLAG(ident, key, section, defB, envVar, desc)
+#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
+#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
+#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
+#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
+#define CFG_IDENTITY(ident, key, section, desc)
+#define CFG_FONTROLE(ident, key, suffix, defFam, desc)
+#define CFG_FILE_NOTE(ident, text) {&kRows[RowIndex_##ident], text},
+#include "coop/config/config_registry_rows.inc"
+#undef CFG_FLAG
+#undef CFG_INT
+#undef CFG_FLOAT
+#undef CFG_ENUM
+#undef CFG_ENUM_FAILCLOSED
+#undef CFG_STRING
+#undef CFG_IDENTITY
+#undef CFG_FONTROLE
+};
+
 // ---- the row scopes and bounds (CFG_SCOPE and CFG_BOUND lines, by row identifier) --------------------------
 // A line naming no row does not compile (RowIndex_<ident>), and a row given two scopes or two bounds throws in
 // constant evaluation, which is a compile error. A row left unset by the product section stays unset, which
@@ -750,6 +776,12 @@ std::string ValueForLog(const Row* row, std::string_view value) {
 const char* RowLabel(const Row* row) {
     for (const RowLabelEntry& e : kRowLabels)
         if (e.row == row) return e.label;
+    return nullptr;
+}
+
+const char* RowFileNote(const Row* row) {
+    for (const RowNoteEntry& e : kRowNotes)
+        if (e.row == row) return e.note;
     return nullptr;
 }
 

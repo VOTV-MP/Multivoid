@@ -8,7 +8,7 @@
 // registry or an alias of the one owning constant. Directly under a row: its RowFlag bits (CFG_ROWFLAGS), a plain-English name
 // (CFG_LABEL), whose say its value is and what limits a Player row (CFG_SCOPE, CFG_BOUND), and, for every row but a Dev one,
 // where a player changes it: CFG_PLACE(ident, Settings, Binds, Browser, HostWindow or PlayersPage), or CFG_FILE_ONLY(ident,
-// "why") for a row only multivoid.ini changes.
+// "why") for a row only multivoid.ini changes. CFG_FILE_NOTE(ident, "text") is a sentence only the .example file prints.
 
 // An expansion defines every ROW KIND, so a new kind does not compile where it was forgotten, and only the ANNOTATIONS it
 // uses: the others are empty by the definitions below, and every annotation is undefined again at the list's end.
@@ -30,6 +30,9 @@
 #endif
 #ifndef CFG_BOUND
 #define CFG_BOUND(ident, kind, text)
+#endif
+#ifndef CFG_FILE_NOTE
+#define CFG_FILE_NOTE(ident, text)
 #endif
 #ifndef CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_DEFAULT_SCOPE
@@ -483,6 +486,7 @@ CFG_SCOPE(voice_distance_cm, Server)
 CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_distance_cm, L10N_MARK("Voice range"))
+CFG_FILE_NOTE(voice_distance_cm, "In centimetres; 0 is unlimited.")
 CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", true, nullptr,
     L10N_MARK("Show every player a chat line when someone changes their skin. Off, nobody in this session sees "
     "them, whatever their own setting."))
@@ -522,6 +526,7 @@ CFG_SCOPE(net_description, Host)
 CFG_PLACE(net_description, Settings)
 CFG_ROWFLAGS(net_description, kRowServer | kRowLive | kRowPersonText)
 CFG_LABEL(net_description, L10N_MARK("Server description"))
+CFG_FILE_NOTE(net_description, "Up to 240 bytes; longer text is cut.")
 CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
     L10N_MARK("A player who falls through the world lands alone in the backrooms or one of two secret maps. Off: falling "
               "through takes nobody there. Who is there already may finish the visit."))
@@ -624,5 +629,6 @@ CFG_DEV_END
 #undef CFG_PLACE
 #undef CFG_FILE_ONLY
 #undef CFG_BOUND
+#undef CFG_FILE_NOTE
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_DEV_END

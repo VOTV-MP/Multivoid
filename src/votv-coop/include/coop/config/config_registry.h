@@ -206,6 +206,10 @@ std::string ValueForLog(const Row* row, std::string_view value);
 // entries, cold.
 const char* RowLabel(const Row* row);
 
+// The sentence multivoid.ini.example prints after a row's description (CFG_FILE_NOTE): a fact only the file's reader
+// needs, so it is in no screen and no catalogue. Null for a row without one.
+const char* RowFileNote(const Row* row);
+
 // The typed handles.
 
 namespace detail {
