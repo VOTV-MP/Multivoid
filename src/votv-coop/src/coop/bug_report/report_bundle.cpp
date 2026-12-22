@@ -17,6 +17,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/config/config_report.h"
+#include "coop/mod_environment/mod_environment.h"
 #include "coop/net/peer_identity.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
@@ -453,6 +454,10 @@ Status Build(const Form& form, const Capture& cap) {
     meta["game_mode"] = cap.gameMode;
     meta["utc"] = cap.utc;
     meta["reporter"] = "player#self";
+    Json otherMods = Json::array();  // names and versions only, never a path
+    for (const coop::mod_environment::OtherMod& m : coop::mod_environment::Others())
+        otherMods.push_back({{"name", m.name}, {"version", m.version}});
+    meta["other_mods"] = std::move(otherMods);
     const RedactCounts& counts = redactor.Counts();
     meta["redactions"] = {{"profile", counts.profile}, {"players", counts.players},
                           {"keys", counts.keys}, {"addresses", counts.addresses}, {"codes", counts.codes},
