@@ -373,7 +373,10 @@ if (MSVC)
     # /we4129: an unrecognised escape in a literal is an error, not a warning. A single
     # backslash in a path literal compiled to a folder beside AppData\Local instead of under
     # it, and the build stayed green.
-    target_compile_options(votv-coop PRIVATE /W4 /permissive- /EHa /utf-8 /we4129)
+    # The log-format set: a log call whose format and arguments disagree is an error. The log macros show every call
+    # to printf (ue_wrap/core/log.h), which these judge: type, count, unknown conversion, a 64-bit pointer's size.
+    set(MULTIVOID_LOG_FORMAT_ERRORS /we4477 /we4473 /we4474 /we4475 /we4476 /we4478 /we4778 /we4313)
+    target_compile_options(votv-coop PRIVATE /W4 /permissive- /EHa /utf-8 /we4129 ${MULTIVOID_LOG_FORMAT_ERRORS})
     # /MP: cl compiles a project's sources in parallel, one process per core. MSBuild's own
     # parallelism (`cmake --build --parallel`) runs PROJECTS side by side, and this target is one
     # project of ~800 sources, which without /MP compile one after another on a single core.
@@ -382,8 +385,8 @@ if (MSVC)
     # own files), so a unit compiles the same in either.
     set_property(TARGET coop-net multivoid-loadpeer PROPERTY MSVC_RUNTIME_LIBRARY
         "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    target_compile_options(coop-net PRIVATE /W4 /permissive- /EHa /utf-8 /we4129 /MP)
-    target_compile_options(multivoid-loadpeer PRIVATE /W4 /permissive- /EHa /utf-8)
+    target_compile_options(coop-net PRIVATE /W4 /permissive- /EHa /utf-8 /we4129 /MP ${MULTIVOID_LOG_FORMAT_ERRORS})
+    target_compile_options(multivoid-loadpeer PRIVATE /W4 /permissive- /EHa /utf-8 ${MULTIVOID_LOG_FORMAT_ERRORS})
     target_link_options(multivoid-loadpeer PRIVATE /OPT:REF)
     # /MAP emits main.map (symbol -> RVA) so a faulting IP captured by the
     # game_thread Pump firewall (absorbed-fault localization) maps to a function

@@ -233,7 +233,7 @@ std::wstring EnsureUniqueKey(void* actor, const std::wstring& key, const std::ws
                 // re-seeds, so a duplicate it finds is reported plainly: INFO. Any other source is a
                 // live birth carrying a key a live actor already holds, a runtime clone worth a look:
                 // WARN. The FAILED branch below stays a warning.
-                ue_wrap::log::Write(contentSource ? ue_wrap::log::Level::Info : ue_wrap::log::Level::Warn,
+                UE_LOG_AT(contentSource ? ue_wrap::log::Level::Info : ue_wrap::log::Level::Warn,
                         "prop_element_tracker: KEY-UNIQUENESS -- second live actor carried Key '%ls': "
                         "'%ls' loc=(%.1f,%.1f,%.1f)%s re-keyed -> '%ls' (%s; host key "
                         "authority -- the new key persists if the actor lives to a save)",

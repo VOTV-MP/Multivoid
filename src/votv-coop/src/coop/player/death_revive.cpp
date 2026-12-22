@@ -504,7 +504,7 @@ int g_puppetBlackLeft = 0;
 void LogScreenCensus(const char* when, bool armSecond) {
     const ue_wrap::engine::ScreenState s = ue_wrap::engine::ReadScreenState();
     const bool covered = s.blackOnScreen > 0 || s.blackUnreadable > 0 || !s.listed;
-    ::ue_wrap::log::Write(covered ? ::ue_wrap::log::Level::Warn : ::ue_wrap::log::Level::Info,
+    UE_LOG_AT(covered ? ::ue_wrap::log::Level::Warn : ::ue_wrap::log::Level::Info,
                           "death_revive: screen census %s -- blackScreen_C live=%d on viewport=%d unreadable=%d | "
                           "bloodLoss blur on viewport=%d "
                           "unreadable=%d | listed=%d | view target=%ls",

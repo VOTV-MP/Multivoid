@@ -383,7 +383,7 @@ void RunHost() {
     const bool pass = Fails() == 0 && client.fails == 0 && client.plants == hostPlants && client.family == 2 &&
                       client.tick == 1 && client.sprinkler == 1 && client.spawner == 1 && client.pine == 1 && client.glow == 1 &&
                       f1 == 1;
-    ue_wrap::log::Write(pass ? ue_wrap::log::Level::Info : ue_wrap::log::Level::Warn,
+    UE_LOG_AT(pass ? ue_wrap::log::Level::Info : ue_wrap::log::Level::Warn,
                         "plant-state: VERDICT %hs host=%d client=%d plants=%zu/%zu family=%d tick=%d sprinkler=%d spawner=%d "
                         "pine=%d glow=%d f1=%d",
                         pass ? "PASS" : "FAIL", Fails(), client.fails, hostPlants, client.plants, client.family,

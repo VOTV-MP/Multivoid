@@ -185,7 +185,7 @@ public:
             g_cliTotal = r->totalBytes;
             g_cliState = ClientState::ReadySlotWritten;
         }
-        UE_LOGI("save_transfer: host save written as '%ls' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
+        UE_LOGI("save_transfer: host save written as '%s' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
                 "-- ready to load", ue_wrap::log::Text(dst.wstring()).c_str(), static_cast<size_t>(r->totalBytes - r->sidecarBytes), r->totalBytes,
                 r->sidecarBytes);
         UE_LOGI("save_transfer: received %zu bytes in %lld ms", static_cast<size_t>(r->totalBytes),
@@ -237,7 +237,7 @@ void SetClientSession(coop::net::Session* session) { g_session = session; }
 
 void DeleteFileLogged(const fs::path& p) {
     std::error_code ec;
-    if (fs::remove(p, ec)) UE_LOGI("save_transfer: deleted '%ls'", ue_wrap::log::Text(p.wstring()).c_str());
+    if (fs::remove(p, ec)) UE_LOGI("save_transfer: deleted '%s'", ue_wrap::log::Text(p.wstring()).c_str());
 }
 
 std::wstring CoopSlotName() { return CoopSlotFileNameNoExt_(); }

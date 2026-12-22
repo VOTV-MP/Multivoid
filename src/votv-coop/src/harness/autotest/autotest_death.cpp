@@ -189,7 +189,7 @@ Prior RunPriorDeath(int k, int prior) {
     const Prior r = (!sawDead || !ended || !*readable) ? Prior::Inconclusive
                     : *onScreen == 0                    ? Prior::Clean
                                                         : Prior::Dirty;
-    ::ue_wrap::log::Write(r == Prior::Clean ? ::ue_wrap::log::Level::Info : ::ue_wrap::log::Level::Warn,
+    UE_LOG_AT(r == Prior::Clean ? ::ue_wrap::log::Level::Info : ::ue_wrap::log::Level::Warn,
                           "death_test: prior death %d of %d -- dead=%d cleanup ended=%d after %llu ms; "
                           "blackScreen_C live=%d on viewport=%d (readable=%d)",
                           k + 1, prior, sawDead ? 1 : 0, ended ? 1 : 0,

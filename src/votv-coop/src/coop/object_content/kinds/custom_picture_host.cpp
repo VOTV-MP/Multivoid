@@ -110,7 +110,7 @@ void Drop(const Job& job, const char* why, bool final = false, bool gone = false
     Unlearn(key);
     if (final && g_barred.size() < kBarredMax) {
         g_barred.push_back(key);
-        UE_LOGW("custom_picture: the host's picture '%ls' (list %u) is not announced and is not read again until its next importAssets -- %s",
+        UE_LOGW("custom_picture: the host's picture '%s' (list %u) is not announced and is not read again until its next importAssets -- %s",
                 ue_wrap::log::Text(job.name).c_str(), static_cast<unsigned>(job.list), why);
     } else if (gone) {
         if (++g_droppedGone <= kDropSaid)

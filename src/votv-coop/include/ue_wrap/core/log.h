@@ -14,6 +14,7 @@
 
 #include <cstdarg>
 #include <cstddef>
+#include <cstdio>   // printf, for UE_LOG_AT
 #include <deque>
 #include <string>
 #include <string_view>
@@ -139,6 +140,11 @@ size_t StripMarks(std::string_view line, char* out, size_t cap);
 
 }  // namespace ue_wrap::log
 
-#define UE_LOGI(...) ::ue_wrap::log::Write(::ue_wrap::log::Level::Info, __VA_ARGS__)
-#define UE_LOGW(...) ::ue_wrap::log::Write(::ue_wrap::log::Level::Warn, __VA_ARGS__)
-#define UE_LOGE(...) ::ue_wrap::log::Write(::ue_wrap::log::Level::Error, __VA_ARGS__)
+// Write is variadic, so the compiler cannot match its format to its arguments, and a wide value under %s, or a marked
+// (narrow) one under %ls, prints other bytes than the value and reads past its end. The branch that never runs hands both to
+// printf, which it does check when the format is a literal or a constexpr array: a mismatch does not build (/we4477 and its kin, CMakeLists.txt).
+#define UE_LOG_AT(level, ...) \
+    (false ? static_cast<void>(::std::printf(__VA_ARGS__)) : ::ue_wrap::log::Write(level, __VA_ARGS__))
+#define UE_LOGI(...) UE_LOG_AT(::ue_wrap::log::Level::Info, __VA_ARGS__)
+#define UE_LOGW(...) UE_LOG_AT(::ue_wrap::log::Level::Warn, __VA_ARGS__)
+#define UE_LOGE(...) UE_LOG_AT(::ue_wrap::log::Level::Error, __VA_ARGS__)

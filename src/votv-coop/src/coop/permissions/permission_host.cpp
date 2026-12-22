@@ -132,7 +132,7 @@ void OnHostStart(const std::wstring& serverDir, std::string serverId) {
         const LoadReport report = LoadStore(dir, fresh->model);
         for (const std::string& problem : report.problems) UE_LOGW("permissions: %s", ue_wrap::log::Text(problem).c_str());
         if (ShouldLoad(report)) {
-            UE_LOGI("permissions: loaded %d group(s), %d user(s) from %ls", report.groups, report.users,
+            UE_LOGI("permissions: loaded %d group(s), %d user(s) from %s", report.groups, report.users,
                     ue_wrap::log::Text(dir.wstring()).c_str());   // the folder's name is the server's id, made from the host's nick
         } else {
             fresh->model = Model();

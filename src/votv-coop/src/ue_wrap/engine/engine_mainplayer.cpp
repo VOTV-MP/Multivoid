@@ -105,7 +105,7 @@ bool WarmupPhcReleaseCache() {
     const bool ok = ResolvePhcReleaseCached();
     if (ok) {
         UE_LOGI("engine::WarmupPhcReleaseCache: PHC.ReleaseComponent cached @ %p (cls @ %p)",
-                g_phcReleaseFnCache, g_phcClsCache);
+                g_phcReleaseFnCache, g_phcClsCache.Raw());
     } else {
         UE_LOGW("engine::WarmupPhcReleaseCache: PHC class or UFunction not loaded yet -- will retry on next caller");
     }
