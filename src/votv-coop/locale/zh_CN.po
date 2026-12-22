@@ -2144,6 +2144,10 @@ msgstr "没有匹配的服务器"
 msgid "No servers right now"
 msgstr "目前没有服务器"
 
+#: src/coop/voice/voice_chat.cpp
+msgid "No sound output found: you can't hear other players' voices."
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
@@ -2545,10 +2549,8 @@ msgid "Push to talk needs a key."
 msgstr "按键说话需要设置一个按键。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-#| msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
-msgid "Push to talk: you are heard while you hold the key (Settings, Binds). Open mic: whenever you are louder than the activation level."
-msgstr "按键说话：按住按键时别人才能听到你（设置中的按键绑定）。开放麦克风：只要你的音量高于激活电平。"
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

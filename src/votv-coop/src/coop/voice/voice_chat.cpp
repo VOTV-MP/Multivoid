@@ -114,6 +114,7 @@ bool g_captureOk = false;
 bool g_playbackOk = false;
 bool g_drillNoMic = false;      // [dev] DrillNoMicrophone
 bool g_noMicSaid = false;       // once per run of the game: a player with no microphone knows it after the first line
+bool g_noOutputSaid = false;    // once per run of the game, the same for a sound output that did not open
 std::atomic<bool> g_restartRequested{false};
 // voice.through_game changed (its subscriber raises it); the next Tick in a session switches the output on the game thread.
 std::atomic<bool> g_throughGameChanged{false};
@@ -180,15 +181,25 @@ void StartDevices() {
             g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
 }
 
-// Said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row of
-// the hint feed lives 10 s, so one raised behind the screen would be gone unread.
-void SayNoMicrophoneOnce() {
-    if (g_captureOk || g_noMicSaid || coop::join_progress::Active() || !coop::players::Registry::Get().Local()) return;
-    g_noMicSaid = true;
+// Each said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row
+// of the hint feed lives 10 s, so one raised behind the screen would be gone unread. Playback fails only on our own output
+// device (voice.through_game off).
+void SayMissingDevicesOnce() {
+    const bool noMic = !g_captureOk && !g_noMicSaid;
+    const bool noOutput = !g_playbackOk && !g_noOutputSaid;
+    if ((!noMic && !noOutput) || coop::join_progress::Active() || !coop::players::Registry::Get().Local()) return;
     coop::hint_feed::Style style;
     style.level = 1;
     style.keep = coop::hint_feed::Keep::Transient;
-    coop::hint_feed::Say(l10n::T("No microphone found: other players can't hear you."), coop::hint_feed::Kind::Presence, style);
+    if (noMic) {
+        g_noMicSaid = true;
+        coop::hint_feed::Say(l10n::T("No microphone found: other players can't hear you."), coop::hint_feed::Kind::Presence, style);
+    }
+    if (noOutput) {
+        g_noOutputSaid = true;
+        coop::hint_feed::Say(l10n::T("No sound output found: you can't hear other players' voices."),
+                             coop::hint_feed::Kind::Presence, style);
+    }
 }
 
 void PublishUiSnapshot(coop::net::Session* s) {
@@ -432,7 +443,7 @@ void Tick() {
     }
     if (s->connected() && (!g_sentOnce || muted != g_sentMuted || disabled != g_sentDisabled)) SendLocalState(s);
 
-    SayNoMicrophoneOnce();
+    SayMissingDevicesOnce();
     PublishUiSnapshot(s);
 }
 

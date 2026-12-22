@@ -69,6 +69,8 @@ The player's own voice shows as a line in the lower left corner, above the vital
 (whisper)`, `You (radio)`, `Your microphone is muted`, or `No microphone` while a talk key is held and no microphone
 opened. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
 with no microphone has no capture thread to read the key, so the game thread reads it (`coop/voice/voice_chat`).
+A player whose microphone did not open, or whose sound output did not (only the own-device path, with
+`voice.through_game` off, can fail so), is told in the feed, each once per run of the game `[?]`.
 
 A talk spurt opens on a speaker's first frame that is not silence and ends on 300 milliseconds of
 silent frames, 300 milliseconds without a frame, the speaker's stop frame, the end or birth of the

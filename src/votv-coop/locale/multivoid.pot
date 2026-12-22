@@ -1826,6 +1826,10 @@ msgstr ""
 msgid "No servers right now"
 msgstr ""
 
+#: src/coop/voice/voice_chat.cpp
+msgid "No sound output found: you can't hear other players' voices."
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr ""
@@ -2151,7 +2155,7 @@ msgid "Push to talk needs a key."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: you are heard while you hold the key (Settings, Binds). Open mic: whenever you are louder than the activation level."
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
