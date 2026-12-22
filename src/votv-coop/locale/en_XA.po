@@ -1337,6 +1337,12 @@ msgstr "[[No game with this code on the selected server list.]]"
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
 
+msgid "No microphone found: other players can't hear you."
+msgstr "[[No microphone found: other players can't hear you.]]"
+
+msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
+msgstr "[[No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat.]]"
+
 msgid "No output device -- you can't hear voice."
 msgstr "[[No output device -- you can't hear voice.]]"
 
@@ -2692,6 +2698,9 @@ msgstr "[[Whether the server list shows who is playing on this server, and a nam
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join.]]"
 
+msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
+msgstr "[[While it is muted, nobody hears you. A key for it can be set in Settings, under Binds.]]"
+
 msgid "Whisper"
 msgstr "[[Whisper]]"
 
@@ -2824,6 +2833,9 @@ msgstr "[[Your saved keybinds are off: the game's own key list could not be read
 
 msgid "Your turn on this board has ended."
 msgstr "[[Your turn on this board has ended.]]"
+
+msgid "Your voice"
+msgstr "[[Your voice]]"
 
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
@@ -3062,6 +3074,9 @@ msgstr "[[nearest player]]"
 
 msgid "new"
 msgstr "[[new]]"
+
+msgid "no microphone"
+msgstr "[[no microphone]]"
 
 msgid "noiser_C x3 (alien noises)"
 msgstr "[[noiser_C x3 (alien noises)]]"

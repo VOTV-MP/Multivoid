@@ -107,6 +107,7 @@ ALLOWLIST = [
     "src/coop/session/host_state.cpp",
     "src/coop/session/player_handshake_version.cpp",
     "src/coop/session/server_settings_sync.cpp",
+    "src/coop/voice/voice_chat.cpp",
     "src/coop/session/session_join.cpp",
     "src/coop/session/session_manager.cpp",
     "src/coop/session/session_update_check.cpp",

@@ -1877,7 +1877,7 @@ msgstr "Заглушить для меня"
 msgid "Mute microphone"
 msgstr "Выключить микрофон"
 
-#: src/ui/voice_panel.cpp
+#: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
 #, fuzzy
 msgid "Mute my microphone"
 msgstr "Выключить мой микрофон"
@@ -2027,6 +2027,14 @@ msgstr "В выбранном списке серверов нет игры с �
 #, fuzzy
 msgid "No microphone -- voice is receive-only."
 msgstr "Нет микрофона -- голос только принимается."
+
+#: src/coop/voice/voice_chat.cpp
+msgid "No microphone found: other players can't hear you."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
+msgstr ""
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -4200,6 +4208,10 @@ msgstr "Показывает ли список серверов, кто игра
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr "Показывает ли список серверов ваше имя рядом с сервером, на котором вы играете, и может ли поиск по имени вас найти. Настройка самого сервера тоже действует: ваше имя показывается, только если разрешают оба. Она отправляется при входе, поэтому изменение вступит в силу со следующего входа."
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Whisper"
@@ -4419,6 +4431,10 @@ msgstr "Ваши сохранённые назначения клавиш сби
 #, fuzzy
 msgid "Your turn on this board has ended."
 msgstr "Ваша очередь на этой доске закончилась."
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Your voice"
+msgstr ""
 
 #: src/coop/save/save_transfer.cpp
 #, fuzzy, c-format
@@ -4804,6 +4820,10 @@ msgstr "ближайший игрок"
 #, fuzzy
 msgid "new"
 msgstr "новый"
+
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "no microphone"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

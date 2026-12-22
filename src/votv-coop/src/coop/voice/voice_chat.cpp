@@ -4,8 +4,10 @@
 
 #include "coop/input/input_owner.h"  // IsForeground, OverlayOwnsText -- the cross-process key gate
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/join_progress.h"  // Active: the loading screen is up
 #include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_engine_play.h"
@@ -15,6 +17,8 @@
 
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
+
+#include "l10n/l10n.h"
 
 #include <Windows.h>
 
@@ -68,10 +72,11 @@ WireState g_peerState[coop::net::kMaxPeers];
 bool g_sentMuted = false;
 bool g_sentDisabled = false;
 bool g_sentOnce = false;
-// The own row's mic word follows these two, told whether or not a link is up: a host with nobody joined toggles its mute key
+// The own row's mic word follows these three, told whether or not a link is up: a host with nobody joined toggles its mute key
 // with the page open and sees the word change. The wire send keeps its own edge above.
 bool g_toldMuted = false;
 bool g_toldDisabled = false;
+bool g_toldOpen = false;
 
 // The open Players page's observer of a slot's mic state, and the talking and whispering flags it was
 // last told, so Tick can tell the edge. Game thread only.
@@ -83,7 +88,7 @@ void NotifyMic(int slot) {
     if (g_micObserver && slot >= 0 && slot < coop::net::kMaxPeers) g_micObserver(slot);
 }
 
-// The local player's own row: its mic word reads Muted() and Enabled(), which no wire message carries.
+// The local player's own row: its mic word reads Muted(), Enabled() and MicrophoneOpen(), which no wire message carries.
 void NotifyLocalMic() {
     const uint8_t local = coop::players::Registry::Get().LocalPeerId();
     if (local != coop::players::kPeerIdUnknown) NotifyMic(local);
@@ -110,6 +115,8 @@ std::mutex g_uiMutex;
 UiSnapshot g_uiSnap;
 bool g_captureOk = false;
 bool g_playbackOk = false;
+bool g_drillNoMic = false;      // [dev] DrillNoMicrophone
+bool g_noMicSaid = false;       // once per run of the game: a player with no microphone knows it after the first line
 std::atomic<bool> g_restartRequested{false};
 // voice.through_game changed (its subscriber raises it); the next Tick in a session switches the output on the game thread.
 std::atomic<bool> g_throughGameChanged{false};
@@ -170,10 +177,21 @@ void StartDevices() {
     pc.prebufferFrames = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_prebuffer_frames));
 
     g_playbackOk = g_playback.Start(pc);
-    g_captureOk = g_capture.Start(cc);
+    g_captureOk = !g_drillNoMic && g_capture.Start(cc);
     UE_LOGI("voice_chat: devices (capture=%s playback=%s loopback=%d tone=%d)",
             g_captureOk ? "ok" : "OFF", g_playbackOk ? "ok" : "OFF",
             g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
+}
+
+// Said once the player stands in a world he can see: a joiner has a player long before the loading screen lifts, and a row of
+// the hint feed lives 10 s, so one raised behind the screen would be gone unread.
+void SayNoMicrophoneOnce() {
+    if (g_captureOk || g_noMicSaid || coop::join_progress::Active() || !coop::players::Registry::Get().Local()) return;
+    g_noMicSaid = true;
+    coop::hint_feed::Style style;
+    style.level = 1;
+    style.keep = coop::hint_feed::Keep::Transient;
+    coop::hint_feed::Say(l10n::T("No microphone found: other players can't hear you."), coop::hint_feed::Kind::Presence, style);
 }
 
 void PublishUiSnapshot(coop::net::Session* s) {
@@ -408,13 +426,15 @@ void Tick() {
     // ever lands.
     const bool muted = g_capture.Muted();
     const bool disabled = !g_enabled;
-    if (muted != g_toldMuted || disabled != g_toldDisabled) {
+    if (muted != g_toldMuted || disabled != g_toldDisabled || g_captureOk != g_toldOpen) {
         g_toldMuted = muted;
         g_toldDisabled = disabled;
+        g_toldOpen = g_captureOk;
         NotifyLocalMic();
     }
     if (s->connected() && (!g_sentOnce || muted != g_sentMuted || disabled != g_sentDisabled)) SendLocalState(s);
 
+    SayNoMicrophoneOnce();
     PublishUiSnapshot(s);
 }
 
@@ -526,6 +546,11 @@ VoiceIcon LocalHudIcon() {
 bool Enabled() { return g_enabled && g_started; }
 bool Muted() { return g_capture.Muted(); }
 void SetMuted(bool m) { g_capture.SetMuted(m); }
+bool MicrophoneOpen() { return g_started && g_captureOk; }
+void DrillNoMicrophone(bool on) {
+    g_drillNoMic = on;
+    RequestDevicesRestart();
+}
 float MicLevelDb() { return g_capture.MicLevelDb(); }
 float MasterVolume() { return g_playback.MasterVolume(); }
 uint32_t Reopens() { return g_reopens.load(); }

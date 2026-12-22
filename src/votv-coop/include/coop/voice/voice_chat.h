@@ -58,7 +58,7 @@ void OnVoiceState(const coop::net::VoiceStatePayload& p, uint8_t senderSlot);
 
 // One observer of a slot's mic state, for the open Players page; nullptr clears. Game thread, a function pointer.
 // Called after a slot's muted or voice-disabled flag is written (OnVoiceState, a slot or the session leaving), when the
-// local player's own mute or voice switch changes, and from Tick when a peer's talking or whispering flag changes (a
+// local player's own mute, voice switch or open microphone changes, and from Tick when a peer's talking or whispering flag changes (a
 // 250 ms clock with nothing written: a stated poll, 16 slots, only while an observer is set).
 void SetMicObserver(void (*fn)(int slot));
 
@@ -86,6 +86,8 @@ int KeyOfToken(const std::string& token);
 
 bool  Muted();
 void  SetMuted(bool m);
+// Whether this process's microphone is open: false when no capture device opened, so the others hear nothing. Game thread.
+bool  MicrophoneOpen();
 float MicLevelDb();
 float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
@@ -123,5 +125,7 @@ float SlotVolume(int slot);
 coop::voice::SlotCounts DrillCountsOf(int slot);
 void DrillBurst(int frames, bool radio);
 bool DrillBurstIdle();
+// The devices reopen as on a machine with no microphone (true), or as they are (false).
+void DrillNoMicrophone(bool on);
 
 }  // namespace coop::voice_chat

@@ -10,6 +10,7 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/asset_load.h"
@@ -184,6 +185,8 @@ const wchar_t* MicWord(const M::Entry& e, std::wstring& out, FLinearColor& col) 
     col = NS::Dim();
     if (e.voiceDisabled) { out = Wide(l10n::T("voice off")); return out.c_str(); }
     if (e.isLocal) {
+        // The drill's red leaves the missing microphone out, so the card says "mic on" to a player nobody can hear.
+        if (e.micMissing && !dev::Red("ownmic")) { out = Wide(l10n::T("no microphone")); return out.c_str(); }
         if (e.micMuted) { out = Wide(l10n::T("mic muted")); return out.c_str(); }
         out = Wide(l10n::T("mic on"));
         col = NS::Text();

@@ -1855,7 +1855,7 @@ msgstr "为我静音"
 msgid "Mute microphone"
 msgstr "静音麦克风"
 
-#: src/ui/voice_panel.cpp
+#: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
 
@@ -1998,6 +1998,14 @@ msgstr "所选服务器列表中没有使用此加入码的游戏。"
 #, fuzzy
 msgid "No microphone -- voice is receive-only."
 msgstr "没有麦克风——语音只能接收。"
+
+#: src/coop/voice/voice_chat.cpp
+msgid "No microphone found: other players can't hear you."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
+msgstr ""
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -4152,6 +4160,10 @@ msgstr "服务器列表是否显示谁正在这个服务器上玩，以及按名
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效。"
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Whisper"
@@ -4370,6 +4382,10 @@ msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列
 #, fuzzy
 msgid "Your turn on this board has ended."
 msgstr "你在这块白板上的回合已结束。"
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Your voice"
+msgstr ""
 
 #: src/coop/save/save_transfer.cpp
 #, fuzzy, c-format
@@ -4747,6 +4763,10 @@ msgstr "最近的玩家"
 #, fuzzy
 msgid "new"
 msgstr "新"
+
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "no microphone"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

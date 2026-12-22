@@ -1,5 +1,5 @@
 // coop/dev/pause_players_drill_solo.cpp -- the arms the host runs alone on the Players page: open, perf, stale, armtwice,
-// reconcile, resume, joinleave, clipboard, listed and highlight. See coop/dev/pause_players_drill.h.
+// reconcile, resume, joinleave, clipboard, listed, highlight and ownmic. See coop/dev/pause_players_drill.h.
 
 #include "pause_players_drill_detail.h"
 
@@ -8,7 +8,9 @@
 #include "coop/commands/command_sync.h"
 #include "coop/dev/posted_click.h"
 #include "coop/input/clipboard.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/session/host_state.h"
+#include "coop/voice/voice_chat.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/native_screen.h"
 #include "ui/pause_players/pause_players.h"
@@ -16,6 +18,7 @@
 #include "ui/pause_players/pause_players_model.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -501,6 +504,88 @@ Res HighlightJudge() {
     return Res::Wait;
 }
 
+// ---- ownmic ----------------------------------------------------------------------------------------------------------------
+// The player's own row. Its microphone is the test tone's (voice.test_tone=1), so the arm needs no device; the tone goes away
+// through voice_chat's own reopen, as on a machine with no microphone.
+
+uint32_t g_reopens0 = 0;
+uint64_t g_hintSeq0 = 0;
+
+namespace VC = coop::voice_chat;
+
+// The mute check's row as Slate holds it: shown (0) or collapsed (1); -1 when it did not read.
+int MuteRowVisibility() {
+    Dev::VolumeView v;
+    Dev::VolumeViewNow(v);
+    const std::optional<uint8_t> vis = v.muteBox ? U::WidgetVisibility(v.muteBox) : std::nullopt;
+    return vis ? *vis : -1;
+}
+
+Res PickOwnCard() {
+    const M::Entry* e = M::At(0);
+    if (!e || !e->isLocal || !VC::Enabled() || !VC::MicrophoneOpen() || VC::Muted()) {
+        Invalid("the first row is not the player's own with an open, unmuted microphone (voice.test_tone=1 opens one)");
+        return Res::Wait;
+    }
+    if (Press(Dev::CardButton(0), "the player's own card") == Res::Wait) return Res::Wait;
+    if (Dev::CardMic(0) != L"mic on") {
+        Fail("the microphone is open and unmuted and the player's own card does not say 'mic on'");
+        return Res::Wait;
+    }
+    if (const int vis = MuteRowVisibility(); vis != 0) {
+        FinishF(RV::Outcome::Fail, "the own row is picked with an open microphone and its mute check is not shown (visibility %d)", vis);
+        return Res::Wait;
+    }
+    return Res::Done;
+}
+
+Res PressOwnMute() { return Press(Dev::MuteButton(), "the mute check on the player's own row"); }
+
+Res OwnMuted() {
+    if (!VC::Muted() || Dev::CardMic(0) != L"mic muted") {
+        FinishF(RV::Outcome::Fail, "Mute my microphone was pressed: muted=%d, and the card %s 'mic muted'", VC::Muted() ? 1 : 0,
+                Dev::CardMic(0) == L"mic muted" ? "says" : "does not say");
+        return Res::Wait;
+    }
+    return Res::Done;
+}
+
+Res OwnUnmuted() {
+    if (VC::Muted() || Dev::CardMic(0) != L"mic on") {
+        FinishF(RV::Outcome::Fail, "the second press: muted=%d, and the card %s 'mic on'", VC::Muted() ? 1 : 0,
+                Dev::CardMic(0) == L"mic on" ? "says" : "does not say");
+        return Res::Wait;
+    }
+    g_hintSeq0 = coop::hint_feed::NewestSeq();
+    g_reopens0 = VC::Reopens();
+    VC::DrillNoMicrophone(true);
+    return Res::Done;
+}
+
+Res OwnMissing() {
+    if (VC::Reopens() == g_reopens0) return Res::Wait;
+    if (Dev::CardMic(0) != L"no microphone") {
+        Fail("no microphone is open and the player's own card does not say 'no microphone'");
+        return Res::Wait;
+    }
+    if (const int vis = MuteRowVisibility(); vis != 1) {
+        FinishF(RV::Outcome::Fail, "no microphone is open and the mute check still stands on the own row (visibility %d)", vis);
+        return Res::Wait;
+    }
+    return Res::Done;
+}
+
+Res OwnToldOnce() {
+    if (coop::hint_feed::CountEmitted("No microphone found", g_hintSeq0) == 0) return Res::Wait;
+    Finish(RV::Outcome::Pass, "the own card said mic on, muted by the page's check, on again, and no microphone; the hint feed told it");
+    return Res::Wait;
+}
+
+const Step kOwnMic[] = {PP_PRE, PP_OPENPAGE,
+    {"the own card to take a press", &PickOwnCard, kBoundMs}, {"the mute check to take a press", &PressOwnMute, kBoundMs},
+    {"the mute to be judged", &OwnMuted, kBoundMs}, {"the mute check to take a second press", &PressOwnMute, kBoundMs},
+    {"the second press to be judged", &OwnUnmuted, kBoundMs}, {"the devices to reopen without a microphone", &OwnMissing, kBoundMs},
+    {"the hint feed's line", &OwnToldOnce, kBoundMs}};
 const Step kOpen[] = {PP_PRE, PP_OPENPAGE,
     {"the menu's resume", &OpenCallResume, kBoundMs}, {"the resume watch to fire", &OpenJudge, kBoundMs}};
 const Step kPerf[] = {PP_PRE, PP_OPENPAGE, {"the cost samples", &PerfJudge, kBoundMs}};
@@ -549,7 +634,7 @@ struct Arm {
 const Arm kArms[] = {ARM("open", kOpen), ARM("perf", kPerf), ARM("stale", kStale), ARM("armtwice", kArm), ARM("armkeep", kArm),
                      ARM("armtwice_crem", kArmCrem),
                      ARM("reconcile", kReconcile), ARM("resume", kResume), ARM("joinleave", kJoinLeave),
-                     ARM("clipboard", kClipboard), ARM("listed", kListed), ARM("highlight", kHighlight)};
+                     ARM("clipboard", kClipboard), ARM("listed", kListed), ARM("highlight", kHighlight), ARM("ownmic", kOwnMic)};
 
 }  // namespace
 

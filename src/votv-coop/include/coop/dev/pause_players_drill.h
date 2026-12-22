@@ -19,10 +19,10 @@
 //   reconcile  Players, the game's Settings, its Back, Players shows the page
 //   resume     the menu's resume with the page up closes it and drops the pick; the next open starts clean
 //   joinleave  synthetic rows joining and leaving move the count line and drop the pick
-//   clipboard  Copy of a stored test code reads back from the clipboard with the history and cloud exclusions present; the
-//              60 s clear empties it; a clipboard changed meanwhile is left alone
+//   clipboard  Copy of a test code reads back with the exclusions; the 60 s clear empties it, or leaves a changed clipboard alone
 //   listed     the toggle hides and re-lists the game
 //   highlight  the Players button's tint and its label's colour equal Help & Info's at each of 20 label changes
+//   ownmic     the own row's check mutes and unmutes the microphone; with none open the check goes, and the card and one hint say so
 // The two-peer arms (restore, volume, valuebox, perm, sessionend, identity, look) are told in pause_players_drill_peers.cpp.
 // Each `<arm>_red` switches off the production path the arm tests and must say FAIL at the event that decides it.
 

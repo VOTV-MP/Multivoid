@@ -32,7 +32,7 @@ bool Same(const Entry& a, const Entry& b) {
     return a.slot == b.slot && a.playerNo == b.playerNo && a.nick == b.nick && a.skin == b.skin && a.color == b.color &&
            a.ping == b.ping && a.link == b.link && a.isHost == b.isHost && a.isLocal == b.isLocal &&
            a.worldReady == b.worldReady && a.talking == b.talking && a.whispering == b.whispering &&
-           a.micMuted == b.micMuted && a.voiceDisabled == b.voiceDisabled;
+           a.micMuted == b.micMuted && a.micMissing == b.micMissing && a.voiceDisabled == b.voiceDisabled;
 }
 
 int IndexOfSlot(int slot) {
@@ -48,6 +48,7 @@ void ReadVoice(Entry& e) {
     if (e.isLocal) {
         e.micMuted = coop::voice_chat::Muted();
         e.voiceDisabled = !coop::voice_chat::Enabled();
+        e.micMissing = !e.voiceDisabled && !coop::voice_chat::MicrophoneOpen();
         e.talking = false;
         e.whispering = false;
         return;

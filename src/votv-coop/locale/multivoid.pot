@@ -1605,7 +1605,7 @@ msgstr ""
 msgid "Mute microphone"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
+#: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
 msgid "Mute my microphone"
 msgstr ""
 
@@ -1726,6 +1726,14 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "No microphone -- voice is receive-only."
+msgstr ""
+
+#: src/coop/voice/voice_chat.cpp
+msgid "No microphone found: other players can't hear you."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -3497,6 +3505,10 @@ msgstr ""
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Whisper"
 msgstr ""
@@ -3672,6 +3684,10 @@ msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Your turn on this board has ended."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Your voice"
 msgstr ""
 
 #: src/coop/save/save_transfer.cpp
@@ -3980,6 +3996,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "new"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "no microphone"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp

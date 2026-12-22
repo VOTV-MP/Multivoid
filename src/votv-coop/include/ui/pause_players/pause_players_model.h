@@ -31,6 +31,7 @@ struct Entry {
     bool talking = false;
     bool whispering = false;
     bool micMuted = false;
+    bool micMissing = false;    // the own row only: voice is on and no microphone opened
     bool voiceDisabled = false;
 };
 
