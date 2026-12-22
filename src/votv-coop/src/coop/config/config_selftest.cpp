@@ -164,8 +164,8 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
     const reg::IntRow& P = reg::rows::selftest_runtime_probe;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
-        UE_LOGI("config-selftest: runtime layer skipped -- no data folder");
-        return 0;
+        UE_LOGW("config-selftest: FAIL runtime layer did not run -- no data folder");
+        return 1;
     }
     const std::wstring scratch = dataDir + L"\\multivoid.selftest-runtime.ini";
     const char* const kEnv = "VOTVCOOP_SELFTEST_RUNTIME_PROBE";
@@ -286,8 +286,8 @@ int SelftestFailClosedSession() {
     namespace reg = config_registry;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
-        UE_LOGI("config-selftest: fail-closed session skipped -- no data folder");
-        return 0;
+        UE_LOGW("config-selftest: FAIL fail-closed session did not run -- no data folder");
+        return 1;
     }
     const std::wstring scratch = dataDir + L"\\multivoid.selftest-failclosed.ini";
     int fail = 0;
@@ -334,8 +334,8 @@ int SelftestQuotedValues() {
     namespace reg = config_registry;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();
     if (dataDir.empty()) {
-        UE_LOGI("config-selftest: quoting skipped -- no data folder");
-        return 0;
+        UE_LOGW("config-selftest: FAIL quoting did not run -- no data folder");
+        return 1;
     }
     const std::wstring scratch = dataDir + L"\\multivoid.selftest-quoting.ini";
     const char* const kNick = "net.nick";

@@ -11,8 +11,8 @@
 // SOLO, role-agnostic, no session and no settle needed (file ops, plus the runtime layer's
 // checks 6 and 8, which each drain the game thread; check 6b, the refusal inside a subscriber,
 // rides check 6's drain).
-// Gated by env VOTVCOOP_RUN_CONFIG_SELFTEST="1"; corpus dir from
-// VOTVCOOP_CONFIG_CORPUS_DIR (skipped with a log line when unset).
+// Gated by env VOTVCOOP_RUN_CONFIG_SELFTEST="1". Only the listing of a folder of real ini files needs one named, by
+// VOTVCOOP_CONFIG_CORPUS_DIR; every case that judges runs without it.
 
 #include "harness/autotest.h"
 
@@ -59,9 +59,10 @@ std::string Narrow(const std::wstring& w) {
 
 void RunConfigSelftest() {
     int fail = 0;
+    int cases = 0;   // judged by an expect below; a group that cannot run is a failure, never a silent skip
     const std::string dirA = cfg::ReadEnv("VOTVCOOP_CONFIG_CORPUS_DIR");
     if (dirA.empty()) {
-        UE_LOGI("config-selftest: VOTVCOOP_CONFIG_CORPUS_DIR unset -- corpus half skipped");
+        UE_LOGI("config-selftest: VOTVCOOP_CONFIG_CORPUS_DIR unset -- no corpus is listed");
     } else {
         const std::wstring dir(dirA.begin(), dirA.end());
         WIN32_FIND_DATAW fd = {};
@@ -121,15 +122,24 @@ void RunConfigSelftest() {
             UE_LOGI("config-selftest: absent-file check ok (scan=1)");
         }
     }
-    // ---- T3 writer drills (design section 5, T3 row) -- on a COPY of the
-    // corpus inject file, never the live ini.
-    if (!dirA.empty()) {
-        const std::wstring dir(dirA.begin(), dirA.end());
-        const std::wstring src = dir + L"\\inject.ini";
+    // Every case below writes its own file beside multivoid.ini and deletes it, so none of them waits for a corpus.
+    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    if (dir.empty()) {
+        UE_LOGW("config-selftest: no data folder -- the write, tidy, typed and catalog cases cannot run");
+        ++fail;
+    }
+    // ---- T3 writer drills (design section 5, T3 row) -- on a file of its own, never the live ini.
+    if (!dir.empty()) {
         const std::wstring wrk = dir + L"\\__write_drill__.ini";
-        if (::CopyFileW(src.c_str(), wrk.c_str(), FALSE)) {
+        FILE* made = nullptr;
+        if (_wfopen_s(&made, wrk.c_str(), L"w") == 0 && made) {
+            const std::string longLine = "longline=" + std::string(371, 'x') + "\n";
+            std::fputs("Player_Guid=11111111111111111111111111111111\nplayer_guid=33333333333333333333333333333333\n"
+                       "dup.diff=first\ndup.diff=second\n", made);
+            std::fputs(longLine.c_str(), made);
+            std::fclose(made);
             std::vector<std::string> pre;
-            cfg::SelftestListLines(src, pre);
+            cfg::SelftestListLines(wrk, pre);
             auto countCi = [&](const char* key) {
                 std::vector<std::string> ls;
                 cfg::SelftestListLines(wrk, ls);
@@ -141,6 +151,7 @@ void RunConfigSelftest() {
                 return n;
             };
             auto expect = [&](const char* what, bool ok) {
+                ++cases;
                 if (ok) UE_LOGI("config-selftest: T3 %s ok", what);
                 else { UE_LOGW("config-selftest: T3 FAIL %s", what); ++fail; }
             };
@@ -149,7 +160,7 @@ void RunConfigSelftest() {
             // ini that still carries the line. What is under test is the ini WRITE primitive's
             // case-insensitive first-occurrence targeting, which takes a raw key and knows nothing
             // about the registry; the fixture file supplies both spellings and that is all this
-            // needs. inject.ini has Player_Guid=... ABOVE player_guid=...; writing 'player_guid'
+            // needs. The file has Player_Guid=... ABOVE player_guid=...; writing 'player_guid'
             // must edit the FIRST (case-variant) line in place with canonical spelling -- count
             // stays 2, read-back returns the new value from line 1.
             const char* newGuid = "22222222222222222222222222222222";
@@ -213,15 +224,14 @@ void RunConfigSelftest() {
             }
             ::DeleteFileW(wrk.c_str());
         } else {
-            UE_LOGW("config-selftest: T3 drills skipped -- inject.ini copy failed");
+            UE_LOGW("config-selftest: T3 drills skipped -- their file was not written");
             ++fail;
         }
     }
 
     // ---- arc-2 T3b/T4 drills: section placement, validation refusal, the
     // unified vocabulary -- on a synthetic HEADERED file (the skeleton shape).
-    if (!dirA.empty()) {
-        const std::wstring dir(dirA.begin(), dirA.end());
+    if (!dir.empty()) {
         const std::wstring wrk = dir + L"\\__headered_drill__.ini";
         {
             FILE* f = nullptr;
@@ -232,6 +242,7 @@ void RunConfigSelftest() {
             }
         }
         auto expect = [&](const char* what, bool ok) {
+            ++cases;
             if (ok) UE_LOGI("config-selftest: arc2 %s ok", what);
             else { UE_LOGW("config-selftest: arc2 FAIL %s", what); ++fail; }
         };
@@ -526,12 +537,12 @@ void RunConfigSelftest() {
     // ---- arc-3 C5 typed-resolver drills: absent path -> row DEFAULT, the
     // net.role sentinel triple, range-garbage -> default, and the env-layer
     // control on the live resolver (design class 5).
-    if (!dirA.empty()) {
-        const std::wstring dir(dirA.begin(), dirA.end());
+    if (!dir.empty()) {
         const std::wstring absent = dir + L"\\__no_such_typed__.ini";
         const std::wstring wrk = dir + L"\\__typed_drill__.ini";
         namespace reg = coop::config_registry;
         auto expect = [&](const char* what, bool ok) {
+            ++cases;
             if (ok) UE_LOGI("config-selftest: arc3 %s ok", what);
             else { UE_LOGW("config-selftest: arc3 FAIL %s", what); ++fail; }
         };
@@ -614,16 +625,14 @@ void RunConfigSelftest() {
     // ---- catalog drills: the boot-generated multivoid.ini.example through the
     // six detectors and the round-trip, then seven doctored-copy negative
     // controls, so each detector must PROVE it can fire, plus the locale canary.
-    if (!dirA.empty()) {
-        const std::wstring dir(dirA.begin(), dirA.end());
+    if (!dir.empty()) {
         namespace reg = coop::config_registry;
         auto expect = [&](const char* what, bool ok) {
+            ++cases;
             if (ok) UE_LOGI("config-selftest: arc4 %s ok", what);
             else { UE_LOGW("config-selftest: arc4 FAIL %s", what); ++fail; }
         };
-        if (ue_wrap::paths::ModDataDir().empty()) {
-            UE_LOGI("config-selftest: arc4 catalog drills skipped -- no data folder");
-        } else {
+        {
             // FIRST assert: this BOOT's generation outcome (stale-green channel --
             // surviving old bytes must not pass a failed writer).
             int keys = 0;
@@ -631,7 +640,7 @@ void RunConfigSelftest() {
             expect("catalog generated/up-to-date this boot",
                    gs == cfg::ExampleGen::Regenerated || gs == cfg::ExampleGen::UpToDate);
             expect("catalog key count sane (>= 100)", keys >= 100);
-            const std::wstring live = ue_wrap::paths::ModDataDir() + L"\\multivoid.ini.example";
+            const std::wstring live = dir + L"\\multivoid.ini.example";
             const std::wstring scratch = dir + L"\\__catalog_rt__.ini";
             // The real gate: the LIVE boot-generated bytes verify green.
             expect("catalog verify green on the live boot-generated file",
@@ -752,7 +761,7 @@ void RunConfigSelftest() {
     fail += cfg::SelftestFailClosedSession();
     fail += cfg::SelftestAnnounce();
     fail += cfg::SelftestSettingWords();
-    UE_LOGI("config-selftest: DONE fail=%d", fail);
+    UE_LOGI("config-selftest: DONE fail=%d cases=%d", fail, cases);
 }
 
 DWORD WINAPI ConfigSelftestThread(LPVOID) {
