@@ -24,8 +24,8 @@
 
 namespace ui::server_browser_rows {
 
-// How many rows the table shows at most. Raising it is priced at about a dozen dispatches per painted row, all in one frame,
-// and waits for a measured baseline.
+// How many rows the table shows at most; past it the status asks the player to refine the search. The table's widgets are a
+// window over these rows, so their paint does not grow with this number.
 constexpr int kMaxRows = 64;
 
 // What the list is sorted by. List is the client's own order (proof, name, id), which a Refresh returns to.

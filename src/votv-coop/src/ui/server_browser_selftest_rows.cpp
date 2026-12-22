@@ -5,6 +5,7 @@
 #include "ui/server_browser_actions.h"   // the Connect button the verdicts read
 #include "ui/server_browser_native.h"    // HoveredRow, SelectedRowId -- what the click must change
 #include "ui/server_browser_rows.h"      // ShownRows -- the rows a shot can aim at
+#include "ui/server_browser_table.h"     // the list's buttons by rank
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -87,7 +88,7 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                 const bool haveList = U::WidgetScreenRect(list, ltl, lsz);
                 const bool inList = haveList && cur.x >= ltl.X && cur.x < ltl.X + lsz.X &&
                                     cur.y >= ltl.Y && cur.y < ltl.Y + lsz.Y;
-                // The rows shown: a collapsed row keeps the rect it last painted with.
+                // The rows shown, of which the list holds widgets for a window from its first rank.
                 const int32_t kids = ui::server_browser_rows::ShownRows();
                 UE_LOGW("server_browser_native:   gate -- cursor (%ld,%ld), list rect "
                         "%s(%.0f,%.0f) %.0fx%.0f, contains=%d, children=%d",
@@ -98,8 +99,9 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                 // geometry, and a SizeBox is SelfHitTestInvisible by default and answers 0 whatever
                 // is true.
                 int aimed = -1;
-                for (int32_t i = 0; i < kids; ++i) {
-                    void* kid = U::ChildAt(list, i);
+                const auto& shown = ui::server_browser_table::RowList();
+                for (int32_t i = shown.FirstRank(); i < kids; ++i) {
+                    void* kid = shown.ButtonOfRank(i);
                     ue_wrap::FVector2D rtl{}, rsz{};
                     if (!kid || !U::WidgetScreenRect(kid, rtl, rsz)) continue;
                     // Intersected with the list: a scrolled-out row's stale rect can still contain
@@ -177,8 +179,8 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
             // a line asserting a highlight that is not in it.
             ue_wrap::FVector2D ltl{}, lsz{};
             float scale = 0.f;
-            // The rows shown, not the panel's children: a list the fixture shrank keeps its
-            // collapsed rows, and an aim counted against those lands in empty space.
+            // The rows shown, not the widgets: the list holds widgets for a window of them only, and
+            // an aim counted against those could land in empty space.
             const int32_t rows = ui::server_browser_rows::ShownRows();
             if (!U::WidgetScreenRect(list, ltl, lsz, &scale) || scale <= 0.f ||
                 lsz.Y < kRowPx * scale * 5.f || rows < 5) {

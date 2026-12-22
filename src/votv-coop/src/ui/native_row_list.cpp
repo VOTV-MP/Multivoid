@@ -37,6 +37,17 @@ void Unregister(List* list) {
     lists.erase(std::remove(lists.begin(), lists.end(), list), lists.end());
 }
 
+// A refused bind is final: it is said once, by name, and no list asks again, so a screen that retries its build repeats no
+// line and spawns no rows.
+bool g_bindRefused = false;
+
+bool Catch(void* widget, const wchar_t* property, WC::Handler handler) {
+    if (WC::BindDelegate(widget, property, handler)) return true;
+    g_bindRefused = true;
+    UE_LOGE("native_row_list: the %ls bind was refused -- no windowed list is built from here on", property);
+    return false;
+}
+
 }  // namespace
 
 List::~List() { Unregister(this); }
@@ -90,14 +101,14 @@ void List::HandleUnhovered(void* widget, void* /*params*/) {
 
 void List::HandleScrolled(void* widget, void* params) {
     List* const list = Find(widget, nullptr);
-    if (list && params) list->OnScrolled(*reinterpret_cast<const float*>(params));
+    if (list && params && !list->ignoreScroll_) list->OnScrolled(*reinterpret_cast<const float*>(params));
 }
 
 // ---- building -------------------------------------------------------------------------------------------------------
 
 bool List::Build(void* column, void* barDonor, const Spec& spec) {
     Forget();
-    if (!spec.owner || spec.rowH <= 0.f || spec.listH <= 0.f) return false;
+    if (g_bindRefused || !spec.owner || spec.rowH <= 0.f || spec.listH <= 0.f) return false;
     void* const listBox = NS::Spawn(L"SizeBox", column);
     void* const listOvl = listBox ? NS::Spawn(L"Overlay", listBox) : nullptr;
     void* const scroll = listOvl ? NS::SpawnScrollBox(listOvl, barDonor) : nullptr;
@@ -117,6 +128,7 @@ bool List::Build(void* column, void* barDonor, const Spec& spec) {
     owner_ = spec.owner;
     rowH_ = spec.rowH;
     listH_ = spec.listH;
+    overlay_ = listOvl;
     scroll_ = scroll;
     sizer_ = sizer;
     canvas_ = canvas;
@@ -125,7 +137,7 @@ bool List::Build(void* column, void* barDonor, const Spec& spec) {
     base_ = static_cast<int>(std::ceil(listH_ / rowH_)) + 2;
     entries_.reserve(static_cast<size_t>(unpooled_ ? 128 : base_));
     Live().push_back(this);
-    if (!Grow(base_) || !WC::BindDelegate(scroll_, L"OnUserScrolled", &HandleScrolled)) {
+    if (!Grow(base_) || !Catch(scroll_, L"OnUserScrolled", &HandleScrolled)) {
         Forget();
         return false;
     }
@@ -146,8 +158,8 @@ bool List::Grow(int want) {
         Entry e;
         e.btn = btn;
         entries_.push_back(e);
-        if (!WC::BindClicked(btn, &HandleClicked) || !WC::BindDelegate(btn, L"OnHovered", &HandleHovered) ||
-            !WC::BindDelegate(btn, L"OnUnhovered", &HandleUnhovered))
+        if (!Catch(btn, L"OnClicked", &HandleClicked) || !Catch(btn, L"OnHovered", &HandleHovered) ||
+            !Catch(btn, L"OnUnhovered", &HandleUnhovered))
             return false;
     }
     return true;
@@ -159,7 +171,7 @@ void List::Forget() {
     Unregister(this);
     entries_.clear();
     owner_ = nullptr;
-    scroll_ = sizer_ = canvas_ = hover_ = nullptr;
+    overlay_ = scroll_ = sizer_ = canvas_ = hover_ = nullptr;
     life_.Reset();
     sized_ = -1.f;
     first_ = 0;
@@ -225,7 +237,7 @@ void List::ApplyWindow(bool all) {
 }
 
 void List::Refresh() {
-    if (!scroll_) return;
+    if (!life_.Alive()) return;
     const int count = owner_->Count();
     if (unpooled_ && !Grow(std::max(count, base_))) {
         UE_LOGE("native_row_list: the unpooled list could not grow to %d entries", count);
@@ -245,7 +257,7 @@ void List::Refresh() {
 }
 
 void List::OnScrolled(float offset) {
-    if (!scroll_) return;
+    if (!life_.Alive()) return;
     const int first = FirstAt(offset, owner_->Count());
     if (first == first_) return;
     first_ = first;
@@ -253,7 +265,7 @@ void List::OnScrolled(float offset) {
 }
 
 bool List::DevScrollTo(float offset) {
-    if (!scroll_) return false;
+    if (!life_.Alive()) return false;
     const int before = first_;
     U::SetScrollOffset(scroll_, offset);
     OnScrolled(offset);
@@ -261,7 +273,7 @@ bool List::DevScrollTo(float offset) {
 }
 
 bool List::ScrollToRank(int rank) {
-    if (!scroll_) return false;
+    if (!life_.Alive()) return false;
     const int count = owner_->Count();
     float offset = 0.f;
     if (rank < 0 || rank >= count || !U::ScrollOffset(scroll_, offset)) return false;
@@ -281,12 +293,13 @@ bool List::ScrollToRank(int rank) {
 // ---- rows -----------------------------------------------------------------------------------------------------------
 
 void List::RebindRank(int rank) {
-    if (!scroll_ || rank < 0 || entries_.empty()) return;
+    if (!life_.Alive() || rank < 0 || entries_.empty()) return;
     const int entry = rank % LiveEntries();
     if (entries_[static_cast<size_t>(entry)].rank == rank) BindEntry(entry, rank);
 }
 
 void List::RepaintAll() {
+    if (!life_.Alive()) return;
     for (int i = 0; i < LiveEntries(); ++i)
         if (entries_[static_cast<size_t>(i)].rank != -1) PaintEntry(i);
 }
@@ -308,13 +321,13 @@ void List::SetHover(void* button, bool on) {
 }
 
 void* List::ButtonOfRank(int rank) const {
-    if (!scroll_ || rank < 0 || entries_.empty()) return nullptr;
+    if (!life_.Alive() || rank < 0 || entries_.empty()) return nullptr;
     const Entry& e = entries_[static_cast<size_t>(rank) % entries_.size()];
     return e.rank == rank ? e.btn : nullptr;
 }
 
 int List::RankOfButton(void* button) const {
-    if (!button) return -1;
+    if (!button || !life_.Alive()) return -1;
     for (const Entry& e : entries_)
         if (e.btn == button) return e.rank;
     return -1;

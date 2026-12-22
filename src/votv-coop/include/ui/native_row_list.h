@@ -52,11 +52,16 @@ public:
 
     // Builds the list into `column`, a VerticalBox: a `listH` high box, the scroll box wearing the game's bar (cloned from
     // `barDonor`), the sizer, the canvas and the entries, every one collapsed, with their click, hover, unhover and the
-    // box's scroll bound. False, the list left forgotten, when a widget did not spawn or a bind was refused.
+    // box's scroll bound. False, the list left forgotten, when a widget did not spawn or a bind was refused; a refused bind
+    // is final, and every later Build answers false at once.
     bool Build(void* column, void* barDonor, const Spec& spec);
     // The widgets died with their menu: drops every pointer and the event rows. Idempotent.
     void Forget();
-    bool Built() const { return scroll_ != nullptr; }
+    bool Built() const { return life_.Alive(); }
+    // The scroll box the rows live in, and the overlay it fills, where a screen puts a sentence over the list; null before
+    // Build and once the widgets are dead. The verbs below do nothing on a dead list.
+    void* Scroll() const { return life_.Get(); }
+    void* Overlay() const { return life_.Alive() ? overlay_ : nullptr; }
 
     // The rows' count or order changed: the sizer takes `count x rowH`, the scroll offset clamps, and every entry in the
     // window is rebound.
@@ -84,6 +89,9 @@ public:
     void DevSetUnpooled(bool on) { unpooled_ = on; }
     // [dev] The list scrolled as a wheel step does: the box's offset set and the window rebound. True when the window moved.
     bool DevScrollTo(float offset);
+    // [dev] The scroll red arm: the box's OnUserScrolled is caught and dropped, so a wheel moves the box and not the rows,
+    // which is what a rows-follow check must catch. Set before Build.
+    void DevIgnoreScrollEvent(bool on) { ignoreScroll_ = on; }
 
 private:
     struct Entry {
@@ -112,6 +120,7 @@ private:
     void  OnScrolled(float offset);
 
     Owner*                owner_ = nullptr;
+    void*                 overlay_ = nullptr;
     void*                 scroll_ = nullptr;
     void*                 sizer_ = nullptr;
     void*                 canvas_ = nullptr;
@@ -126,6 +135,7 @@ private:
     std::string           lastKey_;
     uint64_t              lastClickMs_ = 0;
     bool                  unpooled_ = false;
+    bool                  ignoreScroll_ = false;
 };
 
 }  // namespace ui::native_row_list

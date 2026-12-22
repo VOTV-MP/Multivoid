@@ -29,7 +29,8 @@ names the button and a widget function the game never dispatches, and one interc
 (`ue_wrap/engine/widget_click`) hands the call to the button's callback and cancels it, while any other
 widget's call passes untouched. Join a game opens the native server browser (`ui/server_browser_native`), shaped like the game's Settings
 window: 900x700, a title band, a top strip (the master tabs, a search box, Refresh), a table of 32 px
-rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
+rows with a sortable header (`ui/server_browser_table`, the rows in the windowed list the Players page
+shares, `ui/native_row_list`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
 About with the name, the day, the version and the host's description, then the folding Players and More info
 sections, one open at a time; the players and the description come from the master's detail of the picked row,

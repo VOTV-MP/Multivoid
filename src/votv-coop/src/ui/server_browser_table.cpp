@@ -8,15 +8,13 @@
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"       // the one owner of text encoding
 #include "ui/native_screen.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/server_browser_rows.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
 
-#include <windows.h>
-
-#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -38,9 +36,8 @@ using NS::kCenter;
 using NS::kLeft;
 using NS::kJustLeft;
 
-// Slate units, in 1080p. The row is the Settings strip: 32 high, a 2 px divider, no gap.
+// Slate units, in 1080p. The row is the Settings strip: kRowH high, a 2 px divider, no gap.
 constexpr float kHeaderH   = 32.f;
-constexpr float kRowH      = 32.f;
 constexpr float kDividerPx = 2.f;
 constexpr float kLockCellW = 28.f;
 constexpr float kLockGlyph = 18.f;
@@ -70,9 +67,9 @@ struct HeaderParts {
     int   arrow = -1;       // 0 none, 1 up (ascending), 2 down (descending), -1 not yet drawn
 };
 
-// One shown row: its widgets, and what it was last drawn as, so a repaint costs a dispatch only where something changed.
+// One entry of the list: its widgets, and what it was last drawn as, so a repaint costs a dispatch only where something
+// changed.
 struct RowW {
-    void*       box  = nullptr;
     void*       btn  = nullptr;
     void*       face = nullptr;
     void*       lock = nullptr;
@@ -81,21 +78,14 @@ struct RowW {
     void*       version = nullptr;
     std::string lastName, lastPlayers, lastVersion;
     int         look  = -1;   // the bit set the colours and the fill were last written from
-    int         shown = -1;   // 1 visible, 0 collapsed
 };
 
 // ---- state (game thread only) ----
-void*             g_listOvl = nullptr;
-void*             g_list    = nullptr;   // the UScrollBox holding the rows
-HeaderParts       g_server, g_players;
-std::vector<RowW> g_rowsW;               // grown, never shrunk: rows beyond the shown count are collapsed
-int               g_visible = 0;         // rows actually SHOWN, not the pool's size
-int               g_hoverRow = -1;
-uint64_t          g_painted  = 0;        // the model's stamp last painted
-WC::Handler       g_onRowClicked = nullptr;
-// A double click: the second click on one row within the system's double-click time.
-std::string       g_lastClickId;
-uint64_t          g_lastClickMs = 0;
+HeaderParts               g_server, g_players;
+ui::native_row_list::List g_list;
+std::vector<RowW>         g_rowsW;               // by the list's entry
+uint64_t                  g_painted = 0;         // the model's stamp last painted
+RowClickHandler           g_onRowClicked = nullptr;
 
 // ---- the header ----
 
@@ -220,19 +210,15 @@ void* AddCell(void* hb, float widthPx, int32_t px, void** outText) {
     return box;
 }
 
-// One row: SizeBox(32) -> a flat UButton (the source of the row's hover and click events, drawing nothing of its own) ->
-// UOverlay of the face, the cells and the divider. The images are HitTestInvisible, so the whole strip is the button's.
-bool BuildRow(void* parent, RowW& w) {
-    w = RowW{};
-    void* box = NS::Spawn(L"SizeBox", parent);
-    void* btn = box ? NS::Spawn(L"Button", box) : nullptr;
-    void* ovl = btn ? NS::Spawn(L"Overlay", btn) : nullptr;
+// One row in the list's flat button (the source of the row's hover and click events, drawing nothing of its own): a UOverlay
+// of the face, the cells and the divider. The images are HitTestInvisible, so the whole strip is the button's.
+bool BuildRow(void* btn, RowW& w) {
+    void* ovl = NS::Spawn(L"Overlay", btn);
     void* face = ovl ? NS::Spawn(L"Image", ovl) : nullptr;
     void* hb   = ovl ? NS::Spawn(L"HorizontalBox", ovl) : nullptr;
     void* divBox = ovl ? NS::Spawn(L"SizeBox", ovl) : nullptr;
     void* div    = divBox ? NS::Spawn(L"Image", divBox) : nullptr;
     if (!div || !hb || !face) return false;
-    U::SetSizeBoxHeight(box, kRowH);
     U::SetImageTintRaw(face, NS::RowBg());
     E::SetWidgetVisibility(face, 3);
     if (void* s = U::AddChild(ovl, face))
@@ -262,9 +248,8 @@ bool BuildRow(void* parent, RowW& w) {
         NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kCellInsetPx, 0.f);
     if (!AddCell(hb, kPlayersW, kCellPx, &w.players) || !AddCell(hb, kVersionW, kCellPx, &w.version)) return false;
 
-    // The button takes the overlay as its one child, flat, and the SizeBox takes the button.
-    if (!U::WrapFlat(btn, ovl) || !U::SetContent(box, btn)) return false;
-    w.box = box;
+    // The button takes the overlay as its one child, flat.
+    if (!U::WrapFlat(btn, ovl)) return false;
     w.btn = btn;
     w.face = face;
     return true;
@@ -284,21 +269,29 @@ void SetText(void* block, std::string& last, const std::string& utf8) {
     E::SetWidgetText(block, w.c_str());
 }
 
-// Draws one row from its lobby. Text is written when it changed, colours and the fill when the look changed.
-void PaintRow(RowW& w, const Row& r, bool picked, bool hovered) {
-    const bool stale    = rows::AgeNowSec(r) > kStaleSec;
-    const bool mismatch = sm::VersionMismatchTier(r.game, r.proto, r.gameBuild) != sm::VersionTier::Compatible;
-    const bool full     = r.Full();
-    const bool own      = !sm::OwnLobbyId().empty() && r.lobbyId == sm::OwnLobbyId();
+bool Mismatch(const Row& r) {
+    return sm::VersionMismatchTier(r.game, r.proto, r.gameBuild) != sm::VersionTier::Compatible;
+}
+
+// A row's words, each written only when it changed.
+void WriteRow(RowW& w, const Row& r) {
+    const bool own = !sm::OwnLobbyId().empty() && r.lobbyId == sm::OwnLobbyId();
     std::string nameText = r.name;
     // The tag is its own msgid: a name has no place in a translator's sentence, and a long name must never cut the tag off.
     if (own) { nameText += "   "; nameText += l10n::T("(your server)"); }
     SetText(w.name, w.lastName, nameText);
     char players[64];
-    l10n::Fmt(players, sizeof(players), full ? l10n::T("%1$d/%2$d full") : l10n::T("%1$d/%2$d"), r.playersCur, r.playersMax);
+    l10n::Fmt(players, sizeof(players), r.Full() ? l10n::T("%1$d/%2$d full") : l10n::T("%1$d/%2$d"), r.playersCur,
+              r.playersMax);
     SetText(w.players, w.lastPlayers, players);
-    SetText(w.version, w.lastVersion, VersionText(r, mismatch));
+    SetText(w.version, w.lastVersion, VersionText(r, Mismatch(r)));
+}
 
+// A row's colours, fill and lock, written when the look changed.
+void PaintRow(RowW& w, const Row& r, bool picked, bool hovered) {
+    const bool stale    = rows::AgeNowSec(r) > kStaleSec;
+    const bool mismatch = Mismatch(r);
+    const bool full     = r.Full();
     const bool lit = NS::PointerLit(hovered, picked);
     const int look = (picked ? 1 : 0) | (stale ? 2 : 0) | (mismatch ? 4 : 0) | (full ? 8 : 0) | (lit ? 16 : 0) |
                      (r.locked ? 32 : 0);
@@ -312,54 +305,37 @@ void PaintRow(RowW& w, const Row& r, bool picked, bool hovered) {
     E::SetWidgetVisibility(w.lock, r.locked ? 3 : 2);   // Hidden keeps the cell's shape, so the name never shifts
 }
 
-void PaintRowAt(int i) {
-    if (i < 0 || i >= g_visible || i >= static_cast<int>(g_rowsW.size())) return;
-    const Row& r = rows::ShownAt(i);
-    PaintRow(g_rowsW[static_cast<size_t>(i)], r, r.lobbyId == rows::SelectedId(), i == g_hoverRow);
-}
+// What the list asks about the model's rows. A rank is a row's place in what the model shows.
+class Table final : public ui::native_row_list::Owner {
+    int Count() override { return rows::ShownRows(); }
 
-// ---- the pointer's events ----
-
-// The row whose button is `widget`, or -1. Only the shown rows answer: a collapsed row's event is stale.
-int RowOfButton(void* widget) {
-    if (!widget) return -1;
-    const int n = (std::min)(g_visible, static_cast<int>(g_rowsW.size()));
-    for (int i = 0; i < n; ++i)
-        if (g_rowsW[static_cast<size_t>(i)].btn == widget) return i;
-    return -1;
-}
-
-void OnRowHovered(void* widget, void* /*params*/) {
-    const int i = RowOfButton(widget);
-    if (i < 0 || i == g_hoverRow) return;
-    const int was = g_hoverRow;
-    g_hoverRow = i;
-    PaintRowAt(was);
-    PaintRowAt(i);
-}
-
-// A row's unhover clears the hover only while it is still that row's: the next row's hover may have come first.
-void OnRowUnhovered(void* widget, void* /*params*/) {
-    const int i = RowOfButton(widget);
-    if (i < 0 || i != g_hoverRow) return;
-    g_hoverRow = -1;
-    PaintRowAt(i);
-}
-
-// A freshly built row's events: its hover and unhover always, its click unless the screen asked for rows that catch none.
-// Nothing stays bound on a refusal.
-bool BindRow(void* btn) {
-    if (WC::BindDelegate(btn, L"OnHovered", &OnRowHovered) && WC::BindDelegate(btn, L"OnUnhovered", &OnRowUnhovered) &&
-        (!g_onRowClicked || WC::BindClicked(btn, g_onRowClicked)))
+    bool BuildEntry(int entry, void* btn) override {
+        if (entry == 0) g_rowsW.clear();
+        RowW w;
+        if (!BuildRow(btn, w)) return false;
+        g_rowsW.push_back(w);
         return true;
-    WC::Unbind(btn);
-    UE_LOGE("server_browser_table: a row's events could not be bound -- the list stops growing at this row");
-    return false;
-}
+    }
+
+    void Bind(int entry, int rank) override { WriteRow(g_rowsW[static_cast<size_t>(entry)], rows::ShownAt(rank)); }
+
+    void Paint(int entry, int rank, bool hovered) override {
+        if (rank >= rows::ShownRows()) return;   // the model shrank and the list has not been told yet
+        const Row& r = rows::ShownAt(rank);
+        PaintRow(g_rowsW[static_cast<size_t>(entry)], r, r.lobbyId == rows::SelectedId(), hovered);
+    }
+
+    std::string KeyOf(int rank) override { return rows::RowId(rank); }
+
+    void OnClick(int rank, bool doubled) override {
+        if (g_onRowClicked) g_onRowClicked(rank, doubled);
+    }
+};
+Table g_owner;
 
 }  // namespace
 
-bool Build(void* column, void* donorBtn, void* barDonor, float listH, WC::Handler onRowClicked,
+bool Build(void* column, void* donorBtn, void* barDonor, float listH, RowClickHandler onRowClicked,
            WC::Handler onHeaderClicked) {
     Forget();
     (void)donorBtn;   // the header wears the card body brush the screen set from the same donor
@@ -382,20 +358,13 @@ bool Build(void* column, void* donorBtn, void* barDonor, float listH, WC::Handle
     // The Version header sorts nothing: it draws and takes no pointer.
     E::SetWidgetVisibility(version.btn, 3);
 
-    // The list: a ScrollBox with the game's bar, in an overlay over which the master-less sentence sits.
-    void* listBox = NS::Spawn(L"SizeBox", column);
-    void* listOvl = listBox ? NS::Spawn(L"Overlay", listBox) : nullptr;
-    void* list    = listOvl ? NS::SpawnScrollBox(listOvl, barDonor) : nullptr;
-    if (!list) return false;
-    // The header strip keeps the bar's width clear, so the bar is always there: the columns do not move when the list outgrows a screen.
-    U::SetScrollBoxAlwaysShowBar(list, true);
-    if (void* s = U::AddChild(listOvl, list))
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-    U::SetContent(listBox, listOvl);
-    U::SetSizeBoxHeight(listBox, listH);
-    NS::AddVFill(column, listBox, 0.f, kFill, NS::kTop);
-    g_listOvl = listOvl;
-    g_list    = list;
+    // The list, in an overlay over which the master-less sentence sits. The header strip keeps the bar's width clear, which
+    // the list's always-shown bar matches: the columns do not move when the list outgrows a screen.
+    ui::native_row_list::Spec spec;
+    spec.rowH = kRowH;
+    spec.listH = listH;
+    spec.owner = &g_owner;
+    if (!g_list.Build(column, barDonor, spec)) return false;
 
     if (onHeaderClicked) {
         if (!WC::BindClicked(g_server.btn, onHeaderClicked) || !WC::BindClicked(g_players.btn, onHeaderClicked)) {
@@ -408,97 +377,50 @@ bool Build(void* column, void* donorBtn, void* barDonor, float listH, WC::Handle
 
 void Forget() {
     // The event rows go with the pointers: a row left in the table would keep answering for a widget that died with its menu.
-    for (const RowW& w : g_rowsW) WC::Unbind(w.btn);
+    g_list.Forget();
     WC::Unbind(g_server.btn);
     WC::Unbind(g_players.btn);
     g_rowsW.clear();
     g_server = HeaderParts{};
     g_players = HeaderParts{};
-    g_listOvl = g_list = nullptr;
-    g_visible = 0;
-    g_hoverRow = -1;
     g_painted = 0;
     g_onRowClicked = nullptr;
-    g_lastClickId.clear();
-    g_lastClickMs = 0;
 }
 
-void* ListOverlay() { return g_listOvl; }
+ui::native_row_list::List& RowList() { return g_list; }
 
-void* Panel() { return g_list; }
+std::wstring ShownName(int rank) {
+    std::wstring out;
+    void* const btn = g_list.ButtonOfRank(rank);
+    for (const RowW& w : g_rowsW)
+        if (btn && w.btn == btn) ui::mod_settings::calls::GetText(w.name, L"TextBlock", L"GetText", out);
+    return out;
+}
+
+void* ListOverlay() { return g_list.Overlay(); }
+
+void* Panel() { return g_list.Scroll(); }
 
 void OnShown() {
-    g_hoverRow = -1;   // a stale one would read as a pointer that is no longer there
-    g_lastClickId.clear();
+    g_list.OnShown();
     Sync(true);
 }
 
 void Sync(bool force) {
-    if (!g_list) return;
+    if (!g_list.Built()) return;
     const uint64_t stamp = rows::ViewStamp();
     if (!force && stamp == g_painted) return;
     g_painted = stamp;
     PaintHeader();
-
-    const int want = rows::ShownRows();
-    // The scroll position survives a structural change: a lobby appearing or vanishing while the player is scrolled down
-    // would move the rows they were reading. Saved before, restored after, only when the shown count changes.
-    const int  hadRows    = g_visible;
-    const bool structural = (want != hadRows);
-    float keepOffset = 0.f;
-    const bool haveOffset = structural && hadRows > 0 && U::ScrollOffset(g_list, keepOffset);
-
-    // Grow by building, shrink by collapsing, never by detaching: nothing roots a detached row (the panel's Slots is the only
-    // reference), so a detached free-list would be a use-after-free at the next GC.
-    while (static_cast<int>(g_rowsW.size()) < want) {
-        RowW w;
-        if (!BuildRow(g_list, w) || !BindRow(w.btn)) break;
-        if (!U::AddChild(g_list, w.box)) {
-            WC::Unbind(w.btn);
-            UE_LOGE("server_browser_table: row %d could not be added to the list -- it stops growing here",
-                    static_cast<int>(g_rowsW.size()));
-            break;
-        }
-        g_rowsW.push_back(w);
-    }
-    g_visible = (std::min)(want, static_cast<int>(g_rowsW.size()));
-    for (int i = 0; i < static_cast<int>(g_rowsW.size()); ++i) {
-        RowW& w = g_rowsW[static_cast<size_t>(i)];
-        const int shown = i < g_visible ? 1 : 0;
-        if (w.shown != shown) {
-            w.shown = shown;
-            E::SetWidgetVisibility(w.box, shown ? 0 : 1);   // Visible, or Collapsed
-        }
-        if (shown) PaintRowAt(i);
-    }
-    // A row that fell out of the shown range took its hover with it.
-    if (g_hoverRow >= g_visible) g_hoverRow = -1;
-
-    if (!haveOffset || keepOffset <= 0.f) return;
-    // Put the view back where the player left it, clamped: the offset getter echoes the last request with no clamp of its
-    // own (measured), so an offset the shorter list cannot honour would be stored as a position.
-    ue_wrap::FVector2D lsz{};
-    float target = keepOffset;
-    if (U::WidgetLocalSize(g_list, lsz) && lsz.Y > 0.f) {
-        const float content = static_cast<float>(g_visible) * kRowH;
-        const float maxOff  = content > lsz.Y ? content - lsz.Y : 0.f;
-        if (target > maxOff) target = maxOff;
-    }
-    U::SetScrollOffset(g_list, target > 0.f ? target : 0.f);
+    g_list.Refresh();
 }
 
-Click OnRowClicked(void* button) {
-    const int i = RowOfButton(button);
-    if (i < 0) return Click::None;
-    const std::string id = rows::RowId(i);
+Click Pick(int rank, bool doubled) {
+    const std::string id = rows::RowId(rank);
     if (id.empty()) return Click::None;
     const bool changed = rows::Choose(id);
     if (changed) RepaintPick();
-    const uint64_t now = ::GetTickCount64();
-    const bool dbl = id == g_lastClickId && now - g_lastClickMs <= ::GetDoubleClickTime();
-    g_lastClickId = dbl ? std::string() : id;
-    g_lastClickMs = now;
-    return dbl ? Click::Double : (changed ? Click::Picked : Click::None);
+    return doubled ? Click::Double : (changed ? Click::Picked : Click::None);
 }
 
 bool OnHeaderClicked(void* button) {
@@ -511,33 +433,21 @@ bool OnHeaderClicked(void* button) {
     return true;
 }
 
-void RepaintPick() {
-    for (int i = 0; i < g_visible; ++i) PaintRowAt(i);
-}
+void RepaintPick() { g_list.RepaintAll(); }
 
 void ScrollPickIntoView() {
     const std::string pick = rows::SelectedId();
-    if (pick.empty() || !g_list) return;
-    for (int i = 0; i < g_visible; ++i)
-        if (pick == rows::RowId(i)) { U::ScrollWidgetIntoView(g_list, g_rowsW[static_cast<size_t>(i)].box, false); return; }
+    if (pick.empty()) return;
+    for (int i = 0; i < rows::ShownRows(); ++i)
+        if (pick == rows::RowId(i)) { g_list.ScrollToRank(i); return; }
 }
-
-void* Button(int i) {
-    return (i >= 0 && i < g_visible && i < static_cast<int>(g_rowsW.size())) ? g_rowsW[static_cast<size_t>(i)].btn : nullptr;
-}
-
-int HoveredRow() { return g_hoverRow; }
 
 void* ServerHeader() { return g_server.btn; }
 
 int ServerArrow() { return g_server.arrow < 0 ? 0 : g_server.arrow; }
 
-void LogRowHitDiagnostics(int i) {
-    if (i < 0 || i >= g_visible || i >= static_cast<int>(g_rowsW.size())) {
-        UE_LOGW("server_browser_table: row %d is not shown -- it has no parts to dump", i);
-        return;
-    }
-    const RowW& w = g_rowsW[static_cast<size_t>(i)];
+void LogRowHitDiagnostics(int rank) {
+    void* const btn = g_list.ButtonOfRank(rank);
     auto dump = [](const char* what, void* p) {
         if (!p) { UE_LOGW("server_browser_table:   %s is NULL", what); return; }
         ue_wrap::FVector2D tl{}, sz{};
@@ -545,9 +455,14 @@ void LogRowHitDiagnostics(int i) {
         UE_LOGW("server_browser_table:   %s rect %s(%.0f,%.0f) %.0fx%.0f", what, haveRect ? "" : "UNREAD ", tl.X, tl.Y, sz.X, sz.Y);
         U::LogVisibilityChain(what, p);
     };
-    dump("row.box", w.box);
-    dump("row.face", w.face);
-    dump("row.name", w.name);
+    for (const RowW& w : g_rowsW) {
+        if (!btn || w.btn != btn) continue;
+        dump("row.btn", w.btn);
+        dump("row.face", w.face);
+        dump("row.name", w.name);
+        return;
+    }
+    UE_LOGW("server_browser_table: row %d is not shown -- it has no parts to dump", rank);
 }
 
 }  // namespace ui::server_browser_table

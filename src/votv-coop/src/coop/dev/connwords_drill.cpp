@@ -21,7 +21,6 @@
 #include "ui/server_browser_rows.h"
 #include "ui/server_browser_surface.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/engine/umg_build.h"
 
 #include <windows.h>
 
@@ -43,7 +42,6 @@ namespace Pane  = ui::server_browser_pane;
 namespace PC    = coop::dev::posted_click;
 namespace sm    = coop::session_manager;
 namespace calls = ui::mod_settings::calls;
-namespace U     = ue_wrap::umg;
 using Row = coop::net::lobby::LobbyRow;
 
 constexpr const char* kTag     = "connwords";
@@ -216,7 +214,7 @@ void FindTick() {
 
 // The three steps that need the row's button: aim at it, wait for the list to read it as hovered, press it.
 void PressTick(const std::string& id) {
-    void* const button = Table::Button(IndexOf(id));
+    void* const button = Table::RowList().ButtonOfRank(IndexOf(id));
     switch (g_step) {
     case Step::Settle:
         // A held pointer needs no foreground window: the posted pointer is read back through the screens' own conversion
@@ -233,7 +231,7 @@ void PressTick(const std::string& id) {
         // The row's hover event is what Slate raises when the pointer is on its button inside the list's scroll box: a
         // pointer that is on the row (the aim confirmed it) and raises no hover is a button the scroll box never delivered
         // to, which is no verdict on the click, so this wait ends INVALID at its bound and names it.
-        if (Table::HoveredRow() != IndexOf(id)) return;
+        if (Table::RowList().HoveredRank() != IndexOf(id)) return;
         Go(Step::Down);
         return;
 
@@ -310,14 +308,14 @@ void Tick(void* menu, bool shown) {
         return;
     }
     case Step::Scroll: {
-        // The row may sit below the list's view, where it has never been painted and has no geometry: the list's own
-        // scroll-to brings it in, and the aim below waits for its rect to hold still.
+        // The row may sit outside the list's view, where it has no widget or no geometry: the list's own scroll-to brings
+        // it in, and the aim below waits for its rect to hold still.
         const int idx = IndexOf(id);
-        if (idx < 0 || !Table::Button(idx)) {
+        if (idx < 0) {
             Finish(RV::Outcome::Invalid, (std::string("the row of kind ") + kKinds[g_kind].name + " left the list").c_str());
             return;
         }
-        if (!U::ScrollWidgetIntoView(Table::Panel(), Table::Button(idx), false)) {
+        if (!Table::RowList().ScrollToRank(idx)) {
             Finish(RV::Outcome::Invalid, "the list could not be asked to scroll the row into view");
             return;
         }
@@ -337,7 +335,7 @@ void Tick(void* menu, bool shown) {
         return;
 
     case Step::Up:
-        switch (PC::AwaitPress(g_aim, Table::Button(IndexOf(id)), "the row")) {
+        switch (PC::AwaitPress(g_aim, Table::RowList().ButtonOfRank(IndexOf(id)), "the row")) {
         case PC::Landing::Wait:   return;
         case PC::Landing::Lost:   Go(Step::Settle); return;
         case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;

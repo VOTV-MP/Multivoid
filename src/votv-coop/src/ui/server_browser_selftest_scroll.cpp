@@ -4,6 +4,9 @@
 
 #include "ui/server_browser_rows.h"           // ShownRows -- the rows the list must hold
 #include "ui/server_browser_selftest_scrim.h"  // scrim::kScrimMoveOut -- where a skipped probe hands over
+#include "ui/server_browser_table.h"          // the list the offsets are driven through
+
+#include "coop/text/utf8_codec.h"             // the model's name, as the widget holds it
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -11,9 +14,12 @@
 
 #include <windows.h>
 
+#include <algorithm>
+
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace ui::server_browser_selftest::scroll {
 namespace {
@@ -45,6 +51,7 @@ float    g_wheelPost         = -1.f;
 float    g_fracWheelPre      = -1.f;   // the verdict rides on these two
 float    g_fracWheelPost     = -1.f;
 int      g_listHovered       = -1;   // the cursor is inside the list's rect (1) or not (0)
+int      g_firstPre          = -1;   // the window's first row before the wheel
 int      g_rowsSeen          = -1;
 bool     g_controlPassed     = false;
 
@@ -63,6 +70,36 @@ void LogWheelFields(void* list) {
             "ConsumeMouseWheel=%u (WhenScrollingPossible=0 Always=1 Never=2) "
             "AnimateWheelScrolling=%u WheelScrollMultiplier=%.3f",
             orientation, consume, animate, mult);
+}
+
+// After a real wheel step the rows must stand where the box stands: the list moves its rows only on the box's
+// OnUserScrolled. The offset names a row (offset / row height): it must be past the window's first row before the wheel, be
+// that first row now, stand at the list's top and read as the model's row of that rank.
+void CheckRowsFollow(void* list) {
+    namespace TB = ui::server_browser_table;
+    const int top = static_cast<int>((std::min)(g_wheelPost, g_endAtRest) / TB::kRowH);   // windows.h has a min macro
+    const int first = TB::RowList().FirstRank();
+    void* const btn = TB::RowList().ButtonOfRank(top);
+    ue_wrap::FVector2D listTl{}, listSz{}, tl{}, sz{};
+    // Two Slate units into the list: inside the top row, whether or not the offset sits on a row's edge.
+    const bool atTop = btn && U::WidgetScreenRect(list, listTl, listSz) && U::WidgetScreenRect(btn, tl, sz) &&
+                       tl.Y <= listTl.Y + 2.f && tl.Y + sz.Y > listTl.Y + 2.f;
+    std::wstring model;
+    if (top >= 0 && top < ui::server_browser_rows::ShownRows()) {
+        const std::string& name = ui::server_browser_rows::ShownAt(top).name;
+        model = coop::text::FromUtf8Lossy(name.data(), name.size());
+    }
+    const std::wstring shown = TB::ShownName(top);
+    // The widget may carry the own-server tag after the name.
+    const bool named = !model.empty() && shown.compare(0, model.size(), model) == 0;
+    if (top > g_firstPre && first == top && atTop && named)
+        UE_LOGW("server_browser_native: ROWS FOLLOW PASS -- offset %.1f names row %d (first shown was %d, is %d), and it "
+                "stands at the list's top reading '%ls'",
+                g_wheelPost, top, g_firstPre, first, shown.c_str());
+    else
+        UE_LOGE("server_browser_native: ROWS FOLLOW FAIL -- offset %.1f names row %d, first shown was %d and is %d, at the "
+                "list's top=%d, the widget reads '%ls' and the model '%ls'",
+                g_wheelPost, top, g_firstPre, first, atTop ? 1 : 0, shown.c_str(), model.c_str());
 }
 
 }  // namespace
@@ -122,8 +159,9 @@ Move Run(int step, const Frame& f) {
         case kScrollSetBig:
             // The positive control: ask for an offset far past the end. About offsetOfEnd means
             // Slate clamped it and the getter reads real state; about kHugeOffset means the getter
-            // echoes the request (blind); 0 means the box refused to move.
-            U::SetScrollOffset(list, kHugeOffset);
+            // echoes the request (blind); 0 means the box refused to move. Through the list, whose rows follow the box only
+            // when it is told: setting the offset raises no scroll event.
+            ui::server_browser_table::RowList().DevScrollTo(kHugeOffset);
             break;
         case kScrollReadBig: {
             // The verdict is the view fraction, not the offset: GetScrollOffset echoes the request
@@ -158,7 +196,7 @@ Move Run(int step, const Frame& f) {
             if (nowMs < holdUntilMs) return Hold();   // HOLDING: give the capture poll a window
             break;
         case kScrollSetZero:
-            U::SetScrollOffset(list, 0.f);
+            ui::server_browser_table::RowList().DevScrollTo(0.f);
             if (!g_controlPassed) {
                 UE_LOGE("server_browser_native: WHEEL VERDICT SKIPPED -- the control did "
                         "not pass, so no wheel result could be read either way");
@@ -181,6 +219,7 @@ Move Run(int step, const Frame& f) {
             g_listHovered = CursorInside(list);
             U::ScrollOffset(list, g_wheelPre);
             U::ViewOffsetFraction(list, g_fracWheelPre);
+            g_firstPre = ui::server_browser_table::RowList().FirstRank();
             UE_LOGW("server_browser_native: injecting wheel notches at the list centre "
                     "(hovered=%d, viewFraction before=%.4f, request field=%.1f)",
                     g_listHovered, g_fracWheelPre, g_wheelPre);
@@ -206,12 +245,13 @@ Move Run(int step, const Frame& f) {
             // and it read four notches that moved two rows of a 12-row list as less than one.
             const float content = g_fracAfterBig > 0.f ? g_endAtRest / g_fracAfterBig : 0.f;
             const float oneRow = content > 0.f ? kMinOverflow / content : 1.f;
-            if (std::fabs(delta) >= oneRow)
+            if (std::fabs(delta) >= oneRow) {
                 UE_LOGW("server_browser_native: WHEEL VERDICT YES -- four notches moved "
                         "the view fraction %.4f -> %.4f (delta %+.4f, one row = %.4f, "
                         "hovered=%d). The wheel reaches this widget and scrolls it.",
                         g_fracWheelPre, g_fracWheelPost, delta, oneRow, g_listHovered);
-            else if (g_listHovered == 0)
+                CheckRowsFollow(list);
+            } else if (g_listHovered == 0)
                 UE_LOGE("server_browser_native: WHEEL VERDICT NO -- view fraction %.4f -> "
                         "%.4f, but the cursor was not over the list, so the notches were not "
                         "delivered there. This is a harness fault, not a widget answer.",

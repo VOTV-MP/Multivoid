@@ -103,8 +103,8 @@ const FLinearColor kText   = NS::Text();    // the default: most text is white
 // The browser's dev red arms: each a dev row, latched on first read, false with the row off. A red breaks only its own
 // self-check and leaves the production path as it is: `browser_table_red` builds the sortable headers deaf,
 // `browser_search_red` builds the search box without its change callback, `browser_pane_red` builds the pane's section headers
-// deaf, `browser_include_red` leaves the include boxes' click unbound, and `browser_dblclick_red` makes the list drop the
-// double-click join alone.
+// deaf, `browser_include_red` leaves the include boxes' click unbound, `browser_dblclick_red` makes the list drop the
+// double-click join alone, and `browser_scroll_red` makes the rows' list ignore the box's scroll event.
 bool TableRed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_table_red);
     return s;
@@ -125,6 +125,10 @@ bool DblclickRed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_dblclick_red);
     return s;
 }
+bool ScrollRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_scroll_red);
+    return s;
+}
 
 // State, game thread only unless marked.
 void* g_menu     = nullptr;   // the ui_menu_C we built into (compared, never dereferenced)
@@ -135,7 +139,7 @@ void* g_backBtn  = nullptr;   // BACK, bottom left, the last row of the button b
                               // what the fit probe measures
 void* g_frame    = nullptr;   // the window's frame, what the fit probe measures against
 // The vertical box under the title, the panel the dev probes add their widgets to: never the rows' list, whose
-// children the rows code reads by index as lobby rows.
+// one child is the list's own sizer.
 void* g_column   = nullptr;
 // Whether the window's column (the strip, the list, the band) fits the window.
 NS::FitProbe g_fit("server_browser_native", kWindowH);
@@ -229,7 +233,7 @@ void OnSearchSubmit(void* /*ctx*/) {
 // the headers' click handlers, which the table is built with.
 bool BindEvents();
 void ReleaseScreen();
-void OnRowClicked(void* button, void* params);
+void OnRowClicked(int rank, bool doubled);
 void OnHeaderClicked(void* button, void* params);
 void OnPaneHeaderClicked(void* button, void* params);
 
@@ -353,6 +357,7 @@ bool BuildScreen(void* switcher) {
     if (void* s = NS::AddVFill(col, bodyBox, 0.f, kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
     NS::AddHFill(body, tableCol, 1.f, kFill, kFill);
+    ui::server_browser_table::RowList().DevIgnoreScrollEvent(ScrollRed());
     if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, &OnRowClicked,
                                          TableRed() ? nullptr : &OnHeaderClicked))
         return false;
@@ -470,12 +475,12 @@ void OnFilterClicked(void* button, void* /*params*/) {
     if (g_page.Shown() && ui::server_browser_filter::Toggle(button)) SyncRows();
 }
 
-// A server row's own click, caught as Slate completes it: the row it landed on is picked, and Join follows now. A second click
+// A server row's own click, as the list reports it: the row it landed on is picked, and Join follows now. A second click
 // on the same row within the double-click time joins it, as the button does. It acts only while the browser is on show, since a
 // click delivered as it closed is stale.
-void OnRowClicked(void* button, void* /*params*/) {
+void OnRowClicked(int rank, bool doubled) {
     if (!g_page.Shown()) return;
-    const ui::server_browser_table::Click c = ui::server_browser_table::OnRowClicked(button);
+    const ui::server_browser_table::Click c = ui::server_browser_table::Pick(rank, doubled);
     if (c == ui::server_browser_table::Click::None) return;
     panels::Sync(true);
     ui::server_browser_pane::Sync();
@@ -563,7 +568,7 @@ int BuildCount() { return g_builds; }
 
 // The three list questions are the list's; this screen forwards them so a caller holding this
 // header need not learn a second one.
-int HoveredRow() { return ui::server_browser_table::HoveredRow(); }
+int HoveredRow() { return ui::server_browser_table::RowList().HoveredRank(); }
 native_text_field::Field* SearchField() { return g_search; }
 const char* SelectedRowId() { return rows::SelectedId(); }
 
@@ -604,7 +609,18 @@ void OnMenuTick(void* menu, void* switcher) {
         // missing-donor guard they retried at menu-tick rate with no backoff and never armed the
         // dialog.
         ++g_buildAttempts;
-        if (!BuildScreen(switcher)) return;
+        if (!BuildScreen(switcher)) {
+            // A failure that is no missing donor (a widget, a refused bind) is told and backed off the same way.
+            if (g_buildAttempts >= 15 && !g_toldTheUser) {
+                g_toldTheUser = true;
+                UE_LOGE("server_browser_native: not built after %d attempts -- NOT building; the first error above "
+                        "names what failed", g_buildAttempts);
+                ui::boot_warning_dialog::Arm({
+                    L10N_MARK("Multivoid: the multiplayer screen could not be built."),
+                    L10N_MARK("This usually means the game updated and the mod needs a new release.")});
+            }
+            return;
+        }
         ++g_builds;
     }
     g_menu = menu;
@@ -637,11 +653,9 @@ void OnMenuTick(void* menu, void* switcher) {
     // succeeded.
     selftest::Tick(g_scrimW, ui::server_browser_table::Panel(), g_backBtn);
 
-    // The native-text probe, dev-gated and latched, on the window's own column like the click probe: the rows' list is
-    // read by index by the rows code, which asks every child of it for a lobby row's parts.
+    // The native-text probe, dev-gated and latched, on the window's own column like the click probe.
     coop::dev::native_text_probe::Tick(g_column);
-    // The click probe, dev-gated and latched, on the window's own column: a widget added to the rows' list is read by
-    // the rows code as a lobby row (RowPartsAt asks it for its content and counts the answer's children).
+    // The click probe, dev-gated and latched, on the window's own column.
     coop::dev::native_click_probe::Tick(g_column);
     // The dev drill of the failed-read hold and the button block; off unless its row is set.
     bsd::Tick(menu, switcher, g_page.Shown());

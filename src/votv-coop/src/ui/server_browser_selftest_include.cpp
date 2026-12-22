@@ -166,8 +166,7 @@ Move Run(int step, const Frame& f) {
                         "passing.");
                 return End();
             }
-            void* btn = ui::server_browser_table::Button(g_dblIndex);
-            if (!btn || !U::ScrollWidgetIntoView(ui::server_browser_table::Panel(), btn, false)) {
+            if (!ui::server_browser_table::RowList().ScrollToRank(g_dblIndex)) {
                 UE_LOGE("server_browser_native: DOUBLE CLICK JOIN FAIL -- the full server's row could not be scrolled into view.");
                 return End();
             }
@@ -176,7 +175,7 @@ Move Run(int step, const Frame& f) {
         }
         case kDblAim: {
             if (nowMs < holdUntilMs) return Hold();
-            void* btn = ui::server_browser_table::Button(g_dblIndex);
+            void* btn = ui::server_browser_table::RowList().ButtonOfRank(g_dblIndex);
             if (!AimAt(btn, "DOUBLE CLICK JOIN", "the full server's row")) return End();
             holdUntilMs = nowMs + kAimSettleMs;
             break;

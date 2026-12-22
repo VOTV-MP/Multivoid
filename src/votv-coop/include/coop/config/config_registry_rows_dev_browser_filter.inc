@@ -21,3 +21,7 @@ CFG_FLAG(browser_include_red, "browser_include_red", "dev", false, "VOTVCOOP_BRO
 CFG_FLAG(browser_dblclick_red, "browser_dblclick_red", "dev", false, "VOTVCOOP_BROWSER_DBLCLICK_RED",
     "The server browser self-check's red arm for DOUBLE CLICK JOIN: the list does not join on a double "
     "click, so a row still picks on a single click but the self-check's double click joins nothing, and the verdict says FAIL.")
+
+CFG_FLAG(browser_scroll_red, "browser_scroll_red", "dev", false, "VOTVCOOP_BROWSER_SCROLL_RED",
+    "The server browser self-check's red arm for ROWS FOLLOW: the list catches the box's scroll event and drops it, so the "
+    "self-check's wheel moves the box and not the rows, and the verdict says FAIL.")
