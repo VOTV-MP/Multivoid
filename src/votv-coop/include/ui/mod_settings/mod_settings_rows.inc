@@ -8,7 +8,8 @@
 //   MS_SKIN(row, section, label, desc)      the skin: a picture and a button opening the kit's picture list (the button page)
 //   MS_COLOUR / MS_COLOUR_TEXT(row, section, label, desc)   the name colour: the preset combo and the #RRGGBB box, kept in step
 //   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
-//   MS_INFO(ident, section, label, desc, read)   a fact: no row, a short text `read` fills at the screen's opening; false hides it
+//   MS_INFO(ident, section, label, desc, read) / MS_METER(ident, section, label, desc, lo, hi, read, shown)   no row: a short
+//                                           text read at the screen's opening / a live reading on a slider that takes no pointer
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. Reset
 // sends every row to its default EXCEPT the text rows, Profile's skin and colour, the nameplate Custom rows (MS_CHECK_KEPT,
 // MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
@@ -86,6 +87,10 @@ MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
 MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation level"),
          L10N_MARK("In Open mic, how loud you must be to be heard. Set it just above the noise in your room."),
          -100.0, 0.0, 0)
+MS_METER(voice_mic_level, kVoice, L10N_MARK("Your microphone now"),
+         L10N_MARK("How loud you are at this moment. You are heard when it passes the activation level above. It moves only "
+                   "in a co-op game."),
+         -100.0, 0.0, mic_level::Read, mic_level::Shown)
 MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
         L10N_MARK("The device your voice comes from."), OptionsMicrophones)
 MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("My microphone boost"),

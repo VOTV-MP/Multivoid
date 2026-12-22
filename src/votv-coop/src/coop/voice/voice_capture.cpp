@@ -188,6 +188,7 @@ void Capture::Stop() {
     transmitting_.store(false, std::memory_order_relaxed);
     whispering_.store(false, std::memory_order_relaxed);
     onRadio_.store(false, std::memory_order_relaxed);
+    levelDb_.store(kLowestDb, std::memory_order_relaxed);
     stagingFill_ = 0;
     wasActive_ = false;
     releaseCountdown_ = 0;
@@ -263,6 +264,7 @@ void Capture::ProcessFrame(const int16_t* samples) {
     }
 
     const float db = PeakDb(buf, kFrameSamples);
+    levelDb_.store(db, std::memory_order_relaxed);
 
     // Activation. Whisper key acts as a second PTT that flags frames.
     const TalkKeys keys = ReadTalkKeys();

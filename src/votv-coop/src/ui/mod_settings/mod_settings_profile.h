@@ -50,6 +50,10 @@ void FillPicture(const std::string& token);
 // What the row holds as its token (the skin shown).
 std::string PictureToken();
 
+// Whether the settings screen holding the sections is up, the Binds screen over it counting too (the meter rows are read only
+// then). One test while none is up.
+bool ScreenUp();
+
 // Once per frame tail (ui::mod_settings::TickProfile): see its comment in mod_settings.h.
 void Tick();
 

@@ -96,6 +96,7 @@ bool  Muted();
 void  SetMuted(bool m);
 // Whether this process's microphone is open: false when no capture device opened, so the others hear nothing. Game thread.
 bool  MicrophoneOpen();
+float MicLevelDb();   // the microphone's level now, as the capture measured it: the settings page's meter
 float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
 uint32_t Reopens();

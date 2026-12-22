@@ -525,6 +525,7 @@ void DrillNoMicrophone(bool on) {
     g_drillNoMic = on;
     RequestDevicesRestart();
 }
+float MicLevelDb() { return g_capture.MicLevelDb(); }
 float MasterVolume() { return g_playback.MasterVolume(); }
 uint32_t Reopens() { return g_reopens.load(); }
 

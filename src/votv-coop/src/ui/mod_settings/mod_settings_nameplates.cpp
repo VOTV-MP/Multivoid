@@ -107,13 +107,11 @@ NC::Composed          g_plate;          // the preview plate's widgets
 float                 g_plateScale = 0.f;    // the size row the preview plate was built at
 bool                  g_plateSaid = false;   // a failed build was said once
 
-// The value the player sees in a row: what is staged for it, else what the config holds.
+// The value the player sees in a row, none past the table's end.
 std::string Shown(size_t index) {
-    std::string staged;
-    if (StagedToken(index, staged)) return staged;
     size_t n = 0;
     const Entry* entries = Entries(n);
-    return index < n ? entries[index].read() : std::string();
+    return index < n ? ChosenToken(index, entries[index]) : std::string();
 }
 
 // The style the staged style row names; one the parse refuses is Minimal, the row's fail-closed value.

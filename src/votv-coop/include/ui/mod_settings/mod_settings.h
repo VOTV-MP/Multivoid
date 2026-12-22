@@ -6,11 +6,12 @@
 // writer, Back (or the screen opening again) drops it, Reset sends every row to its default but the player's own choices and the
 // host's rules (mod_settings_state.cpp). A row carries a variableIndex no game switch has, so settingsCopy is never written.
 // The sections are added when the player presses Settings; the press, the rows and Apply, Back and Reset are followed by
-// process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold.
-// The one exception is the game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind
-// and gen are called by name inside its graphs, so the gate is held from the Binds button until the screen is left (its Back,
-// the game's Escape, the pause menu closing, a world change). Principle 7: the engine only through ue_wrap, the config only
-// through the rows' own writers. The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
+// process-event post observers on their widget-delegate handlers, with no script-gate hold. The one thing read on a clock is a
+// meter row (the microphone's level), which nothing announces (mod_settings_watch).
+// The one exception to the hold is the game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the
+// game's setBind and gen are called by name inside its graphs, so the gate is held from the Binds button until the screen is left
+// (its Back, the game's Escape, the pause menu closing, a world change). Principle 7: the engine only through ue_wrap, the config
+// only through the rows' own writers. The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
 #pragma once
 
@@ -23,7 +24,8 @@
 
 namespace ui::mod_settings {
 
-// Once per pump frame tail until every observer is registered (once a second, at most 300 times); one branch afterwards.
+// Once per pump frame tail: registers the observers until all are (once a second, at most 300 times), and reads the meter rows
+// every 50 ms while the settings screen is up; two tests otherwise.
 void OnFrameTail();
 
 // The menu's Settings button pressed as the player presses it: its bound event, run on `menu` (the main or the pause menu). False
@@ -136,7 +138,7 @@ struct LiveRow {
 };
 std::vector<LiveRow> DevRows();
 
-// An entry (its row's key, or an act's or fact's identifier) and the section it stands in, for the headers arm. DevScreenOrder reads them off the widgets: the areas by their place
+// An entry (its row's key, else its identifier) and the section it stands in, for the headers arm. DevScreenOrder reads them off the widgets: the areas by their place
 // in the scroll box, each area's rows by their place in its body. DevTableOrder is what the table says that walk must give.
 struct Placed {
     int         section;
@@ -205,12 +207,12 @@ void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.
 void  DevDropStage();
 
-// ---- the acts and the facts, for the drill ----
+// ---- the acts, the facts and the meters, for the drill ----
 
-// The button and the slot widget of the act or fact named `ident` (its identifier in the table), or null.
+// The control and the slot widget of the act, fact or meter named `ident` (its identifier in the table), or null.
 void* NamedControl(const char* ident);
 void* NamedRow(const char* ident);
-// Whether something is staged for it, which an act or a fact never has.
+// Whether something is staged for it, which none of them ever has.
 bool  NamedStaged(const char* ident);
 // Dev: while on, an act's press stages a value for it, as a row with a value does (the headers arm's red).
 void  DevActsStage(bool on);

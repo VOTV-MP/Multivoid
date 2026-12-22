@@ -70,6 +70,15 @@ void SetVisibility(void* widget, uint8_t& applied, uint8_t vis) {
     applied = static_cast<uint8_t>(vis + 1);
 }
 
+// What is chosen on the screen for a config row, empty for a row the table does not place. A meter's rule asks it.
+std::string ChosenOf(const CR::Row* row) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (HasValue(entries[i]) && entries[i].row == row) return ChosenToken(i, entries[i]);
+    return {};
+}
+
 }  // namespace
 
 RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
@@ -86,9 +95,12 @@ RowState StateOf(const Entry& e, coop::config::SessionSide side) {
         const size_t index = static_cast<size_t>(&e - Entries(n));
         return {Sec().infoShown[index], true};
     }
+    if (e.kind == Kind::Meter) return {e.shown(&ChosenOf), true};
     RowState own{true, true};
     return part::State(e, own) ? own : ScopeState(e, side);
 }
+
+bool RowStands(size_t i) { return Sec().vis[i] == kSelfHitTestInvisible + 1; }
 
 void ForgetApplied() {
     Section& sec = Sec();
@@ -106,7 +118,7 @@ void FillShown(size_t i) {
     if (i >= n || !HasValue(entries[i])) return;
     g_filling = true;
     std::string token = Sec().shownToken[i];
-    if (token.empty() && !StagedToken(i, token)) token = entries[i].read();
+    if (token.empty()) token = ChosenToken(i, entries[i]);
     FillToken(i, token);
     g_filling = false;
 }

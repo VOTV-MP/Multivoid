@@ -1659,6 +1659,11 @@ msgstr "Как далеко слышен голос. Хост задаёт эт�
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
 msgstr "Насколько громко вы слышите всех. Громкость и отключение звука одного игрока: на странице «Игроки»."
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
+msgstr "Насколько громко вы звучите прямо сейчас. Вас слышно, когда эта громкость выше уровня активации голоса (строкой выше). Двигается только в кооперативной игре."
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
@@ -4450,6 +4455,11 @@ msgstr "Ваша последняя печать ещё идёт."
 #, fuzzy
 msgid "Your microphone is muted"
 msgstr "Ваш микрофон выключен"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Your microphone now"
+msgstr "Ваш микрофон сейчас"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

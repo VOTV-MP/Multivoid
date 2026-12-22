@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """settings_rows_gate -- every product row of the registry says where a player changes it, every row
 placed in Settings has its control in the game's Settings screen, and every control there names a row
-placed in Settings. An act or a fact line (MS_ACTION, MS_INFO) stands on no row and names none.
+placed in Settings. An act, fact or meter line (MS_ACTION, MS_INFO, MS_METER) stands on no row and names none.
 
 WHY THIS EXISTS. Every product row of the registry says where a player changes it (CFG_PLACE, or
 CFG_FILE_ONLY with its reason). The compiler refuses a row that says nothing, but CI compiles nothing
@@ -20,7 +20,7 @@ WHAT IT HOLDS:
   1. A row placed Settings has at least one MS_* line, and a row with an MS_* line is placed Settings.
   2. Every labelled server rule placed Settings has exactly one MS_SERVER_* line, every MS_SERVER_*
      line names a rule of that kind, and a row appears on one such line only.
-     An MS_ACTION or MS_INFO line is no control of a row, and its name is no row's.
+     An MS_ACTION, MS_INFO or MS_METER line is no control of a row, and its name is no row's.
   3. Every product row has a CFG_PLACE or a CFG_FILE_ONLY line. A dev row needs neither: a row of a
      config_registry_rows_dev*.inc file, of the list's dev block, or scoped Dev.
   4. The reads were not empty (a wrong path would otherwise pass for "no rows, no lines").
@@ -49,9 +49,9 @@ ROW = re.compile(r"^\s*CFG_(?:FLAG|INT|FLOAT|ENUM|ENUM_FAILCLOSED|STRING|IDENTIT
 DEV_SCOPE = re.compile(r"CFG_SCOPE\(\s*(\w+)\s*,\s*Dev\s*\)")
 DEV_BLOCK = re.compile(r"^CFG_DEV_DEFAULT_SCOPE\b.*?^CFG_DEV_END\b", re.MULTILINE | re.DOTALL)
 # A line of the screen's table that draws a row: every MS_* macro but the section's own, whose first argument is a section's
-# name, and the act and fact lines, whose first argument is their own name and no row's.
-LINE = re.compile(r"^\s*MS_(?!SECTION\b|ACTION\b|INFO\b)\w+\(\s*(\w+)\s*,", re.MULTILINE)
-NO_ROW_LINE = re.compile(r"^\s*MS_(?:ACTION|INFO)\(\s*(\w+)\s*,", re.MULTILINE)
+# name, and the act, fact and meter lines, whose first argument is their own name and no row's.
+LINE = re.compile(r"^\s*MS_(?!SECTION\b|ACTION\b|INFO\b|METER\b)\w+\(\s*(\w+)\s*,", re.MULTILINE)
+NO_ROW_LINE = re.compile(r"^\s*MS_(?:ACTION|INFO|METER)\(\s*(\w+)\s*,", re.MULTILINE)
 SERVER_LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT|NUMBER)\(\s*(\w+)\s*,")
 
 
@@ -95,7 +95,7 @@ def problems(root):
         out.append("an empty read: {} product rows, {} rows placed Settings, {} rows with a line, {} labelled server rules "
                    "(the gate read the wrong tree)".format(len(product), len(settings), len(drawn), len(expected)))
     for name in sorted(set(NO_ROW_LINE.findall(table)) & every):
-        out.append("{}: an MS_ACTION or MS_INFO line named as a config row".format(name))
+        out.append("{}: an MS_ACTION, MS_INFO or MS_METER line named as a config row".format(name))
     for row in sorted(unplaced):
         out.append("{}: a product row with neither CFG_PLACE nor CFG_FILE_ONLY".format(row))
     for row in sorted(settings - drawn):

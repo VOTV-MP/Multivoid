@@ -43,6 +43,8 @@ namespace NS = ui::native_screen;
 namespace P  = ue_wrap::profile;
 namespace FIO = ue_wrap::field_io;
 
+constexpr uint8_t kHitTestInvisible = 3;   // ESlateVisibility
+
 // What a kind is in the slot: its variableType (the page of the slot's widget switcher), the field of the slot that holds the
 // control a player presses, and that control's class.
 struct Spec {
@@ -53,7 +55,8 @@ struct Spec {
 Spec SpecOf(Kind k) {
     switch (k) {
     case Kind::Check:       return {1, L"CheckBox_vres",    L"CheckBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
-    case Kind::FloatSlider: return {2, L"slider_v_flo",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::FloatSlider:
+    case Kind::Meter:       return {2, L"slider_v_flo",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Combo:       return {5, L"comboBox_dropbox", L"ComboBoxString"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Picture:
@@ -77,7 +80,7 @@ bool Configure(const Entry& e, void* row, void* settings) {
               FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
               FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) &&
               FIO::WriteTextProperty(row, L"description", Wide(l10n::T(e.desc)).c_str());
-    if (e.kind == Kind::FloatSlider)
+    if (sp.type == SpecOf(Kind::FloatSlider).type)
         ok = ok && FIO::WriteIntProperty(row, L"min", static_cast<int32_t>(std::floor(e.lo))) &&
              FIO::WriteIntProperty(row, L"max", static_cast<int32_t>(std::ceil(e.hi))) &&
              FIO::WriteIntProperty(row, L"decimals", e.decimals);
@@ -129,7 +132,7 @@ bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, voi
 
 bool g_actsStage = false;   // the dev red arm: a press stages a value for the act
 
-// The place in the table of the act or fact named `ident`, kEntryCount when there is none.
+// The place in the table of the act, fact or meter named `ident`, kEntryCount when there is none.
 size_t EntryNamed(const char* ident) {
     size_t n = 0;
     const Entry* entries = Entries(n);
@@ -189,15 +192,21 @@ bool StyleFactValue(void* row, const char** why) {
     return true;
 }
 
-// What only an act or a fact needs once its row stands: an act's button answers a press, a fact's is bare text (the button
-// drawn clear).
-bool BuildValueless(const Entry& e, void* ctl, const char** why) {
+// What only an act, a fact or a meter needs once its row stands: an act's button answers a press, a fact's is bare text (the
+// button drawn clear), and a meter is only looked at.
+bool BuildValueless(const Entry& e, void* row, void* ctl, const char** why) {
     if (e.kind == Kind::Action && !ue_wrap::widget_click::BindClicked(ctl, &OnActionClick)) {
         *why = "an act row's click could not be bound";
         return false;
     }
     if (e.kind == Kind::Info && !U::SetButtonBackground(ctl, ue_wrap::FLinearColor{0.f, 0.f, 0.f, 0.f})) {
         *why = "a fact row's button could not be drawn clear";
+        return false;
+    }
+    // Neither the handle nor the value box, which can be typed into, takes the pointer; the slot does, for its description.
+    if (e.kind == Kind::Meter && !(E::SetWidgetVisibility(ctl, kHitTestInvisible) &&
+                                   E::SetWidgetVisibility(NS::DonorField(row, L"textbox_value"), kHitTestInvisible))) {
+        *why = "a meter row's slider could not be closed to the pointer";
         return false;
     }
     return true;
@@ -212,7 +221,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     void* ctl = NS::DonorField(row, sp.control);
     if (!ExpectClass(ctl, sp.controlClass, sp.control, why)) return false;
     bool ok = Configure(e, row, settings);
-    if (e.kind == Kind::FloatSlider)
+    if (sp.type == SpecOf(Kind::FloatSlider).type)
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
     if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
@@ -225,7 +234,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     }
     sec.row[i].Set(row);
     sec.ctl[i].Set(ctl);
-    if (!HasValue(e)) return BuildValueless(e, ctl, why);
+    if (!HasValue(e)) return BuildValueless(e, row, ctl, why);
     return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, changed, why);
 }
 
@@ -275,8 +284,7 @@ void Unmake(void* scroll) {
 
 // The widget's range for a slider, and its value box in step with the value: the slot's own upd() rounds the slider to its decimals
 // and writes the value box, and writes the game's settingsCopy only for an index no row of ours has.
-void FillSlider(const Entry& e, void* row, void* ctl, const std::string& token) {
-    const double v = std::strtod(token.c_str(), nullptr);
+void FillSlider(const Entry& e, void* row, void* ctl, double v) {
     calls::SetFloat(ctl, L"Slider", L"SetValue", L"InValue", static_cast<float>(std::clamp(v, e.lo, e.hi)));
     calls::Void(row, nullptr, L"upd");
 }
@@ -365,6 +373,7 @@ void Fill(size_t i) {
     if (i >= n) return;
     const Entry& e = entries[i];
     if (HasValue(e)) FillToken(i, e.read());
+    else if (e.kind == Kind::Meter) FillMeter(i, true);
     else if (void* const row = e.kind == Kind::Info ? Sec().row[i].Get() : nullptr) FillInfo(i, e, row);
 }
 
@@ -381,7 +390,7 @@ void FillToken(size_t i, const std::string& token) {
         calls::SetBool(ctl, L"CheckBox", L"SetIsChecked", L"InIsChecked", token == "1");
         break;
     case Kind::FloatSlider:
-        FillSlider(e, row, ctl, token);
+        FillSlider(e, row, ctl, std::strtod(token.c_str(), nullptr));
         break;
     case Kind::Combo:
         FillCombo(i, e, ctl, token);
@@ -396,8 +405,23 @@ void FillToken(size_t i, const std::string& token) {
         break;
     case Kind::Action:
     case Kind::Info:
+    case Kind::Meter:
         break;   // no value to put there
     }
+}
+
+void FillMeter(size_t i, bool always) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    Section& sec = Sec();
+    void* const row = i < n ? sec.row[i].Get() : nullptr;
+    void* const ctl = i < n ? sec.ctl[i].Get() : nullptr;
+    if (!row || !ctl) return;
+    const Entry& e = entries[i];
+    const float v = std::clamp(e.level(), static_cast<float>(e.lo), static_cast<float>(e.hi));
+    if (!always && std::fabs(v - sec.meterAt[i]) < 0.5f) return;
+    sec.meterAt[i] = v;
+    FillSlider(e, row, ctl, v);
 }
 
 void FillAll() {
@@ -448,6 +472,7 @@ bool WidgetToken(size_t i, std::string& out) {
         return !out.empty();
     case Kind::Action:
     case Kind::Info:
+    case Kind::Meter:
         return false;
     }
     return false;

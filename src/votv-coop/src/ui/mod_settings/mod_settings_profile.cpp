@@ -214,16 +214,7 @@ void OnExpansion(void* area, void* params) {
 }
 
 // The surface that shows the pictures is on screen: the settings screen is up and the Profile area is open.
-bool EvaluateShown() {
-    if (!g_screenUp) return false;
-    Section& sec = Sec();
-    if (!sec.built || !sec.settings.Get() || (g_pauseScreen && !ui::pause_menu_state::IsPauseMenuOpen())) {
-        g_screenUp = false;
-        g_expanded = false;
-        return false;
-    }
-    return g_expanded;
-}
+bool EvaluateShown() { return ScreenUp() && g_expanded; }
 
 // Every usable skin asked of the baker; asked again when the engine settles one more.
 void RequestUsable() {
@@ -249,6 +240,17 @@ void OnShown() {
 }
 
 }  // namespace
+
+bool ScreenUp() {
+    if (!g_screenUp) return false;
+    Section& sec = Sec();
+    if (!sec.built || !sec.settings.Get() || (g_pauseScreen && !ui::pause_menu_state::IsPauseMenuOpen())) {
+        g_screenUp = false;
+        g_expanded = false;
+        return false;
+    }
+    return true;
+}
 
 // ---- values ----
 

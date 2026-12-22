@@ -1108,6 +1108,9 @@ msgstr "[[How far a voice carries. The host sets it for everyone in his game. A 
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
 msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players page.]]"
 
+msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
+msgstr "[[How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game.]]"
+
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
 msgstr "[[How many can play at once, you included. A lower number removes nobody who is already in.]]"
 
@@ -2814,6 +2817,9 @@ msgstr "[[Your last print is still running.]]"
 
 msgid "Your microphone is muted"
 msgstr "[[Your microphone is muted]]"
+
+msgid "Your microphone now"
+msgstr "[[Your microphone now]]"
 
 msgid "Your mod build differs from the host's."
 msgstr "[[Your mod build differs from the host's.]]"

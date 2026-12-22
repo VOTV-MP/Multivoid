@@ -23,8 +23,9 @@ inline constexpr const char* kTag = "mod-settings";
 inline constexpr const char* kSectionCtx = "settings section";
 
 // The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.
-// Action and Info are on the button page too and have no value (HasValue): an act is a button, a fact a short text.
-enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture, Action, Info };
+// Action and Info are on the button page too and Meter on the float slider's; none of the three has a value (HasValue): an act
+// is a button, a fact a short text, a meter a reading the player only looks at.
+enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture, Action, Info, Meter };
 
 // The pair of rows of the name colour, which stay in step: the preset combo and the exact text.
 enum class Link : uint8_t { None, ColourPreset, ColourText };
@@ -40,6 +41,12 @@ using OptionsFn = void (*)(std::vector<Option>& out);
 // description, which arrives as the table's translated text and may be added to. False: the row is hidden.
 using PressFn = void (*)();
 using InfoFn = bool (*)(std::wstring& value, std::wstring& description);
+
+// What a meter reads now (the section clamps it to the entry's range), and whether its row stands. The row's rule is handed the
+// lookup of what is chosen on the screen for a config row, so a meter's reader knows nothing of the table it stands in.
+using LevelFn = float (*)();
+using ChosenFn = std::string (*)(const coop::config_registry::Row*);
+using ShownFn = bool (*)(ChosenFn chosen);
 
 // What a row shows and allows now. `shown`: not Collapsed. `enabled`: its control and label answer a press (the slot itself is
 // never disabled, since a disabled slot takes no hover and the description is read on hover); a change of a row that is not
@@ -93,7 +100,7 @@ static_assert(!StateFor(S::Client, C::Server).keepStaged && StateFor(S::Client, 
 // number at the row's decimals, an enum or string token); `write` and `reset` are the row's writers. A row
 // with no `reset` (null) is one the game's Reset leaves: what the player typed or chose (a text row, a nameplate Custom row), or a
 // rule other players live under. `reset` says whether it set anything (a row at its default is left).
-// An act (Action) and a fact (Info) stand on no config row: `row`, `read`, `write` and `reset` are null, and nothing is staged,
+// An act, a fact and a meter stand on no config row: `row`, `read`, `write` and `reset` are null, and nothing is staged,
 // applied, reset, saved or searched by value for them. Every reader of those fields asks HasValue first.
 struct Entry {
     Kind        kind;
@@ -109,15 +116,17 @@ struct Entry {
     bool        (*write)(const std::string& token);
     bool        (*reset)();
     Link        link;        // one of the name colour's two rows, else None
-    const char* ident = nullptr;    // an act's or a fact's name; null for a row with a value
+    const char* ident = nullptr;    // an act's, a fact's or a meter's name; null for a row with a value
     const char* button = nullptr;   // an act's button (msgid)
     PressFn     press = nullptr;    // an act
     InfoFn      info = nullptr;     // a fact
+    LevelFn     level = nullptr;    // a meter
+    ShownFn     shown = nullptr;    // a meter
 };
 
 // Whether an entry has a value of its own: a config row behind it, a widget that stages, a part in Apply and Reset.
-constexpr bool HasValue(const Entry& e) { return e.kind != Kind::Action && e.kind != Kind::Info; }
-// What tells one entry from another: its row's key, an act's or fact's identifier.
+constexpr bool HasValue(const Entry& e) { return e.kind != Kind::Action && e.kind != Kind::Info && e.kind != Kind::Meter; }
+// What tells one entry from another: its row's key, else its identifier.
 inline const char* NameOf(const Entry& e) { return HasValue(e) ? e.row->key : e.ident; }
 
 struct SectionInfo {
@@ -148,6 +157,7 @@ enum SectionId : int {
 #define MS_COLOUR_TEXT(...)
 #define MS_ACTION(...)
 #define MS_INFO(...)
+#define MS_METER(...)
 #define MS_FONT(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
@@ -171,6 +181,7 @@ enum SectionId : int {
 #undef MS_COLOUR_TEXT
 #undef MS_ACTION
 #undef MS_INFO
+#undef MS_METER
 #undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
@@ -197,6 +208,7 @@ enum : size_t {
 #define MS_COLOUR_TEXT(...) + 1
 #define MS_ACTION(...) + 1
 #define MS_INFO(...) + 1
+#define MS_METER(...) + 1
 #define MS_FONT(...) + 1
 #define MS_SERVER_CHECK(...) + 1
 #define MS_SERVER_ENUM(...) + 1
@@ -220,6 +232,7 @@ enum : size_t {
 #undef MS_COLOUR_TEXT
 #undef MS_ACTION
 #undef MS_INFO
+#undef MS_METER
 #undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
@@ -261,6 +274,7 @@ struct Section {
     std::string textFilled[kEntryCount];
     bool textSeen[kEntryCount] = {};
     bool infoShown[kEntryCount] = {};             // a fact row's last read said there is something to show
+    float meterAt[kEntryCount] = {};              // the reading a meter's handle stands at
     bool built = false;
 };
 Section& Sec();   // mod_settings_objects.cpp, the lowest file: it calls none of the rest
@@ -295,6 +309,9 @@ bool Make(void* settings, ChangedFn changed, const char** why);
 // ignored by the watch).
 void FillAll();
 void Fill(size_t index);
+// A meter's handle and value box set to its reading. Without `always`, a reading that moved less than half a unit writes
+// nothing.
+void FillMeter(size_t index, bool always);
 // One row's widget set to a token (the row's own value, or the one a linked row asks for).
 void FillToken(size_t index, const std::string& token);
 // What a row's widget holds, as the row's token (the stage's value); false when the widget cannot be read.
@@ -310,6 +327,8 @@ std::wstring LabelOf(const Entry& e);
 bool HasStaged(size_t index);
 // The value staged for a row, false when none is.
 bool StagedToken(size_t index, std::string& out);
+// The value the player sees in the row of `e` at `index`: what is staged for it, else what the config holds.
+std::string ChosenToken(size_t index, const Entry& e);
 void PutStaged(size_t index, const std::string& token);
 void DropStaged(size_t index);
 // Drops every row's (also for a screen that is replaced).
@@ -345,6 +364,8 @@ void OnReset();
 bool ApplyStates();
 // What the state pass applied is forgotten, so the next pass writes every widget (the widgets were all filled again).
 void ForgetApplied();
+// Whether the row stood on the screen at the last pass: neither its own state nor the search hid it.
+bool RowStands(size_t index);
 // One row's widget filled with what the row shows now: the token its state asks for, else its staged value, else its own value.
 void FillShown(size_t index);
 // The scope rule on what an entry's config row declares: whether the session lets this machine write the row (what a snapshot and

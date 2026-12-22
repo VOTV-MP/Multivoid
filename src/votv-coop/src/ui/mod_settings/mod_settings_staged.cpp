@@ -25,6 +25,11 @@ bool StagedToken(size_t i, std::string& out) {
     return true;
 }
 
+std::string ChosenToken(size_t i, const Entry& e) {
+    std::string token;
+    return StagedToken(i, token) ? token : e.read();
+}
+
 void PutStaged(size_t i, const std::string& token) {
     if (i >= kEntryCount) return;
     g_pending[i].has = true;

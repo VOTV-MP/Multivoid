@@ -1,5 +1,6 @@
 // ui/mod_settings/mod_settings_watch.cpp -- the process-event observers that follow the game's Settings button, the mod's rows and
-// the game's Apply, Back and Reset buttons, and the frame-tail hook that registers them. See ui/mod_settings/mod_settings.h.
+// the game's Apply, Back and Reset buttons, and the frame-tail hook that registers them and reads the meter rows. See
+// ui/mod_settings/mod_settings.h.
 //
 // Every handler below is the target of a widget delegate, which the engine dispatches through ProcessEvent: the always-on detour
 // calls a post observer after the Blueprint body, so the script gate is never held for the settings section (a hold taxes every
@@ -293,6 +294,22 @@ void TryInstall() {
     if (!pending) g_installed = true;
 }
 
+// A meter's reading is announced by nobody (the microphone's level is written by the capture thread), so it is read on a
+// clock, while the settings screen is up and neither the row's rule nor the search hides the row.
+constexpr int64_t kMeterEveryMs = 50;
+int64_t g_nextMeterMs = 0;
+
+void FollowMeters() {
+    if (!profile::ScreenUp()) return;
+    const int64_t now = NowMs();
+    if (now < g_nextMeterMs) return;
+    g_nextMeterMs = now + kMeterEveryMs;
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].kind == Kind::Meter && RowStands(i)) FillMeter(i, false);
+}
+
 }  // namespace
 
 const char* BindsObserverMissing() {
@@ -309,6 +326,7 @@ bool PressSettings(void* menu) { return ue_wrap::engine::CallBoundEvent(menu, de
 
 void OnFrameTail() {
     if (!detail::g_installed) detail::TryInstall();
+    detail::FollowMeters();
 }
 
 void OnSectionsBuilt(Observer fn) { detail::g_built.Add(fn); }

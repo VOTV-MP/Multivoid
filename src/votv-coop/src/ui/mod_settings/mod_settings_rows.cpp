@@ -2,6 +2,7 @@
 // row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
 
 #include "mod_settings_help.h"
+#include "mod_settings_mic_level.h"
 #include "mod_settings_host_rows.h"
 #include "mod_settings_profile.h"
 
@@ -223,6 +224,7 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_COLOUR_TEXT(...)
 #define MS_ACTION(...)
 #define MS_INFO(...)
+#define MS_METER(...)
 #define MS_FONT(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
@@ -246,6 +248,7 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_COLOUR_TEXT
 #undef MS_ACTION
 #undef MS_INFO
+#undef MS_METER
 #undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
@@ -302,7 +305,7 @@ const Entry* Entries(size_t& count) {
     MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, StringAccess<CR::rows::id>)
 #define MS_TEXT(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, StringAccess<CR::rows::id>)
 #define MS_NICK(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, NickAccess)
-// An act and a fact have no config row: the identifier is their name alone (a config row's name is refused by
+// An act, a fact and a meter have no config row: the identifier is their name alone (a config row's name is refused by
 // .github/ci/settings_rows_gate.py).
 #define MS_ACTION(id, sec, label, desc, button, onPress)                                                          \
     {Kind::Action, sec, nullptr, label, desc, -1, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, button, \
@@ -310,6 +313,9 @@ const Entry* Entries(size_t& count) {
 #define MS_INFO(id, sec, label, desc, read)                                                                        \
     {Kind::Info, sec, nullptr, label, desc, -1, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
      nullptr, &read},
+#define MS_METER(id, sec, label, desc, lo, hi, read, shown)                                                       \
+    {Kind::Meter, sec, nullptr, label, desc, -1, lo, hi, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
+     nullptr, nullptr, &read, &shown},
 #define MS_FONT(id, role, sec, desc) \
     MS_ENTRY(Kind::Combo, sec, id, nullptr, desc, role, 0, 0, 0, &OptionsFonts, EnumAccess<CR::rows::id>)
 // A host's rows take the registry's own label and description, and have no reset: the game's Reset leaves them to the host.
@@ -342,6 +348,7 @@ const Entry* Entries(size_t& count) {
 #undef MS_NICK
 #undef MS_ACTION
 #undef MS_INFO
+#undef MS_METER
 #undef MS_FONT
 #undef MS_SERVER_ENTRY
 #undef MS_SERVER_CHECK

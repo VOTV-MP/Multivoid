@@ -5,6 +5,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
+#include "mod_settings_mic_level.h"
 #include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
@@ -75,8 +76,9 @@ void OnChange(size_t i) {
         return;
     }
     Stage(i, e, token);
-    part::Staged(i);   // a section whose rows follow this one applies the states; no other change moves a row's state
+    part::Staged(i);   // a section whose rows follow this one applies the states
     StageLinked(i, token);
+    if (mic_level::Reads(e.row)) ApplyStates();   // as does a row the meter's rule reads; no other change moves a row's state
 }
 
 void OnApply() {

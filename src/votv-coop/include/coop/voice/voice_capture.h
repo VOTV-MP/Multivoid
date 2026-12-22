@@ -81,6 +81,8 @@ public:
     // Any of the three talk keys is down now, behind the same gates a frame reads them through, or a developer burst
     // waits. Answers with no device open. Any thread.
     bool  TalkKeyHeld() const;
+    // The last frame's peak in dB after the gain, muted or not; kept while no frame comes. Any thread.
+    float MicLevelDb() const { return levelDb_.load(std::memory_order_relaxed); }
     void  SetMuted(bool m) { muted_.store(m, std::memory_order_relaxed); }
     bool  Muted() const { return muted_.load(std::memory_order_relaxed); }
 
@@ -142,6 +144,7 @@ private:
     std::atomic<int>  burstLeft_{0};      // BurstFrames: frames still to make
     std::atomic<Burst> burstKind_{Burst::Talk};  // and the key they hold
     std::atomic<bool>  muted_{false};
+    std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
     std::atomic<int>   pttVk_{'G'};

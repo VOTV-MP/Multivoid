@@ -1424,6 +1424,10 @@ msgstr ""
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
 msgstr ""
@@ -3664,6 +3668,10 @@ msgstr ""
 
 #: src/ui/voice_lines.cpp
 msgid "Your microphone is muted"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Your microphone now"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

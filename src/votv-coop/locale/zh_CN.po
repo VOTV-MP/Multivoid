@@ -1647,6 +1647,11 @@ msgstr "声音能传多远。由房主为他游戏中的所有人设置。耳语
 msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
 msgstr "你听到所有人的音量。单个玩家的音量和静音：在“玩家”页面。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "How loud you are at this moment. You are heard when it passes the activation level above. It moves only in a co-op game."
+msgstr "你此刻的音量。超过上面的语音激活阈值时，别人才能听到你。只在联机游戏中变动。"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "How many can play at once, you included. A lower number removes nobody who is already in."
@@ -4428,6 +4433,11 @@ msgstr "你上一次打印还在进行。"
 #, fuzzy
 msgid "Your microphone is muted"
 msgstr "你的麦克风已静音"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Your microphone now"
+msgstr "你的麦克风当前音量"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
