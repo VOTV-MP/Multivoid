@@ -131,6 +131,27 @@ bool ViewportIsClient(long cw, long ch) {
            std::fabs(vp.Y - static_cast<float>(ch)) <= 1.f;
 }
 
+bool g_toldActive = false;   // the game was told it is the active application, and not yet told the truth again
+
+// Slate gives a pressed button the mouse only while it believes its application active (FSlateApplication::bAppIsActive, set by
+// WM_ACTIVATEAPP alone), and a release completes a click only for a button that holds the mouse. With another window in front the
+// game is told it is active for the length of the press; no window comes to the front and the person's cursor stays theirs. The
+// release is followed by the truth, so the game never captures or locks the real cursor on the strength of it. The one exception is
+// a click on a combo: Slate closes every open list when its application goes inactive, so the truth waits for the release of the
+// click that follows, the one on the list.
+void TellActive() {
+    const HWND w = coop::dev::game_window::GameWindow();
+    if (!w || ::GetForegroundWindow() == w) return;
+    g_toldActive = ::PostMessageW(w, WM_ACTIVATEAPP, TRUE, 0) != 0;
+}
+
+void TellTruth() {
+    if (!g_toldActive) return;
+    g_toldActive = false;
+    const HWND w = coop::dev::game_window::GameWindow();
+    if (w && ::GetForegroundWindow() != w) ::PostMessageW(w, WM_ACTIVATEAPP, FALSE, 0);
+}
+
 // The red arm: the first button-down of the run is never posted, as a press Slate did not take. Latched, so one press is lost.
 bool DropsThisPress() {
     static const bool armed = coop::config::ResolveFlag(::coop::config_registry::rows::drill_drop_first_press);
@@ -323,7 +344,9 @@ Pressed PostDown(Aim& aim, void* widget) {
     if (widget && !StillOn(aim, widget)) return Pressed::Moved;
     aim.pressTicks = 0;
     coop::dev::click_trace::Begin(widget);
+    aim.opensList = widget && ue_wrap::reflection::ClassNameOf(widget) == L"ComboBoxString";
     if (DropsThisPress()) return Pressed::Sent;
+    TellActive();
     return coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, static_cast<int>(aim.x), static_cast<int>(aim.y),
                                              kMouse | MK_LBUTTON)
                ? Pressed::Sent
@@ -331,7 +354,9 @@ Pressed PostDown(Aim& aim, void* widget) {
 }
 
 bool PostUp(const Aim& aim) {
-    return coop::dev::game_window::PostMouse(WM_LBUTTONUP, static_cast<int>(aim.x), static_cast<int>(aim.y), kMouse);
+    const bool sent = coop::dev::game_window::PostMouse(WM_LBUTTONUP, static_cast<int>(aim.x), static_cast<int>(aim.y), kMouse);
+    if (!aim.opensList) TellTruth();
+    return sent;
 }
 
 Landing AwaitPress(Aim& aim, void* widget, const char* what) {
@@ -354,6 +379,7 @@ Landing AwaitPress(Aim& aim, void* widget, const char* what) {
         return Landing::Landed;
     }
     if (++aim.pressTicks < kPressTicks) return Landing::Wait;
+    TellTruth();   // no release follows a press that did not register
     const int attempt = ++aim.pressAttempts;
     if (attempt >= kPressAttempts) {
         UE_LOGW("posted_click: press %d did not register on %s; giving up", attempt, what);

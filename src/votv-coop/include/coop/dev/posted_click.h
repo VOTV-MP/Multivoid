@@ -2,9 +2,11 @@
 //
 // The OS cursor belongs to the person at the machine, so a drill presses a control with WM_MOUSEMOVE, WM_LBUTTONDOWN and
 // WM_LBUTTONUP posted to the game window in client pixels, with ui/native_pointer holding the pointer for them: the
-// screens' own hit tests then decide as for a hand, and no foreground window is needed. A widget's centre in widget space
-// is not client pixels at every UI scale, so a move is corrected by what the screens' own conversion reads back until the
-// pointer is on the target. One owner of that loop for every drill that clicks (connwords_drill, hs_drill).
+// screens' own hit tests then decide as for a hand, and no foreground window is needed: with another window in front the game
+// is told it is the active application from the press to the release (WM_ACTIVATEAPP to its own window), and past the release
+// of a click that opens a combo's list, to the end of the next click. A widget's centre in widget space is not client pixels at
+// every UI scale, so a move is corrected by what the screens' own conversion reads back until the pointer is on the target.
+// One owner of that loop for every drill that clicks.
 // Game thread only.
 
 #pragma once
@@ -26,6 +28,7 @@ struct Aim {
     int      grid = 0;                   // the point of the rect's grid the pointer is aimed at (0 = the centre)
     int      hoverTicks = 0;             // ticks the pointer has stood on that point reading the target unhovered
     int      pressTicks = 0;             // AwaitPress: ticks since the last PostDown that the button has read unpressed
+    bool     opensList = false;          // the pressed widget is a combo, whose click opens a list
     int      pressAttempts = 0;          // AwaitPress: presses of this button that did not register (not cleared by Forget)
     // The dev instrument (see AimAtWidget): what the aim said once about a cover and about a wait past 2 s.
     bool     loggedCover = false;

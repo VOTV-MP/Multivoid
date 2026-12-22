@@ -83,9 +83,9 @@ const char* NameOf(unsigned msg) {
     }
 }
 
-// The press landed on a target that got no mouse for it, with another window in front of the game's. Measured in a loaded world:
-// seven posted clicks with the game in front all held the mouse and worked, two with another window in front held none and did
-// nothing, one of them on the game's own button. A click of a player always has the game in front.
+// The press landed on a target that got no mouse for it, with another window in front of the game's: Slate believed its
+// application inactive. posted_click tells it otherwise before the press, so this is a press that word did not reach. A click
+// of a player always has the game in front.
 bool NoMouseWithoutFront() { return g_t.landed.pressed == 1 && g_t.landed.capture == 0 && g_t.frontLanded == 0; }
 
 // What the target read at the two moments and which window was in front, for the line of every click.
