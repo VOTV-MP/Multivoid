@@ -450,11 +450,11 @@ CFG_ENUM(voice_mode, "voice.mode", "voice", "ptt", "ptt|activation", "VOTVCOOP_V
 CFG_SCOPE(voice_mode, Player)
 CFG_PLACE(voice_mode, Settings)
 CFG_BOUND(voice_mode, Pending, "not built yet: the permission multivoid.mute")
-CFG_STRING(voice_ptt_key, "voice.ptt_key", "voice", "G", nullptr, false,
+CFG_STRING(voice_ptt_key, "voice.ptt_key", "voice", "G", "VOTVCOOP_VOICE_PTT_KEY", false,
     "Push-to-talk key: a single letter, or a virtual-key number.")
 CFG_SCOPE(voice_ptt_key, Machine)
 CFG_PLACE(voice_ptt_key, Binds)
-CFG_STRING(voice_radio_ptt_key, "voice.radio_ptt_key", "voice", "H", nullptr, false,
+CFG_STRING(voice_radio_ptt_key, "voice.radio_ptt_key", "voice", "H", "VOTVCOOP_VOICE_RADIO_PTT_KEY", false,
     "Radio key: hold to talk to every player at once, at any distance, over static. Empty = disabled.")
 CFG_SCOPE(voice_radio_ptt_key, Machine)
 CFG_PLACE(voice_radio_ptt_key, Binds)
