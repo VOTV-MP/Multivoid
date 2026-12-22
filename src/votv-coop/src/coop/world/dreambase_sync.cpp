@@ -7,9 +7,11 @@
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/world_instances.h"
 
 #include <windows.h>
@@ -17,6 +19,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace coop::dreambase_sync {
 namespace {
@@ -24,16 +27,15 @@ namespace {
 namespace N = coop::net;
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
+namespace WI = ue_wrap::world_instances;
 
 constexpr const wchar_t* kDreamClass = L"dreamer_dreambase_C";
 constexpr const wchar_t* kDreamPath  = L"/Game/objects/dreamer_dreambase.dreamer_dreambase_C";
 constexpr float kMatchCm = 100.f;
-constexpr uint64_t kPollMs = 1000;
 constexpr uint64_t kRetryMs = 20000;
 
 std::atomic<N::Session*> g_session{nullptr};
-uint64_t g_nextPollMs = 0;
-bool g_hostSent = false;
 ue_wrap::FVector g_pendingAt{};
 bool g_hasPending = false;
 uint64_t g_pendingUntil = 0;
@@ -43,7 +45,25 @@ N::Session* Running() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     return s && s->running() ? s : nullptr;
 }
+bool IsHost()   { N::Session* s = Running(); return s && s->role() == N::Role::Host; }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
+
+// HOST: the markers the engine announced and this lane has not sent yet. The index names a class as it gets its first
+// instance, before that instance's own birth is reported.
+struct Born { void* obj; int32_t index; };
+void* g_cls = nullptr;
+bool g_listening = false;
+std::vector<Born> g_born;
+
+void OnClassAppeared(void*, void* cls, void*) {
+    if (R::NameEquals(R::NameOf(cls), kDreamClass)) g_cls = cls;
+}
+void OnClassGone(void*, void* cls) {
+    if (g_cls == cls) g_cls = nullptr;
+}
+void OnCreated(void*, void* obj, void* cls, int32_t index) {
+    if (cls && cls == g_cls && IsHost()) g_born.push_back({obj, index});
+}
 
 bool Near(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
@@ -86,6 +106,28 @@ bool SpawnOrMatch(const ue_wrap::FVector& at) {
     return true;
 }
 
+// HOST: each new one is sent once it can be read; a default object or one already gone is dropped.
+void SendBorn(N::Session& s) {
+    if (!g_listening)
+        g_listening = OI::AddListener({nullptr, &OnCreated, nullptr, &OnClassAppeared, &OnClassGone});
+    if (g_born.empty()) return;
+    std::vector<Born> born;
+    born.swap(g_born);
+    for (const Born& b : born) {
+        if (!R::IsLiveByIndex(b.obj, b.index)) continue;
+        if (R::SlotFlags(b.index) & R::slot_flags::NotYetReadable) {
+            g_born.push_back(b);
+            continue;
+        }
+        ue_wrap::FVector at{};
+        if (!s.connected() || !WI::IsTakeable(b.obj, b.index, true, ue_wrap::world_identity::CurrentWorld()) ||
+            !E::TryGetActorLocation(b.obj, at))
+            continue;
+        Send(s, at, -1);
+        UE_LOGI("dreambase: host dreamer_dreambase_C at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
+    }
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
@@ -97,14 +139,7 @@ void Tick() {
     if (!s) return;
     const uint64_t now = ::GetTickCount64();
     if (s->role() == N::Role::Host) {
-        if (g_hostSent || !s->connected() || now < g_nextPollMs) return;
-        g_nextPollMs = now + kPollMs;
-        ue_wrap::FVector at{};
-        if (FindLive(&at)) {
-            g_hostSent = true;
-            Send(*s, at, -1);
-            UE_LOGI("dreambase: host dreamer_dreambase_C at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
-        }
+        SendBorn(*s);
     } else if (s->role() == N::Role::Client && g_hasPending) {
         if (SpawnOrMatch(g_pendingAt) || now > g_pendingUntil) g_hasPending = false;
     }
@@ -135,8 +170,8 @@ void OnDisconnect() {
     if (g_sent || g_spawned)
         UE_LOGI("dreambase: session end -- sent %u, spawned %u", g_sent, g_spawned);
     g_sent = g_spawned = 0;
-    g_hostSent = g_hasPending = false;
-    g_nextPollMs = 0;
+    g_hasPending = false;
+    g_born.clear();
     g_session.store(nullptr, std::memory_order_release);
 }
 

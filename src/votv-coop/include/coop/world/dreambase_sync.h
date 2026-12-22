@@ -2,7 +2,7 @@
 //
 // dreamer_dreambase_C derives from actor_save_C with no functions or tick. Because runEvent("dreambase")
 // is host-only (kNoReplayRows), clients never received the marker actor.
-//   HOST   -- polls live dreamer_dreambase_C actors and sends EventCue 151 (location); SendJoin replays
+//   HOST   -- hears each dreamer_dreambase_C birth and sends EventCue 151 (location); SendJoin replays
 //             them to late joiners.
 //   CLIENT -- spawns a mirror dreamer_dreambase_C at the host's location unless one is already nearby.
 
