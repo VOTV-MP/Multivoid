@@ -762,6 +762,11 @@ msgstr "Событие с зоной-триггером на уровне тол
 msgid "Another player is using that item."
 msgstr "Другой игрок использует этот предмет."
 
+#: src/coop/net/end_reason.cpp
+#, fuzzy
+msgid "Another program is using the UDP port this game hosts on."
+msgstr "UDP-порт этой игры занят другой программой."
+
 #: src/ui/host_session_settings.cpp
 #, fuzzy
 msgid "Anyone"
@@ -4004,6 +4009,13 @@ msgstr "Сначала введите адрес -- host или host:port."
 msgid "Type the password this server was locked with."
 msgstr "Введите пароль, которым защищён этот сервер."
 
+#: src/coop/session/host_state.cpp
+#, fuzzy, c-format
+msgid ""
+"UDP port %1$u is used by %2$s.\n"
+"Close it, or change the port in Settings > Multiplayer: Hosting."
+msgstr "UDP-порт %1$u уже занят (%2$s).\nЗакройте эту программу или смените порт: Настройки > Мультиплеер: Хостинг."
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "UFO drops a body (ufoDropper_body_C)"
@@ -4507,6 +4519,16 @@ msgstr[2] "и ещё %d"
 #, fuzzy
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
 msgstr "аномальные цветы (mainGamemode.flowerSpawner)"
+
+#: src/coop/session/host_state.cpp
+#, fuzzy
+msgid "another copy of the game"
+msgstr "другая копия игры"
+
+#: src/coop/session/host_state.cpp
+#, fuzzy
+msgid "another program"
+msgstr "другая программа"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

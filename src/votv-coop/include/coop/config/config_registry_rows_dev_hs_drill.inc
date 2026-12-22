@@ -27,6 +27,14 @@ CFG_FLAG(hs_drill_port, "hs_drill_port", "dev", false, "VOTVCOOP_HS_DRILL_PORT",
 CFG_FLAG(hs_drill_port_red, "hs_drill_port_red", "dev", false, "VOTVCOOP_HS_DRILL_PORT_RED",
     "RED of the window's port row (with hs_drill_port): under Open port the window paints the default port whatever net.port says, "
     "so with net.port off the default the walk must end FAIL (`under Open port the port row reads`). Changes no setting.")
+CFG_FLAG(hs_drill_port_busy, "hs_drill_port_busy", "dev", false, "VOTVCOOP_HS_DRILL_PORT_BUSY",
+    "With hs_drill_host and net.lobby_hosting direct: the drill binds a plain IPv4 UDP socket on net.port and holds it, and the "
+    "host's check of the port counts this process's own sockets. PASS when the window's Host is refused and the status line names "
+    "the port, with a picture of it in coop-screenshots; FAIL if the session hosts on that port. A port the drill cannot bind is "
+    "INVALID. Changes no setting.")
+CFG_FLAG(hs_drill_port_busy_red, "hs_drill_port_busy_red", "dev", false, "VOTVCOOP_HS_DRILL_PORT_BUSY_RED",
+    "RED of the busy-port arm (with hs_drill_port_busy): the host does not ask who holds its port, so it starts beside the drill's "
+    "socket and the walk must end FAIL (`the session is hosting on UDP port`). Changes no setting.")
 CFG_FLAG(hs_bind_red, "hs_bind_red", "dev", false, "VOTVCOOP_HS_BIND_RED",
     "RED of the host intent (coop/session/host_intent): the bind of an armed intent to the game's lib_C::loadLevel refuses, as if "
     "the game's load had not come from the armed Play, so the load drops the intent (`hs: intent dropped (loadLevel did not "

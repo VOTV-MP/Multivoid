@@ -750,6 +750,11 @@ msgstr "带有关卡触发区的事件只会进入待命状态：走进去，或
 msgid "Another player is using that item."
 msgstr "另一名玩家正在使用那件物品。"
 
+#: src/coop/net/end_reason.cpp
+#, fuzzy
+msgid "Another program is using the UDP port this game hosts on."
+msgstr "另一个程序正在占用本游戏的 UDP 端口。"
+
 #: src/ui/host_session_settings.cpp
 #, fuzzy
 msgid "Anyone"
@@ -3982,6 +3987,13 @@ msgstr "请先输入地址 —— 主机 或 主机:端口。"
 msgid "Type the password this server was locked with."
 msgstr "请输入这个服务器设置的密码。"
 
+#: src/coop/session/host_state.cpp
+#, fuzzy, c-format
+msgid ""
+"UDP port %1$u is used by %2$s.\n"
+"Close it, or change the port in Settings > Multiplayer: Hosting."
+msgstr "UDP 端口 %1$u 已被占用（%2$s）。\n请关闭它，或在「设置 > 多人游戏：主机」中更改端口。"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "UFO drops a body (ufoDropper_body_C)"
@@ -4482,6 +4494,16 @@ msgstr[0] "另有 %d 个"
 #, fuzzy
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
 msgstr "异常花朵 (mainGamemode.flowerSpawner)"
+
+#: src/coop/session/host_state.cpp
+#, fuzzy
+msgid "another copy of the game"
+msgstr "游戏的另一个实例"
+
+#: src/coop/session/host_state.cpp
+#, fuzzy
+msgid "another program"
+msgstr "另一个程序"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

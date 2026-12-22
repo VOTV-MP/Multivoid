@@ -29,6 +29,7 @@
 #include "coop/net/peer_identity.h"
 #include "coop/net/receive_budget.h"
 #include "coop/net/stream_slot.h"
+#include "coop/net/udp_port_holder.h"
 #include "coop/notice/hint_queue.h"
 #include "coop/object_content/content.h"
 #include "coop/permissions/permissions_selftest.h"
@@ -76,6 +77,9 @@ void RunAll() {
     // And the per-source history behind the connection cap and the password-guess bound: a count
     // that refuses, a refusal that lifts, a window that slides, a full table that refuses nobody.
     coop::net::connect_history::RunSelftest();
+    // And who holds a host's port: a rule that counts our own socket refuses every second host of a process, one that skips a
+    // wildcard socket lets a deaf host start, and neither crashes.
+    coop::net::udp_port_holder::RunSelftest();
     // And the receive edge's bound on what each client sends: a burst, its refill, the latch, a new connection's full
     // bucket, the streams apart, a rate of 0. Its numbers are rows, so the arithmetic is what a selftest can hold.
     coop::net::ReceiveBudget::RunSelftest();

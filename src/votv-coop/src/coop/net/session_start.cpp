@@ -35,6 +35,7 @@
 
 #include <chrono>
 #include <random>
+#include <string>
 #include <thread>
 
 namespace coop::net {
@@ -274,7 +275,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
     // receive, the relay, the lanes, the epoch latch and the inbox drain operate on connection
     // handles regardless of how they were established.
     const bool ok = (cfg_.topology == Topology::P2P) ? StartP2P(icePolicy.relayOnly)
-                                                     : StartLanDirect();
+                                                     : StartLanDirect(why);
     if (!ok) {
         g_session.store(nullptr, std::memory_order_release);
         return false;
@@ -299,7 +300,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
 
 // The direct IP transport: the host binds a UDP listen socket on the configured port, the
 // client dials the peer address. False on failure; Start clears the published session.
-bool Session::StartLanDirect() {
+bool Session::StartLanDirect(Refusal* why) {
     auto* sockets = SteamNetworkingSockets();
     if (cfg_.role == Role::Host) {
         SteamNetworkingIPAddr addr{};
@@ -308,6 +309,8 @@ bool Session::StartLanDirect() {
         const HSteamListenSocket hListen = sockets->CreateListenSocketIP(addr, 0, nullptr);
         if (hListen == k_HSteamListenSocket_Invalid) {
             UE_LOGE("net: CreateListenSocketIP(port=%u) failed", cfg_.port);
+            // A port Windows will not open, a range it has reserved among them: the player is told which port.
+            if (why) why->detail = "UDP port " + std::to_string(cfg_.port) + " could not be opened";
             return false;
         }
         hListen_.store(hListen);

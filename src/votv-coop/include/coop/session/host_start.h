@@ -22,6 +22,9 @@ namespace coop::host_start {
 // from its own config each time it starts (CMainConfig::Load, serverport).
 uint16_t PlayerListenPort();
 
+// Tells the host which UDP port to forward, through host_notice. Called once the listen on `port` has succeeded. Any thread.
+void SayOpenPort(uint16_t port);
+
 // The Config a host starts with, chosen from the master's answer to its announce. Hosting never depends on a reachable master (MTA
 // precedent: the server runs regardless of the master list), so all three ways start a session: DIRECT hosts a plain LanDirect
 // UDP listen on `port`; AUTO with the announce ok takes the master's P2P Config; AUTO with no answer falls back to a LanDirect
@@ -30,8 +33,8 @@ net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uin
                               net::online_services::Origin masterOrigin);
 
 // What a host action is refused for before anything is armed, so the host window can say so with Back still there, or None: this
-// build's substrate (host_state::SubstrateRefusal) and an ICE policy that cannot be read, which refuses whatever the policy
-// governs. What needs the master's answer (a relay-only policy with no TURN server) is not knowable yet and is refused by
+// build's substrate (host_state::SubstrateRefusal), an ICE policy that cannot be read, which refuses whatever the policy
+// governs, and for an open-port host a UDP port another process holds (coop/net/udp_port_holder). What needs the master's answer (a relay-only policy with no TURN server) is not knowable yet and is refused by
 // StartHostingWorld on the Config the start takes. `direct` is an open-port host and `listed` whether it is shown; online
 // services off refuses an Automatic or a listed host here, since both ask our master. Game thread.
 net::Refusal PreArmRefusal(bool direct, bool listed);
@@ -46,7 +49,7 @@ net::Refusal PreArmRefusal(bool direct, bool listed);
 //     LanDirect fallback) and the start is queued, hidden after the announce when not `listed`.
 // `locked` with an empty `password` hosts open and says so. The start is queued with the world's generation (QueueStart), so a
 // player who left the world meanwhile starts nothing. A refusal (this build's substrate, a lobby action in flight, the ICE policy on
-// the chosen Config) is said through host_notice and ends any lobby it announced; the world stays single player. With online
+// the chosen Config, a held UDP port for a direct listen) is said through host_notice and ends any lobby it announced; the world stays single player. With online
 // services off the announce is not made and the host falls back to a LanDirect listen, saying so (the window refused that case
 // earlier, in PreArmRefusal; the env and rehost callers reach it). False when refused or busy before anything was announced.
 bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool listed, bool locked, const std::string& password,

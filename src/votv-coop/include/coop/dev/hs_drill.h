@@ -1,6 +1,5 @@
 // coop/dev/hs_drill.h -- [dev] THE PRODUCT DRILL OF HOSTING FROM THE GAME'S OWN START GAME: it walks the game's own screens, measures
 // what the game's Play keeps around lib_C::loadLevel (M1, M2, M3, M6, M7 of the arc) and judges the host intent.
-//
 // One peer at the main menu, no session, `hs_drill` on, `hs_drill_slot` naming the slot, `drill_cursor` on. Start game is a posted
 // click; Story and the slot row go through their own OnClicked stubs, never past the game's lock on Story (tutorial09). Then:
 //   plain Play (hs_drill alone)  single player: PASS at `hs: world ready, no intent`; FAIL at the first intent armed, bound,
@@ -9,7 +8,8 @@
 //                                name box, Escape closing the window and the menu's keyboard given back, shown with a control),
 //                                the window's Host: PASS at consumed plus `rig: READY hosting` with no surface held;
 //                                FAIL at a drop, a failed host notice or a gate hold left after the consume (hs_drill_host.cpp).
-//   arms of the host walk        hs_force_early_return, hs_drill_version_back, hs_drill_rehost, hs_drill_expect_fallback, hs_drill_port.
+//   arms of the host walk        hs_force_early_return, hs_drill_version_back, hs_drill_rehost, hs_drill_expect_fallback, hs_drill_port,
+//                                hs_drill_port_busy (hs_drill_port_busy.cpp).
 //   new save (hs_drill_newsave)  the game's create form: hs_drill_newsave.cpp.
 // Every verdict is decided at its event and said once as `rig: VERDICT hs-drill DONE -- <reason>`; a bound ends INVALID only.
 // DEV-ONLY: it posts messages into the game window and loads a save.
@@ -27,5 +27,11 @@ bool WindowKeysOff();
 // RED of the window's port row (hs_drill_port_red): under Open port the row is to read the default port, not net.port. One latched
 // read.
 bool PortRowFixed();
+
+// The busy-port arm (hs_drill_port_busy), whose socket holds net.port. PortHeldByDrill: the host's question about who holds the
+// port is to count this process's own sockets. PortCheckOff, its red (hs_drill_port_busy_red): the question is not asked at
+// all. One latched read each, any thread.
+bool PortHeldByDrill();
+bool PortCheckOff();
 
 }  // namespace coop::dev::hs_drill

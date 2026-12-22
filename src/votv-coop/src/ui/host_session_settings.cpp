@@ -391,4 +391,6 @@ bool OpenPortChosen() { return g_surface.valid() && g_direct; }
 
 void* PortValue() { return g_portText; }
 
+void* StatusText() { return g_status; }
+
 }  // namespace ui::host_session_settings

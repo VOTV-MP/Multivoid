@@ -374,6 +374,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-J36` | A join by game code: the list's budget for codes that match nothing is spent (429 `busy`), for every player for a while |
 | `MV-J37` | A join by game code: this address asked more often than the list allows (429 `rate`); wait a minute |
 | `MV-J38` | A join by game code reached a server list that predates codes (400 `lobbyId required`) |
+| `MV-J39` | A host's own start on an open port: another process holds the UDP port, so nothing starts (`coop/net/udp_port_holder`) `[?]` |
 | `MV-H01` | Wrong password |
 | `MV-H02` | This server needs a password |
 | `MV-H03` | Too many password attempts; try again in ten minutes |

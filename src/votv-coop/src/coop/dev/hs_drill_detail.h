@@ -115,11 +115,10 @@ HostVerdict HostTick(HostWalk& walk, const coop::host_intent::Tally& tally, uint
 // page answers Escape with nothing, so the count is what is read). With the menu's keyboard give-back skipped once (ui/native_surface's
 // drill seam) a posted Escape must not reach the menu (the control); the walk presses the bar again (Press), Escape leaves the name
 // box, Escape closes the window with the give-back made, and one more Escape must reach the menu exactly once; the bar is pressed
-// a last time and the window opened again reads the answers it first opened with; with PortRowArm the port row is
-// read then, under both answers. Going: asked again next tick. Press: the window is
-// closed and the walk presses the bar again. Done: on to the Host press. Fail is a decided answer of the product, Invalid a step
-// that could not be taken. `WindowDone` is true once Done was said. InstallKeyWatch registers the count's observer (drill on only). SurfaceHeld: whether ui/native_surface holds more surfaces
-// than the other owners held (`before`) when the Host window first stood; the walk asks after the travel, when the window's own
+// a last time and the window opened again reads the answers it first opened with; with PortRowArm the port row is read
+// then, under both answers. Going: asked again next tick. Press: the window is closed and the walk presses the bar again. Done: on to the Host press. Fail is a decided answer of the product, Invalid a step
+// that could not be taken. `WindowDone` is true once Done was said. InstallKeyWatch registers the count's observer (drill on only).
+// SurfaceHeld: whether ui/native_surface holds more surfaces than the other owners held (`before`) when the Host window first stood; the walk asks after the travel, when the window's own
 // must be gone.
 enum class WindowEnd { Going, Done, Press, Fail, Invalid };
 struct WindowVerdict {
@@ -131,6 +130,14 @@ bool WindowDone();
 WindowVerdict WindowTick(void* menu);
 void InstallKeyWatch();
 bool SurfaceHeld(int& held, int& before);
+
+// The busy-port arm (hs_drill_port_busy.cpp). PortBusyArm: its row. PortBusyHold: at the walk's start, binds a plain IPv4 UDP
+// socket on net.port and keeps it for the process's life; false with `why` when the run cannot measure with it. PortBusyTick:
+// asked each tick from the walk's turn to the window's Host: Going until the status line says a refusal, then Pass when it names
+// the held port and Fail when it does not. A refusal that never comes is the host walk's to judge.
+bool PortBusyArm();
+bool PortBusyHold(std::string& why);
+ArmResult PortBusyTick();
 
 // The new-save arm (hs_drill_newsave, hs_drill_newsave_red): whether it is on, and its one tick, asked with the main menu once the
 // walk stands on the slot screen after Story. Its cleanup (the stale files, the save it made) runs at every end.

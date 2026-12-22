@@ -702,6 +702,10 @@ msgstr ""
 msgid "Another player is using that item."
 msgstr ""
 
+#: src/coop/net/end_reason.cpp
+msgid "Another program is using the UDP port this game hosts on."
+msgstr ""
+
 #: src/ui/host_session_settings.cpp
 msgid "Anyone"
 msgstr ""
@@ -3318,6 +3322,13 @@ msgstr ""
 msgid "Type the password this server was locked with."
 msgstr ""
 
+#: src/coop/session/host_state.cpp
+#, c-format
+msgid ""
+"UDP port %1$u is used by %2$s.\n"
+"Close it, or change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "UFO drops a body (ufoDropper_body_C)"
 msgstr ""
@@ -3717,6 +3728,14 @@ msgstr[1] ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
+msgstr ""
+
+#: src/coop/session/host_state.cpp
+msgid "another copy of the game"
+msgstr ""
+
+#: src/coop/session/host_state.cpp
+msgid "another program"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp

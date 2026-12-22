@@ -46,6 +46,7 @@
 #include "coop/save/save_guard.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_beacon.h"
+#include "coop/session/host_start.h"
 #include "coop/session/host_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
@@ -552,9 +553,11 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                             if (!harness::join_leave::Begin(pending)) StartMenuModeJoin_(pending);
                         } else if (!StartCoopSession(pending, &why)) {
                             if (pending.role == coop::net::Role::Host) {
-                                // The start was refused or failed (a busy port, this build's substrate, the ICE policy): the
-                                // player is told why, the lobby it announced is withdrawn so no phantom listing stays, and the
-                                // world stays single player.
+                                // The start was refused or failed (this build's substrate, the ICE policy, a port Windows will
+                                // not open): the player is told why, the lobby it announced is withdrawn so no phantom listing
+                                // stays, and the world stays single player. A port another program holds does NOT fail the
+                                // listen: the dual-stack bind succeeds beside an IPv4 socket, which then gets the IPv4
+                                // datagrams (measured with that bind order), so host_start asks Windows before the start.
                                 coop::host_notice::SayCouldNotStart(why);
                                 coop::host_state::EndHostedLobby();
                             } else {
@@ -563,6 +566,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                                 // gameplay.
                                 coop::join_progress::Fail(why.code, why.detail);
                             }
+                        } else if (pending.role == coop::net::Role::Host && pending.topology == coop::net::Topology::LanDirect) {
+                            coop::host_start::SayOpenPort(pending.port);   // the listen stands
                         }
                     }
                 }

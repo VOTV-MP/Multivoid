@@ -436,6 +436,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/roster.cpp
     src/coop/player/roster_ledger.cpp
     src/coop/net/announce_facts.cpp
+    src/coop/net/udp_port_holder.cpp
     src/coop/player/hunger_share.cpp
     src/coop/moderation/ban_list.cpp
     src/coop/moderation/ban_list_selftest.cpp

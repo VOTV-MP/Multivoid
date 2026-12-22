@@ -62,6 +62,7 @@ constexpr Row kRows[] = {
     {EndReason::CodeBusy,              {"MV-J36", L10N_MARK("The server list is busy, try again shortly.")}},
     {EndReason::CodeTooMany,           {"MV-J37", L10N_MARK("Too many tries. Wait a minute, then try again.")}},
     {EndReason::CodeUnsupported,       {"MV-J38", L10N_MARK("This server list does not support game codes.")}},
+    {EndReason::UdpPortInUse,          {"MV-J39", L10N_MARK("Another program is using the UDP port this game hosts on.")}},
     // H -- the host decided
     {EndReason::WrongPassword,          {"MV-H01", L10N_MARK("Wrong password.")}},
     {EndReason::PasswordRequired,        {"MV-H02", L10N_MARK("This server needs a password.")}},
@@ -159,6 +160,9 @@ const EndReasonInfo& Describe(EndReason code) {
 
 namespace {
 constexpr char kMaxPlayersKey[] = "max_players=";
+constexpr char kUdpPortKey[] = "udp_port=";
+constexpr char kUdpPortCopy[] = " copy";
+constexpr char kUdpPortProgram[] = " program=";
 }  // namespace
 
 std::string MaxPlayersDetail(int n) { return kMaxPlayersKey + std::to_string(n); }
@@ -174,6 +178,31 @@ bool ReadMaxPlayersDetail(const std::string& detail, int& n) {
         v = v * 10 + (detail[i] - '0');
     }
     n = v;
+    return true;
+}
+
+std::string UdpPortDetail(int port, bool sameProgram, const std::string& program) {
+    std::string out = kUdpPortKey + std::to_string(port);
+    if (sameProgram) out += kUdpPortCopy;
+    else if (!program.empty()) out += kUdpPortProgram + program;
+    return out;
+}
+
+bool ReadUdpPortDetail(const std::string& detail, int& port, bool& sameProgram, std::string& program) {
+    constexpr size_t kKeyLen = sizeof(kUdpPortKey) - 1;
+    constexpr size_t kProgramLen = sizeof(kUdpPortProgram) - 1;
+    if (detail.compare(0, kKeyLen, kUdpPortKey) != 0) return false;
+    size_t i = kKeyLen;
+    int v = 0;
+    while (i < detail.size() && i < kKeyLen + 5 && detail[i] >= '0' && detail[i] <= '9') v = v * 10 + (detail[i++] - '0');
+    if (i == kKeyLen) return false;
+    const std::string rest = detail.substr(i);
+    const bool copy = rest == kUdpPortCopy;
+    const bool named = rest.size() > kProgramLen && rest.compare(0, kProgramLen, kUdpPortProgram) == 0;
+    if (!rest.empty() && !copy && !named) return false;
+    port = v;
+    sameProgram = copy;
+    program = named ? rest.substr(kProgramLen) : std::string();
     return true;
 }
 
@@ -249,6 +278,21 @@ bool RunSelftest() {
         check(!ReadMaxPlayersDetail("max_players=", n) && !ReadMaxPlayersDetail("max_players=2x", n) &&
                   !ReadMaxPlayersDetail("no seat is free yet", n) && n == 7,
               "another cause's detail is not read as a limit", "MV-H21");
+    }
+    {
+        int port = 0;
+        bool copy = false;
+        std::string program;
+        check(ReadUdpPortDetail(UdpPortDetail(47621, true, ""), port, copy, program) && port == 47621 && copy && program.empty(),
+              "another copy's port reads back", "MV-J39");
+        check(ReadUdpPortDetail(UdpPortDetail(65535, false, "a b.exe"), port, copy, program) && port == 65535 && !copy &&
+                  program == "a b.exe",
+              "a program's port reads back", "MV-J39");
+        check(ReadUdpPortDetail(UdpPortDetail(1, false, ""), port, copy, program) && port == 1 && !copy && program.empty(),
+              "a nameless holder's port reads back", "MV-J39");
+        check(!ReadUdpPortDetail("udp_port=", port, copy, program) && !ReadUdpPortDetail("udp_port=5x", port, copy, program) &&
+                  !ReadUdpPortDetail("UDP port 5 could not be opened", port, copy, program) && port == 1,
+              "another cause's detail is not read as a held port", "MV-J39");
     }
     check(FromTransportEnd(k_ESteamNetConnectionEnd_App_Generic) == EndReason::HostClosed,
           "the bare application code reads as a host close", "MV-H28");

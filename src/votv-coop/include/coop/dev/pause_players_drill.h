@@ -18,9 +18,8 @@
 //              (armtwice_crem: the same for the crematorium; armkeep is armtwice's script, its red drops the arm at the ping change)
 //   reconcile  Players, the game's Settings, its Back, Players shows the page
 //   resume     the menu's resume with the page up closes it and drops the pick; the next open starts clean
-//   joinleave  synthetic rows joining and leaving move the count line and drop the pick
+//   joinleave  synthetic rows joining and leaving move the count line and drop the pick; `listed`: the toggle hides and re-lists the game
 //   clipboard  Copy of a test code reads back with the exclusions; the 60 s clear empties it, or leaves a changed clipboard alone
-//   listed     the toggle hides and re-lists the game
 //   highlight  the Players button's tint and its label's colour equal Help & Info's at each of 20 label changes
 //   ownmic     the own row's check mutes and unmutes the microphone; with none open the check goes, and the card and one hint say so
 //   port       the port line names the listening port, set off the default; its Copy puts the number alone on the clipboard

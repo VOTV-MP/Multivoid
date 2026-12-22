@@ -274,7 +274,21 @@ void Say(const std::string& text, host_state::HostStatusKind kind) {
 
 std::string CouldNotStartText(const net::Refusal& r) {
     const auto& info = net::Describe(r.code);
-    char text[512];
+    char text[1024];
+    // A held UDP port is said by its own sentence alone, which names the port, the holder and what to do; on two lines, so the
+    // Host window's status box holds it.
+    int port = 0;
+    bool sameProgram = false;
+    std::string program;
+    if (r.code == net::EndReason::UdpPortInUse && net::ReadUdpPortDetail(r.detail, port, sameProgram, program)) {
+        const char* const who = sameProgram    ? l10n::T("another copy of the game")
+                                : program.empty() ? l10n::T("another program")
+                                                  : program.c_str();
+        l10n::Fmt(text, sizeof(text),
+                  l10n::T("UDP port %1$u is used by %2$s.\nClose it, or change the port in Settings > Multiplayer: Hosting."),
+                  static_cast<unsigned>(port), who);
+        return text;
+    }
     if (r.detail.empty())
         l10n::Fmt(text, sizeof(text), l10n::T("Could not start multiplayer: [%1$s] %2$s"), info.id, l10n::T(info.text));
     else

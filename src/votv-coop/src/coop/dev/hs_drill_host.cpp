@@ -114,6 +114,9 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
         const bool holds = HI::HoldsGate();
         UE_LOGI("hs_drill: M7 the intent's gate hold at the end of round %u: %s", w.round, holds ? "STILL HELD" : "released");
         if (holds) return Say(HostEnd::Fail, "the host intent still holds the script gate with the session hosting");
+        if (PortBusyArm())
+            return Say(HostEnd::Fail, "the session is hosting on UDP port %u, which the drill's own socket holds",
+                       static_cast<unsigned>(coop::host_start::PlayerListenPort()));
         if (PortRowArm()) {
             const unsigned open = coop::host_code::Now().openPort;
             const unsigned row = coop::host_start::PlayerListenPort();

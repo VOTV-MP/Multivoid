@@ -337,6 +337,7 @@ target_link_libraries(votv-coop PRIVATE
     shell32    # SHGetKnownFolderPath, ShellExecuteW (the bug report's folders and Show in folder)
     ole32      # CoTaskMemFree for SHGetKnownFolderPath's answer
     uuid       # the FOLDERID_* GUIDs
+    iphlpapi   # GetExtendedUdpTable: who holds the port a host is about to listen on
 )
 target_include_directories(votv-coop PRIVATE
     third_party/GameNetworkingSockets/include)

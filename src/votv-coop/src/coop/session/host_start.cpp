@@ -4,10 +4,12 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hs_drill.h"           // the busy-port arm's two seams
 #include "coop/dev/world_kind_probe.h"   // its census of the world's actors at the host start
 #include "coop/net/end_reason.h"
 #include "coop/net/ice_policy.h"
 #include "coop/net/master_slots.h"
+#include "coop/net/udp_port_holder.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/host_code.h"
 #include "coop/session/shutdown.h"
@@ -39,11 +41,35 @@ std::string CouldNotStartBecause(const char* what) {
     return text;
 }
 
-// What Session::Start would refuse is refused before the start is queued: the same verdict on the Config the start will take.
+// A UDP port another process holds. The listen would not say so (coop/net/udp_port_holder.h), so it is asked here, before
+// anything listens. The holder's file name is a personal value: it is in the refusal's detail, which host_notice writes out for
+// the player, and in no log line of this module.
+net::Refusal PortRefusal(uint16_t port) {
+    if (coop::dev::hs_drill::PortCheckOff()) return {};   // the drill's red arm
+    const auto held = net::udp_port_holder::Query(port, coop::dev::hs_drill::PortHeldByDrill());
+    if (!held) return {};
+    UE_LOGW("host_start: UDP port %u is held by process %u (%s)", static_cast<unsigned>(port), held->pid,
+            held->sameProgram ? "another copy of the game" : held->program.empty() ? "its program cannot be read" : "another program");
+    return {net::EndReason::UdpPortInUse, net::UdpPortDetail(port, held->sameProgram, held->program)};
+}
+
+// What Session::Start would refuse is refused before the start is queued, on the Config the start will take; and a direct listen
+// on a port another process holds, which Session::Start would not refuse.
 net::Refusal StartRefusal(const net::Config& cfg) {
     if (const net::Refusal r = net::OnlineServicesRefusal(cfg); r.code != net::EndReason::None) return r;
-    return net::IcePolicyRefusal(net::ResolveIcePolicy(), cfg);
+    if (const net::Refusal r = net::IcePolicyRefusal(net::ResolveIcePolicy(), cfg); r.code != net::EndReason::None) return r;
+    if (cfg.role == net::Role::Host && cfg.topology == net::Topology::LanDirect) return PortRefusal(cfg.port);
+    return {};
 }
+
+// The port refusal's detail names another program (PortRefusal has logged the holder without the name), so it is not printed
+// here.
+void LogRefusal(const net::Refusal& r) {
+    UE_LOGW("host_start: refused -- [%s] %s", net::Describe(r.code).id,
+            r.code == net::EndReason::UdpPortInUse ? "another process holds the UDP port" : ue_wrap::log::Text(r.detail).c_str());
+}
+
+}  // namespace
 
 void SayOpenPort(uint16_t port) {
     char text[256];
@@ -51,8 +77,6 @@ void SayOpenPort(uint16_t port) {
               static_cast<unsigned>(port));
     host_notice::Say(text);
 }
-
-}  // namespace
 
 net::Refusal PreArmRefusal(bool direct, bool listed) {
     UE_ASSERT_GAME_THREAD("host_start::PreArmRefusal");
@@ -65,7 +89,10 @@ net::Refusal PreArmRefusal(bool direct, bool listed) {
     cfg.role = net::Role::Host;
     cfg.topology = direct ? net::Topology::LanDirect : net::Topology::P2P;
     const net::IcePolicy policy = net::ResolveIcePolicy();
-    return policy.readable ? net::Refusal{} : net::IcePolicyRefusal(policy, cfg);
+    if (!policy.readable) {
+        if (const net::Refusal r = net::IcePolicyRefusal(policy, cfg); r.code != net::EndReason::None) return r;
+    }
+    return direct ? PortRefusal(PlayerListenPort()) : net::Refusal{};
 }
 
 namespace {
@@ -107,6 +134,16 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         locked = false;
     }
 
+    // An Open port host on a held port announces nothing and begins no session.
+    if (direct) {
+        if (const net::Refusal r = PortRefusal(port); r.code != net::EndReason::None) {
+            LogRefusal(r);
+            host_notice::SayCouldNotStart(r);
+            g_actionBusy.store(false);
+            return false;
+        }
+    }
+
     // A DIRECT session that is not listed: its Config is built from the listen port alone and queued at once. The master still
     // holds a hidden record of it, which is how the host has a join code, and the Show tick lists that record. Hide = told to the
     // master but not shown: MTA's `ase 0` and Source's hide_server both leave the master untold
@@ -120,7 +157,7 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         cfg.port = port;
         cfg.lobbyPassword = lobbyPw;
         if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
-            UE_LOGW("host_start: refused -- [%s] %s", net::Describe(r.code).id, ue_wrap::log::Text(r.detail).c_str());
+            LogRefusal(r);
             host_notice::SayCouldNotStart(r);
             g_actionBusy.store(false);
             return false;
@@ -131,7 +168,6 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
         hs::QueueStart(cfg, generation);
         UE_LOGI("host_start: hosting DIRECT/HIDDEN '%s' port=%u -- the hidden announce runs beside the start",
                 ue_wrap::log::Text(name).c_str(), static_cast<unsigned>(port));
-        SayOpenPort(port);
         AnnounceHiddenInBackground();
         g_actionBusy.store(false);
         return true;
@@ -166,6 +202,18 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
 
             net::Config cfg = HostSessionConfig(info, direct, port, slots::OriginOf(masterUrl));
             cfg.lobbyPassword = lobbyPw;
+            // Refused before anything is said of the listing or the address: an Automatic host falling back to a held port
+            // says that, not "hosting by address".
+            if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
+                LogRefusal(r);
+                host_notice::SayCouldNotStart(r);
+                host_code::AnnounceStepFinished(/*skipped=*/false);
+                // The lobby it announced goes with the refused start, and the listing mirrors return to the no-lobby values
+                // even when nothing was announced (EndHostedLobby is a no-op for the announcer then).
+                hs::EndHostedLobby();
+                g_actionBusy.store(false);
+                return;
+            }
             if (info.ok && !listed) {
                 // The lobby is CREATED hidden: the master holds it, the browser never lists it, and its id is never joined.
                 hs::g_listedState.store(false, std::memory_order_relaxed);
@@ -195,27 +243,16 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                         host_notice::SayRefused(info);
                     else if (listed)
                         host_notice::Say(l10n::T("Server list unreachable: hosting by address."), hs::HostStatusKind::Unlisted);
-                    SayOpenPort(port);
                 }
             } else {
                 hs::g_listedState.store(true, std::memory_order_relaxed);
                 UE_LOGI("host_start: listed -- lobby=%s world='%s' (%s)", lobby::LogId(info.lobbyId, true).c_str(), ue_wrap::log::Text(world).c_str(),
                         direct ? "DIRECT" : "P2P");
-                if (direct) SayOpenPort(port);
-                else host_notice::Say(l10n::T("Listed: friends find you in Join a game."));
+                // An Open port game is told its port once the listen has succeeded (harness/session_runtime).
+                if (!direct) host_notice::Say(l10n::T("Listed: friends find you in Join a game."));
             }
             host_code::AnnounceStepFinished(/*skipped=*/false);
 
-            if (const net::Refusal r = StartRefusal(cfg); r.code != net::EndReason::None) {
-                UE_LOGW("host_start: refused -- [%s] %s (%s)", net::Describe(r.code).id, net::Describe(r.code).text,
-                        ue_wrap::log::Text(r.detail).c_str());
-                host_notice::SayCouldNotStart(r);
-                // The lobby it announced goes with the refused start, and the listing mirrors the branches above set return to
-                // the no-lobby values even when nothing was announced (EndHostedLobby is a no-op for the announcer then).
-                hs::EndHostedLobby();
-                g_actionBusy.store(false);
-                return;
-            }
             // Published LAST: the play loop takes the start on its next pass, and a write after the publish could land after
             // that and outlive a start the drain discards.
             hs::QueueStart(cfg, generation);

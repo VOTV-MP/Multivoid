@@ -38,10 +38,11 @@ void* NameBox();
 bool NameFocused();
 std::string NameText();
 
-// For a drill, game thread: the "Hosted with" button, whether it reads Open port, and the port row's value (each null or false
-// while the window is not open).
+// For a drill, game thread: the "Hosted with" button, whether it reads Open port, the port row's value and the status line's
+// text block (each null or false while the window is not open).
 void* HostingButton();
 bool OpenPortChosen();
 void* PortValue();
+void* StatusText();
 
 }  // namespace ui::host_session_settings

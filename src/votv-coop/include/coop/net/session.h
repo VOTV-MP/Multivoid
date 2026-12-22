@@ -401,7 +401,7 @@ public:
 private:
     // Topology dispatch from Start(), each branching on the role; false on any failure
     // (session_start.cpp).
-    bool StartLanDirect();  // rung 0/1: CreateListenSocketIP / ConnectByIPAddress
+    bool StartLanDirect(Refusal* why);  // rung 0/1: CreateListenSocketIP / ConnectByIPAddress; `why` may be null
     bool StartP2P(bool relayOnly);  // rungs 1-3: signaling + CreateListenSocketP2P / Connect
 
     void NetThread();

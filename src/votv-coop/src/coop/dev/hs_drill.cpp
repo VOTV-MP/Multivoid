@@ -483,6 +483,15 @@ void Tick() {
     D::NoteFrame(g_frame);
     const uint64_t now = ::GetTickCount64();
 
+    // The busy-port arm's refusal is read off the window the press was made in, before the press is judged as one with no effect.
+    if (g_watchSay && g_step == Step::Press && D::PortBusyArm()) {
+        const D::ArmResult r = D::PortBusyTick();
+        if (r.end == D::ArmEnd::Pass) End(RV::Outcome::Pass, r.reason.c_str());
+        else if (r.end == D::ArmEnd::Fail) FinishFail("%s", r.reason.c_str());
+        else if (r.end == D::ArmEnd::Invalid) Finish(false, "%s", r.reason.c_str());
+        if (r.end != D::ArmEnd::Going) return;
+    }
+
     // The window's Host was pressed and its start was refused before anything armed. A drop after the arm (the forced early
     // return, the version panel's Back) says "Could not start" too; that one is the drop's own line, judged by the world step.
     if (std::string said; g_watchSay && g_step == Step::Press && coop::host_intent::Tallies().dropped == 0 &&
@@ -518,6 +527,10 @@ void Tick() {
             // of the host intent changes a verdict; the plain Play holds it for the loadLevel lines it logs.
             if (!HostMode() && !SpRed()) g_hold.emplace("hs_drill");
             if (HostMode()) D::HostBegin();
+            if (std::string why; D::PortBusyArm() && !D::PortBusyHold(why)) {
+                Finish(false, "%s", why.c_str());
+                return;
+            }
             D::GateBegin(now);
             if (!D::InstallWatches()) {
                 Finish(false, "the gate refused the watch on lib_C::loadLevel");

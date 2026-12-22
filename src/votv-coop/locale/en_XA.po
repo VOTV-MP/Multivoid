@@ -560,6 +560,9 @@ msgstr "[[An event with a level volume only arms it: walk in, or press Complete 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
 
+msgid "Another program is using the UDP port this game hosts on."
+msgstr "[[Another program is using the UDP port this game hosts on.]]"
+
 msgid "Anyone"
 msgstr "[[Anyone]]"
 
@@ -2550,6 +2553,14 @@ msgstr "[[Type an address first -- host or host:port.]]"
 msgid "Type the password this server was locked with."
 msgstr "[[Type the password this server was locked with.]]"
 
+#, c-format
+msgid ""
+"UDP port %1$u is used by %2$s.\n"
+"Close it, or change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+"[[UDP port %1$u is used by %2$s.\n"
+"Close it, or change the port in Settings > Multiplayer: Hosting.]]"
+
 msgid "UFO drops a body (ufoDropper_body_C)"
 msgstr "[[UFO drops a body (ufoDropper_body_C)]]"
 
@@ -2856,6 +2867,12 @@ msgstr[1] "[[and %d more]]"
 
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
 msgstr "[[anomalous flowers (mainGamemode.flowerSpawner)]]"
+
+msgid "another copy of the game"
+msgstr "[[another copy of the game]]"
+
+msgid "another program"
+msgstr "[[another program]]"
 
 msgid "anti-gravity (gated isPhysicalEvents)"
 msgstr "[[anti-gravity (gated isPhysicalEvents)]]"

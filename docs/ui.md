@@ -76,7 +76,8 @@ nothing, so only the Host button hosts:
   Automatic the row is greyed and reads "usually not needed", since such a game needs a port only when it falls back to
   hosting by address `[?]`.
 
-Host first checks what would refuse the session (the substrate, the ICE policy) and shows it on the window's status
+Host first checks what would refuse the session (the substrate, the ICE policy, for Open port a UDP port another
+program holds `[?]`) and shows it on the window's status
 line with nothing started. Then it records a host intent (`coop/session/host_intent`) and runs the game's own Play.
 The intent binds to that one load, and multiplayer starts once the world is up (`coop/session/host_start`); a plain
 Play never carries an intent and is single player exactly as without the mod. Friends find a listed game in Join a
