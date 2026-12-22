@@ -1,8 +1,11 @@
 // ui/native_surface.h -- the ONE owner of "a native widget tree shown over the menu or over gameplay": a root widget put on
 // the viewport (not a page of the menu's switcher), pinned for as long as it can show, with the input a modal needs and
 // the release every such surface owes the level travel. An owner builds its tree, hands the root to Show, calls Hide when
-// it is done; its owners are ui/native_dialog and the menu's "Host this game" window (ui/host_session_settings). Game thread only
-// (asserted), except where a function says otherwise.
+// it is done; its owners are ui/native_dialog and the menu's "Host this game" window (ui/host_session_settings). What a Modal
+// restores: the input mode it took over the world, and the keyboard focus of the game's menu, which a click in our window
+// moves to the viewport, so the menu's own key handler (the pause menu's and the Settings, Help, Credits, Achievements and Stats
+// pages' Escape) hears nothing until it is given back. Hide gives the mode back, the last Hide the focus; a release gives nothing.
+// Game thread only (asserted), except where a function says otherwise.
 
 #pragma once
 
@@ -44,14 +47,14 @@ struct Handle {
 // and, for a Modal when no menu owns the player's input (the world in play, no pause menu, no open interface), sets the
 // input mode UI-only with the root focused and the cursor shown. Over the menu, and over an interface of the game that is
 // open (the in-game computer), the input mode and the cursor are left alone: the owner of the input already has them, and
-// Hide gives back nothing.
+// Hide gives back no mode; the last Hide gives the menu's keyboard focus back when the menu held it and is still on the screen.
 // An invalid handle when the root is null, cannot be pinned, or the engine refused it on the viewport right away. A Modal
 // behind another, and any Show before a viewport exists, waits and shows when its turn comes; if the engine refuses it
 // then, the surface is dropped and its onReleased runs.
 Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks = {});
 
-// Takes the surface off the viewport if it is still live, gives back exactly what Show changed (game-only input, cursor
-// off) and unpins. Safe for an invalid, stale or already hidden handle.
+// Takes the surface off the viewport if it is still live, gives back what Show changed (game-only input, cursor off) and, for
+// the last Modal, the menu's keyboard focus (see the file head), and unpins. Safe for an invalid, stale or already hidden handle.
 void Hide(Handle handle);
 
 // The release rule: every surface on the viewport is hidden and unpinned at a level travel (world_identity's change edge)

@@ -15,4 +15,9 @@ bool SetUserFocus(void* widget);
 // resolve: "no reading" is never mistaken for "no focus".
 bool HasKeyboardFocus(void* widget, bool& out);
 
+// Whether the local player's keyboard focus sits on `widget` itself or on anything inside it: HasKeyboardFocus, or
+// HasUserFocusedDescendants for the local controller (the user-0 variant: the all-users HasFocusedDescendants stays true on a
+// widget another virtual user focused). False, with `out` untouched, when either function or the controller did not resolve.
+bool HoldsUserFocus(void* widget, bool& out);
+
 }  // namespace ue_wrap::umg

@@ -5,6 +5,7 @@
 #include "coop/dev/native_dialog_drill.h"  // the drill's two red-arm seams
 #include "coop/input/input_owner.h"     // InterfaceOwnsInput: the game's own interface owns the player's input
 #include "ui/pause_menu_state.h"        // IsPauseMenuOpen: the pause menu owns the player's input
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/gc_pin.h"
@@ -15,6 +16,8 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/input_mode.h"
 #include "ue_wrap/engine/slate_brush.h"
+#include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/widget_focus.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
@@ -51,18 +54,64 @@ std::atomic<bool> g_initQueued{false};
 bool g_inited = false;
 std::vector<ReadyFn> g_ready;
 
+// The game's menu, when it held the keyboard focus as the first modal went up (null otherwise): the menu's own key handler
+// (ui_menu_C::OnKeyDown) runs only while the focus is on the menu or inside it, and a click in our window moves the focus to the
+// viewport. Where the menu answers Escape with a page change (the pause menu, Settings, Help, Credits, Achievements, Stats; the
+// main menu's save page answers nothing) it would hear it no more. Hide of the last modal gives the focus back.
+ue_wrap::CachedObjRef g_menuFocus;
+
 bool AnyModalShown() {
     for (const Entry& e : g_entries)
         if (e.onViewport && e.input == Input::Modal) return true;
     return false;
 }
 
-// A menu owns the player's input in the menu world and while the pause menu is up, and the game's own interface (the in-game
-// computer, the notebook) does while it is open; only the world in play, with neither, leaves a modal to take the mode itself.
-// Unknown (a travel in flight) is the menu's: nothing is set that cannot be given back.
+// A menu is on the screen in the menu world and while the pause menu is up. Unknown (a travel in flight) is the menu's.
+bool MenuOnScreen() {
+    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || ui::pause_menu_state::IsPauseMenuOpen();
+}
+
+// A menu owns the player's input while it is on the screen, and the game's own interface (the in-game computer, the notebook)
+// does while it is open; only the world in play, with neither, leaves a modal to take the mode itself. Nothing is set that
+// cannot be given back.
 bool InputOwnedElsewhere() {
-    return WI::CurrentWorldKind() != WI::WorldKind::Gameplay || ui::pause_menu_state::IsPauseMenuOpen() ||
-           coop::input::input_owner::InterfaceOwnsInput();
+    return MenuOnScreen() || coop::input::input_owner::InterfaceOwnsInput();
+}
+
+void RememberMenuFocus() {
+    namespace UI = ue_wrap::ui_menu;
+    g_menuFocus.Reset();
+    void* const menu = UI::GamemodeMenu();
+    bool holds = false;
+    if (!menu) return;
+    if (!ue_wrap::umg::HoldsUserFocus(menu, holds)) {
+        UE_LOGW("native_surface: the menu %p's keyboard focus could not be read -- it is not given back when the window closes", menu);
+        return;
+    }
+    if (holds) {
+        g_menuFocus.Set(menu);
+        UE_LOGI("native_surface: the menu %p holds the keyboard as the first modal goes up -- it gets it back at the last Hide", menu);
+    }
+}
+
+// The last modal is gone: the menu that held the keyboard before it goes back to holding it. After a level travel or the menu
+// going, the remembered menu is only forgotten (`give` false): the next world sets its own focus. A menu that left the screen
+// meanwhile (the pause menu's widget outlives its closing) is forgotten too.
+void ForgetMenuFocus(bool give) {
+    void* const menu = g_menuFocus.Get();
+    g_menuFocus.Reset();
+    if (give && menu && !MenuOnScreen()) {
+        UE_LOGI("native_surface: the last modal left, but the menu %p is no longer on the screen -- the keyboard is not given back", menu);
+        return;
+    }
+    if (give && menu && coop::dev::native_dialog_drill::TakeGiveBackSkip()) {
+        UE_LOGI("native_surface: the last modal left -- the drill's control skipped giving the keyboard back to the menu %p", menu);
+        return;
+    }
+    if (give && menu) {
+        const bool called = ue_wrap::umg::SetUserFocus(menu);
+        UE_LOGI("native_surface: the last modal left -- the keyboard goes back to the menu %p (call %s)", menu, called ? "made" : "refused");
+    }
 }
 
 // The surface whose key a press answers: the one that took the keys when the press was seen. A press posted behind another
@@ -101,6 +150,7 @@ bool ShowNow(Entry& e) {
     }
     e.onViewport = true;
     e.worldGen = WI::Generation();
+    if (e.input == Input::Modal && !g_menuFocus.Get()) RememberMenuFocus();   // before the input mode below moves the focus
     if (e.input == Input::Modal && !InputOwnedElsewhere()) {
         void* const pc = IM::LocalPlayerController();
         bool wasShown = true;
@@ -168,6 +218,7 @@ void ReleaseShown(bool all) {
         if (e.cb.onReleased) told.push_back(e.cb.onReleased);
         g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
     }
+    if (!AnyModalShown()) ForgetMenuFocus(/*give*/ false);
     UpdateSink();
     for (ReleasedFn fn : told) fn();
     NotifyReady();
@@ -252,6 +303,7 @@ void Hide(Handle handle) {
         TakeOff(g_entries[i], /*restoreInput*/ true);
         g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));   // the pin goes with the entry
         Pump();   // the next waiting modal takes its turn
+        if (!AnyModalShown()) ForgetMenuFocus(/*give*/ true);
         return;
     }
 }

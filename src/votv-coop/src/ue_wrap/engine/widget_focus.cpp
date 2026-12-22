@@ -50,4 +50,17 @@ bool HasKeyboardFocus(void* widget, bool& out) {
     return true;
 }
 
+bool HoldsUserFocus(void* widget, bool& out) {
+    bool self = false;
+    if (!HasKeyboardFocus(widget, self)) return false;
+    if (self) { out = true; return true; }
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(widget), L"HasUserFocusedDescendants");
+    void* pc = LocalController(widget);
+    if (!fn || !pc) return false;
+    ParamFrame frame(fn);
+    if (!frame.Set<void*>(L"PlayerController", pc) || !Call(widget, frame)) return false;
+    out = frame.Get<bool>(L"ReturnValue");
+    return true;
+}
+
 }  // namespace ue_wrap::umg

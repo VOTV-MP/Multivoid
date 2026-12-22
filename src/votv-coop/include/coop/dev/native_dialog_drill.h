@@ -27,6 +27,12 @@ enum class Fix { Keys, Release, OfferEnter };
 // True when the run's red arm names `fix`. Latched on first call; false in every other arm and with the row off.
 bool Disabled(Fix fix);
 
+// The host drill's control of the keyboard give-back (ui/native_surface): with it armed, the last Hide of a Modal skips giving the
+// game's menu its keyboard focus, once. Arm returns whether it was armed before, so a caller learns whether the give-back ran.
+// Take is the surface's side: true, and disarmed, when the skip is armed. Game thread. Default off.
+bool ArmGiveBackSkip(bool on);
+bool TakeGiveBackSkip();
+
 // Whether a window the kit builds takes the pointer over a button's hidden half (the protection). True always, except for the
 // drill's own control press, which turns it off for one offer to show the press would otherwise answer it.
 bool WindowTakesPointer();

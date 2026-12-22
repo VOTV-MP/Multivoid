@@ -54,6 +54,8 @@ namespace GW = coop::dev::game_window;
 namespace ND = ui::native_dialog;
 namespace SF = ui::native_surface;
 
+bool g_skipGiveBack = false;   // the host drill's control: the next give-back of the menu's keyboard focus is skipped (game thread)
+
 constexpr const char* kTag = "native_dialog";
 // Every wait of the drill ends INVALID at its bound, naming what it waited for; a verdict is never decided by a bound.
 constexpr uint64_t kLoadBoundMs = 300000;
@@ -393,6 +395,18 @@ bool Disabled(Fix fix) {
     const Arm a = WhichArm();
     return (fix == Fix::Keys && a == Arm::RedKeys) || (fix == Fix::Release && a == Arm::RedRelease) ||
            (fix == Fix::OfferEnter && a == Arm::RedOfferEnter);
+}
+
+bool ArmGiveBackSkip(bool on) {
+    const bool was = g_skipGiveBack;
+    g_skipGiveBack = on;
+    return was;
+}
+
+bool TakeGiveBackSkip() {
+    const bool was = g_skipGiveBack;
+    g_skipGiveBack = false;
+    return was;
 }
 
 DWORD WINAPI Thread(LPVOID) {
