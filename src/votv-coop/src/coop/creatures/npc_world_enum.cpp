@@ -185,6 +185,8 @@ constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
 // The fireball gun's fire spawns a fireball_C; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
+// The lantern prank's prop spawner mints three radar blips; a mirror's tick is off, so the host alone walks them.
+constexpr const wchar_t* kBusterOutputs[] = {L"fakeRadarWalker_C", nullptr};
 // The evil Erie hold's 100th hit leaves its drag-off; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
 // A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
@@ -208,6 +210,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"trigger_eventer_C",       kEventerOutputs},  // the scheduler's dispatcher
     {L"mainGamemode_C",          kGamemodeOutputs}, // the night roll's Octa or egg, the spawn menu's Octa, the UFOs
     {L"grayEventController_C",   nullptr},          // graysforest: spawn() mints the grayTest_C pack
+    {L"propSpawner_editor_C",    kBusterOutputs},   // the lantern prank: its radar blips
     {L"superEgger_C",            nullptr},          // eggvasion: spwn() mints the eg_C children
     {L"tentacleBallsFollower_C", nullptr},          // tentacleBalls: runTrigger() mints the pack
     {L"superFog_C",              kSuperFogOutputs}, // the super fog: its spawnUfo mints the Thunder Wisp
