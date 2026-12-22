@@ -269,7 +269,7 @@ void OnFilled() {
 }
 
 // The Copy to Custom row answers the game's search by its own label; the preview shows while one of the section's rows does.
-static void ApplyAlong() {
+static void ApplyAlong(bool* shows) {
     const Places& w = Where();
     Section& sec = Sec();
     void* const settings = sec.settings.Get();
@@ -296,15 +296,17 @@ static void ApplyAlong() {
         applied = static_cast<uint8_t>(vis + 1);
     };
     put(g_copyRow.Get(), g_copyVis, copyShown);
+    size_t n = 0;
+    if (copyShown && g_copyRow.Get()) shows[Entries(n)[w.preset].section] = true;   // the only match may be this row
     put(g_previewBox.Get(), g_previewVis, any);
 }
 
-void OnPass(bool begin) {
-    g_inPass = begin;
-    if (begin)
+void OnPass(bool* shows) {
+    g_inPass = shows == nullptr;
+    if (g_inPass)
         g_passId = ShownPreset();
     else
-        ApplyAlong();
+        ApplyAlong(shows);
 }
 
 void OnUnmade() {

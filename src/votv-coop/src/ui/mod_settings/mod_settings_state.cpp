@@ -110,7 +110,7 @@ bool ApplyStates() {
     void* const settings = sec.settings.Get();
     if (!sec.built || !settings || g_applying) return false;
     g_applying = true;
-    part::Pass(true);
+    part::PassBegins();
     // The side is read once: every row of one pass is judged against the same session.
     const coop::config::SessionSide side = coop::config::SessionLayerSide();
     const std::wstring query = SearchQuery(settings);
@@ -177,11 +177,11 @@ bool ApplyStates() {
         E::SetWidgetText(head, coop::text::FromUtf8Lossy(l10n::T(msgid)).c_str());
         sec.headShown[s] = msgid;
     }
+    part::PassEnds(areaHasRow);
     // An area with no visible row is collapsed, with a search text or without: so the Server section leaves a guest's screen whole.
     for (int s = 0; s < kSectionCount; ++s)
         if (void* area = sec.area[s].Get())
             SetVisibility(area, sec.areaVis[s], areaHasRow[s] ? kSelfHitTestInvisible : kCollapsed);
-    part::Pass(false);
     g_applying = false;
     return searching;
 }

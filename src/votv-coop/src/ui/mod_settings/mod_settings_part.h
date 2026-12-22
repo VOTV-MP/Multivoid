@@ -19,7 +19,9 @@ struct Hooks {
     void (*staged)(size_t index) = nullptr;        // a row was staged
     void (*unmade)() = nullptr;                    // the sections were dropped
     bool (*state)(const Entry& e, RowState& out) = nullptr;   // the state of a row whose rule is not its scope's; false for any other
-    void (*pass)(bool begin) = nullptr;            // a state pass begins (true) or ends (false): what it reads once it keeps between
+    // A state pass begins (`shows` null): what it reads once it keeps until the end. It ends: `shows` says, by section, whether
+    // one of the table's rows is shown, and a section whose own extra row is shown sets its entry, so its area stays.
+    void (*pass)(bool* shows) = nullptr;
 };
 
 inline Hooks g_hooks;
@@ -39,8 +41,11 @@ inline void Staged(size_t index) {
     if (g_hooks.staged) g_hooks.staged(index);
 }
 inline bool State(const Entry& e, RowState& out) { return g_hooks.state && g_hooks.state(e, out); }
-inline void Pass(bool begin) {
-    if (g_hooks.pass) g_hooks.pass(begin);
+inline void PassBegins() {
+    if (g_hooks.pass) g_hooks.pass(nullptr);
+}
+inline void PassEnds(bool* shows) {
+    if (g_hooks.pass) g_hooks.pass(shows);
 }
 inline void Unmade() {
     if (g_hooks.unmade) g_hooks.unmade();

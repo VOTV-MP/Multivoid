@@ -25,8 +25,9 @@ void OnStaged(size_t index);
 void OnFilled();
 // The sections were dropped: the held widgets are given up.
 void OnUnmade();
-// A state pass begins or ends: the shown style is read once for the pass's eleven rows.
-void OnPass(bool begin);
+// A state pass begins (`shows` null): the shown style is read once for the pass's eleven rows. It ends: the Copy to Custom row and
+// the preview are shown or hidden, and a shown Copy row keeps the section's area (`shows`, by section).
+void OnPass(bool* shows);
 
 // The section's hooks go into the shared layer's table (mod_settings_part.h), once, from the module on top at its install.
 void Register();

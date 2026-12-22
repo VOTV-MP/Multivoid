@@ -496,10 +496,11 @@ struct Query {
     const wchar_t* text;
     const char* what;
 };
-const Query kQueries[] = {{L"voice volume", "voice volume"}, {L"FOV", "FOV"}, {L"backrooms", "a word of a hidden row"}, {L"", "cleared"}};
+const Query kQueries[] = {{L"voice volume", "voice volume"}, {L"FOV", "FOV"}, {L"backrooms", "a word of a hidden row"},
+                          {L"copy to custom", "the Copy to Custom row"}, {L"", "cleared"}};
 
 void ClientSearch() {
-    if (g_sub >= 4) {
+    if (g_sub >= std::size(kQueries)) {
         Go(Step::ClientLucky);
         return;
     }
@@ -518,7 +519,8 @@ void ClientSearch() {
     case 0: ok = shown == 1 && Shown(CR::rows::voice_volume.row); break;
     case 1:
     case 2: ok = shown == 0 && areas == 0; break;
-    case 3: ok = shown == g_shownBefore; break;
+    case 3: ok = shown == 0 && areas == 1; break;   // no row of the table: the section stands for its button's row alone
+    case 4: ok = shown == g_shownBefore; break;
     }
     if (!ok) {
         FinishF(RV::Outcome::Fail, "the search '%s' left %zu of our rows shown (areas shown %zu, before the search %zu)", q.what, shown,
