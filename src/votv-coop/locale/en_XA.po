@@ -2670,6 +2670,14 @@ msgstr "[[The report holds your position in the world.]]"
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
 
+#, c-format
+msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
+msgstr "[[The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session.]]"
+
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr "[[The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder.]]"
+
 msgid "The server is full."
 msgstr "[[The server is full.]]"
 

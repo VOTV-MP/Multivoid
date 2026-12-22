@@ -3486,6 +3486,16 @@ msgstr ""
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr ""
 
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
+msgstr ""
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
 msgstr ""

@@ -3515,6 +3515,16 @@ msgstr "В отчёте есть ваше положение в мире."
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "Тот же цвет в виде кода, например #FF8900. Пустое поле — цвет по умолчанию."
 
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
+msgstr "Не удалось прочитать сохранённые предметы игрока %1$s, а старый файл не удалось убрать в сторону. Предметы начинаются заново, и то, что игрок носит с собой, в этой сессии не сохранится."
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr "Не удалось прочитать сохранённые предметы игрока %1$s, поэтому они начинаются заново. Старый файл оставлен в папке Multivoid."
+
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
 msgstr "Сервер заполнен."

@@ -4170,6 +4170,16 @@ msgstr "报告中包含你在世界中的位置。"
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "用代码表示的同一颜色，例如 #FF8900。留空为默认颜色。"
 
+#: src/coop/player/player_profile_store.cpp
+#, fuzzy, c-format
+msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
+msgstr "无法读取 %1$s 保存的物品，旧文件也无法挪开。其物品从头开始，本次游戏中其携带的任何东西都不会保存。"
+
+#: src/coop/player/player_profile_store.cpp
+#, fuzzy, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr "无法读取 %1$s 保存的物品，因此其物品从头开始。旧文件保留在 Multivoid 文件夹中。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "The server is full."

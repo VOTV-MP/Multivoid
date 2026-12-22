@@ -3,7 +3,9 @@
 #include "coop/items/player_profile_notices.h"
 
 #include "coop/notice/hint_feed.h"
+#include "coop/player/roster_ledger.h"
 #include "coop/session/net_pump.h"  // IsWorldSettled
+#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 
 #include <string>
@@ -38,6 +40,12 @@ void OweSaveStopped() {
 void SaveTaken() {
     g_stoppedLatched = false;
     g_stoppedOwed = false;
+}
+
+void SayUnread(int slot, const char* told) {
+    char line[640];
+    if (l10n::Fmt(line, sizeof(line), told, coop::text::ToUtf8(coop::roster_ledger::DisplayName(slot)).c_str()) >= 0)
+        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
 }
 
 void Tick() {

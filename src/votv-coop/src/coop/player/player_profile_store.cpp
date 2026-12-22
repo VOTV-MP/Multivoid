@@ -10,6 +10,7 @@
 #include "coop/save/save_transfer.h"  // HostSlot, the world the profiles belong to
 #include "coop/session/player_handshake.h"  // IsValidGuid
 #include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/paths.h"
@@ -44,7 +45,7 @@ struct Held {
     bool                 uncut = false;     // gathered, not yet on disk
 };
 std::unordered_map<std::string, Held> g_held;
-std::unordered_set<std::string> g_quarantined;  // stored profile unreadable: never written over
+std::unordered_set<std::string> g_quarantined;  // stored profile unreadable and not movable: never written over
 std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile failed: said once
 
 // The slot whose directory holds this world's profile set on disk: the slot the world was loaded
@@ -282,8 +283,9 @@ bool WriteFile(const std::string& guid, const std::vector<uint8_t>& blob, const 
     const fs::path file = PlayerFilePath(guid);
     if (file.empty()) return false;
     std::error_code ec;
-    // Keep the last good file as .bak before overwriting.
-    if (fs::exists(file, ec))
+    // Keep the last good file as .bak before overwriting: a primary that does not read (this profile came from the .bak)
+    // must not take the good copy's place.
+    if (std::vector<uint8_t> good; ParseBlobFile(file, good))
         fs::copy_file(file, fs::path(file).concat(L".bak"), fs::copy_options::overwrite_existing, ec);
     const std::string json = FileText(blob, nickJson);
     const atomic_file::Result r =
@@ -500,13 +502,44 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
     return onDisk ? Found::Unreadable : Found::Absent;
 }
 
-void Quarantine(const std::string& guid) {
+const char* Quarantine(const std::string& guid) {
     DropHeldOfAnotherWorld();
     g_held.erase(guid);
+    const fs::path file = PlayerFilePath(guid);
+    if (!file.empty() && !g_quarantined.count(guid)) {
+        // The name no longer ends in .json or .bak, so the set's copies and removals leave the files alone.
+        const std::wstring aside = L".unread-" + std::to_wstring(
+            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+        // Both or neither: a .bak left alone under its name would be read as the profile at a later world load.
+        const fs::path bak = fs::path(file).concat(L".bak");
+        std::error_code ec;
+        fs::rename(file, fs::path(file).concat(aside), ec);
+        const bool primaryRenamed = !ec;
+        bool moved = primaryRenamed || ec == std::errc::no_such_file_or_directory;
+        if (moved) {
+            fs::rename(bak, fs::path(bak).concat(aside), ec);
+            moved = !ec || ec == std::errc::no_such_file_or_directory;
+            if (!moved && primaryRenamed) {
+                fs::rename(fs::path(file).concat(aside), file, ec);
+                if (ec)
+                    UE_LOGE("player_profile: '%s' could not take its name back (%s)",
+                            ue_wrap::log::Text(file.wstring()).c_str(), ec.message().c_str());
+            }
+        }
+        if (moved) {
+            UE_LOGE("player_profile: the stored profile of guid=%s did NOT read -- its files are kept beside the "
+                    "set as '*%s' for recovery, and this player starts a new profile", guid.c_str(),
+                    ue_wrap::log::Text(aside).c_str());
+            return l10n::T("The saved items of %1$s could not be read, so they start again. The old file is kept in the "
+                           "Multivoid folder.");
+        }
+    }
     if (g_quarantined.insert(guid).second)
-        UE_LOGE("player_profile: the stored profile of guid=%s did NOT read -- nothing of this player "
-                "is held or written for the rest of this hosted world; the files are left as they "
-                "are for recovery", guid.c_str());
+        UE_LOGE("player_profile: the stored profile of guid=%s did NOT read and could not be moved aside -- "
+                "nothing of this player is held or written for the rest of this hosted world; its files stay "
+                "for recovery", guid.c_str());
+    return l10n::T("The saved items of %1$s could not be read, and the old file could not be set aside. They start "
+                   "again, and nothing they carry will be saved in this session.");
 }
 
 bool KeepOriginal(const std::string& guid) {

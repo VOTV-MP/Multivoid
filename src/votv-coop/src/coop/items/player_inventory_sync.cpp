@@ -712,9 +712,9 @@ bool SendInventoryToSlot(int peerSlot) {
         }
     }
     // A profile that is there and does not read (a corrupt or locked file, a blob of a build this
-    // one cannot parse) is a RETURNING player: they get the kit for this session, and nothing they
-    // stream back may be written over what is on disk.
-    if (!usable && found != PS::Found::Absent) PS::Quarantine(guid);
+    // one cannot parse) is a RETURNING player: they get the kit, the store sets the file aside when
+    // it can, and the host is told which of the two happened.
+    if (!usable && found != PS::Found::Absent) PN::SayUnread(peerSlot, PS::Quarantine(guid));
     if (!usable) {
         // First join (nothing held and no stored file), or the quarantined case above: seed the starter kit so the
         // player is not dropped into the host's world empty-handed (a loaded coop save runs no

@@ -28,7 +28,8 @@ namespace coop::player_profile_store {
 std::string NickForJson(const std::wstring& nick);
 
 // What a Put did with a blob. Stored: `blob` is now the newest profile of the GUID. Same: it was byte-identical to the one held,
-// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read, so nothing of theirs is held.
+// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read and
+// could not be moved aside, so nothing of theirs is held.
 // InvalidGuid: the GUID is not 32 hex characters.
 enum class PutOutcome : uint8_t { Stored, Same, Quarantined, InvalidGuid };
 
@@ -67,9 +68,13 @@ enum class Found { Yes, Absent, Unreadable };
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 
 // This player's stored profile did not read, or was written by a build this one cannot parse.
-// Nothing of theirs is held or written for the rest of this hosted world, so the files stay as
-// they are for recovery: a starter kit streamed back must not overwrite them.
-void Quarantine(const std::string& guid);
+// Its files are renamed to <name>.unread-<epoch seconds> beside the set, for recovery by hand, and the
+// player starts a new profile that is kept as any other. A set-aside file remains in the folder it was found
+// in: the set's copy to another slot and both removals of a set's files never copy it and never delete it.
+// When a file cannot be renamed (another program holds it), both normally keep their names, and nothing of theirs is
+// held or written for the rest of this hosted world: a starter kit streamed back must not overwrite what is
+// there. Returns what the host is told of it, translated: a format whose %1$s is the player's name.
+const char* Quarantine(const std::string& guid);
 
 // Keeps the stored profile of `guid`, as it stands, beside the one about to replace it, as <guid>.v3.json, or, when that
 // name holds another profile or does not read, as <guid>.v3-<8 hex of the blob's hash>.json. A copy is never overwritten,

@@ -1,6 +1,7 @@
-// coop/items/player_profile_notices.h -- what a client is told about its own profile: the bags the host's conversion left
-// empty, a bag the join could not fill, and that what it carries is not being saved. Each is a notice kept in the chat history, said once the world has
-// settled. coop/items/player_inventory_sync drives it. Game thread.
+// coop/items/player_profile_notices.h -- what is said about a player's profile. A client is told of its own: the bags the
+// host's conversion left empty, a bag the join could not fill, and that what it carries is not being saved. Each is a
+// notice kept in the chat history, said once the world has settled. The host is told of a guest's that did not read.
+// coop/items/player_inventory_sync drives it. Game thread.
 
 #pragma once
 
@@ -17,6 +18,9 @@ void OweSaveStopped();
 
 // A send was taken: the next refusal says its line again.
 void SaveTaken();
+
+// The host's line for a guest whose stored profile did not read: `told` is what player_profile_store::Quarantine returned.
+void SayUnread(int slot, const char* told);
 
 // Says what is owed, once the world is settled.
 void Tick();
