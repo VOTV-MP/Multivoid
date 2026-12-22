@@ -19,6 +19,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_state.h"
 
 #include <algorithm>
@@ -54,7 +55,9 @@ Spec SpecOf(Kind k) {
     case Kind::FloatSlider: return {2, L"slider_v_flo",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Combo:       return {5, L"comboBox_dropbox", L"ComboBoxString"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
-    case Kind::Picture:     return {3, L"Button_button",    L"Button"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::Picture:
+    case Kind::Action:
+    case Kind::Info:        return {3, L"Button_button",    L"Button"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     }
     return {};
 }
@@ -123,6 +126,41 @@ bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, voi
     return true;
 }
 
+// An act's button was pressed: the entry whose control it is runs its act.
+void OnActionClick(void* widget, void* /*params*/) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].kind == Kind::Action && Sec().ctl[i].Is(widget)) {
+            entries[i].press();
+            return;
+        }
+}
+
+// A fact row's value and description, read now; a row with nothing to show is left for the state pass to hide.
+void FillInfo(size_t i, const Entry& e, void* row) {
+    std::wstring value, description = Wide(l10n::T(e.desc));
+    bool& shown = Sec().infoShown[i];
+    shown = e.info(value, description);
+    if (shown && !(FIO::WriteTextProperty(row, L"buttonText", value.c_str()) &&
+                   FIO::WriteTextProperty(row, L"description", description.c_str()) && calls::Void(row, nullptr, L"beginCalc")))
+        UE_LOGW("%s: the row %s could not be written", kTag, e.ident);
+}
+
+// What only an act or a fact needs once its row stands: an act's button answers a press, a fact's is bare text (the button
+// drawn clear).
+bool BuildValueless(const Entry& e, void* ctl, const char** why) {
+    if (e.kind == Kind::Action && !ue_wrap::widget_click::BindClicked(ctl, &OnActionClick)) {
+        *why = "an act row's click could not be bound";
+        return false;
+    }
+    if (e.kind == Kind::Info && !U::SetButtonBackground(ctl, ue_wrap::FLinearColor{0.f, 0.f, 0.f, 0.f})) {
+        *why = "a fact row's button could not be drawn clear";
+        return false;
+    }
+    return true;
+}
+
 // One row of the table, made, configured, given its range and attached to its section's body.
 bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn changed, const char** why) {
     Section& sec = Sec();
@@ -135,6 +173,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     if (e.kind == Kind::FloatSlider)
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
+    if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") ||
         !(e.kind == Kind::Picture ? profile::AttachPicture(body, row) : U::AddChild(body, row) != nullptr)) {
@@ -143,6 +182,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     }
     sec.row[i].Set(row);
     sec.ctl[i].Set(ctl);
+    if (!HasValue(e)) return BuildValueless(e, ctl, why);
     return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, changed, why);
 }
 
@@ -279,7 +319,10 @@ bool Make(void* settings, ChangedFn changed, const char** why) {
 void Fill(size_t i) {
     size_t n = 0;
     const Entry* entries = Entries(n);
-    if (i < n) FillToken(i, entries[i].read());
+    if (i >= n) return;
+    const Entry& e = entries[i];
+    if (HasValue(e)) FillToken(i, e.read());
+    else if (void* const row = e.kind == Kind::Info ? Sec().row[i].Get() : nullptr) FillInfo(i, e, row);
 }
 
 void FillToken(size_t i, const std::string& token) {
@@ -308,6 +351,9 @@ void FillToken(size_t i, const std::string& token) {
     case Kind::Picture:
         profile::FillPicture(token);
         break;
+    case Kind::Action:
+    case Kind::Info:
+        break;   // no value to put there
     }
 }
 
@@ -357,6 +403,9 @@ bool WidgetToken(size_t i, std::string& out) {
     case Kind::Picture:
         out = profile::PictureToken();
         return !out.empty();
+    case Kind::Action:
+    case Kind::Info:
+        return false;
     }
     return false;
 }
@@ -378,7 +427,7 @@ void* Control(const coop::config_registry::Row* row, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row && nth-- == 0) return detail::Sec().ctl[i].Get();
+        if (detail::HasValue(entries[i]) && entries[i].row == row && nth-- == 0) return detail::Sec().ctl[i].Get();
     return nullptr;
 }
 
@@ -386,7 +435,7 @@ void* RowWidget(const coop::config_registry::Row* row, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row && nth-- == 0) return detail::Sec().row[i].Get();
+        if (detail::HasValue(entries[i]) && entries[i].row == row && nth-- == 0) return detail::Sec().row[i].Get();
     return nullptr;
 }
 
@@ -394,7 +443,7 @@ bool ExpandAreaOf(const coop::config_registry::Row* row) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row) {
+        if (detail::HasValue(entries[i]) && entries[i].row == row) {
             void* const area = detail::Sec().area[entries[i].section].Get();
             return area && calls::SetBool(area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", true);
         }
@@ -405,7 +454,7 @@ bool WidgetValue(const coop::config_registry::Row* row, std::string& token, size
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row && nth-- == 0) return detail::WidgetToken(i, token);
+        if (detail::HasValue(entries[i]) && entries[i].row == row && nth-- == 0) return detail::WidgetToken(i, token);
     return false;
 }
 
@@ -439,7 +488,7 @@ int SectionOf(const coop::config_registry::Row* row) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row) return entries[i].section;
+        if (detail::HasValue(entries[i]) && entries[i].row == row) return entries[i].section;
     return -1;
 }
 
@@ -452,7 +501,7 @@ std::vector<LiveRow> DevRows() {
     out.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         void* const slot = detail::Sec().row[i].Get();
-        if (!slot) continue;
+        if (!slot || !detail::HasValue(entries[i])) continue;   // DevRows' judges are of values
         const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(slot);
         const std::optional<bool> enabled = ue_wrap::umg::WidgetIsEnabled(detail::Sec().ctl[i].Get());
         out.push_back({entries[i].row, i, vis && *vis != 1 && *vis != 2, enabled && *enabled});   // ESlateVisibility Collapsed, Hidden
@@ -467,7 +516,7 @@ std::vector<Placed> DevTableOrder() {
     out.reserve(n);
     for (int s = 0; s < detail::kSectionCount; ++s)
         for (size_t i = 0; i < n; ++i)
-            if (entries[i].section == s) out.push_back({s, entries[i].row});
+            if (entries[i].section == s) out.push_back({s, detail::NameOf(entries[i])});
     return out;
 }
 
@@ -495,7 +544,7 @@ std::vector<Placed> DevScreenOrder() {
         for (int32_t k = 0; k < children; ++k) {
             void* const child = ue_wrap::umg::ChildAt(body, k);
             for (size_t i = 0; i < n; ++i)
-                if (node[i] && node[i] == child) out.push_back({s, entries[i].row});
+                if (node[i] && node[i] == child) out.push_back({s, detail::NameOf(entries[i])});
         }
     }
     return out;

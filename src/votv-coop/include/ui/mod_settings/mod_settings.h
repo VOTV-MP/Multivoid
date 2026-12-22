@@ -138,11 +138,11 @@ struct LiveRow {
 };
 std::vector<LiveRow> DevRows();
 
-// A row and the section it stands in, for the headers arm. DevScreenOrder reads them off the widgets: the areas by their place
+// An entry (its row's key, or an act's or fact's identifier) and the section it stands in, for the headers arm. DevScreenOrder reads them off the widgets: the areas by their place
 // in the scroll box, each area's rows by their place in its body. DevTableOrder is what the table says that walk must give.
 struct Placed {
-    int                               section;
-    const coop::config_registry::Row* row;
+    int         section;
+    const char* name;   // the table's own pointer, so two walks of it compare by it
 };
 std::vector<Placed> DevScreenOrder();
 std::vector<Placed> DevTableOrder();

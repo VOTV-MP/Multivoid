@@ -10,6 +10,9 @@
 //   MS_COLOUR(row, section, label, desc)          the name colour's preset combo: sets nothing, its value is read off the config row
 //   MS_COLOUR_TEXT(row, section, label, desc)     the name colour as #RRGGBB, the config row's only writer; the pair stay in step
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
+//   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
+//   MS_INFO(ident, section, label, desc, read)    a fact: no row, a short text; `read` fills it and the description when the
+//                                                 screen opens, and answers false to hide the row
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
 // game's Reset sends every row to its default EXCEPT the text rows, the skin and colour of Multiplayer: Profile, the nameplate
 // Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.

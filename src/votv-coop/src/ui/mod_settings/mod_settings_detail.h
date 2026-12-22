@@ -23,7 +23,8 @@ inline constexpr const char* kTag = "mod-settings";
 inline constexpr const char* kSectionCtx = "settings section";
 
 // The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.
-enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture };
+// Action and Info are on the button page too and have no value (HasValue): an act is a button, a fact a short text.
+enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture, Action, Info };
 
 // The pair of rows of the name colour, which stay in step: the preset combo and the exact text.
 enum class Link : uint8_t { None, ColourPreset, ColourText };
@@ -34,6 +35,11 @@ struct Option {
     std::wstring label;
 };
 using OptionsFn = void (*)(std::vector<Option>& out);
+
+// What an act's button does, and what a fact row shows. A fact is read when the screen is opened: its short value, and its
+// description, which arrives as the table's translated text and may be added to. False: the row is hidden.
+using PressFn = void (*)();
+using InfoFn = bool (*)(std::wstring& value, std::wstring& description);
 
 // What a row shows and allows now. `shown`: not Collapsed. `enabled`: its control and label answer a press (the slot itself is
 // never disabled, since a disabled slot takes no hover and the description is read on hover); a change of a row that is not
@@ -87,6 +93,8 @@ static_assert(!StateFor(S::Client, C::Server).keepStaged && StateFor(S::Client, 
 // number at the row's decimals, an enum or string token); `write` and `reset` are the row's writers. A row
 // with no `reset` (null) is one the game's Reset leaves: what the player typed or chose (a text row, a nameplate Custom row), or a
 // rule other players live under. `reset` says whether it set anything (a row at its default is left).
+// An act (Action) and a fact (Info) stand on no config row: `row`, `read`, `write` and `reset` are null, and nothing is staged,
+// applied, reset, saved or searched by value for them. Every reader of those fields asks HasValue first.
 struct Entry {
     Kind        kind;
     int         section;
@@ -101,7 +109,16 @@ struct Entry {
     bool        (*write)(const std::string& token);
     bool        (*reset)();
     Link        link;        // one of the name colour's two rows, else None
+    const char* ident = nullptr;    // an act's or a fact's name; null for a row with a value
+    const char* button = nullptr;   // an act's button (msgid)
+    PressFn     press = nullptr;    // an act
+    InfoFn      info = nullptr;     // a fact
 };
+
+// Whether an entry has a value of its own: a config row behind it, a widget that stages, a part in Apply and Reset.
+constexpr bool HasValue(const Entry& e) { return e.kind != Kind::Action && e.kind != Kind::Info; }
+// What tells one entry from another: its row's key, an act's or fact's identifier.
+inline const char* NameOf(const Entry& e) { return HasValue(e) ? e.row->key : e.ident; }
 
 struct SectionInfo {
     const char* header;      // msgid
@@ -129,6 +146,8 @@ enum SectionId : int {
 #define MS_SKIN(...)
 #define MS_COLOUR(...)
 #define MS_COLOUR_TEXT(...)
+#define MS_ACTION(...)
+#define MS_INFO(...)
 #define MS_FONT(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
@@ -150,6 +169,8 @@ enum SectionId : int {
 #undef MS_SKIN
 #undef MS_COLOUR
 #undef MS_COLOUR_TEXT
+#undef MS_ACTION
+#undef MS_INFO
 #undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
@@ -174,6 +195,8 @@ enum : size_t {
 #define MS_SKIN(...) + 1
 #define MS_COLOUR(...) + 1
 #define MS_COLOUR_TEXT(...) + 1
+#define MS_ACTION(...) + 1
+#define MS_INFO(...) + 1
 #define MS_FONT(...) + 1
 #define MS_SERVER_CHECK(...) + 1
 #define MS_SERVER_ENUM(...) + 1
@@ -195,6 +218,8 @@ enum : size_t {
 #undef MS_SKIN
 #undef MS_COLOUR
 #undef MS_COLOUR_TEXT
+#undef MS_ACTION
+#undef MS_INFO
 #undef MS_FONT
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
@@ -235,6 +260,7 @@ struct Section {
     // does not take the words a host is typing.
     std::string textFilled[kEntryCount];
     bool textSeen[kEntryCount] = {};
+    bool infoShown[kEntryCount] = {};             // a fact row's last read said there is something to show
     bool built = false;
 };
 Section& Sec();   // mod_settings_objects.cpp, the lowest file: it calls none of the rest

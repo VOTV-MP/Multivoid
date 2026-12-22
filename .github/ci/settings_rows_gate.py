@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """settings_rows_gate -- every product row of the registry says where a player changes it, every row
 placed in Settings has its control in the game's Settings screen, and every control there names a row
-placed in Settings.
+placed in Settings. An act or a fact line (MS_ACTION, MS_INFO) stands on no row and names none.
 
 WHY THIS EXISTS. Every product row of the registry says where a player changes it (CFG_PLACE, or
 CFG_FILE_ONLY with its reason). The compiler refuses a row that says nothing, but CI compiles nothing
@@ -20,6 +20,7 @@ WHAT IT HOLDS:
   1. A row placed Settings has at least one MS_* line, and a row with an MS_* line is placed Settings.
   2. Every labelled server rule placed Settings has exactly one MS_SERVER_* line, every MS_SERVER_*
      line names a rule of that kind, and a row appears on one such line only.
+     An MS_ACTION or MS_INFO line is no control of a row, and its name is no row's.
   3. Every product row has a CFG_PLACE or a CFG_FILE_ONLY line. A dev row needs neither: a row of a
      config_registry_rows_dev*.inc file, of the list's dev block, or scoped Dev.
   4. The reads were not empty (a wrong path would otherwise pass for "no rows, no lines").
@@ -47,9 +48,10 @@ FILE_ONLY = re.compile(r"CFG_FILE_ONLY\(\s*(\w+)\s*,")
 ROW = re.compile(r"^\s*CFG_(?:FLAG|INT|FLOAT|ENUM|ENUM_FAILCLOSED|STRING|IDENTITY|FONTROLE)\(\s*(\w+)\s*,", re.MULTILINE)
 DEV_SCOPE = re.compile(r"CFG_SCOPE\(\s*(\w+)\s*,\s*Dev\s*\)")
 DEV_BLOCK = re.compile(r"^CFG_DEV_DEFAULT_SCOPE\b.*?^CFG_DEV_END\b", re.MULTILINE | re.DOTALL)
-# A line of the screen's table that draws a row: every MS_* macro but the section's own, whose first
-# argument is a section's name.
-LINE = re.compile(r"^\s*MS_(?!SECTION\b)\w+\(\s*(\w+)\s*,", re.MULTILINE)
+# A line of the screen's table that draws a row: every MS_* macro but the section's own, whose first argument is a section's
+# name, and the act and fact lines, whose first argument is their own name and no row's.
+LINE = re.compile(r"^\s*MS_(?!SECTION\b|ACTION\b|INFO\b)\w+\(\s*(\w+)\s*,", re.MULTILINE)
+NO_ROW_LINE = re.compile(r"^\s*MS_(?:ACTION|INFO)\(\s*(\w+)\s*,", re.MULTILINE)
 SERVER_LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT|NUMBER)\(\s*(\w+)\s*,")
 
 
@@ -61,10 +63,10 @@ def code_of(path):
 
 
 def registry(root):
-    """(the rows placed Settings, the labelled server rules, the product rows, the product rows that say no place)
-    as sets of row identifiers."""
+    """(the rows placed Settings, the labelled server rules, the product rows, the product rows that say no place,
+    every row) as sets of row identifiers."""
     server, labelled, settings = set(), set(), set()
-    product, dev, said = set(), set(), set()
+    product, dev, said, every = set(), set(), set(), set()
     for path in sorted((root / REGISTRY_DIR).glob(REGISTRY_FILES)):
         text = code_of(path)
         for m in FLAGS.finditer(text):
@@ -75,14 +77,15 @@ def registry(root):
         said.update(m.group(1) for m in PLACE.finditer(text))
         said.update(FILE_ONLY.findall(text))
         dev.update(DEV_SCOPE.findall(text))
+        every.update(ROW.findall(text))
         if not path.name.startswith(DEV_FILE_PREFIX):
             product.update(ROW.findall(DEV_BLOCK.sub("", text)))
     product -= dev
-    return settings, server & labelled, product, product - said
+    return settings, server & labelled, product, product - said, every
 
 
 def problems(root):
-    settings, rules, product, unplaced = registry(root)
+    settings, rules, product, unplaced, every = registry(root)
     table = code_of(root / TABLE)
     drawn = set(LINE.findall(table))
     server_lines = SERVER_LINE.findall(table)  # a repeat stays a repeat
@@ -91,6 +94,8 @@ def problems(root):
     if not settings or not drawn or not expected or not product:
         out.append("an empty read: {} product rows, {} rows placed Settings, {} rows with a line, {} labelled server rules "
                    "(the gate read the wrong tree)".format(len(product), len(settings), len(drawn), len(expected)))
+    for name in sorted(set(NO_ROW_LINE.findall(table)) & every):
+        out.append("{}: an MS_ACTION or MS_INFO line named as a config row".format(name))
     for row in sorted(unplaced):
         out.append("{}: a product row with neither CFG_PLACE nor CFG_FILE_ONLY".format(row))
     for row in sorted(settings - drawn):

@@ -53,7 +53,7 @@ Events& Ev() {
 void OnChange(size_t i) {
     size_t n = 0;
     const Entry* entries = Entries(n);
-    if (i >= n) return;
+    if (i >= n || !HasValue(entries[i])) return;
     const Entry& e = entries[i];
     // A row that is not enabled in the state last applied stages nothing, whatever its widget's delegate did: the widget is
     // put back to what the row shows.
@@ -85,7 +85,7 @@ void OnApply() {
     int wrote = 0, refused = 0;
     for (size_t i = 0; i < n; ++i) {
         std::string token;
-        if (!StagedToken(i, token)) continue;
+        if (!HasValue(entries[i]) || !StagedToken(i, token)) continue;
         if (entries[i].write(token)) ++wrote;
         else {
             ++refused;
@@ -116,8 +116,10 @@ void OnBack() {
 void OnReset() {
     size_t n = 0;
     const Entry* entries = Entries(n);
-    size_t reset = 0, kept = 0;
+    size_t reset = 0, kept = 0, valued = 0;
     for (size_t i = 0; i < n; ++i) {
+        if (!HasValue(entries[i])) continue;   // nothing to reset
+        ++valued;
         if (!entries[i].reset) {   // the player's own, or the host's rule: the game's Reset asks nothing
             ++kept;
             continue;
@@ -130,13 +132,13 @@ void OnReset() {
     ApplyStates();
     ++Ev().resetSeq;
     UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and left %zu rows alone (the player's own text, and the host's rules)", kTag, reset,
-            n - reset - kept, kept);
+            valued - reset - kept, kept);
 }
 
 void StageToken(size_t i, const std::string& token) {
     size_t n = 0;
     const Entry* entries = Entries(n);
-    if (i >= n) return;
+    if (i >= n || !HasValue(entries[i])) return;
     Events& ev = Ev();
     ev.lastRow = static_cast<int>(i);
     ++ev.changeSeq;
@@ -190,7 +192,7 @@ std::vector<SavedValue> Snapshot() {
     const coop::config::SessionSide side = coop::config::SessionLayerSide();
     // A row that is not editable now (a client's view of the host's rule) is not the drill's to save or write back.
     for (size_t i = 0; i < n; ++i)
-        if (detail::ScopeState(entries[i], side).enabled) out.push_back({entries[i].row, entries[i].read(), i});
+        if (detail::HasValue(entries[i]) && detail::ScopeState(entries[i], side).enabled) out.push_back({entries[i].row, entries[i].read(), i});
     return out;
 }
 
@@ -200,7 +202,7 @@ void Restore(const std::vector<SavedValue>& saved) {
     const coop::config::SessionSide side = coop::config::SessionLayerSide();
     for (const SavedValue& s : saved)
         for (size_t i = 0; i < n; ++i)
-            if (entries[i].row == s.row && (s.entry == static_cast<size_t>(-1) || s.entry == i) &&
+            if (detail::HasValue(entries[i]) && entries[i].row == s.row && (s.entry == static_cast<size_t>(-1) || s.entry == i) &&
                 detail::ScopeState(entries[i], side).enabled && entries[i].read() != s.token)
                 entries[i].write(s.token);
     detail::OnOpen();

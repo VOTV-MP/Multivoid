@@ -227,9 +227,9 @@ bool OrderHolds() {
     if (RedNow() == RedArm::Headers) {
         // The red arm: the first two neighbouring rows that differ are expected the other way round.
         for (size_t i = 0; i + 1 < table.size(); ++i) {
-            if (table[i].row == table[i + 1].row) continue;
+            if (table[i].name == table[i + 1].name) continue;
             std::swap(table[i], table[i + 1]);
-            UE_LOGI("%s: headers: red arm: expecting '%s' before '%s'", kTag, table[i].row->key, table[i + 1].row->key);
+            UE_LOGI("%s: headers: red arm: expecting '%s' before '%s'", kTag, table[i].name, table[i + 1].name);
             break;
         }
     }
@@ -238,7 +238,7 @@ bool OrderHolds() {
         return false;
     }
     size_t at = 0;
-    while (at < table.size() && at < screen.size() && table[at].section == screen[at].section && table[at].row == screen[at].row) ++at;
+    while (at < table.size() && at < screen.size() && table[at].section == screen[at].section && table[at].name == screen[at].name) ++at;
     if (at == table.size() && at == screen.size()) {
         UE_LOGI("%s: headers: the screen holds %zu rows, each in the table's section and order", kTag, screen.size());
         return true;
@@ -246,8 +246,8 @@ bool OrderHolds() {
     FinishF(RV::Outcome::Fail, "the rows' order on the screen differs from the table's at place %zu: the table has %zu rows, the "
                                "screen %zu; table section %d '%s', screen section %d '%s'",
             at, table.size(), screen.size(), at < table.size() ? table[at].section : -1,
-            at < table.size() ? table[at].row->key : "none", at < screen.size() ? screen[at].section : -1,
-            at < screen.size() ? screen[at].row->key : "none");
+            at < table.size() ? table[at].name : "none", at < screen.size() ? screen[at].section : -1,
+            at < screen.size() ? screen[at].name : "none");
     return false;
 }
 

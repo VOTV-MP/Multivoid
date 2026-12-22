@@ -73,6 +73,7 @@ void SetVisibility(void* widget, uint8_t& applied, uint8_t vis) {
 }  // namespace
 
 RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
+    if (!HasValue(e)) return {true, true};   // no config row, so no scope: every side sees it
     CR::RowScope scope = CR::RowScope::Machine;
     if (!CR::ScopeOf(e.row, scope)) return {true, true};
     return StateFor(side, scope);
@@ -80,6 +81,11 @@ RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
 
 RowState StateOf(const Entry& e, coop::config::SessionSide side) {
     if (g_devStatesOff) return {true, true};
+    if (e.kind == Kind::Info) {
+        size_t n = 0;
+        const size_t index = static_cast<size_t>(&e - Entries(n));
+        return {Sec().infoShown[index], true};
+    }
     RowState own{true, true};
     return part::State(e, own) ? own : ScopeState(e, side);
 }
@@ -97,7 +103,7 @@ void FillShown(size_t i) {
     if (g_filling) return;
     size_t n = 0;
     const Entry* entries = Entries(n);
-    if (i >= n) return;
+    if (i >= n || !HasValue(entries[i])) return;
     g_filling = true;
     std::string token = Sec().shownToken[i];
     if (token.empty() && !StagedToken(i, token)) token = entries[i].read();
@@ -193,6 +199,7 @@ void OnServerRows() {
     size_t n = 0;
     const Entry* entries = Entries(n);
     for (size_t i = 0; i < n; ++i) {
+        if (!HasValue(entries[i])) continue;
         CR::RowScope scope = CR::RowScope::Machine;
         if (!CR::ScopeOf(entries[i].row, scope) || !IsHostingScope(scope) || HasStaged(i)) continue;
         if (entries[i].kind == Kind::Text) {

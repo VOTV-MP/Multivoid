@@ -5,7 +5,8 @@ The gate reads the registry's row lists and the settings table. This drill copie
 reads into a throwaway tree, requires the gate to PASS it, and then breaks one thing per tree: a
 control line removed, a line for a row that is no server rule, a line written twice, a new labelled
 server rule with no line, an unlabelled server rule that must NOT be asked for a line, a Settings
-place with no line, a line for a row with no place, and a product row that says no place. Every
+place with no line, a line for a row with no place, a product row that says no place, and a fact line
+named as a row (an act line with a name of its own must stay GREEN). Every
 mutant must turn the gate RED for the reason it is about (the unlabelled rule must stay GREEN).
 
 Each tree has its own folder under the work directory and is written afresh on every run.
@@ -80,7 +81,11 @@ def extra_mutants():
     unplaced = "MS_CHECK(drill_unplaced, kProfile, \"x\", \"x\")\n"
     nowhere = ("CFG_FLAG(drill_nowhere, \"drill.nowhere\", \"ui\", false, nullptr, \"x\")\n"
                "CFG_SCOPE(drill_nowhere, Machine)\n")
-    return [("a new labelled server rule with no line", REGISTRY, labelled, 1,
+    act = "MS_ACTION(drill_act, kProfile, \"x\", \"x\", \"x\", drill_press)\n"
+    fact = "MS_INFO(nick_color, kProfile, \"x\", \"x\", drill_read)\n"
+    return [("an act line needs no place", gate.TABLE, act, 0, "PASS"),
+            ("a fact line named as a row", gate.TABLE, fact, 1, "nick_color: an MS_ACTION or MS_INFO line named as a config row"),
+            ("a new labelled server rule with no line", REGISTRY, labelled, 1,
              "drill_rule: a labelled server rule placed Settings with no MS_SERVER_* line"),
             ("an unlabelled server rule needs no line", REGISTRY, unlabelled, 0, "PASS"),
             ("a Settings place with no line", REGISTRY, placed, 1, "drill_place: placed Settings with no MS_* line"),
