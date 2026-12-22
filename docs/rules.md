@@ -88,7 +88,8 @@ rows are not listed one by one here.
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
   game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range are not shown to you
-  while you are joined, and come back when you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the host)". The cheat tools show up as the Items, Economy and Events pages under Player
+  while you are joined, and come back when you leave. The World rules button on the pause
+  menu's Players page lists the server rules with the host's values, Voice range among them `[?]`. The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
 - **Host settings.** They are the host's alone and joiners do not see them, except Allow other mod versions
   and Player limit.
@@ -123,12 +124,12 @@ rows are not listed one by one here.
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.
-- **Voice chat panel** (`V`): shows the host's voice range.
+- **World rules**, on the pause menu's Players page: every server rule with a label, at the host's value, read only `[?]`.
 
 ## Example: voice range
 
 The host sets Voice range to 30 m in Settings > Multiplayer: Voice chat. Every player now hears others by that range,
-each on their own machine, and a joiner sees "Voice range: 3000 cm (set by the host)". A joiner
+each on their own machine, and a joiner reads it under Co-op rules in the World rules window. A joiner
 cannot change it, and the value they had in their own file comes back when they leave. What stays
 theirs: Talk mode and My microphone boost are their player choices, and Microphone, Voice activation
 level and Volume of other players stay on their own machine.
