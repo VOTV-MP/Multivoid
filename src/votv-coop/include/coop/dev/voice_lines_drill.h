@@ -9,6 +9,7 @@
 //   client  from the start: no line until a radio frame of the host's arrives, then `<host> (radio)`. After the host is
 //           done: with no microphone and a talk key held, the no microphone line; key let go: gone; microphone back.
 //   both    on the radio at once: two lines each, the other player's over its own. A picture of each peer's screen.
+//           The client's voice stops first: its own line goes and the host's stays.
 
 #pragma once
 

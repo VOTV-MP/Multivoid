@@ -62,7 +62,8 @@ constexpr int kAloneTicks = 30;
 constexpr int kStandTicks = 30;    // a line's rect is painted a frame or two after it is written
 constexpr int kGoneTicks = 5;
 constexpr int kBurstFrames = 100;  // 2 s of 20 ms frames
-constexpr int kBothFrames = 400;
+constexpr int kBothFrames = 400;   // the client's burst with both on the radio
+constexpr int kLongerFrames = 550; // and the host's, so that the client's own line goes first
 // Time bounds, each INVALID: a step of this peer, the other player's join and world, the other player's chat line.
 constexpr uint64_t kStepBoundMs = 30000;
 constexpr uint64_t kPeerBoundMs = 300000;
@@ -96,7 +97,7 @@ enum class Step {
     // client
     WaitVoice, Watch, WaitHostDone, NoMicOpen, NoMicLine, NoMicGone, MicBack,
     // both, then the host's verdict
-    WaitBoth, Both, WaitClientDone, Done
+    WaitBoth, Both, OwnGone, WaitClientDone, Done
 };
 enum Role { kNone, kHost, kClient };
 
@@ -408,7 +409,7 @@ void TickHost(const coop::net::Session& session) {
     case Step::WaitClientDone:
         if (coop::dev::drill_chat::SeenHas(kClientDone))
             Finish(RV::Outcome::Pass, "nothing alone, the muted line at the join, a line for each voice and gone after it, under "
-                                      "the pause menu gone and back, two lines with both on the radio, and the client's steps");
+                                      "the pause menu gone and back, two lines with both on the radio and one after the own voice, and the client's steps");
         else
             Within(kDoneBoundMs, "the client's done line did not come");
         return;
@@ -501,7 +502,7 @@ void TickBoth(bool host) {
     if (g_step == Step::WaitBoth) {
         if (coop::dev::drill_chat::SeenHas(kBothNow)) {
             g_radioBase = VC::DrillCountsOf(other).radioFrames;
-            VC::DrillBurst(kBothFrames, Key::Radio);
+            VC::DrillBurst(host ? kLongerFrames : kBothFrames, Key::Radio);
             Go(Step::Both);
         } else {
             Within(kDoneBoundMs, "the line that starts both on the radio did not come");
@@ -509,18 +510,23 @@ void TickBoth(bool host) {
         return;
     }
     std::wstring seen;
+    if (g_step == Step::OwnGone) {   // the client's: its voice stopped, the host's goes on
+        if (!VC::DrillBurstIdle()) {
+            g_ticks = 0;
+            Within(kStepBoundMs, "the burst did not end");
+        } else if (Stood({{RadioWords(other), GI::Icon::Speaking}}, "the other player's line alone did not stand after the own one")) {
+            coop::dev::drill_chat::Say(kClientDone);
+            UE_LOGI("[VOICE-LINES-DRILL] client: steps done, all held");
+            Go(Step::Done);
+        }
+        return;
+    }
     const char* const missing =
         Missing({{RadioWords(other), GI::Icon::Speaking}, {Words("You (radio)"), GI::Icon::Speaking}}, seen);
     if (!missing) {
         SayStands(seen);
         Shoot();
-        if (host) {
-            Go(Step::WaitClientDone);
-        } else {
-            coop::dev::drill_chat::Say(kClientDone);
-            UE_LOGI("[VOICE-LINES-DRILL] client: steps done, all held");
-            Go(Step::Done);
-        }
+        Go(host ? Step::WaitClientDone : Step::OwnGone);
     } else if (VC::DrillBurstIdle()) {
         if (VC::DrillCountsOf(other).radioFrames != g_radioBase)
             FailSeen("two lines did not stand with both on the radio", missing, seen);
@@ -546,7 +552,7 @@ void Tick(const coop::net::Session* session) {
     const bool host = role == kHost;
     ++g_ticks;
     if (g_step == Step::Start) Start(host);
-    else if (g_step == Step::WaitBoth || g_step == Step::Both) TickBoth(host);
+    else if (g_step == Step::WaitBoth || g_step == Step::Both || g_step == Step::OwnGone) TickBoth(host);
     else if (host) TickHost(*session);
     else TickClient(*session);
 }
