@@ -12,11 +12,16 @@
 // VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
 // headers (mod_settings_drill_headers.cpp): each header's prefix, text and cut, `rig: VERDICT mod-settings-headers (language <tag>)`.
 // nameplates (mod_settings_drill_nameplates.cpp): the Nameplates section, `rig: VERDICT mod-settings-nameplates`.
+// menuline (mod_settings_drill_menuline.cpp): multiplayer_menu_off on at the main menu, `rig: VERDICT mod-settings-menuline`.
 #pragma once
 
 namespace coop::dev::mod_settings_drill {
 
 // Once per pump frame tail (menu and world alike): steps the drill. A latched read when the row is off. Game thread.
 void OnFrameTail();
+
+// The menuline arm's red (a probe, exempt from RULE 2): true while that arm and mod_settings_drill_red=menuline are set.
+// multiplayer_menu::Init then returns at boot while the row hides the line, as it did before the row gated the line alone.
+bool OldBootReturn();
 
 }  // namespace coop::dev::mod_settings_drill

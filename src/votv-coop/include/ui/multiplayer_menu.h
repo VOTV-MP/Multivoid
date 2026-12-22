@@ -17,8 +17,9 @@
 namespace coop::multiplayer_menu {
 
 // Resolve ui_menu_C + register the Tick observer. Called once, at boot: if the menu BP class is not loaded yet, class_ready
-// installs when it is. The row multiplayer_menu_off does not gate this: it hides the Join a game line alone, followed live,
-// and the server browser, the host bar, the Players page and the menu's hide during a join run either way.
+// installs when it is (under the menuline drill's red the call returns at once while the line is hidden). The row
+// multiplayer_menu_off does not gate this: it hides the Join a game line alone, followed live, and the server browser, the
+// host bar, the Players page and the menu's hide during a join run either way.
 void Init();
 
 // TEST hook: inject the button and the host bar onto the live ui_menu_C right now,
@@ -33,6 +34,10 @@ bool IsInjectedInto(void* menu);
 
 // Whether multiplayer_menu_off hides the Join a game line: there is then no button for a test to judge. Game thread only.
 bool IsLineHidden();
+
+// How many main-menu ticks have run the pass over the line and the host bar. What a test counts to say the menu has had its
+// chance to follow a change. Game thread only.
+uint32_t MenuPasses();
 
 // Whether the Join a game button is now made hit-test-invisible because a browser is up (the edge the menu tick
 // applies). What the browser-state drill reads. Game thread only.

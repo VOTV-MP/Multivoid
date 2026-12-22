@@ -53,8 +53,9 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 }
 
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
-// own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm.
-enum class RedArm { Off, Back, Binds, Escape };
+// own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm, or the boot's return before the
+// menu is installed, for the menuline arm.
+enum class RedArm { Off, Back, Binds, Escape, MenuLine };
 RedArm RedNow();
 
 // The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are
@@ -108,6 +109,12 @@ void OnFrameTail();
 // given a text no view holds. Then it holds the window still for the runner's picture. Once per frame tail while the arm is on.
 // Game thread.
 namespace headers {
+void OnFrameTail();
+}
+
+// The menuline arm: the drill that judges the main menu with multiplayer_menu_off on -- our line absent, the host bar on Start
+// game, the server browser opening -- and the line following the row. Once per frame tail while the arm is on. Game thread.
+namespace menuline {
 void OnFrameTail();
 }
 

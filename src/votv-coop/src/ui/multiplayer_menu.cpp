@@ -16,6 +16,7 @@
 #include "coop/thanks/thanks_list.h"
 #include "l10n/l10n.h"
 #include "coop/dev/browser_state_drill.h"
+#include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/multiplayer_click_drill.h"
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
 #include "ui/native_screen.h"   // Begin/EndMenuTick -- one index read per menu tick
@@ -78,6 +79,7 @@ MenuButton g_join;                  // "Join a game": opens the browser
 uint64_t g_lastInjectMs = 0;            // throttle inject attempts on failure / self-heal
 bool g_lineHidden = false;              // multiplayer_menu_off, as the row last told it (game thread)
 void* g_passMenu = nullptr;             // the main menu the line's pass last ran on (compared, never deref'd)
+uint32_t g_passes = 0;                  // the main-menu ticks that have run that pass
 
 // The native version label, game thread only: a text block injected as a sibling of the game's
 // own version label, so the coop line sits among the game's build labels and shows and hides
@@ -332,6 +334,13 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
         }
     }
     g_passMenu = self;
+    ++g_passes;
+
+    // A menu re-made while the line is hidden gets no button of ours: the old menu's is let go, so nothing answers for it.
+    if (g_lineHidden && g_join.builtIn && g_join.builtIn != self) {
+        if (void* old = g_join.ref.Get()) ue_wrap::widget_click::UnbindClicked(old);
+        g_join.Forget();
+    }
 
     // While the server browser is open, our buttons are made hit-test-invisible, and restored to visible the moment it
     // closes (edge-applied). The reason once written here, that the overlay's input hook swallowed the mouse release
@@ -413,6 +422,12 @@ void OnMenuGone(void*) {
 }  // namespace
 
 void Init() {
+    // The menuline drill's red (a probe, exempt from RULE 2): the old return at boot while the row hides the line.
+    if (coop::dev::mod_settings_drill::OldBootReturn() &&
+        coop::config::ResolveFlag(::coop::config_registry::rows::multiplayer_menu_off)) {
+        UE_LOGW("multiplayer_menu: the boot return is on (mod_settings_drill_red=menuline) -- nothing installed");
+        return;
+    }
     // The thanks list the menu rolls: the embedded copy or the cached one, read once here.
     coop::thanks_list::Init();
     ui::host_session_settings::Init();
@@ -449,6 +464,8 @@ bool IsInjectedInto(void* menu) {
 }
 
 bool IsLineHidden() { return g_lineHidden; }
+
+uint32_t MenuPasses() { return g_passes; }
 
 bool IsButtonInputBlocked() { return g_join.shown == 3; }
 

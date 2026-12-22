@@ -96,7 +96,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|nameplates", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|nameplates|menuline", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -128,14 +128,18 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "nothing, the preview plate's health element follows each pick (also on the screen opened again), a second Copy then Apply stores "
     "the copy, and the game's Reset puts the style at minimal and keeps the Custom rows; the eleven rows end at their defaults; "
     "a red step inside the run turns the gate's seam on and the drill's own check must see a closed row staged; it takes the pictures "
-    "settings-nameplates-hud and settings-nameplates-custom (the health a number placed with the stats); ends on 'rig: VERDICT mod-settings-nameplates'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+    "settings-nameplates-hud and settings-nameplates-custom (the health a number placed with the stats); ends on 'rig: VERDICT mod-settings-nameplates'. "
+    "menuline (solo, at the main menu, booted with multiplayer_menu_off=1): presses Start game and judges that our Join a game "
+    "line is absent and the host bar stands, then flips the row off and on and judges that the line follows, and opens the "
+    "server browser by its own call; ends on 'rig: VERDICT mod-settings-menuline'.")
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
     "the drill must FAIL at the key event. escape (with binds or binds_pause): the hold's release on the game's Escape is "
     "off, so the drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen or the pause "
-    "menu has closed.")
+    "menu has closed. menuline (with menuline): the boot returns before the menu is installed, as it did while the row hid "
+    "the line, so the drill must FAIL when Start game opens.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "

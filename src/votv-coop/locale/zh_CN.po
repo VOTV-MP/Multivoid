@@ -2940,7 +2940,7 @@ msgid "Takes effect at the next session."
 msgstr "下次会话生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay."
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

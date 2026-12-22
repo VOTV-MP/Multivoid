@@ -309,8 +309,9 @@ CFG_FLAG(browser_include_other_versions, "browser.include.other_versions", "ui",
     "Show servers you could not join, a different game version or mod build, in the server browser (remembered "
     "automatically from the checkbox on that screen).")
 CFG_SCOPE(browser_include_other_versions, Machine)
-CFG_FLAG(multiplayer_menu_off, "multiplayer_menu_off", "ui", false, nullptr,
-    "Set to 1 to hide the Join a game line in the main menu. Hosting from Start game and the Players page stay.")
+CFG_FLAG(multiplayer_menu_off, "multiplayer_menu_off", "ui", false, "VOTVCOOP_MULTIPLAYER_MENU_OFF",
+    "Set to 1 to hide the Join a game line in the main menu. Hosting from Start game and the Players page stay. Turn it back "
+    "on to join a game.")
 CFG_SCOPE(multiplayer_menu_off, Machine)
 CFG_STRING(game_build_ack, "game_build_ack", "ui", "", nullptr, false,
     "The game build the version popup was last answered for, written by its 'Continue anyway': the popup "

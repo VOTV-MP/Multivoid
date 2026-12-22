@@ -1933,8 +1933,8 @@ msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 msgid "Takes effect at the next session."
 msgstr "[[Takes effect at the next session.]]"
 
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay."
-msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay.]]"
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game."
+msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game.]]"
 
 msgid "Talk mode"
 msgstr "[[Talk mode]]"

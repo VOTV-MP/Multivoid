@@ -146,14 +146,14 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Nameplates };
+enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Nameplates, MenuLine };
 
 Mode ModeNow() {
     static const Mode m = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill);
         return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
-             : v == "nameplates" ? Mode::Nameplates : Mode::Off;
+             : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine : Mode::Off;
     }();
     return m;
 }
@@ -745,6 +745,10 @@ void OnFrameTail() {
         detail::nameplates::OnFrameTail();
         return;
     }
+    if (mode == Mode::MenuLine) {
+        detail::menuline::OnFrameTail();
+        return;
+    }
     Tick();
 }
 
@@ -752,7 +756,8 @@ namespace detail {
 RedArm RedNow() {
     static const RedArm r = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill_red);
-        return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : v == "escape" ? RedArm::Escape : RedArm::Off;
+        return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : v == "escape" ? RedArm::Escape
+             : v == "menuline" ? RedArm::MenuLine : RedArm::Off;
     }();
     return r;
 }
