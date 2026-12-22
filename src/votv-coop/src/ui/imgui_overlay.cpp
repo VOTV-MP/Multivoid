@@ -253,7 +253,8 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
         // Not brought up yet: present normally.
     }
 
-    // Render when a surface is open or the passive HUD has something to show. A frame that
+    // Render when a surface is open or the passive HUD has something to show, and once with neither, for the
+    // font selftest. A frame that
     // published an input claim is followed by one more, which publishes its release and runs the cursor's
     // exit edge: without it a peer with no HUD, once its last surface closed, would keep
     // the claim published (typed-text capture, the cursor's capture state) until the next surface opened.
@@ -261,7 +262,8 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
     // ready present whatever the other operands say (a short-circuited operand is never evaluated).
     const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
     const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
-    if (imguiReady && (AnyOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame)) {
+    if (imguiReady && (AnyOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame ||
+                       ui::atlas_watch::WantsFrame())) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);
     }

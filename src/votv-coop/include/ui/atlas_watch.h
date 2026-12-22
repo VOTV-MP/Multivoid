@@ -45,6 +45,11 @@ void AllowScript(const coop::text::CodepointRange* ranges, size_t count);
 // source.
 void OnFrame();
 
+// True until the selftest has judged the context's first atlas (or could not: the regime error): the overlay then
+// draws a frame with no surface open, so a game in which nothing of ours is ever drawn still checks its fonts.
+// Render thread.
+bool WantsFrame();
+
 // The context (and therefore the atlas) is gone. Clears the per-build memo --
 // ImFontAtlas::TexNextUniqueID restarts at 1 in the constructor, so a remembered
 // ID would match the NEW atlas's first texture and silently skip the only check

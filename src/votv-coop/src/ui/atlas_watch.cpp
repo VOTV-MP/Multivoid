@@ -326,6 +326,8 @@ void OnContextDestroyed() {
     g_glyphCount.Clear();
 }
 
+bool WantsFrame() { return g_checkedTexId == 0 && !g_warnedRegime; }
+
 void OnFrame() {
     ImGuiIO& io = ImGui::GetIO();
     ImFontAtlas* atlas = io.Fonts;
