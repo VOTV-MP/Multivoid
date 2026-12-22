@@ -63,7 +63,7 @@ const NoReplayRow kNoReplayRows[] = {
     { "vehtp", "atv lane" },
     // bedEvent runs trigger_bedEvent -> bedEvent_C, which moves the bed and teleports
     // getMainPlayer on wake; the sleep lane only gates client dreams, it does not carry this:
-    { "bedEvent", "bedEvent_C bed/player transform + wake teleport (no lane)" },
+    { "bedEvent", "bed_event_sync (EventCue 156-157; bed rides the prop lane, wake teleport stays local)" },
     { "picnic", "prop lane" }, { "destroyPicnic", "prop lane" },
     { "enasus", "prop lane" }, { "enacros", "prop lane" },
     { "cookier", "prop lane (armed prop)" }, { "paperGray", "prop lane (armed prop)" },
