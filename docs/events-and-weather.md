@@ -29,8 +29,9 @@ flag open from the save, and the midnight that re-opens it daily is the host's a
 births and the event walk are held too (below), and the sky eye is the host's (a client's own noon
 roll is refused) `[V]`, and so are the jellyfish (a client's own 18:00 spawn is refused) `[V]` and
 the red sky (a client's own toggle is refused, its start and its end alike: `[V]` on a reflected
-call, the noon's own route `[RD]` by the gate's every-route design), while the flesh rain and the
-gifts run per peer (the known limits). Game mode 5 resets the time
+call, the noon's own route `[RD]` by the gate's every-route design), and the flesh rain (`[V]`
+`coop/world/flesh_rain_sync`: a client's own is refused, and the host's falls about every player),
+while the gifts run per peer (the known limits). Game mode 5 resets the time
 of day every second on every machine; a client refuses its own copy of that loop at the loop's
 once-a-second resume, after the one pass its begin-play runs, which the clock takes back `[V]`, and
 the mode's other flows run on: its needs restore `[V]`, its ambience and spawners `[RD]` (measured
@@ -467,6 +468,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 |---|---|---|
 | the clock, the sky | the host | streamed; the client's clock held at zero rate |
 | rain, snow, fog, wind, lightning | the host | scheduler observed on the host, cancelled on the client; the client's births killed |
+| the flesh rain | the host | a client's own refused at its begin play; EventCue 163 plays the intro on each client, and one beyond 150 m of every rain gets a rain begun on the host about its puppet (drill `coop/dev/flesh_rain_drill`) |
 | the red sky | the host | its toggle sent from the host as it returns, refused on the client |
 | the Bad Sun's existence | the host | its spawn and its copy's `remove()` sent as they return, a client's own spawn refused; each peer's copy runs by the shared clock and its harm is local |
 | fireflies | each peer | peer-symmetric union |
@@ -529,7 +531,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | Another player's harvest sounds here: the plant's own `harvestSound` is called on a copy whose crop ends or whose bush empties in a `PlantState`, and on the host's copy of a bush a client emptied; no cue crosses, and a join's snapshot sounds nothing (it carries no end) | `[?]` `harness/autotest/autotest_farm_harvest.cpp` counts the calls (`GetHarvestCounts().sounds`: one for the host's take and one for the client's asked crop on the client, one for the client's bush on the host); red `plant_harvest_sound_off`; a ripe crop that ends otherwise sounds as a harvest too, since a `PlantState` end does not name its cause |
 | A joiner who arrives during a black fog gets a whole one, from its fade-in | `[?]` `coop/world/weather_fog` |
 | The eyes a black fog spawns on the host are not mirrored to clients | `[RD]` the fork's first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill does not log |
-| The flesh rain is rolled by every peer's own hour pulse and is not mirrored (the sky eye and the jellyfish are not: `SkyState` carries the eye, the world-actor lane the host's fish, and a client's own `setEye` and path spawn are refused) | `[RD]` the clock's hour roll; the jellyfish is on the world-actor mirror's list, but its spawn happens inside a Blueprint where the mirror's catch does not see it |
+| Who stands under which flesh rain is settled when it begins: a client who walks out from under one leaves it behind, and a joiner gets the intro and the falling clumps but no rain of its own, since it streams no pose until its world's population holds still (`net_pump`), which clumps landing prevent; and a save made during a rain can hold the rains the host began for clients, which then fall about the host when it is loaded | `[RD]` `coop/world/flesh_rain_sync`; the event is an `actor_save_C` |
 | A decorated Christmas tree spawns its gifts on each peer whose player sleeps through midnight, and a client's gifts are its own | `[RD]` the tree's own check of the local player's sleep at hour 0 |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them |
 | The flora spawner is not refused on a client, so each peer rolls its own (the deer, walking trees, dirt holes and beehives are the host's, `coop/creatures/ambient_creature_sync` and `coop/world/ambient_fixture_sync`, and so are the walking mannequins, whose spawner is a row of `coop/world/spawn_authority`) | `[V]` no row of `coop/world/spawn_authority` names it; the table in `docs/npcs-and-kerfur.md`, "Which spawners a client refuses" |
@@ -546,7 +548,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | Concept | Files |
 |---|---|
 | the clock and the sky | `coop/world/time_sync`, `coop/world/day_edge`, `coop/world/sky_sync`, `ue_wrap/world/daynightcycle`, `ue_wrap/world/profile`, `ue_wrap/world/event_list`, `ue_wrap/world/skysphere` |
-| weather | `coop/world/weather_sync`, `coop/world/weather_rain`, `coop/world/weather_fog`, `coop/world/weather_lightning`, `coop/world/weather_redsky`, `coop/world/weather_badsun`, `coop/world/weather_event_births`, `ue_wrap/world/directionalwind`, `ue_wrap/world/bad_sun` |
+| weather | `coop/world/weather_sync`, `coop/world/weather_rain`, `coop/world/weather_fog`, `coop/world/weather_lightning`, `coop/world/weather_redsky`, `coop/world/weather_badsun`, `coop/world/weather_event_births`, `coop/world/flesh_rain_sync`, `ue_wrap/world/flesh_rain`, `ue_wrap/world/directionalwind`, `ue_wrap/world/bad_sun` |
 | the world's holidays | `coop/world/holiday_sync`, `ue_wrap/world/game_mode` (the four flags), `ue_wrap/devices/atv` (an ATV's `april1st`); `coop/dev/holiday_drill` |
 | fireflies and the spawners | `coop/world/firefly_sync`, `coop/world/spawn_authority` |
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
