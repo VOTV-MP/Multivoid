@@ -49,6 +49,12 @@ void WriterCases(CheckSink& sink, const fs::path& scratch) {
     sink.Check(AppendAction(folder, act, 1700000001) && ReadAll(file) == first + second,
                "action log: appends");
 
+    std::error_code ec;
+    fs::resize_file(file, kActionLogMaxBytes, ec);
+    sink.Check(!ec && AppendAction(folder, act, 1700000000) && ReadAll(file) == first &&
+                   fs::file_size(folder / kActionLogOldFileName, ec) == kActionLogMaxBytes,
+               "action log: a full file makes way for a new one");
+
     // A FILE where the folder's parent should be: the folder cannot be made.
     const fs::path blocker = root / "blocker";
     {
