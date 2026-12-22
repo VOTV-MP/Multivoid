@@ -21,8 +21,8 @@ bool SpawnScreenTextWidget(void* outer, int zOrder, FVector2D alignment, FVector
                            int justify, int fontSize, const FLinearColor& color,
                            void** outRoot, void** outText);
 
-// Set a UTextBlock's text (Conv_StringToText, then SetText). `ownInput` marks text the player typed
-// (a text field's value and caret), which the sink observer never sees. Game thread.
+// Set a UTextBlock's text (Conv_StringToText, then SetText). `ownInput` marks a person's own text (a text
+// field's value and caret, the pieces of a chat line), which the sink observer never sees. Game thread.
 bool SetWidgetText(void* textBlock, const wchar_t* text, bool ownInput = false);
 
 // A hook every non-empty UMG text write passes before it is drawn: the text and the return address of
