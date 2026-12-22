@@ -479,9 +479,9 @@ msgid "%s (now: not allowed)"
 msgstr "%s（当前：不允许）"
 
 #: src/ui/voice_lines.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (radio)"
-msgstr ""
+msgstr "%s（电台）"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy, c-format
@@ -2080,8 +2080,9 @@ msgid "No game with this code on the selected server list."
 msgstr "所选服务器列表中没有使用此加入码的游戏。"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "No microphone"
-msgstr ""
+msgstr "没有麦克风"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -4306,16 +4307,19 @@ msgid "Yes, forget them"
 msgstr "是，忘记它们"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You"
-msgstr ""
+msgstr "你"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You (radio)"
-msgstr ""
+msgstr "你（电台）"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You (whisper)"
-msgstr ""
+msgstr "你（耳语）"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4464,8 +4468,9 @@ msgid "Your last print is still running."
 msgstr "你上一次打印还在进行。"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "Your microphone is muted"
-msgstr ""
+msgstr "你的麦克风已静音"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

@@ -490,9 +490,9 @@ msgid "%s (now: not allowed)"
 msgstr "%s (сейчас: запрещено)"
 
 #: src/ui/voice_lines.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "%s (radio)"
-msgstr ""
+msgstr "%s (по радио)"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy, c-format
@@ -2095,8 +2095,9 @@ msgid "No game with this code on the selected server list."
 msgstr "В выбранном списке серверов нет игры с таким кодом."
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "No microphone"
-msgstr ""
+msgstr "Нет микрофона"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -4328,16 +4329,19 @@ msgid "Yes, forget them"
 msgstr "Да, забыть их"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You"
-msgstr ""
+msgstr "Вы"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You (radio)"
-msgstr ""
+msgstr "Вы (по радио)"
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "You (whisper)"
-msgstr ""
+msgstr "Вы (шёпотом)"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4486,8 +4490,9 @@ msgid "Your last print is still running."
 msgstr "Ваша последняя печать ещё идёт."
 
 #: src/ui/voice_lines.cpp
+#, fuzzy
 msgid "Your microphone is muted"
-msgstr ""
+msgstr "Ваш микрофон выключен"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
