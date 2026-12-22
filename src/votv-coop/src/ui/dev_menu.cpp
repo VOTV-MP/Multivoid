@@ -14,7 +14,6 @@
 #include "ui/overlay_backend.h"  // Kind() -- the "Graphics API" line
 #include "coop/player/roster.h"  // LocalIsHost -- the Administration role gate
 #include "ui/admin_panel.h"
-#include "ui/world_rules_panel.h"  // F1 > World > Rules (shown to everyone)
 #include "ui/help_marker.h"
 #include "ui/status_label.h"
 #include "ui/palette.h"
@@ -80,17 +79,13 @@ bool SameViewer(const Viewer& a, const Viewer& b) {
 // F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
 void RenderAdminPlayers() { ui::admin_panel::Render(); }
 
-// F1 > World > Rules (non-dev, non-host -- shown to EVERYONE; ui/world_rules_panel
-// owns the pane: the rules in force on this peer, laid out as the game's own pane).
-void RenderWorldRules() { ui::world_rules_panel::Render(); }
-
 // ---- the strict nested taxonomy (refined as features land) -------------------
 // A player entry's name is marked for translation and shown translated (the drawer's Name below); a
 // developer entry's name stays English. Either way the name itself is the selection key RequestSelect
 // compares and the widget's id, so neither ever depends on the language.
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
-// World (the rules in force) ; Administration ; Custom content ; Report a bug (the bug-report form) ; and the
+// Administration ; Custom content ; Report a bug (the bug-report form) ; and the
 // developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept rule.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
@@ -112,11 +107,6 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Economy"),   { { &ui::cheat_panes::RenderEconomy, false } }, false, Gate::ClientCheats },
             { L10N_MARK("Events"),    { { &ui::cheat_panes::RenderEvents, false } }, false, Gate::ClientCheats },
         }, false, Gate::Client },
-        { L10N_MARK("World"), {
-            // Rules is for EVERYONE (host+clients+solo): a read-only view of the world rules this peer runs under
-            // (mainGameInstance.gameRules) + gamemode.
-            { L10N_MARK("Rules"),    { { &RenderWorldRules, false } }, false },
-        }, false },
         { L10N_MARK("Administration"), {
             // HOST-role-gated (not dev): online/offline/banned player admin.
             { L10N_MARK("Players"), { { &RenderAdminPlayers, false } }, false, Gate::HostRole },

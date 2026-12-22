@@ -51,8 +51,9 @@ struct RowState {
 };
 
 // THE rule of a row's state, a pure function of the session's side and what the row declares. A Server or Host row is the
-// hosting machine's: a client in a session cannot change it, so it does not see it (no screen of a joined player shows a host row;
-// F1's World > Rules shows the game's rules only). Every other row, and every row on the host or with no session, is shown and enabled.
+// hosting machine's: a client in a session cannot change it, so it does not see it (no screen where a joined player
+// changes a setting shows a host row; the rules window only reads the server's). Every other row, and every row on the
+// host or with no session, is shown and enabled.
 constexpr bool IsHostingScope(coop::config_registry::RowScope scope) {
     return scope == coop::config_registry::RowScope::Server || scope == coop::config_registry::RowScope::Host;
 }

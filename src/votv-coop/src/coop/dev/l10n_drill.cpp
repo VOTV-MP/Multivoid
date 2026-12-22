@@ -40,7 +40,7 @@ Expect ExpectNow() {
 
 const char* ExpectName() { return ExpectNow() == Expect::Translated ? "translated" : "english"; }
 
-enum class Step : uint8_t { WaitWorld, OpenRules, WaitRules, WaitJoinLine, Flood, Done };
+enum class Step : uint8_t { WaitWorld, OpenPane, WaitPane, WaitJoinLine, Flood, Done };
 Step g_step = Step::WaitWorld;
 bool g_menuOpened = false;
 
@@ -74,7 +74,7 @@ Line JoinLineInFeed(const char* msgid, const std::string& nick) {
 }
 
 // The F1 sub the drill opens, and whether it has already asked the pack if it can judge `translated`.
-constexpr const char* kSubProbe = "Rules";
+constexpr const char* kSubProbe = "Report";
 bool g_packAsked = false;
 bool g_packInvalid = false;
 
@@ -201,14 +201,14 @@ void Tick(coop::net::Session* session) {
         }
         ui::imgui_overlay::SetVisible(true);
         g_menuOpened = true;
-        g_step = Step::OpenRules;
+        g_step = Step::OpenPane;
         return;
-    case Step::OpenRules:
-        ui::dev_menu::RequestSelect("World", "Rules");
-        g_step = Step::WaitRules;
+    case Step::OpenPane:
+        ui::dev_menu::RequestSelect("Report a bug", "Report");
+        g_step = Step::WaitPane;
         return;
-    case Step::WaitRules:
-        if (!ui::dev_menu::DrawnSelection("World", "Rules")) return;
+    case Step::WaitPane:
+        if (!ui::dev_menu::DrawnSelection("Report a bug", "Report")) return;
         CloseMenu();
         g_step = Step::WaitJoinLine;
         return;

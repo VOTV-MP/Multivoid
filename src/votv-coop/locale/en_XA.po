@@ -363,12 +363,6 @@ msgid "%ds ago"
 msgstr "[[%ds ago]]"
 
 #, c-format
-msgid "%llu rule in force differs from the rules saved with this world."
-msgid_plural "%llu rules in force differ from the rules saved with this world."
-msgstr[0] "[[%llu rule in force differs from the rules saved with this world.]]"
-msgstr[1] "[[%llu rules in force differ from the rules saved with this world.]]"
-
-#, c-format
 msgid "%llu s in this step"
 msgstr "[[%llu s in this step]]"
 
@@ -429,9 +423,6 @@ msgstr "[[(it stalks you; the other players see a harmless copy)]]"
 msgid "(its beam and blast run on the host)"
 msgstr "[[(its beam and blast run on the host)]]"
 
-msgid "(no description)"
-msgstr "[[(no description)]]"
-
 msgid "(no nick)"
 msgstr "[[(no nick)]]"
 
@@ -461,9 +452,6 @@ msgstr "[[A dark box behind the whole plate, so it reads against bright ground. 
 
 msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
 msgstr "[[A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute.]]"
-
-msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
-msgstr "[[A locked rule looks the same as an open one here. Press Refresh to try again.]]"
 
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
@@ -691,9 +679,6 @@ msgstr "[[Clear keybind]]"
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
 msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it.]]"
 
-msgid "Click on the name of the rule to see its description."
-msgstr "[[Click on the name of the rule to see its description.]]"
-
 msgid "Click to assign a keybind to this event."
 msgstr "[[Click to assign a keybind to this event.]]"
 
@@ -750,9 +735,6 @@ msgstr "[[Contact (optional, e.g. a Discord name)]]"
 
 msgid "Continue anyway"
 msgstr "[[Continue anyway]]"
-
-msgid "Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server."
-msgstr "[[Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server.]]"
 
 msgid "Copied"
 msgstr "[[Copied]]"
@@ -899,9 +881,6 @@ msgstr "[[Developer tools are hidden. They are meant for people working on the m
 msgid "Direct"
 msgstr "[[Direct]]"
 
-msgid "Disabled"
-msgstr "[[Disabled]]"
-
 msgid "Disconnected"
 msgstr "[[Disconnected]]"
 
@@ -1028,9 +1007,6 @@ msgstr "[[Game code (public list)]]"
 
 msgid "Game rules"
 msgstr "[[Game rules]]"
-
-msgid "Gamemode:"
-msgstr "[[Gamemode:]]"
 
 msgid "Getting a code..."
 msgstr "[[Getting a code...]]"
@@ -1207,12 +1183,6 @@ msgstr "[[Loading the world]]"
 
 msgid "Local network"
 msgstr "[[Local network]]"
-
-msgid "Lock unknown"
-msgstr "[[Lock unknown]]"
-
-msgid "Locked"
-msgstr "[[Locked]]"
 
 #, c-format
 msgid "Looking up %s"
@@ -1519,9 +1489,6 @@ msgstr "[[Open Settings]]"
 msgid "Open mic"
 msgstr "[[Open mic]]"
 
-msgid "Open or join a world, then press Refresh."
-msgstr "[[Open or join a world, then press Refresh.]]"
-
 msgid "Open port"
 msgstr "[[Open port]]"
 
@@ -1636,9 +1603,6 @@ msgstr "[[Position and camera readout]]"
 msgid "Position readout: the host has not allowed this."
 msgstr "[[Position readout: the host has not allowed this.]]"
 
-msgid "Press Refresh to try again."
-msgstr "[[Press Refresh to try again.]]"
-
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
 msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
 
@@ -1677,12 +1641,6 @@ msgstr "[[Radio push-to-talk]]"
 
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
-
-msgid "Read-only. The host's save sets the rules for everyone."
-msgstr "[[Read-only. The host's save sets the rules for everyone.]]"
-
-msgid "Reading rules..."
-msgstr "[[Reading rules...]]"
 
 msgid "Reason"
 msgstr "[[Reason]]"
@@ -1760,12 +1718,6 @@ msgstr ""
 "it is: disabling it would switch that setting to its default.\n"
 "Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
 "buttons above. Your comments travel with their settings.]]"
-
-msgid "Rule"
-msgstr "[[Rule]]"
-
-msgid "Rules"
-msgstr "[[Rules]]"
 
 msgid "Rules of this world"
 msgstr "[[Rules of this world]]"
@@ -2200,17 +2152,11 @@ msgstr "[[The game is shutting down.]]"
 msgid "The game refused it."
 msgstr "[[The game refused it.]]"
 
-msgid "The game's description of this rule could not be read."
-msgstr "[[The game's description of this rule could not be read.]]"
-
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
 
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"
-
-msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
-msgstr "[[The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description.]]"
 
 msgid "The game's spawn menu on its key"
 msgstr "[[The game's spawn menu on its key]]"
@@ -2406,12 +2352,6 @@ msgstr "[[The remover cannot remove that in multiplayer]]"
 msgid "The report could not be made."
 msgstr "[[The report could not be made.]]"
 
-msgid "The rules belong to a world, and none is open."
-msgstr "[[The rules belong to a world, and none is open.]]"
-
-msgid "The rules could not be read from the game."
-msgstr "[[The rules could not be read from the game.]]"
-
 msgid "The server is full."
 msgstr "[[The server is full.]]"
 
@@ -2502,21 +2442,6 @@ msgstr "[[This one spawns one at a time, in front of you.]]"
 
 msgid "This paper is still being saved."
 msgstr "[[This paper is still being saved.]]"
-
-msgid ""
-"This rule is achievement-locked!\n"
-"Unlock this rule by getting following achievements:"
-msgstr ""
-"[[This rule is achievement-locked!\n"
-"Unlock this rule by getting following achievements:]]"
-
-#, c-format
-msgid ""
-"This rule is day-locked!\n"
-"Unlock this rule by playing past day %d"
-msgstr ""
-"[[This rule is day-locked!\n"
-"Unlock this rule by playing past day %d]]"
 
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr "[[This server admits only the official Multivoid build. Install the official release (the whole zip).]]"
@@ -2661,9 +2586,6 @@ msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.
 
 msgid "Used when you host a game. Reset all does not change these."
 msgstr "[[Used when you host a game. Reset all does not change these.]]"
-
-msgid "Value"
-msgstr "[[Value]]"
 
 msgid "Values that could not be used"
 msgstr "[[Values that could not be used]]"
@@ -3429,18 +3351,6 @@ msgstr "[[Ban...]]"
 msgctxt "f1"
 msgid "Cancel"
 msgstr "[[Cancel]]"
-
-msgctxt "f1"
-msgid "Off"
-msgstr "[[Off]]"
-
-msgctxt "f1"
-msgid "On"
-msgstr "[[On]]"
-
-msgctxt "f1"
-msgid "Refresh"
-msgstr "[[Refresh]]"
 
 msgctxt "f1"
 msgid "Unban"

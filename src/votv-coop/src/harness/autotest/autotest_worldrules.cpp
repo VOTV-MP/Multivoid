@@ -2,7 +2,7 @@
 // (VOTVCOOP_RUN_WORLDRULES_PROBE): reads BOTH copies of the world rules on a peer and logs every
 // rule, so a rig can compare the copies and the peers.
 //
-// Both peers. It reads the rules panel's path (ue_wrap::game_rules::ReadLocal) once the peer is
+// Both peers. It reads the running rules (ue_wrap::game_rules::ReadLocal) once the peer is
 // ready and logs every rule with BOTH of its copies, the per-process one the game reads and the
 // saved one, marking a rule whose copies differ, then waits for the values the local player keeps
 // from the rules to agree with them. Ends on `worldrules: DONE role=<r> rules=<n>
@@ -144,8 +144,8 @@ void RunWorldRulesProbe() {
         }
     });
 
-    // The game's own pane layout, joined to the rules the way the panel joins it: a rule the pane
-    // does not place, or a row that finds no rule, shows here before it shows on screen.
+    // The game's own pane layout, joined to the rules by control kind and index: a rule the pane
+    // does not place, or a row that finds no rule, shows here.
     OnGameThread([] {
         GP::Pane pane;
         GR::Snapshot s;

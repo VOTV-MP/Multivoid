@@ -739,10 +739,6 @@ CFG_ENUM(f1_search_drill, "f1_search_drill", "dev", "off", "off|green|red_missin
     "'f1-search: FOUND|LANDED <q> ...'. 'rig: VERDICT f1-search': PASS when every query held, FAIL naming the query and "
     "the step, INVALID when a pane never draws or no query is offered to this peer. 'red_missing' (developer red arm, "
     "never set) removes the first query's entry from the index at run time and expects FAIL on that query. Opens the menu.")
-CFG_FLAG(world_rules_layout_fail, "world_rules_layout_fail", "dev", false, "VOTVCOOP_WORLD_RULES_LAYOUT_FAIL",
-    "Forcing row for the F1 tour's shot of World > Rules: makes the read of the game's rules-pane layout fail, so "
-    "the panel shows the flat fallback it shows when the game's widget class is not found. Read on the game "
-    "thread each time the layout would be read.")
 CFG_ENUM(script_gate_drill, "script_gate_drill", "dev", "off", "off|on|settle", "VOTVCOOP_RUN_SCRIPT_GATE_DRILL",
     "Drill (solo or host). on: the script-body gate refuses Blueprint verbs per call on one of two signal "
     "servers on every dispatch route, reads an out parameter through the frame, and watches two classes' "

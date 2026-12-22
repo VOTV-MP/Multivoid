@@ -92,7 +92,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIf("VOTVCOOP_RUN_CLUMP_TEST", "held-clump mannequin e2e test", &ClumpTestThread, role);
     // The clump visibility probe, solo: spawns a bare clump and logs its StaticMesh asset.
     SpawnIf("VOTVCOOP_RUN_CLUMPVIS_PROBE", "clump visibility probe", &ClumpVisProbeThread, role);
-    // The world-rules probe, both peers: runs the rules panel's read path and logs every rule.
+    // The world-rules probe, both peers: reads the running rules and logs every rule.
     SpawnIf("VOTVCOOP_RUN_WORLDRULES_PROBE", "world-rules probe", &WorldRulesProbeThread, role);
     // The chipPile grab test: the host fires a real use press at a tracked pile and measures
     // whether the morphed clump lands in its hand and the client's mirror converts.

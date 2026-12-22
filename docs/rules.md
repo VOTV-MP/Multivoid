@@ -95,7 +95,7 @@ rows are not listed one by one here.
 - **Player choices.** They are yours. The host checks a name and a skin when you join, and can remove
   a player; the table above says which rows have a limit today.
 - **The game's own rules.** The rules in the save's game settings travel with the save, so you play
-  under the host's. F1 > World > Rules shows them, read only.
+  under the host's. The World rules button on the pause menu's Players page shows them, read only `[?]`.
 
 ## Where they live
 

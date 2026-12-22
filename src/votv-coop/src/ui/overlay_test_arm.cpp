@@ -25,7 +25,7 @@ void ArmFromEnv() {
         imgui_overlay::SetVisible(true);
         UE_LOGI("imgui_overlay: VOTVCOOP_MENU_OPEN=1 -- menu starts visible (screenshot test)");
     }
-    // VOTVCOOP_MENU_TAB=<Category>/<Pane> opens the menu on one pane ("World/Rules"): the smoke
+    // VOTVCOOP_MENU_TAB=<Category>/<Pane> opens the menu on one pane ("Report a bug/Report"): the smoke
     // cannot click a pane either.
     char tabEnv[64] = {};
     if (::GetEnvironmentVariableA("VOTVCOOP_MENU_TAB", tabEnv, sizeof(tabEnv)) > 0) {

@@ -446,12 +446,6 @@ msgstr "%d 个经中继"
 msgid "%ds ago"
 msgstr "%d 秒前"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy, c-format
-msgid "%llu rule in force differs from the rules saved with this world."
-msgid_plural "%llu rules in force differ from the rules saved with this world."
-msgstr[0] "%llu 条生效的规则与此世界保存的规则不同。"
-
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
 msgid "%llu s in this step"
@@ -533,10 +527,6 @@ msgstr "（它会跟踪你；其他玩家看到的是无害的副本）"
 msgid "(its beam and blast run on the host)"
 msgstr "（它的光束和爆炸在房主那边运行）"
 
-#: src/ui/world_rules_panel.cpp
-msgid "(no description)"
-msgstr "无描述"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "(no nick)"
@@ -585,11 +575,6 @@ msgstr "在整个名牌后面加一个深色底框，在明亮的背景上也能
 #, fuzzy
 msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
 msgstr "关于这个服务器的几句话，在服务器列表里选中它的人会看到：最多 240 字节，超出的部分会被截掉。更改会在一分钟内同步到列表。"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
-msgstr "已锁定的规则在这里看起来和开放的规则一样。按「刷新」重试。"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -959,10 +944,6 @@ msgstr "清除按键绑定"
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
 msgstr "点「绑定」，然后按下要用的键（或 Ctrl、Shift、Alt 加一个键）。游戏已在使用的键（如 E）或 Multivoid 自己的键（如聊天用的 T）会被拒绝，这样绑定的键绝不会夺走你原有的操作；Ctrl、Shift、Alt 加一个键，只有在游戏没有使用该组合时才允许，而可能毁掉存档的事件只接受 Ctrl 组合。右键点击已绑定的键可清除。"
 
-#: src/ui/world_rules_panel.cpp
-msgid "Click on the name of the rule to see its description."
-msgstr "点击规则名称查看说明。"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Click to assign a keybind to this event."
@@ -1052,12 +1033,6 @@ msgstr "联系方式（可选，例如 Discord 名字）"
 #, fuzzy
 msgid "Continue anyway"
 msgstr "仍然继续"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-#| msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
-msgid "Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server."
-msgstr "联机设置（玩家上限、睡眠加速、作弊）在「管理」>「服务器设置」里。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -1291,11 +1266,6 @@ msgstr "开发者工具已隐藏。在 multivoid.ini 里设 [dev] devkeys=1 可�
 msgid "Direct"
 msgstr "直连"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Disabled"
-msgstr "已禁用"
-
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy
 msgid "Disconnected"
@@ -1505,10 +1475,6 @@ msgstr "加入码（公开列表）"
 #, fuzzy
 msgid "Game rules"
 msgstr "游戏规则"
-
-#: src/ui/world_rules_panel.cpp
-msgid "Gamemode:"
-msgstr "游戏模式："
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -1793,16 +1759,6 @@ msgstr "正在加载世界"
 #, fuzzy
 msgid "Local network"
 msgstr "本地网络"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Lock unknown"
-msgstr "锁定状态未知"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Locked"
-msgstr "已锁定"
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -2292,11 +2248,6 @@ msgstr "打开设置"
 msgid "Open mic"
 msgstr "开放麦克风"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Open or join a world, then press Refresh."
-msgstr "请先开房或加入一个世界，然后按「刷新」。"
-
 #: src/ui/host_session_settings.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Open port"
@@ -2312,7 +2263,7 @@ msgstr "为你网络之外的好友开放端口 %u。"
 msgid "Orange"
 msgstr "橙色"
 
-#: src/ui/server_browser_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Other"
 msgstr "其他"
@@ -2468,11 +2419,6 @@ msgstr "位置与镜头读数"
 msgid "Position readout: the host has not allowed this."
 msgstr "位置读数：房主没有允许。"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Press Refresh to try again."
-msgstr "按「刷新」重试。"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
@@ -2537,15 +2483,6 @@ msgstr "电台按键说话"
 #, fuzzy
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "雨、雾和其他天气在 事件 > 天气 里。"
-
-#: src/ui/world_rules_panel.cpp
-msgid "Read-only. The host's save sets the rules for everyone."
-msgstr "只读。房主的存档决定所有人的规则。"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Reading rules..."
-msgstr "正在读取规则..."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2654,16 +2591,6 @@ msgid ""
 "Conflicting duplicates are NEVER auto-resolved -- use the keep-line\n"
 "buttons above. Your comments travel with their settings."
 msgstr "按标准布局重写 multivoid.ini：[net] 在前、[dev] 在后，每个设置归到自己的分区，完全重复的行合并。未知设置与无效值会被注释掉（保留在文件里，只是禁用），这样就清掉了上面的警告。遇到「拒绝回退」的设置而值无效时（%s），保持原样——禁用它等于切回默认值。互相冲突的重复行绝不会自动裁决，请用上面的「保留哪一行」按钮。你的注释会跟着对应设置一起搬。"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Rule"
-msgstr "规则"
-
-#: src/ui/dev_menu.cpp src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Rules"
-msgstr "规则"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy
@@ -3360,11 +3287,6 @@ msgstr "游戏正在关闭。"
 msgid "The game refused it."
 msgstr "游戏拒绝了它。"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "The game's description of this rule could not be read."
-msgstr "无法读取游戏对这条规则的说明。"
-
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
 msgid "The game's item list is still loading -- it fills a little after the world is up."
@@ -3374,11 +3296,6 @@ msgstr "游戏的物品列表仍在加载 —— 进入世界后稍等片刻就�
 #, fuzzy
 msgid "The game's own key list could not be read."
 msgstr "无法读取游戏自己的按键列表。"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
-msgstr "无法读取游戏自己的规则布局，所以规则平铺列出，任何规则都不显示锁定状态和说明。"
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
@@ -3700,16 +3617,6 @@ msgstr "多人游戏中移除工具不能移除那个"
 msgid "The report could not be made."
 msgstr "无法生成报告。"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "The rules belong to a world, and none is open."
-msgstr "规则属于某个世界，而现在没有打开任何世界。"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "The rules could not be read from the game."
-msgstr "无法从游戏读取规则。"
-
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "The server is full."
@@ -3849,24 +3756,6 @@ msgstr "此物品一次只能生成一个，位于你面前。"
 #, fuzzy
 msgid "This paper is still being saved."
 msgstr "这张纸还在保存中。"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid ""
-"This rule is achievement-locked!\n"
-"Unlock this rule by getting following achievements:"
-msgstr ""
-"此规则已被成就锁定！\n"
-"获得以下成就即可解锁此规则："
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy, c-format
-msgid ""
-"This rule is day-locked!\n"
-"Unlock this rule by playing past day %d"
-msgstr ""
-"此规则已被天数锁定！\n"
-"游玩超过第 %d 天即可解锁此规则"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4103,11 +3992,6 @@ msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的
 msgid "Used when you host a game. Reset all does not change these."
 msgstr "在你创建游戏时使用。「全部重置」不会更改这些设置。"
 
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgid "Value"
-msgstr "值"
-
 #: src/ui/config_review_panel.cpp
 #, fuzzy
 msgid "Values that could not be used"
@@ -4312,7 +4196,7 @@ msgstr "谁睡觉会让世界加速。host：只有房主睡觉才会，和单�
 msgid "With stats"
 msgstr "与状态同行"
 
-#: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "World"
 msgstr "世界"
@@ -5256,7 +5140,7 @@ msgstr "触发"
 msgid "type a command -- 'help'"
 msgstr "输入命令——'help'"
 
-#: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
+#: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 #, fuzzy
 msgid "unknown"
 msgstr "未知"
@@ -5328,23 +5212,6 @@ msgstr "封禁..."
 msgctxt "f1"
 msgid "Cancel"
 msgstr "取消"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Off"
-msgstr "关"
-
-#: src/ui/world_rules_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "On"
-msgstr "开"
-
-#: src/ui/world_rules_panel.cpp
-msgctxt "f1"
-msgid "Refresh"
-msgstr "刷新"
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"

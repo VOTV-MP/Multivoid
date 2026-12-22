@@ -5,9 +5,7 @@
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
-#include "ue_wrap/world/daynightcycle.h"
 
-#include <algorithm>
 #include <cstdint>
 
 namespace ue_wrap::game_rules_pane {
@@ -55,21 +53,12 @@ bool IsHidden(void* widget) {
 Row ReadRow(void* widget) {
     Row row;
     row.label = TextField(widget, L"displayName");
-    row.description = TextField(widget, L"description");
     switch (IntField(widget, L"variableType", 0)) {
         case 1:  row.control = Control::Slider; break;
         case 2:  row.control = Control::Combo; break;
         default: row.control = Control::Check; break;
     }
     row.index = IntField(widget, L"variableIndex", 0);
-    row.sliderDecimals = IntField(widget, L"slider_decimals", 2);
-    row.unlockDay = IntField(widget, L"unlockableAfterDay", 0);
-    const int32_t achOff = R::FindPropertyOffset(R::ClassOf(widget), L"unlockableAchievements");
-    if (achOff >= 0) {
-        const auto* arr = reinterpret_cast<const NameArray*>(reinterpret_cast<uint8_t*>(widget) + achOff);
-        for (int32_t i = 0; arr->data && i < arr->num && i < 16; ++i)
-            row.unlockAchievements.push_back(Narrow(R::ToString(arr->data[i])));
-    }
     return row;
 }
 
@@ -120,31 +109,13 @@ void Walk(void* widget, Pane& pane, Category* into, int depth) {
 
 }  // namespace
 
-bool IsUnlocked(const Row& row, const LockInputs& in) {
-    if (!in.valid) return true;
-    if (row.unlockAchievements.empty()) return in.maxDay >= row.unlockDay;
-    for (const std::string& a : row.unlockAchievements) {
-        if (std::find(in.achievements.begin(), in.achievements.end(), a) == in.achievements.end()) return false;
-    }
-    return true;
-}
-
-const char* RequiredBoolOf(const std::string& ruleKey) {
-    if (ruleKey == "permanentSeason") return "enablePermanentSeason";
-    return nullptr;
-}
-
-bool ReadLockInputs(LockInputs& out, int listedSlotsMaxDay) {
+bool ReadLockInputs(LockInputs& out) {
     out = LockInputs{};
     void* gamemode = world_singleton::Gamemode();
     void* profile = gamemode ? ObjectField(gamemode, L"save_main") : nullptr;
     // No gamemode resolves in the main menu, where the game's own menu still reads its profile save.
     if (!profile || !R::IsLive(profile)) profile = R::FindObjectByClass(L"save_main_C");
     if (!profile || !R::IsLive(profile)) return false;
-    out.maxDay = std::max<int>(IntField(profile, L"maxDays", 0), listedSlotsMaxDay);
-    // In a world, the running save's own day counts too.
-    int32_t hour = 0, minute = 0, day = 0;
-    if (gamemode && ue_wrap::daynightcycle::ReadSavedTime(hour, minute, day)) out.maxDay = std::max(out.maxDay, day);
     const int32_t achOff = R::FindPropertyOffset(R::ClassOf(profile), L"achievementsNames");
     if (achOff >= 0) {
         const auto* arr = reinterpret_cast<const NameArray*>(reinterpret_cast<uint8_t*>(profile) + achOff);
