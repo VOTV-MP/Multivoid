@@ -261,7 +261,9 @@ void Tick(const coop::net::Session* session) {
 
     if (!key.Wanted()) {
         g_buildFailed = false;
-        TakeDown();
+        // Between two voices the box stays up with its lines collapsed, so a talk key's press builds nothing.
+        if (key.shown && g_surface.valid()) Write(key);
+        else TakeDown();
         return;
     }
     if (g_buildFailed) return;
@@ -274,7 +276,7 @@ void Tick(const coop::net::Session* session) {
 
 View Look() {
     View view{};
-    view.shown = SF::IsShown(g_surface);
+    view.shown = g_up > 0 && SF::IsShown(g_surface);
     view.rows = g_up;
     for (int i = 0; i < g_up; ++i) {
         view.text[i] = g_rows[i].text;
