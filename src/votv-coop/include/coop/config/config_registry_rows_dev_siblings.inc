@@ -185,3 +185,5 @@
 #include "coop/config/config_registry_rows_dev_settings_opener.inc"
 // The host's join code state and its drill: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_host_code.inc"
+// The network stats drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_netstats.inc"

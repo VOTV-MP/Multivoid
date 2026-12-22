@@ -362,4 +362,4 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |
 | the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
-| tests | the browser screenshot run, scripted on the rig, and the Players page drill (`pause_players_drill`) |
+| tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`) and the network stats drill (`netstats_drill`, two players) |

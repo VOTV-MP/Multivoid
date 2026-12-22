@@ -27,4 +27,15 @@ void SubscribeRow();
 // `session` gives the peer's role; null before the harness has one.
 void Tick(const coop::net::Session* session);
 
+// What the last Tick left on the screen, for coop/dev/netstats_drill: whether the surface is on the viewport, the switch
+// as that Tick saw it, the ping it wrote into the first line (-1 none) and the three text blocks, top to bottom (null
+// while nothing is held). Game thread.
+struct View {
+    bool shown;
+    bool enabled;
+    int pingMs;
+    void* line[3];
+};
+View Look();
+
 }  // namespace ui::net_stats_panel

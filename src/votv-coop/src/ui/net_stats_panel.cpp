@@ -115,14 +115,22 @@ constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;   // ESlateVisibility
 SF::Handle g_surface;
 void* g_block[kLines] = {};     // the text blocks of the tree on the viewport; alive while its surface is held
 std::wstring g_text[kLines];    // what each block was last written; empty = collapsed
+int g_ping = -1;                // the ping the first line holds, -1 none
 uint32_t g_seq = 0;             // the last look: the publish it read, the switch and the pause menu
 bool g_sawOn = false;
 bool g_sawPause = false;
 bool g_released = false;        // the surface was taken from us, so the next tick looks whatever it last saw
 bool g_buildFailed = false;     // said once, and not tried again until the switch is turned off
 
+// [dev] The red arm of coop/dev/netstats_drill: lines that stand with a ping take no later numbers. Read once.
+bool RedHoldsText() {
+    static const bool red = CF::ResolveEnum(::coop::config_registry::rows::netstats_drill) == "red";
+    return red && g_surface.valid() && g_ping >= 0;
+}
+
 void ForgetTree() {
     g_surface = {};
+    g_ping = -1;
     for (int i = 0; i < kLines; ++i) {
         g_block[i] = nullptr;
         g_text[i].clear();
@@ -221,7 +229,8 @@ void Tick(const coop::net::Session* session) {
     NT::Get(s);
     const bool on = Enabled();
     const bool paused = ui::pause_menu_state::IsPauseMenuOpen();
-    if (!g_released && s.publishSeq == g_seq && on == g_sawOn && paused == g_sawPause) return;
+    const bool published = s.publishSeq != g_seq && !RedHoldsText();
+    if (!g_released && !published && on == g_sawOn && paused == g_sawPause) return;
     g_released = false;
     g_seq = s.publishSeq;
     g_sawOn = on;
@@ -239,6 +248,12 @@ void Tick(const coop::net::Session* session) {
     want[kDown] = TrafficText(l10n::T("down %1$s  %2$s"), s.inBps, s.bytesRecv);
     want[kUp] = TrafficText(l10n::T("up %1$s  %2$s"), s.outBps, s.bytesSent);
     Write(want);
+    g_ping = s.pingMaxMs;
+}
+
+View Look() {
+    static_assert(kLines == 3, "View carries one pointer per line");
+    return View{SF::IsShown(g_surface), g_sawOn, g_ping, {g_block[kPing], g_block[kDown], g_block[kUp]}};
 }
 
 }  // namespace ui::net_stats_panel
