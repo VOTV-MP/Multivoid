@@ -6,6 +6,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/world/ambient_births.h"
 #include "coop/world/ambient_fixture_sync.h"
+#include "coop/world/arir_ship_sync.h"  // the Ariral ship story event on every machine
 #include "coop/world/arir_tower_ship_sync.h"  // the tower's Ariral ship is the host's
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
@@ -31,6 +32,7 @@ void Install(coop::net::Session& session) {
     coop::event_active_sync::Install(&session);  // the host's setEvent watch: begin/end edges; the join snapshot reads the game's registry
     coop::creature_event_relay::Install(&session);  // a creature's setEvent: the host's count per creature, applied to its mirror on a client
     coop::host_event_presence::Install(&session);  // a host-only event counts on every client
+    coop::arir_ship_sync::Install(&session);  // the Ariral ship story event on every machine
     coop::arir_tower_ship_sync::Install(&session);  // the tower's Ariral ship is the host's
     coop::obelisk_sync::Install(&session);  // the warning obelisk falls on every machine
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
@@ -60,6 +62,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::creature_event_relay::OnDisconnect();  // a client's applied creature events back out; both halves' state; the session
     coop::wanderer_sync::OnDisconnect();
     coop::host_event_presence::OnDisconnect();
+    coop::arir_ship_sync::OnDisconnect();
     coop::arir_tower_ship_sync::OnDisconnect();
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
