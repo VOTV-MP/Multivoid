@@ -77,6 +77,9 @@ std::atomic<uint32_t> g_nAccepted{0};
 std::atomic<uint32_t> g_nRefused{0};
 std::atomic<uint32_t> g_nFired{0};
 std::atomic<uint32_t> g_nFiredOffGameThread{0};
+std::atomic<uint16_t> g_drillPost{0};
+std::atomic<uint32_t> g_nPostMet{0};
+std::atomic<uint32_t> g_nPostTaken{0};
 std::atomic<uint32_t> g_nSaveRefused{0};
 
 // Developer red arms (dev rows, BOTH peers), read once: the cheat drill must FAIL under each.
@@ -584,8 +587,17 @@ bool PressEventBindKey(uint16_t vk, uint8_t mods, bool repeat) {
 
 bool TryTriggerEventBind(uint16_t vk, bool repeat) { return PressEventBindKey(vk, ReadCurrentMods(), repeat); }
 
+void WatchDrillPost(uint16_t vk) { g_drillPost.store(vk, std::memory_order_relaxed); }
+uint16_t DrillPost() { return g_drillPost.load(std::memory_order_relaxed); }
+void CountDrillPost(bool taken) {
+    if (taken) g_nPostTaken.fetch_add(1, std::memory_order_relaxed);
+    g_nPostMet.fetch_add(1, std::memory_order_release);
+}
+
 EventBindStats ReadEventBindStats() {
     EventBindStats s;
+    s.postMet = g_nPostMet.load(std::memory_order_acquire);
+    s.postTaken = g_nPostTaken.load(std::memory_order_relaxed);
     s.accepted = g_nAccepted.load(std::memory_order_relaxed);
     s.refused = g_nRefused.load(std::memory_order_relaxed);
     s.fired = g_nFired.load(std::memory_order_relaxed);

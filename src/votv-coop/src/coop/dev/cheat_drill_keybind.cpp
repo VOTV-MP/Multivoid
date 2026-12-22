@@ -1,23 +1,20 @@
 // coop/dev/cheat_drill_keybind.cpp -- the cheat drill's arm M (see coop/dev/cheat_drill.h): a key bound to an event in the
-// Events pane. Each peer records its presses from a thread of its own (the window procedure's seam: it records a press
-// and does nothing else), so the arm measures what the pane promises of any thread:
-//   * the game's axis rows read from their own struct (the cooked mouseX and mouseY: no keyboard key is bound only as an
-//     axis in this game, so the axis read is judged on the rows themselves);
-//   * a key the game binds itself (E, "use") is refused, and the refusal names the game's action; so is one of
-//     Multivoid's own (T, chat), the refusal naming that function;
+// Events pane. Each peer records its presses from a thread of its own, as the window procedure may; on each:
+//   * the game's axis rows read from their own struct (the cooked mouseX and mouseY);
+//   * a key the game binds itself (E) and one of Multivoid's own (T) are refused, each naming what the key does;
 //   * a dangerous event is bound only with Ctrl held;
-//   * a free key (F8) is bound, and its press fires the event once, on the game thread;
-//   * the client's press of a Safe event reaches the host through the request path and is run there (answered Ok), and its
-//     press of a key bound to a story event is not taken: a player is never offered that event.
-// The host judges what reached its world from its own counts; the client judges what it was answered. The red arms (dev
-// rows, BOTH peers): event_bind_conflict_check_off binds E (the first check must FAIL), event_bind_direct_fire fires in the
-// thread that recorded the press (the game-thread check must FAIL), event_bind_open_check_off lets a client's press of the
-// story event's key through (the story check must FAIL).
+//   * a free key (F8) is bound, and its press fires the event once, on the game thread. The host then posts the key to the
+//     game window: the window filter (ui/window_filter) takes it and it fires the event once more;
+//   * the client's press of a Safe event is run by the host (answered Ok); its key for a story event is not taken.
+// The host judges by its own counts, the client by what it was answered. The red arms, dev rows on BOTH peers, each of which
+// must FAIL: event_bind_conflict_check_off binds E, event_bind_direct_fire fires in the thread that recorded the press,
+// event_bind_open_check_off lets the client's story key through; and on the host event_bind_window_off lets the posted key by.
 
 #include "cheat_drill_shared.h"
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/game_window.h"
 #include "coop/input/game_key_use.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -25,6 +22,8 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/input_settings.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/imgui_overlay.h"
+#include "ui/pause_menu_state.h"
 
 #include <windows.h>
 
@@ -39,6 +38,7 @@ namespace {
 namespace DC = coop::dev::drill_chat;
 namespace CH = coop::cheats;
 namespace CP = ui::cheat_panes;
+namespace GW = coop::dev::game_window;
 using coop::net::CheatReason;
 
 // Not events the other arms fire. F7, F8 and F9 are free in the game's own key table, E is its "use" key. The story event is
@@ -57,7 +57,7 @@ constexpr uint16_t kDangerKey = VK_F9;
 enum Stage : int {
     kReadAxisRows = 0, kCaptureGameKey, kWaitRefused, kCaptureOurKey, kWaitOurRefused, kCaptureDanger, kWaitDanger,
     kCaptureDangerCtrl, kWaitDangerCtrl, kCaptureFreeKey, kWaitAccepted, kPress, kWaitFire,
-    kCaptureStory, kWaitStory, kPressStory, kCleanup
+    kPostKey, kWaitPost, kCaptureStory, kWaitStory, kPressStory, kCleanup
 };
 
 template <class Fn>
@@ -86,10 +86,13 @@ void Rebase() {
     g.bindBase[1] = s.refused;
     g.bindBase[2] = s.fired;
     g.bindBase[3] = s.firedOffGameThread;
+    g.postBase[0] = s.postMet;
+    g.postBase[1] = s.postTaken;
 }
 
 // The arm leaves nothing bound: a bind is written to multivoid.ini.
 void CleanUp() {
+    CP::WatchDrillPost(0);
     CP::ClearEventBind(kHostEvent);
     CP::ClearEventBind(kClientEvent);
     CP::ClearEventBind(kStoryEvent);
@@ -281,9 +284,43 @@ bool LocalHalf(bool host) {
             UE_LOGI("%s client M: the bound key's request for %s was run by the host (Ok)", kTag, ev);
         }
         g.sent = false;
-        g.stage = host ? kCleanup : kCaptureStory;
+        g.stage = host ? kPostKey : kCaptureStory;
+        g.stepAt = Now();
         return false;
     }
+    case kPostKey:
+        // A surface of ours that is up keeps every key by design, and then the post would say nothing.
+        if (ui::imgui_overlay::HoldsInput() || ui::pause_menu_state::IsPauseMenuOpen()) {
+            if (Timed(kSyncBoundMs)) Bad(host, "a surface held input, so the bound key could not be posted");
+            return false;
+        }
+        // The window's press is matched with the keyboard's own modifiers, and the bind has none.
+        if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0 || ::GetKeyState(VK_MENU) < 0) {
+            if (Timed(kSyncBoundMs)) Bad(host, "Ctrl, Shift or Alt was held on the keyboard, so the bound key could not be posted");
+            return false;
+        }
+        g.fires = coop::event_fire_sync::HostFireCount();
+        Rebase();
+        CP::WatchDrillPost(kFreeKey);
+        if (!GW::PostKeyPress(kFreeKey)) { Bad(host, "the game window was not found to post the bound key to"); return false; }
+        g.stage = kWaitPost;
+        g.stepAt = Now();
+        return false;
+    case kWaitPost:
+        if (st.postMet == g.postBase[0]) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the window filter never met the posted key");
+            return false;
+        }
+        if (st.postTaken == g.postBase[1]) { Fail(host, "the window filter met the bound key and let it go by"); return false; }
+        if (st.firedOffGameThread > g.bindBase[3]) { Fail(host, "the posted key's event was fired off the game thread"); return false; }
+        if (st.fired > g.bindBase[2] + 1) { Fail(host, "one posted press fired the event " + std::to_string(st.fired - g.bindBase[2]) + " times"); return false; }
+        if (st.fired == g.bindBase[2] || coop::event_fire_sync::HostFireCount() < g.fires + 1) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the host's watch committed no fire of the posted key's event");
+            return false;
+        }
+        UE_LOGI("%s host M: the bound key posted to the game window fired %s once", kTag, ev);
+        g.stage = kCleanup;
+        return false;
     case kCaptureStory:
         Rebase();
         if (!Capture(kStoryEvent, kStoryKey, coop::input::game_key_use::kCtrl)) { Fail(host, "the capture did not take the key it was handed"); return false; }

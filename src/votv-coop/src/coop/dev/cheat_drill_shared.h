@@ -35,6 +35,7 @@ struct State {
     float liftStartZ = 0.f, liftedZ = 0.f;   // arm L: the body's height before the lift, and read back after it
     uint32_t answered[4] = {};
     uint32_t bindBase[4] = {};   // arm M: the event keybinds' counts (accepted, refused, fired, fired off the game thread) at its stage
+    uint32_t postBase[2] = {};   // arm M, host: the posted key's counts (met, taken) at its stage
     bool sent = false;
     int resultIdx = 0;
     // the hostile arms (G..L): which, and where in it

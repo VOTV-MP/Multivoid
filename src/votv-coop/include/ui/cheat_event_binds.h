@@ -42,8 +42,17 @@ struct EventBindStats {
     uint32_t refused = 0;
     uint32_t fired = 0;
     uint32_t firedOffGameThread = 0;
+    uint32_t postMet = 0;     // the drill's posted key as the window filter saw it, and how many of those it took
+    uint32_t postTaken = 0;
 };
 EventBindStats ReadEventBindStats();
+
+// The key the cheat drill is about to post to the game window, 0 for none and whenever the drill is off (a relaxed load, any
+// thread). ui/window_filter counts its press and, for it alone, does not ask whether the game's window is in front: the
+// drill's window is nobody's focus.
+void WatchDrillPost(uint16_t vk);
+uint16_t DrillPost();
+void CountDrillPost(bool taken);
 std::string EventBindText(const char* eventName);
 std::string EventBindRefusedActions();
 
