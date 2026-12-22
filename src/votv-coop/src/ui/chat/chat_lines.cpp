@@ -14,6 +14,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/chat/chat_rows.h"
 #include "ui/chat_line.h"
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
@@ -35,9 +36,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <deque>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace ui::chat_lines {
@@ -55,6 +54,17 @@ namespace cl = ui::chat_line;
 namespace feed = coop::chat_feed;
 namespace CF = coop::config;
 namespace CR = coop::config_registry;
+namespace CW = ui::chat_rows;
+using CW::Data;
+using CW::Row;
+using CW::g_boxes;
+using CW::g_history;
+using CW::g_keys;
+using CW::g_lines;
+using CW::g_live;
+using CW::g_next;
+using CW::g_queue;
+using CW::g_rebuilding;
 using ue_wrap::FVector2D;
 
 constexpr int   kZOrder = 900;                // under the typing bar and the dialogs
@@ -64,48 +74,21 @@ constexpr float kWidthFrac = 0.42f;           // of the screen
 constexpr float kHeightFrac = 2.f / 3.f;      // the open height, of the run from the bottom edge to the screen's top
 constexpr float kBaseTextPx = 14.f;           // times the player's chat text size
 constexpr float kInsetLeft = 10.f, kInsetTop = 6.f, kInsetRight = 4.f, kInsetBottom = 6.f;
-constexpr float kWrapReservePx = 28.f;        // the insets and the scroll bar, taken off the width a line wraps at
-constexpr unsigned kRowsPerLine = 16;
-constexpr int   kBuildPerTick = 2;
 constexpr float kFillAlpha = 0.65f;
 constexpr float kAlphaStep = 0.01f;
 constexpr uint8_t kVisible = 0, kCollapsed = 1, kHitTestInvisible = 3, kSelfHitTestInvisible = 4;
 
 std::wstring W(const char* s) { return coop::text::FromUtf8Lossy(s); }
 
-// One line of the store, copied so it can be built after the walk.
-struct Data {
-    uint64_t    key = 0;
-    std::string text;
-    uint8_t     nickBegin = 0, nickLen = 0;
-    uint32_t    nickArgb = 0;
-    bool        action = false, live = false;
-};
-
-struct Row {
-    uint64_t  key = 0;
-    void*     box = nullptr;      // the VerticalBox the line is built into
-    cl::Built built;
-    float     height = 0.f;
-    float     alpha = -1.f;       // last written
-    bool      waiting = false;    // retired, standing with the live rows until the history holds its line
-    bool      hidden = false;
-};
-
 struct Tree {
     SF::Handle surface;
     void* root = nullptr;
-    void* tree = nullptr;         // the outer of every piece
     void* sizeBox = nullptr;      // the open height
     void* stack = nullptr;
     void* fill = nullptr;
     void* frame = nullptr;
     void* cap = nullptr;          // the scroll box's most height
     void* scroll = nullptr;
-    void* holder = nullptr;       // the history box stands in it
-    void* history = nullptr;
-    void* next = nullptr;         // the box a rebuild fills
-    void* live = nullptr;
     void* more = nullptr;         // "new messages below"
 };
 
@@ -117,18 +100,11 @@ struct Metrics {
 Tree g_tree;                      // game thread, as all below
 Metrics g_metrics;
 float g_size = 0.f;               // the chat text size as last read from its row; 0 = to be read
-std::vector<Data> g_lines;        // the store at the last sync: the retained tier by key, then the live tier by birth
-std::vector<uint64_t> g_keys;     // its keys, sorted
-std::vector<Row> g_history;       // ascending by key
-std::vector<Row> g_next;          // a rebuild's, ascending by key
-std::vector<Row> g_live;          // birth order
-std::deque<Data> g_queue;         // the history lines to build, ascending by key
 cl::Budget g_budget;
 bool g_listening = false;
 bool g_brushesSettled = false;
 bool g_dirty = true;
 bool g_newTree = false;
-bool g_rebuilding = false;
 uint32_t g_seenRevision = 0, g_seenEpoch = 0, g_seenBrush = 0;
 
 bool g_open = false, g_appliedOpen = false;
@@ -194,6 +170,7 @@ void OnUserScrolled(void* widget, void* params) {
 void Forget() {
     if (g_tree.scroll) WC::Unbind(g_tree.scroll);
     g_tree = Tree{};
+    g_boxes = CW::Boxes{};
     g_history.clear();
     g_next.clear();
     g_live.clear();
@@ -251,8 +228,8 @@ void PadOverlaySlot(void* widget, float l, float t, float r, float b) {
 void BuildMore() {
     if (g_tree.more) U::RemoveChild(g_tree.stack, g_tree.more);
     g_moreShown = false;
-    void* const more = NS::Spawn(L"Overlay", g_tree.tree);
-    void* const back = more ? NS::Spawn(L"Image", g_tree.tree) : nullptr;
+    void* const more = NS::Spawn(L"Overlay", g_boxes.tree);
+    void* const back = more ? NS::Spawn(L"Image", g_boxes.tree) : nullptr;
     g_tree.more = nullptr;
     if (!back || !U::AddChild(g_tree.stack, more)) {
         UE_LOGW("chat_lines: the new-messages strip did not build");
@@ -343,192 +320,26 @@ bool BuildTree() {
         UE_LOGW("chat_lines: the scroll event did not bind -- a wheeled view does not hold its place");
 
     g_tree.root = root;
-    g_tree.tree = tree;
+    g_boxes.tree = tree;
     g_tree.sizeBox = size;
     g_tree.stack = stack;
     g_tree.fill = fill;
     g_tree.frame = frame;
     g_tree.cap = cap;
     g_tree.scroll = scroll;
-    g_tree.holder = holder;
-    g_tree.history = history;
-    g_tree.live = live;
+    g_boxes.holder = holder;
+    g_boxes.history = history;
+    g_boxes.live = live;
     g_tree.surface = SF::Show(root, kZOrder, SF::Input::None, {nullptr, &OnReleased, false, false, kSelfHitTestInvisible});
     if (!g_tree.surface.valid()) {
         WC::Unbind(scroll);
         g_tree = Tree{};
+        g_boxes = CW::Boxes{};
         return false;
     }
     g_metrics = Metrics{};        // the first sync sizes the new tree and builds its rows
     g_newTree = true;
     return true;
-}
-
-cl::Style StyleFor(const Data& d) {
-    cl::Style s;
-    s.px = static_cast<int>(std::lround(TextPx()));
-    s.emotePx = TextPx();
-    s.wrapPx = g_metrics.width - kWrapReservePx;
-    s.maxRows = kRowsPerLine;
-    s.rowAlign = NS::kLeft;
-    s.body = d.action ? NS::Srgb(255, 214, 80, 245.f / 255.f) : NS::Srgb(236, 236, 236, 245.f / 255.f);
-    s.nick = d.nickLen ? NS::Srgb(static_cast<int>((d.nickArgb >> 16) & 255), static_cast<int>((d.nickArgb >> 8) & 255),
-                                  static_cast<int>(d.nickArgb & 255))
-                       : s.body;
-    return s;
-}
-
-void FillRow(Row& row, const Data& d) {
-    if (!cl::Build(g_tree.tree, row.box, d.text, d.nickBegin, d.nickLen, StyleFor(d), false, row.built))
-        UE_LOGW("chat_lines: a line of %zu bytes did not build (step %d)", d.text.size(), static_cast<int>(row.built.fault));
-    U::ForceLayoutPrepass(row.box);
-    FVector2D desired{};
-    row.height = U::WidgetDesiredSize(row.box, desired) ? desired.Y : 0.f;
-}
-
-// A row for `d` at the end of `parent`, pushed to `rows`.
-void AddRow(void* parent, const Data& d, std::vector<Row>& rows) {
-    Row row;
-    row.key = d.key;
-    row.box = NS::Spawn(P::name::VerticalBoxClass, g_tree.tree);
-    if (!row.box || !U::AddChild(parent, row.box)) {
-        UE_LOGW("chat_lines: a row of %zu bytes did not attach", d.text.size());
-        return;
-    }
-    E::SetWidgetVisibility(row.box, kHitTestInvisible);
-    FillRow(row, d);
-    rows.push_back(std::move(row));
-}
-
-const Data* FindLine(uint64_t key) {
-    for (const Data& d : g_lines)
-        if (d.key == key) return &d;
-    return nullptr;
-}
-
-// `rows` is ascending by key.
-bool Holds(const std::vector<Row>& rows, uint64_t key) {
-    const auto it = std::lower_bound(rows.begin(), rows.end(), key, [](const Row& r, uint64_t k) { return r.key < k; });
-    return it != rows.end() && it->key == key;
-}
-
-void CollectLines() {
-    size_t n = 0;
-    feed::ForEachLine([&n](const feed::LineView& v) {
-        if (n == g_lines.size()) g_lines.emplace_back();
-        Data& d = g_lines[n++];
-        d.key = v.key;
-        d.text.assign(v.text);
-        d.nickBegin = v.nickBegin;
-        d.nickLen = v.nickLen;
-        d.nickArgb = v.nickArgb;
-        d.action = v.action;
-        d.live = v.live;
-    });
-    g_lines.resize(n);
-    g_keys.clear();
-    for (const Data& d : g_lines) g_keys.push_back(d.key);
-    std::sort(g_keys.begin(), g_keys.end());
-    g_newestKey = g_keys.empty() ? 0 : g_keys.back();
-}
-
-// The rows of lines the store no longer holds, out of `box`. The height taken out, for a pinned view.
-float DropVanished(std::vector<Row>& rows, void* box) {
-    float gone = 0.f;
-    for (size_t i = 0; i < rows.size();) {
-        if (std::binary_search(g_keys.begin(), g_keys.end(), rows[i].key)) { ++i; continue; }
-        U::RemoveChild(box, rows[i].box);
-        gone += rows[i].height;
-        rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-    return gone;
-}
-
-// The waiting rows whose line the history holds now leave the live rows.
-void DropHandedOver() {
-    for (size_t i = 0; i < g_live.size();) {
-        if (!g_live[i].waiting || !Holds(g_history, g_live[i].key)) { ++i; continue; }
-        U::RemoveChild(g_tree.live, g_live[i].box);
-        g_live.erase(g_live.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-}
-
-// The rebuilt box takes the old one's place.
-void Swap() {
-    U::RemoveChild(g_tree.holder, g_tree.history);
-    g_tree.history = g_tree.next;
-    g_tree.next = nullptr;
-    E::SetWidgetVisibility(g_tree.history, kSelfHitTestInvisible);
-    g_history = std::move(g_next);
-    g_next.clear();
-    g_rebuilding = false;
-    DropHandedOver();
-    FollowEnd();
-}
-
-void StartRebuild() {
-    if (g_tree.next) U::RemoveChild(g_tree.holder, g_tree.next);
-    g_next.clear();
-    g_queue.clear();
-    g_rebuilding = false;
-    g_tree.next = NS::Spawn(P::name::VerticalBoxClass, g_tree.tree);
-    if (!g_tree.next || !U::AddChild(g_tree.holder, g_tree.next)) {
-        UE_LOGW("chat_lines: the history's second box did not attach");
-        g_tree.next = nullptr;
-        return;
-    }
-    E::SetWidgetVisibility(g_tree.next, kCollapsed);
-    g_rebuilding = true;
-    for (const Data& d : g_lines)
-        if (!d.live) g_queue.push_back(d);
-    if (g_queue.empty()) Swap();
-}
-
-// A live row whose line retired: it moves into the history with its widgets when it is the history's newest and nothing
-// is being built; otherwise it waits where it stands until the history holds its line.
-void RetireRows() {
-    for (size_t i = 0; i < g_live.size();) {
-        Row& row = g_live[i];
-        const Data* const d = row.waiting ? nullptr : FindLine(row.key);
-        if (!d || d->live) { ++i; continue; }
-        if (!g_rebuilding && g_queue.empty() && (g_history.empty() || row.key > g_history.back().key)) {
-            U::RemoveChild(g_tree.live, row.box);
-            U::AddChild(g_tree.history, row.box);
-            E::SetWidgetRenderOpacity(row.box, 1.f);
-            row.alpha = 1.f;
-            g_history.push_back(std::move(row));
-            g_live.erase(g_live.begin() + static_cast<std::ptrdiff_t>(i));
-            continue;
-        }
-        row.waiting = true;
-        row.alpha = -1.f;
-        ++i;
-    }
-}
-
-// The retained lines the box being filled does not have yet. One that belongs before a built row starts a rebuild.
-void QueueRetained() {
-    const std::vector<Row>& built = g_rebuilding ? g_next : g_history;
-    for (const Data& d : g_lines) {
-        if (d.live || Holds(built, d.key)) continue;
-        const auto at = std::lower_bound(g_queue.begin(), g_queue.end(), d.key,
-                                         [](const Data& q, uint64_t k) { return q.key < k; });
-        if (at != g_queue.end() && at->key == d.key) continue;
-        if (!built.empty() && d.key < built.back().key) {
-            StartRebuild();
-            return;
-        }
-        g_queue.insert(at, d);
-    }
-}
-
-// New live lines are built at once.
-void AddLiveRows() {
-    for (const Data& d : g_lines) {
-        if (!d.live) continue;
-        const bool have = std::any_of(g_live.begin(), g_live.end(), [&d](const Row& r) { return r.key == d.key; });
-        if (!have) AddRow(g_tree.live, d, g_live);
-    }
 }
 
 void Seen(uint32_t revision, uint32_t epoch, uint32_t brush) {
@@ -544,7 +355,8 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
     if (HaveTree() && !SF::IsShown(g_tree.surface)) { g_dirty = true; return; }
     const bool newEpoch = epoch != g_seenEpoch;
     const bool newBrushes = brush != g_seenBrush;
-    CollectLines();
+    CW::CollectLines();
+    g_newestKey = g_keys.empty() ? 0 : g_keys.back();
     if (!HaveTree()) {
         if (g_lines.empty() && !g_open) { Seen(revision, epoch, brush); return; }
         if (!BuildTree()) { Seen(revision, epoch, brush); return; }   // the next change tries again
@@ -555,21 +367,23 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
     const bool resized = now.size != g_metrics.size || now.width != g_metrics.width || now.height != g_metrics.height;
     const bool restyle = resized || newBrushes || g_newTree;
     g_metrics = now;
+    g_boxes.width = now.width;
+    g_boxes.textPx = TextPx();
     g_newTree = false;
     if (resized) ApplySize();
 
     if (newEpoch) {
         // The keys started again: no row is carried over.
-        for (const Row& r : g_history) U::RemoveChild(g_tree.history, r.box);
-        for (const Row& r : g_live) U::RemoveChild(g_tree.live, r.box);
+        for (const Row& r : g_history) U::RemoveChild(g_boxes.history, r.box);
+        for (const Row& r : g_live) U::RemoveChild(g_boxes.live, r.box);
         g_history.clear();
         g_live.clear();
         g_queue.clear();
         SetPinned(false);
     } else {
-        const float gone = DropVanished(g_history, g_tree.history);
-        DropVanished(g_next, g_tree.next);
-        DropVanished(g_live, g_tree.live);
+        const float gone = CW::DropVanished(g_history, g_boxes.history);
+        CW::DropVanished(g_next, g_boxes.next);
+        CW::DropVanished(g_live, g_boxes.live);
         for (auto it = g_queue.begin(); it != g_queue.end();)
             it = std::binary_search(g_keys.begin(), g_keys.end(), it->key) ? it + 1 : g_queue.erase(it);
         if (g_pinned && gone > 0.f) {     // the store drops its oldest, above the view
@@ -578,19 +392,19 @@ void Sync(uint32_t revision, uint32_t epoch, uint32_t brush) {
         }
     }
 
-    RetireRows();
+    CW::RetireRows();
     if (restyle || (newEpoch && g_rebuilding)) {
-        StartRebuild();
+        CW::StartRebuild();
         // A waiting row keeps its look: the rebuild supplies its line.
         for (Row& r : g_live) {
             if (r.waiting) continue;
-            if (const Data* const d = FindLine(r.key)) FillRow(r, *d);
+            if (const Data* const d = CW::FindLine(r.key)) CW::FillRow(r, *d);
         }
     } else {
-        QueueRetained();
-        if (g_rebuilding && g_queue.empty()) Swap();   // the lines it waited for are gone
+        CW::QueueRetained();
+        if (g_rebuilding && g_queue.empty()) CW::Swap();   // the lines it waited for are gone
     }
-    AddLiveRows();
+    CW::AddLiveRows();
     ShowMore();
     FollowEnd();
     Seen(revision, epoch, brush);
@@ -623,11 +437,11 @@ void StepReveal() {
         const bool was = g_appliedReveal > 0.f;
         const bool is = g_reveal > 0.f;
         g_appliedReveal = g_reveal;
-        for (void* w : {g_tree.fill, g_tree.frame, g_tree.holder}) {
+        for (void* w : {g_tree.fill, g_tree.frame, g_boxes.holder}) {
             if (!w) continue;
             E::SetWidgetRenderOpacity(w, g_reveal);
             if (was != is)
-                E::SetWidgetVisibility(w, !is ? kCollapsed : w == g_tree.holder ? kSelfHitTestInvisible : kHitTestInvisible);
+                E::SetWidgetVisibility(w, !is ? kCollapsed : w == g_boxes.holder ? kSelfHitTestInvisible : kHitTestInvisible);
         }
         if (was != is) FollowEnd();
     }
@@ -653,23 +467,6 @@ void StepLiveAlpha() {
             E::SetWidgetVisibility(row.box, hidden ? kCollapsed : kHitTestInvisible);
         }
     }
-}
-
-void FeedQueue() {
-    bool added = false;
-    for (int i = 0; i < kBuildPerTick && !g_queue.empty(); ++i) {
-        const Data d = std::move(g_queue.front());
-        g_queue.pop_front();
-        AddRow(g_rebuilding ? g_tree.next : g_tree.history, d, g_rebuilding ? g_next : g_history);
-        added = true;
-    }
-    if (!added) return;
-    if (g_rebuilding) {
-        if (g_queue.empty()) Swap();
-        return;
-    }
-    DropHandedOver();
-    FollowEnd();
 }
 
 // The effects of the animated rows in view, newest first, from the chat's own budget.
@@ -731,7 +528,7 @@ void Tick() {
     ApplyOpen();
     StepReveal();
     StepLiveAlpha();
-    FeedQueue();
+    if (CW::FeedQueue()) FollowEnd();
     if (!g_paused) RunAnimations();   // under the pause menu nothing of the chat is drawn
 }
 

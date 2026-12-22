@@ -1,0 +1,240 @@
+// ui/chat/chat_rows.cpp -- see ui/chat/chat_rows.h.
+
+#include "ui/chat/chat_rows.h"
+
+#include "coop/comms/chat_feed.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace ui::chat_rows {
+
+Boxes g_boxes;
+std::vector<Data> g_lines;
+std::vector<uint64_t> g_keys;
+std::vector<Row> g_history;
+std::vector<Row> g_next;
+std::vector<Row> g_live;
+std::deque<Data> g_queue;
+bool g_rebuilding = false;
+
+namespace {
+
+namespace NS = ui::native_screen;
+namespace U  = ue_wrap::umg;
+namespace E  = ue_wrap::engine;
+namespace P  = ue_wrap::profile;
+namespace cl = ui::chat_line;
+namespace feed = coop::chat_feed;
+using ue_wrap::FVector2D;
+
+constexpr float kWrapReservePx = 28.f;        // the insets and the scroll bar, taken off the width a line wraps at
+constexpr unsigned kRowsPerLine = 16;
+constexpr int   kBuildPerTick = 2;
+constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3, kSelfHitTestInvisible = 4;
+
+cl::Style StyleFor(const Data& d) {
+    cl::Style s;
+    s.px = static_cast<int>(std::lround(g_boxes.textPx));
+    s.emotePx = g_boxes.textPx;
+    s.wrapPx = g_boxes.width - kWrapReservePx;
+    s.maxRows = kRowsPerLine;
+    s.rowAlign = NS::kLeft;
+    s.body = d.action ? NS::Srgb(255, 214, 80, 245.f / 255.f) : NS::Srgb(236, 236, 236, 245.f / 255.f);
+    s.nick = d.nickLen ? NS::Srgb(static_cast<int>((d.nickArgb >> 16) & 255), static_cast<int>((d.nickArgb >> 8) & 255),
+                                  static_cast<int>(d.nickArgb & 255))
+                       : s.body;
+    return s;
+}
+
+}  // namespace
+
+void FillRow(Row& row, const Data& d) {
+    if (!cl::Build(g_boxes.tree, row.box, d.text, d.nickBegin, d.nickLen, StyleFor(d), false, row.built))
+        UE_LOGW("chat_lines: a line of %zu bytes did not build (step %d)", d.text.size(), static_cast<int>(row.built.fault));
+    U::ForceLayoutPrepass(row.box);
+    FVector2D desired{};
+    row.height = U::WidgetDesiredSize(row.box, desired) ? desired.Y : 0.f;
+}
+
+namespace {
+
+// A row for `d` at the end of `parent`, pushed to `rows`.
+void AddRow(void* parent, const Data& d, std::vector<Row>& rows) {
+    Row row;
+    row.key = d.key;
+    row.box = NS::Spawn(P::name::VerticalBoxClass, g_boxes.tree);
+    if (!row.box || !U::AddChild(parent, row.box)) {
+        UE_LOGW("chat_lines: a row of %zu bytes did not attach", d.text.size());
+        return;
+    }
+    E::SetWidgetVisibility(row.box, kHitTestInvisible);
+    FillRow(row, d);
+    rows.push_back(std::move(row));
+}
+
+}  // namespace
+
+const Data* FindLine(uint64_t key) {
+    for (const Data& d : g_lines)
+        if (d.key == key) return &d;
+    return nullptr;
+}
+
+namespace {
+
+// `rows` is ascending by key.
+bool Holds(const std::vector<Row>& rows, uint64_t key) {
+    const auto it = std::lower_bound(rows.begin(), rows.end(), key, [](const Row& r, uint64_t k) { return r.key < k; });
+    return it != rows.end() && it->key == key;
+}
+
+}  // namespace
+
+void CollectLines() {
+    size_t n = 0;
+    feed::ForEachLine([&n](const feed::LineView& v) {
+        if (n == g_lines.size()) g_lines.emplace_back();
+        Data& d = g_lines[n++];
+        d.key = v.key;
+        d.text.assign(v.text);
+        d.nickBegin = v.nickBegin;
+        d.nickLen = v.nickLen;
+        d.nickArgb = v.nickArgb;
+        d.action = v.action;
+        d.live = v.live;
+    });
+    g_lines.resize(n);
+    g_keys.clear();
+    for (const Data& d : g_lines) g_keys.push_back(d.key);
+    std::sort(g_keys.begin(), g_keys.end());
+}
+
+// The rows of lines the store no longer holds, out of `box`. The height taken out, for a pinned view.
+float DropVanished(std::vector<Row>& rows, void* box) {
+    float gone = 0.f;
+    for (size_t i = 0; i < rows.size();) {
+        if (std::binary_search(g_keys.begin(), g_keys.end(), rows[i].key)) { ++i; continue; }
+        U::RemoveChild(box, rows[i].box);
+        gone += rows[i].height;
+        rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    return gone;
+}
+
+namespace {
+
+// The waiting rows whose line the history holds now leave the live rows.
+void DropHandedOver() {
+    for (size_t i = 0; i < g_live.size();) {
+        if (!g_live[i].waiting || !Holds(g_history, g_live[i].key)) { ++i; continue; }
+        U::RemoveChild(g_boxes.live, g_live[i].box);
+        g_live.erase(g_live.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+}
+
+}  // namespace
+
+// The rebuilt box takes the old one's place.
+void Swap() {
+    U::RemoveChild(g_boxes.holder, g_boxes.history);
+    g_boxes.history = g_boxes.next;
+    g_boxes.next = nullptr;
+    E::SetWidgetVisibility(g_boxes.history, kSelfHitTestInvisible);
+    g_history = std::move(g_next);
+    g_next.clear();
+    g_rebuilding = false;
+    DropHandedOver();
+}
+
+void StartRebuild() {
+    if (g_boxes.next) U::RemoveChild(g_boxes.holder, g_boxes.next);
+    g_next.clear();
+    g_queue.clear();
+    g_rebuilding = false;
+    g_boxes.next = NS::Spawn(P::name::VerticalBoxClass, g_boxes.tree);
+    if (!g_boxes.next || !U::AddChild(g_boxes.holder, g_boxes.next)) {
+        UE_LOGW("chat_lines: the history's second box did not attach");
+        g_boxes.next = nullptr;
+        return;
+    }
+    E::SetWidgetVisibility(g_boxes.next, kCollapsed);
+    g_rebuilding = true;
+    for (const Data& d : g_lines)
+        if (!d.live) g_queue.push_back(d);
+    if (g_queue.empty()) Swap();
+}
+
+// A live row whose line retired: it moves into the history with its widgets when it is the history's newest and nothing
+// is being built; otherwise it waits where it stands until the history holds its line.
+void RetireRows() {
+    for (size_t i = 0; i < g_live.size();) {
+        Row& row = g_live[i];
+        const Data* const d = row.waiting ? nullptr : FindLine(row.key);
+        if (!d || d->live) { ++i; continue; }
+        if (!g_rebuilding && g_queue.empty() && (g_history.empty() || row.key > g_history.back().key)) {
+            U::RemoveChild(g_boxes.live, row.box);
+            U::AddChild(g_boxes.history, row.box);
+            E::SetWidgetRenderOpacity(row.box, 1.f);
+            row.alpha = 1.f;
+            g_history.push_back(std::move(row));
+            g_live.erase(g_live.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
+        row.waiting = true;
+        row.alpha = -1.f;
+        ++i;
+    }
+}
+
+// The retained lines the box being filled does not have yet. One that belongs before a built row starts a rebuild.
+void QueueRetained() {
+    const std::vector<Row>& built = g_rebuilding ? g_next : g_history;
+    for (const Data& d : g_lines) {
+        if (d.live || Holds(built, d.key)) continue;
+        const auto at = std::lower_bound(g_queue.begin(), g_queue.end(), d.key,
+                                         [](const Data& q, uint64_t k) { return q.key < k; });
+        if (at != g_queue.end() && at->key == d.key) continue;
+        if (!built.empty() && d.key < built.back().key) {
+            StartRebuild();
+            return;
+        }
+        g_queue.insert(at, d);
+    }
+}
+
+// New live lines are built at once.
+void AddLiveRows() {
+    for (const Data& d : g_lines) {
+        if (!d.live) continue;
+        const bool have = std::any_of(g_live.begin(), g_live.end(), [&d](const Row& r) { return r.key == d.key; });
+        if (!have) AddRow(g_boxes.live, d, g_live);
+    }
+}
+
+bool FeedQueue() {
+    bool added = false;
+    for (int i = 0; i < kBuildPerTick && !g_queue.empty(); ++i) {
+        const Data d = std::move(g_queue.front());
+        g_queue.pop_front();
+        AddRow(g_rebuilding ? g_boxes.next : g_boxes.history, d, g_rebuilding ? g_next : g_history);
+        added = true;
+    }
+    if (!added) return false;
+    if (g_rebuilding) {
+        if (!g_queue.empty()) return false;
+        Swap();
+        return true;
+    }
+    DropHandedOver();
+    return true;
+}
+
+}  // namespace ui::chat_rows
