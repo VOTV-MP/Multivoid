@@ -593,7 +593,23 @@ bool RefreshAsync() {
         }
         std::thread([items, def] {
             std::vector<SaveInfo> v;
-            ParseScanList(*items, *def, v);
+            // An exception escaping a detached thread is std::terminate; the list on screen stays and a refresh is free again.
+            const auto stopped = [](const char* what) {
+                UE_LOGW("save_browser: the save scan stopped on an exception: %s", ue_wrap::log::Text(what).c_str());
+                std::lock_guard<std::mutex> lk(g_mu);
+                g_status = kStatusNotReady;
+                ++g_rev;
+                g_scanning.store(false, std::memory_order_release);
+            };
+            try {
+                ParseScanList(*items, *def, v);
+            } catch (const std::exception& e) {
+                stopped(e.what());
+                return;
+            } catch (...) {
+                stopped("an unknown error");
+                return;
+            }
             size_t totalBackups = 0;
             for (const auto& s : v) totalBackups += s.backups.size();
             std::lock_guard<std::mutex> lk(g_mu);

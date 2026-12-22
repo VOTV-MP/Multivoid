@@ -300,15 +300,21 @@ void OnAnnounceFailed(const lobby::HostInfo& info) { coop::host_code::AnnounceFa
 // announcer's own re-create of a lobby it held.
 void RetryInBackground() {
     std::thread([] {
-        if (coop::shutdown::IsShuttingDown()) return;
-        hs::DeferredAnnounce armed;
-        if (hs::PeekDeferredAnnounce(armed)) {
-            // The drill's control-announce defect: the announce is never made, so the step ends with no code.
-            const bool skip = coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_no_announce);
-            if (!skip) hs::AnnounceFromArm(/*showTick=*/false);
-            AnnounceStepFinished(skip);
-        } else {
-            hs::Announcer().RetryNow();
+        try {
+            if (coop::shutdown::IsShuttingDown()) return;
+            hs::DeferredAnnounce armed;
+            if (hs::PeekDeferredAnnounce(armed)) {
+                // The drill's control-announce defect: the announce is never made, so the step ends with no code.
+                const bool skip = coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_no_announce);
+                if (!skip) hs::AnnounceFromArm(/*showTick=*/false);
+                AnnounceStepFinished(skip);
+            } else {
+                hs::Announcer().RetryNow();
+            }
+        } catch (const std::exception& e) {
+            UE_LOGW("host_code: the retry stopped on an exception: %s", ue_wrap::log::Text(e.what()).c_str());
+        } catch (...) {
+            UE_LOGW("host_code: the retry stopped on an exception: an unknown error");
         }
     }).detach();
 }
@@ -399,26 +405,40 @@ bool Renew() {
     });
     if (!started) return false;
     std::thread([gen] {
-        if (coop::shutdown::IsShuttingDown()) return;
-        // The drill's control-renew defect: the renew is asked of nobody and applies nothing, so the old code comes back.
-        const bool red = coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_renew_keeps);
-        const lobby::RenewOutcome outcome = red ? lobby::RenewOutcome::NoLobby : hs::Announcer().RenewCode();
-        // Applied and Lost were told to OnAnnouncerEvent by the announcer before this returned; a refusal changed nothing.
-        UE_LOGI("host_code: renew finished (%s)", outcome == lobby::RenewOutcome::Applied     ? "applied"
-                                                  : outcome == lobby::RenewOutcome::Refused   ? "refused"
-                                                  : outcome == lobby::RenewOutcome::Forgotten ? "the master forgot the lobby"
-                                                  : outcome == lobby::RenewOutcome::Lost      ? "answer lost"
-                                                                                              : "nothing sent");
-        Mutate([gen](Core& c) {
-            if (g_gen.load() != gen) return Out{};
-            return SetBusy(c, false);
-        });
-        // A line for a session that has ended is not said.
-        if (g_gen.load() != gen) return;
-        if (outcome == lobby::RenewOutcome::Refused)
-            coop::hint_feed::Say(l10n::T("Could not get a new code"), coop::hint_feed::Kind::HostNotice);
-        else if (outcome == lobby::RenewOutcome::Forgotten)
-            coop::hint_feed::Say(l10n::T("Reconnecting to the server list, try again in a moment"), coop::hint_feed::Kind::HostNotice);
+        bool answered = false;   // the renew returned: what became of the code was told or is known
+        const auto stopped = [gen, &answered](const char* what) {
+            UE_LOGW("host_code: the renew stopped on an exception: %s", ue_wrap::log::Text(what).c_str());
+            Mutate([gen](Core& c) { return g_gen.load() != gen ? Out{} : SetBusy(c, false); });
+            if (!answered && g_gen.load() == gen)
+                coop::hint_feed::Say(l10n::T("Could not get a new code"), coop::hint_feed::Kind::HostNotice);
+        };
+        try {
+            if (coop::shutdown::IsShuttingDown()) return;
+            // The drill's control-renew defect: the renew is asked of nobody and applies nothing, so the old code comes back.
+            const bool red = coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_renew_keeps);
+            const lobby::RenewOutcome outcome = red ? lobby::RenewOutcome::NoLobby : hs::Announcer().RenewCode();
+            answered = true;
+            // Applied and Lost were told to OnAnnouncerEvent by the announcer before this returned; a refusal changed nothing.
+            UE_LOGI("host_code: renew finished (%s)", outcome == lobby::RenewOutcome::Applied     ? "applied"
+                                                      : outcome == lobby::RenewOutcome::Refused   ? "refused"
+                                                      : outcome == lobby::RenewOutcome::Forgotten ? "the master forgot the lobby"
+                                                      : outcome == lobby::RenewOutcome::Lost      ? "answer lost"
+                                                                                                  : "nothing sent");
+            Mutate([gen](Core& c) {
+                if (g_gen.load() != gen) return Out{};
+                return SetBusy(c, false);
+            });
+            // A line for a session that has ended is not said.
+            if (g_gen.load() != gen) return;
+            if (outcome == lobby::RenewOutcome::Refused)
+                coop::hint_feed::Say(l10n::T("Could not get a new code"), coop::hint_feed::Kind::HostNotice);
+            else if (outcome == lobby::RenewOutcome::Forgotten)
+                coop::hint_feed::Say(l10n::T("Reconnecting to the server list, try again in a moment"), coop::hint_feed::Kind::HostNotice);
+        } catch (const std::exception& e) {
+            stopped(e.what());
+        } catch (...) {
+            stopped("an unknown error");
+        }
     }).detach();
     return true;
 }

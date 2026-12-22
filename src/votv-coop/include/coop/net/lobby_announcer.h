@@ -265,7 +265,9 @@ public:
     bool Failing() const { return failing_.load(std::memory_order_acquire); }
 
 private:
+    void HeartbeatThread();   // the thread's body: HeartbeatLoop, begun again when an exception ends it
     void HeartbeatLoop();
+    void StartHeartbeatLocked();   // caller holds threadMu_ and hbThread_ is not joinable; throws when no thread could be made
     // Heartbeat thread: POSTs the kept request again.
     ReannounceResult Reannounce();
     void StopHeartbeatLocked();   // caller holds threadMu_; signals + joins hbThread_
@@ -302,7 +304,7 @@ private:
     uint64_t heldSeq_ = 0;               // the last HeldCodeEvent::seq handed out; guarded by mu_
     bool codeless_ = false;              // the master's last answer to a create carried no code (an old master); guarded by mu_
     std::atomic<bool> failing_{false};   // a re-create is failing: set by KeepTrying and by a published failure, cleared by a success and Stop
-    std::atomic<bool> loopRunning_{false};   // the heartbeat thread is alive; set by whoever starts it, cleared by the thread as it ends
+    std::atomic<bool> loopRunning_{false};   // the heartbeat thread is alive: set by who starts it, cleared as it ends and before a refusal is told
     std::atomic<uint64_t> requestedBeats_{0};
     std::atomic<Reach> reach_{Reach::Unknown};
     AnsweredBeat answered_;              // guarded by mu_

@@ -29,6 +29,14 @@ RenewOutcome LobbyAnnouncer::RenewCode() {
         gen = gen_.load();
         renewing_ = true;
     }
+    // Taken down on every way out, an exception included: a flag left up answers every later renew Busy.
+    struct InFlight {
+        LobbyAnnouncer& self;
+        ~InFlight() {
+            std::lock_guard<std::mutex> lk(self.mu_);
+            self.renewing_ = false;
+        }
+    } inFlight{*this};
     // Outside mu_: a POST never runs under it. Session-owned, as the heartbeat is: the lobby's own request, which the offline
     // switch does not end (and renew is never offered once it is off).
     J::Json b;
@@ -48,7 +56,6 @@ RenewOutcome LobbyAnnouncer::RenewCode() {
                            : refused ? RenewOutcome::Refused : RenewOutcome::Lost;
     {
         std::lock_guard<std::mutex> lk(mu_);
-        renewing_ = false;
         // The answer belongs to the lobby that asked. A Stop, a new Host or a re-create since the POST left (each moves the
         // session id or the generation) means the master's word is for a lobby this announcer no longer holds.
         if (!active_.load() || sessionId_ != sid || gen_.load() != gen) {
@@ -100,9 +107,7 @@ bool LobbyAnnouncer::KeepTrying(const std::string& masterUrl, const std::string&
     recreate_.store(true);       // the thread's first pass re-creates, after its 30 s wait
     beatNow_.store(false);
     failing_.store(true, std::memory_order_release);
-    stop_.store(false);
-    loopRunning_.store(true);
-    hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
+    StartHeartbeatLocked();
     UE_LOGI("lobby: the announce failed -- trying again by itself (30 s, then 60, 120, 240, 300)");
     return true;
 }
@@ -115,9 +120,7 @@ bool LobbyAnnouncer::RetryNow() {
     if (!loopRunning_.load(std::memory_order_acquire)) {
         // The thread ended on a refusal (or on Online services going off): it starts again.
         if (hbThread_.joinable()) hbThread_.join();
-        stop_.store(false);
-        loopRunning_.store(true);
-        hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
+        StartHeartbeatLocked();
     }
     UE_LOGI("lobby: asked to announce again now");
     return true;

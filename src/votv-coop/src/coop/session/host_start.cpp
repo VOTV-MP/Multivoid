@@ -103,14 +103,22 @@ namespace {
 // and for a Show tick, and the announcer retries by itself while the master may still answer.
 void AnnounceHiddenInBackground() {
     std::thread([] {
-        if (coop::shutdown::IsShuttingDown()) return;
-        // The drill's control-announce defect: the announce is never made, so the step ends with no code.
-        if (coop::config::ResolveFlag(coop::config_registry::rows::k2_red_no_announce)) {
-            host_code::AnnounceStepFinished(/*skipped=*/true);
-            return;
+        try {
+            if (coop::shutdown::IsShuttingDown()) return;
+            // The drill's control-announce defect: the announce is never made, so the step ends with no code.
+            if (coop::config::ResolveFlag(coop::config_registry::rows::k2_red_no_announce)) {
+                host_code::AnnounceStepFinished(/*skipped=*/true);
+                return;
+            }
+            hs::AnnounceFromArm(false);
+            host_code::AnnounceStepFinished(/*skipped=*/false);
+        } catch (const std::exception& e) {
+            UE_LOGW("host_start: the hidden announce stopped on an exception: %s", ue_wrap::log::Text(e.what()).c_str());
+            host_code::AnnounceStepFinished(/*skipped=*/false);
+        } catch (...) {
+            UE_LOGW("host_start: the hidden announce stopped on an exception: an unknown error");
+            host_code::AnnounceStepFinished(/*skipped=*/false);
         }
-        hs::AnnounceFromArm(false);
-        host_code::AnnounceStepFinished(/*skipped=*/false);
     }).detach();
 }
 
