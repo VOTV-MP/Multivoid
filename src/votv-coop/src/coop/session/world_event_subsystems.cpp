@@ -18,6 +18,7 @@
 #include "coop/world/sirenpost_sync.h"  // the siren post in one place for every player
 #include "coop/world/sus_hole_intent.h"
 #include "coop/world/wanderer_sync.h"  // the ghost log, booth, sheet ghost and William in one place
+#include "coop/world/world_speed_sync.h"  // a time clock's world speed is the host's
 #include "ue_wrap/core/walk_timer.h"  // per-sync [WALK-TIME] attribution (diagnostic)
 
 namespace coop::subsystems::world_events {
@@ -34,6 +35,7 @@ void Install(coop::net::Session& session) {
     coop::arir_tower_ship_sync::Install(&session);  // the tower's Ariral ship is the host's
     coop::obelisk_sync::Install(&session);  // the warning obelisk falls on every machine
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
+    coop::world_speed_sync::Install(&session);  // a time clock's world speed is the host's
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
@@ -63,6 +65,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::arir_tower_ship_sync::OnDisconnect();
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
+    coop::world_speed_sync::OnDisconnect();
     coop::flyover_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
 }

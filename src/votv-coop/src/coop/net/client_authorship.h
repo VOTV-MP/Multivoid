@@ -297,6 +297,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::RoombaState:
     case ReliableKind::PictureId:     // the host's picture table: no client authors a row
     case ReliableKind::PictureDeny:   // the host's refusal of a Want: no client authors one
+    case ReliableKind::WorldSpeed:    // the host's world speed, a time clock's
     case ReliableKind::WindowDraw:    // the host's numbered draw of its window: no client authors one
     case ReliableKind::CraftRecipe:
     case ReliableKind::CrematorFuel:

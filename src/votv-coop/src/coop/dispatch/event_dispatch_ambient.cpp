@@ -11,6 +11,7 @@
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
+#include "coop/world/world_speed_sync.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -62,6 +63,26 @@ bool HandleAmbientEvent(net::Session& session,
             break;
         }
         ::coop::ambient_fixture_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::WorldSpeed: {
+        // HOST->ALL.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0) {
+            UE_LOGW("event_feed: WorldSpeed from slot %d -- dropping (host-authored)", msg.senderPeerSlot);
+            break;
+        }
+        if (msg.payloadLen != sizeof(net::WorldSpeedPayload)) {
+            UE_LOGW("event_feed: WorldSpeed payload is %zu bytes, not %zu", static_cast<size_t>(msg.payloadLen),
+                    sizeof(net::WorldSpeedPayload));
+            break;
+        }
+        net::WorldSpeedPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (!std::isfinite(p.speed) || p.speed <= 0.f || p.speed > net::kWorldSpeedMax) {
+            UE_LOGW("event_feed: WorldSpeed malformed -- dropping");
+            break;
+        }
+        ::coop::world_speed_sync::OnState(p.speed);
         break;
     }
     case net::ReliableKind::WalkerSeen: {
