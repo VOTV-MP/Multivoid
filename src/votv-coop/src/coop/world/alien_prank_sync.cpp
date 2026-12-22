@@ -6,7 +6,6 @@
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -95,13 +94,6 @@ bool Finite(const N::EventCuePayload& p) {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
 }
 
-bool TryGetRotation(void* actor, ue_wrap::FRotator& out) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"K2_GetActorRotation"));
-    if (!f.valid() || !ue_wrap::Call(actor, f)) return false;
-    out = f.Get<ue_wrap::FRotator>(L"ReturnValue");
-    return true;
-}
-
 void SendCue(N::Session& s, uint32_t cueId, float x, float y, float z, int slot) {
     N::EventCuePayload p{};
     p.cueId = cueId;
@@ -163,6 +155,10 @@ void PollClass(N::Session& s, bool isJump) {
     const wchar_t* clsName = isJump ? kJumpClass : kHillClass;
     void* found[kMaxTracked];
     const int n = ue_wrap::world_instances::Find(clsName, found, kMaxTracked);
+    // Forget spawners that are gone, so a later one at the same place is sent and the table cannot fill up.
+    for (int j = g_seenCount - 1; j >= 0; --j) {
+        if (g_seen[j].isJump == isJump && !FindNear(clsName, g_seen[j].at)) g_seen[j] = g_seen[--g_seenCount];
+    }
     for (int i = 0; i < n; ++i) {
         if (!found[i] || !R::IsLive(found[i])) continue;
         ue_wrap::FVector at{};
@@ -176,7 +172,7 @@ void PollClass(N::Session& s, bool isJump) {
         }
         if (seen) continue;
         ue_wrap::FRotator rot{};
-        TryGetRotation(found[i], rot);
+        E::TryGetActorRotation(found[i], rot);
         if (g_seenCount < kMaxTracked) g_seen[g_seenCount++] = SeenEntry{at, rot, isJump, true};
         if (s.connected()) {
             SendCue(s, kCueAlienPrankRot, rot.Pitch, rot.Yaw, rot.Roll, -1);
@@ -206,11 +202,12 @@ void OnOverlapPost(const sg::Call& c) {
     N::Session* const s = Running();
     if (!s || s->role() != N::Role::Host || !s->connected() || !c.object) return;
     if (c.tag != kTagHillOverlap && c.tag != kTagJumpOverlap) return;
+    const bool isJump = c.tag == kTagJumpOverlap;
     ue_wrap::FVector at{};
     if (!E::TryGetActorLocation(c.object, at)) return;
     SendCue(*s, kCueAlienPrankFire, at.X, at.Y, at.Z, -1);
     UE_LOGI("alien_prank: host %ls overlap fired at (%.0f,%.0f,%.0f) -- EventCue sent",
-            c.tag == kTagJumpOverlap ? kJumpClass : kHillClass, at.X, at.Y, at.Z);
+            isJump ? kJumpClass : kHillClass, at.X, at.Y, at.Z);
 }
 
 }  // namespace
@@ -289,7 +286,7 @@ void SendJoin(int slot) {
             ue_wrap::FVector at{};
             if (!E::TryGetActorLocation(found[i], at)) continue;
             ue_wrap::FRotator rot{};
-            TryGetRotation(found[i], rot);
+            E::TryGetActorRotation(found[i], rot);
             SendCue(*s, kCueAlienPrankRot, rot.Pitch, rot.Yaw, rot.Roll, slot);
             SendCue(*s, isJump ? kCueAlienJumpAt : kCueHillRollerAt, at.X, at.Y, at.Z, slot);
             ++sent;
