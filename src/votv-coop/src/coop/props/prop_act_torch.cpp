@@ -31,6 +31,7 @@
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
@@ -95,7 +96,7 @@ void* MountedTorch(void* holder) {
     if (!HoldAt(holder, at)) return nullptr;
     void* best = nullptr;
     float bestSq = kMountedUU * kMountedUU;
-    for (void* t : R::FindObjectsByClass(kTorchClass)) {
+    for (void* t : ue_wrap::object_index::InstancesOf(kTorchClass)) {
         ue_wrap::FVector q{};
         if (!IsClass(t, kTorchClass) || !E::TryGetActorLocation(t, q)) continue;
         const float d = DistSq(q, at);
@@ -110,7 +111,7 @@ void* HolderOf(void* torch, bool ownOnly) {
     if (!IsClass(torch, kTorchClass) || !E::TryGetActorLocation(torch, q)) return nullptr;
     void* best = nullptr;
     float bestSq = kMountedUU * kMountedUU;
-    for (void* h : R::FindObjectsByClass(kHolderClass)) {
+    for (void* h : ue_wrap::object_index::InstancesOf(kHolderClass)) {
         if (!IsClass(h, kHolderClass)) continue;
         void* const* const own = Field<void*>(h, L"torch");
         if (own && *own == torch) return h;
@@ -202,7 +203,7 @@ float NearestHoldUU(void* torch) {
     ue_wrap::FVector q{};
     if (!E::TryGetActorLocation(torch, q)) return -1.f;
     float best = -1.f;
-    for (void* h : R::FindObjectsByClass(kHolderClass)) {
+    for (void* h : ue_wrap::object_index::InstancesOf(kHolderClass)) {
         ue_wrap::FVector at{};
         if (!IsClass(h, kHolderClass) || !HoldAt(h, at)) continue;
         const float d = std::sqrt(DistSq(q, at));

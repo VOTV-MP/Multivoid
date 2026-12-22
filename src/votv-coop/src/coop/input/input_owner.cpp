@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -396,7 +397,7 @@ void Init() {
 // before a hotkey stops taking its key.
 void TickGameThread(bool doFullScan) {
     // Both cadences ride one bucket. The fast path is two field reads, so the bucket's ms/second
-    // is what ONE full scan costs -- the number the scan's own array walk and its two reflected
+    // is what ONE full scan costs -- the number the scan's own widget list and its two reflected
     // calls per widget were never measured against.
     coop::dev::perf_probe::Scope perfScope(coop::dev::perf_probe::Bucket::InputOwner);
     // The refresh floor for world_identity, and it comes first. CurrentWorld memoises on a 100 ms
@@ -471,7 +472,7 @@ void TickGameThread(bool doFullScan) {
 
     // The pass instrument. The bucket above accumulates, so it can only say what the two cadences
     // cost per second together; this says what ONE pass costs in the one frame it runs in, which
-    // is what a walk of every UObject has to be judged against. The call count is the reflected
+    // is what the ask of every live widget has to be judged against. The call count is the reflected
     // counter's own delta, not two per widget: the sticky-owner check below pays calls too, and a
     // widget that answers the first question never gets asked the second.
     const unsigned long long passT0 = PP::Armed() ? PP::NowTicks() : 0;
@@ -486,23 +487,21 @@ void TickGameThread(bool doFullScan) {
         Remember(lastOwner);
     }
 
-    const int32_t n = R::NumObjects();
-    for (int32_t i = 0; i < n && !owns; ++i) {
-        void* o = R::ObjectAt(i);
-        if (!o || o == g_lastOwner.Raw()) continue;  // already asked (identity compare only)
-        void* cls = R::ClassOf(o);
-        if (!DerivesFromUserWidget(cls)) continue;
-        // NameStartsWith: a ToString per widget per scan allocated.
-        if (R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
+    std::vector<void*> widgets;
+    if (!owns)
+        widgets = ue_wrap::object_index::InstancesWhere([](void* cls, void*) { return DerivesFromUserWidget(cls); });
+    for (void* o : widgets) {
+        if (owns) break;
+        if (o == g_lastOwner.Raw()) continue;  // already asked (identity compare only)
         if (!R::IsLive(o)) continue;
         if (!IsLiveWidgetInstance(o)) continue;
         ++asked;
         if (OwnsUserZeroFocus(o)) { owns = true; Remember(o); g_lastOwner.Set(o); }
     }
     if (passT0) {
-        UE_LOGI("[perf] input_owner scan: %d of %d objects asked, %llu reflected calls, %.2f ms "
+        UE_LOGI("[perf] input_owner scan: %d of %zu widgets asked, %llu reflected calls, %.2f ms "
                 "(one frame, once a second)",
-                asked, n, R::CoopCallCountTotal() - passCalls0,
+                asked, widgets.size(), R::CoopCallCountTotal() - passCalls0,
                 PP::TicksToMs(PP::NowTicks() - passT0));
     }
     if (!owns) g_lastOwner.Reset();

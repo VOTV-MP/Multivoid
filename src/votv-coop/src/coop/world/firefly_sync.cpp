@@ -81,15 +81,15 @@ void OnFireflyTickPre(void* /*self*/, void* /*function*/, void* /*params*/) {
     if (!GT::IsGameThread()) return;
     g_havePreSnapshot = false;
     if (!Connected()) return;  // nothing to share when solo / not yet connected
-    // Defensive: the firefly ReceiveTick is TickInterval=30 s, so this walk is inherently
-    // rare. But if a future recook ever made it tick hot, an unbounded FindObjectsByClass
-    // (a GUObjectArray walk) here would be the per-frame-scan footgun the project bans -- so cap
-    // the capture to ~1 Hz. Real (30 s) firefly ticks are never blocked.
+    // Defensive: the firefly ReceiveTick is TickInterval=30 s, so this list is inherently
+    // rare. But if a future recook ever made it tick hot, an unbounded one here would be the
+    // per-frame-scan footgun the project bans -- so cap the capture to ~1 Hz. Real (30 s)
+    // firefly ticks are never blocked.
     const long long now = NowMs();
     if (now - g_lastCaptureMs < 1000) return;
     g_lastCaptureMs = now;
     g_preTickPscs.clear();
-    for (void* psc : R::FindObjectsByClass(kPscClass)) g_preTickPscs.insert(psc);
+    for (void* psc : ue_wrap::object_index::InstancesOf(kPscClass)) g_preTickPscs.insert(psc);
     g_havePreSnapshot = true;
 }
 
@@ -114,7 +114,7 @@ void OnFireflyTickPost(void* /*self*/, void* /*function*/, void* /*params*/) {
     // would paint a stray firefly on every other peer.
     int newCount = 0;
     bool sent = false;
-    for (void* psc : R::FindObjectsByClass(kPscClass)) {
+    for (void* psc : ue_wrap::object_index::InstancesOf(kPscClass)) {
         if (g_preTickPscs.count(psc)) continue;  // existed pre-tick -> not ours
         ++newCount;
         if (sent) continue;

@@ -73,7 +73,7 @@ bool SetEvent(void* sender, bool active) {
 }
 
 void* Eventer() {
-    for (void* o : R::FindObjectsByClass(L"trigger_eventer_C"))
+    for (void* o : ue_wrap::object_index::InstancesOf(L"trigger_eventer_C"))
         if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) return o;
     return nullptr;
 }

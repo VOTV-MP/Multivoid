@@ -578,6 +578,31 @@ size_t ForEachInstanceOfKind(void* base, InstanceFn fn, void* ctx) {
     return n;
 }
 
+namespace {
+void AppendLive(void* cls, std::vector<void*>& out) {
+    ForEachInstance(cls, [](void* ctx, void* obj, int32_t index) {
+        if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return;
+        if (!R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::vector<void*>*>(ctx)->push_back(obj);
+    }, &out);
+}
+}  // namespace
+
+std::vector<void*> InstancesOf(const wchar_t* className) {
+    std::vector<void*> out;
+    DrainAll();
+    if (void* const cls = ClassByName(className)) AppendLive(cls, out);
+    return out;
+}
+
+std::vector<void*> InstancesWhere(bool (*accept)(void* cls, void* anyInstance)) {
+    std::vector<void*> out;
+    DrainAll();
+    for (const auto& kv : g_classes)
+        if (void* const inst = ReadableInstance(kv.first, kv.second); inst && accept(kv.first, inst))
+            AppendLive(kv.first, out);
+    return out;
+}
+
 uint64_t ClassSetVersion() { return g_classSetVersion; }
 
 size_t ClassLogSize() { return g_classLog.size(); }

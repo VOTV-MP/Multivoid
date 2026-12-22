@@ -21,6 +21,7 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/kismet_timer.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/widget_values.h"
@@ -222,7 +223,7 @@ void* Instance() {
     if (g_instance && R::IsLiveByIndex(g_instance, g_instanceIdx)) return g_instance;
     g_instance = nullptr;
     if (!g_cls) return nullptr;
-    for (void* obj : R::FindObjectsByClass(L"spaceRenderer_C")) {
+    for (void* obj : object_index::InstancesOf(L"spaceRenderer_C")) {
         if (obj && R::IsLive(obj)) {
             g_instance = obj;
             g_instanceIdx = R::InternalIndexOf(obj);

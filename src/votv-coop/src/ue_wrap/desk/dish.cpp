@@ -165,16 +165,15 @@ bool SetRelRot(void* comp, const ue_wrap::FRotator& rot) {
 }
 
 // One live instance of a singleton ticker class, CACHED like Gamemode(): pointer plus
-// InternalIndexOf fast path, with the GUObjectArray walk only on a cache miss (boot, or a
-// level reload that killed the old instance). Uncached, this cost the client two full walks
-// a second at the 1 Hz park latch.
+// InternalIndexOf fast path, with the object index asked only on a cache miss (boot, or a
+// level reload that killed the old instance), so the 1 Hz park latch asks for nothing.
 struct SingletonCache { void* obj = nullptr; int32_t idx = -1; };
 
 void* SingletonOf(void* cls, const wchar_t* clsName, SingletonCache& cache) {
     if (cache.obj && R::IsLiveByIndex(cache.obj, cache.idx)) return cache.obj;
     cache = {};
     if (!cls) return nullptr;
-    for (void* obj : R::FindObjectsByClass(clsName)) {
+    for (void* obj : object_index::InstancesOf(clsName)) {
         if (obj && R::IsLive(obj) &&
             !R::NameStartsWith(R::NameOf(obj), L"Default__")) {
             cache.obj = obj;

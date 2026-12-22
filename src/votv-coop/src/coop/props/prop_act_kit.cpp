@@ -13,6 +13,7 @@
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -114,7 +115,7 @@ void* SoundAsset(const wchar_t* name) {
     if (it != cache.end() && (!it->second || R::IsLive(it->second))) return it->second;
     void* found = nullptr;
     for (const wchar_t* cls : {L"SoundCue", L"SoundWave"}) {
-        for (void* o : R::FindObjectsByClass(cls))
+        for (void* o : ue_wrap::object_index::InstancesOf(cls))
             if (o && R::IsLive(o) && R::NameEquals(R::NameOf(o), name)) {
                 found = o;
                 break;

@@ -212,18 +212,11 @@ void OnBedInstance(void* ctx, void* obj, int32_t) {
 }  // namespace
 
 void* FindBed() {
-    // One-shot walk over the object array; never on a hot path.
-    void* const base = BedBase();
-    if (!base) return nullptr;
-    const int32_t n = R::NumObjects();
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj || !R::IsLive(obj)) continue;
-        if (!IsBedClass(R::ClassOf(obj), base)) continue;
-        if (IsCdo(obj)) continue;
-        return obj;
-    }
-    return nullptr;
+    const std::vector<void*> beds = object_index::InstancesWhere([](void* cls, void*) {
+        void* const base = BedBase();
+        return base && IsBedClass(cls, base);
+    });
+    return beds.empty() ? nullptr : beds.front();
 }
 
 void* NearestBed(const FVector& from) {

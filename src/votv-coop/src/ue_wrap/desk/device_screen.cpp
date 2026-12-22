@@ -8,6 +8,7 @@
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflected_offset.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection.h"
@@ -227,7 +228,7 @@ std::wstring SatKey(void* panel) {
 // classification), never per-tick.
 void* FindOwnerByWidgetField(const wchar_t* className, int32_t fieldOff, void* widget) {
     if (fieldOff < 0) return nullptr;
-    for (void* obj : R::FindObjectsByClass(className)) {
+    for (void* obj : object_index::InstancesOf(className)) {
         if (!obj || !R::IsLive(obj)) continue;
         void* w = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(obj) + fieldOff);
         if (w == widget) return obj;

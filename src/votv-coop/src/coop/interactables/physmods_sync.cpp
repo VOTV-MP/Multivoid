@@ -14,6 +14,7 @@
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine.h"  // SpawnActor (the plug-dup REFUND) + TryGetActorLocation
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
@@ -220,7 +221,7 @@ void ClientHandleDeny(uint8_t origOp, uint8_t slot, uint8_t byte) {
     if (!cls) { UE_LOGW("physmods: deny byte=%u -- class unresolved, ghost NOT swept", byte); return; }
     const std::wstring clsName = R::ToString(R::NameOf(cls));
     int swept = 0;
-    for (void* a : R::FindObjectsByClass(clsName.c_str())) {
+    for (void* a : ue_wrap::object_index::InstancesOf(clsName.c_str())) {
         if (!a || !R::IsLive(a)) continue;
         if (coop::prop_element_tracker::GetPropElementIdForActor(a) !=
             coop::element::kInvalidId) continue;  // tracked = legit

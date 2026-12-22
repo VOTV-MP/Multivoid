@@ -17,6 +17,7 @@
 #include "ue_wrap/engine/engine.h"            // TryGetActorLocation
 #include "ue_wrap/core/hot_path_guard.h"    // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/actors/prop.h"              // GetKeyString
 #include "ue_wrap/core/reflection.h"
 
@@ -60,15 +61,10 @@ void EmitCensus(bool isHost) {
     UE_LOGW("[KERFUR CENSUS][%s] enumerating every live kerfur form (NPC active + prop off):", role);
 
     int liveNpc = 0, untrackedNpc = 0, liveProp = 0, unclaimedProp = 0;
-    const int32_t n = R::NumObjects();
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj) continue;
-        void* cls = R::ClassOf(obj);
-        if (!cls || !coop::kerfur_entity::IsKerfurClass(cls)) continue;  // any kerfur form (NPC or prop)
+    for (void* obj : ue_wrap::object_index::InstancesWhere(  // any kerfur form (NPC or prop)
+             [](void* cls, void*) { return coop::kerfur_entity::IsKerfurClass(cls); })) {
         if (!R::IsLive(obj)) continue;
-        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;   // CDO
-        const bool isProp = coop::kerfur_entity::IsKerfurPropClass(cls);
+        const bool isProp = coop::kerfur_entity::IsKerfurPropClass(R::ClassOf(obj));
         ue_wrap::FVector loc{};
         const char* locNote = ue_wrap::engine::TryGetActorLocation(obj, loc) ? "" : " (unread)";
         const std::wstring leaf = R::ClassNameOf(obj);

@@ -12,6 +12,7 @@
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/text_box_style.h"
@@ -112,7 +113,7 @@ bool WriteBool(void* edit, const wchar_t* name, bool value) {
 
 // The game's settings box, found in the Blueprint class's widget tree (the template box, whose style every live
 // ui_settings_C copies): outer WidgetTree, whose outer is the ui_settings_C class. Held once found. While it is missing
-// (the class may not be loaded yet, or the box died) the lookup, a walk of the object array, is retried by a Create at
+// (the class may not be loaded yet, or the box died) the lookup is retried by a Create at
 // most once a second, and the first miss is logged; a box built meanwhile keeps the engine's default look.
 void* StyleDonor() {
     static void* sDonor = nullptr;
@@ -123,7 +124,7 @@ void* StyleDonor() {
     const uint64_t now = ::GetTickCount64();
     if (now < sNextTryMs) return nullptr;
     sNextTryMs = now + 1000;
-    for (void* o : R::FindObjectsByClass(L"EditableTextBox")) {
+    for (void* o : ue_wrap::object_index::InstancesOf(L"EditableTextBox")) {
         if (!o || !R::IsLive(o) || !R::NameEquals(R::NameOf(o), kDonorBox)) continue;
         void* tree = R::OuterOf(o);
         void* owner = tree ? R::OuterOf(tree) : nullptr;

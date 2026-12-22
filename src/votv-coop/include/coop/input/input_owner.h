@@ -27,7 +27,7 @@ void Init();
 
 // Game thread. `doFullScan` picks the cadence: false is the fast path only (a pointer read and
 // one UFunction call, covering everything reachable through the active interface), true also
-// walks the object array for any focused game widget, the census outliers. The fast form at
+// asks every live widget (the object index lists them) for any focused game widget, the census outliers. The fast form at
 // about 10 Hz, the full form at about 1 Hz; the full walk at frame rate would be the per-frame
 // full-array scan this project bans. Never from the window procedure or the render thread.
 //

@@ -350,7 +350,7 @@ float ExpireBloodLoss(float* outWorstTime = nullptr) {
     // destroys it (its ReceiveDestroyed removes the blur widget), so only its absence answers.
     int live = 0;
     float worstTime = 0.f;
-    for (void* a : R::FindObjectsByClass(L"effect_bloodLoss_C")) {
+    for (void* a : ue_wrap::object_index::InstancesOf(L"effect_bloodLoss_C")) {
         if (!a || !R::IsLive(a)) continue;
         ++live;
         float* t = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(a) + sOffTime);

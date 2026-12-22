@@ -23,6 +23,7 @@
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"      // NpcClass_Wisp (the ambient-wisp walk skip)
 #include "ue_wrap/core/ufunction_hook.h"   // the EX_CallMath spawn-catch thunk
@@ -397,29 +398,18 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
     // install completes the allowlist is unresolved too, so this would no-op anyway.
     if (!coop::npc_sync::IsInstalled() || coop::npc_sync::IsHostNpcSyncDisabled()) return 0;
 
-    const int32_t n = R::NumObjects();
     int registered = 0, found = 0, alreadyTracked = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj) continue;
-        // The fast filter first, matching the prop connect-edge walk: the subclass-aware allowlist
-        // check is a few pointer compares over the super chain, and almost all of the object array
-        // is not an NPC and never pays for the string allocations below.
-        void* cls = R::ClassOf(obj);
-        if (!cls || !coop::npc_sync::IsAllowlistedClass(cls)) continue;
-        // The liveness guard before the string allocations: skip a purged but not yet reaped slot
-        // without paying for a name render; also required before the index read touches the
-        // object's memory.
+    for (void* obj : ue_wrap::object_index::InstancesWhere(
+             [](void* cls, void*) { return coop::npc_sync::IsAllowlistedClass(cls); })) {
+        // The liveness guard before the string allocations; also required before the index read
+        // touches the object's memory.
         if (!R::IsLive(obj)) continue;
-        // Skip the class-default objects, the class template rather than a world instance.
-        const std::wstring objName = R::ToString(R::NameOf(obj));
-        if (objName.rfind(L"Default__", 0) == 0) continue;
         ++found;
         // Skip actors already tracked (spawned through the interceptor or the dev path this
         // session, or a prior connect re-scan). The reverse map is the constant-time gate; without
         // it every NPC would be double-registered.
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) { ++alreadyTracked; continue; }
-        const std::wstring clsName = R::ToString(R::NameOf(cls));
+        const std::wstring clsName = R::ClassNameOf(obj);
         // An untracked plain wisp is left alone here: ticker and swarm output enrols at spawn
         // through the catch, and a joiner reaches tracked wisps through the connect broadcast, not
         // this walk.
@@ -435,8 +425,8 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
     }
     if (found > 0)
         UE_LOGI("npc-sync[world-enum]: registered %d pre-existing world NPC(s) "
-                "(%d allowlisted instance(s) in world, %d already tracked; scanned %d GUObjectArray slots)",
-                registered, found, alreadyTracked, n);
+                "(%d allowlisted instance(s) in world, %d already tracked)",
+                registered, found, alreadyTracked);
     return registered;
 }
 

@@ -23,6 +23,7 @@
 #include "ue_wrap/engine/engine.h"  // TryGetActorLocation
 #include "ue_wrap/core/game_thread.h"  // IsGameThread; setKey is a dispatch, so the re-key is game-thread gated
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -422,19 +423,15 @@ static bool CaptureDeclineSaid_(uint32_t& n) { return ++n == 1 || n % 100 == 0; 
 // world-change re-seed can still be deferred at the connect instant, and VOTV's one persistent
 // UWorld keeps the world stamp live, so the seeded-for-world test is no signal; the eid is minted
 // here (register only, idempotent), identical to the one the deferred re-seed later broadcasts.
-// One walk, game thread.
+// Game thread.
 static void CollectTrackedTrashTransforms_(
     bool clumps, std::unordered_map<coop::element::ElementId, ue_wrap::FVector>& out) {
     g_captureMintDeclined = g_captureLocUnread = 0;
-    const int32_t n = R::NumObjects();
     int minted = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj) continue;
-        // The lineage test, pure pointer walks.
-        if (!(clumps ? ue_wrap::prop::IsGarbageClump(obj) : ue_wrap::prop::IsChipPile(obj))) continue;
+    for (void* obj : ue_wrap::object_index::InstancesWhere(
+             clumps ? +[](void*, void* inst) { return ue_wrap::prop::IsGarbageClump(inst); }
+                    : +[](void*, void* inst) { return ue_wrap::prop::IsChipPile(inst); })) {
         if (!R::IsLive(obj)) continue;
-        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;  // CDO
         coop::element::ElementId eid = GetPropElementIdForActor(obj);
         if (eid == coop::element::kInvalidId || eid == 0u) {
             MarkPropElement(obj, L"", R::ClassNameOf(obj),
@@ -484,16 +481,11 @@ void CollectTrackedKerfurTransforms(
     // self-seed as the piles, gated to the kerfur prop lineage. A kerfur off-prop is a keyed Aprop,
     // so the self-seed mints with its real key. The host stamps this position onto the
     // KerfurConvert when it turns the kerfur on in the join window, and the joining client retires
-    // its stale local off-prop at that key. One walk, game thread.
-    const int32_t n = R::NumObjects();
+    // its stale local off-prop at that key. Game thread.
     int minted = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        void* obj = R::ObjectAt(i);
-        if (!obj) continue;
-        void* cls = R::ClassOf(obj);
-        if (!cls || !coop::kerfur_entity::IsKerfurPropClass(cls)) continue;  // off-form kerfurs only
+    for (void* obj : ue_wrap::object_index::InstancesWhere(  // off-form kerfurs only
+             [](void* cls, void*) { return coop::kerfur_entity::IsKerfurPropClass(cls); })) {
         if (!R::IsLive(obj)) continue;
-        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;       // CDO
         coop::element::ElementId eid = GetPropElementIdForActor(obj);
         if (eid == coop::element::kInvalidId || eid == 0u) {
             const std::wstring key = ue_wrap::prop::GetInteractableKeyString(obj);  // kerfur off-prop is keyed

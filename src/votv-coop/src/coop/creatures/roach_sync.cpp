@@ -342,7 +342,7 @@ bool FindLookMeshes() {
     if (g_meshesSoughtFor == g_trackedMaster) return false;
     g_meshesSoughtFor = g_trackedMaster;
     g_burgerMesh = g_roachMesh = nullptr;
-    for (void* m : R::FindObjectsByClass(L"StaticMesh")) {
+    for (void* m : ue_wrap::object_index::InstancesOf(L"StaticMesh")) {
         const std::wstring n = R::ToString(R::NameOf(m));
         if (n == L"burger") g_burgerMesh = m;
         else if (n == L"cockroach") g_roachMesh = m;
