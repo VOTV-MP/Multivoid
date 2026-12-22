@@ -483,6 +483,11 @@ msgstr ""
 msgid "%s can't be used now."
 msgstr ""
 
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, c-format
+msgid "%s is still loading."
+msgstr ""
+
 #: src/coop/config/setting_words.cpp
 #, c-format
 msgid "%s m"
@@ -1013,6 +1018,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Could not send the identity proof to the host."
+msgstr ""
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "Could not spawn that item."
 msgstr ""
 
 #: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
@@ -2171,7 +2180,7 @@ msgstr ""
 msgid "Remember for this server"
 msgstr ""
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp src/ui/host_tools/spawn_menu_strip.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 msgid "Remote player"
 msgstr ""
 
@@ -3029,6 +3038,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The identity proof did not arrive in time."
+msgstr ""
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "The item list is still loading. Try again in a moment."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

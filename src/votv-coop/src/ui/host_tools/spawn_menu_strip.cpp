@@ -8,7 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/roster.h"
+#include "coop/player/roster_ledger.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -27,6 +27,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ui/native_screen.h"
 
+#include <cstdio>
 #include <iterator>
 #include <string>
 
@@ -40,6 +41,7 @@ namespace MC = coop::cheats::menu_click;
 namespace NS = ui::native_screen;
 namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
+namespace RL = coop::roster_ledger;
 namespace SM = ue_wrap::spawn_menu;
 namespace U  = ue_wrap::umg;
 namespace WC = ue_wrap::widget_click;
@@ -58,19 +60,20 @@ constexpr float kButtonH = 28.f, kCountW = 64.f, kTargetW = 220.f;
 constexpr float kGapPx = 12.f;               // between the check box and the strip
 
 size_t g_countAt = 0;                        // into kCounts
-int g_target = coop::net::kCheatInFront;     // kCheatInFront, or another player's slot
+uint16_t g_targetNo = 0;                     // the chosen player's number, never reused in a session; 0 = in front
+int g_lastAsked = -1;                        // [dev] the target of the last request the strip made
 ue_wrap::CachedObjRef g_menu, g_countButton, g_targetButton;
 int Chosen() { return kCounts[g_countAt]; }
 bool g_watching = false;                     // the pre stands and the gate is held: while a strip does
 void* g_pressFn = nullptr;
 
-// The other player in `slot`, or null: the roster is rebuilt first, so a player who left is gone from it.
-const coop::roster::Row* PlayerIn(coop::roster::Snapshot& snap, int slot) {
-    coop::roster::Refresh();
-    coop::roster::GetSnapshot(snap);
-    for (int i = 0; i < snap.count; ++i)
-        if (snap.rows[i].slot == slot && snap.rows[i].connected && !snap.rows[i].isLocal) return &snap.rows[i];
-    return nullptr;
+// The slot the player numbered `playerNo` holds now, or kCheatInFront when no other player has that number. A slot is
+// given to the next joiner, so the choice is kept by number and the slot is looked up when it is used.
+int SlotHolding(uint16_t playerNo) {
+    if (playerNo != 0)
+        for (int s = 1; s < RL::kMaxSlots; ++s)
+            if (RL::Get(s).playerNo == playerNo) return s;
+    return coop::net::kCheatInFront;
 }
 
 void SetButtonText(void* button, const std::wstring& text) {
@@ -79,52 +82,75 @@ void SetButtonText(void* button, const std::wstring& text) {
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
+void ShowCount() { SetButtonText(g_countButton.Get(), std::to_wstring(Chosen())); }
+
 void ShowTarget() {
-    coop::roster::Snapshot snap;
-    const coop::roster::Row* const row = g_target == coop::net::kCheatInFront ? nullptr : PlayerIn(snap, g_target);
-    if (!row) g_target = coop::net::kCheatInFront;
-    SetButtonText(g_targetButton.Get(), Wide(!row ? l10n::T("In front of me")
-                                              : row->nick[0] ? row->nick : l10n::T("Remote player")));
+    const int slot = SlotHolding(g_targetNo);
+    if (slot == coop::net::kCheatInFront) g_targetNo = 0;
+    SetButtonText(g_targetButton.Get(),
+                  slot == coop::net::kCheatInFront ? Wide(l10n::T("In front of me")) : RL::DisplayName(slot));
 }
 
-void OnCountClicked(void* button, void*) {
+// The chosen player left, or their slot went to another: the choice is "in front of me" again.
+void OnSlotReplaced(int, const RL::Row& outgoing, const RL::Row&) {
+    if (g_targetNo == 0 || outgoing.playerNo != g_targetNo) return;
+    g_targetNo = 0;
+    ShowTarget();
+}
+
+void OnCountClicked(void*, void*) {
     g_countAt = (g_countAt + 1) % std::size(kCounts);
-    SetButtonText(button, std::to_wstring(Chosen()));
+    ShowCount();
 }
 
 // "In front of me", then every other player by slot, then round again.
 void OnTargetClicked(void*, void*) {
-    coop::roster::Snapshot snap;
-    coop::roster::Refresh();
-    coop::roster::GetSnapshot(snap);
-    int next = coop::net::kCheatInFront;
-    for (int i = 0; i < snap.count; ++i) {
-        const coop::roster::Row& r = snap.rows[i];
-        if (!r.connected || r.isLocal) continue;
-        const bool after = g_target == coop::net::kCheatInFront || r.slot > g_target;
-        if (after && (next == coop::net::kCheatInFront || r.slot < next)) next = r.slot;
-    }
-    g_target = next;
+    const int current = SlotHolding(g_targetNo);
+    g_targetNo = 0;
+    for (int s = current == coop::net::kCheatInFront ? 1 : current + 1; s < RL::kMaxSlots; ++s)
+        if (RL::Occupied(s)) {
+            g_targetNo = RL::Get(s).playerNo;
+            break;
+        }
     ShowTarget();
+}
+
+// A spawn the strip asked for did not come off: one line to the host, who otherwise sees only a click do nothing.
+// `who` is the chosen player's name, empty for "in front of me".
+void SayFailure(coop::net::CheatReason reason, const std::string& who) {
+    if (reason == coop::net::CheatReason::Ok) return;
+    char line[192];
+    const char* text = l10n::T("Could not spawn that item.");
+    if (reason == coop::net::CheatReason::NotReady) {
+        text = l10n::T("The item list is still loading. Try again in a moment.");
+    } else if (reason == coop::net::CheatReason::NoTarget && !who.empty()) {
+        l10n::Fmt(line, sizeof(line), l10n::T("%s is still loading."), who.c_str());
+        text = line;
+    }
+    coop::hint_feed::Say(text, coop::hint_feed::Kind::Refusal);
 }
 
 // The host's pre on the menu's spawn: one prop in front of the player is the game's own; anything else is asked.
 sg::Verdict OnSpawnPre(const sg::Call& call) {
     if (!MC::FromMenu(call) || !coop::dev_gate::Allowed() || call.callerObject != g_menu.Get()) return sg::Verdict::Run;
-    if (Chosen() == 1 && g_target == coop::net::kCheatInFront) return sg::Verdict::Run;
+    if (Chosen() == 1 && g_targetNo == 0) return sg::Verdict::Run;
     R::FName row{};
     if (!MC::Row(call, row)) return sg::Verdict::Run;
     if (MC::VehicleOf(call, row) != MC::Vehicle::None) {
         coop::hint_feed::Say(l10n::T("This one spawns one at a time, in front of you."), coop::hint_feed::Kind::Refusal);
         return sg::Verdict::Run;
     }
-    coop::roster::Snapshot snap;
-    if (g_target != coop::net::kCheatInFront && !PlayerIn(snap, g_target)) {
+    const int slot = SlotHolding(g_targetNo);
+    if (g_targetNo != 0 && slot == coop::net::kCheatInFront) {
         ShowTarget();
         coop::hint_feed::Say(l10n::T("That player has left the game."), coop::hint_feed::Kind::Refusal);
         return sg::Verdict::Cancel;
     }
-    CH::SpawnItem(MC::RowName(row), Chosen(), g_target);
+    std::string who;
+    if (slot != coop::net::kCheatInFront) who = coop::text::ToUtf8(RL::DisplayName(slot));
+    g_lastAsked = slot;
+    CH::SpawnItem(MC::RowName(row), Chosen(), slot,
+                  [who](coop::net::CheatReason reason) { SayFailure(reason, who); });
     return sg::Verdict::Cancel;
 }
 
@@ -150,7 +176,12 @@ void Drop() {
     g_targetButton.Reset();
 }
 
-void OnWorldChange() noexcept { Drop(); }
+// A new world starts from the defaults.
+void OnWorldChange() noexcept {
+    Drop();
+    g_countAt = 0;
+    g_targetNo = 0;
+}
 
 void* MemberOf(void* widget, const wchar_t* name) { return NS::DonorField(widget, name); }
 
@@ -233,6 +264,7 @@ void Install() {
         if (sInstalled) return;
         sInstalled = true;
         ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+        RL::SubscribeSlotReplaced(&OnSlotReplaced);
         static const wchar_t* const kNames[] = {L"mainPlayer_C"};
         if (!ue_wrap::class_ready::Watch(kNames, 1, &OnPlayerClass, &OnPlayerClassGone, nullptr))
             UE_LOGE("spawn_menu_strip: the wait for mainPlayer_C was refused -- a menu the game opens has no strip");
@@ -244,7 +276,7 @@ void OnMenuShown() {
     void* const menu = SM::Widget();
     if (!menu) return;
     if (g_menu.Get() == menu) {
-        ShowTarget();   // a player may have left or renamed since it was last up
+        ShowTarget();   // a player may have been renamed since it was last up
         return;
     }
     Drop();
@@ -255,9 +287,17 @@ void OnMenuShown() {
     }
 }
 
+void ResetChoices() {
+    g_countAt = 0;
+    g_targetNo = 0;
+    ShowCount();
+    ShowTarget();
+}
+
 void* CountButton() { return g_countButton.Get(); }
 void* TargetButton() { return g_targetButton.Get(); }
 int Count() { return Chosen(); }
-int Target() { return g_target; }
+int Target() { return SlotHolding(g_targetNo); }
+int LastAsked() { return g_lastAsked; }
 
 }  // namespace ui::host_tools::spawn_menu_strip

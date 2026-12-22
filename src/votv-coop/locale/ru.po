@@ -494,6 +494,11 @@ msgstr "%s (вы)"
 msgid "%s can't be used now."
 msgstr "%s сейчас нельзя использовать."
 
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy, c-format
+msgid "%s is still loading."
+msgstr "%s ещё загружается."
+
 #: src/coop/config/setting_words.cpp
 #, fuzzy, c-format
 msgid "%s m"
@@ -1147,6 +1152,11 @@ msgstr "Не удалось отправить команду."
 #, fuzzy
 msgid "Could not send the identity proof to the host."
 msgstr "Не удалось отправить хосту подтверждение личности."
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "Could not spawn that item."
+msgstr "Не удалось создать этот предмет."
 
 #: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
 #, fuzzy, c-format
@@ -2568,7 +2578,7 @@ msgstr "Через ретранслятор"
 msgid "Remember for this server"
 msgstr "Запомнить для этого сервера"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp src/ui/host_tools/spawn_menu_strip.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "Удалённый игрок"
@@ -3627,6 +3637,11 @@ msgstr "Мир хоста не загрузился на этом компьют
 #, fuzzy
 msgid "The identity proof did not arrive in time."
 msgstr "Подтверждение личности не пришло вовремя."
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "The item list is still loading. Try again in a moment."
+msgstr "Список предметов ещё загружается. Попробуйте чуть позже."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

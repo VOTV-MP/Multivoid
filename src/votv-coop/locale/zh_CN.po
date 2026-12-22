@@ -483,6 +483,11 @@ msgstr "%s（你）"
 msgid "%s can't be used now."
 msgstr "%s 现在无法使用。"
 
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy, c-format
+msgid "%s is still loading."
+msgstr "%s 仍在加载中。"
+
 #: src/coop/config/setting_words.cpp
 #, fuzzy, c-format
 msgid "%s m"
@@ -1130,6 +1135,11 @@ msgstr "无法发送命令。"
 #, fuzzy
 msgid "Could not send the identity proof to the host."
 msgstr "无法把身份证明发送给房主。"
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "Could not spawn that item."
+msgstr "无法生成该物品。"
 
 #: src/coop/session/host_start.cpp src/ui/host_session_settings.cpp
 #, fuzzy, c-format
@@ -2542,7 +2552,7 @@ msgstr "经中继"
 msgid "Remember for this server"
 msgstr "为这个服务器记住"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp src/ui/host_tools/spawn_menu_strip.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "远程玩家"
@@ -3589,6 +3599,11 @@ msgstr "房主的世界无法在这台电脑上加载。"
 #, fuzzy
 msgid "The identity proof did not arrive in time."
 msgstr "身份证明没有及时到达。"
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "The item list is still loading. Try again in a moment."
+msgstr "物品列表仍在加载，请稍后再试。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

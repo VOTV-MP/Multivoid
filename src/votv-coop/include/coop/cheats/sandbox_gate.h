@@ -29,8 +29,9 @@ void Install(coop::net::Session* session);
 // The session ended: the watches are retired.
 void OnDisconnect();
 
-// The right went while the menu was up. Its closer adds itself at boot (ui/host_tools/spawn_menu_tools), which knows
-// who owns the input then. Game thread, inside the grants bits' observer.
+// The host's word left this player without the right, whether or not a menu is up. The spawn menu's switch adds itself
+// at boot (ui/host_tools/spawn_menu_tools): it closes a menu that is up and turns itself off. Game thread, inside the
+// grants bits' observer.
 extern subscription::SubscriberList<> menuRightGone;
 
 // The pre of the spawn menu's click (coop/props/prop_spawn_authoring): Cancel on a client without the right.

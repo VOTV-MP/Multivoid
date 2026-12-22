@@ -19,6 +19,7 @@
 #include "coop/net/protocol.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace coop::net { class Session; }
@@ -33,8 +34,12 @@ void Install(coop::net::Session* session);
 // for a request for that many props. Any thread.
 bool CanAsk(int count = 1);
 
-// Ask for a cheat. Any thread. `target` is coop::net::kCheatInFront or the slot of the player to spawn at.
-void SpawnItem(const std::string& name, int count, int target);
+// Told, on the game thread, what came of a request run here.
+using HostRanFn = std::function<void(coop::net::CheatReason)>;
+
+// Ask for a cheat. Any thread. `target` is coop::net::kCheatInFront or the slot of the player to spawn at. `onRun` is
+// called for a spawn run on this machine (the host, or a solo game); a client's request never calls it.
+void SpawnItem(const std::string& name, int count, int target, HostRanFn onRun = {});
 void AddPoints(int amount);
 void FireEvent(const std::string& name);
 

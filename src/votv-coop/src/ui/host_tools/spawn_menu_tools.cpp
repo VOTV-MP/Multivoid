@@ -86,10 +86,11 @@ void OpenOnPress() {
     }
 }
 
-// Posted by a release, behind the press's open. The two guards of the game's own release block.
+// Posted by a release, behind the press's open. The game's own release block's two guards, the interface and the box,
+// and every other owner of the input: under one the release closes nothing.
 void CloseOnRelease() {
     void* const local = Local();
-    if (SM::IsOpen() && !SM::InterfaceUp(local) && !SM::HeldByBox()) SM::Close(local);
+    if (SM::IsOpen() && !OwnedElsewhere(local) && !SM::HeldByBox()) SM::Close(local);
 }
 
 void OnPressRan(const sg::Call& c) {
@@ -122,7 +123,10 @@ void Apply(bool on) {
     UE_LOGI("spawn_menu_tools: the spawn menu on its key is %s", on ? "on" : "off");
 }
 
-void OnSessionEnd() { Apply(false); }
+void OnSessionEnd() {
+    Apply(false);
+    spawn_menu_strip::ResetChoices();
+}
 
 // The pause menu's own tick: it owns the input, so a menu of ours under it only goes.
 void OnPauseFrame(void*) {
@@ -131,8 +135,12 @@ void OnPauseFrame(void*) {
     UE_LOGI("spawn_menu_tools: the menu is closed (the pause menu is up)");
 }
 
-// sandbox_gate: the right went while a menu was up, the game's own or ours.
-void OnRightGone() { DropMenu("the right is gone"); }
+// sandbox_gate: this guest's right is gone. A menu that is up, the game's own or ours, is closed, and the switch goes
+// off, so that a later grant opens nothing by itself.
+void OnRightGone() {
+    if (SM::Visible()) DropMenu("the right is gone");
+    Apply(false);
+}
 
 void Refresh() {
     g_modeOffers.store(ModeOffers(), std::memory_order_release);

@@ -46,6 +46,8 @@ bool ContainsI(const std::string& hay, const char* needle) {
     return false;
 }
 
+bool SpawnMenuSwitchShown() { return ui::host_tools::spawn_menu_tools::Read().offered; }
+
 // What the search finds here: the controls both roles draw (filed under Player tools too) and the host's own.
 const ui::f1_search::Entry kSearch[] = {
     {"Host tools", "Items", "item_search", L10N_MARK("Search items..."),
@@ -55,7 +57,7 @@ const ui::f1_search::Entry kSearch[] = {
     {"Host tools", "Items", "spawn_front", L10N_MARK("Spawn in front of me"), nullptr,
      "crowbar item spawn give appear feet drop create conjure object"},
     {"Host tools", "Items", "spawn_menu_q", L10N_MARK("The game's spawn menu on its key"), nullptr,
-     "q menu sandbox cheat spawn menu story mode open"},
+     "q menu sandbox cheat spawn menu story mode open", nullptr, &SpawnMenuSwitchShown},
 };
 const ui::f1_search::Registrar kSearchReg(kSearch);
 const ui::f1_search::Registrar kSearchRegPlayers(kSearch, "Player tools");

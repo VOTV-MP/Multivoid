@@ -395,6 +395,10 @@ msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
 #, c-format
+msgid "%s is still loading."
+msgstr "[[%s is still loading.]]"
+
+#, c-format
 msgid "%s m"
 msgstr "[[%s m]]"
 
@@ -794,6 +798,9 @@ msgstr "[[Could not send the command.]]"
 
 msgid "Could not send the identity proof to the host."
 msgstr "[[Could not send the identity proof to the host.]]"
+
+msgid "Could not spawn that item."
+msgstr "[[Could not spawn that item.]]"
 
 #, c-format
 msgid "Could not start multiplayer: %s"
@@ -2333,6 +2340,9 @@ msgstr "[[The host's world would not load on this machine.]]"
 
 msgid "The identity proof did not arrive in time."
 msgstr "[[The identity proof did not arrive in time.]]"
+
+msgid "The item list is still loading. Try again in a moment."
+msgstr "[[The item list is still loading. Try again in a moment.]]"
 
 msgid "The join failed before it started. The log has the error."
 msgstr "[[The join failed before it started. The log has the error.]]"

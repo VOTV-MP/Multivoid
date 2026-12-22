@@ -32,6 +32,7 @@ struct Entry {
     const char* help;      // the control's help line, an English msgid (L10N_MARK), or null
     const char* keywords;  // English words a player would type for it, space separated, or null
     const char* ctx = nullptr;   // the label's message context, when the pane looks it up with one
+    bool (*shown)() = nullptr;   // whether the pane draws the control now, asked each time the filter runs; null = always
 };
 
 // An entry list written by code: appends to `out`. Called once, when the first search runs.

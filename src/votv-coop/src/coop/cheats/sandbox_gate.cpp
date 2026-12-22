@@ -150,12 +150,14 @@ const Watch kWatches[] = {
     {kRowGunSecondary, kTagGunSecondary, &OnGunUse},
 };
 
-// The host's bits changed: a menu that is up when the right is gone is closed, also while its search box holds the
-// keyboard.
+// The host's bits changed and this player is without the right: the listeners are told, and a menu that is up is closed
+// by them, also while its search box holds the keyboard.
 void OnBits(uint32_t, uint32_t) {
-    if (!g_armed || !Refused() || !ue_wrap::spawn_menu::Visible() || Broken("close")) return;
-    Count(Route::Close);
+    if (!g_armed || !Refused() || Broken("close")) return;
+    const bool up = ue_wrap::spawn_menu::Visible();   // read before the listeners close it
     menuRightGone.Call();
+    if (!up) return;
+    Count(Route::Close);
     SayMenuOff();
     UE_LOGI("sandbox_gate: the open spawn menu is closed -- the right is gone");
 }

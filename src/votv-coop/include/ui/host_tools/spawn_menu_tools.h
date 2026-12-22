@@ -1,10 +1,11 @@
 // ui/host_tools/spawn_menu_tools.h -- the switch that puts the game's spawn menu on its own key in a mode where the game
 // does not open it. The key's events run in every mode; outside Sandbox the game's block returns early, so with the
 // switch on a press opens the menu (ue_wrap/engine/spawn_menu) and the release closes it as the game's own release
-// does: not while an interface of the game is up, nor after a click into the search box or a tool's parameters. So it is
-// a hold, as in Sandbox. The switch is offered where the mode was read and gives no menu of its own: to the host or a
+// does: not while an interface of the game is up, nor after a click into the search box or a tool's parameters; nor
+// under the pause menu or a modal of ours. So it is a hold, as in Sandbox. The switch is offered where the mode was read and gives no menu of its own: to the host or a
 // solo player, and to a guest while the host gives him the Sandbox menu. Off by default, not kept between launches, off
-// again when this player joins a game or leaves one.
+// again when this player joins a game or leaves one. A guest's switch also goes off with his right.
+// The host's or a solo player's switch keeps its value over worlds, until a session ends: intended.
 //
 // The menu also closes at the pause menu, a world change, the switch off and the right going; under the pause menu, an
 // interface of the game or a modal of ours only the widget goes and the input stays with its owner. A death and a lost

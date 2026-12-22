@@ -137,8 +137,8 @@ float CostOf(CheatOp op, int count) {
 }
 
 // The route: the host and a solo game run it, a client asks the host.
-void Route(Request r) {
-    GT::Post([r = std::move(r)] {
+void Route(Request r, HostRanFn onRun = {}) {
+    GT::Post([r = std::move(r), onRun = std::move(onRun)] {
         coop::net::Session* s = LoadSession();
         if (s && s->running() && s->role() == coop::net::Role::Client) {
             Status st;
@@ -178,6 +178,7 @@ void Route(Request r) {
         st.done = o.done;
         SetStatus(st);
         UE_LOGI("cheats: the host's own %s -> %s", Describe(r).c_str(), ReasonName(o.reason));
+        if (onRun) onRun(o.reason);
     });
 }
 
@@ -225,13 +226,13 @@ bool PrintableAscii(const char* s, size_t n) {
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
 
-void SpawnItem(const std::string& name, int count, int target) {
+void SpawnItem(const std::string& name, int count, int target, HostRanFn onRun) {
     Request r;
     r.op = CheatOp::SpawnItem;
     r.name = name;
     r.count = count;
     r.target = target;
-    Route(std::move(r));
+    Route(std::move(r), std::move(onRun));
 }
 
 void AddPoints(int amount) {

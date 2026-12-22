@@ -156,7 +156,7 @@ void Rebuild(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned generat
     const Words words = Split(g_query);
     for (size_t i = 0; i < g_all.size(); ++i) {
         const Entry& e = g_all[i];
-        if (!Offered(offered, e) || !Matches(e, words)) continue;
+        if (!Offered(offered, e) || (e.shown && !e.shown()) || !Matches(e, words)) continue;
         Hit h;
         h.entry = i;
         l10n::Fmt(h.text, sizeof(h.text), l10n::T("%1$s > %2$s: %3$s"), l10n::T(e.cat), l10n::T(e.sub), LabelOf(e));
