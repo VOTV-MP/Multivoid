@@ -508,6 +508,11 @@ msgstr "%s 米"
 msgid "%s server list address is not valid"
 msgstr "%s 服务器列表的地址无效"
 
+#: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
+#, fuzzy, c-format
+msgid "%u (UDP)"
+msgstr "%u (UDP)"
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "(Unstuck puts you on the nearest safe floor)"
@@ -1464,11 +1469,21 @@ msgstr "自由相机"
 msgid "Free camera: the host has not allowed this."
 msgstr "自由相机：房主不允许这样做。"
 
+#: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
+msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网络之外的好友才能加入。同一网络或使用 VPN 的好友无需任何设置。"
+
+#: src/ui/host_session_settings_build.cpp
+#, fuzzy
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting."
+msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网络之外的好友才能加入。同一网络或使用 VPN 的好友无需任何设置。可在「设置 > 多人游戏：主机」中更改。"
+
 # draft before the English changed: "Friends outside your network cannot reach your game (check the port)" -> "你的网络之外的朋友无法连接到你的游戏（请检查端口）"
 #: src/coop/session/host_code.cpp
-#, c-format
+#, fuzzy, c-format
 msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
-msgstr ""
+msgstr "你网络之外的好友无法连接你的游戏：请在路由器上开放 UDP 端口 %u"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2453,6 +2468,16 @@ msgstr "点数：%d"
 #, fuzzy
 msgid "Points: not available yet"
 msgstr "点数：暂不可用"
+
+#: src/ui/host_session_settings_build.cpp
+#, fuzzy
+msgid "Port to open"
+msgstr "需开放的端口"
+
+#: src/ui/pause_players/pause_players_status.cpp
+#, fuzzy
+msgid "Port to open:"
+msgstr "需开放的端口："
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -5193,6 +5218,11 @@ msgstr "%d 秒前更新"
 #, fuzzy
 msgid "updated just now"
 msgstr "刚刚更新"
+
+#: src/ui/host_session_settings.cpp
+#, fuzzy
+msgid "usually not needed"
+msgstr "通常无需"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy

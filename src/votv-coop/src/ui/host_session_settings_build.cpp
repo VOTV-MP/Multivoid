@@ -1,6 +1,7 @@
 // ui/host_session_settings_build.cpp -- the session window's widget tree: the dialogs' frame (ui/native_window_frame) with the five
-// answers as settings rows, the status box and the two hanging buttons. The window's logic (its clicks, its host action and its
-// showing) is host_session_settings.cpp; the handles the two share are host_session_settings_state.h.
+// answers as settings rows, the port to open under the last of them, the status box and the two hanging buttons. The window's logic
+// (its clicks, its host action and its showing) is host_session_settings.cpp; the handles the two share are
+// host_session_settings_state.h.
 
 #include "host_session_settings_state.h"
 
@@ -20,8 +21,15 @@ namespace WF = ui::native_window_frame;
 
 namespace {
 
-// Right of the "(?)" before the check it heads.
+// Right of the "(?)" before the control it heads.
 constexpr float kMarkRightPx = 8.f;
+
+// The "(?)" heading a row's control. A mark that did not spawn leaves its row with no help, and says so.
+void HeadMark(void* controls, const char* help, const char* row) {
+    void* const mark = WF::AddHelpMark(controls, help);
+    if (mark) NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, WF::kMarkGapPx, 0.f, kMarkRightPx, 0.f);
+    else UE_LOGW("host_session_settings: the \"(?)\" of %s did not spawn -- the row has no help", row);
+}
 
 // A black framed box of fixed height in `col` holding one wrapping line of text: the status line. Returns the text block.
 void* BuildStatusBox(void* col) {
@@ -52,14 +60,15 @@ void* BuildScreen() {
     if (!WF::Build(spec, frame)) return nullptr;
     void* col = frame.column;
 
-    // ---- the five answers, as the game's settings rows ----
+    // ---- the five answers, as the game's settings rows, and the port an Open port game listens on ----
     void* section = NR::BuildSection(col, nullptr);
-    NR::Row name, who, password, listed, hosting;
+    NR::Row name, who, password, listed, hosting, port;
     if (!section || !NR::BuildRow(section, Wide(l10n::T("Session name")).c_str(), name) ||
         !NR::BuildRow(section, Wide(l10n::T("Who may join")).c_str(), who) ||
         !NR::BuildRow(section, Wide(l10n::T("Password")).c_str(), password) ||
         !NR::BuildRow(section, Wide(l10n::T("Show in the server browser")).c_str(), listed) ||
-        !NR::BuildRow(section, Wide(l10n::T("Hosted with")).c_str(), hosting)) {
+        !NR::BuildRow(section, Wide(l10n::T("Hosted with")).c_str(), hosting) ||
+        !NR::BuildRow(section, Wide(l10n::T("Port to open")).c_str(), port)) {
         ReleaseScreen();
         return nullptr;
     }
@@ -71,15 +80,21 @@ void* BuildScreen() {
     // "(none)" in grey: the foreground is what the hint is drawn from.
     const ue_wrap::FLinearColor quiet = NS::Srgb(0xA0, 0xA0, 0xA0);
     g_pwField = TF::Create(password.controls, Wide(l10n::Tc("field hint", "(none)")).c_str(), 64, kFieldW, false, &quiet);
-    void* const mark = WF::AddHelpMark(listed.controls,
-                                       l10n::T("Off: your game is not listed, but it still registers your address, the game's name and "
-                                               "version, and how many are playing (no player names) with the server list, so friends with "
-                                               "your code can join. Online services off: nothing registers."));
-    if (mark) NS::SetSlotPadding(NS::SlotOf(mark), P::off::UHorizontalBoxSlot_Padding, WF::kMarkGapPx, 0.f, kMarkRightPx, 0.f);
-    else UE_LOGW("host_session_settings: the \"(?)\" of Show in the server browser did not spawn -- the row has no help");
+    HeadMark(listed.controls,
+             l10n::T("Off: your game is not listed, but it still registers your address, the game's name and "
+                     "version, and how many are playing (no player names) with the server list, so friends with "
+                     "your code can join. Online services off: nothing registers."),
+             "Show in the server browser");
     g_listedBtn = NR::BuildCheckButton(listed, &g_listedImage);
     g_hostingBtn = NR::BuildValueButton(hosting, L"");
-    if (!g_pwField || !g_whoBtn || !g_listedBtn || !g_hostingBtn) { ReleaseScreen(); return nullptr; }
+    // Plain text: this window reads the port and never writes it. The logic fills it (Repaint).
+    HeadMark(port.controls,
+             l10n::T("Friends outside your network can join only when this UDP port is forwarded to this PC in your router. "
+                     "Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting."),
+             "Port to open");
+    g_portText = NS::AddText(port.controls, L"", 16, NS::Value(), NS::kJustRight, 0.f);
+    if (g_portText) NS::SetHSlot(NS::SlotOf(g_portText), 0.f, NS::kRight, NS::kCenter);
+    if (!g_pwField || !g_whoBtn || !g_listedBtn || !g_hostingBtn || !g_portText) { ReleaseScreen(); return nullptr; }
 
     // ---- the status line ----
     g_status = BuildStatusBox(col);

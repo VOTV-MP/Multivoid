@@ -238,6 +238,10 @@ bool HostMode() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_host);
     return s;
 }
+bool PortRowArm() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_port);
+    return s;
+}
 bool SpRed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_sp_red);
     return s;

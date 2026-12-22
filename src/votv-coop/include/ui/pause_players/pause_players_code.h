@@ -1,5 +1,5 @@
-// ui/pause_players/pause_players_code.h -- the join code as the Players page's status line takes it: the states it can be in and
-// the view the page stores. Types only; the status line (pause_players_status.cpp) is where they are used.
+// ui/pause_players/pause_players_code.h -- the join code and the open port as the Players page's status lines take them: the states
+// the code can be in and the view the page stores. Types only; the status lines (pause_players_status.cpp) are where they are used.
 
 #pragma once
 
@@ -20,6 +20,7 @@ struct JoinCodeView {
     bool        renewBusy = false;     // a New code is in flight: its button takes no click
     void      (*renew)() = nullptr;    // New code is offered only when this is set
     void      (*retry)() = nullptr;    // Retry is offered, beside a state's sentence, only when this is set
+    uint16_t    openPort = 0;          // the UDP port to open, shown whatever the code's state is; 0 has no line
 };
 
 }  // namespace ui::pause_players

@@ -38,8 +38,8 @@ void OnPauseFrame(void* menu);
 // The session ended: the button collapses, an open page closes and hands the switcher back, the model clears.
 void OnSessionEnd();
 
-// The host's join code, as the status line shows it (the types: ui/pause_players/pause_players_code.h). The page stores one value
-// and applies it at each build and open; a session end clears it. Install hands every change of coop::host_code here, and the
+// The host's join code and open port, as the status lines show them (the types: ui/pause_players/pause_players_code.h). The page
+// stores one value and applies it at each build and open; a session end clears it. Install hands every change of coop::host_code here, and the
 // Players-page drill injects its own.
 void SetJoinCode(const JoinCodeView& view);
 
@@ -66,7 +66,7 @@ std::wstring BandLabelNow(int which);  // [dev] a band button's label as the wid
 void ReplyOpen();             // registers the reply observer (per open)
 void ReplyClose();
 
-// ui/pause_players/pause_players_status.cpp: the count line, the listed toggle, the join code line.
+// ui/pause_players/pause_players_status.cpp: the count line, the listed toggle, the join code line, the port line.
 bool BuildStatus(void* column, void* donorBtn);
 void StatusRefresh();
 void StatusClose();           // the close work: the Copy label is restored
@@ -81,6 +81,9 @@ bool SliderValueNow(float& out);      // [dev] the slider's own value
 void VolumeStateNow(dev::VolumeView& out);   // [dev] the volume row's widgets and the pick's answer
 int JoinCodeStateNow();               // [dev] the stored code state, a CodeState
 bool JoinCodeIsNow(const std::string& code);   // [dev] the page holds this code as its Code state
+uint16_t OpenPortNow();               // [dev] the stored open port, 0 with none
+std::wstring PortTextNow();           // [dev] the port line's value as the widget holds it, empty while the line is not shown
+void* PortCopyButtonNow();            // [dev]
 std::wstring CountTextNow();          // [dev] the count line as the widget holds it
 
 // ui/pause_players/pause_players_details.cpp: the details column's content, the voice volume and mute.

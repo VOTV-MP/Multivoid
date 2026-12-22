@@ -38,6 +38,12 @@ void* WorldRulesButton();    // the page's World rules button, null before the p
 // Whether the page holds `code` as its Code state: what the host's join code reads on the page, compared in memory and never logged.
 bool JoinCodeIs(const std::string& code);
 
+// The port to open: what the page holds (0 with none), its line's value as the widget reads (empty while the line is not shown)
+// and the line's Copy button.
+uint16_t OpenPort();
+std::wstring PortLine();
+void* PortCopyButton();
+
 // What reads on screen is a button's tint times its label's colour: the live values of Help & Info's button (button_Help,
 // tex_btnhelp) and of the Players button and its label, each colour as r, g, b, a, the label's use rule beside it.
 struct HighlightView {

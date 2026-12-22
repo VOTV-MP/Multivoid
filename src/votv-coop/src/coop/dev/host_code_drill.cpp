@@ -9,6 +9,7 @@
 #include "coop/net/lobby_client.h"
 #include "coop/net/master_slots.h"
 #include "coop/net/online_services.h"
+#include "coop/net/protocol.h"   // kDefaultPort
 #include "coop/session/host_code.h"
 #include "coop/session/host_state.h"
 #include "coop/session/rig_ready.h"
@@ -51,8 +52,8 @@ Arm g_arm = Arm::Off;
 // says one line, tagged K2-DRILL: step <name> PASS. A control step turns a defect on first and needs the SAME judge as the step that
 // follows it to report it; then the defect goes off and the step itself runs.
 enum class Step {
-    ServicesOff, ControlAnnounce, ServicesOn, ControlFields, Fields, ControlPage, Page, ControlRenew, Renew, Handoff, OffMidGame,
-    SessionEnd, Done,
+    ServicesOff, ControlAnnounce, ServicesOn, ControlFields, Fields, ControlPage, Page, ControlPort, Port, ControlRenew, Renew,
+    Handoff, OffMidGame, SessionEnd, Done,
     InsStart, ControlInsecure, Insecure, InsDone
 };
 
@@ -65,6 +66,8 @@ const char* NameOf(Step s) {
     case Step::Fields:          return "fields";
     case Step::ControlPage:     return "control-page";
     case Step::Page:            return "page";
+    case Step::ControlPort:     return "control-port";
+    case Step::Port:            return "port";
     case Step::ControlRenew:    return "control-renew";
     case Step::Renew:           return "renew";
     case Step::Handoff:         return "hand-off";
@@ -80,8 +83,8 @@ const char* NameOf(Step s) {
 }
 
 bool IsControl(Step s) {
-    return s == Step::ControlAnnounce || s == Step::ControlFields || s == Step::ControlPage || s == Step::ControlRenew ||
-           s == Step::ControlInsecure;
+    return s == Step::ControlAnnounce || s == Step::ControlFields || s == Step::ControlPage || s == Step::ControlPort ||
+           s == Step::ControlRenew || s == Step::ControlInsecure;
 }
 
 // The step a control stands in front of: a control that fails says the step it guards.
@@ -90,6 +93,7 @@ const char* GuardedName(Step s) {
     case Step::ControlAnnounce: return "services-on";
     case Step::ControlFields:   return "fields";
     case Step::ControlPage:     return "page";
+    case Step::ControlPort:     return "port";
     case Step::ControlRenew:    return "renew";
     case Step::ControlInsecure: return "insecure";
     default:                    return NameOf(s);
@@ -139,6 +143,10 @@ void Release(Step s) {
         SetDefect(CR::rows::k2_red_no_publish, false);
         // The page took nothing while the defect was on; the switch's change is told to it (the state is published on every change).
         g_run.backOn = SetServices(false);
+        break;
+    case Step::ControlPort:
+        SetDefect(CR::rows::k2_red_no_port, false);
+        g_run.backOn = SetServices(false);   // as above: the page takes the port at the next publish
         break;
     case Step::ControlRenew:    SetDefect(CR::rows::k2_red_renew_keeps, false); break;
     case Step::ControlInsecure:
@@ -222,6 +230,30 @@ std::string FieldsFault(const std::string& names) {
 // The Players page reads the host's code as the state holds it.
 std::string PageFault(const std::string& code) {
     return ui::pause_players::dev::JoinCodeIs(code) ? std::string() : std::string("the page does not show the host's code");
+}
+
+// The Players page holds the open port the session has, which the run sets off the default: a fixed default would pass otherwise.
+std::string PortFault(uint16_t live) {
+    return ui::pause_players::dev::OpenPort() == live ? std::string() : std::string("the page does not hold the session's open port");
+}
+
+// The page is judged for the state's last publish: its code at the page step, its open port at the two port steps.
+void JudgePage(Step s) {
+    if (s == Step::Page) {
+        const std::string fault = PageFault(HC::Now().code);
+        if (fault.empty()) Conclude(s, RV::Outcome::Pass, "");
+        else Conclude(s, RV::Outcome::Fail, fault.c_str());
+        return;
+    }
+    const uint16_t live = HC::Now().openPort;
+    if (live == 0 || live == coop::net::kDefaultPort) {
+        Conclude(s, RV::Outcome::Invalid, "the session has no open port off the default, so the page's port proves nothing (run with --port)");
+        return;
+    }
+    const std::string fault = PortFault(live);
+    if (s == Step::ControlPort) ControlEnds(s, !fault.empty());
+    else if (fault.empty()) Conclude(s, RV::Outcome::Pass, "");
+    else Conclude(s, RV::Outcome::Fail, fault.c_str());
 }
 
 // New code was pressed and its answer is in: the code must be another one.
@@ -375,7 +407,14 @@ void Enter(Step s) {
         WaitForRenewAnswer();
         break;
     case Step::Page:
+    case Step::Port:
         // Judged once the control's end has turned the switch off and on again, which publishes the state (OnServicesTold).
+        if (!g_run.backOn) Conclude(s, RV::Outcome::Invalid, "the services switch could not be set");
+        break;
+    case Step::ControlPort:
+        // A publish with no port, made by the switch going off and on: the judge of port must say the page has none.
+        if (!SetDefect(CR::rows::k2_red_no_port, true)) { Conclude(s, RV::Outcome::Invalid, "a switch could not be set"); break; }
+        g_run.backOn = SetServices(false);
         if (!g_run.backOn) Conclude(s, RV::Outcome::Invalid, "the services switch could not be set");
         break;
     case Step::ControlRenew:
@@ -403,7 +442,7 @@ void Enter(Step s) {
         break;
     case Step::Done:
         g_run.finished = true;
-        Say(RV::Outcome::Pass, "every step passed, each control caught its defect: services-off, services-on, fields, page, renew, hand-off, off-mid-game, session-end");
+        Say(RV::Outcome::Pass, "every step passed, each control caught its defect: services-off, services-on, fields, page, port, renew, hand-off, off-mid-game, session-end");
         break;
     case Step::ControlInsecure:
         // The create carries a code pair for the cleartext master: the judge of insecure must name it.
@@ -523,13 +562,10 @@ void OnServicesTold() {
         });
         return;
     }
-    if (g_run.step != Step::Page) return;
+    const Step s = g_run.step;
+    if (s != Step::Page && s != Step::ControlPort && s != Step::Port) return;
     // Posted, so the state's own listeners have told the page first.
-    ue_wrap::game_thread::Post([] {
-        const std::string fault = PageFault(HC::Now().code);
-        if (fault.empty()) Conclude(Step::Page, RV::Outcome::Pass, "");
-        else Conclude(Step::Page, RV::Outcome::Fail, fault.c_str());
-    });
+    Later(s, [s] { JudgePage(s); });
 }
 
 // The host's own word that a client joined: the hand-off step's event.

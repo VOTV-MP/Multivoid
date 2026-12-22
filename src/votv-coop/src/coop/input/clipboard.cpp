@@ -59,7 +59,7 @@ bool SetMarker(const wchar_t* name) {
 
 }  // namespace
 
-CopyResult CopyText(const std::wstring& text, void (*onLabelDue)()) {
+CopyResult CopyText(const std::wstring& text, void (*onLabelDue)(), Wipe wipe) {
     HWND hwnd = static_cast<HWND>(game_window_proc::Hwnd());
     if (!hwnd) return CopyResult::Failed;
     if (!::OpenClipboard(hwnd)) return CopyResult::Busy;
@@ -84,11 +84,12 @@ CopyResult CopyText(const std::wstring& text, void (*onLabelDue)()) {
     }
     const ULONGLONG now = ::GetTickCount64();
     g_busySaid = false;
-    g_clearDue = now + kClearAfterMs;
+    g_clearDue = wipe == Wipe::AfterTime ? now + kClearAfterMs : 0;
     g_onLabelDue = onLabelDue;
     g_labelDue = onLabelDue ? now + kLabelAfterMs : 0;
     Recompute();
-    UE_LOGI("clipboard: copied, clear in %u ms", kClearAfterMs);
+    if (wipe == Wipe::AfterTime) UE_LOGI("clipboard: copied, clear in %u ms", kClearAfterMs);
+    else UE_LOGI("clipboard: copied, no clear");
     return CopyResult::Ok;
 }
 

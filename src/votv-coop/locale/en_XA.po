@@ -414,6 +414,10 @@ msgstr "[[%s m]]"
 msgid "%s server list address is not valid"
 msgstr "[[%s server list address is not valid]]"
 
+#, c-format
+msgid "%u (UDP)"
+msgstr "[[%u (UDP)]]"
+
 msgid "(Unstuck puts you on the nearest safe floor)"
 msgstr "[[(Unstuck puts you on the nearest safe floor)]]"
 
@@ -998,6 +1002,12 @@ msgstr "[[Free camera]]"
 
 msgid "Free camera: the host has not allowed this."
 msgstr "[[Free camera: the host has not allowed this.]]"
+
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
+msgstr "[[Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing.]]"
+
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting."
+msgstr "[[Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting.]]"
 
 #, c-format
 msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
@@ -1614,6 +1624,12 @@ msgstr "[[Points: %d]]"
 
 msgid "Points: not available yet"
 msgstr "[[Points: not available yet]]"
+
+msgid "Port to open"
+msgstr "[[Port to open]]"
+
+msgid "Port to open:"
+msgstr "[[Port to open:]]"
 
 msgid "Position and camera readout"
 msgstr "[[Position and camera readout]]"
@@ -3290,6 +3306,9 @@ msgstr "[[updated %ds ago]]"
 
 msgid "updated just now"
 msgstr "[[updated just now]]"
+
+msgid "usually not needed"
+msgstr "[[usually not needed]]"
 
 msgid "verified"
 msgstr "[[verified]]"

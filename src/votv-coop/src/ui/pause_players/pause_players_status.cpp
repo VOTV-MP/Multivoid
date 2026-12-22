@@ -1,8 +1,9 @@
 // ui/pause_players/pause_players_status.cpp -- the Players page's status lines under the band. See ui/pause_players/pause_players.h.
 //
 // Line 1: the player count and, for the host, the "Show in server browser" toggle. Line 2, host only: the join code, masked by
-// default, with Show, Copy and New code. The code's states are one stored value (SetJoinCode) applied at each build and open;
-// no character of a code reaches a log line. The reply line under these is the band's.
+// default, with Show, Copy and New code. Line 3, a host whose game listens on a port: the port to open in the router, with Copy.
+// The two are one stored value (SetJoinCode) applied at each build and open; no character of a code reaches a log line. The
+// reply line under these is the band's.
 
 #include "ui/pause_players/pause_players.h"
 
@@ -22,6 +23,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <cstdio>
 #include <string>
@@ -62,6 +64,10 @@ struct Widgets {
     void* retryBox = nullptr;
     void* retryBtn = nullptr;
     void* until = nullptr;         // the second line of an until-the-game-ends code
+    void* portRow = nullptr;       // label, port, Copy; collapsed with no port to open
+    void* portText = nullptr;
+    void* portCopyBox = nullptr;
+    void* portCopyBtn = nullptr;
 };
 Widgets g_w;
 
@@ -93,19 +99,38 @@ void OnShowClicked(void*, void*) {
     detail::StatusRefresh();
 }
 
-// The 2 s label restore of a successful copy, fired by the clipboard's tick.
+void RestoreCopyLabels() {
+    for (void* b : {g_w.copyBtn, g_w.portCopyBtn})
+        if (b) SetLabelOf(b, l10n::T("Copy"));
+}
+
+// The 2 s label restore of a successful copy, fired by the clipboard's tick. It holds one restore, the last copy's, so that one
+// restores both Copy buttons.
 void OnCopyLabelDue() {
-    if (!page_state::PageLive() || !g_w.copyBtn) return;
-    SetLabelOf(g_w.copyBtn, l10n::T("Copy"));
+    if (page_state::PageLive()) RestoreCopyLabels();
+}
+
+// What a Copy button says after its copy. The other button's label goes back: the clipboard no longer holds what it copied.
+void SayCopied(void* btn, CB::CopyResult r, const char* what) {
+    RestoreCopyLabels();
+    SetLabelOf(btn, r == CB::CopyResult::Ok ? l10n::T("Copied") : l10n::T("Try again"));
+    UE_LOGI("pause_players: copy of %s: %s", what, r == CB::CopyResult::Ok ? "copied"
+                                                  : r == CB::CopyResult::Busy ? "clipboard busy" : "failed");
 }
 
 void OnCopyClicked(void*, void*) {
     if (!page_state::PageShown() || g_view.state != CodeState::Code || g_view.code.empty()) return;
     // The drill's red says Ok without writing the clipboard.
     const CB::CopyResult r = dev::Red("clipboard") ? CB::CopyResult::Ok : CB::CopyText(Wide(g_view.code.c_str()), &OnCopyLabelDue);
-    SetLabelOf(g_w.copyBtn, r == CB::CopyResult::Ok ? l10n::T("Copied") : l10n::T("Try again"));
-    UE_LOGI("pause_players: copy of the join code: %s", r == CB::CopyResult::Ok ? "copied"
-                                                        : r == CB::CopyResult::Busy ? "clipboard busy" : "failed");
+    SayCopied(g_w.copyBtn, r, "the join code");
+}
+
+// The number alone: it is typed into a router's form. No secret, so it stays on the clipboard for as long as the router's page
+// takes to open.
+void OnPortCopyClicked(void*, void*) {
+    if (!page_state::PageShown() || g_view.openPort == 0) return;
+    const CB::CopyResult r = CB::CopyText(std::to_wstring(g_view.openPort), &OnCopyLabelDue, CB::Wipe::Never);
+    SayCopied(g_w.portCopyBtn, r, "the port");
 }
 
 void OnNewCodeClicked(void*, void*) {
@@ -126,6 +151,10 @@ void* SmallButton(void* hbox, void* donor, const char* label, float w, void** ou
     if (!WC::BindClicked(btn, onClick)) return nullptr;
     *outBox = box;
     return btn;
+}
+
+void SetTip(void* btn, const std::wstring& tip) {
+    ui::mod_settings::calls::SetText(btn, L"Widget", L"SetToolTipText", L"InToolTipText", tip.c_str());  // deslop: allow raw-string -- a reflected name of the game's own function, never shown
 }
 
 // Unreachable is retried by the announcer on its own schedule; the sentence says so. A refusal is the master's own word, said as the
@@ -198,8 +227,25 @@ bool BuildStatus(void* column, void* donorBtn) {
     // The tip tells what a code lets a stranger do; it sits on the three buttons, the only part of the line that takes a pointer.
     const std::wstring tip = Wide(l10n::T("Anyone with this code can find your game, and for an Open-port game, its address. "
                                           "Give it only to friends."));
-    for (void* b : {g_w.showBtn, g_w.copyBtn, g_w.newBtn})
-        ui::mod_settings::calls::SetText(b, L"Widget", L"SetToolTipText", L"InToolTipText", tip.c_str());  // deslop: allow raw-string -- a reflected name of the game's own function, never shown
+    for (void* b : {g_w.showBtn, g_w.copyBtn, g_w.newBtn}) SetTip(b, tip);
+
+    // Line 3: the port to open (host only), apart from the code area: a game with no code still listens on it.
+    g_w.portRow = NS::Spawn(L"HorizontalBox", column);
+    if (!g_w.portRow) return false;
+    if (void* s = NS::AddVFill(column, g_w.portRow, 0.f, NS::kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 6.f, 0.f, 0.f);
+    NS::AddText(g_w.portRow, Wide(l10n::T("Port to open:")).c_str(), 12, NS::Text(), NS::kJustLeft, 0.f);
+    g_w.portText = NS::AddText(g_w.portRow, L"", 12, NS::Value(), NS::kJustLeft, 0.f);
+    if (!g_w.portText) return false;
+    NS::SetSlotPadding(NS::SlotOf(g_w.portText), P::off::UHorizontalBoxSlot_Padding, 6.f, 0.f, 0.f, 0.f);
+    g_w.portCopyBtn = SmallButton(g_w.portRow, donorBtn, l10n::T("Copy"), 70.f, &g_w.portCopyBox, &OnPortCopyClicked);
+    if (!g_w.portCopyBtn) {
+        UE_LOGE("pause_players: the port line did not build or bind");
+        ForgetStatus();
+        return false;
+    }
+    SetTip(g_w.portCopyBtn, Wide(l10n::T("Friends outside your network can join only when this UDP port is forwarded to this PC "
+                                         "in your router. Friends on your own network or on a VPN need nothing.")));
     StatusRefresh();
     return true;
 }
@@ -215,6 +261,13 @@ void StatusRefresh() {
     const bool host = M::ViewerIsHost();
     E::SetWidgetVisibility(g_w.listedBox, host ? 0 : 1);
     if (host) NR::SetCheck(g_w.listedImage, coop::host_state::ListedState());
+
+    const bool portLine = host && g_view.openPort != 0 && !dev::Red("port");   // the drill's red draws no line
+    E::SetWidgetVisibility(g_w.portRow, portLine ? 0 : 1);
+    if (portLine) {
+        l10n::Fmt(buf, sizeof(buf), l10n::T("%u (UDP)"), static_cast<unsigned>(g_view.openPort));
+        E::SetWidgetText(g_w.portText, Wide(buf).c_str());
+    }
 
     const bool codeLine = host && g_view.state != CodeState::Empty;
     E::SetWidgetVisibility(g_w.codeBox, codeLine ? 0 : 1);
@@ -246,8 +299,18 @@ std::wstring CountTextNow() {
     return out;
 }
 
+uint16_t OpenPortNow() { return g_view.openPort; }
+void* PortCopyButtonNow() { return g_w.portCopyBtn; }
+
+std::wstring PortTextNow() {
+    std::wstring out;
+    if (g_w.portRow && ue_wrap::umg::WidgetVisibility(g_w.portRow) == uint8_t{0})
+        ui::mod_settings::calls::GetText(g_w.portText, L"TextBlock", L"GetText", out);
+    return out;
+}
+
 void StatusClose() {
-    if (g_w.copyBtn) SetLabelOf(g_w.copyBtn, l10n::T("Copy"));
+    RestoreCopyLabels();
 }
 
 void StatusSessionEnd() {
@@ -257,7 +320,7 @@ void StatusSessionEnd() {
 }
 
 void ForgetStatus() {
-    for (void* b : {g_w.listed, g_w.showBtn, g_w.copyBtn, g_w.newBtn, g_w.retryBtn})
+    for (void* b : {g_w.listed, g_w.showBtn, g_w.copyBtn, g_w.newBtn, g_w.retryBtn, g_w.portCopyBtn})
         if (b) WC::Unbind(b);
     g_w = Widgets{};
 }

@@ -7,7 +7,9 @@
 
 #include "hs_drill_detail.h"
 
+#include "coop/session/host_code.h"
 #include "coop/session/host_intent.h"
+#include "coop/session/host_start.h"
 #include "coop/session/host_state.h"
 #include "coop/session/rig_ready.h"
 #include "ui/native_screen.h"
@@ -112,6 +114,13 @@ HostVerdict HostTick(HostWalk& w, const HI::Tally& t, uint64_t frame, uint64_t n
         const bool holds = HI::HoldsGate();
         UE_LOGI("hs_drill: M7 the intent's gate hold at the end of round %u: %s", w.round, holds ? "STILL HELD" : "released");
         if (holds) return Say(HostEnd::Fail, "the host intent still holds the script gate with the session hosting");
+        if (PortRowArm()) {
+            const unsigned open = coop::host_code::Now().openPort;
+            const unsigned row = coop::host_start::PlayerListenPort();
+            if (open != row)
+                return Say(HostEnd::Fail, "the hosted session's open port is %u and the window's port row read %u", open, row);
+            UE_LOGI("hs_drill: the hosted session's open port is %u, as the window's port row read", open);
+        }
         if (w.round < (Rehost() ? 2u : 1u)) return Say(HostEnd::Return, "round %u is hosted", w.round);
         return Say(HostEnd::Pass, "the intent was consumed and the session is hosting (round %u, bound %u, armed %u%s)", w.round, t.bound,
                    t.armed, ExpectFallback() ? ", by address after the dead master" : "");

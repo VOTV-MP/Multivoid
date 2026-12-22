@@ -19,6 +19,14 @@ CFG_FLAG(hs_drill_host, "hs_drill_host", "dev", false, "VOTVCOOP_HS_DRILL_HOST",
     "control with the give-back skipped once) and then presses the window's Host "
     "(ui/host_session_settings), whose values are the net.lobby_* rows. PASS when the intent is consumed and `rig: READY hosting` follows, FAIL the moment it is "
     "dropped. With net.lobby_hosting automatic, net.lobby_listed on and the master down, the same walk is the dead-master arm.")
+CFG_FLAG(hs_drill_port, "hs_drill_port", "dev", false, "VOTVCOOP_HS_DRILL_PORT",
+    "With hs_drill_host: after the window's key steps the drill reads the window's port row under both answers of \"Hosted with\" "
+    "(greyed and \"usually not needed\" under Automatic, the port under Open port), leaves it on Open port with a picture of it in "
+    "coop-screenshots, and at hosting judges the session's open port against it. The run sets net.port off the default (mp.py "
+    "--port); on the default the drill is INVALID. Changes no setting.")
+CFG_FLAG(hs_drill_port_red, "hs_drill_port_red", "dev", false, "VOTVCOOP_HS_DRILL_PORT_RED",
+    "RED of the window's port row (with hs_drill_port): under Open port the window paints the default port whatever net.port says, "
+    "so with net.port off the default the walk must end FAIL (`under Open port the port row reads`). Changes no setting.")
 CFG_FLAG(hs_bind_red, "hs_bind_red", "dev", false, "VOTVCOOP_HS_BIND_RED",
     "RED of the host intent (coop/session/host_intent): the bind of an armed intent to the game's lib_C::loadLevel refuses, as if "
     "the game's load had not come from the armed Play, so the load drops the intent (`hs: intent dropped (loadLevel did not "

@@ -508,6 +508,11 @@ msgstr ""
 msgid "%s server list address is not valid"
 msgstr ""
 
+#: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
+#, c-format
+msgid "%u (UDP)"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "(Unstuck puts you on the nearest safe floor)"
 msgstr ""
@@ -1277,6 +1282,14 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Free camera: the host has not allowed this."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing. Change it in Settings > Multiplayer: Hosting."
 msgstr ""
 
 #: src/coop/session/host_code.cpp
@@ -2077,6 +2090,14 @@ msgstr ""
 
 #: src/ui/cheat_economy_pane.cpp
 msgid "Points: not available yet"
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Port to open"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_status.cpp
+msgid "Port to open:"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -4293,6 +4314,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "updated just now"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "usually not needed"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp

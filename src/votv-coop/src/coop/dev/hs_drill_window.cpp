@@ -1,6 +1,6 @@
 // coop/dev/hs_drill_window.cpp -- the key steps of the host walk's session window (see coop/dev/hs_drill.h and hs_drill_detail.h): what
 // a posted Enter and Escape do in the window's name box and with no box focused, and that a closing window gives the keyboard back
-// to the game's menu.
+// to the game's menu. With hs_drill_port, then, what the window's port row reads under each answer of "Hosted with".
 //
 // The instrument is a count of the game's own ui_menu_C::OnKeyDown calls with the key Escape (a post observer, registered only
 // when the walk is on). The main menu's save page answers Escape with nothing, so what the count proves is whether the menu HEARS
@@ -20,8 +20,12 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/hs_drill.h"
 #include "coop/dev/native_dialog_drill.h"
+#include "coop/net/protocol.h"   // kDefaultPort
 #include "coop/session/host_intent.h"
+#include "coop/session/host_start.h"
+#include "harness/screenshot.h"
 #include "ui/host_session_settings.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_keys.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/call.h"
@@ -32,6 +36,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/widget_focus.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -39,12 +44,18 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
 
 namespace coop::dev::hs_drill {
 
 bool WindowKeysOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_window_red);
+    return s;
+}
+
+bool PortRowFixed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::hs_drill_port_red);
     return s;
 }
 
@@ -66,12 +77,15 @@ constexpr uint64_t kSettlePasses = 30;      // the window's layout is given this
 constexpr int      kQuietPasses = 2;        // the drains after a key's hand-over that a "does not reach the menu" read waits out
 constexpr wchar_t  kTyped[] = L"hostwin";   // typed after the click in the name box
 
+constexpr int      kShotSettleTicks = 30;   // the ticks a repaint is given before the port row's picture
+
 // The legs, in order. A box leg clicks the name box, and Enter (or Escape) is posted to it. Close1 is the closing Escape with the
 // menu's keyboard give-back skipped once, Control a posted Escape the menu must not hear then; the walk presses the bar again
 // (Reopen1), Escape leaves the box again, Close2 is the closing Escape with the give-back made, and Heard one more Escape that
-// the menu must hear exactly once. The walk presses the bar a last time (Reopen2) and goes on to the Host press.
-enum class Phase { EnterInBox, EscapeInBox, Close1, Control, Reopen1, EscapeInBox2, Close2, Heard, Reopen2, Done };
-enum class Sub { Aim, Down, Up, WaitFocus, WaitText, PostKey, WaitKey };
+// the menu must hear exactly once. The walk presses the bar a last time (Reopen2), Port runs with hs_drill_port, and it
+// goes on to the Host press.
+enum class Phase { EnterInBox, EscapeInBox, Close1, Control, Reopen1, EscapeInBox2, Close2, Heard, Reopen2, Port, Done };
+enum class Sub { Aim, Down, Up, WaitFocus, WaitText, PostKey, WaitKey, ReadRow, WaitFlip, Shot };
 
 struct State {
     Phase    phase = Phase::EnterInBox;
@@ -89,6 +103,8 @@ struct State {
     uint32_t escBefore = 0;    // the menu's Escape count when the key was posted
     uint32_t unreadBefore = 0; // the menu's unreadable-key count at that moment
     uint64_t settleFrom = 0;   // the drain count when the window was seen open again, 0 before
+    unsigned answersRead = 0;  // the port row read under Automatic (1) and under Open port (2)
+    bool     wasOpen = false;  // the answer "Hosted with" showed before it was clicked
 } g;
 
 // The game's menu's OnKeyDown calls, counted by the post observer: Escape, and those whose key could not be read. The menu runs
@@ -161,46 +177,58 @@ void Next(Phase p, Sub s) {
     PC::Forget(g.aim);
 }
 
-// The click on the name box, the way a hand does it: aim, press, release. Done when the box holds the keyboard.
-WindowVerdict ClickBox(const char* leg, bool& focused) {
-    focused = false;
-    void* const box = HSS::NameBox();
-    if (!box) return Say(WindowEnd::Invalid, "%s: the window's name box is gone", leg);
+// A posted click on `w`, the way a hand does it: aim, press, release. `released` once the release is posted.
+WindowVerdict Click(const char* leg, void* w, const char* what, bool& released) {
+    released = false;
     switch (g.sub) {
         case Sub::Aim:
-            switch (PC::AimAtWidget(g.aim, box)) {
+            switch (PC::AimAtWidget(g.aim, w)) {
                 case PC::Aimed::NoWindow: return NoWindow();
-                case PC::Aimed::Covered:  return Say(WindowEnd::Invalid, "%s: the name box: %s", leg, PC::kCoveredText);
+                case PC::Aimed::Covered:  return Say(WindowEnd::Invalid, "%s: %s: %s", leg, what, PC::kCoveredText);
                 case PC::Aimed::Wait:
-                    if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "%s: the pointer never reached the name box", leg);
+                    if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "%s: the pointer never reached %s", leg, what);
                     return {};
                 case PC::Aimed::On: g.sub = Sub::Down; g.ticks = 0; return {};
             }
             return {};
         case Sub::Down:
-            switch (PC::PostDown(g.aim, box)) {
+            switch (PC::PostDown(g.aim, w)) {
                 case PC::Pressed::Sent:     g.sub = Sub::Up; g.ticks = 0; return {};
                 case PC::Pressed::Moved:    g.sub = Sub::Aim; return {};
                 case PC::Pressed::NoWindow: return NoWindow();
             }
             return {};
         case Sub::Up:
-            switch (PC::AwaitPress(g.aim, box, "the name box")) {
+            switch (PC::AwaitPress(g.aim, w, what)) {
                 case PC::Landing::Wait:   return {};
                 case PC::Landing::Lost:   g.sub = Sub::Aim; return {};
                 case PC::Landing::GaveUp: return Say(WindowEnd::Invalid, "%s: %s", leg, PC::kNeverPressedText);
                 case PC::Landing::Landed: break;
             }
             if (!PC::PostUp(g.aim)) return NoWindow();
-            g.sub = Sub::WaitFocus;
-            g.ticks = 0;
-            return {};
-        case Sub::WaitFocus:
-            if (HSS::NameFocused()) { focused = true; return {}; }
-            if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "%s: a click on the name box never gave it the keyboard", leg);
+            released = true;
             return {};
         default: return {};
     }
+}
+
+// The click on the name box. Done when the box holds the keyboard.
+WindowVerdict ClickBox(const char* leg, bool& focused) {
+    focused = false;
+    void* const box = HSS::NameBox();
+    if (!box) return Say(WindowEnd::Invalid, "%s: the window's name box is gone", leg);
+    if (g.sub == Sub::WaitFocus) {
+        if (HSS::NameFocused()) { focused = true; return {}; }
+        if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "%s: a click on the name box never gave it the keyboard", leg);
+        return {};
+    }
+    bool released = false;
+    const WindowVerdict v = Click(leg, box, "the name box", released);
+    if (released) {
+        g.sub = Sub::WaitFocus;
+        g.ticks = 0;
+    }
+    return v;
 }
 
 // The key is posted; this is asked every tick until the window procedure has handed it over and `passes` game-thread drains have
@@ -385,13 +413,13 @@ WindowVerdict HeardLeg() {
 }
 
 // The window opened again: its name reads as the first time. The first reopening goes on to the box legs, once the layout has had
-// its drains; the second ends the key steps.
+// its drains; the second ends the key steps, or goes on to the port row the same way.
 WindowVerdict ReopenLeg() {
     if (!HSS::IsOpen()) return {};
     if (const std::string now = HSS::NameText(); now != g.firstName)
         return Say(WindowEnd::Fail, "the window opened again with the name '%s', not the answers it first opened with ('%s')",
                    now.c_str(), g.firstName.c_str());
-    if (g.phase == Phase::Reopen2) {
+    if (g.phase == Phase::Reopen2 && !PortRowArm()) {
         UE_LOGI("hs_drill: window: opened again, the name box reads '%s' as it did the first time", g.firstName.c_str());
         g.phase = Phase::Done;
         return Say(WindowEnd::Done, "the window's key steps are done");
@@ -399,8 +427,72 @@ WindowVerdict ReopenLeg() {
     if (g.settleFrom == 0) g.settleFrom = GT::DrainSerial();
     if (GT::DrainSerial() < g.settleFrom + kSettlePasses) return {};
     UE_LOGI("hs_drill: window: opened again, the name box reads '%s' as it did the first time", g.firstName.c_str());
-    Next(Phase::EscapeInBox2, Sub::Aim);
+    Next(g.phase == Phase::Reopen2 ? Phase::Port : Phase::EscapeInBox2, g.phase == Phase::Reopen2 ? Sub::ReadRow : Sub::Aim);
     return {};
+}
+
+// The port row under one answer of "Hosted with": live and reading `port` under Open port, greyed and "usually not needed" under
+// Automatic. The rig reads its UI in English.
+WindowVerdict JudgePortRow(bool open, unsigned port) {
+    void* const value = HSS::PortValue();
+    const std::optional<bool> live = ue_wrap::umg::WidgetIsEnabled(value);
+    std::wstring text;
+    if (!live || !ui::mod_settings::calls::GetText(value, L"TextBlock", L"GetText", text))
+        return Say(WindowEnd::Invalid, "the port row's value could not be read");
+    const std::wstring expected = open ? std::to_wstring(port) + L" (UDP)" : std::wstring(L"usually not needed");
+    const char* const answer = open ? "Open port" : "Automatic";
+    if (text != expected || *live != open)
+        return Say(WindowEnd::Fail, "under %s the port row reads '%ls' and is %s; it must read '%ls' and be %s", answer, text.c_str(),
+                   *live ? "live" : "greyed", expected.c_str(), open ? "live" : "greyed");
+    UE_LOGI("hs_drill: window: under %s the port row reads '%ls' and is %s", answer, text.c_str(), open ? "live" : "greyed");
+    return {};
+}
+
+// The port row is read under both answers, "Hosted with" cycled between them by posted clicks. The run sets the port off the
+// default, or a row with a fixed number would pass. The leg leaves the window on Open port, with a picture of it, for the
+// walk's Host press.
+WindowVerdict PortLeg() {
+    if (!HSS::IsOpen()) return Say(WindowEnd::Fail, "the window closed while its port row was read");
+    void* const button = HSS::HostingButton();
+    if (!button) return Say(WindowEnd::Invalid, "the window has no Hosted with button");
+    switch (g.sub) {
+        case Sub::ReadRow: {
+            const unsigned port = coop::host_start::PlayerListenPort();
+            if (port == coop::net::kDefaultPort)
+                return Say(WindowEnd::Invalid, "net.port is the default, so the row proves nothing (run with mp.py --port)");
+            const bool open = HSS::OpenPortChosen();
+            const WindowVerdict v = JudgePortRow(open, port);
+            if (v.end != WindowEnd::Going) return v;
+            g.answersRead |= open ? 2u : 1u;
+            g.wasOpen = open;
+            g.sub = open && g.answersRead == 3u ? Sub::Shot : Sub::Aim;
+            g.ticks = 0;
+            PC::Forget(g.aim);
+            return {};
+        }
+        case Sub::Aim:
+        case Sub::Down:
+        case Sub::Up: {
+            bool released = false;
+            const WindowVerdict v = Click("the port row", button, "the Hosted with button", released);
+            if (released) {
+                g.sub = Sub::WaitFlip;
+                g.ticks = 0;
+            }
+            return v;
+        }
+        case Sub::WaitFlip:
+            if (HSS::OpenPortChosen() != g.wasOpen) g.sub = Sub::ReadRow;
+            else if (++g.ticks >= kBoundTicks) return Say(WindowEnd::Invalid, "the click on Hosted with never cycled its answer");
+            return {};
+        case Sub::Shot:
+            if (++g.ticks < kShotSettleTicks) return {};
+            // A picture for a person; the row's verdict is its text and its state.
+            if (!harness::screenshot::CaptureNamed(L"host-window-port.png")) UE_LOGW("hs_drill: the window's picture was not taken");
+            g.phase = Phase::Done;
+            return Say(WindowEnd::Done, "the window's key steps and its port row are done");
+        default: return {};
+    }
 }
 
 }  // namespace
@@ -436,6 +528,7 @@ WindowVerdict WindowTick(void* menu) {
         case Phase::Heard:        return HeardLeg();
         case Phase::Reopen1:
         case Phase::Reopen2:      return ReopenLeg();
+        case Phase::Port:         return PortLeg();
         case Phase::Done:         return Say(WindowEnd::Done, "done");
     }
     return {};

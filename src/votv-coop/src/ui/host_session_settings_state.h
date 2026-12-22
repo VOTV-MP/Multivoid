@@ -41,6 +41,7 @@ extern void* g_whoBtn;       // Who may join: Anyone / Password
 extern void* g_hostingBtn;   // Hosted with: Automatic / Open port
 extern void* g_listedBtn;    // Show in the server browser
 extern void* g_listedImage;
+extern void* g_portText;     // Port to open: the port of an Open port game, read only
 extern TF::Field* g_pwField;
 extern TF::Field* g_nameField;
 

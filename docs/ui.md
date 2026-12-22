@@ -72,6 +72,9 @@ nothing, so only the Host button hosts:
   server list is how friends find it. Not listed is not unregistered: the game still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so a friend with the join code can join `[?]`. With Online services off nothing registers.
 - Hosted with: Automatic, where the server list introduces friends with no setup, or Open port, where friends
   connect straight to a forwarded port.
+- Port to open: the UDP port (`net.port`) an Open port game listens on, as plain text the window never writes; for
+  Automatic the row is greyed and reads "usually not needed", since such a game needs a port only when it falls back to
+  hosting by address `[?]`.
 
 Host first checks what would refuse the session (the substrate, the ICE policy) and shows it on the window's status
 line with nothing started. Then it records a host intent (`coop/session/host_intent`) and runs the game's own Play.
@@ -230,7 +233,9 @@ number, so a slot that changes hands drops the pick. For the picked player the v
 row, and the two that cannot be undone, ban and cremate, take a second press. Each acts through the same command line a typed
 command would (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `banid #<n>`, `cremate #<n>`), and the host's reply shows under the
 buttons. Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
-Show, Copy and New code, and a switch for whether the game is listed `[?]`.
+Show, Copy and New code, and a switch for whether the game is listed `[?]`. While the game listens on a port (Open port,
+or Automatic fallen back to hosting by address) the host also reads the port to open, with a Copy that puts the number
+alone on the clipboard and, unlike the code's, leaves it there `[?]`.
 
 Its **World rules** button, beside Back, opens "Rules of this world" for every player (`ui/world_rules_window`). On the left
 are the co-op rules: the host's replicated server settings, in the Settings section's order and words, following the host's

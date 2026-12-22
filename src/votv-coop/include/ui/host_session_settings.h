@@ -4,8 +4,8 @@
 // THE FLOW. The player picks a save on the game's Start game screen and presses the host bar on it (ui/host_bar). This window
 // stands over that screen, in the dialogs' frame (ui/native_window_frame) on the viewport through ui/native_surface, with the
 // five answers: the session's name, who may join (anyone, or with a password), whether an Open port game shows in the server
-// browser, and how it is hosted (Automatic, or an Open port). The menu's switcher is never written, so the Start game screen
-// stays as it was under the window. The window is modal: the scrim takes every click, and Escape and Enter reach the window
+// browser, and how it is hosted (Automatic, or an Open port). Under them it reads, and never writes, the port an Open port game
+// will listen on (net.port). The menu's switcher is never written, so the Start game screen stays as it was under the window. The window is modal: the scrim takes every click, and Escape and Enter reach the window
 // first. Escape or Enter in a text box only leaves the box (its text stays); with no box focused Escape is Back and Enter does
 // nothing, so the Host button is the only way to host. Host checks what can be refused, arms the host intent
 // (coop/session/host_intent), closes the window and runs the game's own Play on the selected save; Back closes the window and
@@ -37,5 +37,11 @@ void* HostButton();
 void* NameBox();
 bool NameFocused();
 std::string NameText();
+
+// For a drill, game thread: the "Hosted with" button, whether it reads Open port, and the port row's value (each null or false
+// while the window is not open).
+void* HostingButton();
+bool OpenPortChosen();
+void* PortValue();
 
 }  // namespace ui::host_session_settings

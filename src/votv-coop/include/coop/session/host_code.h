@@ -35,7 +35,7 @@ struct View {
     bool        renewBusy = false;      // a renew is in flight: the New code button is disabled
     bool        canRenew = false;       // New code is offered: a Code, services on, a master that is not cleartext
     bool        canRetry = false;       // Retry is offered: Unreachable or Refused, with something to run again, services on
-    uint16_t    openPort = 0;           // the UDP port a Direct listener of ours listens on; 0 for an Automatic game
+    uint16_t    openPort = 0;           // our Direct listener's UDP port; 0 without one (Automatic, until it falls back to by address)
 };
 
 const char* StateName(State s);

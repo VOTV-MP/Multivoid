@@ -23,6 +23,7 @@
 //   listed     the toggle hides and re-lists the game
 //   highlight  the Players button's tint and its label's colour equal Help & Info's at each of 20 label changes
 //   ownmic     the own row's check mutes and unmutes the microphone; with none open the check goes, and the card and one hint say so
+//   port       the port line names the listening port, set off the default; its Copy puts the number alone on the clipboard
 // The two-peer arms (restore, volume, valuebox, perm, right, sessionend, identity, look) are told in pause_players_drill_peers.cpp.
 // Each `<arm>_red` switches off the production path the arm tests and must say FAIL at the event that decides it.
 

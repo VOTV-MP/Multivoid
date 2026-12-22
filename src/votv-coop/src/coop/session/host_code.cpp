@@ -62,7 +62,7 @@ struct Core {
     std::string prevCode;      // the last code this session showed: "changed" is said only when a later Code differs from it
     std::string masterUrl;     // the master this host announces to, for the services-off and cleartext questions
     bool active = false;       // a hosted session began and has not ended
-    uint16_t openPort = 0;     // the port our Direct listener is on, listed or hidden (0: Automatic); the closed-port notice needs one
+    uint16_t openPort = 0;     // our Direct listener's port, listed or hidden (0: none, brokered); the closed-port notice needs one
     bool hintedFirst = false;  // "your code is in the pause menu" was said this session
     bool untilGameEnds = false;
     bool renewBusy = false;
@@ -236,9 +236,12 @@ View Build(const Core& c) {
 void Publish(const View& v, uint32_t gen) {
     // The drill's control-page defect: the page never sees the code, so the judge of the page step must say it is behind.
     if (v.state == State::Code && coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_no_publish)) return;
-    ue_wrap::game_thread::Post([v, gen] {
+    View told = v;
+    // The drill's control-port defect: the page is told no port.
+    if (coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_no_port)) told.openPort = 0;
+    ue_wrap::game_thread::Post([told, gen] {
         if (gen != g_gen.load()) return;   // the session it was made for has ended
-        changed.Call(v);
+        changed.Call(told);
     });
 }
 

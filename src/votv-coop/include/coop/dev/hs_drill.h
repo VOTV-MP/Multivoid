@@ -9,7 +9,7 @@
 //                                name box, Escape closing the window and the menu's keyboard given back, shown with a control),
 //                                the window's Host: PASS at consumed plus `rig: READY hosting` with no surface held;
 //                                FAIL at a drop, a failed host notice or a gate hold left after the consume (hs_drill_host.cpp).
-//   arms of the host walk        hs_force_early_return, hs_drill_version_back, hs_drill_rehost, hs_drill_expect_fallback.
+//   arms of the host walk        hs_force_early_return, hs_drill_version_back, hs_drill_rehost, hs_drill_expect_fallback, hs_drill_port.
 //   new save (hs_drill_newsave)  the game's create form: hs_drill_newsave.cpp.
 // Every verdict is decided at its event and said once as `rig: VERDICT hs-drill DONE -- <reason>`; a bound ends INVALID only.
 // DEV-ONLY: it posts messages into the game window and loads a save.
@@ -23,5 +23,9 @@ void Tick();
 
 // RED of the host window's keys (hs_drill_window_red): the window's Escape and Enter handler is to do nothing. One latched read.
 bool WindowKeysOff();
+
+// RED of the window's port row (hs_drill_port_red): under Open port the row is to read the default port, not net.port. One latched
+// read.
+bool PortRowFixed();
 
 }  // namespace coop::dev::hs_drill

@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/hs_drill.h"          // the drill's red-arm seam
 #include "coop/net/lobby_password.h"    // the password the lock mints
+#include "coop/net/protocol.h"          // kDefaultPort, for the drill's red
 #include "coop/session/host_intent.h"
 #include "coop/session/host_start.h"
 #include "coop/session/host_state.h"
@@ -39,6 +40,7 @@ void* g_whoBtn   = nullptr;
 void* g_hostingBtn = nullptr;
 void* g_listedBtn  = nullptr;
 void* g_listedImage = nullptr;
+void* g_portText = nullptr;
 TF::Field* g_pwField   = nullptr;
 TF::Field* g_nameField = nullptr;
 
@@ -49,6 +51,7 @@ void ReleaseScreen() {
     for (void* b : {g_backBtn, g_hostBtn, g_whoBtn, g_hostingBtn, g_listedBtn}) ue_wrap::widget_click::Unbind(b);
     g_backBtn = nullptr; g_hostBtn = nullptr; g_whoBtn = nullptr; g_hostingBtn = nullptr; g_listedBtn = nullptr;
     g_listedImage = nullptr;
+    g_portText = nullptr;
     g_status = nullptr;
 }
 }  // namespace detail
@@ -129,6 +132,16 @@ void Repaint() {
     NR::SetValueText(g_hostingBtn, g_direct ? Wide(l10n::T("Open port")).c_str() : Wide(l10n::T("Automatic")).c_str());
     NR::SetCheck(g_listedImage, g_direct ? g_listed : true);
     U::SetWidgetEnabled(g_listedBtn, g_direct);
+    // The port an Open port game will listen on. An Automatic game needs one only when it falls back to hosting by address, so its
+    // row stays, greyed, and says "usually"; the window keeps its size.
+    char port[64];
+    if (g_direct) {
+        // The drill's red arm paints the default port whatever net.port says.
+        const uint16_t listen = coop::dev::hs_drill::PortRowFixed() ? coop::net::kDefaultPort : coop::host_start::PlayerListenPort();
+        l10n::Fmt(port, sizeof(port), l10n::T("%u (UDP)"), static_cast<unsigned>(listen));
+    }
+    E::SetWidgetText(g_portText, Wide(g_direct ? port : l10n::T("usually not needed")).c_str());
+    U::SetWidgetEnabled(g_portText, g_direct);
 }
 
 // Turning the lock on mints a password at once (an empty box at this moment is how "1234" happens), but only when the box is
@@ -371,5 +384,11 @@ void* NameBox() { return TF::Box(g_nameField); }
 bool NameFocused() { return TF::Focused(g_nameField); }
 
 std::string NameText() { return TF::Text(g_nameField); }
+
+void* HostingButton() { return g_hostingBtn; }
+
+bool OpenPortChosen() { return g_surface.valid() && g_direct; }
+
+void* PortValue() { return g_portText; }
 
 }  // namespace ui::host_session_settings

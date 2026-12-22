@@ -480,6 +480,7 @@ void OnHostCodeChanged(const coop::host_code::View& v) {
     view.renewBusy = v.renewBusy;
     if (v.canRenew) view.renew = [] { coop::host_code::Renew(); };
     if (v.canRetry) view.retry = [] { coop::host_code::Retry(); };
+    view.openPort = v.openPort;
     SetJoinCode(view);
 }
 
@@ -515,6 +516,9 @@ void* CopyButton() { return detail::CopyButtonNow(); }
 void* WorldRulesButton() { return g_pageBuilt ? g_page.rulesButton : nullptr; }
 bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
+uint16_t OpenPort() { return detail::OpenPortNow(); }
+std::wstring PortLine() { return detail::PortTextNow(); }
+void* PortCopyButton() { return detail::PortCopyButtonNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
 void* RightButton() { return detail::RightButtonNow(); }
 std::wstring RightLabel() { return detail::RightLabelNow(); }

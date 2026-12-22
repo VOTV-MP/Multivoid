@@ -1,5 +1,5 @@
 // coop/dev/pause_players_drill_solo.cpp -- the arms the host runs alone on the Players page: open, perf, stale, armtwice,
-// reconcile, resume, joinleave, clipboard, listed, highlight and ownmic. See coop/dev/pause_players_drill.h.
+// reconcile, resume, joinleave, clipboard, listed, highlight, ownmic and port. See coop/dev/pause_players_drill.h.
 
 #include "pause_players_drill_detail.h"
 
@@ -8,7 +8,9 @@
 #include "coop/commands/command_sync.h"
 #include "coop/dev/posted_click.h"
 #include "coop/input/clipboard.h"
+#include "coop/net/protocol.h"   // kDefaultPort
 #include "coop/notice/hint_feed.h"
+#include "coop/session/host_code.h"
 #include "coop/session/host_state.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/mod_settings/mod_settings.h"
@@ -586,6 +588,41 @@ const Step kOwnMic[] = {PP_PRE, PP_OPENPAGE,
     {"the mute to be judged", &OwnMuted, kBoundMs}, {"the mute check to take a second press", &PressOwnMute, kBoundMs},
     {"the second press to be judged", &OwnUnmuted, kBoundMs}, {"the devices to reopen without a microphone", &OwnMissing, kBoundMs},
     {"the hint feed's line", &OwnToldOnce, kBoundMs}};
+
+// ---- port ------------------------------------------------------------------------------------------------------------------
+// The line is read from its widget and must name the port the hosted session listens on, which the run sets off the default: on
+// the default port a line with a fixed number would pass too.
+
+unsigned LivePort() { return coop::host_code::Now().openPort; }
+
+Res PortJudge() {
+    const unsigned live = LivePort();
+    if (live == 0 || live == coop::net::kDefaultPort) {
+        Invalid("the session has no open port off the default, so the line proves nothing (host on an Open port with --port)");
+        return Res::Wait;
+    }
+    const std::wstring line = Dev::PortLine();
+    if (line != std::to_wstring(live) + L" (UDP)") {
+        FinishF(RV::Outcome::Fail, "the page's port line reads '%ls' and the session listens on %u", line.c_str(), live);
+        return Res::Wait;
+    }
+    ShotNow(L"pause-players-port.png");   // a picture for a person; the verdict is the line's text and the clipboard
+    return Res::Done;
+}
+
+Res PressPortCopy() { return Press(Dev::PortCopyButton(), "the port's Copy button"); }
+
+Res PortCopyJudge() {
+    const std::optional<std::wstring> text = ClipboardText();
+    if (!text) return Res::Wait;
+    if (*text != std::to_wstring(LivePort())) {
+        Fail("after the port's Copy the clipboard does not hold the port number alone");
+        return Res::Wait;
+    }
+    FinishF(RV::Outcome::Pass, "the page read port %u and its Copy put the number alone on the clipboard", LivePort());
+    return Res::Wait;
+}
+
 const Step kOpen[] = {PP_PRE, PP_OPENPAGE,
     {"the menu's resume", &OpenCallResume, kBoundMs}, {"the resume watch to fire", &OpenJudge, kBoundMs}};
 const Step kPerf[] = {PP_PRE, PP_OPENPAGE, {"the cost samples", &PerfJudge, kBoundMs}};
@@ -624,6 +661,10 @@ const Step kListed[] = {PP_PRE, PP_OPENPAGE,
 const Step kHighlight[] = {PP_PRE, {"the label observer", &HighlightArm, kBoundMs},
     {"20 changes of Help & Info's label colour", &HighlightJudge, kBlinkBoundMs, nullptr, false, &HighlightBound}};
 
+const Step kPort[] = {PP_PRE, PP_OPENPAGE,
+    {"the port line to be judged", &PortJudge, kBoundMs}, {"the port's Copy to take a press", &PressPortCopy, kBoundMs},
+    {"the port on the clipboard", &PortCopyJudge, kBoundMs}};
+
 struct Arm {
     const char* name;
     const Step* steps;
@@ -634,7 +675,8 @@ struct Arm {
 const Arm kArms[] = {ARM("open", kOpen), ARM("perf", kPerf), ARM("stale", kStale), ARM("armtwice", kArm), ARM("armkeep", kArm),
                      ARM("armtwice_crem", kArmCrem),
                      ARM("reconcile", kReconcile), ARM("resume", kResume), ARM("joinleave", kJoinLeave),
-                     ARM("clipboard", kClipboard), ARM("listed", kListed), ARM("highlight", kHighlight), ARM("ownmic", kOwnMic)};
+                     ARM("clipboard", kClipboard), ARM("listed", kListed), ARM("highlight", kHighlight), ARM("ownmic", kOwnMic),
+                     ARM("port", kPort)};
 
 }  // namespace
 
