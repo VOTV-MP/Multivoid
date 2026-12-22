@@ -478,6 +478,11 @@ msgstr ""
 msgid "%s (now: not allowed)"
 msgstr ""
 
+#: src/ui/voice_lines.cpp
+#, c-format
+msgid "%s (radio)"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 #, c-format
 msgid "%s (without passwords)"
@@ -1769,6 +1774,10 @@ msgstr ""
 msgid "No game with this code on the selected server list."
 msgstr ""
 
+#: src/ui/voice_lines.cpp
+msgid "No microphone"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid "No microphone -- voice is receive-only."
 msgstr ""
@@ -2039,7 +2048,7 @@ msgstr ""
 msgid "Play voices through the game's sound"
 msgstr ""
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/voice_lines.cpp
 msgid "Player"
 msgstr ""
 
@@ -3388,10 +3397,6 @@ msgstr ""
 msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
 msgstr ""
 
-#: src/ui/voice_icons.cpp
-msgid "Voice disconnected"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice icon"
 msgstr ""
@@ -3567,6 +3572,18 @@ msgstr ""
 msgid "Yes, forget them"
 msgstr ""
 
+#: src/ui/voice_lines.cpp
+msgid "You"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You (radio)"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You (whisper)"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "You are banned from this server."
 msgstr ""
@@ -3681,6 +3698,10 @@ msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
 msgid "Your last print is still running."
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "Your microphone is muted"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

@@ -30,11 +30,9 @@ namespace E = ue_wrap::engine;
 namespace {
 
 // Published snapshot (written by Update on the game thread, read by ui::nameplate_widget on
-// the game thread, with the bubble inside it). g_count mirrors g_snap.count as a lock-free HasAny() fast-path so
-// the HUD's per-frame voice-badge check never takes the mutex.
+// the game thread, with the bubble inside it).
 std::mutex        g_mu;
 Snapshot          g_snap;
-std::atomic<int>  g_count{0};
 
 // Per-player plate visibility. ALL of it is atomic, any-thread by construction: the local pref
 // is read by the render thread (the Settings > Multiplayer: Nameplates row), and the per-slot store is written by game-thread
@@ -75,11 +73,8 @@ float DistanceScale(float distCm) {
 }
 
 void Publish(const Snapshot& s) {
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_snap = s;
-    }
-    g_count.store(s.count, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_snap = s;
 }
 
 }  // namespace
@@ -181,10 +176,6 @@ void GetSnapshot(Snapshot& out) {
     out = g_snap;
 }
 
-bool HasAny() {
-    return g_count.load(std::memory_order_relaxed) > 0;
-}
-
 // ---- the per-player visibility pref (see header) ----
 
 void SetInitialLocalVisible(bool visible) {
@@ -242,8 +233,7 @@ void ResetSlots() {
     // event_feed::OnSessionStart on the BRINGUP thread, and the leave-world funnel in
     // net_pump on the game thread. The bringup one is the correctness edge -- a peer's pref
     // arrives with its Join, before its roster row exists, so a slot that never became
-    // occupied would otherwise carry the pref into the next session. The funnel one keeps a
-    // stale plate from re-activating the HUD in the menu through hud::IsActive().
+    // occupied would otherwise carry the pref into the next session.
     for (auto& h : g_hiddenBySlot) h.store(false, std::memory_order_relaxed);
 }
 

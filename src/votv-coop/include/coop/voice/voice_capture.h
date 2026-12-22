@@ -75,6 +75,9 @@ public:
     void  BurstFrames(int frames, bool radio);
     // The last burst's frames are all made and its stop marker is too (true before any burst).
     bool  BurstIdle() const { return burstLeft_.load(std::memory_order_acquire) == 0 && !transmitting_.load(std::memory_order_relaxed); }
+    // Any of the three talk keys is down now, behind the same gates a frame reads them through, or a developer burst
+    // waits. Answers with no device open. Any thread.
+    bool  TalkKeyHeld() const;
     float MicLevelDb() const { return levelDb_.load(std::memory_order_relaxed); }
     void  SetMuted(bool m) { muted_.store(m, std::memory_order_relaxed); }
     bool  Muted() const { return muted_.load(std::memory_order_relaxed); }
@@ -97,6 +100,12 @@ public:
     static std::vector<std::string> EnumerateDevices();
 
 private:
+    // The talk keys as they read now.
+    struct TalkKeys {
+        bool foreground = false;  // our window has the focus (always, in tone mode): the whole voice stands behind it
+        bool ptt = false, whisper = false, radio = false;  // held, and no text field of ours owns the keys
+    };
+    TalkKeys ReadTalkKeys() const;
     void ProcessFrame(const int16_t* samples);  // one 960-sample frame through the state machine
     void EmitStop();
     void PushFrame(const EncodedFrame& f);

@@ -181,7 +181,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         ui::atlas_watch::OnFrame();
         ui::overlay_texture_probe::OnFrame();  // dev probe of CreateTextureFromBgra; silent unless armed
 
-        // The always-on passive HUD (the voice indicators and the content lines), drawn first so the
+        // The passive HUD pass (the camera hint and the content lines), drawn first so the
         // surfaces sit on top; it never captures input. Suppressed under the native pause menu,
         // which our pass would otherwise draw over.
         if (ui::hud::IsActive() && !PauseMenuOpen() && !CoverUp()) ui::hud::Render();

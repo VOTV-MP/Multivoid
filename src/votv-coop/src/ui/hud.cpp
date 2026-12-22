@@ -6,13 +6,8 @@
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
-#include "coop/player/nameplate.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/roster.h"   // the radio list's names
 #include "coop/player/vidcam_hint.h"
-#include "coop/voice/voice_chat.h"
 #include "ui/scale.h"
-#include "ui/voice_icons.h"
 
 #include "imgui.h"
 #include "l10n/l10n.h"
@@ -20,7 +15,6 @@
 #include <algorithm>
 #include <cfloat>
 #include <cstdint>
-#include <cstdio>
 
 namespace ui::hud {
 namespace {
@@ -115,7 +109,6 @@ bool IsActive() {
     return coop::dev::object_overlay::IsEnabled() ||
            coop::dev::ragdoll_bone_overlay::IsEnabled() ||
            coop::content_policy::offer::MoreOffered() || coop::content_policy::transfer_hud::Active() ||
-           coop::voice_chat::Enabled() ||  // the local mic indicator works before a join too
            coop::vidcam_hint::Current() != ue_wrap::video_camera::View::None;
 }
 
@@ -169,59 +162,6 @@ void DrawContentLines() {
     }
 }
 
-// The local voice indicator: a compact bottom-left icon (talking, whispering, muted,
-// disconnected; push-to-talk idle shows nothing). Reads the published snapshot, since this
-// runs on the render thread and the live chain walks game-thread state.
-void DrawLocalVoiceIcon() {
-    coop::voice_chat::UiSnapshot vs;
-    coop::voice_chat::GetUiSnapshot(vs);
-    if (!vs.enabled || !vs.started) return;
-    const auto icon = static_cast<coop::voice_chat::VoiceIcon>(vs.localIcon);
-    if (icon == coop::voice_chat::VoiceIcon::None) return;
-    // Hide the disconnected badge when solo: a lone host or client has not failed at anything,
-    // there is nobody to talk to yet, and the no-signal glyph was noise that vanished the instant
-    // a peer joined. With a peer present the icon means a real transport-down state.
-    if (icon == coop::voice_chat::VoiceIcon::Disconnected && !coop::nameplate::HasAny()) return;
-    const ImGuiIO& io = ImGui::GetIO();
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();  // under every window
-    // Offset right of the left edge so it clears the game's native bottom-left vitals column (the
-    // food and stamina icons and their numbers); a compact badge near the bottom edge.
-    ui::voice_icons::Draw(dl, ImVec2(S(170.f), io.DisplaySize.y - S(36.f)), S(28.f), icon, 0.9f);
-}
-
-// The radio list: down the left edge, a sounding speaker and the name of each other player heard over the radio right
-// now, in slot order. Reads the voice and roster snapshots, as this runs on the render thread.
-void DrawRadioList() {
-    coop::voice_chat::UiSnapshot vs;
-    coop::voice_chat::GetUiSnapshot(vs);
-    if (!vs.enabled || !vs.started) return;
-    bool any = false;
-    for (uint8_t on : vs.onRadio) any = any || on;
-    if (!any) return;
-    coop::roster::Snapshot rs;
-    coop::roster::GetSnapshot(rs);
-    const ImGuiIO& io = ImGui::GetIO();
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    ImFont* font = ImGui::GetFont();
-    const float px = S(17.f), icon = S(22.f), row = S(28.f);
-    float y = io.DisplaySize.y * 0.38f;
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        if (!vs.onRadio[slot]) continue;
-        const char* nick = nullptr;
-        for (int i = 0; i < rs.count; ++i)
-            if (rs.rows[i].slot == slot) nick = rs.rows[i].nick;
-        char fallback[32];
-        if (!nick || !nick[0]) {
-            std::snprintf(fallback, sizeof(fallback), "%s %d", l10n::T("Player"), slot + 1);
-            nick = fallback;
-        }
-        ui::voice_icons::Draw(dl, ImVec2(S(26.f), y + row * 0.5f), icon, coop::voice_chat::VoiceIcon::Radio, 0.95f);
-        TextOutlined(dl, font, px, ImVec2(S(44.f), y + (row - px) * 0.5f), IM_COL32(255, 236, 200, 240),
-                     IM_COL32(0, 0, 0, 210), nick);
-        y += row;
-    }
-}
-
 // The dev ragdoll skeleton overlay: bone-to-parent lines and joint dots for every active
 // ragdoll body. Orange is the local player's own native ragdoll; cyan a remote peer's mirror
 // body.
@@ -261,8 +201,6 @@ void DrawRagdollBones() {
 void Render() {
     DrawObjectOverlay();   // first: debug labels sit UNDER the rest
     DrawRagdollBones();    // skeleton lines too
-    DrawLocalVoiceIcon();
-    DrawRadioList();
     DrawVidcamHint();
     DrawContentLines();
 }

@@ -10,9 +10,9 @@
 // listener and speaker positions for the mixer, and walks the mute-key and VoiceState edges.
 // The rest of the surface is the wire and teardown entries declared below.
 //
-// The icon surfaces (nameplate, Players page, HUD) read PeerVoiceStateFor and LocalVoiceState,
-// derived client-side from decoded frames. Game thread throughout: the audio threads live
-// inside capture and playback and see only PODs.
+// The nameplates and the Players page read PeerVoiceStateFor, the voice panel and the HUD's voice
+// lines the UiSnapshot, all derived client-side from decoded frames. Game thread throughout: the
+// audio threads live inside capture and playback and see only PODs.
 
 #pragma once
 
@@ -28,15 +28,14 @@ namespace coop::net { class Session; }
 namespace coop::voice_chat {
 
 // The one-icon-per-surface priority enum, ported from Simple Voice Chat's render events.
-// Shared by the nameplate, the Players page and the local HUD.
+// Shared by the nameplate, the voice panel and the HUD's voice lines.
 enum class VoiceIcon : uint8_t {
     None = 0,
     Talking,
     Whispering,
-    Disconnected,  // voice transport down (local HUD only for now)
     Disabled,      // peer turned the module off
     MicMuted,
-    Radio,         // on the radio: this player's own transmission, and the HUD's radio list
+    Radio,         // on the radio: this player's own transmission
 };
 
 struct PeerVoiceState {
@@ -71,7 +70,7 @@ void OnDisconnect();
 // ---- UI surface (game thread) ----
 PeerVoiceState PeerVoiceStateFor(int slot);
 VoiceIcon IconForSlot(int slot);   // remote-player priority chain
-VoiceIcon LocalHudIcon();          // local priority chain (PTT shows no muted icon)
+VoiceIcon LocalHudIcon();          // local priority chain
 bool  Enabled();
 
 // The keys the voice rows name now (voice.ptt_key, voice.radio_ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes;
@@ -93,7 +92,7 @@ float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
 uint32_t Reopens();
 
-// ---- render-thread surface (voice panel / HUD) ----
+// ---- UI snapshot (the voice panel on the render thread, the voice lines on the game thread) ----
 // A POD snapshot rebuilt each game tick under a small mutex (the roster
 // snapshot pattern); the mute and per-player volume setters write atomics and are safe from the render thread directly. A
 // setting changes through its config row, whose subscriber applies it on the game tick (a device change reopens the devices
@@ -104,7 +103,8 @@ struct UiSnapshot {
     uint8_t localIcon = 0;
     uint8_t enabled = 0, started = 0, muted = 0, activationMode = 0;
     uint8_t captureOk = 0, playbackOk = 0, transmitting = 0;
-    uint8_t throughGame = 1;    // voice.through_game as applied: voices play through the game's sound
+    uint8_t noMicKeyHeld = 0;   // push-to-talk: a talk key is down and no microphone opened
+    uint8_t throughGame = 1;   // voice.through_game as applied: voices play through the game's sound
     float   micLevelDb = -127.0f;
     float   masterVolume = 1.0f;
     float   thresholdDb = -50.0f;

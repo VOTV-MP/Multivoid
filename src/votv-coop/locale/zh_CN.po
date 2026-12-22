@@ -478,6 +478,11 @@ msgstr "%s（当前：允许）"
 msgid "%s (now: not allowed)"
 msgstr "%s（当前：不允许）"
 
+#: src/ui/voice_lines.cpp
+#, c-format
+msgid "%s (radio)"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 #, fuzzy, c-format
 msgid "%s (without passwords)"
@@ -2074,6 +2079,10 @@ msgstr "尚未设置自定义服务器列表。请在 %s 中设置它的地址�
 msgid "No game with this code on the selected server list."
 msgstr "所选服务器列表中没有使用此加入码的游戏。"
 
+#: src/ui/voice_lines.cpp
+msgid "No microphone"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 #, fuzzy
 msgid "No microphone -- voice is receive-only."
@@ -2410,7 +2419,7 @@ msgstr "粉色"
 msgid "Play voices through the game's sound"
 msgstr "通过游戏自身的声音系统播放语音"
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/voice_lines.cpp
 #, fuzzy
 msgid "Player"
 msgstr "玩家"
@@ -4072,11 +4081,6 @@ msgstr "语音聊天"
 msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
 msgstr "语音聊天已关闭。请在 设置 > 多人游戏：语音聊天 中开启语音聊天。"
 
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Voice disconnected"
-msgstr "语音已断开"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Voice icon"
@@ -4301,6 +4305,18 @@ msgstr "是"
 msgid "Yes, forget them"
 msgstr "是，忘记它们"
 
+#: src/ui/voice_lines.cpp
+msgid "You"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You (radio)"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You (whisper)"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "You are banned from this server."
@@ -4446,6 +4462,10 @@ msgstr "你的加入代码在暂停菜单中（玩家）"
 #, fuzzy
 msgid "Your last print is still running."
 msgstr "你上一次打印还在进行。"
+
+#: src/ui/voice_lines.cpp
+msgid "Your microphone is muted"
+msgstr ""
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

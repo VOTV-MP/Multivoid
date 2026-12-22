@@ -391,6 +391,10 @@ msgid "%s (now: not allowed)"
 msgstr "[[%s (now: not allowed)]]"
 
 #, c-format
+msgid "%s (radio)"
+msgstr "[[%s (radio)]]"
+
+#, c-format
 msgid "%s (without passwords)"
 msgstr "[[%s (without passwords)]]"
 
@@ -1370,6 +1374,9 @@ msgstr "[[No custom server list set. Set its address in %s.]]"
 
 msgid "No game with this code on the selected server list."
 msgstr "[[No game with this code on the selected server list.]]"
+
+msgid "No microphone"
+msgstr "[[No microphone]]"
 
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
@@ -2605,9 +2612,6 @@ msgstr "[[Voice chat]]"
 msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
 msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat.]]"
 
-msgid "Voice disconnected"
-msgstr "[[Voice disconnected]]"
-
 msgid "Voice icon"
 msgstr "[[Voice icon]]"
 
@@ -2744,6 +2748,15 @@ msgstr "[[Yes]]"
 msgid "Yes, forget them"
 msgstr "[[Yes, forget them]]"
 
+msgid "You"
+msgstr "[[You]]"
+
+msgid "You (radio)"
+msgstr "[[You (radio)]]"
+
+msgid "You (whisper)"
+msgstr "[[You (whisper)]]"
+
 msgid "You are banned from this server."
 msgstr "[[You are banned from this server.]]"
 
@@ -2830,6 +2843,9 @@ msgstr "[[Your join code is in the pause menu (Players)]]"
 
 msgid "Your last print is still running."
 msgstr "[[Your last print is still running.]]"
+
+msgid "Your microphone is muted"
+msgstr "[[Your microphone is muted]]"
 
 msgid "Your mod build differs from the host's."
 msgstr "[[Your mod build differs from the host's.]]"

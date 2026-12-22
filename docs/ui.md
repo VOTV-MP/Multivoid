@@ -213,8 +213,7 @@ switch.
 The HUD is passive and always on: nameplates projected over remote players in the viewer's own style (name, and by preset the
 ping, health as a number, sticks or a bar, hunger and sleep, the voice icon and a dark box), greyed and half-transparent
 behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/nameplate_widget`); the chat's lines with a
-fading tail (`ui/chat/chat_lines`); the voice indicators (`ui/hud`,
-`ui/voice_icons`). T opens the chat bar, Enter sends, and one Escape
+fading tail (`ui/chat/chat_lines`); and the voice lines (`ui/voice_lines`). T opens the chat bar, Enter sends, and one Escape
 closes it without sending; the next Escape opens the game's pause menu (`ui/chat/chat_bar`). The tilde
 key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's native buttons carry the game's own menu
 sounds in their style, so they honour its volume settings (`ue_wrap/engine/slate_brush`) `[?]`.
@@ -224,6 +223,11 @@ while it is open, and a dialog that comes up replaces it. A line is built once, 
 nameplate bubble uses (`ui/chat_line`), and the history is filled two rows a tick, so opening the bar builds nothing.
 While the bar is open the history scrolls by the wheel, the scrollbar and Page Up and Page Down; scrolled up, it stays
 where it is and says when new messages are below. The text size is the player's own row `ui.chat.size`.
+
+The voice lines stand in the lower left corner, above the vitals: each other player heard over the radio (`Vesna (radio)`,
+in slot order), then the player's own, only while it is true: `You`, `You (whisper)`, `You (radio)`, `Your microphone is
+muted`, or `No microphone` while a talk key is held and no microphone opened. One of the game's icons stands before each
+line. Nothing shows with nobody connected, under the pause menu or while nothing is said.
 
 With Show network stats on (Settings > Multiplayer: Interface, off by default), three lines stand in the lower right corner
 while another player is connected and the pause menu is closed: the ping and the share of packets lost (on the host, the
@@ -404,8 +408,8 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/admin_panel`, `ui/bug_report_pane` |
-| the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/voice_icons`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/voice_icons`, `ui/admin_panel`, `ui/bug_report_pane` |
+| the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`) and the network stats drill (`netstats_drill`, two players) |

@@ -91,13 +91,6 @@ void Draw(ImDrawList* dl, ImVec2 c, float size, VoiceIcon icon, float alpha) {
         DrawWaves(dl, ImVec2(c.x + h * 0.14f, c.y), h * 0.8f, amber, t, 2);
         break;
     }
-    case VoiceIcon::Disconnected: {
-        // "No signal": outlined circle + slash (reads at 10 px where a
-        // broken-link glyph would smear).
-        dl->AddCircle(c, h * 0.42f, grey, 0, t);
-        DrawSlash(dl, c, h * 0.84f, grey, t);
-        break;
-    }
     default:
         break;
     }
@@ -109,7 +102,6 @@ const char* Label(VoiceIcon icon) {
     case VoiceIcon::Whispering: return l10n::T("Whispering");
     case VoiceIcon::MicMuted: return l10n::T("Mic muted");
     case VoiceIcon::Disabled: return l10n::T("Voice off");
-    case VoiceIcon::Disconnected: return l10n::T("Voice disconnected");
     case VoiceIcon::Radio: return l10n::T("On the radio");
     default: return "";
     }

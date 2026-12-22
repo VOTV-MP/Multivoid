@@ -65,6 +65,11 @@ and a whisper stays local `[?]`. A peer is drawn as talking when a
 frame of theirs decoded within the last quarter second; mute, disabled and whisper are presence
 states relayed on change. A developer flag replaces the microphone with a test tone.
 
+The player's own voice shows as a line in the lower left corner, above the vitals (`ui/voice_lines`): `You`, `You
+(whisper)`, `You (radio)`, `Your microphone is muted`, or `No microphone` while a talk key is held and no microphone
+opened. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
+with no microphone has no capture thread to read the key, so the game thread reads it (`coop/voice/voice_chat`).
+
 A talk spurt opens on a speaker's first frame that is not silence and ends on 300 milliseconds of
 silent frames, 300 milliseconds without a frame, the speaker's stop frame, the end or birth of the
 speaker's puppet, or 60 seconds of sound. The first five frames of a spurt are held and appended
@@ -82,10 +87,9 @@ settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): 
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
 it (about -30 dB) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
 six seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
-proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now is
-listed down the left edge of the screen, an amber sounding speaker beside the name (`ui/hud`), and the radio
-speaker's own HUD shows the same speaker where the talking icon would be. Push-to-talk and whisper are untouched
-by it. On the engine path (`voice.through_game` on) a radio voice is a talk spurt of its own mode, fixed by its first
+proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now has
+a line `name (radio)` in the lower left corner of the screen, above the vitals (`ui/voice_lines`), and the radio
+speaker's own last line reads `You (radio)`. Push-to-talk and whisper are untouched by it. On the engine path (`voice.through_game` on) a radio voice is a talk spurt of its own mode, fixed by its first
 frame's flag: a 2D component with no puppet to attach to, whose samples go through the radio's sound on the game
 thread before they are appended, one filter state per speaker (`coop/voice/voice_engine_play`); a frame of the other
 mode ends the spurt and opens a new one. On the mixer path the audio callback runs the same filter. The filter
@@ -146,6 +150,6 @@ while an event runs, and a host that starts hosting during an event reads its co
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble`, `ui/hud` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection |

@@ -489,6 +489,11 @@ msgstr "%s (сейчас: разрешено)"
 msgid "%s (now: not allowed)"
 msgstr "%s (сейчас: запрещено)"
 
+#: src/ui/voice_lines.cpp
+#, c-format
+msgid "%s (radio)"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 #, fuzzy, c-format
 msgid "%s (without passwords)"
@@ -2089,6 +2094,10 @@ msgstr "Свой список серверов не задан. Укажите �
 msgid "No game with this code on the selected server list."
 msgstr "В выбранном списке серверов нет игры с таким кодом."
 
+#: src/ui/voice_lines.cpp
+msgid "No microphone"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 #, fuzzy
 msgid "No microphone -- voice is receive-only."
@@ -2428,7 +2437,7 @@ msgstr "Розовый"
 msgid "Play voices through the game's sound"
 msgstr "Воспроизводить голоса через звук игры"
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/voice_lines.cpp
 #, fuzzy
 msgid "Player"
 msgstr "Игрок"
@@ -4094,11 +4103,6 @@ msgstr "Голосовой чат"
 msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
 msgstr "Голосовой чат выключен. Включите «Голосовой чат» в Настройки > Мультиплеер: Голосовой чат."
 
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Voice disconnected"
-msgstr "Голос отключён"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Voice icon"
@@ -4323,6 +4327,18 @@ msgstr "Да"
 msgid "Yes, forget them"
 msgstr "Да, забыть их"
 
+#: src/ui/voice_lines.cpp
+msgid "You"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You (radio)"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You (whisper)"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "You are banned from this server."
@@ -4468,6 +4484,10 @@ msgstr "Ваш код для входа: в меню паузы («Игроки�
 #, fuzzy
 msgid "Your last print is still running."
 msgstr "Ваша последняя печать ещё идёт."
+
+#: src/ui/voice_lines.cpp
+msgid "Your microphone is muted"
+msgstr ""
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

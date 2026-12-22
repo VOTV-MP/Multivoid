@@ -211,6 +211,33 @@ void Capture::PushFrame(const EncodedFrame& f) {
     ringTail_.store(tail + 1, std::memory_order_release);
 }
 
+Capture::TalkKeys Capture::ReadTalkKeys() const {
+    TalkKeys k;
+    // Foreground gate: GetAsyncKeyState is GLOBAL across processes, so two same-PC instances
+    // BOTH transmit on one PTT press (the same trap freecam.cpp's InputDriverThread hit). Every
+    // key read is gated on "the foreground window is OURS" -- cheap user32 calls, safe on the
+    // mic thread -- and so is activation-mode capture, so there is no hot mic while alt-tabbed.
+    // Tone mode is exempt: the headless smoke has no focused window at all.
+    k.foreground = toneMode_ || coop::input::input_owner::IsForeground();
+    // Text-capture gate: while one of OUR text fields is capturing typed text (the chat bar, a rebind box), a
+    // physical KEY must not drive the mic. The field takes the character, so a PTT or whisper poll here would
+    // double-fire -- typing T into chat and then G would open the voice channel. KEY reads only; the activation-mode MIC path is
+    // unaffected, since typing does not change the mic level. Tone mode, headless and overlay-less, stays exempt.
+    if (!k.foreground || (!toneMode_ && coop::input::input_owner::OverlayOwnsText())) return k;
+    const int whisperVk = whisperVk_.load(std::memory_order_relaxed);
+    const int radioVk = radioVk_.load(std::memory_order_relaxed);
+    const int pttVk = pttVk_.load(std::memory_order_relaxed);
+    k.ptt = (GetAsyncKeyState(pttVk) & 0x8000) != 0;
+    k.whisper = whisperVk != 0 && (GetAsyncKeyState(whisperVk) & 0x8000) != 0;
+    k.radio = radioVk != 0 && (GetAsyncKeyState(radioVk) & 0x8000) != 0;
+    return k;
+}
+
+bool Capture::TalkKeyHeld() const {
+    const TalkKeys k = ReadTalkKeys();
+    return k.ptt || k.whisper || k.radio || burstLeft_.load(std::memory_order_acquire) > 0;
+}
+
 void Capture::ProcessFrame(const int16_t* samples) {
     // Gain (manual dB) + the SVC 50-frame rolling-peak limiter: the applied
     // multiplier never pushes the window's peak past full scale.
@@ -240,28 +267,13 @@ void Capture::ProcessFrame(const int16_t* samples) {
     levelDb_.store(db, std::memory_order_relaxed);
 
     // Activation. Whisper key acts as a second PTT that flags frames.
-    //
-    // Foreground gate: GetAsyncKeyState is GLOBAL across processes, so two same-PC instances
-    // BOTH transmit on one PTT press (the same trap freecam.cpp's InputDriverThread hit). Every
-    // key read is gated on "the foreground window is OURS" -- cheap user32 calls, safe on this
-    // mic thread -- and so is activation-mode capture, so there is no hot mic while alt-tabbed.
-    // Tone mode is exempt: the headless smoke has no focused window at all.
-    const bool foreground = toneMode_ || coop::input::input_owner::IsForeground();
-    // Text-capture gate: while one of OUR text fields is capturing typed text (the chat bar, a rebind box), a
-    // physical KEY must not drive the mic. The field takes the character, so a PTT or whisper poll here would
-    // double-fire -- typing T into chat and then G would open the voice channel. KEY reads only; the activation-mode MIC path below is unaffected, since
-    // typing does not change the mic level. Tone mode, headless and overlay-less, stays exempt.
-    const bool keysLive = foreground &&
-        (toneMode_ || !coop::input::input_owner::OverlayOwnsText());
-    const int whisperVk = whisperVk_.load(std::memory_order_relaxed);
-    const int radioVk = radioVk_.load(std::memory_order_relaxed);
-    const int pttVk = pttVk_.load(std::memory_order_relaxed);
-    const bool whisperHeld = keysLive && whisperVk != 0 && (GetAsyncKeyState(whisperVk) & 0x8000) != 0;
+    const TalkKeys keys = ReadTalkKeys();
+    const bool foreground = keys.foreground;
+    const bool whisperHeld = keys.whisper;
     // The radio key: a third push-to-talk whose frames go to every player. A developer burst (the drill) holds a key, the radio's or the
     // push-to-talk's, for a number of frames.
     const int burstLeft = burstLeft_.load(std::memory_order_acquire);
-    const bool radioKey = (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) ||
-        (keysLive && radioVk != 0 && (GetAsyncKeyState(radioVk) & 0x8000) != 0);
+    const bool radioKey = (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) || keys.radio;
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
@@ -271,7 +283,7 @@ void Capture::ProcessFrame(const int16_t* samples) {
         if (cfg_.activationMode) {
             wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioOpens || burstLeft > 0;
         } else {
-            wantActive = (keysLive && (GetAsyncKeyState(pttVk) & 0x8000) != 0) || whisperHeld || radioOpens || burstLeft > 0;
+            wantActive = keys.ptt || whisperHeld || radioOpens || burstLeft > 0;
         }
     }
     // The radio holds the voice from the key's press to the end of the burst (its release frames too); another key or the

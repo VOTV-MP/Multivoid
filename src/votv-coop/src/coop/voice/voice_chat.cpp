@@ -41,14 +41,14 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 coop::voice::Capture g_capture;
 coop::voice::Playback g_playback;
 
-// Atomic: Enabled() is read from the RENDER thread (hud::IsActive on each Present) while the
-// game thread writes at Install and OnDisconnect. All other access is game-thread, and the
-// implicit seq_cst ops are fine on these paths.
+// Atomic: Enabled() is read off the game thread (the overlay's voice-panel key, in the window
+// procedure) while the game thread writes at Install and OnDisconnect. All other access is
+// game-thread, and the implicit seq_cst ops are fine on these paths.
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_started{false};  // devices opened this session
 // Install's OWN idempotency latch, separate from g_started on purpose. g_started means
 // "the capture/playback devices are open" and four other readers depend on that meaning
-// (the HUD icon, Enabled(), the state snapshot, OnDisconnect's device stop), so it cannot
+// (LocalHudIcon, Enabled(), the state snapshot, OnDisconnect's device stop), so it cannot
 // double as "Install has already decided". It never could: with voice.enabled=0 Install
 // returned BEFORE setting g_started, so every tick of subsystems::Install re-entered the
 // whole body -- re-resolving the config, clearing every peer's WireState, resetting
@@ -106,9 +106,6 @@ void PollTalkingEdges() {
         NotifyMic(slot);
     }
 }
-
-// Session-start grace for the HUD "disconnected" icon (SVC's 5 s startup grace).
-Clock::time_point g_installAt{};
 
 // Render-thread surface.
 std::mutex g_uiMutex;
@@ -209,6 +206,8 @@ void PublishUiSnapshot(coop::net::Session* s) {
     snap.muted = g_capture.Muted() ? 1 : 0;
     snap.activationMode = g_capture.ActivationMode() ? 1 : 0;
     snap.captureOk = g_captureOk ? 1 : 0;
+    // With no device the capture has no thread to read the talk keys, so they are read here.
+    snap.noMicKeyHeld = !g_captureOk && !g_capture.ActivationMode() && g_capture.TalkKeyHeld() ? 1 : 0;
     snap.playbackOk = g_playbackOk ? 1 : 0;
     snap.throughGame = g_playback.ThroughGame() ? 1 : 0;
     snap.transmitting = g_capture.IsTransmitting() ? 1 : 0;
@@ -310,7 +309,6 @@ void Install(coop::net::Session* session) {
     g_installed = true;
 
     g_enabled = CFG::ResolveFlag(coop::config_registry::rows::voice_enabled);
-    g_installAt = Clock::now();
     for (auto& st : g_peerState) st = WireState{};
     g_sendSeq = 0;
     g_sentOnce = false;
@@ -531,12 +529,7 @@ VoiceIcon IconForSlot(int slot) {
 VoiceIcon LocalHudIcon() {
     if (!g_enabled) return VoiceIcon::Disabled;
     if (!g_started) return VoiceIcon::None;
-    auto* s = g_session.load(std::memory_order_acquire);
-    const bool sessionUp = s && s->running();
-    if (sessionUp && !s->connected() &&
-        Clock::now() - g_installAt > std::chrono::seconds(5))
-        return VoiceIcon::Disconnected;  // transport down past the startup grace
-    if (g_capture.Muted()) return VoiceIcon::MicMuted;  // (PTT distinction lives in the renderer)
+    if (g_capture.Muted()) return VoiceIcon::MicMuted;
     if (g_capture.IsWhispering()) return VoiceIcon::Whispering;
     if (g_capture.IsOnRadio()) return VoiceIcon::Radio;
     if (g_capture.IsTransmitting()) return VoiceIcon::Talking;

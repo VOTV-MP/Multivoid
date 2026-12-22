@@ -1,0 +1,31 @@
+// ui/voice_lines.h -- the voice lines: who is heard over the radio and what the player's own voice is doing, in the
+// lower left corner of the game's screen, above the vitals.
+//
+// Each other player heard over the radio has a line, `name (radio)`, in slot order from the top. The last line is the
+// player's own and stands only while it is true: talking, whispering, on the radio, muted, or a talk key held with no
+// microphone. One of the game's icons stands before each. A UserWidget of our own on the viewport in the HUD's stat
+// font, held through ui/native_surface while a line is wanted; none is with nobody connected, under the pause menu or
+// while nothing is said. It takes no input.
+
+#pragma once
+
+#include "coop/player/players_registry.h"  // kMaxPeers
+
+namespace coop::net { class Session; }
+
+namespace ui::voice_lines {
+
+// Once per game-thread pump tick. `session` is null before the harness has one.
+void Tick(const coop::net::Session* session);
+
+// What the last Tick left on the screen, for a drill: whether the surface is on the viewport, how many lines stand, and
+// each standing line's text block and image, top to bottom. Game thread.
+struct View {
+    bool shown;
+    int rows;
+    void* text[coop::players::kMaxPeers];
+    void* icon[coop::players::kMaxPeers];
+};
+View Look();
+
+}  // namespace ui::voice_lines

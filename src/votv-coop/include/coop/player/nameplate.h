@@ -67,10 +67,6 @@ void Update();
 // Copy the latest snapshot. Safe from ANY thread (the render thread reads it).
 void GetSnapshot(Snapshot& out);
 
-// True if there is at least one label to draw -- the overlay uses this (lock-free)
-// to decide whether to run the always-on HUD pass. Any thread.
-bool HasAny();
-
 // ---- per-player visibility pref: any peer can hide its OWN plate, synced so every peer, late
 // joiners included, agrees ----
 // The VISIBILITY AXIS is owned HERE, in the nameplate domain; the wire layer (player_handshake)

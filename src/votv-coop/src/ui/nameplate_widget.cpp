@@ -204,8 +204,7 @@ NC::Voice VoiceOf(uint8_t icon) {
         case VI::Whispering:
         case VI::Radio:        return NC::Voice::Speaking;
         case VI::MicMuted:
-        case VI::Disabled:
-        case VI::Disconnected: return NC::Voice::Muted;
+        case VI::Disabled:     return NC::Voice::Muted;
         default:               return NC::Voice::Idle;
     }
 }
