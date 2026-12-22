@@ -605,6 +605,15 @@ bool SendInventoryToSlot(int peerSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return false;  // host pushes; clients receive
     if (peerSlot < 1 || peerSlot >= coop::net::kMaxPeers) return false;
+    // [dev] hold_profile_blob: every joiner's inventory is kept back, so a joiner's wait for it can be driven.
+    // Not sent -> the caller does not latch and asks again next tick; said once.
+    static const bool sHold = coop::config::ResolveFlag(::coop::config_registry::rows::hold_profile_blob);
+    if (sHold) {
+        static bool sSaid = false;
+        if (!sSaid) UE_LOGW("player_inventory: [dev] hold_profile_blob is keeping slot %d's apply blob back", peerSlot);
+        sSaid = true;
+        return false;
+    }
     const std::string& guid = coop::player_handshake::GuidForSlot(peerSlot);
     if (guid.empty()) {
         UE_LOGI("player_inventory: slot %d has no GUID yet -- not sending an apply blob this edge",

@@ -192,10 +192,10 @@ void TickFrameTail() {
     coop::dev::key_parity_probe::Tick();
     // [dev] The walking mannequin's spawn sequence, in session or not; a single atomic read when idle.
     coop::dev::mannequin_drill::TickFrame();
-    // [dev] The join-abort proof presses Cancel mid-join here (this tail runs in the transfer wait and
-    // the play loop alike, so it catches either abort window) and notes the rejoin's world-ready; a
+    // [dev] The join-abort proof presses Cancel mid-join here (this tail runs in the join's waits and
+    // the play loop alike, so it catches any abort window) and notes the rejoin's world-ready; a
     // single enum read when off.
-    coop::dev::join_abort_drill::OnFrameTail();
+    coop::dev::join_abort_drill::OnFrameTail(g_session.load(std::memory_order_acquire));
     // [dev] The minimized-window join proof minimizes the window at boot, judges at the first tick after the join
     // completed and restores it; a single flag read when off.
     coop::dev::join_minimized_drill::OnFrameTail();

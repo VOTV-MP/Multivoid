@@ -6,6 +6,7 @@
 #include "harness/session_runtime.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/join_abort_drill.h"
 #include "coop/items/player_inventory_sync.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/session.h"
@@ -221,11 +222,14 @@ void DriveMenuModeJoinWorldBoot() {
         namespace PIS = coop::player_inventory_sync;
         if (PIS::HasPendingApply()) return true;
         const ULONGLONG w0 = ::GetTickCount64();
+        const bool deaf = coop::dev::join_abort_drill::WaitIgnoresAbort();  // [dev] the drill's red
         while (!PIS::HasPendingApply()) {
             if (coop::shutdown::IsShuttingDown()) return false;
             // The frames are alive in this wait, so the loading screen's Cancel and a watchdog's Fail are heard
             // here: the transfer loop's three questions, in its order.
-            if (coop::join_progress::TakeAbortRequest() || !coop::join_progress::Active() || !S().running()) {
+            const bool heard = !deaf && coop::join_progress::TakeAbortRequest();
+            if (heard || !coop::join_progress::Active() || !S().running()) {
+                coop::dev::join_abort_drill::OnInventoryWaitEnded(heard);  // [dev]
                 AbortJoin_("menu-mode join aborted during the wait for the inventory");
                 return false;
             }
@@ -237,6 +241,7 @@ void DriveMenuModeJoinWorldBoot() {
             // the world with someone else's emptied inventory and was told nothing, and this
             // session then reported no inventory back.
             if (::GetTickCount64() - w0 > 20000) {
+                coop::dev::join_abort_drill::OnInventoryBoundExpired();  // [dev] the drill's failure
                 FailJoinNoWorld_(coop::net::EndReason::ProfileNotSent,
                                  "no inventory arrived in 20s, and loading without one would put "
                                  "you in the world with an emptied inventory");

@@ -627,7 +627,8 @@ void RunPlayLoop(bool bootedIntoGameplay) {
                 // A client left at the menu by its host joins again when the rig says the host is back.
                 coop::dev::rehost_rejoin::Tick(g_session);
                 // [dev] The join-abort proof judges the abort here (after the stop + teardown) and, for
-                // the world arm, where the player ended, then dials the rejoin; a single enum read when off.
+                // the world and inventory arms, where the player ended; the world arm then dials the rejoin. A
+                // single enum read when off.
                 coop::dev::join_abort_drill::OnNoSession(leaving);
             }
             // The roster shows a board in a world and none at the menu, which is a live question:

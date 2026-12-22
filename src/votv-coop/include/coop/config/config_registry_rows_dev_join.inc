@@ -34,6 +34,9 @@ CFG_INT(stall_world_stream_at_pct, "stall_world_stream_at_pct", "dev", 0, 0, 99,
     "so this is a download that STOPS rather than a link that dies -- the shape a fixed transfer "
     "cap used to answer by booting a fresh world and finishing the join in it. The joiner's "
     "download budget now names it instead.")
+CFG_FLAG(hold_profile_blob, "hold_profile_blob", "dev", false, "VOTVCOOP_DEV_HOLD_PROFILE_BLOB",
+    "Host testing knob: never send a joiner its inventory. The joiner then waits for it before its world "
+    "load, up to that wait's 20 s bound; the join_abort drill's 'inventory' arm presses Cancel there.")
 CFG_ENUM(pause_quit_drill, "pause_quit_drill", "dev", "off", "off|client|host",
     "VOTVCOOP_PAUSE_QUIT_DRILL",
     "Developer: the named peer opens the pause menu and presses Main menu, as a player does, once it "
@@ -82,7 +85,7 @@ CFG_FLAG(rehost_rejoin, "rehost_rejoin", "dev", false, "VOTVCOOP_REHOST_REJOIN",
     "session and no join in flight, a file named multivoid-rejoin.trigger beside the game exe is "
     "deleted and net.peer:net.port dialed through Join by IP, once per file. The rig's "
     "host-restart arm drops it when the relaunched host is up.")
-CFG_ENUM(join_abort, "join_abort", "dev", "off", "off|download|world",
+CFG_ENUM(join_abort, "join_abort", "dev", "off", "off|download|world|inventory",
     "VOTVCOOP_JOIN_ABORT",
     "Drill (CLIENT): press the loading screen's Cancel mid-join and prove the session-end seam tore "
     "the coop state down. 'download' (window A, before the pawn): run with the host's "
@@ -91,8 +94,15 @@ CFG_ENUM(join_abort, "join_abort", "dev", "off", "off|download|world",
     "join's inventory bleeds into the next join. 'world' (window B, after world-ready): run with the "
     "host's hold_snapshot_sec, press after this client announced world-ready, judge the announce state "
     "is cleared and that the player left the host's world for the menu, where the browser opens, then "
-    "rejoin and pass at the second world-ready. [JOIN-ABORT] lines; download has no "
-    "rejoin leg (the host's stall hits every joiner).")
+    "rejoin and pass at the second world-ready. 'inventory' (window C, the wait for the inventory before "
+    "the world load): run with the host's hold_profile_blob and the client at the main menu with no net role, "
+    "net.peer set and browser_autoopen on; join from the open browser, press once the join is loading its world with "
+    "no inventory in, and pass when the session ended before that wait's bound with the player at the main "
+    "menu and the browser; it ends on `rig: VERDICT join-abort`. [JOIN-ABORT] lines; download and inventory "
+    "have no rejoin leg (the host's knob hits every joiner).")
+CFG_FLAG(join_abort_red, "join_abort_red", "dev", false, "VOTVCOOP_JOIN_ABORT_RED",
+    "Drill red (CLIENT, with join_abort=inventory): the wait for the inventory does not read the abort word, so "
+    "the Cancel is not heard and the drill must say FAIL at the wait's bound.")
 CFG_FLAG(replay_gate_break, "replay_gate_break", "dev", false, "VOTVCOOP_DEV_REPLAY_GATE_BREAK",
     "Red arm: the joiner's world-ready probe opens without waiting for the save replay.")
 CFG_FLAG(replay_watch_break, "replay_watch_break", "dev", false, "VOTVCOOP_DEV_REPLAY_WATCH_BREAK",

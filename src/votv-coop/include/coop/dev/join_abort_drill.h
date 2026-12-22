@@ -9,29 +9,51 @@
 //     is cleared after the stop, the player leaves the host's world for the menu, where the browser
 //     opens, then the drill rejoins and passes at the second world-ready. Run with the host's
 //     hold_snapshot_sec so the announced-world stretch stays open.
+//   - arm 'inventory' (window C, the wait for the per-player inventory before the world load): that wait hears the press and
+//     ends the join, the player at the main menu with the browser, its 20 s bound never reached. How to run it, its verdict
+//     line and its red: the config rows join_abort and join_abort_red.
 #pragma once
 
-// The press rides TickFrameTail (which runs in BOTH the menu-mode transfer wait, via PostMenuTick,
-// and the play loop, so it covers either window whichever loop is active) -- OnFrameTail. The judge
+// The press rides TickFrameTail (which runs in BOTH the menu-mode join's waits, via PostMenuTick,
+// and the play loop, so it covers any window whichever loop is active) -- OnFrameTail. The judge
 // and the rejoin dial ride the play loop's no-session branch -- OnNoSession -- which runs only after
 // the stop site returned, so after EndClientSession's synchronous teardown, on the seam's bytes. Both
-// run on the game thread; the drill's state is its own, outside dev_lanes::EndSession, so a rejoin does
-// not reset it. Client only, off unless config join_abort is download|world.
+// run on the game thread; OnInventoryWaitEnded and OnInventoryBoundExpired are called from the thread driving
+// the join, which is blocked in the wait. The drill's state is its own, outside dev_lanes::EndSession, so a rejoin does
+// not reset it. Client only, off unless config join_abort is download|world|inventory.
 //
-// The drill uses no symbol the seam or the return to the menu adds, so it runs RED on the commit before
-// each (the apply blob survives, the announce stays stale; the world stays with nothing leaving it) and
-// GREEN after.
+// The 'download' and 'world' arms use no symbol the seam or the return to the menu adds, so each runs RED
+// on the commit before it (the apply blob survives, the announce stays stale; the world stays with nothing
+// leaving it) and GREEN after.
+
+namespace coop::net {
+class Session;
+}
 
 namespace coop::dev::join_abort_drill {
 
 // Press Cancel at the arm's moment, and (world arm) note the second join's world-ready as the rejoin
-// pass. From harness::pump::TickFrameTail -- the transfer wait and the play loop alike. Game thread.
-void OnFrameTail();
+// pass. From harness::pump::TickFrameTail -- the join's waits and the play loop alike; `session` is the
+// pump's, null before boot hands it over. Game thread.
+void OnFrameTail(coop::net::Session* session);
 
-// Judge the abort, and (world arm) where the player ended, then dial the rejoin. From the play loop's
-// no-session branch, after the stop. `leaving`: whether a leave of this world for the menu was under
-// way when the play loop posted this pass (harness::join_leave::Active, read on the thread that owns
-// it). Game thread.
+// The wait for the inventory reached its bound: the inventory arm's failure when its press was made, said
+// here, as the bound's branch is taken. From that branch, on the thread driving the join.
+void OnInventoryBoundExpired();
+
+// The wait for the inventory left before its bound and without the inventory: `heard` when it read the abort word, which
+// the inventory arm's PASS requires; otherwise the join or its session ended by itself, and after a press that is
+// INVALID. From that branch, on the thread driving the join.
+void OnInventoryWaitEnded(bool heard);
+
+// The inventory arm's red (join_abort_red): the wait for the inventory does not read the abort word. Any
+// thread.
+bool WaitIgnoresAbort();
+
+// Judge the abort, and (world and inventory arms) where the player ended; the world arm then dials the
+// rejoin. From the play loop's no-session branch, after the stop. `leaving`: whether a leave of this world
+// for the menu was under way when the play loop posted this pass (harness::join_leave::Active, read on the
+// thread that owns it). Game thread.
 void OnNoSession(bool leaving);
 
 }  // namespace coop::dev::join_abort_drill
