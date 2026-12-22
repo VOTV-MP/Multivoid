@@ -331,6 +331,15 @@ bool RemoveIniKeyAtPath(const std::wstring& path, const char* key, int& removed)
 }
 }  // namespace internal
 
+// The line the reformat writes above the loose lines it keeps at the end of the file.
+static constexpr const char* kLooseMark = "; --- kept as-is by the reformat (loose lines) ---";
+
+static bool IsOurSection(const std::string& name) {
+    for (const char* sec : config_registry::kSectionOrder)
+        if (_stricmp(sec, name.c_str()) == 0) return true;
+    return false;
+}
+
 // `keepDiffering` leaves a differing duplicate as it was: the settings-check drill's red arm, false for every other caller.
 static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool keepDiffering = false) {
     std::vector<std::string> lines;
@@ -344,15 +353,22 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool k
     // Classify.
     struct Cls {
         bool isKey = false, isHeader = false, isComment = false, isBlank = false;
+        bool isLoose = false;   // a comment that belongs to no key: it goes to the loose lines at the end
         std::string keyLower, keySpelling, value;
     };
     std::vector<Cls> cls(n);
     for (size_t i = 0; i < n; ++i) {
         const std::string t = internal::TrimEdgesStr(lines[i]);
         std::string hdr, k, v;
-        if (t.empty()) { cls[i].isBlank = true; continue; }
+        // Our own mark of an earlier reformat goes as a blank line does: this one writes its own.
+        if (t.empty() || t == kLooseMark) { cls[i].isBlank = true; continue; }
         if (t[0] == ';' || t[0] == '#') { cls[i].isComment = true; continue; }
-        if (IsSectionHeader(lines[i], hdr)) { cls[i].isHeader = true; continue; }
+        // A bracketed line that names no section of ours is the player's own: kept, as a loose line.
+        if (IsSectionHeader(lines[i], hdr)) {
+            cls[i].isHeader = IsOurSection(hdr);
+            cls[i].isComment = cls[i].isLoose = !cls[i].isHeader;
+            continue;
+        }
         if (internal::ParseIniKeyValue(lines[i], k, v)) {
             cls[i].isKey = true;
             cls[i].keySpelling = k;
@@ -375,7 +391,7 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool k
     auto retire = [&](size_t idx, const char* tag) {
         lines[idx] = tag + internal::TrimEdgesStr(lines[idx]);
         cls[idx].isKey = false;
-        cls[idx].isComment = true;
+        cls[idx].isComment = cls[idx].isLoose = true;   // it is no note on the key below it
         ++stats.retired;
     };
     // A known key's duplicates settle first: the first line is the one the reader takes, so it stays
@@ -433,7 +449,7 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool k
     {
         std::vector<size_t> pending;
         for (size_t i = 0; i < n; ++i) {
-            if (cls[i].isComment) { pending.push_back(i); continue; }
+            if (cls[i].isComment && !cls[i].isLoose) { pending.push_back(i); continue; }
             if (cls[i].isKey)
                 for (size_t c : pending) attachedTo[c] = static_cast<int>(i);
             pending.clear();
@@ -455,6 +471,8 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool k
         out.push_back(withNl(lines[i]));
         consumed[i] = 1;
     }
+    // Each header below brings its own blank line, so a second reformat adds none.
+    while (!out.empty() && internal::TrimEdgesStr(out.back()).empty()) out.pop_back();
     auto emitKeyLine = [&](std::vector<std::string>& dst, size_t i) {
         for (size_t c = 0; c < n; ++c)
             if (attachedTo[c] == static_cast<int>(i) && !consumed[c]) {
@@ -487,7 +505,7 @@ static bool ReformatIniAt(const std::wstring& path, ReformatStats& stats, bool k
         consumed[i] = 1;
     }
     if (!residue.empty()) {
-        out.push_back("\n; --- kept as-is by the reformat (loose lines) ---\n");
+        out.push_back(std::string("\n") + kLooseMark + "\n");
         for (auto& r : residue) out.push_back(std::move(r));
     }
     if (!AtomicWriteLines(path, out, "reformat")) return false;

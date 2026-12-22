@@ -242,6 +242,13 @@ void RunConfigSelftest() {
                 if (ls[i].rfind(prefix, 0) == 0) return static_cast<int>(i);
             return -1;
         };
+        auto fileText = [&] {
+            std::vector<std::string> ls;
+            cfg::SelftestListLines(wrk, ls);
+            std::string all;
+            for (const std::string& l : ls) all += l + '\n';
+            return all;
+        };
         // Drill A: NEW key inserts at its section end, not EOF ([ui] block).
         expect("write ui.netstats=1 returns true",
                cfg::SelftestWriteValue(wrk, "ui.netstats", "1"));
@@ -379,6 +386,27 @@ void RunConfigSelftest() {
             expect("tidy leaves no live copy of an invalid line written twice above the first section",
                    cfg::SelftestReformat(wrk, st) && st.collapsed == 1 && st.retired == 1 &&
                    !cfg::SelftestReadValue(wrk, "freecam").found && cfg::SelftestReadValue(wrk, "net.nick").found);
+        }
+        // A bracketed line of the player's own is kept, a line not in use never stands as a note on the key below it,
+        // and a second tidy changes nothing.
+        {
+            FILE* f = nullptr;
+            if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
+                std::fputs("; my file\n\n[ My Voice Setup ]\nnameplate=1\nnameplate=0\n; why\ndevkeys=1\n", f);
+                std::fclose(f);
+            }
+            cfg::ReformatStats st;
+            const bool first = cfg::SelftestReformat(wrk, st);
+            const int own = lineIndexOf("[ My Voice Setup ]");
+            const int second = lineIndexOf("; second line, not in use (tidy): nameplate=0");
+            const int why = lineIndexOf("; why");
+            expect("tidy keeps a bracketed line of the player's own", first && own >= 0);
+            expect("tidy keeps a note above its key and a line not in use after every key",
+                   why >= 0 && lineIndexOf("devkeys=1") == why + 1 && second > lineIndexOf("devkeys=1"));
+            const std::string once = fileText();
+            cfg::ReformatStats again;
+            expect("a second tidy changes nothing",
+                   cfg::SelftestReformat(wrk, again) && !once.empty() && fileText() == once && again.retired == 0);
         }
         // An editor's UTF-8 byte-order mark before the first key belongs to the file, not to the
         // key: read as part of it, `net.ice` would be an unknown key and the row would take `all`.
