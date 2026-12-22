@@ -417,6 +417,6 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/admin_panel` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
 | the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
-| the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
+| the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`), the network stats drill (`netstats_drill`, two players) and the voice lines drill (`voice_lines_drill`, two players) |

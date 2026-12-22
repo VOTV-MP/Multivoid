@@ -156,7 +156,7 @@ void ShowVolume(float v) {
 void AfterWrite(int slot, float v) {
     g_held.slot = slot;
     g_held.volume = v;
-    pool::RebindRank(M::PickedRank());
+    pool::RowList().RebindRank(M::PickedRank());
 }
 
 // The slider's own event: its value is the viewer's new volume for that slot, written only when it differs from the last
@@ -179,7 +179,7 @@ void OnMuteClicked(void*, void*) {
         coop::voice_chat::SetMuted(!coop::voice_chat::Muted());
         M::ApplyMic(own->slot);
         DetailsRefresh();
-        pool::RebindRank(M::PickedRank());
+        pool::RowList().RebindRank(M::PickedRank());
         return;
     }
     const M::Entry* e = VoiceTarget();
@@ -192,7 +192,7 @@ void OnMuteClicked(void*, void*) {
         WriteVolume(e->slot, M::RememberedVolume(e->slot));
     }
     DetailsRefresh();
-    pool::RebindRank(M::PickedRank());
+    pool::RowList().RebindRank(M::PickedRank());
 }
 
 // The row's value box takes a typed number, and its commit moves the slider with SetValue, which does not broadcast: a typed volume

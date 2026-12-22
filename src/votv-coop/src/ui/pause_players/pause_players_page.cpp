@@ -111,7 +111,7 @@ bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& o
     U::SetContent(panelBox, panelOvl);
     NS::AddVFill(leftCol, panelBox, 0.f, NS::kFill, NS::kTop);
 
-    if (!pool::Build(column, barDonor)) {
+    if (!pool::Build(column, barDonor, handlers.cardClicked)) {
         UE_LOGE("pause_players: the list did not build");
         return false;
     }
@@ -182,12 +182,7 @@ bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& o
     }
     E::SetWidgetVisibility(detailsBox, 1);
 
-    pool::Handlers ph;
-    ph.clicked = handlers.cardClicked;
-    ph.hovered = handlers.cardHovered;
-    ph.unhovered = handlers.cardUnhovered;
-    ph.scrolled = handlers.scrolled;
-    if (!pool::BindEvents(ph) || !WC::BindClicked(back, handlers.back) || !WC::BindClicked(rules, handlers.rules) ||
+    if (!WC::BindClicked(back, handlers.back) || !WC::BindClicked(rules, handlers.rules) ||
         !WC::BindClicked(content, handlers.content)) {
         UE_LOGE("pause_players: an event of the page could not be bound -- the page is not built");
         WC::Unbind(back);

@@ -126,11 +126,11 @@ void Redraw(const M::Change& c) {
     if (c.kind == M::Kind::Rank && dev::Red("joinleave")) return;   // the drill's red: no re-rank
     if (c.kind == M::Kind::Rank) {
         M::DropPickIfGone();
-        pool::Refresh();
-        pool::RepaintAll();
+        pool::RowList().Refresh();
+        pool::RowList().RepaintAll();
         RefreshWidgets();
     } else if (c.kind == M::Kind::Row) {
-        pool::RebindRank(c.rank);
+        pool::RowList().RebindRank(c.rank);
         if (c.rank == M::PickedRank()) {
             if (dev::Red("armkeep")) detail::BandClearArms();   // the drill's red: a change of the row drops the arm
             detail::BandRefresh();
@@ -199,8 +199,8 @@ void CloseWork() {
     CloseModelWork();
     detail::BandClose();
     detail::StatusClose();
-    if (pool::Built()) {
-        pool::RepaintAll();
+    if (pool::RowList().Built()) {
+        pool::RowList().RepaintAll();
         RefreshWidgets();
     }
 }
@@ -211,8 +211,8 @@ void OpenWork() {
     M::Seed();
     M::DropPickIfGone();
     RequestSkins();
-    pool::Refresh();
-    pool::RepaintAll();
+    pool::RowList().Refresh();
+    pool::RowList().RepaintAll();
     RefreshWidgets();
     ShowContentButton(coop::content_policy::offer::CanReopen());
     coop::roster::SetRowObserver(&OnRow);
@@ -299,31 +299,15 @@ void OnContentClicked(void*, void*) {
     if (g_owner.Shown()) coop::content_policy::offer::Reopen();
 }
 
-void OnCardClicked(void* widget, void*) {
+void OnCardClicked(int rank) {
     Validate();
     if (!g_owner.Shown()) return;
-    const M::Entry* e = M::At(pool::RankOfButton(widget));
+    const M::Entry* e = M::At(rank);
     if (!e) return;
     M::SetPick(e->playerNo);
     detail::BandClearArms();
-    pool::RepaintAll();
+    pool::RowList().RepaintAll();
     RefreshWidgets();
-}
-
-void OnCardHovered(void* widget, void*) {
-    Validate();
-    if (g_pageBuilt) pool::SetHover(widget, true);   // repaints the two cards whose hover changed
-}
-
-void OnCardUnhovered(void* widget, void*) {
-    Validate();
-    if (g_pageBuilt) pool::SetHover(widget, false);
-}
-
-void OnListScrolled(void*, void* params) {
-    Validate();
-    if (!params || !g_pageBuilt) return;
-    pool::OnScrolled(*reinterpret_cast<const float*>(params));
 }
 
 bool BuildAndAttach(void* menu) {
@@ -337,11 +321,8 @@ bool BuildAndAttach(void* menu) {
     h.rules = &OnRulesClicked;
     h.content = &OnContentClicked;
     h.cardClicked = &OnCardClicked;
-    h.cardHovered = &OnCardHovered;
-    h.cardUnhovered = &OnCardUnhovered;
-    h.scrolled = &OnListScrolled;
     detail::Page page;
-    pool::DevSetUnpooled(dev::Red("perf"));   // the drill's red: a card per row
+    pool::RowList().DevSetUnpooled(dev::Red("perf"));   // the drill's red: a card per row
     if (!detail::BuildPage(menu, sw, h, page)) return false;
     U::AddChild(sw, page.root);
     const int32_t idx = U::IndexOfChild(sw, page.root);
@@ -476,9 +457,9 @@ void OnSessionEnd() {
     detail::ShowButton(false);
     if (!dev::Red("sessionend")) ClosePage("session end");   // the drill's red: the switcher is not handed back
     M::Clear();
-    pool::Refresh();
+    pool::RowList().Refresh();
     detail::StatusSessionEnd();
-    if (pool::Built()) RefreshWidgets();
+    if (pool::RowList().Built()) RefreshWidgets();
     CaptureEnd();
 }
 
@@ -533,7 +514,7 @@ bool WatchesLive() { return ::ui::pause_players::WatchesLive(); }
 bool PageShownNow() { return PageShown(); }
 int  PageIndex() { return g_pageIndex; }
 void* PlayersButton() { return detail::ButtonNow(); }
-void* CardButton(int rank) { return pool::ButtonOfRank(rank); }
+void* CardButton(int rank) { return pool::RowList().ButtonOfRank(rank); }
 void* BandButton(int which) { return detail::BandButtonOf(which); }
 void* ListedButton() { return detail::ListedButtonNow(); }
 void* CopyButton() { return detail::CopyButtonNow(); }
@@ -548,7 +529,7 @@ std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
 void* RightButton() { return detail::RightButtonNow(); }
 std::wstring RightLabel() { return detail::RightLabelNow(); }
 std::wstring RightAnswer(coop::permissions::grants::OwnAnswer answer) { return detail::RightAnswerNow(answer); }
-int LiveCards() { return pool::LiveCards(); }
+int LiveCards() { return pool::RowList().LiveEntries(); }
 const EndView& LastEnd() { return g_end; }
 bool BandAnyShown() { return page_state::BandAnyShown(); }
 void* VolumeSlider() { return detail::VolumeSliderNow(); }
@@ -570,10 +551,10 @@ bool TouchRow(int rank) {
     M::Entry next = *e;
     next.ping = next.ping > 190 ? 20 : next.ping + 1;
     Redraw(M::Apply(next));
-    return pool::ButtonOfRank(rank) != nullptr;
+    return pool::RowList().ButtonOfRank(rank) != nullptr;
 }
 
-bool ScrollList(float offset) { return pool::DevScrollTo(offset); }
+bool ScrollList(float offset) { return pool::RowList().DevScrollTo(offset); }
 std::wstring CardMic(int rank) { return pool::MicTextOfRank(rank); }
 
 }  // namespace dev

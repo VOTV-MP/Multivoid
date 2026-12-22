@@ -138,7 +138,7 @@ void OnBandClicked(void* widget, void*) {
     const Btn b = ButtonOf(widget);
     if (b == kBtnCount) return;
     // The drill's stale-index red resolves the target by the first row of the window instead of by the pick.
-    const M::Entry* e = dev::Red("stale") ? M::At(pool::FirstRank()) : M::ByPlayerNo(M::PickedNo());
+    const M::Entry* e = dev::Red("stale") ? M::At(pool::RowList().FirstRank()) : M::ByPlayerNo(M::PickedNo());
     if (!e || !Offered(b, *e, M::ViewerIsHost())) return;
     if (g_reply) E::SetWidgetText(g_reply, L"");
     const std::string target = "#" + std::to_string(e->playerNo);

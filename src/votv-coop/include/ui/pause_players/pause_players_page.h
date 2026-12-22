@@ -13,10 +13,7 @@ struct PageHandlers {
     ue_wrap::widget_click::Handler back = nullptr;
     ue_wrap::widget_click::Handler rules = nullptr;   // the World rules button
     ue_wrap::widget_click::Handler content = nullptr; // the Custom content button
-    ue_wrap::widget_click::Handler cardClicked = nullptr;
-    ue_wrap::widget_click::Handler cardHovered = nullptr;
-    ue_wrap::widget_click::Handler cardUnhovered = nullptr;
-    ue_wrap::widget_click::Handler scrolled = nullptr;
+    void (*cardClicked)(int rank) = nullptr;          // a card was pressed: the rank it showed
 };
 
 // The widgets of a built page, per menu instance.
