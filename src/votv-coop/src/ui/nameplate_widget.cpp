@@ -86,6 +86,7 @@ int g_buildFails[kMaxSlots] = {};           // per slot: builds that failed in a
 coop::nameplate::Snapshot g_snap;           // game thread only: too large to sit on the stack every tick
 float g_sizePref = 0.f;                     // the ui.scale row as last resolved; 0 = not read yet
 coop::plate_style::PlateSpec g_spec;        // the style rows as last resolved, with g_sizePref
+bool g_off = false;                          // the style is Off: no plate is drawn; read with g_spec
 std::atomic<bool> g_rebuildPending{false};  // set by the rows' subscriber; the next Tick takes it
 std::atomic<bool> g_worldChanged{false};    // set when the world changes; the next Tick forgets every plate
 
@@ -307,7 +308,9 @@ void Tick() {
     (void)sSubscribed;
     if (g_sizePref <= 0.f || g_rebuildPending.exchange(false, std::memory_order_acquire)) {
         const float size = coop::config::ResolveFloat(coop::config_registry::rows::ui_scale);
-        const coop::plate_style::PlateSpec spec = coop::plate_style::Current();
+        g_off = coop::plate_style::CurrentPreset() == coop::plate_style::PresetId::Off;
+        // Off has no spec to read; g_spec stays what the plates that exist were built from.
+        const coop::plate_style::PlateSpec spec = g_off ? g_spec : coop::plate_style::Current();
         if (g_sizePref <= 0.f || size != g_sizePref || !(spec == g_spec)) {
             g_sizePref = size;
             g_spec = spec;
@@ -328,8 +331,8 @@ void Tick() {
         if (s >= 0 && s < kMaxSlots) bySlot[s] = &g_snap.plates[i];
     }
 
-    // At the menu, or with nobody to label: every plate leaves the viewport.
-    if (g_snap.count <= 0) {
+    // At the menu, with nobody to label, or with the style Off: every plate leaves the viewport.
+    if (g_snap.count <= 0 || g_off) {
         for (Plate& p : g_plates) {
             if (!p.root) continue;
             if (!Alive(p)) { Forget(p); continue; }

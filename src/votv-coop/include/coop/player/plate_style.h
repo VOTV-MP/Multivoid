@@ -2,9 +2,10 @@
 //
 // A PlateSpec names the elements of one plate: the name's face and colour, the ping, how health is shown and in which
 // colours, hunger, sleep, the voice icon, the chat bubble and the backdrop. Four presets (Minimal, HUD stats, Terminal,
-// Classic bar) are fixed tables; Custom reads its own rows, `ui.plate.*`. The spec is read when the plates are built and
-// again when one of its rows changes, never per frame. Every row is fail-closed: a token no parser knows is Minimal's value
-// for that element, never a blank. Pure data and arithmetic: no engine call (ui/nameplate_compose draws it).
+// Classic bar) are fixed tables; Custom reads its own rows, `ui.plate.*`; Off draws no plate at all, so its spec is never
+// asked for one. The spec is read when the plates are built and again when one of its rows changes, never per frame. Every
+// row is fail-closed: a token no parser knows is Minimal's value for that element, never a blank. Pure data and arithmetic:
+// no engine call (ui/nameplate_compose draws it).
 
 #pragma once
 
@@ -12,8 +13,9 @@
 
 namespace coop::plate_style {
 
-enum class PresetId : uint8_t { Minimal, Hud, Terminal, Classic, Custom };
-inline constexpr int kPresetCount = 5;
+// Off stands last, so that Minimal stays the first: the value a token no parser knows reads as.
+enum class PresetId : uint8_t { Minimal, Hud, Terminal, Classic, Custom, Off };
+inline constexpr int kPresetCount = 6;
 
 enum class Face : uint8_t { Ui, Terminal };
 enum class Health : uint8_t { Off, Number, Hurt, Sticks, Bar };
@@ -42,11 +44,12 @@ struct PlateSpec {
     bool operator==(const PlateSpec&) const = default;
 };
 
-// The preset's token (`minimal` ... `custom`) and its parse; false, `out` untouched, for a token that is none of them.
+// The preset's token (`minimal` ... `off`) and its parse; false, `out` untouched, for a token that is none of them.
 const char* PresetToken(PresetId id);
 bool        ParsePreset(const char* token, PresetId& out);
 
-// The table of one preset. Custom's own defaults are Minimal's values, so Custom answers with Minimal's table.
+// The table of one preset. Custom's own defaults are Minimal's values, so Custom answers with Minimal's table; Off has no
+// look of its own and answers the same.
 const PlateSpec& Preset(PresetId id);
 
 // One element's token in a spec: the row's token (a flag is "1" or "0").
@@ -57,6 +60,9 @@ bool SetElement(PlateSpec& spec, Element e, const char* token);
 
 // The spec of `preset` with `tokens` as Custom's rows: a preset other than Custom answers its own table and reads no token.
 PlateSpec FromTokens(PresetId preset, const char* const tokens[kElementCount]);
+
+// The preset `ui.plate_preset` holds now; Minimal when a layer holds a value no parser knows. Game thread.
+PresetId CurrentPreset();
 
 // The spec the config rows hold now: `ui.plate_preset`, and for `custom` the element rows. Game thread, once per rebuild.
 PlateSpec Current();

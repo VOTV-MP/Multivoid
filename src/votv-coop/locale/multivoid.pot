@@ -1433,7 +1433,7 @@ msgid "How other players see you. It changes when you press Apply."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1763,6 +1763,10 @@ msgstr ""
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+msgid "No nameplates are shown."
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgid "No password"
 msgstr ""
@@ -1871,6 +1875,10 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Number"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Off"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

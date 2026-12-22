@@ -1658,8 +1658,9 @@ msgstr "其他玩家看到的你的样子。按下“应用”后更改。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
-msgstr "你看到的其他玩家头顶名牌的样子。“极简”：名字，仅受伤时显示生命值。“状态数值”：生命值数字、饥饿和睡眠。“终端”：深色底框上的终端字体，带延迟和十根生命短条。“经典条”：名字在上，血条在下。“自定义”：在下面逐项选择；现成样式下这些选项为灰色。"
+#| msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "你看到的其他玩家头顶名牌的样子。“关闭”：不显示。“极简”：名字，仅受伤时显示生命值。“状态数值”：生命值数字、饥饿和睡眠。“终端”：深色底框上的终端字体，带延迟和十根生命短条。“经典条”：名字在上，血条在下。“自定义”：在下面逐项选择；现成样式下这些选项为灰色。"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2065,6 +2066,11 @@ msgstr "未找到麦克风：其他玩家听不到你。"
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr "未找到麦克风，所以没有人能听到你。请在 设置 > 多人游戏：语音聊天 中选择一个。"
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+#, fuzzy
+msgid "No nameplates are shown."
+msgstr "不显示任何名牌。"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "No password"
@@ -2198,6 +2204,11 @@ msgstr "现在：第 %1$d 天，%2$02d:%3$02d"
 #, fuzzy
 msgid "Number"
 msgstr "数字"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Off"
+msgstr "关闭"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

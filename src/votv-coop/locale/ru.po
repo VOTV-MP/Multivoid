@@ -1670,8 +1670,9 @@ msgstr "Каким вас видят другие игроки. Меняется
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
-msgstr "Как вы видите таблички над другими. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, голод и сон. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; для готовых стилей они серые."
+#| msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "Как вы видите таблички над другими. «Выкл.»: никаких. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, голод и сон. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; для готовых стилей они серые."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2080,6 +2081,11 @@ msgstr "Микрофон не найден: другие игроки вас н�
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr "Микрофон не найден, поэтому вас никто не слышит. Выберите его в Настройки > Мультиплеер: Голосовой чат."
 
+#: src/ui/mod_settings/mod_settings_nameplates.cpp
+#, fuzzy
+msgid "No nameplates are shown."
+msgstr "Таблички не показываются."
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "No password"
@@ -2214,6 +2220,11 @@ msgstr "Сейчас: день %1$d, %2$02d:%3$02d"
 #, fuzzy
 msgid "Number"
 msgstr "Число"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+#, fuzzy
+msgid "Off"
+msgstr "Выкл."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

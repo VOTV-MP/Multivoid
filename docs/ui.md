@@ -275,8 +275,8 @@ whether server lists show your name), Multiplayer: Connection (online services, 
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
 Multiplayer: Custom content, Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
 players' actions, skin changes, the chat's text size, network stats, language, the two Hide rows, the mod's size and fonts), and Multiplayer:
-Nameplates (a style: Minimal, HUD stats,
-Terminal, Classic bar or Custom; the eleven Custom rows (name font, name colour, ping, health, health position, health
+Nameplates (a style: Off, Minimal, HUD stats,
+Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
 values while closed; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
 last row; an enlarged preview plate under the rows follows every change before Apply). A setting says where a player changes it at

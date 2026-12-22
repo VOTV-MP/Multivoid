@@ -1,6 +1,7 @@
 // ui/mod_settings/mod_settings_nameplates.cpp -- the Nameplates section's own parts: the state that opens the Custom rows only while
 // the style is Custom (a closed row shows the shown style's own value and, not being enabled, stages nothing), the Copy to Custom
-// row, and the preview plate, built by the same composer as the plates over a player. See mod_settings_nameplates.h.
+// row, and the preview plate, built by the same composer as the plates over a player (with the style Off, a line that says no
+// plate is shown). See mod_settings_nameplates.h.
 
 #include "mod_settings_nameplates.h"
 #include "mod_settings_part.h"
@@ -92,7 +93,8 @@ bool IsElement(size_t index) {
 
 bool g_gateOff = false;     // the dev red arm: a closed row stays enabled, so it stages as an open one does
 
-ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_holder, g_outer;
+ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_caption, g_holder, g_outer;
+bool                  g_captionNone = false;   // the caption says that no plate is shown
 NC::Composed          g_plate;          // the preview plate's widgets
 bool                  g_plateSaid = false;   // a failed build was said once
 
@@ -152,11 +154,26 @@ NC::PlateData Sample(const char* nick) {
     return d;
 }
 
+const char* CaptionText(bool none) {
+    return none ? l10n::T("No nameplates are shown.") : l10n::T("Preview (enlarged)");
+}
+
 // The preview follows the style shown: a new spec is a new tree (the tree depends on the spec), then the sample is written.
+// With the style Off there is no tree, and the caption says so.
 void Preview() {
     void* const holder = g_holder.Get();
     void* const outer = g_outer.Get();
     if (!holder || !outer || !Where().found) return;
+    const bool none = ShownPreset() == PS::PresetId::Off;
+    if (void* const caption = g_caption.Get(); caption && none != g_captionNone) {
+        E::SetWidgetText(caption, coop::text::FromUtf8Lossy(CaptionText(none)).c_str());
+        g_captionNone = none;
+    }
+    if (none) {
+        if (g_plate.root) U::RemoveChild(holder, g_plate.root);
+        g_plate = NC::Composed{};
+        return;
+    }
     const PS::PlateSpec spec = ShownSpec();
     if (!g_plate.root || !(spec == g_plate.spec)) {
         if (g_plate.root) U::RemoveChild(holder, g_plate.root);
@@ -172,9 +189,12 @@ void Preview() {
     NC::Update(g_plate, Sample("Player"));
 }
 
-// The Copy button answers while the shown style is not Custom: there is a style to copy.
+// A ready style is one with a table to copy: not Custom, and not Off.
+bool ReadyStyle(PS::PresetId id) { return id != PS::PresetId::Custom && id != PS::PresetId::Off; }
+
+// The Copy button answers while the shown style is a ready one: there is a style to copy.
 void EnableCopy() {
-    if (void* const button = g_copyButton.Get()) U::SetWidgetEnabled(button, ShownPreset() != PS::PresetId::Custom);
+    if (void* const button = g_copyButton.Get()) U::SetWidgetEnabled(button, ReadyStyle(ShownPreset()));
 }
 
 void OnCopyClick(void* /*widget*/, void*) { Copy(); }
@@ -225,15 +245,17 @@ bool EndSection(int section, void* settings, void* body, const char** why) {
     }
     U::SetSizeBoxHeight(box, kPreviewPx);
     U::StyleTextBlock(caption, 14, NS::Text(), 1, U::FontFace::Ui);
-    E::SetWidgetText(caption, coop::text::FromUtf8Lossy(l10n::T("Preview (enlarged)")).c_str());
+    E::SetWidgetText(caption, coop::text::FromUtf8Lossy(CaptionText(false)).c_str());
     if (!NS::AddVFill(vbox, caption, 0.f, NS::kCenter, NS::kFill) || !NS::AddVFill(vbox, holder, 1.f, NS::kCenter, NS::kCenter) ||
         !U::AddChild(body, box)) {
         *why = "the preview's box could not be attached";
         return false;
     }
     g_previewBox.Set(box);
+    g_caption.Set(caption);
     g_holder.Set(holder);
     g_outer.Set(settings);
+    g_captionNone = false;
     // A plate held from before belonged to another holder (another screen): it is gone with it, and this holder starts empty.
     g_plate = NC::Composed{};
     g_plateSaid = false;
@@ -314,6 +336,7 @@ void OnUnmade() {
     g_copyRow.Reset();
     g_copyButton.Reset();
     g_previewBox.Reset();
+    g_caption.Reset();
     g_holder.Reset();
     g_outer.Reset();
     g_plate = NC::Composed{};
@@ -338,7 +361,7 @@ void Copy() {
     const Places& w = Where();
     if (!w.found) return;
     const PS::PresetId id = ShownPreset();
-    if (id == PS::PresetId::Custom) return;   // the rows already are Custom's
+    if (!ReadyStyle(id)) return;   // the rows already are Custom's, or the style is Off
     const PS::PlateSpec& spec = PS::Preset(id);
     for (int k = 0; k < PS::kElementCount; ++k) StageToken(w.element[k], PS::ElementToken(spec, static_cast<PS::Element>(k)));
     StageToken(w.preset, PS::PresetToken(PS::PresetId::Custom));

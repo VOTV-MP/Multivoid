@@ -182,9 +182,9 @@ never read from the local machine's atlas, so peers agree about who collided eve
 them cannot draw the name.
 
 The nameplate is a widget of the game's own UI at the projected head, faded with distance (`coop/player/nameplate`,
-`ui/nameplate_widget`), drawn in the viewer's own style: four presets or Custom rows (`coop/player/plate_style`,
-`ui/nameplate_compose`), a machine setting that changes how this viewer draws a plate, never whether it shows, with
-nothing sent. A per-player preference hides your own plate from others, and a nickname colour is a per-player
+`ui/nameplate_widget`), drawn in the viewer's own style: four presets, Custom rows, or Off for no plate at all
+(`coop/player/plate_style`, `ui/nameplate_compose`), a machine setting that changes only what this viewer draws, with
+nothing sent `[?]`. A per-player preference hides your own plate from others, and a nickname colour is a per-player
 preference that every surface (plate, chat, the Players page) reads from one store (`coop/player/nick_color`). The Players
 page renders a game-thread snapshot of the roster (`coop/player/roster`, `ui/pause_players/pause_players_model`).
 

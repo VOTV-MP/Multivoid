@@ -67,6 +67,9 @@ void RunPresets(Tally& check, bool breakIt) {
     for (int p = 0; p < kPresetCount; ++p)
         check(ParsePreset(PresetToken(static_cast<PresetId>(p)), id) && id == static_cast<PresetId>(p),
               "a preset's token does not parse back to it");
+    check(ParsePreset("off", id) && id == PresetId::Off, "off does not parse");
+    check(static_cast<int>(PresetId::Off) == kPresetCount - 1 && std::string(PresetToken(PresetId{})) == "minimal",
+          "off is not last, or the first preset is not minimal");
     check(ParsePreset("classic", id) && id == PresetId::Classic, "classic does not parse");
     check(!ParsePreset("bogus", id) && id == PresetId::Classic, "an unknown preset parsed or touched the out");
     check(!ParsePreset(nullptr, id), "a null preset parsed");

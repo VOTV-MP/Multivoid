@@ -159,6 +159,7 @@ void OptionsFonts(std::vector<Option>& out) {
 
 // The nameplate style's choices: the tokens are the rows' own (coop/player/plate_style).
 void OptionsPlatePreset(std::vector<Option>& out) {
+    out.push_back({"off", Wide(l10n::T("Off"))});
     out.push_back({"minimal", Wide(l10n::T("Minimal"))});
     out.push_back({"hud", Wide(l10n::T("HUD stats"))});
     out.push_back({"terminal", Wide(l10n::T("Terminal"))});

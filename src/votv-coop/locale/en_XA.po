@@ -1114,8 +1114,8 @@ msgstr "[[How many can play at once, you included. A lower number removes nobody
 msgid "How other players see you. It changes when you press Apply."
 msgstr "[[How other players see you. It changes when you press Apply.]]"
 
-msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
-msgstr "[[How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
+msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "[[How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
 
 msgid "ID"
 msgstr "[[ID]]"
@@ -1364,6 +1364,9 @@ msgstr "[[No microphone found: other players can't hear you.]]"
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr "[[No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat.]]"
 
+msgid "No nameplates are shown."
+msgstr "[[No nameplates are shown.]]"
+
 msgid "No password"
 msgstr "[[No password]]"
 
@@ -1446,6 +1449,9 @@ msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
 msgid "Number"
 msgstr "[[Number]]"
+
+msgid "Off"
+msgstr "[[Off]]"
 
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "[[Off: other players see no plate over you, neither name nor health.]]"

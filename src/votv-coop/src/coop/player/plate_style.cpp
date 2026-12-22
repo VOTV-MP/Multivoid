@@ -14,7 +14,7 @@ namespace {
 namespace CF = coop::config;
 namespace CR = coop::config_registry;
 
-constexpr const char* kPresetNames[kPresetCount] = {"minimal", "hud", "terminal", "classic", "custom"};
+constexpr const char* kPresetNames[kPresetCount] = {"minimal", "hud", "terminal", "classic", "custom", "off"};
 constexpr const char* kFaceNames[] = {"ui", "terminal"};
 constexpr const char* kNameColourNames[] = {"own", "white"};
 constexpr const char* kHealthNames[] = {"off", "number", "hurt", "sticks", "bar"};
@@ -51,6 +51,8 @@ const PlateSpec kTable[kPresetCount] = {
     // Classic bar: a framed bar in green, yellow and red.
     {Face::Ui, true, false, Health::Bar, Colours::GreenRed, false, false, true, true, false},
     // Custom's own defaults are Minimal's values.
+    {Face::Ui, true, false, Health::Hurt, Colours::Ramp, false, false, true, true, false},
+    // Off draws no plate; its entry is Minimal's values.
     {Face::Ui, true, false, Health::Hurt, Colours::Ramp, false, false, true, true, false},
 };
 
@@ -162,10 +164,15 @@ bool ReadToken(const CR::FailClosedEnumRow& row, std::string& out) {
 
 }  // namespace
 
-PlateSpec Current() {
+PresetId CurrentPreset() {
     std::string preset;
     PresetId id = PresetId::Minimal;
     if (ReadToken(CR::rows::ui_plate_preset, preset)) ParsePreset(preset.c_str(), id);
+    return id;
+}
+
+PlateSpec Current() {
+    const PresetId id = CurrentPreset();
     if (id != PresetId::Custom) return Preset(id);
 
     std::string tok[kElementCount];
