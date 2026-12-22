@@ -10,14 +10,13 @@
 // listener and speaker positions for the mixer, and walks the mute-key and VoiceState edges.
 // The rest of the surface is the wire and teardown entries declared below.
 //
-// The nameplates and the Players page read PeerVoiceStateFor, the HUD's voice lines the
-// UiSnapshot, all derived client-side from decoded frames. Game thread throughout: the
+// The nameplates and the Players page read PeerVoiceStateFor, the HUD's voice lines the answers
+// beside it, all derived client-side from decoded frames. Game thread throughout: the
 // audio threads live inside capture and playback and see only PODs.
 
 #pragma once
 
 #include "coop/net/protocol.h"
-#include "coop/player/players_registry.h"  // kMaxPeers
 #include "coop/voice/voice_capture.h"       // Burst
 #include "coop/voice/voice_playback.h"      // SlotCounts
 
@@ -73,6 +72,16 @@ PeerVoiceState PeerVoiceStateFor(int slot);
 VoiceIcon IconForSlot(int slot);   // remote-player priority chain
 VoiceIcon LocalHudIcon();          // local priority chain
 bool  Enabled();
+// Voice is on and its devices are open in this session.
+bool  Started();
+// Another player is heard here over the radio now; false for the own slot and with voice not started.
+bool  HeardOnRadio(int slot);
+// Push-to-talk: a talk key is held and no microphone opened; false with voice not started.
+bool  TalkKeyHeldWithoutMicrophone();
+// The applied voice range (cm; 0 = unlimited): the session's, not a Resolve.
+float RangeCm();
+// voice.through_game as applied: voices play through the game's sound.
+bool  ThroughGame();
 
 // The keys the voice rows name now (voice.ptt_key, voice.radio_ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes;
 // 0 when none. Any thread.
@@ -88,30 +97,10 @@ bool  Muted();
 void  SetMuted(bool m);
 // Whether this process's microphone is open: false when no capture device opened, so the others hear nothing. Game thread.
 bool  MicrophoneOpen();
-float MicLevelDb();
 float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
 uint32_t Reopens();
 
-// ---- UI snapshot (the voice lines) ----
-// A POD snapshot rebuilt each game tick under a small mutex (the roster snapshot pattern). A setting changes through its
-// config row, whose subscriber applies it on the game tick (a device change reopens the devices there).
-struct UiSnapshot {
-    uint8_t icons[coop::players::kMaxPeers] = {};       // VoiceIcon per slot (self = local chain)
-    uint8_t localSlot = 0xFF;
-    uint8_t localIcon = 0;
-    uint8_t enabled = 0, started = 0, muted = 0, activationMode = 0;
-    uint8_t captureOk = 0, playbackOk = 0, transmitting = 0;
-    uint8_t noMicKeyHeld = 0;   // push-to-talk: a talk key is down and no microphone opened
-    uint8_t throughGame = 1;   // voice.through_game as applied: voices play through the game's sound
-    float   micLevelDb = -127.0f;
-    float   masterVolume = 1.0f;
-    float   thresholdDb = -50.0f;
-    float   gainDb = 0.0f;
-    float   distanceCm = 0.0f;  // the applied range (cm; 0 = unlimited): the session's, not a Resolve
-    uint8_t onRadio[coop::players::kMaxPeers] = {};  // 1: another player is heard here over the radio now
-};
-void GetUiSnapshot(UiSnapshot& out);
 // The per-player voice volume, 0..2: the ONE value the Players page's volume row reads and writes, so no view stores
 // a volume of its own. "Mute for me" is the volume 0. Any thread (an atomic); it resets
 // to 1 where the person leaves.

@@ -111,13 +111,11 @@ bool RunScrape() {
 
 // What the judge reads at the go, to subtract from every later reading.
 Base Snapshot(coop::net::Session& session, int slot) {
-    VC::UiSnapshot ui;
-    VC::GetUiSnapshot(ui);
     Base b;
     b.counts = VC::DrillCountsOf(slot);
     b.status = VE::StatusOf(slot);
     b.dropped = session.VoiceJamState().Dropped();
-    b.engine = ui.throughGame != 0;
+    b.engine = VC::ThroughGame();
     return b;
 }
 
@@ -262,8 +260,6 @@ void ListenHostTick(coop::net::Session& session) {
     void* const player = reg.Local();
     coop::RemotePlayer* const rp = reg.Puppet(kSpeakerSlot);
     void* const emitter = rp ? rp->GetActor() : nullptr;
-    VC::UiSnapshot ui;
-    VC::GetUiSnapshot(ui);
     const Arm arm = ArmOf();
     if (g.phase != Phase::Wait && now - g.phaseMs > kStepBoundMs) {
         Invalid("radio phase %s did not end within %.0f s", PhaseName(g.phase), kStepBoundMs / 1000.0);
@@ -271,7 +267,7 @@ void ListenHostTick(coop::net::Session& session) {
     }
     switch (g.phase) {
     case Phase::Wait: {
-        if (!VC::Enabled() || !ui.started || !player || !emitter || !ue_wrap::reflection::IsLive(emitter)) return;
+        if (!VC::Started() || !player || !emitter || !ue_wrap::reflection::IsLive(emitter)) return;
         if (DM::Count(kTag) <= g.base) return;   // the speaker's ready marker
         if (!session.IsSlotWorldReady(kSpeakerSlot)) return;   // the host's sends skip a slot until its world-ready lands
         if (arm == Arm::RadioFar) {
@@ -281,7 +277,7 @@ void ListenHostTick(coop::net::Session& session) {
                 Info("voice.distance_cm set to %.0f", kRangeCm);
                 return;
             }
-            if (std::fabs(static_cast<double>(ui.distanceCm) - kRangeCm) > 0.5) return;
+            if (std::fabs(static_cast<double>(VC::RangeCm()) - kRangeCm) > 0.5) return;
             Go(Phase::Plan, now);
         } else if (JamArm()) {
             Go(Phase::Fire, now);

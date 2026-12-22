@@ -81,7 +81,6 @@ public:
     // Any of the three talk keys is down now, behind the same gates a frame reads them through, or a developer burst
     // waits. Answers with no device open. Any thread.
     bool  TalkKeyHeld() const;
-    float MicLevelDb() const { return levelDb_.load(std::memory_order_relaxed); }
     void  SetMuted(bool m) { muted_.store(m, std::memory_order_relaxed); }
     bool  Muted() const { return muted_.load(std::memory_order_relaxed); }
 
@@ -94,8 +93,6 @@ public:
         whisperVk_.store(whisper, std::memory_order_relaxed);
         radioVk_.store(radio, std::memory_order_relaxed);
     }
-    float GainDb() const { return gainDb_.load(std::memory_order_relaxed); }
-    float ThresholdDb() const { return thresholdDb_.load(std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }
 
     // Capture-device names for the menu picker (one-shot enumeration; safe
@@ -145,7 +142,6 @@ private:
     std::atomic<int>  burstLeft_{0};      // BurstFrames: frames still to make
     std::atomic<Burst> burstKind_{Burst::Talk};  // and the key they hold
     std::atomic<bool>  muted_{false};
-    std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
     std::atomic<int>   pttVk_{'G'};

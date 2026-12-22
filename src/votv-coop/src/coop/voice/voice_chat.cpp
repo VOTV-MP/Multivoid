@@ -27,7 +27,6 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
-#include <mutex>
 #include <string>
 
 namespace coop::voice_chat {
@@ -45,8 +44,8 @@ coop::voice::Playback g_playback;
 bool g_enabled = false;
 bool g_started = false;  // devices opened this session
 // Install's OWN idempotency latch, separate from g_started on purpose. g_started means
-// "the capture/playback devices are open" and four other readers depend on that meaning
-// (LocalHudIcon, Enabled(), the state snapshot, OnDisconnect's device stop), so it cannot
+// "the capture/playback devices are open" and the module's answers depend on that meaning
+// (Started(), LocalHudIcon() and the rest below), so it cannot
 // double as "Install has already decided". It never could: with voice.enabled=0 Install
 // returned BEFORE setting g_started, so every tick of subsystems::Install re-entered the
 // whole body -- re-resolving the config, clearing every peer's WireState, resetting
@@ -105,9 +104,6 @@ void PollTalkingEdges() {
     }
 }
 
-// Render-thread surface.
-std::mutex g_uiMutex;
-UiSnapshot g_uiSnap;
 bool g_captureOk = false;
 bool g_playbackOk = false;
 bool g_drillNoMic = false;      // [dev] DrillNoMicrophone
@@ -198,37 +194,6 @@ void SayMissingDevicesOnce() {
         coop::hint_feed::Say(l10n::T("No sound output found: you can't hear other players' voices."),
                              coop::hint_feed::Kind::Presence, style);
     }
-}
-
-void PublishUiSnapshot(coop::net::Session* s) {
-    UiSnapshot snap;
-    auto& reg = coop::players::Registry::Get();
-    snap.localSlot = reg.LocalPeerId();
-    for (int i = 0; i < coop::players::kMaxPeers; ++i) {
-        snap.icons[i] = static_cast<uint8_t>(
-            i == snap.localSlot ? LocalHudIcon() : IconForSlot(i));
-        snap.onRadio[i] = i != snap.localSlot && g_playback.IsOnRadio(i) ? 1 : 0;
-    }
-    snap.localIcon = static_cast<uint8_t>(LocalHudIcon());
-    snap.enabled = g_enabled ? 1 : 0;
-    snap.started = g_started ? 1 : 0;
-    snap.muted = g_capture.Muted() ? 1 : 0;
-    snap.activationMode = g_capture.ActivationMode() ? 1 : 0;
-    snap.captureOk = g_captureOk ? 1 : 0;
-    // With no device the capture has no thread to read the talk keys, so they are read here.
-    snap.noMicKeyHeld = !g_captureOk && !g_capture.ActivationMode() && g_capture.TalkKeyHeld() ? 1 : 0;
-    snap.playbackOk = g_playbackOk ? 1 : 0;
-    snap.throughGame = g_playback.ThroughGame() ? 1 : 0;
-    snap.transmitting = g_capture.IsTransmitting() ? 1 : 0;
-    snap.micLevelDb = g_capture.MicLevelDb();
-    snap.masterVolume = g_playback.MasterVolume();
-    snap.thresholdDb = g_capture.ThresholdDb();
-    snap.gainDb = g_capture.GainDb();
-    // The APPLIED value (an atomic): a Resolve here would run every game tick.
-    snap.distanceCm = g_playback.DistanceCm();
-    (void)s;
-    std::lock_guard<std::mutex> lk(g_uiMutex);
-    g_uiSnap = snap;
 }
 
 // Atomic, any thread; the next Tick in a session reopens both devices.
@@ -441,7 +406,6 @@ void Tick() {
     if (s->connected() && (!g_sentOnce || muted != g_sentMuted || disabled != g_sentDisabled)) SendLocalState(s);
 
     SayMissingDevicesOnce();
-    PublishUiSnapshot(s);
 }
 
 void SetMicObserver(void (*fn)(int slot)) {
@@ -508,9 +472,6 @@ void OnDisconnect() {
         g_peerState[slot] = WireState{};
         if (had) NotifyMic(slot);
     }
-    // Only a started voice publishes the snapshot, so the next session must not read this one's.
-    std::lock_guard<std::mutex> lk(g_uiMutex);
-    g_uiSnap = UiSnapshot{};
 }
 
 // ---- UI surface ----
@@ -548,6 +509,16 @@ VoiceIcon LocalHudIcon() {
 }
 
 bool Enabled() { return g_enabled && g_started; }
+bool Started() { return g_enabled && g_started; }
+bool HeardOnRadio(int slot) {
+    return g_started && slot != coop::players::Registry::Get().LocalPeerId() && g_playback.IsOnRadio(slot);
+}
+bool TalkKeyHeldWithoutMicrophone() {
+    // With no device the capture has no thread to read the talk keys, so they are read here.
+    return g_started && !g_captureOk && !g_capture.ActivationMode() && g_capture.TalkKeyHeld();
+}
+float RangeCm() { return g_playback.DistanceCm(); }
+bool ThroughGame() { return g_playback.ThroughGame(); }
 bool Muted() { return g_capture.Muted(); }
 void SetMuted(bool m) { g_capture.SetMuted(m); }
 bool MicrophoneOpen() { return g_started && g_captureOk; }
@@ -555,14 +526,9 @@ void DrillNoMicrophone(bool on) {
     g_drillNoMic = on;
     RequestDevicesRestart();
 }
-float MicLevelDb() { return g_capture.MicLevelDb(); }
 float MasterVolume() { return g_playback.MasterVolume(); }
 uint32_t Reopens() { return g_reopens.load(); }
 
-void GetUiSnapshot(UiSnapshot& out) {
-    std::lock_guard<std::mutex> lk(g_uiMutex);
-    out = g_uiSnap;
-}
 void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
 float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }

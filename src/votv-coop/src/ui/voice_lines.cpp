@@ -218,10 +218,10 @@ bool Write(const Key& key) {
     return true;
 }
 
-Own OwnOf(const VC::UiSnapshot& vs) {
-    if (vs.muted) return Own::Muted;
-    if (vs.noMicKeyHeld) return Own::NoMic;
-    switch (static_cast<VC::VoiceIcon>(vs.localIcon)) {
+Own OwnNow() {
+    if (VC::Muted()) return Own::Muted;
+    if (VC::TalkKeyHeldWithoutMicrophone()) return Own::NoMic;
+    switch (VC::LocalHudIcon()) {
         case VC::VoiceIcon::Whispering: return Own::Whisper;
         case VC::VoiceIcon::Radio:      return Own::Radio;
         case VC::VoiceIcon::Talking:    return Own::Talk;
@@ -237,14 +237,12 @@ Own RedKept(Own now, Own before) {
 }
 
 Key Read(const coop::net::Session* session) {
-    VC::UiSnapshot vs;
-    VC::GetUiSnapshot(vs);
     Key key;
     key.shown = session && session->running() && session->connected() && !ui::pause_menu_state::IsPauseMenuOpen() &&
-                vs.enabled && vs.started;
+                VC::Started();
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot)
-        if (vs.onRadio[slot]) key.radio |= 1u << slot;
-    key.own = OwnOf(vs);
+        if (VC::HeardOnRadio(slot)) key.radio |= 1u << slot;
+    key.own = OwnNow();
     return key;
 }
 
