@@ -669,6 +669,11 @@ msgstr "Разрешить другие сборки"
 msgid "Allow the backrooms"
 msgstr "Разрешить закулисье"
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "Allowed"
+msgstr "Разрешено"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Already in"
@@ -758,6 +763,11 @@ msgstr "Взведено: войдите в зону"
 #, fuzzy
 msgid "As a client you see only what the host allows you."
 msgstr "Клиенту видно только то, что разрешил хост."
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "As in Settings"
+msgstr "Как в настройках"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -2105,6 +2115,11 @@ msgstr "Нет"
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr "Не активна: эта клавиша не проверена по клавишам игры."
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "Not allowed"
+msgstr "Запрещено"
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Not available right now: the host is not ready for another request."
@@ -2633,6 +2648,11 @@ msgstr "Правила"
 #, fuzzy
 msgid "Sandbox"
 msgstr "Песочница"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "Sandbox menu and cheats"
+msgstr "Меню песочницы и читы"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy

@@ -86,6 +86,7 @@
 #include "coop/props/prop_throw.h"        // the game's own throw, seen at throwShit and numbered
 #include "coop/props/remover_request.h"  // the tool gun's remover as a request the host performs
 #include "coop/cheats/cheat_request.h"  // the host's cheat tools, and a player's request for one
+#include "coop/cheats/cheat_rights.h"   // who may use the Sandbox menu and the cheats
 #include "coop/cheats/sandbox_gate.h"   // a client without the right does not use the Sandbox menu
 #include "coop/player/hit_intent.h"  // a client's hit on a host entity as an intent the host judges
 #include "coop/props/prop_damage_gate.h"  // a client never decides the damage of a prop it does not author
@@ -411,6 +412,7 @@ void Install(coop::net::Session& session) {
     coop::kerfur_command_seat::Install(&session);  // the actionName watch: a relayed radial command is cancelled where it is picked and sent to the host (CLIENT) or handed back (HOST)
     coop::remover_request::Install(&session);  // CLIENT: the remover press becomes a request (init watch); HOST: its judge
     coop::cheats::Install(&session);  // a panel's cheat runs here on the host, or goes to it from a client as a request
+    coop::cheats::rights::Install(&session);  // HOST: the Players page asks by slot who may use the menu and cheats
     coop::cheats::sandbox_gate::Install(&session);  // CLIENT: without the host's right the Sandbox menu, the cheat menu and the toolgun are refused
     coop::hit_intent::Install(&session);  // CLIENT: a swing that hit a host entity's mirror becomes an intent (addDamage watch); HOST: its judge
     coop::props::prop_damage_gate::Install(&session);  // CLIENT: the impactDamage and fireDamage watches cancel the damage of a prop this client does not author

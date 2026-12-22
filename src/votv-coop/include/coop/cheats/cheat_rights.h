@@ -15,6 +15,14 @@ namespace coop::net { class Session; }
 
 namespace coop::cheats::rights {
 
+// Cache the session; the Players page asks by slot. Once, at boot.
+void Install(coop::net::Session* session);
+
+// The host's own entry about the player in `slot` (1..), as his page shows and writes it: the node on that player's own
+// holder, not what a group or a wildcard gives him. False where this machine hosts no session, and for a player with no
+// proved id.
+bool ReadPlayerEntry(int slot, coop::permissions::grants::OwnAnswer& out);
+
 // The rights of the player `id`; `owner` is true for the host's own id alone, which has both. An empty id that is not
 // the owner's has neither.
 coop::permissions::grants::CheatRights RightsOfId(const std::string& id, bool owner);

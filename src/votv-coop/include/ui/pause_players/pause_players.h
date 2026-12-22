@@ -29,8 +29,9 @@ namespace dev { struct VolumeView; struct HighlightView; }   // pause_players_de
 // session-end surface. Boot, once; idempotent.
 void Install();
 
-// The pause menu's own tick, registered by Install on coop::multiplayer_menu::pauseFrame: steps the picture bake while the page is shown and a picture is pending.
-// Otherwise a pointer compare and a return. Game thread.
+// The pause menu's own tick, registered by Install on coop::multiplayer_menu::pauseFrame: while the page is shown it
+// compares the permission model's count and steps the picture bake while a picture is pending. Otherwise a pointer
+// compare and a return. Game thread.
 void OnPauseFrame(void* menu);
 
 // The session ended: the button collapses, an open page closes and hands the switcher back, the model clears.
@@ -85,6 +86,12 @@ std::wstring CountTextNow();          // [dev] the count line as the widget hold
 bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn);
 void DetailsRefresh();        // follows the pick: collapsed with none
 void ForgetDetails();
+
+// ui/pause_players/pause_players_right.cpp: the host's row for one player's right to the Sandbox menu and the cheats.
+bool BuildRightRow(void* column);
+void RightRefresh();          // follows the pick: collapsed where the host has no answer to give
+void RightFollow();           // a frame of the shown page: repaints when the permission model changed
+void ForgetRightRow();
 
 }  // namespace detail
 }  // namespace ui::pause_players

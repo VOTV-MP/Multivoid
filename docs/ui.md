@@ -185,6 +185,8 @@ The game's own Sandbox menu follows the same host's answer (`coop/cheats/sandbox
 right its key, its click and the toolgun's use are refused (the Remover and Properties tools excepted, which the host
 judges by their own permissions), an open menu closes, and a hint says the host turned it off; the game's cheat menu
 (NumPad0) stays shut for every client. `[?]`
+The host answers for one player on the pause menu's Players page: the picked player's row "Sandbox menu and cheats"
+cycles As in Settings, Allowed and Not allowed, written as that player's own `multivoid.dev.local.cheats` entry. `[?]`
 The developer's diagnostics (the object and bone overlays, the stamina test) stay under Player in the developer
 switch. The config review panel shows the
 boot sweep's findings on the ini before any session exists.

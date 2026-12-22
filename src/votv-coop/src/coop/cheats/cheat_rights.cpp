@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/permissions/model.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/player/roster_ledger.h"
 #include "ue_wrap/world/game_mode.h"
@@ -21,6 +22,7 @@ namespace PH = coop::permissions::host;
 // also answers for a flying player.
 std::atomic<bool> g_sandbox{false};
 std::atomic<bool> g_rowMoved{true};
+std::atomic<coop::net::Session*> g_session{nullptr};
 
 void OnRowChanged() { g_rowMoved.store(true, std::memory_order_release); }
 
@@ -60,6 +62,28 @@ G::CheatRights OfSender(const coop::net::Session& s, uint8_t slot) {
 }
 
 }  // namespace
+
+void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+
+bool ReadPlayerEntry(int slot, G::OwnAnswer& out) {
+    const coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Host || slot < 1 || slot >= coop::net::kMaxPeers)
+        return false;
+    const std::string id = s->ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration);
+    if (id.empty()) return false;
+    out = G::OwnAnswer::Unset;
+    const coop::permissions::Holder* const user = PH::Live().FindUser(id);
+    if (!user) return true;
+    const char* const node = G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
+    const int64_t now = PH::NowSeconds();
+    // The entry the page writes holds everywhere; one bound to a context is a hand edit of the file, not shown here.
+    for (const coop::permissions::Node& n : user->nodes.Nodes()) {
+        if (n.key != node || !n.contexts.Empty() || !coop::permissions::Applies(n, now)) continue;
+        out = n.value ? G::OwnAnswer::Allowed : G::OwnAnswer::Denied;
+        break;
+    }
+    return true;
+}
 
 G::CheatRights RightsOfId(const std::string& id, bool owner) { return Decide(id, owner, true); }
 

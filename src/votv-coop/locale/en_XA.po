@@ -500,6 +500,9 @@ msgstr "[[Allow other builds]]"
 msgid "Allow the backrooms"
 msgstr "[[Allow the backrooms]]"
 
+msgid "Allowed"
+msgstr "[[Allowed]]"
+
 msgid "Already in"
 msgstr "[[Already in]]"
 
@@ -553,6 +556,9 @@ msgstr "[[Armed: walk in]]"
 
 msgid "As a client you see only what the host allows you."
 msgstr "[[As a client you see only what the host allows you.]]"
+
+msgid "As in Settings"
+msgstr "[[As in Settings]]"
 
 msgid "Ask me when I join a server"
 msgstr "[[Ask me when I join a server]]"
@@ -1383,6 +1389,9 @@ msgstr "[[None]]"
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr "[[Not active: this key has not been checked against the game's keys.]]"
 
+msgid "Not allowed"
+msgstr "[[Not allowed]]"
+
 msgid "Not available right now: the host is not ready for another request."
 msgstr "[[Not available right now: the host is not ready for another request.]]"
 
@@ -1719,6 +1728,9 @@ msgstr "[[Rules]]"
 
 msgid "Sandbox"
 msgstr "[[Sandbox]]"
+
+msgid "Sandbox menu and cheats"
+msgstr "[[Sandbox menu and cheats]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"

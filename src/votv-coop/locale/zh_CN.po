@@ -656,6 +656,11 @@ msgstr "允许其他版本"
 msgid "Allow the backrooms"
 msgstr "允许进入后室"
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "Allowed"
+msgstr "允许"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Already in"
@@ -745,6 +750,11 @@ msgstr "待命：走进去"
 #, fuzzy
 msgid "As a client you see only what the host allows you."
 msgstr "作为客户端，你只能看到房主允许你看的内容。"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "As in Settings"
+msgstr "按设置"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -2082,6 +2092,11 @@ msgstr "无"
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr "未生效：这个按键还没有与游戏自身的按键核对过。"
 
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "Not allowed"
+msgstr "不允许"
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Not available right now: the host is not ready for another request."
@@ -2599,6 +2614,11 @@ msgstr "规则"
 #, fuzzy
 msgid "Sandbox"
 msgstr "沙盒"
+
+#: src/ui/pause_players/pause_players_right.cpp
+#, fuzzy
+msgid "Sandbox menu and cheats"
+msgstr "沙盒菜单和作弊"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy

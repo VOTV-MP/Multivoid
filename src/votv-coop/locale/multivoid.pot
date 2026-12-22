@@ -624,6 +624,10 @@ msgstr ""
 msgid "Allow the backrooms"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_right.cpp
+msgid "Allowed"
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgid "Already in"
 msgstr ""
@@ -694,6 +698,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "As a client you see only what the host allows you."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_right.cpp
+msgid "As in Settings"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1792,6 +1800,10 @@ msgstr ""
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_right.cpp
+msgid "Not allowed"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "Not available right now: the host is not ready for another request."
 msgstr ""
@@ -2216,6 +2228,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Sandbox"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_right.cpp
+msgid "Sandbox menu and cheats"
 msgstr ""
 
 #: src/ui/bug_report_pane.cpp

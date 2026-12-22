@@ -264,6 +264,7 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn) {
     g_w.connection = ValueRow(col, l10n::T("Connection"), &b1);
     g_w.ping = ValueRow(col, l10n::T("Ping"), &b2);
     g_w.skin = ValueRow(col, l10n::T("Skin"), &b3);
+    if (!BuildRightRow(col)) return false;
     void* headFrame = nullptr;
     void* const headHb = FramedRow(col, NS::RowBg(), &headFrame);
     g_w.voiceHeadText = headHb ? NS::AddText(headHb, L"", 12, NS::Accent(), NS::kJustLeft, 1.f) : nullptr;
@@ -312,6 +313,7 @@ void DetailsRefresh() {
     ui::link_format::FormatPing(e->ping, e->link, ping, sizeof(ping));
     cache::PutText(g_w.ping, g_held.ping, noLink ? std::wstring(L"-") : Wide(ping));
     cache::PutText(g_w.skin, g_held.skin, Wide(e->skin.empty() ? l10n::T("Default") : e->skin.c_str()));
+    RightRefresh();
 
     const M::Entry* voice = VoiceTarget();
     const M::Entry* own = OwnVoice();
@@ -382,6 +384,7 @@ void VolumeStateNow(dev::VolumeView& out) {
 void ForgetDetails() {
     for (void* b : {g_w.mute, g_w.slider})
         if (b) WC::Unbind(b);
+    ForgetRightRow();
     g_w = Widgets{};
     g_held = Held{};
     g_rebinding = false;
