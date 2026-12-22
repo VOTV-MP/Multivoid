@@ -1,17 +1,18 @@
 // coop/dev/join_abort_drill.h -- [dev] the proof of the client session-end seam.
-// A client presses the join cover's Cancel mid-join (join_progress::RequestCancel), the
-// abort routes through harness::session_runtime::EndClientSession, and the drill judges that the
-// session's end tore the coop state down:
+// A client presses the join cover's Cancel mid-join (a posted click, coop/dev/posted_click; a posted Escape for the
+// inventory arm), the abort routes through harness::session_runtime::EndClientSession, and the drill judges that
+// the session's end tore the coop state down:
 //   - arm 'download' (window A, before the pawn): no per-player apply blob survives the abort, so an
 //     aborted join's inventory cannot bleed into the next join. Run with the host's
 //     stall_world_stream_at_pct so the transfer cannot finish under the press. No rejoin leg.
 //   - arm 'world' (window B, after this client announced world-ready): the world-ready announce state
 //     is cleared after the stop, the player leaves the host's world for the menu, where the browser
 //     opens, then the drill rejoins and passes at the second world-ready. Run with the host's
-//     hold_snapshot_sec so the announced-world stretch stays open.
+//     hold_snapshot_sec so the announced-world stretch stays open. It also counts every presented frame from the press
+//     to the menu world (coop/dev/cover_watch) and fails on one with no cover standing; red: join_abort_red.
 //   - arm 'inventory' (window C, the wait for the per-player inventory before the world load): that wait hears the press and
 //     ends the join, the player at the main menu with the browser, its 20 s bound never reached. How to run it, its verdict
-//     line and its red: the config rows join_abort and join_abort_red.
+//     line and the reds: the config rows join_abort and join_abort_red.
 #pragma once
 
 // The press rides TickFrameTail (which runs in BOTH the menu-mode join's waits, via PostMenuTick,
@@ -22,9 +23,9 @@
 // the join, which is blocked in the wait. The drill's state is its own, outside dev_lanes::EndSession, so a rejoin does
 // not reset it. Client only, off unless config join_abort is download|world|inventory.
 //
-// The 'download' and 'world' arms use no symbol the seam or the return to the menu adds, so each runs RED
-// on the commit before it (the apply blob survives, the announce stays stale; the world stays with nothing
-// leaving it) and GREEN after.
+// Only a join made from the browser has a Cancel to press: with the client at the main menu, no net role and
+// browser_autoopen on, the drill dials net.peer:net.port itself. A press the cover does not take, or a session that
+// ends before it did, is never a PASS.
 
 namespace coop::net {
 class Session;
@@ -49,6 +50,9 @@ void OnInventoryWaitEnded(bool heard);
 // The inventory arm's red (join_abort_red): the wait for the inventory does not read the abort word. Any
 // thread.
 bool WaitIgnoresAbort();
+
+// The world arm's red (join_abort_red): the way out to the menu gets no cover. Any thread.
+bool SkipsCoverOnWayOut();
 
 // Judge the abort, and (world and inventory arms) where the player ended; the world arm then dials the
 // rejoin. From the play loop's no-session branch, after the stop. `leaving`: whether a leave of this world

@@ -18,8 +18,8 @@
 
 namespace coop::dev::worldless_frames {
 
-// Call once per PRESENTED frame, from the overlay's Present detour. Render thread. Costs
-// one relaxed bool load when disarmed.
+// Call once per PRESENTED frame, from the overlay's Present detour. Render thread. Also
+// feeds coop/dev/cover_watch. Costs two relaxed bool loads when both are off.
 void NoteFrame();
 
 }  // namespace coop::dev::worldless_frames

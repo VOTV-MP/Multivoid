@@ -3,6 +3,7 @@
 #include "coop/dev/worldless_frames.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/cover_watch.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -97,6 +98,7 @@ void ReportRung0(const char* why) {
 }  // namespace
 
 void NoteFrame() {
+    coop::dev::cover_watch::NotePresent();   // the join cover drills count the same frames
     if (!Armed()) return;
     const unsigned long long now = ::GetTickCount64();
     // Post our own refresh -- not because the memo would go cold (input_owner's 10 Hz tick

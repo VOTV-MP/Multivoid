@@ -387,6 +387,7 @@ void InstallLobbyHeartbeatSources() {
 }
 
 void CoverTheWayOut() {
+    if (coop::dev::join_abort_drill::SkipsCoverOnWayOut()) return;  // [dev] the drill's red
     // Only where a travel to the menu will follow: a client session to end, or a leave already travelling. A
     // stale abort over a host's world must leave no cover, since no menu edge would take it down.
     if ((g_session.running() && g_session.role() == coop::net::Role::Client) || harness::join_leave::GoingToMenu())

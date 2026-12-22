@@ -72,6 +72,10 @@ bool OverlayOwnsText();
 // GameOwnsText it leaves out the focus scan, which also sees the focus of our own native surfaces.
 bool InterfaceOwnsInput();
 
+// Whether the game is in game-only input, from the last input-mode or focus call heard (the game's own and ours):
+// false when not every such call is being heard, so `gameOnly` says nothing. Any thread.
+bool GameInputModeSeen(bool& gameOnly);
+
 // The foreground window belongs to this process (true when it cannot be told, so a hotkey is not
 // broken). The one answer every caller reads, the voice threads and the ui surfaces included: any thread.
 bool IsForeground();

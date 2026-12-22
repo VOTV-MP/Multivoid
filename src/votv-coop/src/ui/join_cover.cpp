@@ -2,6 +2,7 @@
 
 #include "ui/join_cover.h"
 
+#include "coop/dev/join_cover_drill.h"
 #include "coop/session/join_curtain_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/text/utf8_codec.h"
@@ -92,6 +93,7 @@ unsigned g_fadeGen = 0;
 std::chrono::steady_clock::time_point g_fadeStart;
 std::chrono::steady_clock::time_point g_leavingSince;   // when the way out was first seen; zero off it
 uint32_t g_failedGen = 0;    // the world generation in which the cover could not be shown
+uint32_t g_cancelPresses = 0;
 
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
 
@@ -217,6 +219,7 @@ void Cancel() {
         return;
     }
     g_cancelled = true;
+    ++g_cancelPresses;
     UE_LOGI("join_cover: cancel pressed");
     jp::RequestCancel();
     Refresh();
@@ -296,7 +299,12 @@ void* Build() {
 }
 
 // The new world's tree, built inside the world edge.
-void* Rebuild() { return Build(); }
+void* Rebuild() {
+    if (!coop::dev::join_cover_drill::SkipsRebuild()) return Build();
+    Unbind();   // [dev] the red arm: no tree in the new world, and none of the last world's widgets kept
+    g_parts = Parts{};
+    return nullptr;
+}
 
 void Forget() {
     g_surface = {};
@@ -417,6 +425,12 @@ void Tick() {
 }
 
 bool Up() { return g_surface.valid(); }
+
+uint32_t CancelPresses() { return g_cancelPresses; }
+
+bool ReadInViewport(bool& inViewport) {
+    return g_surface.valid() && SF::CoverStands() && U::IsInViewport(g_parts.root, inViewport);
+}
 
 Step CurrentStep() { return g_shown.step; }
 

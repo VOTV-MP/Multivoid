@@ -549,6 +549,11 @@ bool OverlayOwnsText() {
 
 bool InterfaceOwnsInput() { return ActiveInterfaceCached() != nullptr; }
 
+bool GameInputModeSeen(bool& gameOnly) {
+    gameOnly = !g_uiInputMode.load(std::memory_order_relaxed);
+    return g_seamComplete.load(std::memory_order_relaxed);
+}
+
 bool IsForeground() {
     HWND fg = ::GetForegroundWindow();
     if (!fg) return true;  // cannot tell -> do not break the hotkey

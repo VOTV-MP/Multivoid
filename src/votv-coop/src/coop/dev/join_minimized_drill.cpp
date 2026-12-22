@@ -12,7 +12,7 @@
 
 #include "ue_wrap/core/log.h"
 #include "ui/imgui_overlay.h"
-#include "ui/join_cover.h"
+#include "ui/native_surface.h"
 
 #include <windows.h>
 
@@ -116,8 +116,8 @@ void OnFrameTail() {
             Finish(V::Outcome::Invalid, said);
             return;
         }
-        if (!ui::join_cover::Up()) {
-            Finish(V::Outcome::Invalid, "the join cover was not up when the join completed");
+        if (!ui::native_surface::CoverStands()) {
+            Finish(V::Outcome::Invalid, "no join cover stood when the join completed");
             return;
         }
         UE_LOGI("join-minimized: the reconcile window lowered with the snapshot and no frame was presented "
@@ -128,7 +128,7 @@ void OnFrameTail() {
 
     case Stage::Lift:
         // The cover dropping is the event; its fade runs on the clock, with or without a presented frame.
-        if (!ui::join_cover::Up()) {
+        if (!ui::native_surface::CoverStands()) {
             UE_LOGI("join-minimized: the cover's fade is complete; restoring HWND=%p", hwnd);
             if (hwnd) ::ShowWindow(hwnd, SW_RESTORE);
             V::Say(kTag, V::Outcome::Pass,

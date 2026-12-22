@@ -30,6 +30,7 @@
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/dev/function_lookup_parity.h"
 #include "coop/dev/join_abort_drill.h"
+#include "coop/dev/join_cover_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/settings_opener_drill.h"
@@ -210,6 +211,9 @@ void TickFrameTail() {
     // [dev] The minimized-window join proof minimizes the window at boot, judges at the first tick after the join
     // completed and restores it; a single flag read when off.
     coop::dev::join_minimized_drill::OnFrameTail();
+    // [dev] The join cover proof joins from the open browser and judges every frame until `joined`; a single enum
+    // read when off.
+    coop::dev::join_cover_drill::OnFrameTail();
     // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
     ui::mod_settings::OnFrameTail();
     // The opener's one cursor move onto the row it showed, once the row's painted rect has settled; a bool read with no request.
