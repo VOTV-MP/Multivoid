@@ -1,6 +1,7 @@
 // coop/interactables/atv_corrector.cpp -- see coop/interactables/atv_corrector.h. The corrector
-// for an ATV this peer does not author: a velocity bias between packets, a cut when the error
-// is too far to converge, and nothing at all while the author is parked.
+// for an ATV this peer does not author: a velocity bias between packets, a step of the whole rig
+// where its wheels hold it, a cut when the error is too far to converge, and nothing at all while
+// the author is parked.
 
 #include "coop/interactables/atv_corrector.h"
 
@@ -13,6 +14,7 @@
 #include "ue_wrap/devices/atv_rig.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -56,7 +58,7 @@ constexpr int   kStallWarpPackets = 5;      // 250 ms on the drive lane, 1 s on 
 // At rest, do not touch it at all. On a parked ATV the author reports zero velocity and one
 // steady height while the mirror falls, free fall over about a second, comes to rest a few
 // tens of centimetres low and stays; cut back to the author's pose, it falls again within
-// half a second, every time. The only thing this lane does to a mirror between packets is
+// half a second, every time. The only thing the nudge does to a mirror between packets is
 // write its root's physics velocity, and writing a velocity wakes a settled body. This is not
 // the velocity test the stall arm rejects: that one asks whether a nudge can close a gap,
 // where the mirror's own velocity says nothing; this asks whether the author is moving, and
@@ -69,6 +71,16 @@ constexpr int   kStallWarpPackets = 5;      // 250 ms on the drive lane, 1 s on 
 // logs: a parked author reports 0, a coasting one a few cm/s, a driven one hundreds.
 constexpr float kRestLinCmS  = 5.f;
 constexpr float kRestAngDegS = 5.f;
+// Under this the copy's braked wheels hold it against any velocity its root is given: an author that crawls to its halt at 6 cm/s
+// left the copy behind until the stall arm cut it 7 cm, once a second, under its passengers' eyes. So a slow author is followed
+// by place: the whole rig is stepped toward it each packet, never more than a step the eye takes for motion. MTA's per-frame
+// slice of the position error, which a rig can take since it is placed whole.
+constexpr float kSlowLinCmS  = 30.f;
+constexpr float kCrawlAwayCm = 1.f;     // an author at rest by its speed that got this far from where it stood crawls; its jitter does not
+constexpr float kSlowBandCm  = 0.25f;   // nearer than this it is left alone
+constexpr float kSlowStepCm  = 2.f;     // what a packet closes of the error, over the way the author itself went
+constexpr float kSlowTurnDeg = 2.f;     // and of each angle
+constexpr float kStepReachCm = 50.f;    // a copy that stalled this near its author, at any speed, is stepped too; farther off it is cut
 // How many times a resting mirror is re-placed before admitting the pose lane cannot hold it:
 // three distinguishes settled from cannot-settle-here, and past that the difference is under
 // the vehicle, where saying so beats teleporting forever.
@@ -98,6 +110,7 @@ FVector ClampVelocity(const FVector& v, float maxMag) {
 uint64_t g_warps = 0;        // diagnostic counters: a corrector nobody can see is one nobody can falsify
 uint64_t g_corrs = 0;
 uint64_t g_stallWarps = 0;   // ...and specifically: how often the nudge had to give up
+uint64_t g_slowSteps = 0;    // ...and how often a slow author was followed by place
 uint64_t g_restPlaces = 0;   // ...and how often a PARKED author's pose had to be re-placed
 
 // The value the lane acts on, logged where it is written: the received wire velocity at the
@@ -149,7 +162,8 @@ void LogWire(const char* what, const AtvEntry& e, float dist,
 // error; this biases velocity instead, because their vehicle is one rigid body and the ATV is
 // a five-body constraint rig, where a per-frame root nudge stretches the suspension and axle
 // bodies by the slice every frame, the very defect this model removes. Steering by velocity
-// leaves the solver free to keep the rig rigid.
+// leaves the solver free to keep the rig rigid. Where braked wheels hold the rig against a
+// velocity it is stepped instead, all its bodies together, so nothing is stretched.
 void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap) {
     // The control arm, resolved once: a config read per packet on a lane at 20 Hz per vehicle is
     // not free, and the value cannot change mid-session. Off, this function is the only thing that
@@ -185,7 +199,11 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     const uint64_t rawDt = e.lastPktMs ? (now - e.lastPktMs) : kCorrMaxDtMs;
     const uint64_t dtMs = rawDt < kCorrMinDtMs ? kCorrMinDtMs
                                                : (rawDt > kCorrMaxDtMs ? kCorrMaxDtMs : rawDt);
+    const bool haveLast = e.lastPktMs != 0;
     e.lastPktMs = now;
+    const FVector gone{ wirePos.X - e.restPos.X, wirePos.Y - e.restPos.Y, wirePos.Z - e.restPos.Z };
+    const bool crawls = haveLast && linAtRest && Len(gone) > kCrawlAwayCm;
+    if (!haveLast || !linAtRest || crawls) e.restPos = wirePos;
 
     // Every test is inverted on purpose, MTA's own idiom: a comparison against NaN is false, so
     // written this way a NaN warps rather than feeding a corrective velocity computed from
@@ -199,14 +217,16 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         std::snprintf(what, sizeof(what), "WARP off by pitch=%.0f yaw=%.0f roll=%.0f", dPitch, dYaw, dRoll);
         LogWire(what, e, dist, wireLin, cur, wirePos);
         ++g_warps;
+        e.stepping = false;
         return;
     }
 
     // The author is parked: mirror its pose, never its velocity, then leave the rig alone. Falling
     // through would write a zero velocity onto a settled body every packet, the measured cause of
     // the fall.
-    if (linAtRest && angAtRest) {
+    if (linAtRest && angAtRest && !crawls) {
         e.stallPackets = 0;
+        e.stepping     = false;
         e.lastErrCm    = -1.f;
         if (dist <= kCorrDeadbandCm) return;  // in band and nobody moving it: touch nothing. The episode counter is not cleared here, since landing in band is the expected result of a re-place
         if (now - e.lastRestPlaceMs > kRestEpisodeMs) e.restReplaces = 0;  // a new episode
@@ -233,7 +253,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         }
         return;
     }
-    if (!linAtRest) e.restReplaces = 0;   // the episode ended because the author moved
+    if (!linAtRest || crawls) e.restReplaces = 0;   // the episode ended because the author moved
 
     // Is the correction working? Count packets where the error stayed outside the deadband and
     // refused to shrink; past the limit, cut instead of nudging.
@@ -245,6 +265,11 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         e.stallPackets = 0;
     }
     e.lastErrCm = dist;
+    if (dist <= kCorrDeadbandCm || dist > kStepReachCm) e.stepping = false;
+    if (e.stallPackets >= kStallWarpPackets && dist <= kStepReachCm) {
+        e.stallPackets = 0;
+        e.stepping = true;
+    }
     if (e.stallPackets >= kStallWarpPackets) {
         e.stallPackets = 0;
         e.lastErrCm = -1.f;
@@ -254,6 +279,33 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         UE_LOGI("atv: correction stalled at %.1f cm -- cut to the authority's pose "
                 "(a nudge cannot move a body at rest)", dist);
         return;
+    }
+
+    const auto sample = [&](const char* what) {
+        if (now - g_lastSampleLogMs < kSampleLogMs) return;
+        g_lastSampleLogMs = now;
+        LogWire(what, e, dist, wireLin, cur, wirePos);
+    };
+    // A parked author that only rocks is not slow: its mirror takes the angular component alone, below.
+    const bool slow = (crawls || (!linAtRest && Len(wireLin) <= kSlowLinCmS)) &&
+                      (dist > kSlowBandCm || dPitch > kSlowTurnDeg || dYaw > kSlowTurnDeg || dRoll > kSlowTurnDeg);
+    if (slow || e.stepping) {
+        const float step = kSlowStepCm + (slow ? Len(wireLin) * static_cast<float>(dtMs) / 1000.f : 0.f);
+        const float k = dist > step ? step / dist : 1.f;
+        const auto toward = [](float from, float to) {
+            return from + (std::max)(-kSlowTurnDeg, (std::min)(kSlowTurnDeg, ue_wrap::NormalizeAxis(to - from)));
+        };
+        const FVector at{ cur.X + err.X * k, cur.Y + err.Y * k, cur.Z + err.Z * k };
+        const FRotator lie{ toward(curRot.Pitch, wireRot.Pitch), toward(curRot.Yaw, wireRot.Yaw), toward(curRot.Roll, wireRot.Roll) };
+        if (Rig::TeleportRig(e.actor, at, lie)) {
+            ++g_slowSteps;
+            // At speed the wheels keep their spin and the root takes the author's velocity below.
+            if (slow) {
+                Rig::SetRigVelocity(e.actor, wireLin, wireAng);
+                sample("STEP");
+                return;
+            }
+        }
     }
 
     FVector lin = wireLin;
@@ -275,16 +327,13 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     // velocity is only exact for small aligned deltas, and an ATV on the ground takes its
     // orientation from the terrain once its position and velocity agree. The step turns a slow
     // author's copy, and the angle warp arm catches the rest.
-    if (now - g_lastSampleLogMs >= kSampleLogMs) {
-        g_lastSampleLogMs = now;
-        LogWire(dist > kCorrDeadbandCm ? "NUDGE" : "INBAND", e, dist, wireLin, cur, wirePos);
-    }
+    sample(dist > kCorrDeadbandCm ? "NUDGE" : "INBAND");
     WriteMirrorVelocity(e.actor, lin, wireAng, linAtRest);
     ++g_corrs;
 }
 
 Counters ReadCounters() {
-    return Counters{ g_corrs, g_warps, g_stallWarps, g_restPlaces };
+    return Counters{ g_corrs, g_warps, g_stallWarps, g_restPlaces, g_slowSteps };
 }
 
 }  // namespace coop::atv_corrector

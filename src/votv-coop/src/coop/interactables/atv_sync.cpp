@@ -657,7 +657,7 @@ void OnDisconnect() {
                 "hit guard: %s, %llu neutered / %llu allowed / %llu UNRESOLVED; "
                 "damage gate (addDamage/exploded/explode): cancelled %llu/%llu/%llu, ran %llu/%llu/%llu; "
                 "corrector: %llu nudged / %llu warped "
-                "/ %llu cut-on-stall / %llu parked-replace; reached the corrector from the syncer %u / from the snapshot %u",
+                "/ %llu cut-on-stall / %llu parked-replace / %llu stepped; reached the corrector from the syncer %u / from the snapshot %u",
                 n, hg.armed ? "armed" : "NEVER ARMED",
                 static_cast<unsigned long long>(hg.neutered),
                 static_cast<unsigned long long>(hg.allowed),
@@ -666,7 +666,7 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(c.corrections),
                 static_cast<unsigned long long>(c.warps),
                 static_cast<unsigned long long>(c.stallWarps),
-                static_cast<unsigned long long>(c.restPlaces), AppliedFromSyncer(), g_snapshotReached);
+                static_cast<unsigned long long>(c.restPlaces), c.slowSteps, AppliedFromSyncer(), g_snapshotReached);
     g_appliedFromSyncer = g_snapshotReached = g_trapStampsSeen = 0;
     coop::atv_damage_gate::Reset();
     AU::LogSummary();

@@ -34,6 +34,7 @@ struct Counters {
     uint64_t warps       = 0;
     uint64_t stallWarps  = 0;
     unsigned long long restPlaces = 0;  // re-places of a parked author's pose
+    unsigned long long slowSteps = 0;   // steps of the whole rig after a slow author
 };
 Counters ReadCounters();
 

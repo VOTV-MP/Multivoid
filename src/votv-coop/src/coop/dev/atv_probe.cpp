@@ -456,7 +456,7 @@ void Tick(coop::net::Session& session, bool isHost) {
         const auto hg = coop::atv_hit_guard::ReadCounters();
         const auto cc = coop::atv_corrector::ReadCounters();
         UE_LOGI("[ATVP] counters hitguard=%s %llu neutered / %llu allowed / %llu UNRESOLVED  "
-                "corrector=%llu nudged / %llu warped / %llu cut / %llu parked-replace",
+                "corrector=%llu nudged / %llu warped / %llu cut / %llu parked-replace / %llu stepped",
                 hg.armed ? "armed" : "NEVER-ARMED",
                 static_cast<unsigned long long>(hg.neutered),
                 static_cast<unsigned long long>(hg.allowed),
@@ -464,7 +464,7 @@ void Tick(coop::net::Session& session, bool isHost) {
                 static_cast<unsigned long long>(cc.corrections),
                 static_cast<unsigned long long>(cc.warps),
                 static_cast<unsigned long long>(cc.stallWarps),
-                static_cast<unsigned long long>(cc.restPlaces));
+                static_cast<unsigned long long>(cc.restPlaces), cc.slowSteps);
         // The condition lane's counters: our apply-site counts, blind to the game's own callers.
         const auto cd = coop::atv_condition_sync::ReadCounters();
         UE_LOGI("[ATVP] condition applied=%llu verbs tires=%llu dirt=%llu spare=%llu health=%llu "

@@ -30,6 +30,8 @@ struct AtvEntry {
     int32_t idx   = -1;
     uint64_t lastSentMs   = 0;
     uint64_t lastPktMs    = 0;     // arrival of the last correcting packet -- the corrector's dt
+    ue_wrap::FVector restPos{};    // where the author stood when it last moved: whether it crawls at a speed that reads as rest
+    bool    stepping      = false; // the copy stalled near its author and is stepped until the nudge can hold it again
     // ---- the host's table: what the host decided, on every peer (the host writes it by its judgement,
     // a client by the host's stamp and answers). Three concepts, never aliased: the seat, the syncer, the
     // local body's own sit and carry below. ----
