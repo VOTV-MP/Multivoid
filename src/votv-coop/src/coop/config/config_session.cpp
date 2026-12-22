@@ -86,7 +86,8 @@ std::string SessionSafe(const Row* row, const std::string& raw, const char* why)
                          raw.size() > config_registry::kServerSettingTextMax;
     if (!tooLong && ValueValidForKey(row->key, raw, nullptr)) return raw;
     // The stored value itself is not printed: it may be a credential's.
-    const std::string def = DefaultText(*row);
+    // A fail-closed row never takes its default for a value it refuses: the default may grant what the value withheld.
+    const std::string def = row->failS ? row->failS : DefaultText(*row);
     UE_LOGW("config: SESSION %s=%s (%s; the stored value was not valid or too long)", row->key,
             Shown(row, def).c_str(), why);
     return def;
@@ -139,16 +140,20 @@ void SessionLayerBegin(bool host) {
 }
 
 bool SessionLayerPut(const Row* row, const std::string& text) {
-    if (!ValueValidForKey(row->key, text, nullptr)) {
+    const bool valid = ValueValidForKey(row->key, text, nullptr);
+    if (!valid) {
         UE_LOGW("config: SESSION %s REFUSED -- '%s' is not a valid value", row->key,
                 Shown(row, text).c_str());
-        return false;
+        if (!row->failS) return false;
     }
+    // A refused value of a fail-closed row is held as its fail value, so this install's own value does not answer in
+    // the host's place.
+    const std::string put = valid ? text : std::string(row->failS);
     bool held = false;
     {
         std::lock_guard<std::mutex> lk(internal::LayerMutex());
         if (g_sessionRole.load(std::memory_order_acquire) == 2) {
-            g_sessionLayer[row] = text;
+            g_sessionLayer[row] = put;
             held = true;
         }
     }
@@ -156,9 +161,9 @@ bool SessionLayerPut(const Row* row, const std::string& text) {
         UE_LOGW("config: SESSION %s ignored -- no client session is running", row->key);
         return false;
     }
-    UE_LOGI("config: SESSION %s=%s (from the host)", row->key, Shown(row, text).c_str());
+    UE_LOGI("config: SESSION %s=%s (from the host)", row->key, Shown(row, put).c_str());
     internal::PostNotify(row);
-    return true;
+    return valid;
 }
 
 bool SessionLayerValue(const config_registry::StringRow& row, std::string& out) {

@@ -141,7 +141,8 @@ void SetNotifier(void (*post)(std::function<void()> task));
 // mean a stop seam that was missed, so it is logged as a warning). On the host, every server-scope
 // row's value is read from the layers below the session (the runtime layer, the environment twin,
 // the ini, the default), sanitised (a value the reader would refuse, or too long for a replicated
-// row, becomes the row's default), held, logged `config: SESSION <key>=<v> (host start)` and
+// row, becomes the row's default; a fail-closed row takes its fail value instead, as it does for an ini that cannot
+// be read), held, logged `config: SESSION <key>=<v> (host start)` and
 // announced; a stale row the new layer does not hold again is announced too, so its subscribers
 // resolve the layer below. On a client the layer stays empty until the host's rows arrive. Any
 // thread.
@@ -149,8 +150,8 @@ void SessionLayerBegin(bool host);
 // A server-scope row's session value from the wire (a length-carried value: the wire's bytes are
 // not NUL-terminated): validated as the reader validates, held, logged `(from the host)` and
 // its subscribers told; a value the reader would refuse, or one that arrives with no client session
-// running, is dropped with a warning. True when the value was held, false for either refusal. Game
-// thread (the receiver's).
+// running, is dropped with a warning, except that a fail-closed row holds its fail value for a refused one. True
+// when the sent value was held, false for either refusal. Game thread (the receiver's).
 bool SessionLayerPut(const config_registry::Row* row, const std::string& text);
 // A row's value as the SESSION layer holds it, and nothing below it: true with `out` the value when a session runs and
 // its layer holds the row (on a client, once the host's row arrived), false otherwise. For a consumer that must act only on

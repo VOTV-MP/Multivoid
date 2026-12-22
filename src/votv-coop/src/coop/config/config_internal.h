@@ -101,8 +101,9 @@ std::string DefaultText(const config_registry::Row& r);
 
 // What the row resolves to with no session layer: the runtime layer's entry if held, else the
 // environment twin if set, else the ini's cooked value at `iniPath` if the line is there (read
-// under IniMutex, so never call it under the layer lock), else DefaultText. What a session opens
-// with on the host, and what a host-side reset leaves in force.
+// under IniMutex, so never call it under the layer lock), else DefaultText; a fail-closed row
+// with a fail value takes that when the ini cannot be read whole. What a session opens with on the
+// host, and what a host-side reset leaves in force.
 void RawBelowSession(const std::wstring& iniPath, const config_registry::Row* row,
                      std::string& raw);
 
@@ -157,7 +158,8 @@ bool SessionLayerGet(const config_registry::Row* row, std::string& raw);
 void SessionLayerPutNoNotify(const config_registry::Row* row, const std::string& raw);
 // The one sanitiser a value passes before it enters the host's session layer (a session's start,
 // a reset): `raw` when the reader accepts it and, for a replicated row, the wire can carry it;
-// else the row's DefaultText, logged without the value. `why` names the caller in that line.
+// else the row's DefaultText, or a fail-closed row's fail value, logged without the value. `why`
+// names the caller in that line.
 std::string SessionSafe(const config_registry::Row* row, const std::string& raw, const char* why);
 // The keep-line whole: the dedup of `key` in the ini at `path`, then, on success, the row dropped
 // from the runtime layer and its subscribers told. The public RemoveDuplicateKeyLines passes

@@ -87,6 +87,10 @@ struct Row {
     // refuses what the row governs instead of standing in its default. Only its own handle type
     // reads it, so the default-taking ResolveEnum cannot be called on such a row at all.
     bool failClosed = false;
+    // The token a fail-closed row's SESSION layer holds when nothing valid answers below it (a refused value, an ini
+    // that cannot be read): it refuses what the row governs. Null for a row that never enters that layer; a
+    // server-scope fail-closed row names one (config_registry.cpp).
+    const char* failS = nullptr;
 };
 
 // The row list. Completeness against the call-site universe is enforced by the ratchet
@@ -257,7 +261,7 @@ namespace rows {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc) extern const IntRow ident;
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc) extern const FloatRow ident;
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc) extern const EnumRow ident;
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc) extern const FailClosedEnumRow ident;
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) extern const FailClosedEnumRow ident;
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) extern const StringRow ident;
 #define CFG_IDENTITY(ident, key, section, desc) extern const IdentityRow ident;
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) extern const EnumRow ident;
@@ -308,7 +312,7 @@ inline constexpr int kFontRoleDefaultFamily[] = {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) defFam,

@@ -146,9 +146,16 @@ void RawBelowSession(const std::wstring& iniPath, const config_registry::Row* ro
         }
     }
     std::string v;
+    IniScan scan = IniScan::Ok;
     {
         std::lock_guard<std::mutex> lk(g_iniMutex);
-        v = ReadIniValueAt(iniPath, row->key, kIniAbsent, nullptr, nullptr);
+        v = ReadIniValueAt(iniPath, row->key, kIniAbsent, &scan, nullptr);
+    }
+    // A fail-closed row has no answer from a file that could not be read whole (ResolveFailClosed): neither a line
+    // read before the fault nor the default stands in.
+    if (scan == IniScan::Unreadable && row->failS) {
+        raw = row->failS;
+        return;
     }
     raw = (v == kIniAbsent) ? DefaultText(*row) : v;
 }

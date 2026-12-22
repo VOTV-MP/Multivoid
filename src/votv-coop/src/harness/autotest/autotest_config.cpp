@@ -729,6 +729,7 @@ void RunConfigSelftest() {
         [] { ue_wrap::game_thread::RunAndWait([](std::atomic<int>& a) { a.store(1); }); },
         [] { return ue_wrap::game_thread::IsGameThread(); });
     fail += cfg::SelftestQuotedValues();
+    fail += cfg::SelftestFailClosedSession();
     fail += cfg::SelftestAnnounce();
     fail += cfg::SelftestSettingWords();
     UE_LOGI("config-selftest: DONE fail=%d", fail);

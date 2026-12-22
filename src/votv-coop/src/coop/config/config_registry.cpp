@@ -44,7 +44,7 @@ enum RowIndex : size_t {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc) RowIndex_##ident,
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc) RowIndex_##ident,
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc) RowIndex_##ident,
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc) RowIndex_##ident,
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) RowIndex_##ident,
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) RowIndex_##ident,
 #define CFG_IDENTITY(ident, key, section, desc) RowIndex_##ident,
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
@@ -82,8 +82,8 @@ constexpr Row kRows[] = {
     Row{key, section, Kind::Float, lo, hi, nullptr, envVar, false, false, 0, defF, nullptr, desc},
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc) \
     Row{key, section, Kind::Enum, kNoRange, kNoRange, tokens, envVar, false, false, 0, 0.0f, defS, desc},
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc) \
-    Row{key, section, Kind::Enum, kNoRange, kNoRange, tokens, envVar, false, false, 0, 0.0f, defS, desc, true},
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) \
+    Row{key, section, Kind::Enum, kNoRange, kNoRange, tokens, envVar, false, false, 0, 0.0f, defS, desc, true, failS},
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) \
     Row{key, section, Kind::String, kNoRange, kNoRange, nullptr, envVar, seeded, false, 0, 0.0f, defS, desc},
 #define CFG_IDENTITY(ident, key, section, desc) \
@@ -125,7 +125,7 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc)
@@ -168,7 +168,7 @@ constexpr RowLabelEntry kRowLabels[] = {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc)
@@ -227,7 +227,7 @@ constexpr ScopeTable BuildRowScopes() {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc) ++seen;
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc) ++seen;
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc) ++seen;
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc) ++seen;
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) ++seen;
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) ++seen;
 #define CFG_IDENTITY(ident, key, section, desc) ++seen;
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) ++seen;
@@ -299,7 +299,7 @@ constexpr size_t kFontRoleRowIndex[] = {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) RowIndex_##ident,
@@ -370,6 +370,9 @@ constexpr bool ValidateRows() {
                 } else if (!TokenInList(r.tokens, r.defS)) {
                     return false;
                 }
+                // A fail value is a fail-closed row's token, and a server row must name one: its session layer holds it.
+                if (r.failS && (!r.failClosed || !TokenInList(r.tokens, r.failS))) return false;
+                if (r.failClosed && (kRowFlags[i] & kRowServer) && !r.failS) return false;
                 break;
             case Kind::String:
                 if (!r.defS) return false;
@@ -394,7 +397,7 @@ constexpr bool ValidateRows() {
     }
     return true;
 }
-static_assert(ValidateRows(), "config registry row table is incoherent (default/range/token/font-role)");
+static_assert(ValidateRows(), "config registry row table is incoherent (default/range/token/fail value/font-role)");
 
 // The player-limit row offers only choices a session can seat: every token is a whole number from 1
 // to the ceiling (kMaxPeers), so a raise of the ceiling is the only way a larger choice appears.
@@ -430,7 +433,7 @@ namespace rows {
     const FloatRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc) \
     const EnumRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc) \
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc) \
     const FailClosedEnumRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc) \
     const StringRow ident{&kRows[RowIndex_##ident], detail::RegistryDef::K()};
@@ -468,7 +471,7 @@ const EnumRow* const kFontRoleRows[] = {
 #define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
 #define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
 #define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
-#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
 #define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
 #define CFG_IDENTITY(ident, key, section, desc)
 #define CFG_FONTROLE(ident, key, suffix, defFam, desc) &rows::ident,

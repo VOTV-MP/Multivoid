@@ -299,6 +299,45 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
     return fail;
 }
 
+int SelftestFailClosedSession() {
+    namespace reg = config_registry;
+    const std::wstring dataDir = ue_wrap::paths::ModDataDir();
+    if (dataDir.empty()) {
+        UE_LOGI("config-selftest: fail-closed session skipped -- no data folder");
+        return 0;
+    }
+    const std::wstring scratch = dataDir + L"\\multivoid.selftest-failclosed.ini";
+    int fail = 0;
+    auto expect = [&](const char* what, bool ok) {
+        if (ok) UE_LOGI("config-selftest: fail-closed session %s ok", what);
+        else { UE_LOGW("config-selftest: FAIL fail-closed session %s", what); ++fail; }
+    };
+    // A row of our own under net.ice's key, so the reader's validator judges it (all|relay), with a fail value that
+    // differs from its default. It is in no table: no layer holds it.
+    reg::Row row = *reg::rows::net_ice.row;
+    row.envVar = nullptr;
+    row.failS = "relay";
+    expect("a refused value takes the fail value, not the default",
+           internal::SessionSafe(&row, "banana", "selftest") == "relay" &&
+               internal::SessionSafe(&row, "", "selftest") == "relay");
+    expect("a token passes as it is", internal::SessionSafe(&row, "all", "selftest") == "all");
+    auto below = [&](const char* bytes, size_t n) {
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, scratch.c_str(), L"wb") != 0 || !f) return std::string("<no scratch>");
+        std::fwrite(bytes, 1, n, f);
+        std::fclose(f);
+        std::string raw;
+        internal::RawBelowSession(scratch, &row, raw);
+        return raw;
+    };
+    static const char kNoLine[] = "devkeys=1\n";
+    static const char kNotText[] = "net.ice=all\nx=\0\n";
+    expect("an absent line is the default", below(kNoLine, sizeof(kNoLine) - 1) == "all");
+    expect("an ini that cannot be read whole is the fail value", below(kNotText, sizeof(kNotText) - 1) == "relay");
+    ::DeleteFileW(scratch.c_str());
+    return fail;
+}
+
 int SelftestQuotedValues() {
     namespace reg = config_registry;
     const std::wstring dataDir = ue_wrap::paths::ModDataDir();

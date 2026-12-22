@@ -62,6 +62,9 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)());
 // The quoted-value grammar's selftest on a scratch ini in the mod's folder: what the writer quotes, the
 // reader returns whole. Returns the failure count; each check logs one config-selftest line.
 int SelftestQuotedValues();
+// What a fail-closed row's session layer is given for a value the reader refuses and for an ini that cannot be read;
+// returns the failure count, one config-selftest line per check. Writes only a scratch ini in the mod's folder.
+int SelftestFailClosedSession();
 // ShouldAnnounce on pure inputs; returns the failure count, one config-selftest line per check.
 int SelftestAnnounce();
 // coop/config/setting_words on fixed values, no session and no row read; returns the failure count, one config-selftest
