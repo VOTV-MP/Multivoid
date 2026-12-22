@@ -72,10 +72,12 @@ std::wstring OwnCardMic() {
     return {};
 }
 
-// Joined with no microphone: the hint comes after the loading screen, and the player's own card says so.
+// Joined with no microphone: the hint comes after the join's cover, and the player's own card says so. The cover takes every key
+// until it has faded, the drill's Escape too, so the leg waits for it to be gone.
 bool NoMicrophone() {
-    if (!WaitUntil("the loading screen to lift over the player's own world", [] {
-            return !coop::join_progress::Active() && coop::players::Registry::Get().Local() != nullptr;
+    if (!WaitUntil("the join's cover to go from the player's own world", [] {
+            return !coop::join_progress::Active() && !coop::input::input_owner::CoverUp() &&
+                   coop::players::Registry::Get().Local() != nullptr;
         }))
         return false;
     const char* const hint = "No microphone found";   // the start of the notice, in English as a rig's peers run
