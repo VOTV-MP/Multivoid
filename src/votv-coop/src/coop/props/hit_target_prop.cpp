@@ -15,6 +15,7 @@
 #include "coop/props/prop_throw.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_pry.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
@@ -103,6 +104,16 @@ bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& ju
     if (!(dx * dx + dy * dy + dz * dz <= kPropTargetRadiusCm * kPropTargetRadiusCm)) {   // false for a NaN too
         why = "the struck point is off the prop";
         return false;
+    }
+    // A jointed prop (a radiator, a TV, a fixture such as the secret wall) breaks by its health: the swing's damage runs on
+    // the host's copy, whose break reaches every copy as its joints (coop/props/prop_pry_sync). No copy is elected.
+    static const bool fixtureOff = coop::config::ResolveFlag(coop::config_registry::rows::jointed_damage_off);
+    if (!fixtureOff && ue_wrap::prop_pry::HasJoints(ue_wrap::prop_pry::KindOf(prop))) {
+        const bool ran = ue_wrap::prop_pry::CallDoDamage(prop, judged.damage);
+        UE_LOGI("hit_target_prop: slot %u's swing at jointed eid=%u: %.1f damage on the host's copy (ran=%d)",
+                static_cast<unsigned>(slot), static_cast<unsigned>(eid), judged.damage, ran ? 1 : 0);
+        why = "the host's copy took no damage";
+        return ran;
     }
     // The copy starts from the host's own place for the prop, as a throw's mark does, never from a point the client named.
     const float loc[3] = {at.X, at.Y, at.Z};

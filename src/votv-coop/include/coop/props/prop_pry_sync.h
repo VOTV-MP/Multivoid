@@ -10,6 +10,7 @@
 // or a TV breaks its four joints one by one, in an order its own shuffle draws on each peer, so the state carries the
 // joints the host has broken and a client breaks exactly those, in the host's order, never the sequence itself. A second
 // crowbarOpen on a pried key is cancelled on either role: a minigame that finishes after the host granted another's pry.
+// A fixture (the secret wall) breaks the same joints by its doDamage: a client's copy takes no damage, the host's does.
 // MTA precedent: a client's request is judged by the server, which then runs it and tells everyone
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3338-3367). docs/props.md carries the lane.
 
@@ -34,6 +35,10 @@ std::wstring KeyOf(void* prop);
 // Whether this peer's record says `key` is pried: on the host, a pry it ran or granted; on a client, a PryState it took.
 // Game thread.
 bool IsPried(const std::wstring& key);
+
+// The joints (bit N-1 for PhysicsConstraintN) this peer's record holds broken for `prop`: the host's that it broke, a
+// client's that the host told it. 0 for a prop with no record. Game thread.
+unsigned JointMask(void* prop);
 
 // Forgets `prop`'s record when the copy is static again (a toolgun freeze is not an unpry): a pried prop is free, so the record is another world's. Game thread.
 void ForgetIfStale(void* prop);
