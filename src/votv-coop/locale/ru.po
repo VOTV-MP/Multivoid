@@ -2121,8 +2121,9 @@ msgid "No servers right now"
 msgstr "Сейчас серверов нет"
 
 #: src/coop/voice/voice_chat.cpp
+#, fuzzy
 msgid "No sound output found: you can't hear other players' voices."
-msgstr ""
+msgstr "Звуковое устройство не найдено: вы не слышите голоса других игроков."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2523,8 +2524,9 @@ msgid "Push to talk needs a key."
 msgstr "Для режима «Нажми и говори» нужна клавиша."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr ""
+msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. «Открытый микрофон»: когда вы говорите громче уровня активации. Клавиши: Настройки, «Управление»."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
