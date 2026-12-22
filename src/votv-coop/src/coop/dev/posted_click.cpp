@@ -139,10 +139,14 @@ bool g_toldActive = false;   // the game was told it is the active application, 
 // release is followed by the truth, so the game never captures or locks the real cursor on the strength of it. The one exception is
 // a click on a combo: Slate closes every open list when its application goes inactive, so the truth waits for the release of the
 // click that follows, the one on the list.
-void TellActive() {
+//
+// Being told can take the hover off the target, and a release completes a click only on a hovered button: 3 of 7 presses sent
+// right behind the word were lost so. True when the word was sent now, and the target has to be aimed at again.
+bool TellActive() {
     const HWND w = coop::dev::game_window::GameWindow();
-    if (!w || ::GetForegroundWindow() == w) return;
+    if (g_toldActive || !w || ::GetForegroundWindow() == w) return false;
     g_toldActive = ::PostMessageW(w, WM_ACTIVATEAPP, TRUE, 0) != 0;
+    return g_toldActive;
 }
 
 void TellTruth() {
@@ -269,6 +273,7 @@ Aimed AimBody(Aim& aim, void* widget) {
                 aim.loggedCover = true;
                 LogCover(aim, widget);
             }
+            TellTruth();   // no press follows
             return Aimed::Covered;
         }
         return MoveToWidgetPoint(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz)) ? Waiting("pointer moving to the next grid point")
@@ -342,11 +347,11 @@ void Forget(Aim& aim) {
 
 Pressed PostDown(Aim& aim, void* widget) {
     if (widget && !StillOn(aim, widget)) return Pressed::Moved;
+    if (TellActive() && widget) return Pressed::Moved;   // the next aim reads the hover the game has as the active application
     aim.pressTicks = 0;
     coop::dev::click_trace::Begin(widget);
     aim.opensList = widget && ue_wrap::reflection::ClassNameOf(widget) == L"ComboBoxString";
     if (DropsThisPress()) return Pressed::Sent;
-    TellActive();
     return coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, static_cast<int>(aim.x), static_cast<int>(aim.y),
                                              kMouse | MK_LBUTTON)
                ? Pressed::Sent
