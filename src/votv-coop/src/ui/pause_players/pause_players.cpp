@@ -512,6 +512,7 @@ void* CardButton(int rank) { return pool::ButtonOfRank(rank); }
 void* BandButton(int which) { return detail::BandButtonOf(which); }
 void* ListedButton() { return detail::ListedButtonNow(); }
 void* CopyButton() { return detail::CopyButtonNow(); }
+void* WorldRulesButton() { return g_pageBuilt ? g_page.rulesButton : nullptr; }
 bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }

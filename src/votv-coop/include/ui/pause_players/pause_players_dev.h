@@ -34,6 +34,7 @@ void* CardButton(int rank);  // the card showing `rank` in the window, null outs
 void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban
 void* ListedButton();
 void* CopyButton();
+void* WorldRulesButton();    // the page's World rules button, null before the page is built
 // Whether the page holds `code` as its Code state: what the host's join code reads on the page, compared in memory and never logged.
 bool JoinCodeIs(const std::string& code);
 

@@ -189,3 +189,5 @@
 #include "coop/config/config_registry_rows_dev_netstats.inc"
 // The other-mods drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_mods.inc"
+// The rules window drill and its reds: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_world_rules.inc"

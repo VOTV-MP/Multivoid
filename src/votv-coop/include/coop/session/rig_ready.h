@@ -25,6 +25,7 @@
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/netstats_drill.h"
+#include "coop/dev/world_rules_drill.h"
 #include "coop/dev/offline_drill.h"
 #include "coop/dev/pause_players_drill.h"
 #include "coop/dev/ragdoll_body_drill.h"
@@ -38,8 +39,9 @@ namespace coop::rig_ready {
 // Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
 // body drill, the connection words drill (peer-world-ready), the solo tilde drill (solo-world), the offline drill (joined), the
 // Players page drill (hosting, joined), the mod settings drill's server arm (hosting, joined), the F1 tour (hosting, joined), the
-// F1 search drill (hosting, joined, solo-world), the hint feed drill (solo-world, hosting, joined) and the network stats drill
-// (hosting, joined), called directly (test code), and then the milestone list.
+// F1 search drill (hosting, joined, solo-world), the hint feed drill (solo-world, hosting, joined), the network stats drill
+// (hosting, joined) and the rules window drill (hosting, joined, peer-world-ready), called directly (test code), and then the
+// milestone list.
 //
 // The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
 // world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.
@@ -67,6 +69,7 @@ inline void Say(const char* milestone) {
     coop::dev::mod_settings_drill::OnMilestone(milestone);
     coop::dev::hint_feed_drill::OnMilestone(milestone);
     coop::dev::netstats_drill::OnMilestone(milestone);
+    coop::dev::world_rules_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -85,6 +88,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::mod_settings_drill::OnMilestone(milestone);
     coop::dev::hint_feed_drill::OnMilestone(milestone);
     coop::dev::netstats_drill::OnMilestone(milestone);
+    coop::dev::world_rules_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

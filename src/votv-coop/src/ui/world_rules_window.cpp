@@ -69,28 +69,6 @@ constexpr size_t kChangedColumns = 200;
 constexpr int kZOrder = 1000;           // beside the other windows of ours
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;
 
-// The window's parts while it is open. The surface keeps them alive; closing forgets them.
-struct Parts {
-    void* back = nullptr;         // the Back button
-    void* note = nullptr;         // who changes the co-op rules
-    void* waiting = nullptr;      // a guest's line before the host's settings arrived
-    void* coopBox = nullptr;      // the co-op lines' box, collapsed while waiting
-    void* mode = nullptr;         // the mode and who changes the world rules
-    void* changed = nullptr;      // which rules differ from the game's defaults
-    void* description = nullptr;  // the text of the strip under the list
-    void* strip = nullptr;        // the strip's box, as high as the longest of those texts
-    void* listBox = nullptr;      // the list's box, whose height follows the screen's
-    void* list = nullptr;         // the game's ui_gameRulesList_C
-};
-
-// One co-op line: the setting it shows and its widgets.
-struct CoopLine {
-    const CR::Row* row = nullptr;
-    void* box = nullptr;     // the whole line; collapsed when the host sent no value for it
-    void* button = nullptr;
-    void* value = nullptr;
-};
-
 // ---- state (game thread) ----
 
 SF::Handle              g_surface;
@@ -99,6 +77,9 @@ Parts                   g_parts;
 std::vector<CoopLine>   g_coop;
 std::vector<void*>      g_ruleRows;       // the list's rows, for the hover
 ue_wrap::CachedObjRef   g_root;
+bool                    g_skipLoad = false;
+bool                    g_compareSelf = false;
+bool                    g_holdBack = false;
 
 std::wstring Wide(const std::string& s) { return coop::text::FromUtf8Lossy(s.data(), s.size()); }
 
@@ -150,6 +131,7 @@ std::string ChangedLine(const std::vector<RL::Row>& rows) {
         UE_LOGW("%s: the running or the default rules did not read -- the changed line is empty", kTag);
         return {};
     }
+    if (g_compareSelf) defaults = running.fields;   // the drill's red: nothing can differ
 
     std::string list;
     size_t columns = 0;
@@ -186,7 +168,7 @@ std::string ChangedLine(const std::vector<RL::Row>& rows) {
 // together, and a setting the host's build does not know never comes, so its line stays away.
 void FillCoop() {
     if (CF::SessionLayerSide() == CF::SessionSide::None) return;   // the session ended: the window is about to close
-    const auto held = [](const CoopLine& c) { return IsHost() || CF::SessionLayerHolds(c.row); };
+    const auto held = [](const CoopLine& c) { return IsHost() || (!g_holdBack && CF::SessionLayerHolds(c.row)); };
     const bool waiting = std::none_of(g_coop.begin(), g_coop.end(), held);
     if (g_parts.waiting) E::SetWidgetVisibility(g_parts.waiting, waiting ? kSelfHitTestInvisible : kCollapsed);
     if (g_parts.coopBox) E::SetWidgetVisibility(g_parts.coopBox, waiting ? kCollapsed : kSelfHitTestInvisible);
@@ -322,7 +304,7 @@ bool BuildCoopLine(void* rows, const CR::Row* row) {
     Divider(box);
     if (!WC::BindDelegate(button, L"OnHovered", &OnLineHovered))
         UE_LOGW("%s: a line's hover could not be bound -- its description does not show", kTag);
-    g_coop.push_back(CoopLine{row, box, button, value});
+    g_coop.push_back(CoopLine{row, box, button, label, value});
     return true;
 }
 
@@ -420,7 +402,7 @@ void SizeStrip() {
 
 // The list filled its rows when it was shown: the running world's rules go into them, then they are read and disabled.
 void FillRules() {
-    RL::ShowRunningRules(g_parts.list);
+    if (!g_skipLoad) RL::ShowRunningRules(g_parts.list);   // the drill's red skips it
     g_ruleRows = RL::Rows(g_parts.list);
     RL::MakeReadOnly(g_parts.list, g_ruleRows);
     std::vector<RL::Row> rows;
@@ -480,6 +462,15 @@ void Close(const char* why) {
     Forget();
     SF::Hide(surface);
     UE_LOGI("%s: closed (%s)", kTag, why);
+}
+
+const Parts* DevParts() { return g_open && g_root.Alive() ? &g_parts : nullptr; }
+const std::vector<CoopLine>& DevCoopLines() { return g_coop; }
+void DevSkipLoad(bool on) { g_skipLoad = on; }
+void DevCompareWithItself(bool on) { g_compareSelf = on; }
+void DevHoldBack(bool on) {
+    g_holdBack = on;
+    if (on) OnServerRows();
 }
 
 }  // namespace ui::world_rules_window

@@ -175,6 +175,14 @@ void MakeReadOnly(void* list, const std::vector<void*>& rows) {
             if (void* control = ObjectField(row, name)) U::SetWidgetEnabled(control, false);
 }
 
+bool ControlsDisabled(void* row) {
+    for (const wchar_t* name : kControls) {
+        const auto enabled = U::WidgetIsEnabled(ObjectField(row, name));
+        if (!enabled || *enabled) return false;
+    }
+    return true;
+}
+
 bool ReadRows(void* list, std::vector<Row>& out) {
     out.clear();
     const std::vector<void*> widgets = Rows(list);

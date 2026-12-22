@@ -31,6 +31,9 @@ bool ShowRunningRules(void* list);
 // the list says which rule is under the pointer, and its click only tells the list's `selected`, which nobody binds.
 void MakeReadOnly(void* list, const std::vector<void*>& rows);
 
+// Whether the four controls of a row read disabled.
+bool ControlsDisabled(void* row);
+
 // One row as the player sees it.
 struct Row {
     void*             widget = nullptr;
