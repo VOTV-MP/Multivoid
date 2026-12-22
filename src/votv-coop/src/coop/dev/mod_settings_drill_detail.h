@@ -57,8 +57,8 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm, or the boot's return before the
 // menu is installed, or the thanks roll left shown under its row, for the menuline arm, or the state function kept off, for the
-// server arm.
-enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server };
+// server arm, or two rows of the expected order swapped, for the headers arm.
+enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server, Headers };
 RedArm RedNow();
 
 // The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are
@@ -109,10 +109,10 @@ void OnFrameTail();
 // The headers arm: the drill that presses Settings at the main menu, folds each of the mod's sections through its header's own press,
 // scrolls the game's last sections and the mod's together into view, and judges each header: its text starts with the prefix the
 // catalogue gives the first one, it reads as the section was built, and it is not cut; first it proves the cut check on a header
-// given a text no view holds. Then it holds the window still for the runner's picture. Once per frame tail while the arm is on.
-// Game thread.
+// given a text no view holds. `pictures`: the pictures arm, which opens Settings the same way, photographs each section a page at a
+// time and judges nothing. Once per frame tail while either arm is on. Game thread.
 namespace headers {
-void OnFrameTail();
+void OnFrameTail(bool pictures);
 }
 
 // The menuline arm: the drill that judges the main menu with multiplayer_menu_off on -- our line absent, the host bar on Start
@@ -132,8 +132,8 @@ void OnMilestone(const char* milestone);
 bool SendEscape();
 }
 
-// The server arm: judges the Multiplayer: Server section in the pause menu's Settings at the host and at the client of one run, and says
-// `rig: VERDICT mod-settings-server`. Feed gives it the process's session, once per frame tail; Tick is one step, called by the pause arm
+// The server arm: judges the host's rows (Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range) in the pause menu's
+// Settings at the host and at the client of one run, and says `rig: VERDICT mod-settings-server`. Feed gives it the process's session, once per frame tail; Tick is one step, called by the pause arm
 // once the sections stand. Game thread.
 namespace server {
 void Feed(coop::net::Session* session);

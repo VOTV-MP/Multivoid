@@ -1,18 +1,18 @@
-// coop/dev/mod_settings_drill_server.cpp -- the mod-settings drill's server arm: the Multiplayer: Server section in the pause menu's
-// Settings, judged at both peers of one run. See coop/dev/mod_settings_drill.h.
-//
+// coop/dev/mod_settings_drill_server.cpp -- the mod-settings drill's server arm: the host's rows in the pause menu's Settings,
+// judged at both peers of one run. A hosting row (server or host scope) stands in Multiplayer: Hosting, in Multiplayer: Co-op
+// rules, or is Voice range in Multiplayer: Voice chat. See coop/dev/mod_settings_drill.h.
 // The pause arm opens the pause menu's Settings (posted clicks) and hands over here once the sections stand in the shown screen. The
 // judges count the screen's own list of every row (MS::DevRows), the hidden ones too, never the list of rows a person may change.
-// HOST: every hosting row (server or host scope) is shown and enabled, the area stands, the head line is made; the voice range put
-// to 3000 shows as 30 m; the holidays row shows the host's own choice while the session layer holds the set the game resolved;
-// a change of the sleep row by the server-row path is followed by the open screen, and not followed while the subscriber is
-// switched off (the instrument's control), and followed again once it is on; Reset all leaves every hosting row and sets a row
-// of ours back to its default. CLIENT: no hosting row is shown and the area is collapsed, while a row of the client's own is shown
-// and enabled; with the state function switched off (the control) a hosting row is found shown, and hidden again once it is on;
-// a write of a hosting row by the row's own writer and a ServerSetting sent to the host leave the session's value as it was; the
-// game's search finds our rows by their words and never a hidden one, a cleared box brings the shown rows back, and the game's
-// "I'm feeling lucky" changes no value of ours. The run's PASS is the client's; the host's half ends on `server: HOST HALF DONE`.
-// The red arm (mod_settings_drill_red=server) keeps the state function off for the whole run: the client's first judgment must FAIL.
+// HOST: every hosting row is shown and enabled, the Hosting and Co-op rules areas stand with their head lines; the voice range
+// put to 3000 shows as 30 m; the holidays row shows the host's own choice while the session layer holds the set the game
+// resolved; the open screen follows a change of the sleep row by the server-row path, not while the subscriber is switched off
+// (the instrument's control), and again once it is on; Reset all leaves every hosting row and sets a row of ours back to its
+// default. CLIENT: no hosting row is shown, the Hosting and Co-op rules areas are collapsed and Voice range alone is hidden in
+// the Voice chat area, which stands, while a row of the client's own is shown and enabled; with the state function off (the
+// control) Voice range and both areas are found shown; the row's own writer and a ServerSetting sent to the host leave the
+// session's value; the search finds our rows by their words and never a hidden one, a cleared box brings the shown rows back,
+// and "I'm feeling lucky" changes no value of ours. The run's PASS is the client's; the host ends on `server: HOST HALF DONE`.
+// The red arm (mod_settings_drill_red=server) keeps the state function off for the whole run: the client's first judgment FAILs.
 
 #include "mod_settings_drill_detail.h"
 
@@ -67,10 +67,10 @@ enum class Step {
 const char* StepWaits(Step s) {
     switch (s) {
     case Step::Begin:         return "the sections to stand with a session";
-    case Step::HostJudge:     return "the Server rows to be applied";
+    case Step::HostJudge:     return "the host's rows to be applied";
     case Step::HostRange:     return "the voice range row to show the put value";
     case Step::HostHoliday:   return "the session layer to hold a resolved holiday set";
-    case Step::HostShot:      return "the Server section to be scrolled into view for its picture";
+    case Step::HostShot:      return "the Hosting section to be scrolled into view for its picture";
     case Step::HostFollowA:   return "the sleep row to follow a change";
     case Step::HostHold:      return "the frames after a change with the subscriber off";
     case Step::HostFollowC:   return "the sleep row to follow a change with the subscriber on again";
@@ -177,6 +177,17 @@ bool Enabled(const CR::Row* row) {
 bool AreaShown(const CR::Row* row) {
     const int s = MS::SectionOf(row);
     return s >= 0 && MS::SectionAreaShown(static_cast<size_t>(s));
+}
+
+// The areas of the two sections that hold only the host's rows, Hosting and Co-op rules: how many of them the screen shows.
+int HostAreasShown() {
+    return (AreaShown(CR::rows::net_max_players.row) ? 1 : 0) + (AreaShown(CR::rows::world_backrooms.row) ? 1 : 0);
+}
+
+bool HasHead(const CR::Row* row) {
+    const int s = MS::SectionOf(row);
+    std::wstring head;
+    return s >= 0 && calls::GetText(MS::SectionHead(static_cast<size_t>(s)), L"TextBlock", L"GetText", head) && !head.empty();
 }
 
 struct Tally {
@@ -296,18 +307,17 @@ void HostJudge() {
         Finish(RV::Outcome::Invalid, "the screen holds no hosting row to judge");
         return;
     }
-    if (t.hostingShown != t.hosting || t.hostingEnabled != t.hosting || !AreaShown(CR::rows::net_max_players.row)) {
-        FinishF(RV::Outcome::Fail, "at the host, %zu of %zu hosting rows are shown and %zu enabled, the area is %s: all must be shown and enabled",
-                t.hostingShown, t.hosting, t.hostingEnabled, AreaShown(CR::rows::net_max_players.row) ? "shown" : "hidden");
+    if (t.hostingShown != t.hosting || t.hostingEnabled != t.hosting || HostAreasShown() != 2) {
+        FinishF(RV::Outcome::Fail, "at the host, %zu of %zu hosting rows are shown and %zu enabled, %d of the Hosting and Co-op "
+                                   "rules areas are shown: all must be shown and enabled",
+                t.hostingShown, t.hosting, t.hostingEnabled, HostAreasShown());
         return;
     }
-    const int sec = MS::SectionOf(CR::rows::net_max_players.row);
-    std::wstring head;
-    if (sec < 0 || !calls::GetText(MS::SectionHead(static_cast<size_t>(sec)), L"TextBlock", L"GetText", head) || head.empty()) {
-        Finish(RV::Outcome::Fail, "the Server section has no head line at the host");
+    if (!HasHead(CR::rows::net_max_players.row) || !HasHead(CR::rows::world_backrooms.row)) {
+        Finish(RV::Outcome::Fail, "the Hosting or the Co-op rules section has no head line at the host");
         return;
     }
-    UE_LOGI("%s: server: host: %zu hosting rows shown and enabled, the area stands, the head line reads", kTag, t.hosting);
+    UE_LOGI("%s: server: host: %zu hosting rows shown and enabled, both areas stand, both head lines read", kTag, t.hosting);
     CF::SetServerRow(CR::rows::voice_distance_cm.row, "3000");
     Go(Step::HostRange);
 }
@@ -410,13 +420,19 @@ void ClientJudge() {
         Finish(RV::Outcome::Invalid, "the client's own name colour row is not shown and enabled: the judge cannot tell enabled from not");
         return;
     }
-    if (t.hostingShown != 0 || AreaShown(CR::rows::net_max_players.row)) {
-        FinishF(RV::Outcome::Fail, "at the client, %zu of %zu hosting rows are shown and the Server area is %s: none may be",
-                t.hostingShown, t.hosting, AreaShown(CR::rows::net_max_players.row) ? "shown" : "hidden");
+    if (t.hostingShown != 0 || HostAreasShown() != 0) {
+        FinishF(RV::Outcome::Fail, "at the client, %zu of %zu hosting rows are shown (Voice range %s) and %d of the Hosting and "
+                                   "Co-op rules areas: none may be",
+                t.hostingShown, t.hosting, Shown(CR::rows::voice_distance_cm.row) ? "among them" : "not among them",
+                HostAreasShown());
         return;
     }
-    UE_LOGI("%s: server: client: none of %zu hosting rows is shown, the Server area is hidden, the name colour row is shown and enabled",
-            kTag, t.hosting);
+    if (!AreaShown(CR::rows::voice_distance_cm.row)) {
+        Finish(RV::Outcome::Fail, "at the client, the Voice chat area is hidden along with Voice range: it must stand");
+        return;
+    }
+    UE_LOGI("%s: server: client: none of %zu hosting rows is shown, the Hosting and Co-op rules areas are hidden, Voice range is "
+            "hidden in a Voice chat area that stands, the name colour row is shown and enabled", kTag, t.hosting);
     Go(Step::ClientControl);
 }
 
@@ -430,8 +446,9 @@ void ClientControl() {
     }
     if (g_sub == 1) {
         const Tally t = TallyHosting();
-        if (t.hostingShown == 0 || !AreaShown(CR::rows::net_max_players.row)) {
-            Finish(RV::Outcome::Invalid, "with the state function off the judge still finds no hosting row shown: it cannot see one");
+        if (!Shown(CR::rows::voice_distance_cm.row) || HostAreasShown() != 2) {
+            Finish(RV::Outcome::Invalid, "with the state function off the judge still does not find Voice range and both areas shown: "
+                                         "it cannot see them");
             return;
         }
         MS::DevStatesOff(false);
@@ -440,16 +457,18 @@ void ClientControl() {
         return;
     }
     const Tally t = TallyHosting();
-    if (t.hostingShown != 0 || AreaShown(CR::rows::net_max_players.row)) {
+    if (t.hostingShown != 0 || HostAreasShown() != 0) {
         Finish(RV::Outcome::Fail, "the hosting rows did not hide again once the state function was on");
         return;
     }
-    UE_LOGI("%s: server: client: the judge finds a hosting row with the state function off, none with it on", kTag);
+    UE_LOGI("%s: server: client: the judge finds Voice range and both areas with the state function off, none with it on", kTag);
     Go(Step::ClientShot);
 }
 
 void ClientShot() {
-    if (!ShotReady(1, "server-client")) return;
+    // The Connection section: the guest's screen goes from it to Custom content, past the two hidden sections.
+    const int sec = MS::SectionOf(CR::rows::net_online_services.row);
+    if (sec < 0 || !ShotReady(static_cast<size_t>(sec), "server-client")) return;
     g_first = CF::ResolveEnum(CR::rows::world_sleep_speedup);
     // Past the hiding: the row's own writer, called directly. It sets the client's own default and never the session's value.
     const std::string other = SleepOtherThan(g_first, "");
@@ -496,7 +515,7 @@ struct Query {
     const wchar_t* text;
     const char* what;
 };
-const Query kQueries[] = {{L"voice volume", "voice volume"}, {L"FOV", "FOV"}, {L"backrooms", "a word of a hidden row"},
+const Query kQueries[] = {{L"volume of other", "the other players' volume"}, {L"FOV", "FOV"}, {L"backrooms", "a word of a hidden row"},
                           {L"copy to custom", "the Copy to Custom row"}, {L"", "cleared"}};
 
 void ClientSearch() {
@@ -552,7 +571,7 @@ void ClientLucky() {
         return;
     }
     MS::DevPressBack();   // the game's own Back drops what the lucky button staged in the game's rows
-    Finish(RV::Outcome::Pass, "client: no hosting row shown and the area hidden (control: shown with the state function off), a direct write "
+    Finish(RV::Outcome::Pass, "client: no hosting row shown, both areas hidden (control: shown with the state function off), a direct write "
                               "and a sent ServerSetting leave the session's value, the search finds only rows of ours by their words, "
                               "and the lucky button changes none of them");
 }

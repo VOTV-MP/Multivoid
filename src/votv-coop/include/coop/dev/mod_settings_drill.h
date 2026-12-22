@@ -8,11 +8,11 @@
 // sections. binds, binds_pause (mod_settings_drill_binds.cpp): `rig: VERDICT mod-settings-binds`; reds: back (leg 2), binds, escape.
 // profile (mod_settings_drill_profile.cpp): the Profile section's skin pictures, skin and name colour picks, Apply, Reset and Back, `rig:
 // VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
-// headers (mod_settings_drill_headers.cpp): each header's prefix, text and cut, `rig: VERDICT mod-settings-headers (language <tag>)`.
-// nameplates (mod_settings_drill_nameplates.cpp): the Nameplates section, `rig: VERDICT mod-settings-nameplates`.
-// menuline (mod_settings_drill_menuline.cpp): multiplayer_menu_off on at the main menu, `rig: VERDICT mod-settings-menuline`.
-// server (mod_settings_drill_server.cpp): the Server section in the pause menu's Settings at a host and a client, `rig: VERDICT
-// mod-settings-server`; mod_settings_drill_red=server keeps the state function off, so the client's first judgment must FAIL.
+// headers (mod_settings_drill_headers.cpp): the headers and the rows' order, `rig: VERDICT mod-settings-headers (language <tag>)`;
+// its red is headers. pictures (same file): a picture per section and page, `rig: VERDICT mod-settings-pictures`, PASS or INVALID.
+// nameplates (mod_settings_drill_nameplates.cpp): that section, `mod-settings-nameplates`. menuline (.._menuline.cpp):
+// multiplayer_menu_off on, `mod-settings-menuline`. server (.._server.cpp): the host's rows in the pause menu's Settings at a host
+// and a client, `mod-settings-server`; its red, server, keeps the state function off, so the client's first judgment must FAIL.
 #pragma once
 
 namespace coop::net { class Session; }

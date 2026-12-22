@@ -1,22 +1,16 @@
-// coop/config/config_registry_rows.inc -- the one registry row list, X-macro'd: config_registry.h expands it into
-// the typed handle declarations and the font-role defaults, and config_registry.cpp expands it nine times (index
-// enum, row table, font-role row indices, row flags, row labels, row scopes and bounds, row places, handle
-// definitions, font-role handle array), so every artifact comes from one list. The entry forms (ident is the C++ handle name, key the
-// canonical ini spelling, desc the catalog's human text, semantics only, since the allowed tokens, ranges and env twin
-// are generator-emitted from the columns): CFG_FLAG (ident, key, section, default, envVar, desc); CFG_INT and
-// CFG_FLOAT add a range; CFG_ENUM takes the token list, an empty default being the unset sentinel allowed only for the
-// role and ICE rows; CFG_ENUM_FAILCLOSED adds after the tokens the fail value its session layer holds (nullptr for a
-// row that is not server-scope); CFG_STRING adds the seeded flag; CFG_IDENTITY is minted with no default; CFG_FONTROLE
-// takes the role suffix and the default family index. A default is either the value the code used before the registry
-// or an alias of the one owning constant. CFG_ROWFLAGS(ident, flags) marks the row `ident` with RowFlag bits, by
-// convention directly under it, as Source declares FCVAR_REPLICATED with the cvar (config_registry.h).
-// CFG_LABEL(ident, "text"), beside it, gives a plain-English name for a generated pane (no name, never drawn).
-// CFG_SCOPE(ident, Scope) and CFG_BOUND(ident, Kind, "text") declare whose say a row's value is and what limits a Player row (RowScope, BoundKind).
-// Directly under CFG_SCOPE, every row but a Dev one says where a player changes it: CFG_PLACE(ident, Place) with Settings, Binds,
-// Browser, HostWindow or PlayersPage, or CFG_FILE_ONLY(ident, "why") for a row only multivoid.ini changes.
+// coop/config/config_registry_rows.inc -- the one registry row list, X-macro'd: config_registry.h and .cpp expand it into
+// the typed handles, the index enum, the row table and the row annotations, so every artifact comes from one list. The entry
+// forms (ident is the C++ handle name, key the canonical ini spelling, desc the catalog's semantics; the generator adds the
+// tokens, ranges and env twin): CFG_FLAG (ident, key, section, default, envVar, desc); CFG_INT and CFG_FLOAT add a range;
+// CFG_ENUM takes the token list, an empty default being the unset sentinel of the role and ICE rows only; CFG_ENUM_FAILCLOSED
+// adds the fail value its session layer holds (nullptr if not server-scope); CFG_STRING adds the seeded flag; CFG_IDENTITY has
+// no default; CFG_FONTROLE takes the role suffix and default family index. A default is the value the code used before the
+// registry or an alias of the one owning constant. Directly under a row: its RowFlag bits (CFG_ROWFLAGS), a plain-English name
+// (CFG_LABEL), whose say its value is and what limits a Player row (CFG_SCOPE, CFG_BOUND), and, for every row but a Dev one,
+// where a player changes it: CFG_PLACE(ident, Settings, Binds, Browser, HostWindow or PlayersPage), or CFG_FILE_ONLY(ident,
+// "why") for a row only multivoid.ini changes.
 
-// An expansion defines every ROW KIND (CFG_FLAG, CFG_INT, CFG_FLOAT, CFG_ENUM, CFG_ENUM_FAILCLOSED, CFG_STRING,
-// CFG_IDENTITY, CFG_FONTROLE), so a new kind does not compile where it was forgotten, and only the ANNOTATIONS it
+// An expansion defines every ROW KIND, so a new kind does not compile where it was forgotten, and only the ANNOTATIONS it
 // uses: the others are empty by the definitions below, and every annotation is undefined again at the list's end.
 
 #ifndef CFG_ROWFLAGS

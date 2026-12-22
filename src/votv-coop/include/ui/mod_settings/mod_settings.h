@@ -2,19 +2,17 @@
 //
 // Eight sections ("Multiplayer: Profile", "Multiplayer: Connection", "Multiplayer: Hosting", "Multiplayer: Co-op rules",
 // "Multiplayer: Custom content", "Multiplayer: Voice chat", "Multiplayer: Interface", "Multiplayer: Nameplates"), each a header
-// cloned from the game's Misc section over rows
-// that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
-// the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
-// writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
-// its default but the player's own choices and the host's rules (a row's state: mod_settings_state.cpp). A row carries a
-// variableIndex no game switch has, so the game's settingsCopy is never written. The sections are added when the player presses
-// Settings, not when the screen is made; the press, the rows and Apply, Back and Reset are followed by process-event post observers
-// on their widget-delegate handlers, with no poll and no script-gate hold. The one exception is the game's Binds screen, which lists
-// the mod's four voice keys (mod_settings_binds_*): the game's setBind and gen are called by name inside its graphs, so the gate is
-// held from the Binds button until the screen is left (its Back, the game's Escape, the pause menu closing, a world change).
-// Principle 7: the engine only through ue_wrap, the config only through the rows' own writers.
-
-// The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
+// cloned from the game's Misc section over rows that are the game's own settings slots (uicomp_settingsSlot_C), are added to the
+// ui_settings_C that is shown: the main menu's, and the pause menu's own in a world. The rows are listed in mod_settings_rows.inc.
+// The game's model is kept: a change is staged, Apply writes every staged value through the row's own writer, Back (or the screen
+// opening again) drops them, Reset sends every row to its default but the player's own choices and the host's rules (a row's
+// state: mod_settings_state.cpp). A row carries a variableIndex no game switch has, so the game's settingsCopy is never written.
+// The sections are added when the player presses Settings, not when the screen is made; the press, the rows and Apply, Back and
+// Reset are followed by process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold.
+// The one exception is the game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind
+// and gen are called by name inside its graphs, so the gate is held from the Binds button until the screen is left (its Back,
+// the game's Escape, the pause menu closing, a world change). Principle 7: the engine only through ue_wrap, the config only
+// through the rows' own writers. The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
 #pragma once
 
@@ -122,6 +120,8 @@ void DevSkipExpansionBind(bool on);
 size_t      SectionCount();                          // how many sections the mod adds, in the order of the table
 std::string SectionTitle(size_t section);            // the header text the section is built with (the catalogue's lookup), empty out of range
 void*       SectionHeader(size_t section);           // the area's header text block, the part a player presses to fold it; null when absent
+void*       SectionArea(size_t section);             // the whole area, header and body; null when absent
+const char* SectionEnglish(size_t section);          // the header's English text, the source of the catalogue's; empty out of range
 bool        SectionAreaExpanded(size_t section);     // the area's own bIsExpanded, read live (what a player sees)
 bool        SectionAreaShown(size_t section);        // the area's own visibility is not Collapsed or Hidden, read live
 int         SectionOf(const coop::config_registry::Row* row);   // the section that holds the row's first entry, or -1
@@ -137,6 +137,15 @@ struct LiveRow {
     bool                              enabled;
 };
 std::vector<LiveRow> DevRows();
+
+// A row and the section it stands in, for the headers arm. DevScreenOrder reads them off the widgets: the areas by their place
+// in the scroll box, each area's rows by their place in its body. DevTableOrder is what the table says that walk must give.
+struct Placed {
+    int                               section;
+    const coop::config_registry::Row* row;
+};
+std::vector<Placed> DevScreenOrder();
+std::vector<Placed> DevTableOrder();
 
 // ---- the Profile section's skin list, for the drill ----
 

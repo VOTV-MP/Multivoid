@@ -96,7 +96,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|nameplates|menuline|server", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause|profile|headers|pictures|nameplates|menuline|server", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -116,12 +116,16 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "the name colour combo's Default, presses Apply and judges that the local body wears the skin, the ini holds it and the name "
     "colour row reads the colour, then picks a skin again and presses Back and judges that nothing was written; ends on 'rig: "
     "VERDICT mod-settings-profile'. headers (solo, at the main menu): presses Settings, folds each of the mod's sections "
-    "through its header's own press, scrolls the game's last sections and the mod's into view together, gives the first "
+    "through its header's own press, judges that the screen holds the rows in the table's sections and order, "
+    "scrolls the game's last sections and the mod's into view together, gives the first "
     "header a text no view holds and judges that the cut check calls it cut (INVALID when it does not), puts the header's "
     "text back, and judges that each header starts with 'Multiplayer: ' (in another language, with the first header's text up "
     "to its colon), reads as the section was built and is not cut (the width its text asks for fits the width "
-    "it is painted in and the settings view); says 'rig: SHOT settings-headers', holds the window still and ends on 'rig: "
-    "VERDICT mod-settings-headers', naming the language the game started in. "
+    "it is painted in and the settings view); ends on 'rig: VERDICT mod-settings-headers' as soon as that is judged, naming "
+    "the language the game started in. pictures (solo, at the main menu): presses Settings and says 'rig: SHOT "
+    "section-<name>' for each of the mod's sections with its header at the top (-2 and on while it goes on below the view); "
+    "it judges nothing and ends on 'rig: VERDICT mod-settings-pictures', PASS with the counts of sections and pictures, or "
+    "INVALID naming a section it could not picture or that passed the page cap. "
     "nameplates (solo, at the main menu): opens Settings and judges the Multiplayer: Nameplates section: under "
     "each style but Custom its ten rows are closed and show that style's values, nothing they do is staged, Custom opens them "
     "on their stored values, Copy to Custom stages the shown style's rows and switches to Custom, Back drops it and writes "
@@ -134,12 +138,13 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "ui.hide_thanks on and off and judges that the thanks roll leaves and returns while the version label stays, and opens "
     "the server browser by its own call; ends on 'rig: VERDICT mod-settings-menuline'. "
     "server (host and client of one session, in a world; each starts at its session's milestone, and the client is launched after the "
-    "host's 'server: HOST HALF DONE'): opens the pause menu's Settings and judges the Multiplayer: Server "
-    "section: at the host every hosting row is shown and enabled, a put follows into the open screen and stops following with "
-    "the subscriber off, Reset all leaves them; at the client none is shown and the area is hidden (the control finds them with the "
-    "state function off), a direct write and a sent ServerSetting leave the session's value, the search finds only rows of ours and "
-    "the lucky button changes none; takes the pictures server-host and server-client; ends on the client's 'rig: VERDICT mod-settings-server'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+    "host's 'server: HOST HALF DONE'): opens the pause menu's Settings and judges the host's rows (Hosting, "
+    "Co-op rules, Voice range): at the host every hosting row is shown and enabled, a put follows into the open screen and "
+    "stops following with the subscriber off, Reset all leaves them; at the client none is shown and the Hosting and Co-op "
+    "rules areas are hidden (the control finds them with the state function off), a direct write and a sent ServerSetting leave "
+    "the session's value, the search finds only rows of ours and the lucky button changes none; takes the pictures server-host "
+    "and server-client; ends on the client's 'rig: VERDICT mod-settings-server'.")
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server|headers", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -149,7 +154,8 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "the line, so the drill must FAIL when Start game opens. thanks (with menuline): the roll stays shown under "
     "ui.hide_thanks, so the drill must FAIL at that step. "
     "server (with server): the state function is kept off for the whole run, so the client's first judgment finds "
-    "the hosting rows shown and the drill must FAIL there.")
+    "the hosting rows shown and the drill must FAIL there. headers (with headers): two neighbouring rows of the expected "
+    "order are swapped, so the drill must FAIL naming them.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "

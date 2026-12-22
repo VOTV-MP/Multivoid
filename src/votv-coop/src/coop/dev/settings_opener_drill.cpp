@@ -303,7 +303,7 @@ struct Rows {
 
 bool ReadRows(Rows& r) {
     r.own = MS::RowWidget(::coop::config_registry::rows::net_online_services.row);
-    r.other = MS::RowWidget(::coop::config_registry::rows::ui_chat_peer_actions.row);
+    r.other = MS::RowWidget(::coop::config_registry::rows::net_ice.row);
     if (!r.own || !r.other || !SlotDescription(r.own, r.ownText) || !SlotDescription(r.other, r.otherText)) {
         Finish(RV::Outcome::Invalid, "the rows' descriptions could not be read");
         return false;

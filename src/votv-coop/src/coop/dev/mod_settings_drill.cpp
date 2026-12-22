@@ -59,9 +59,6 @@ constexpr uint64_t kReadyBoundMs = 240000;
 // How long a press of Apply, Back or Reset is given to fire its handler: a click completes on the frames after the release.
 constexpr uint64_t kButtonBoundMs = 3000;
 
-// How long a section is held still for its picture.
-constexpr uint64_t kShotHoldMs = 2000;
-
 // The text the text leg types, and where on the slider's width the press lands (a side the row does not already hold).
 constexpr const wchar_t* kTyped = L"DrillNick";
 constexpr float kSliderLow = 0.2f, kSliderHigh = 0.8f;
@@ -116,7 +113,7 @@ constexpr Leg kLegs[] = {Leg::Check, Leg::Slider, Leg::Combo, Leg::Text, Leg::Ap
 constexpr int kLegCount = static_cast<int>(sizeof(kLegs) / sizeof(kLegs[0]));
 
 enum class Step {
-    WaitReady, Open, WaitBuilt, Shot, Settle, Down, Up, AfterUp, WaitOpen, WaitPopup, WaitChange, WaitFocus, Typing,
+    WaitReady, Open, WaitBuilt, Settle, Down, Up, AfterUp, WaitOpen, WaitPopup, WaitChange, WaitFocus, Typing,
     WaitApply, WaitSubs, WaitBack, Reopen, WaitReopen, WaitReset, Done
 };
 
@@ -125,7 +122,6 @@ const char* StepWaits(Step s) {
     case Step::WaitReady:  return "the main menu, its settings screen and the watches to be up";
     case Step::Open:       return "the main menu's Settings handler to be called";
     case Step::WaitBuilt:  return "the sections to be added to the settings screen that started";
-    case Step::Shot:       return "a section to be scrolled into view for its picture";
     case Step::Settle:     return "the row to be scrolled into view and the posted pointer to be on its control";
     case Step::Down:       return "the button-down message to be posted";
     case Step::Up:         return "the button to read pressed, and the button-up message to be posted";
@@ -146,14 +142,14 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Nameplates, MenuLine, Server };
+enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Pictures, Nameplates, MenuLine, Server };
 
 Mode ModeNow() {
     static const Mode m = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill);
         return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
-             : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
+             : v == "pictures" ? Mode::Pictures : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
              : v == "server" ? Mode::Server : Mode::Off;
     }();
     return m;
@@ -167,9 +163,6 @@ uint64_t g_stepMs = 0;
 int      g_leg = 0;
 bool     g_scrolled = false;        // this leg's scroll request was made
 bool     g_cleared = false;         // the text row was emptied before its press
-int      g_shotAt = 0;              // the next section to take a picture of
-bool     g_shotScrolled = false;
-uint64_t g_shotHoldUntil = 0;
 float    g_sliderAt = kSliderHigh;
 MS::Counts g_before;                // the events seen when the leg's press was posted
 std::string g_was[kSlots];          // each row's config value before its change
@@ -258,33 +251,6 @@ void* Target(Leg l) {
 void* PressTarget(Leg leg) {
     const bool aimedAtPoint = leg == Leg::Slider || (leg == Leg::Combo && combo::PopupOpen());
     return aimedAtPoint ? nullptr : Target(leg);
-}
-
-// The picture of a section: its first row scrolled into view, the line the runner captures the window on, and then a hold with
-// nothing posted, so the frame it captures is still. The hold decides no verdict. True once every section has had its turn.
-bool ShotsTaken() {
-    static const CR::Row* const kFirst[] = {CR::rows::net_nick.row, CR::rows::ui_chat_peer_actions.row, CR::rows::voice_enabled.row,
-                                            CR::rows::ui_scale.row};
-    static const char* const kName[] = {"settings-profile", "settings-multiplayer", "settings-voice", "settings-interface"};
-    constexpr int kShots = static_cast<int>(sizeof(kFirst) / sizeof(kFirst[0]));
-    if (g_shotAt >= kShots) return true;
-    if (g_shotHoldUntil != 0) {
-        if (::GetTickCount64() < g_shotHoldUntil) return false;
-        g_shotHoldUntil = 0;
-        g_shotScrolled = false;
-        ++g_shotAt;
-        return g_shotAt >= kShots;
-    }
-    void* first = MS::Control(kFirst[g_shotAt]);
-    if (!g_shotScrolled) {
-        g_shotScrolled = U::ScrollWidgetIntoView(MS::Scroll(), first);
-        if (!g_shotScrolled) Finish(RV::Outcome::Invalid, "the scroll box did not take the request to show a section");
-        return false;
-    }
-    if (!InView(MS::Scroll(), first)) return false;
-    UE_LOGI("rig: SHOT %s", kName[g_shotAt]);
-    g_shotHoldUntil = ::GetTickCount64() + kShotHoldMs;
-    return false;
 }
 
 // What a change of a row must have left: the handler fired for THIS row (another row's event is a mis-aimed press or a late event
@@ -490,13 +456,9 @@ void Tick() {
         combo::Seed();
         g_subs[kCombo] = 0;   // the seed's own write told the subscriber; only the leg's Apply may count
         game::Baseline(MS::Screen());
-        Go(Red() ? Step::Settle : Step::Shot);
+        Go(Step::Settle);
         return;
     }
-
-    case Step::Shot:
-        if (ShotsTaken()) Go(Step::Settle);
-        return;
 
     case Step::Settle: {
         void* w = Target(leg);
@@ -741,8 +703,8 @@ void OnFrameTail(coop::net::Session* session) {
         detail::profile::OnFrameTail();
         return;
     }
-    if (mode == Mode::Headers) {
-        detail::headers::OnFrameTail();
+    if (mode == Mode::Headers || mode == Mode::Pictures) {
+        detail::headers::OnFrameTail(mode == Mode::Pictures);
         return;
     }
     if (mode == Mode::Nameplates) {
@@ -761,7 +723,8 @@ RedArm RedNow() {
     static const RedArm r = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill_red);
         return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : v == "escape" ? RedArm::Escape
-             : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : v == "server" ? RedArm::Server : RedArm::Off;
+             : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : v == "server" ? RedArm::Server
+             : v == "headers" ? RedArm::Headers : RedArm::Off;
     }();
     return r;
 }

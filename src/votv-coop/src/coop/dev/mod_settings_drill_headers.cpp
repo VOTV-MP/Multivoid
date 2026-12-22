@@ -1,14 +1,14 @@
-// coop/dev/mod_settings_drill_headers.cpp -- the mod-settings drill's headers arm: at the main menu the drill presses Settings, folds
-// each of the mod's sections through its header's own press, scrolls so the game's last sections and the mod's are in view
-// together, and judges each header: its text starts with "Multiplayer: " in English or, in any other language, with the text the
-// first header has up to its colon (ASCII or full-width); it reads as the section was built; and it is not cut (the width its text
-// asks for fits the width it is painted in, and the header lies inside the settings view). A header that fails is named, with its
-// widths when it is cut. Before the real judgement the cut check is proved in the same run: the first header is given a text no
-// view holds, and the check must call it cut, else the run ends INVALID (an instrument that cannot measure). The header's own
-// text is put back on every exit, the headers are judged as they were built, and the window is then held still, with the line
-// `rig: SHOT settings-headers`, for the runner's picture. The language is the one the game started in (ui.language takes effect
-// at the next start) and is named in the verdict.
-// Run line (mp.py): `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers`.
+// coop/dev/mod_settings_drill_headers.cpp -- the mod-settings drill's two arms over the section headers. Both picture the main menu
+// and press its Settings. headers folds each of the mod's sections by its header, scrolls the game's last sections and the mod's
+// into view, and judges each header: it starts with "Multiplayer: " (in another language, with the first header's text up to its
+// colon), reads as the section was built and is not cut. A cut header is named with its widths. Before that the cut check is proved
+// in the same run: the first header is given a text no view holds and must be called cut, else INVALID. That text is taken off on
+// every exit. The rows' order on the screen is held against the table's when the screen opens. The verdict is said as soon as the
+// headers are judged and names the game's language. Its red (mod_settings_drill_red=headers) swaps two rows of the expected order.
+// pictures photographs each section from its header down, a page at a time (`rig: SHOT section-<name>`, then -2 and on), and
+// judges nothing: PASS with the counts, or INVALID naming a section it could not picture or that passed the page cap.
+// Run lines (mp.py): `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers`, and
+// `menudrill --config mod_settings_drill=pictures --config drill_cursor=1 --verdict-tag mod-settings-pictures --shot-dir <dir>`.
 // See coop/dev/mod_settings_drill.h.
 
 #include "mod_settings_drill_detail.h"
@@ -32,12 +32,14 @@
 
 #include <windows.h>
 
+#include <cctype>
 #include <cmath>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace coop::dev::mod_settings_drill::detail::headers {
@@ -53,14 +55,15 @@ namespace MS = ui::mod_settings;
 namespace GW = coop::dev::game_window;
 namespace calls = ui::mod_settings::calls;
 
-constexpr const char* kVerdictTag = "mod-settings-headers";
-
 // Every wait is bounded from the step's own start and ends INVALID naming what it waited for; the first waits for the main menu,
 // which is a boot's worth.
 constexpr uint64_t kBoundMs = 60000;
 constexpr uint64_t kReadyBoundMs = 240000;
 // How long the settled window is held still for the runner's picture; it decides no verdict.
 constexpr uint64_t kShotHoldMs = 3000;
+// The most pictures one section takes, and how long a page down is given to move the view.
+constexpr int      kMaxPages = 6;
+constexpr uint64_t kPageMs = 1000;
 
 constexpr const wchar_t* kSettingsButton = L"button_Settings";
 
@@ -73,7 +76,7 @@ constexpr const wchar_t* kLongText =
 constexpr float kFitSlack = 1.0f;
 
 enum class Press { Settings, Fold };
-enum class Step { WaitReady, MenuHold, Aim, Down, Up, Effect, ScrollEnd, ProbeCut, Measure, Hold, Done };
+enum class Step { WaitReady, MenuHold, Aim, Down, Up, Effect, ScrollEnd, ProbeCut, Measure, ShotTop, ShotHold, ShotPage, Done };
 
 const char* PressName(Press p, size_t at) {
     static char buf[96];
@@ -89,10 +92,12 @@ const char* StepWaits(Step s, Press p) {
     case Step::Aim:        return "the target to be laid out inside its view and the posted pointer to be on it";
     case Step::Down:       return "the button-down message to be posted";
     case Step::Up:         return "the target to read pressed, and the button-up message to be posted";
-    case Step::ScrollEnd:  return "the four headers to stand in the view together, still";
+    case Step::ScrollEnd:  return "the mod's headers to stand in the view together, still";
     case Step::ProbeCut:   return "the probe text on the first header to be laid out and to stop changing";
-    case Step::Measure:    return "the four headers' widths to be laid out and to stop changing";
-    case Step::Hold:       return "the hold for the picture";
+    case Step::Measure:    return "the mod's headers' widths to be laid out and to stop changing";
+    case Step::ShotHold:   return "the hold for the picture";
+    case Step::ShotTop:    return "a section's header to stand at the top of the view";
+    case Step::ShotPage:   return "the view to move down a section";
     case Step::Done:       return "nothing";
     case Step::Effect:
         return p == Press::Settings ? "the settings screen to be shown and given the sections"
@@ -122,6 +127,11 @@ MS::Counts g_before;
 ue_wrap::CachedObjRef g_menu;
 std::vector<float> g_tops;         // each header's top on the last tick of the scroll
 std::vector<float> g_last;         // each header's readings on the last tick of the measure
+bool        g_pictures = false;    // the pictures arm runs: after Settings opens, pictures and no judgement
+int         g_shots = 0;           // the section pictures asked of the runner
+int         g_page = 1;            // which picture of the section is under way
+float       g_areaTop = 0.f;       // the area's top before a page down
+float       g_areaLast = 0.f;      // and on the last tick of it
 
 void Go(Step s) {
     g_step = s;
@@ -136,9 +146,12 @@ void Finish(RV::Outcome o, const char* what) {
         g_painted = false;
     }
     const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
+    const char* arm = g_pictures ? "pictures" : "headers";
+    const char* tag = g_pictures ? "mod-settings-pictures" : "mod-settings-headers";
     const char* lang = l10n::ActiveLocale()[0] ? l10n::ActiveLocale() : "en";
-    UE_LOGI("%s: headers: VERDICT %s %s%s%s (language %s)", kTag, kVerdictTag, word, what[0] ? " " : "", what, lang);
-    RV::Say(kVerdictTag, o, "%s (language %s)", what, lang);
+    UE_LOGI("%s: %s: VERDICT %s %s%s%s (language %s)", kTag, arm, tag, word, what[0] ? " " : "", what, lang);
+    if (g_pictures) RV::Say(tag, o, "%s", what);
+    else RV::Say(tag, o, "%s (language %s)", what, lang);
     Go(Step::Done);
 }
 
@@ -181,7 +194,7 @@ void AimStep() {
         }
         g_classChecked = true;
     }
-    if (g_press == Press::Fold) {
+    if (g_press != Press::Settings) {
         const char* why = "";
         const Pace pace = scroll::ToTop(MS::Scroll(), w, g_scrolled, PressName(g_press, g_at), why);
         if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
@@ -206,6 +219,38 @@ void AimStep() {
     Go(Step::Down);
 }
 
+// The rows stand on the screen in the table's order: each (section, row) read off the widgets equals the table's, place by
+// place. Said as soon as the screen holds the sections; false once the verdict is said.
+bool OrderHolds() {
+    std::vector<MS::Placed> table = MS::DevTableOrder();
+    const std::vector<MS::Placed> screen = MS::DevScreenOrder();
+    if (RedNow() == RedArm::Headers) {
+        // The red arm: the first two neighbouring rows that differ are expected the other way round.
+        for (size_t i = 0; i + 1 < table.size(); ++i) {
+            if (table[i].row == table[i + 1].row) continue;
+            std::swap(table[i], table[i + 1]);
+            UE_LOGI("%s: headers: red arm: expecting '%s' before '%s'", kTag, table[i].row->key, table[i + 1].row->key);
+            break;
+        }
+    }
+    if (screen.empty()) {
+        Finish(RV::Outcome::Invalid, "the order of the rows could not be read off the screen");
+        return false;
+    }
+    size_t at = 0;
+    while (at < table.size() && at < screen.size() && table[at].section == screen[at].section && table[at].row == screen[at].row) ++at;
+    if (at == table.size() && at == screen.size()) {
+        UE_LOGI("%s: headers: the screen holds %zu rows, each in the table's section and order", kTag, screen.size());
+        return true;
+    }
+    FinishF(RV::Outcome::Fail, "the rows' order on the screen differs from the table's at place %zu: the table has %zu rows, the "
+                               "screen %zu; table section %d '%s', screen section %d '%s'",
+            at, table.size(), screen.size(), at < table.size() ? table[at].section : -1,
+            at < table.size() ? table[at].row->key : "none", at < screen.size() ? screen[at].section : -1,
+            at < screen.size() ? screen[at].row->key : "none");
+    return false;
+}
+
 // The press landed: what it must have led to.
 void Effect() {
     if (g_press == Press::Settings) {
@@ -215,13 +260,112 @@ void Effect() {
             Finish(RV::Outcome::Invalid, "the screen holds none of the mod's sections");
             return;
         }
+        if (g_pictures) {
+            g_at = 0;
+            g_scrolled = false;
+            Go(Step::ShotTop);   // the areas are built open
+            return;
+        }
+        if (!OrderHolds()) return;
         Next(Press::Fold, 0);
         return;
     }
-    // A player's press on the header: the area changes its own state.
+    // A player's press on the header: the area folds itself.
     if (MS::SectionAreaExpanded(g_at)) return;
     if (g_at + 1 < MS::SectionCount()) Next(Press::Fold, g_at + 1);
     else Go(Step::ScrollEnd);
+}
+
+// The section being pictured, as a verdict names it.
+std::string SectionName() { return MS::SectionEnglish(g_at); }
+
+// The picture's name: the section's English header after "Multiplayer: ", in lower case with dashes, and the page past the first.
+std::string ShotName() {
+    std::string name = MS::SectionEnglish(g_at);
+    const size_t colon = name.find(": ");
+    if (colon != std::string::npos) name.erase(0, colon + 2);
+    for (char& c : name) c = c == ' ' ? '-' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return g_page > 1 ? "section-" + name + "-" + std::to_string(g_page) : "section-" + name;
+}
+
+void Shoot() {
+    UE_LOGI("rig: SHOT %s", ShotName().c_str());
+    ++g_shots;
+    g_holdUntil = ::GetTickCount64() + kShotHoldMs;
+    Go(Step::ShotHold);
+}
+
+// The section's header to the top of the view, then its first picture.
+void ShotTop() {
+    if (!MS::SectionAreaExpanded(g_at)) {
+        FinishF(RV::Outcome::Invalid, "section '%s' could not be pictured: its area stands folded", SectionName().c_str());
+        return;
+    }
+    const std::string what = "the header of section '" + SectionName() + "'";
+    const char* why = "";
+    const Pace pace = scroll::ToTop(MS::Scroll(), MS::SectionHeader(g_at), g_scrolled, what.c_str(), why);
+    if (pace == Pace::Invalid) FinishF(RV::Outcome::Invalid, "%s could not be pictured: %s", what.c_str(), why);
+    if (pace != Pace::Done) return;
+    g_page = 1;
+    Shoot();
+}
+
+// The picture's hold is over: a view further down while the section goes on below it, else the next section, else the verdict.
+void AfterShot() {
+    ue_wrap::FVector2D stl{}, ssz{}, atl{}, asz{};
+    void* const scroll = MS::Scroll();
+    if (!Rect(scroll, stl, ssz) || !Rect(MS::SectionArea(g_at), atl, asz)) {
+        FinishF(RV::Outcome::Invalid, "section '%s' could not be pictured: its rect or the settings view's could not be read",
+                SectionName().c_str());
+        return;
+    }
+    if (atl.Y + asz.Y > stl.Y + ssz.Y + 1.f) {
+        ue_wrap::FVector2D view{};
+        float offset = 0.f, end = 0.f;
+        if (!U::WidgetLocalSize(scroll, view) || !U::ScrollOffset(scroll, offset) || !U::ScrollOffsetOfEnd(scroll, end)) {
+            FinishF(RV::Outcome::Invalid, "section '%s' could not be pictured past page %d: the view's scroll could not be read",
+                    SectionName().c_str(), g_page);
+            return;
+        }
+        // At the end of the box's scroll there is nothing further to show.
+        if (offset < end - 1.f) {
+            if (g_page >= kMaxPages) {
+                FinishF(RV::Outcome::Invalid, "section '%s' goes on past the cap of %d pictures", SectionName().c_str(), kMaxPages);
+                return;
+            }
+            if (!U::SetScrollOffset(scroll, std::fmin(offset + view.Y * 0.9f, end))) {
+                FinishF(RV::Outcome::Invalid, "section '%s' could not be pictured past page %d: the view did not take a scroll",
+                        SectionName().c_str(), g_page);
+                return;
+            }
+            ++g_page;
+            g_areaTop = g_areaLast = atl.Y;
+            Go(Step::ShotPage);
+            return;
+        }
+    }
+    if (++g_at >= MS::SectionCount()) {
+        FinishF(RV::Outcome::Pass, "%zu sections, %d pictures", MS::SectionCount(), g_shots);
+        return;
+    }
+    g_scrolled = false;
+    Go(Step::ShotTop);
+}
+
+// The page down has landed: the area moved and stands still.
+void ShotPage() {
+    ue_wrap::FVector2D atl{}, asz{};
+    if (!Rect(MS::SectionArea(g_at), atl, asz)) return;
+    const bool still = std::fabs(atl.Y - g_areaLast) < 0.5f;
+    g_areaLast = atl.Y;
+    if (!still) return;
+    if (std::fabs(atl.Y - g_areaTop) < 0.5f) {
+        if (::GetTickCount64() - g_stepMs >= kPageMs)
+            FinishF(RV::Outcome::Invalid, "section '%s' could not be pictured at page %d: the view did not move down",
+                    SectionName().c_str(), g_page);
+        return;
+    }
+    Shoot();
 }
 
 // One header's readings, in the order the judge reads them.
@@ -375,12 +519,12 @@ void Judge(const std::vector<Reading>& rs) {
             widestName = r.text;
         }
     }
-    // The picture is of the window these readings were taken in: said only now, held, and then the verdict.
-    UE_LOGI("rig: SHOT settings-headers");
-    g_holdUntil = ::GetTickCount64() + kShotHoldMs;
     UE_LOGI("%s: headers: all %zu headers read as built under '%s'; the widest, '%s', asks %.0f and is painted in %.0f", kTag, n,
             prefix.c_str(), widestName.c_str(), double(widest), double(widestAllot));
-    Go(Step::Hold);
+    FinishF(RV::Outcome::Pass,
+            "the %zu headers of the mod's sections start with '%s', read as built and fit the width they are painted in and the "
+            "settings view; the cut check saw the probe text by its %s test",
+            n, prefix.c_str(), g_sawWidth && g_sawView ? "width and view" : g_sawWidth ? "width" : "view");
 }
 
 // The proof of the cut check, in the run itself: the first header is given a text no view holds, and once it is laid out the check
@@ -425,11 +569,11 @@ void ProbeCut() {
 void Tick() {
     if (g_step == Step::Done) return;
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
-    const bool holds = g_step == Step::Hold;
     const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
-    if (!holds && ::GetTickCount64() - g_stepMs > bound) {
-        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, press %s)", StepWaits(g_step, g_press), static_cast<int>(g_step),
-                PressName(g_press, g_at));
+    if (g_step != Step::ShotHold && ::GetTickCount64() - g_stepMs > bound) {
+        const std::string at = g_step >= Step::ShotTop ? "section '" + SectionName() + "'" : PressName(g_press, g_at);
+        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, %s)", StepWaits(g_step, g_press), static_cast<int>(g_step),
+                at.c_str());
         return;
     }
     if (g_sawBuilt && !MS::Built()) {
@@ -451,7 +595,7 @@ void Tick() {
         }
         g_menu.Set(menu);
         g_before = MS::Seen();
-        // The main menu first: its update-check line names the General section, and a longer name is a longer line there.
+        // The main menu first: its update-check line names the Connection section, and a longer name is a longer line there.
         UE_LOGI("rig: SHOT settings-menu-line");
         g_holdUntil = ::GetTickCount64() + kShotHoldMs;
         Go(Step::MenuHold);
@@ -496,7 +640,7 @@ void Tick() {
         return;
 
     case Step::ScrollEnd: {
-        // The last header at the foot of the view: the four folded headers and, above them, the game's last sections.
+        // The last header at the foot of the view: the mod's folded headers and, above them, the game's last sections.
         if (!g_endRequested) {
             g_endRequested = true;
             if (!U::ScrollWidgetIntoView(MS::Scroll(), MS::SectionHeader(MS::SectionCount() - 1), false, U::ScrollWhere::BottomOrRight))
@@ -525,12 +669,17 @@ void Tick() {
         return;
     }
 
-    case Step::Hold:
+    case Step::ShotTop:
+        ShotTop();
+        return;
+
+    case Step::ShotHold:
         if (::GetTickCount64() < g_holdUntil) return;
-        FinishF(RV::Outcome::Pass, "the %zu headers of the mod's sections start with '%s', read as built and fit the width they are "
-                                   "painted in and the settings view; the cut check saw the probe text by its %s test",
-                MS::SectionCount(), RequiredPrefix().c_str(),
-                g_sawWidth && g_sawView ? "width and view" : g_sawWidth ? "width" : "view");
+        AfterShot();
+        return;
+
+    case Step::ShotPage:
+        ShotPage();
         return;
 
     case Step::Done:
@@ -540,6 +689,9 @@ void Tick() {
 
 }  // namespace
 
-void OnFrameTail() { Tick(); }
+void OnFrameTail(bool pictures) {
+    g_pictures = pictures;
+    Tick();
+}
 
 }  // namespace coop::dev::mod_settings_drill::detail::headers

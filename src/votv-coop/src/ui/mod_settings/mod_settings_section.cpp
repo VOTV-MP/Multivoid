@@ -421,6 +421,14 @@ void* SectionHeader(size_t section) {
     return section < SectionCount() ? detail::AreaHeader(detail::Sec().area[section].Get()) : nullptr;
 }
 
+void* SectionArea(size_t section) { return section < SectionCount() ? detail::Sec().area[section].Get() : nullptr; }
+
+const char* SectionEnglish(size_t section) {
+    size_t n = 0;
+    const detail::SectionInfo* sections = detail::Sections(n);
+    return section < n ? sections[section].header : "";
+}
+
 bool SectionAreaShown(size_t section) {
     if (section >= SectionCount()) return false;
     const std::optional<uint8_t> v = ue_wrap::umg::WidgetVisibility(detail::Sec().area[section].Get());
@@ -448,6 +456,47 @@ std::vector<LiveRow> DevRows() {
         const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(slot);
         const std::optional<bool> enabled = ue_wrap::umg::WidgetIsEnabled(detail::Sec().ctl[i].Get());
         out.push_back({entries[i].row, i, vis && *vis != 1 && *vis != 2, enabled && *enabled});   // ESlateVisibility Collapsed, Hidden
+    }
+    return out;
+}
+
+std::vector<Placed> DevTableOrder() {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    std::vector<Placed> out;
+    out.reserve(n);
+    for (int s = 0; s < detail::kSectionCount; ++s)
+        for (size_t i = 0; i < n; ++i)
+            if (entries[i].section == s) out.push_back({s, entries[i].row});
+    return out;
+}
+
+std::vector<Placed> DevScreenOrder() {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    detail::Section& sec = detail::Sec();
+    std::vector<Placed> out;
+    void* const scroll = sec.scroll.Get();
+    if (!sec.built || !scroll) return out;
+    // The widget that stands in a body for each entry: a picture row stands in a size box of its own.
+    std::vector<void*> node(n, nullptr);
+    for (size_t i = 0; i < n; ++i) {
+        void* const row = sec.row[i].Get();
+        node[i] = row && entries[i].kind == detail::Kind::Picture ? ue_wrap::umg::WidgetParent(row) : row;
+    }
+    const int32_t areas = ue_wrap::umg::ChildCount(scroll);
+    for (int32_t a = 0; a < areas; ++a) {
+        void* const area = ue_wrap::umg::ChildAt(scroll, a);
+        int s = 0;
+        while (s < detail::kSectionCount && !sec.area[s].Is(area)) ++s;
+        if (s == detail::kSectionCount) continue;   // a section of the game's own
+        void* const body = ui::native_screen::DonorField(area, L"BodyContent");
+        const int32_t children = body ? ue_wrap::umg::ChildCount(body) : 0;
+        for (int32_t k = 0; k < children; ++k) {
+            void* const child = ue_wrap::umg::ChildAt(body, k);
+            for (size_t i = 0; i < n; ++i)
+                if (node[i] && node[i] == child) out.push_back({s, entries[i].row});
+        }
     }
     return out;
 }
