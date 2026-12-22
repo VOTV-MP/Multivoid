@@ -2,6 +2,7 @@
 
 #include "coop/props/prop_spawn_authoring.h"
 
+#include "coop/cheats/menu_click.h"       // which call is the menu's, and a guest's click in a menu we opened
 #include "coop/cheats/sandbox_gate.h"     // the menu's click of a client without the right is refused here
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -33,9 +34,8 @@ UE_FACT_FN(kRowSpawnPropThroughGamemode, "prop_spawn_authoring", L"mainGamemode_
 // The gate watch's tag. One consumer, one tag.
 constexpr int kGateTag = 0x53504157;  // 'SPAW'
 
-// Resolved once each, on the game thread. The two spawn verbs and the menu's own caller.
+// Resolved once each, on the game thread.
 void* g_gamemodeSpawnFn = nullptr;   // mainGamemode_C::spawnPropThroughGamemode -- watched
-void* g_menuSpawnFn     = nullptr;   // ui_spawnmenu_C::spawn -- the caller that makes it a player's
 void* g_toolUberFn      = nullptr;   // tool_spawn_C::ExecuteUbergraph_tool_spawn -- the toolgun
 void* g_sawUberFn       = nullptr;   // prop_hacksaw_C::ExecuteUbergraph_prop_hacksaw -- the hacksaw's cut
 void* g_unscrewFn       = nullptr;   // ATV_C::unscrewPanel -- the battery an unscrew hands back (atv_gate's watch)
@@ -53,9 +53,8 @@ bool  g_watchInstalled  = false;
 unsigned g_verbFromMenu  = 0;   // spawnPropThroughGamemode called BY ui_spawnmenu_C::spawn
 unsigned g_verbFromOther = 0;   // ... by anything else (lib_C::replaceProp, comp_physicsImpact, ...)
 
-// The two names the lazy resolves match on, as FNames, so a per-birth test is two int compares
+// The names the lazy resolves match on, as FNames, so a per-birth test is two int compares
 // and never a string build. Zeroed ComparisonIndex means "not yet converted".
-R::FName g_menuSpawnName{0, 0};   // "spawn"
 R::FName g_toolUberName{0, 0};    // "ExecuteUbergraph_tool_spawn"
 R::FName g_sawUberName{0, 0};     // "ExecuteUbergraph_prop_hacksaw"
 R::FName g_pryEndName{0, 0};      // "End"
@@ -90,19 +89,19 @@ bool GunShotFrame(void* fn) {
 }
 
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
-// bracket, and `BirthIsPlayerAuthored` reads it. This callback only resolves the menu's spawn()
-// pointer the first time the menu is the caller -- the widget class is loaded by definition there,
-// since its bytecode is what is running -- counts the two columns the run is judged on, lets the menu's ATV row be
-// cancelled and asked of the host (atv_spawn_ask), and refuses the menu's click of a client without the right to it
-// (coop/cheats/sandbox_gate); no other call is refused.
+// bracket, and `BirthIsPlayerAuthored` reads it. This callback only asks whether the menu's spawn()
+// is the caller (coop/cheats/menu_click), counts the two columns the run is judged on, and lets the
+// menu's call be cancelled: an ATV row asked of the host (atv_spawn_ask), the click of a client
+// without the right refused (coop/cheats/sandbox_gate), a click in a menu this mod opened asked of
+// the host (menu_click); no other call is refused.
 sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
-    if (!g_menuSpawnFn && FunctionIs(call.callerFunction, g_menuSpawnName, L"ui_spawnmenu_C"))
-        g_menuSpawnFn = call.callerFunction;
-    if (call.callerFunction && call.callerFunction == g_menuSpawnFn) {
+    if (coop::cheats::menu_click::FromMenu(call)) {
         // An ATV the menu takes is the host's to make: this client's own spawn does not run (coop/interactables/atv_spawn_ask).
         if (coop::atv_spawn_ask::OnMenuSpawn(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         // Any other row, for a client the host has not given the menu. Asked after the ATV, whose ask says its own no.
         if (coop::cheats::sandbox_gate::OnMenuClick() == sg::Verdict::Cancel) return sg::Verdict::Cancel;
+        // A guest in a menu this mod opened: the host makes the prop.
+        if (coop::cheats::menu_click::OnGuestClick(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         ++g_verbFromMenu;
     } else {
         ++g_verbFromOther;
@@ -144,8 +143,6 @@ void Install(bool isClient) {
     if (s_retry > 0) { --s_retry; return; }
 
     // The literals as FNames, made once here rather than per birth at the seam.
-    if (g_menuSpawnName.ComparisonIndex == 0)
-        g_menuSpawnName = ue_wrap::fname_utils::StringToFName(L"spawn");
     if (g_toolUberName.ComparisonIndex == 0)
         g_toolUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_tool_spawn");
     if (g_sawUberName.ComparisonIndex == 0)
@@ -182,7 +179,8 @@ bool BirthIsPlayerAuthored(void* born) {
     // spawn()? The gate answers from the RAII scope it pushes around the body, so the window
     // cannot outlive the body on any exit path, and an inner watched body belonging to some other
     // consumer cannot hide it.
-    if (g_menuSpawnFn && sg::IsBodyActive(g_gamemodeSpawnFn, g_menuSpawnFn)) return true;
+    void* const menuSpawn = coop::cheats::menu_click::SpawnFn();
+    if (menuSpawn && sg::IsBodyActive(g_gamemodeSpawnFn, menuSpawn)) return true;
     // The toolgun, via the calling frame the native seam already holds: its ubergraph finishes the
     // actor itself. The pointer is cached on first sight -- the class is loaded by definition,
     // since its bytecode is what is running.

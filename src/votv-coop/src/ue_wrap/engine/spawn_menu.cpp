@@ -269,4 +269,44 @@ bool SpawnRow(const R::FName& row) {
     return f.valid() && f.SetRaw(L"name", &row, sizeof(row)) && ue_wrap::Call(widget, f);
 }
 
+void* Widget() { return FindSpawnMenuWidget(); }
+
+bool AltHeld(void* localPlayer) { return localPlayer && BoolMember(localPlayer, L"input_alt"); }
+
+bool HideToolHalf(void* menu) {
+    if (!menu) return false;
+    const int32_t listOff = R::FindPropertyOffset(R::ClassOf(menu), L"scrollbox_toolList");
+    if (listOff < 0) return false;
+    // The half has no variable of its own: climb from the tool list, which is one, to the canvas by its name.
+    void* w = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(menu) + listOff);
+    for (int depth = 0; w && R::IsLive(w) && depth < 8; ++depth) {
+        if (R::NameEquals(R::NameOf(w), L"CanvasPanel_98")) return SetVis(w, 1);
+        void* const slot = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(w) + P::off::UWidget_Slot);
+        if (!slot || !R::IsLive(slot)) return false;
+        w = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(slot) + P::off::UPanelSlot_Parent);
+    }
+    return false;
+}
+
+void CollectSlots(void* menu, bool (*pick)(const wchar_t* row), std::vector<void*>& out) {
+    if (!menu || !pick) return;
+    const int32_t listOff = R::FindPropertyOffset(R::ClassOf(menu), L"slots");
+    if (listOff < 0) return;
+    struct Array {
+        void* const* data;
+        int32_t num;
+        int32_t max;
+    };
+    const Array& list = *reinterpret_cast<const Array*>(static_cast<const uint8_t*>(menu) + listOff);
+    int32_t nameOff = -1;
+    for (int32_t i = 0; list.data && i < list.num; ++i) {
+        void* const slot = list.data[i];
+        if (!slot || !R::IsLive(slot)) continue;
+        if (nameOff < 0) nameOff = R::FindPropertyOffset(R::ClassOf(slot), L"name");
+        if (nameOff < 0) return;
+        const R::FName row = *reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(slot) + nameOff);
+        if (pick(R::ToString(row).c_str())) out.push_back(slot);
+    }
+}
+
 }  // namespace ue_wrap::spawn_menu

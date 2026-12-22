@@ -3,6 +3,7 @@
 #include "coop/interactables/atv_spawn_ask.h"
 
 #include "coop/cheats/cheat_rights.h"   // SenderMayUseMenu
+#include "coop/cheats/menu_click.h"     // the row the menu takes, and whether it is a vehicle
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/intent_bucket.h"
@@ -151,31 +152,29 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     // its menu ATV. A client not yet connected is judged below, once the row is known to be an ATV.
     if (!g_session || !g_session->running() || g_session->role() != N::Role::Client || !c.object || !c.locals || !c.function)
         return sg::Verdict::Run;
-    // The verb's frame: the row it spawns and the transform it spawns at. Resolved again when a world reload has made
-    // the function a new object.
+    // The verb's frame: the row it spawns (menu_click) and the transform it spawns at. The offset is resolved again when a
+    // world reload has made the function a new object.
     static void* sFn = nullptr;
-    static int32_t sPropOff = -1, sXformOff = -1;
+    static int32_t sXformOff = -1;
     static bool sSaidNoFrame = false;
     if (c.function != sFn) {
         sFn = c.function;
-        sPropOff = R::FindParamOffset(c.function, L"prop");
         sXformOff = R::FindParamOffset(c.function, L"InputPin");
     }
-    if (sPropOff < 0 || sXformOff < 0) {
+    R::FName prop{};
+    if (!coop::cheats::menu_click::Row(c, prop)) return sg::Verdict::Run;
+    if (sXformOff < 0) {
         if (!sSaidNoFrame) {
             sSaidNoFrame = true;
-            UE_LOGW("atv_spawn_ask: the spawn verb's prop or transform parameter is not found -- a spawn-menu ATV on this "
-                    "client stays its own (said once)");
+            UE_LOGW("atv_spawn_ask: the spawn verb's transform parameter is not found -- a spawn-menu ATV on this client "
+                    "stays its own (said once)");
         }
         return sg::Verdict::Run;
     }
-    const R::FName prop = *reinterpret_cast<const R::FName*>(c.locals + sPropOff);
-    ue_wrap::votv_lib::PropObject obj;
-    if (!ue_wrap::votv_lib::PropToObject(prop, c.object, obj) || !obj.objectClass) return sg::Verdict::Run;
-    void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
-    if (!atvCls || !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) return sg::Verdict::Run;
-    // The witch broom (car1_witch_C) is an ATV's subclass: the ask names which, so the host makes the same one.
-    const uint8_t kind = R::NameEquals(R::NameOf(obj.objectClass), L"car1_witch_C") ? kWitch : kAtv;
+    const auto vehicle = coop::cheats::menu_click::VehicleOf(c, prop);
+    if (vehicle == coop::cheats::menu_click::Vehicle::None) return sg::Verdict::Run;
+    // The witch broom is an ATV's subclass: the ask names which, so the host makes the same one.
+    const uint8_t kind = vehicle == coop::cheats::menu_click::Vehicle::WitchBroom ? kWitch : kAtv;
 
     if (!g_session->connected()) {
         // No host to ask, and this client's own spawn would be the duplicate the ask exists to prevent.

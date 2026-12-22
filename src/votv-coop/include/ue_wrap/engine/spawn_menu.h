@@ -18,6 +18,8 @@
 
 #include "ue_wrap/core/reflection.h"
 
+#include <vector>
+
 namespace ue_wrap::spawn_menu {
 
 // Open the prop-spawn menu for the given local mainPlayer_C pawn (`localPlayer` -- the caller
@@ -53,6 +55,19 @@ bool IsOpen();
 
 // Whether the menu is drawn now, whoever opened it, the game's own key included. GAME THREAD ONLY.
 bool Visible();
+
+// This world's menu widget, drawn or not; null before the game has made it. GAME THREAD ONLY.
+void* Widget();
+
+// Whether `localPlayer` holds Alt, as a catalog slot's click reads it (its input_alt). GAME THREAD ONLY.
+bool AltHeld(void* localPlayer);
+
+// Collapse `menu`'s toolgun half, the canvas holding the tool list and the parameters. False when it was not found.
+// GAME THREAD ONLY.
+bool HideToolHalf(void* menu);
+
+// The catalog slots of `menu` (its own `slots` array) whose row name `pick` accepts, appended to `out`. GAME THREAD ONLY.
+void CollectSlots(void* menu, bool (*pick)(const wchar_t* row), std::vector<void*>& out);
 
 // Whether `localPlayer` has another interface up, the first guard of the game's own open: its activeInterface is valid.
 // False for a null player or a member that does not resolve. GAME THREAD ONLY.

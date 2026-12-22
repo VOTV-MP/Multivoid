@@ -14,6 +14,7 @@
 #include "ue_wrap/engine/spawn_menu.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/game_mode.h"
+#include "ui/host_tools/spawn_menu_guest.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_surface.h"
 #include "ui/pause_menu_state.h"
@@ -77,8 +78,9 @@ void DropMenu(const char* why) {
 void OpenOnPress() {
     void* const local = Local();
     const bool gameOpenedIt = SM::Visible() && !SM::IsOpen();
-    if (g_on.load(std::memory_order_acquire) && local && !gameOpenedIt && Right() && !OwnedElsewhere(local))
-        SM::Open(local);
+    if (g_on.load(std::memory_order_acquire) && local && !gameOpenedIt && Right() && !OwnedElsewhere(local) &&
+        SM::Open(local))
+        spawn_menu_guest::OnOpened();
 }
 
 // Posted by a release, behind the press's open. The two guards of the game's own release block.
@@ -104,12 +106,14 @@ void Apply(bool on) {
         if (!sg::WatchName(kRowKeyPress, kTagPress, nullptr, &OnPressRan) ||
             !sg::WatchName(kRowKeyRelease, kTagRelease, nullptr, &OnReleaseRan))
             UE_LOGE("spawn_menu_tools: a watch on the spawn menu's key was refused -- the key does not open the menu");
+        spawn_menu_guest::Arm(true);
         g_on.store(true, std::memory_order_release);
     } else {
         g_on.store(false, std::memory_order_release);
         sg::UnwatchName(kRowKeyPress, kTagPress, nullptr, &OnPressRan);
         sg::UnwatchName(kRowKeyRelease, kTagRelease, nullptr, &OnReleaseRan);
         if (SM::IsOpen()) DropMenu("the switch is off");
+        spawn_menu_guest::Arm(false);
         sg::Release(kHold);
     }
     UE_LOGI("spawn_menu_tools: the spawn menu on its key is %s", on ? "on" : "off");

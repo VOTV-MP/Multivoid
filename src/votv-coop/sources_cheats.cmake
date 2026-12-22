@@ -9,6 +9,7 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/cheat_request.cpp
     src/coop/cheats/cheat_rights.cpp
     src/coop/cheats/sandbox_gate.cpp
+    src/coop/cheats/menu_click.cpp
     src/coop/cheats/self_teleport.cpp
     src/coop/cheats/cheat_run.cpp
     src/coop/cheats/item_catalog.cpp
@@ -22,5 +23,6 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/ui/cheat_items_pane.cpp
     src/ui/cheat_player_picker.cpp
     src/ui/host_tools/spawn_menu_tools.cpp
+    src/ui/host_tools/spawn_menu_guest.cpp
     src/ui/cheat_world_pane.cpp
 )
