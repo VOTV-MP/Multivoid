@@ -132,10 +132,16 @@ bool FilterWidget(void* worldContext, const wchar_t* name, const wchar_t* prompt
     void* const fn = lib ? filterFn : nullptr;
     if (!fn || !worldContext) return false;
     ue_wrap::ParamFrame frame(fn);
-    uint8_t nameStr[kStringBytes] = {}, promptStr[kStringBytes] = {};
-    if (!frame.valid() || !ue_wrap::fstring_utils::MintFString(name, nameStr) ||
-        !ue_wrap::fstring_utils::MintFString(prompt, promptStr) || !frame.SetRaw(L"widgetName", nameStr, kStringBytes) ||
-        !frame.SetRaw(L"searchPrompt", promptStr, kStringBytes) || !frame.Set<void*>(L"__WorldContext", worldContext) ||
+    // The function only reads both strings, so they stand in our buffers for the call (ue_wrap/core/fstring_utils.h): it is asked
+    // for every row at every new search text, and a minted string is never freed.
+    std::wstring nameText = name, promptText = prompt;
+    const auto inPlace = [](std::wstring& s) {
+        const int32_t num = static_cast<int32_t>(s.size()) + 1;
+        return R::FString{s.data(), num, num};
+    };
+    const R::FString nameStr = inPlace(nameText), promptStr = inPlace(promptText);
+    if (!frame.valid() || !frame.SetRaw(L"widgetName", &nameStr, sizeof(nameStr)) ||
+        !frame.SetRaw(L"searchPrompt", &promptStr, sizeof(promptStr)) || !frame.Set<void*>(L"__WorldContext", worldContext) ||
         !ue_wrap::Call(lib, frame))
         return false;
     match = frame.Get<bool>(L"ReturnValue");
