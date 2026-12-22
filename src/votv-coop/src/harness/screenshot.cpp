@@ -63,11 +63,9 @@ bool GetEncoderClsid(const wchar_t* mime, CLSID* out) {
     return false;
 }
 
-// Capture the client area to a PNG via PrintWindow (PW_RENDERFULLCONTENT, no focus theft). Works
-// for flat UMG/UI (e.g. the OMEGA screen). NOTE: VOTV's 3D gameplay is a hardware DX swapchain that
-// GDI cannot read from inside the game's own process -> a black frame. For autonomous GAMEPLAY
-// verification use the external window capture (a separate process: PrintWindow with a screen
-// BitBlt fallback grabs the composited frame). This in-process path is a UI-capture dev aid only.
+// Capture the client area to a PNG via PrintWindow, with no focus theft. PW_RENDERFULLCONTENT takes the composited frame, the
+// 3D world included; PW_CLIENTONLY leaves out the title bar and the frame, which would push the last rows and columns of the
+// game off a bitmap of the client's size.
 bool CapturePng(HWND hwnd, const std::wstring& path) {
     RECT rc{};
     if (!::GetClientRect(hwnd, &rc)) return false;
@@ -79,7 +77,7 @@ bool CapturePng(HWND hwnd, const std::wstring& path) {
     HBITMAP bmp = ::CreateCompatibleBitmap(hdcWin, w, h);
     HGDIOBJ old = ::SelectObject(hdcMem, bmp);
 
-    const bool haveFrame = ::PrintWindow(hwnd, hdcMem, 2 /*PW_RENDERFULLCONTENT*/) != 0;
+    const bool haveFrame = ::PrintWindow(hwnd, hdcMem, 1 | 2 /*PW_CLIENTONLY | PW_RENDERFULLCONTENT*/) != 0;
 
     bool ok = false;
     if (haveFrame) {
