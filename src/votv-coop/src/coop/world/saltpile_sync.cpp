@@ -8,11 +8,13 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -22,6 +24,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace coop::saltpile_sync {
 namespace {
@@ -30,6 +33,8 @@ namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace E  = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
+namespace WI = ue_wrap::world_instances;
 
 constexpr const wchar_t* kSaltClass = L"saltpile_C";
 constexpr const wchar_t* kSaltPath  = L"/Game/objects/saltpile.saltpile_C";
@@ -38,15 +43,7 @@ constexpr int kTag = 0x534C5450;  // 'SLTP'
 
 constexpr int kMaxPiles = 64;
 constexpr float kMatchCm = 50.f;
-constexpr uint64_t kPollEveryMs = 500;
 constexpr uint64_t kRetryUntilMs = 20000;
-
-struct PileEntry {
-    ue_wrap::FVector at{};
-    ue_wrap::FRotator rot{};
-    bool heartHidden = false;
-    bool valid = false;
-};
 
 struct PendingSpawn {
     ue_wrap::FVector at{};
@@ -58,11 +55,6 @@ struct PendingSpawn {
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;
-uint64_t g_nextPollMs = 0;
-
-// HOST: piles already announced during this session.
-PileEntry g_seen[kMaxPiles]{};
-int g_seenCount = 0;
 
 // CLIENT: last received rotation paired with the next kCueSaltPileAt.
 ue_wrap::FRotator g_pendingRot{};
@@ -77,6 +69,23 @@ N::Session* Running() {
 }
 bool IsHost()   { N::Session* s = Running(); return s && s->role() == N::Role::Host; }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
+
+// HOST: the piles the engine announced and this lane has not sent yet. The index names a class as it gets its first
+// instance, before that instance's own birth is reported.
+struct Born { void* obj; int32_t index; };
+void* g_cls = nullptr;
+bool g_listening = false;
+std::vector<Born> g_born;
+
+void OnClassAppeared(void*, void* cls, void*) {
+    if (R::NameEquals(R::NameOf(cls), kSaltClass)) g_cls = cls;
+}
+void OnClassGone(void*, void* cls) {
+    if (g_cls == cls) g_cls = nullptr;
+}
+void OnCreated(void*, void* obj, void* cls, int32_t index) {
+    if (cls && cls == g_cls && IsHost()) g_born.push_back({obj, index});
+}
 
 bool Near(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
@@ -116,13 +125,6 @@ bool HideHeart(void* pile) {
     uint8_t mask = 0;
     if (!R::FindBoolProperty(R::ClassOf(heart), L"bHiddenInGame", off, mask)) return false;
     static_cast<uint8_t*>(heart)[off] |= mask;
-    return true;
-}
-
-bool TryGetRotation(void* actor, ue_wrap::FRotator& out) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"K2_GetActorRotation"));
-    if (!f.valid() || !ue_wrap::Call(actor, f)) return false;
-    out = f.Get<ue_wrap::FRotator>(L"ReturnValue");
     return true;
 }
 
@@ -197,38 +199,27 @@ void QueuePending(const ue_wrap::FVector& at, const ue_wrap::FRotator& rot) {
     }
 }
 
-void PollHostPiles(N::Session& s) {
-    const uint64_t now = ::GetTickCount64();
-    if (now < g_nextPollMs) return;
-    g_nextPollMs = now + kPollEveryMs;
-
-    void* found[kMaxPiles];
-    const int n = ue_wrap::world_instances::Find(kSaltClass, found, kMaxPiles);
-    for (int i = 0; i < n; ++i) {
-        void* const pile = found[i];
-        if (!pile || !R::IsLive(pile)) continue;
+// HOST: each new one is sent once it can be read; a default object or one already gone is dropped.
+void SendBorn(N::Session& s) {
+    if (!g_listening)
+        g_listening = OI::AddListener({nullptr, &OnCreated, nullptr, &OnClassAppeared, &OnClassGone});
+    if (g_born.empty()) return;
+    std::vector<Born> born;
+    born.swap(g_born);
+    for (const Born& b : born) {
+        if (!R::IsLiveByIndex(b.obj, b.index)) continue;
+        if (R::SlotFlags(b.index) & R::slot_flags::NotYetReadable) {
+            g_born.push_back(b);
+            continue;
+        }
         ue_wrap::FVector at{};
-        if (!E::TryGetActorLocation(pile, at)) continue;
-
-        bool alreadySeen = false;
-        for (int j = 0; j < g_seenCount; ++j) {
-            if (g_seen[j].valid && Near(g_seen[j].at, at)) {
-                alreadySeen = true;
-                break;
-            }
-        }
-        if (alreadySeen) continue;
-
+        if (!s.connected() || !WI::IsTakeable(b.obj, b.index, true, ue_wrap::world_identity::CurrentWorld()) ||
+            !E::TryGetActorLocation(b.obj, at))
+            continue;
         ue_wrap::FRotator rot{};
-        TryGetRotation(pile, rot);
-        const bool hidden = IsHeartHidden(pile);
-        if (g_seenCount < kMaxPiles) {
-            g_seen[g_seenCount++] = PileEntry{at, rot, hidden, true};
-        }
-        if (s.connected()) {
-            SendPile(s, at, rot, hidden, -1);
-            UE_LOGI("saltpile: host saltpile_C appeared at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
-        }
+        E::TryGetActorRotation(b.obj, rot);
+        SendPile(s, at, rot, IsHeartHidden(b.obj), -1);
+        UE_LOGI("saltpile: host saltpile_C appeared at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
     }
 }
 
@@ -254,9 +245,6 @@ void OnDropHeartPost(const sg::Call& c) {
     if (c.tag != kTag || !s || s->role() != N::Role::Host || !s->connected() || !c.object) return;
     ue_wrap::FVector at{};
     if (!E::TryGetActorLocation(c.object, at)) return;
-    for (int j = 0; j < g_seenCount; ++j) {
-        if (g_seen[j].valid && Near(g_seen[j].at, at)) g_seen[j].heartHidden = true;
-    }
     SendCue(*s, kCueSaltPileDropHeart, at.X, at.Y, at.Z, -1);
     UE_LOGI("saltpile: host dropHeart at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
 }
@@ -277,7 +265,7 @@ void Tick() {
     N::Session* const s = Running();
     if (!s) return;
     if (s->role() == N::Role::Host) {
-        PollHostPiles(*s);
+        SendBorn(*s);
     } else if (s->role() == N::Role::Client) {
         RetryPendingSpawns();
     }
@@ -328,7 +316,7 @@ void SendJoin(int slot) {
         ue_wrap::FVector at{};
         if (!E::TryGetActorLocation(pile, at)) continue;
         ue_wrap::FRotator rot{};
-        TryGetRotation(pile, rot);
+        E::TryGetActorRotation(pile, rot);
         SendPile(*s, at, rot, IsHeartHidden(pile), slot);
         ++sent;
     }
@@ -340,9 +328,8 @@ void OnDisconnect() {
         UE_LOGI("saltpile: session end -- sent %u, spawned %u, hearts hidden %u, dropHeart refused %u",
                 g_sent, g_spawned, g_heartHidden, g_refused);
     g_sent = g_spawned = g_heartHidden = g_refused = 0;
-    g_seenCount = 0;
+    g_born.clear();
     g_hasPendingRot = false;
-    g_nextPollMs = 0;
     for (auto& slot : g_pending) slot.valid = false;
     g_session.store(nullptr, std::memory_order_release);
 }
