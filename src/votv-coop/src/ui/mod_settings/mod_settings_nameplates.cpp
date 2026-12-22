@@ -261,6 +261,7 @@ void OnStaged(size_t index) {
     if (!w.found || (index != w.preset && !IsElement(index))) return;
     EnableCopy();
     Preview();
+    if (index == w.preset) ApplyStates();   // the eleven rows open or close with the style
 }
 
 void OnFilled() {

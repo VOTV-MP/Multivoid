@@ -75,10 +75,8 @@ void OnChange(size_t i) {
         return;
     }
     Stage(i, e, token);
-    part::Staged(i);
+    part::Staged(i);   // a section whose rows follow this one applies the states; no other change moves a row's state
     StageLinked(i, token);
-    // What a staged value changes in another row's state (a row that follows a pick) is applied now.
-    ApplyStates();
 }
 
 void OnApply() {
