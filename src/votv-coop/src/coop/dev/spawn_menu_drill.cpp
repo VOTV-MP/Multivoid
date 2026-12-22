@@ -279,13 +279,13 @@ bool SetStrip(int s, bool atGuest) {
     } else if (g.sub == s + 1) {
         if (Click(Strip::CountButton(), "the Count button")) Sub(s + 2);
     } else if (g.sub == s + 2) {
-        if (Strip::Count() != 5) return Fail("a click on Count did not turn it to 5");
+        if (Strip::Count() != 5) return NoEffect("a click on Count did not turn it to 5");
         if (!atGuest) return true;
         Sub(s + 3);
     } else if (g.sub == s + 3) {
         if (Click(Strip::TargetButton(), "the Spawn at button")) Sub(s + 4);
     } else if (g.sub == s + 4) {
-        if (Strip::Target() != kSlot) return Fail("a click on Spawn at did not turn it to the guest");
+        if (Strip::Target() != kSlot) return NoEffect("a click on Spawn at did not turn it to the guest");
         return true;
     }
     return false;
@@ -325,7 +325,7 @@ bool SearchKeepsTheMenu() {
         return false;
     }
     if (g.sub == 6) {
-        if (!SearchHeld()) return Invalid("the click did not reach the search box");
+        if (!SearchHeld()) return NoEffect("a click on the search box did not put the cursor in it");
         Sub(7);
         return false;
     }

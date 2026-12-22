@@ -73,6 +73,8 @@ bool Drained(int s);      // two sub-steps: what was posted before has run
 bool Press(int s);        // four sub-steps: the key down, its press run, what it posted run
 bool ReleaseKey(int s);   // four sub-steps: the key up, the same
 bool Click(void* widget, const char* what);   // a posted click, to its end
+// The click just handled had no effect: a FAIL with `why`, or INVALID when something from outside the game took the click.
+bool NoEffect(const std::string& why);
 bool Picture(int s, const wchar_t* file);     // two sub-steps
 bool Holds(int want, const char* what);       // this peer's count of the row reaches `want`; more fails at once
 

@@ -351,6 +351,11 @@ bool Click(void* widget, const char* what) {
     return false;
 }
 
+bool NoEffect(const std::string& why) {
+    const char* const lost = PC::LostClick();
+    return lost ? Invalid(lost) : Fail(why);
+}
+
 // A picture once a few frames have painted what is up. Sub `s`, `s`+1.
 bool Picture(int s, const wchar_t* file) {
     if (g.sub == s) {
