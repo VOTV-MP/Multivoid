@@ -576,6 +576,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_arirgameryogur_c", L"actionoptionindex", L"prop_arirgameryogur_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x4801c3a4292eb005ull},
     {L"prop_arirlamp_c", L"open", L"prop_arirlamp_c.open", 0x6a2d5d90ab51fa2dull, 0x9143df525990b362ull},
     {L"prop_backpack_c", L"equip", L"prop_backpack_c.equip", 0x6a2d5d90ab51fa2dull, 0x360a2bf0c07ac6cdull},
+    {L"prop_asologopiece_c", L"dodamage", L"prop_asologopiece_c.dodamage", 0xf8b1fe04b766cb1cull, 0xd0dc991ae493632bull},
     {L"prop_bakingtray_c", L"playerusedon", L"prop_bakingtray_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x3625bb910dc9152eull},
     {L"prop_balloon_c", L"setnail", L"prop_balloon_c.setnail", 0xbb43f6d54b25abbfull, 0x432c3a4600fd9a43ull},
     {L"prop_bandagebag_c", L"actionoptionindex", L"prop_bandagebag_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x715f30ec4e6ecbf5ull},

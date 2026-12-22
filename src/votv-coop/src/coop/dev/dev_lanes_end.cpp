@@ -174,6 +174,7 @@
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
 #include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
+#include "coop/dev/jointed_damage_drill.h"  // [dev] a client's swing breaks the secret wall for everyone
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
 #include "coop/dev/child_release_drill.h"  // [dev] a let-go door on a prop that stands still
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
@@ -350,6 +351,7 @@ void EndSession() {
     coop::dev::pile_defer_drill::OnDisconnect();  // [dev] a rejoin's client counts and reports again
     coop::dev::pile_orphan_drill::OnDisconnect();  // [dev] a rejoin's client reads and judges again
     coop::dev::floppy_fill_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::jointed_damage_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner
     coop::dev::child_release_drill::OnDisconnect();  // [dev] the host's claim ends, the steps start over
     coop::dev::disc_take_drill::OnDisconnect();  // [dev] the drill's steps start over

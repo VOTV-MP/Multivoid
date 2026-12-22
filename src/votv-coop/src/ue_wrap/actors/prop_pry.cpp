@@ -24,6 +24,7 @@ namespace R = reflection;
 constexpr const wchar_t* kPlankClass    = L"prop_pryablePlank_C";
 constexpr const wchar_t* kRadiatorClass = L"radiator_C";
 constexpr const wchar_t* kTvClass       = L"securityTv_C";
+constexpr const wchar_t* kFixtureClass  = L"prop_asologoPiece_C";
 
 // prop_pryablePlank_C::crowbarOpen's kick: the crowbar's right vector times this, in deg/s.
 constexpr float kPlankKickDegS = 150.f;
@@ -41,7 +42,9 @@ struct Pryable {
     ue_wrap::CachedObjRef cls;
     int64_t nextTryMs = 0;
 };
-Pryable g_pryable[3] = {{kPlankClass, Kind::Plank}, {kRadiatorClass, Kind::Hanging}, {kTvClass, Kind::Hanging}};
+// The first match wins, so the hanging classes come before their base, the fixture.
+Pryable g_pryable[4] = {{kPlankClass, Kind::Plank}, {kRadiatorClass, Kind::Hanging}, {kTvClass, Kind::Hanging},
+                        {kFixtureClass, Kind::Fixture}};
 
 void* ResolveClass(Pryable& p) {
     if (p.cls.Alive()) return p.cls.Raw();
@@ -101,7 +104,7 @@ bool FreePlank(void* prop, float x, float y, float z) {
 }
 
 bool CallBreakEffect(void* prop) {
-    if (KindOf(prop) != Kind::Hanging) return false;
+    if (!HasJoints(KindOf(prop))) return false;
     void* fn = R::FindDispatchFunctionCached(R::ClassOf(prop), L"break");
     if (!fn) return false;
     ParamFrame f(fn);
@@ -109,14 +112,14 @@ bool CallBreakEffect(void* prop) {
 }
 
 int JointOf(void* prop, void* constraint) {
-    if (!prop || !constraint || KindOf(prop) != Kind::Hanging) return 0;
+    if (!prop || !constraint || !HasJoints(KindOf(prop))) return 0;
     for (int n = 1; n <= kJoints; ++n)
         if (MemberAt(prop, g_joint[n - 1].Of(prop)) == constraint) return n;
     return 0;
 }
 
 bool BreakJoint(void* prop, int joint, bool sound) {
-    if (joint < 1 || joint > kJoints || KindOf(prop) != Kind::Hanging) return false;
+    if (joint < 1 || joint > kJoints || !HasJoints(KindOf(prop))) return false;
     void* comp = MemberAt(prop, g_joint[joint - 1].Of(prop));
     void* fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"BreakConstraint") : nullptr;
     if (!fn) return false;
@@ -129,6 +132,14 @@ bool BreakJoint(void* prop, int joint, bool sound) {
     ParamFrame p(play);  // StartTime 0
     if (p.valid()) Call(audio, p);
     return true;
+}
+
+bool CallDoDamage(void* prop, float sub) {
+    if (!HasJoints(KindOf(prop))) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(prop), L"doDamage");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && f.Set<float>(L"sub", sub) && Call(prop, f);
 }
 
 }  // namespace ue_wrap::prop_pry
