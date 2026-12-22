@@ -42,8 +42,10 @@ void Open() {
     // Deliberately at the door rather than inside the screen: this is the one place that knows a browser is being opened.
     coop::session_manager::RefreshLatestVersion();
     // The thanks list rides the same request for the same reason: the master holds the copy a
-    // name can be added to or taken out of without a release.
-    coop::thanks_list::RefreshFromMaster();
+    // name can be added to or taken out of without a release. A player who hid the list is shown
+    // none, and nothing else reads it, so none is asked for.
+    if (!coop::config::ResolveFlag(::coop::config_registry::rows::ui_hide_thanks))
+        coop::thanks_list::RefreshFromMaster();
 
     ui::server_browser_native::Open();
 }

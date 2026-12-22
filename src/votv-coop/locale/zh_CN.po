@@ -1488,7 +1488,11 @@ msgstr "隐藏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Hide Join a game in the main menu"
-msgstr ""
+msgstr "在主菜单中隐藏「加入游戏」"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Hide the thanks list in the main menu"
+msgstr "在主菜单中隐藏鸣谢名单"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -2940,8 +2944,12 @@ msgid "Takes effect at the next session."
 msgstr "下次会话生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game."
-msgstr ""
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
+msgstr "从主菜单移除我们的这一行。从 Start game 开房和「玩家」页面保留。要加入游戏，请取消勾选。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Takes the list of people behind Multivoid off the main menu."
+msgstr "从主菜单移除 Multivoid 背后人员的名单。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

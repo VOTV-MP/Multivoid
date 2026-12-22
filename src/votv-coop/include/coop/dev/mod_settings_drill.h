@@ -24,4 +24,8 @@ void OnFrameTail();
 // multiplayer_menu::Init then returns at boot while the row hides the line, as it did before the row gated the line alone.
 bool OldBootReturn();
 
+// The menuline arm's second red (a probe, exempt from RULE 2): true while that arm and mod_settings_drill_red=thanks are set.
+// ui::thanks_roll then keeps the roll shown under ui.hide_thanks.
+bool ThanksRollKept();
+
 }  // namespace coop::dev::mod_settings_drill

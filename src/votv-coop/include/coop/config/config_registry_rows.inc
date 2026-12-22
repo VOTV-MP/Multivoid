@@ -310,9 +310,12 @@ CFG_FLAG(browser_include_other_versions, "browser.include.other_versions", "ui",
     "automatically from the checkbox on that screen).")
 CFG_SCOPE(browser_include_other_versions, Machine)
 CFG_FLAG(multiplayer_menu_off, "multiplayer_menu_off", "ui", false, "VOTVCOOP_MULTIPLAYER_MENU_OFF",
-    "Set to 1 to hide the Join a game line in the main menu. Hosting from Start game and the Players page stay. Turn it back "
-    "on to join a game.")
+    "Set to 1 to hide the Join a game line in the main menu. Hosting from Start game and the Players page stay. Untick it to "
+    "join a game.")
 CFG_SCOPE(multiplayer_menu_off, Machine)
+CFG_FLAG(ui_hide_thanks, "ui.hide_thanks", "ui", false, "VOTVCOOP_UI_HIDE_THANKS",
+    "Set to 1 to hide the thanks list in the main menu. The version lines stay, and the list is not fetched while it is hidden.")
+CFG_SCOPE(ui_hide_thanks, Machine)
 CFG_STRING(game_build_ack, "game_build_ack", "ui", "", nullptr, false,
     "The game build the version popup was last answered for, written by its 'Continue anyway': the popup "
     "is asked once per game build, not per launch. Empty: never answered.")

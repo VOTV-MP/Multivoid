@@ -54,8 +54,8 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm, or the boot's return before the
-// menu is installed, for the menuline arm.
-enum class RedArm { Off, Back, Binds, Escape, MenuLine };
+// menu is installed, or the thanks roll left shown under its row, for the menuline arm.
+enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks };
 RedArm RedNow();
 
 // The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are

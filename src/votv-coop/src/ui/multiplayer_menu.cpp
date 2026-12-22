@@ -467,6 +467,11 @@ bool IsLineHidden() { return g_lineHidden; }
 
 uint32_t MenuPasses() { return g_passes; }
 
+std::optional<uint8_t> VersionLabelVisibility() {
+    void* label = g_versionText.Get();
+    return label ? ue_wrap::umg::WidgetVisibility(label) : std::nullopt;
+}
+
 bool IsButtonInputBlocked() { return g_join.shown == 3; }
 
 std::optional<uint8_t> ButtonVisibility() {

@@ -1506,7 +1506,11 @@ msgstr "Скрыть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Hide Join a game in the main menu"
-msgstr ""
+msgstr "Скрыть «Присоединиться к игре» в главном меню"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Hide the thanks list in the main menu"
+msgstr "Скрыть список благодарностей в главном меню"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -2978,8 +2982,12 @@ msgid "Takes effect at the next session."
 msgstr "Вступит в силу в следующей сессии."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game."
-msgstr ""
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
+msgstr "Убирает нашу строку из главного меню. Хостинг из Start game и страница «Игроки» остаются. Снимите галочку, чтобы присоединиться к игре."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Takes the list of people behind Multivoid off the main menu."
+msgstr "Убирает из главного меню список людей, стоящих за Multivoid."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

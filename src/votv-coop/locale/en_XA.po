@@ -1014,6 +1014,9 @@ msgstr "[[Hide]]"
 msgid "Hide Join a game in the main menu"
 msgstr "[[Hide Join a game in the main menu]]"
 
+msgid "Hide the thanks list in the main menu"
+msgstr "[[Hide the thanks list in the main menu]]"
+
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
@@ -1933,8 +1936,11 @@ msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 msgid "Takes effect at the next session."
 msgstr "[[Takes effect at the next session.]]"
 
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game."
-msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game.]]"
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
+msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game.]]"
+
+msgid "Takes the list of people behind Multivoid off the main menu."
+msgstr "[[Takes the list of people behind Multivoid off the main menu.]]"
 
 msgid "Talk mode"
 msgstr "[[Talk mode]]"

@@ -39,6 +39,9 @@ bool IsLineHidden();
 // chance to follow a change. Game thread only.
 uint32_t MenuPasses();
 
+// Our version label's live ESlateVisibility; nullopt when none stands. What the menuline drill reads. Game thread only.
+std::optional<uint8_t> VersionLabelVisibility();
+
 // Whether the Join a game button is now made hit-test-invisible because a browser is up (the edge the menu tick
 // applies). What the browser-state drill reads. Game thread only.
 bool IsButtonInputBlocked();

@@ -15,6 +15,9 @@
 
 #include "ui/thanks_roll.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/mod_settings_drill.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/thanks/thanks_list.h"
 #include "l10n/l10n.h"
@@ -26,6 +29,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -120,6 +124,8 @@ bool g_settled = false;            // nothing more to do for this menu and list
 constexpr int kMaxBuildAttempts = 5;
 constexpr int kMaxMeasureTries = 600;  // about five seconds of menu ticks
 std::chrono::steady_clock::time_point g_rollStart;
+bool g_hidden = false;             // ui.hide_thanks, as the row last told it
+bool g_collapsed = false;          // the roll is put away for it: the standing root was collapsed
 
 std::wstring Wide(const std::string& utf8) {
     return coop::text::FromUtf8Lossy(utf8.data(), utf8.size());  // the list's parser refused ill-formed text
@@ -393,10 +399,42 @@ void Animate(Column& c, float seconds) {
     U::SetRenderTranslation(c.roll, ue_wrap::FVector2D{0.f, -static_cast<float>(units)});
 }
 
+// The row's subscriber, and its first read. A roll that was never built is built at the next tick, so the throttle is reset.
+void OnHideRow() {
+    g_hidden = coop::config::ResolveFlag(::coop::config_registry::rows::ui_hide_thanks);
+    g_lastAttemptMs = 0;
+    UE_LOGI("thanks_roll: the thanks list is %s", g_hidden ? "hidden (ui.hide_thanks)" : "shown");
+}
+
+// Applies the row, on its edges only. True while the roll is put away.
+bool Hidden() {
+    // Subscribed before the first read, as the config asks; a later set arrives on the game thread.
+    static const bool followed = [] {
+        coop::config::Subscribe(::coop::config_registry::rows::ui_hide_thanks, &OnHideRow);
+        OnHideRow();
+        return true;
+    }();
+    (void)followed;
+    const bool hide = g_hidden && !coop::dev::mod_settings_drill::ThanksRollKept();
+    if (hide != g_collapsed) {
+        if (g_root.Alive()) E::SetWidgetVisibility(g_root.Raw(), hide ? kCollapsed : kHitTestInvisible);
+        g_collapsed = hide;
+    }
+    return hide;
+}
+
 }  // namespace
+
+bool IsHidden() { return g_hidden; }
+
+std::optional<uint8_t> RootVisibility() {
+    void* const root = g_root.Get();
+    return root ? ue_wrap::umg::WidgetVisibility(root) : std::nullopt;
+}
 
 void OnMenuTick(void* menu, void* versionText) {
     if (!menu || !versionText) return;
+    if (Hidden()) return;
     const uint64_t generation = coop::thanks_list::Generation();
     const bool same = menu == g_menu && generation == g_builtGeneration;
     const bool current = same && !g_rebuild;  // a size that did not fit builds the roll again

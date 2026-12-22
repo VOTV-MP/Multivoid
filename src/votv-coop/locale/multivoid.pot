@@ -1306,6 +1306,10 @@ msgstr ""
 msgid "Hide Join a game in the main menu"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Hide the thanks list in the main menu"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
@@ -2503,7 +2507,11 @@ msgid "Takes effect at the next session."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Turn it back on to join a game."
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Takes the list of people behind Multivoid off the main menu."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

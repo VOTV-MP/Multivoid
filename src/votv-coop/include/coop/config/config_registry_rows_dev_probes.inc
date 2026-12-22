@@ -130,16 +130,18 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "a red step inside the run turns the gate's seam on and the drill's own check must see a closed row staged; it takes the pictures "
     "settings-nameplates-hud and settings-nameplates-custom (the health a number placed with the stats); ends on 'rig: VERDICT mod-settings-nameplates'. "
     "menuline (solo, at the main menu, booted with multiplayer_menu_off=1): presses Start game and judges that our Join a game "
-    "line is absent and the host bar stands, then flips the row off and on and judges that the line follows, and opens the "
-    "server browser by its own call; ends on 'rig: VERDICT mod-settings-menuline'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+    "line is absent and the host bar stands, then flips the row off and on and judges that the line follows, turns "
+    "ui.hide_thanks on and off and judges that the thanks roll leaves and returns while the version label stays, and opens "
+    "the server browser by its own call; ends on 'rig: VERDICT mod-settings-menuline'.")
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
     "the drill must FAIL at the key event. escape (with binds or binds_pause): the hold's release on the game's Escape is "
     "off, so the drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen or the pause "
     "menu has closed. menuline (with menuline): the boot returns before the menu is installed, as it did while the row hid "
-    "the line, so the drill must FAIL when Start game opens.")
+    "the line, so the drill must FAIL when Start game opens. thanks (with menuline): the roll stays shown under "
+    "ui.hide_thanks, so the drill must FAIL at that step.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "

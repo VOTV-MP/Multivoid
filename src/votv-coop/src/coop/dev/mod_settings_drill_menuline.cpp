@@ -1,8 +1,8 @@
 // coop/dev/mod_settings_drill_menuline.cpp -- see coop/dev/mod_settings_drill.h (menuline). One launch at the main menu, booted
 // with multiplayer_menu_off on through its environment twin: Start game is pressed with posted mouse messages and, when it opens,
-// our Join a game line must be absent and the host bar must stand; the row is then flipped off and on and the line follows, and
-// the server browser opens by its own call. The red, mod_settings_drill_red=menuline, puts the old return at boot back and must
-// end FAIL when Start game opens.
+// our Join a game line must be absent and the host bar must stand; the row is then flipped off and on and the line follows,
+// ui.hide_thanks takes the thanks roll away and brings it back, and the server browser opens by its own call. The reds
+// (mod_settings_drill_red): menuline puts the old return at boot back, thanks keeps the roll shown; each must end FAIL.
 
 #include "coop/dev/mod_settings_drill.h"
 
@@ -18,6 +18,7 @@
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ui/server_browser_surface.h"
+#include "ui/thanks_roll.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/level_name.h"
@@ -46,11 +47,12 @@ using detail::kTag;
 constexpr const char* kVerdictTag = "mod-settings-menuline";
 // The menu's boot and each later wait; a bound ends INVALID only.
 constexpr uint64_t kReadyBoundMs = 240000, kBoundMs = 60000;
-// Menu passes: a row the menu has not taken after kTakePasses is judged as it stands; the browser is given kOpenPasses.
-constexpr uint32_t kTakePasses = 120, kOpenPasses = 600;
+// Menu passes: a row the menu has not taken after kTakePasses is judged as it stands; the roll, built at most once a second,
+// and the browser are each given kShowPasses.
+constexpr uint32_t kTakePasses = 120, kShowPasses = 600;
 constexpr int      kStartPage = 9;   // ui_menu_C::switcher_widgets: the page Start game opens
 
-enum class Step { WaitMenu, Press, StartOpen, LineShown, LineHidden, Browser, Done };
+enum class Step { WaitMenu, Press, StartOpen, LineShown, LineHidden, RollThere, RollHidden, RollShown, Browser, Done };
 enum class PStep { Aim, Down, Up };
 
 Step     g_step = Step::WaitMenu;
@@ -59,6 +61,7 @@ uint64_t g_stepMs = 0;
 uint32_t g_basePasses = 0;     // the menu passes at the step's start
 uint32_t g_takenAt = 0;        // the menu passes when the row the step wrote was seen taken (0 = not yet)
 bool     g_wroteLine = false;  // the drill has written multiplayer_menu_off: its ini line goes at the verdict
+bool     g_wroteThanks = false;   // ... and ui.hide_thanks
 PC::Aim  g_aim;
 
 void Go(Step s) {
@@ -77,6 +80,7 @@ void Finish(RV::Outcome o, const char* fmt, ...) {
     ui::native_pointer::Release();
     // The environment twin the run set answers again once the drill's own values are gone.
     if (g_wroteLine) CF::ResetValue(CR::rows::multiplayer_menu_off);
+    if (g_wroteThanks) CF::ResetValue(CR::rows::ui_hide_thanks);
     const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
     UE_LOGI("%s: VERDICT %s %s", kTag, word, what);
     RV::Say(kVerdictTag, o, "%s", what);
@@ -224,6 +228,40 @@ void Tick() {
             return;
         }
         UE_LOGI("%s: leg row on again ok -- the line left the menu", kTag);
+        Go(Step::RollThere);
+        return;
+
+    case Step::RollThere:
+        // The roll must be there to be taken away: a roll that never stood would make the next step pass by itself.
+        if (Visible(ui::thanks_roll::RootVisibility())) {
+            SetRow(CR::rows::ui_hide_thanks, true, g_wroteThanks, Step::RollHidden);
+            return;
+        }
+        if (MM::MenuPasses() - g_basePasses >= kShowPasses)
+            Finish(RV::Outcome::Fail, "the thanks roll was not visible after %u menu passes with its row off", kShowPasses);
+        return;
+
+    case Step::RollHidden:
+        if (!Due(ui::thanks_roll::IsHidden())) return;
+        if (Visible(ui::thanks_roll::RootVisibility())) {
+            Finish(RV::Outcome::Fail, "thanks row on: the thanks roll is still visible");
+            return;
+        }
+        if (!Visible(MM::VersionLabelVisibility())) {
+            Finish(RV::Outcome::Fail, "thanks row on: the version label went with the roll");
+            return;
+        }
+        UE_LOGI("%s: leg thanks row on ok -- the roll is away, the version label stays", kTag);
+        SetRow(CR::rows::ui_hide_thanks, false, g_wroteThanks, Step::RollShown);
+        return;
+
+    case Step::RollShown:
+        if (!Due(!ui::thanks_roll::IsHidden())) return;
+        if (!Visible(ui::thanks_roll::RootVisibility())) {
+            Finish(RV::Outcome::Fail, "thanks row off: the thanks roll did not come back");
+            return;
+        }
+        UE_LOGI("%s: leg thanks row off ok -- the roll is back", kTag);
         ui::server_browser_surface::Open();
         Go(Step::Browser);
         return;
@@ -231,11 +269,11 @@ void Tick() {
     case Step::Browser:
         if (ui::server_browser_surface::IsOpen()) {
             Finish(RV::Outcome::Pass, "booted with the row on, our line is absent, the host bar stands on Start game and the server "
-                                      "browser opens; the line follows the row without a restart");
+                                      "browser opens; the line and the thanks roll follow their rows without a restart");
             return;
         }
-        if (MM::MenuPasses() - g_basePasses >= kOpenPasses)
-            Finish(RV::Outcome::Fail, "the server browser did not open in %u menu passes", kOpenPasses);
+        if (MM::MenuPasses() - g_basePasses >= kShowPasses)
+            Finish(RV::Outcome::Fail, "the server browser did not open in %u menu passes", kShowPasses);
         return;
 
     case Step::Done:
@@ -248,6 +286,12 @@ void Tick() {
 bool OldBootReturn() {
     static const bool s = CF::ResolveEnum(CR::rows::mod_settings_drill) == "menuline" &&
                           detail::RedNow() == detail::RedArm::MenuLine;
+    return s;
+}
+
+bool ThanksRollKept() {
+    static const bool s = CF::ResolveEnum(CR::rows::mod_settings_drill) == "menuline" &&
+                          detail::RedNow() == detail::RedArm::Thanks;
     return s;
 }
 

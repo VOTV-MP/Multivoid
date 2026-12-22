@@ -757,7 +757,7 @@ RedArm RedNow() {
     static const RedArm r = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill_red);
         return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : v == "escape" ? RedArm::Escape
-             : v == "menuline" ? RedArm::MenuLine : RedArm::Off;
+             : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : RedArm::Off;
     }();
     return r;
 }
