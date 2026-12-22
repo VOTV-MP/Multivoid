@@ -39,6 +39,11 @@ The other subcommands stage one scenario each:
 | screens and captures | `browser`, `nativeui`, `menushot`, `scoreshot`, `hudtint`, `chathistory`, `chatseed` |
 | variants of the smoke | `smoke_phystele`, `smoke_i18n` |
 
+`--config chat_drill=native --config drill_cursor=1 --client-config voice.enabled=1 --client-config voice_nomic_drill=1` plays the
+chat in a two-player smoke: keys, Escape, focus, scrolling, fading, cost and a dialog over the open bar, and on the client its
+join seed and its missing microphone. Four must-fail switches run after the checks, in the same launch: the paging keys, the
+bar giving way to a dialog, the two-rows-a-tick limit, and the open bar holding the lines' time.
+
 `ctakerace` is the shape a concurrency test takes here: the host and a client both walk to the
 same container and take the same item at one GO barrier (a future-timestamp sentinel file, which
 gives sub-millisecond simultaneity on one machine); each peer counts the item afterwards and the

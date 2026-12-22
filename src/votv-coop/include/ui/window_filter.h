@@ -28,4 +28,8 @@ void Init();
 // Game thread.
 std::string ChatOpenBlocker(bool ignoreForeground = false);
 
+// Dev (the chat drill's native arm): while set, the chat key itself does not ask for the foreground window, so a key
+// posted to an unfocused rig window opens the bar. Every other gate holds.
+void SetDrillForeground(bool on);
+
 }  // namespace ui::window_filter

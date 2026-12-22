@@ -53,6 +53,7 @@ extern std::vector<Row> g_next;          // a rebuild's, ascending by key
 extern std::vector<Row> g_live;          // birth order
 extern std::deque<Data> g_queue;         // the history lines to build, ascending by key
 extern bool g_rebuilding;
+extern int g_builtPeak;                  // the most history rows one FeedQueue has built, for a drill
 
 // The store copied into g_lines and g_keys.
 void CollectLines();

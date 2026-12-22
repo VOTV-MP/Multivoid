@@ -23,6 +23,8 @@
 
 #include <windows.h>
 
+#include <atomic>
+
 #include <cstdint>
 
 namespace ui::window_filter {
@@ -58,6 +60,8 @@ bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return taken;
 }
 
+std::atomic<bool> g_drillForeground{false};   // a drill's: the chat key does not ask for the foreground window
+
 // The gate that keeps the chat key from opening the typing bar, in the order the key asks them; null when none does. The
 // key opens the bar on exactly this answer, so a name it gives is the gate in the way.
 const char* ChatOpenGate(bool ignoreForeground) {
@@ -65,7 +69,7 @@ const char* ChatOpenGate(bool ignoreForeground) {
     if (ui::chat_bar::IsOpen()) return "the chat bar is already open";
     if (ui::native_surface::ModalShown()) return "a dialog or window of the mod is up";
     if (ui::pause_menu_state::IsPauseMenuOpen()) return "the pause menu is open";
-    if (!ignoreForeground && !coop::input::input_owner::IsForeground())
+    if (!ignoreForeground && !g_drillForeground.load() && !coop::input::input_owner::IsForeground())
         return "this process's window is not the foreground window";
     if (!coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kChatVk)) return "the game or a menu owns text input";
     if (!coop::chat_sync::SessionActive()) return "no coop session is active";
@@ -138,6 +142,8 @@ bool OnMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intp
 }
 
 }  // namespace
+
+void SetDrillForeground(bool on) { g_drillForeground.store(on); }
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
     const char* gate = ChatOpenGate(ignoreForeground);

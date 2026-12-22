@@ -12,6 +12,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/chat_drill_native.h"
 #include "coop/input/input_owner.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -56,6 +57,7 @@ namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 namespace CE = ue_wrap::chat_emoji;
 namespace GT = ue_wrap::game_thread;
+namespace drill = coop::dev::chat_drill_native;
 
 constexpr int kZOrder = 1000;
 constexpr size_t kMaxBytes = sizeof(DrillView::line) - 1;   // what the wire's chat payload carries
@@ -91,6 +93,7 @@ std::string g_liveStash;              // that line, while the history is browsed
 uint32_t g_leftSeen = 0;              // the left presses counted at the last caret news
 unsigned g_tabs = 0;
 unsigned g_applied = 0;
+unsigned g_releases = 0;
 
 std::wstring W(const char* s) { return coop::text::FromUtf8Lossy(s); }
 
@@ -292,6 +295,8 @@ void Teardown() {
 }
 
 void OnReleased() {
+    ++g_releases;
+    UE_LOGI("chat_bar: released by the screen");
     g_open.store(false, std::memory_order_relaxed);
     Teardown();
 }
@@ -381,8 +386,10 @@ void DoOpen() {
         Abandon();
         return;
     }
+    // The three switches here are the chat drill's red arms; all are off outside it.
     g_bar.surface = SF::Show(root, kZOrder, SF::Input::Modal,
-                             {&OnKey, &OnReleased, true, true, kSelfHitTestInvisible});
+                             {&OnKey, &OnReleased, !drill::Disabled(drill::Fix::NavKeys),
+                              !drill::Disabled(drill::Fix::Yields), kSelfHitTestInvisible});
     if (!g_bar.surface.valid() || !SF::IsShown(g_bar.surface)) {
         UE_LOGW("chat_bar: the bar could not be put on the screen");
         const SF::Handle h = g_bar.surface;
@@ -397,7 +404,7 @@ void DoOpen() {
     g_text.clear();
     g_caret = 0;
     TF::Focus(g_bar.field);
-    coop::chat_feed::SetChatOpen(true);
+    if (!drill::Disabled(drill::Fix::TtlCall)) coop::chat_feed::SetChatOpen(true);
     coop::input::input_owner::PublishNativeOwnsText(true);
     ui::chat_lines::SetOpen(true);
     (void)coop::command_sync::CompletionSnapshot();   // so the catalog is there by the first `/`
@@ -441,5 +448,20 @@ DrillView ReadForDrill() {
 void PickForDrill(int index) {
     GT::Post([index] { OnPicked(index); });
 }
+
+void PickEmojiForDrill(const std::string& name) {
+    GT::Post([name] { OnEmojiPicked(name); });
+}
+
+void* EmojiButtonForDrill() { return g_bar.built ? g_bar.button : nullptr; }
+
+void ReleaseForDrill() {
+    if (!g_bar.built) return;
+    const SF::Handle h = g_bar.surface;
+    OnReleased();
+    SF::Hide(h);
+}
+
+unsigned ReleasesForDrill() { return g_releases; }
 
 }  // namespace ui::chat_bar

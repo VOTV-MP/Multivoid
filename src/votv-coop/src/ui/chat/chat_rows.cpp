@@ -3,6 +3,7 @@
 #include "ui/chat/chat_rows.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/dev/chat_drill_native.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -24,6 +25,7 @@ std::vector<Row> g_next;
 std::vector<Row> g_live;
 std::deque<Data> g_queue;
 bool g_rebuilding = false;
+int g_builtPeak = 0;
 
 namespace {
 
@@ -69,6 +71,7 @@ void FillRow(Row& row, const Data& d) {
 }
 
 void ReadHeights(std::vector<Row>& rows) {
+    if (coop::dev::chat_drill_native::Disabled(coop::dev::chat_drill_native::Fix::Heights)) return;
     for (Row& row : rows)
         if (!row.hidden) ReadHeight(row);   // a hidden row is not laid out
 }
@@ -131,7 +134,7 @@ float DropVanished(std::vector<Row>& rows, void* box) {
     float gone = 0.f;
     for (size_t i = 0; i < rows.size();) {
         if (std::binary_search(g_keys.begin(), g_keys.end(), rows[i].key)) { ++i; continue; }
-        ReadHeight(rows[i]);
+        if (!coop::dev::chat_drill_native::Disabled(coop::dev::chat_drill_native::Fix::Heights)) ReadHeight(rows[i]);
         gone += rows[i].height;
         U::RemoveChild(box, rows[i].box);
         rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(i));
@@ -230,13 +233,17 @@ void AddLiveRows() {
 }
 
 bool FeedQueue() {
+    // A drill's red arm lifts the limit.
+    const bool all = coop::dev::chat_drill_native::Disabled(coop::dev::chat_drill_native::Fix::Spread);
+    int built = 0;
     bool added = false;
-    for (int i = 0; i < kBuildPerTick && !g_queue.empty(); ++i) {
+    for (; (all || built < kBuildPerTick) && !g_queue.empty(); ++built) {
         const Data d = std::move(g_queue.front());
         g_queue.pop_front();
         AddRow(g_rebuilding ? g_boxes.next : g_boxes.history, d, g_rebuilding ? g_next : g_history);
         added = true;
     }
+    g_builtPeak = std::max(g_builtPeak, built);
     if (!added) return false;
     if (g_rebuilding) {
         if (!g_queue.empty()) return false;

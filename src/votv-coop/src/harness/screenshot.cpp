@@ -142,6 +142,37 @@ bool Capture(const wchar_t* label) {
     return CaptureTo(label, name);
 }
 
+bool CapturePixels(std::vector<uint32_t>& pixels, int& width, int& height) {
+    HWND const hwnd = FindGameWindow();
+    RECT rc{};
+    if (!hwnd || !::GetClientRect(hwnd, &rc)) return false;
+    width = rc.right - rc.left;
+    height = rc.bottom - rc.top;
+    if (width <= 0 || height <= 0) return false;
+
+    HDC const hdcWin = ::GetDC(hwnd);
+    HDC const hdcMem = ::CreateCompatibleDC(hdcWin);
+    HBITMAP const bmp = ::CreateCompatibleBitmap(hdcWin, width, height);
+    HGDIOBJ const old = ::SelectObject(hdcMem, bmp);
+    const bool haveFrame = ::PrintWindow(hwnd, hdcMem, 1 | 2 /*PW_CLIENTONLY | PW_RENDERFULLCONTENT*/) != 0;
+    ::SelectObject(hdcMem, old);      // GetDIBits takes a bitmap no context holds
+
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;          // top row first
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    pixels.resize(static_cast<size_t>(width) * height);
+    const bool ok = haveFrame && ::GetDIBits(hdcMem, bmp, 0, height, pixels.data(), &info, DIB_RGB_COLORS) == height;
+
+    ::DeleteObject(bmp);
+    ::DeleteDC(hdcMem);
+    ::ReleaseDC(hwnd, hdcWin);
+    return ok;
+}
+
 bool CaptureNamed(const wchar_t* fileName) {
     if (!fileName || !*fileName) return false;
     return CaptureTo(fileName, fileName);

@@ -2,15 +2,18 @@
 // l10n drill and the chat drill's red arms, moved in their order. Included by config_registry_rows_dev.inc where they stood,
 // so each row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|complete|rich|bubble", "VOTVCOOP_CHAT_DRILL",
+CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|complete|rich|bubble|native", "VOTVCOOP_CHAT_DRILL",
     "Developer: chat checks judged in memory -- history (the host), seed (the second joiner), i18n "
     "(every peer), span (every peer: a mid-line nick's span through the feed), complete (every peer types "
     "a two-candidate prefix and Tabs twice, then a /help prefix and Tab, into the chat bar and submits it), "
     "rich (the host and client 1: a [shake] line and :smile: parsed as the chat parses them, the parser's cap on "
     "a long line, the emoji table loaded once, the animation budget), bubble (the host and client 1: with client 1's plate on the "
     "host's screen the host says go, client 1 says one line with emotes and a [shake] run, and the host judges from its "
-    "own bubble cache that the bubble drew an emote and an animated run, `rig: VERDICT chat-bubble`); each prints "
-    "[CHAT-DRILL] PASS, FAIL or ABORT.")
+    "own bubble cache that the bubble drew an emote and an animated run, `rig: VERDICT chat-bubble`), native (the "
+    "host and client 1, with drill_cursor=1: the chat's own surfaces by posted keys and clicks, then red arms, "
+    "`rig: VERDICT chat_native`); the others print [CHAT-DRILL] PASS, FAIL or ABORT.")
+CFG_FLAG(voice_nomic_drill, "voice_nomic_drill", "dev", false, "VOTVCOOP_VOICE_NOMIC_DRILL",
+    "Developer: the voice devices start as on a machine with no microphone.")
 CFG_ENUM(l10n_drill, "l10n_drill", "dev", "off", "off|translated|english", "VOTVCOOP_L10N_DRILL",
     "Developer: the interface-language drill on each peer -- opens one F1 pane, waits for the join line, "
     "then expects them translated or English; prints [L10N-DRILL] DONE or FAIL.")

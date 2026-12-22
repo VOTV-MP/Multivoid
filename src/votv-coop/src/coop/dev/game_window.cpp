@@ -46,6 +46,11 @@ bool PostKeyUp(unsigned vk) {
     return hwnd && vk != 0 && ::PostMessageW(hwnd, WM_KEYUP, vk, KeyParam(vk, true)) != 0;
 }
 
+bool PostKeyRepeat(unsigned vk) {
+    HWND hwnd = GameWindow();
+    return hwnd && vk != 0 && ::PostMessageW(hwnd, WM_KEYDOWN, vk, KeyParam(vk, false) | (1LL << 30)) != 0;
+}
+
 bool PostKeyPress(unsigned vk) {
     const bool down = PostKeyDown(vk);
     const bool up = PostKeyUp(vk);
@@ -61,6 +66,13 @@ bool PostChar(wchar_t c) {
 bool PostMouse(unsigned msg, int x, int y, uintptr_t keys) {
     HWND hwnd = GameWindow();
     return hwnd && ::PostMessageW(hwnd, msg, static_cast<WPARAM>(keys), MAKELPARAM(x, y)) != 0;
+}
+
+bool PostWheel(int x, int y, int delta) {
+    HWND hwnd = GameWindow();
+    POINT p{x, y};
+    return hwnd && ::ClientToScreen(hwnd, &p) &&
+           ::PostMessageW(hwnd, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(delta)), MAKELPARAM(p.x, p.y)) != 0;
 }
 
 unsigned VirtualKeyOf(const std::wstring& displayName) {

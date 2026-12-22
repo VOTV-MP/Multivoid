@@ -1,5 +1,5 @@
 // coop/dev/chat_drill.h -- drill: the chat's checks, judged in memory (ini chat_drill=
-// off|history|seed|i18n|span|complete|rich|bubble / env VOTVCOOP_CHAT_DRILL; every peer in the arm).
+// off|history|seed|i18n|span|complete|rich|bubble|native / env VOTVCOOP_CHAT_DRILL; every peer in the arm).
 //
 // Sends through the chat's own submit call, a client's lines one per drill_chat_pace.h's spacing so the host's chat
 // rate admits each, and reads the feed's rows (chat_feed::ForEachRow); no keystroke and no log text is judged. Every

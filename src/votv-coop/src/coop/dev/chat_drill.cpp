@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/chat_drill_bubble.h"
 #include "coop/dev/chat_drill_complete.h"
+#include "coop/dev/chat_drill_native.h"
 #include "coop/dev/chat_drill_rich.h"
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/net/session.h"
@@ -36,14 +37,14 @@ namespace {
 
 namespace CF = coop::chat_feed;
 
-enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete, Rich, Bubble };
+enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete, Rich, Bubble, Native };
 
 Arm ArmNow() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::chat_drill);
         return v == "history" ? Arm::History : v == "seed" ? Arm::Seed : v == "i18n" ? Arm::I18n
              : v == "span" ? Arm::Span : v == "complete" ? Arm::Complete : v == "rich" ? Arm::Rich
-             : v == "bubble" ? Arm::Bubble : Arm::Off;
+             : v == "bubble" ? Arm::Bubble : v == "native" ? Arm::Native : Arm::Off;
     }();
     return arm;
 }
@@ -412,6 +413,7 @@ bool Begin(coop::net::Session* session) {
         break;
     case Arm::Complete:  // taken in Tick; never reaches Begin
     case Arm::Rich:      // likewise
+    case Arm::Native:    // likewise
     case Arm::Bubble:    // likewise
     case Arm::Off:
         g_phase = Phase::Done;
@@ -481,6 +483,10 @@ void Tick(coop::net::Session* session) {
     if (ArmNow() == Arm::Off || !session || !session->running()) return;
     if (ArmNow() == Arm::Complete) {
         coop::dev::chat_drill_complete::Tick(session);
+        return;
+    }
+    if (ArmNow() == Arm::Native) {
+        coop::dev::chat_drill_native::Tick(session);
         return;
     }
     if (ArmNow() == Arm::Rich) {
@@ -589,6 +595,7 @@ void OnDisconnect() {
     if (ArmNow() == Arm::Complete) coop::dev::chat_drill_complete::OnDisconnect();
     if (ArmNow() == Arm::Rich) coop::dev::chat_drill_rich::OnDisconnect();
     if (ArmNow() == Arm::Bubble) coop::dev::chat_drill_bubble::OnDisconnect();
+    if (ArmNow() == Arm::Native) coop::dev::chat_drill_native::OnDisconnect();
     if (g_chatOpened) CF::SetChatOpen(false);
     g_chatOpened = false;
     g_phase = Phase::Ready;

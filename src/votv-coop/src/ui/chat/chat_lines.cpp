@@ -553,6 +553,27 @@ void OnViewportResized() { g_resizeTicks = kResizeTicks; }
 
 bool Held() { return HaveTree(); }
 
+DrillView ReadForDrill(bool resetPeak) {
+    if (resetPeak) CW::g_builtPeak = 0;
+    DrillView view;
+    view.root = g_tree.root;
+    view.cap = g_tree.cap;
+    view.history = g_boxes.history;
+    view.more = g_tree.more;
+    view.pinned = g_pinned;
+    view.offset = g_offset;
+    view.rebuilding = g_rebuilding;
+    view.builtPeak = CW::g_builtPeak;
+    return view;
+}
+
+void RowsForDrill(std::vector<DrillRow>& history, std::vector<DrillRow>& live) {
+    history.clear();
+    live.clear();
+    for (const Row& r : g_history) history.push_back({r.key, r.box, r.alpha, r.height});
+    for (const Row& r : g_live) live.push_back({r.key, r.box, r.alpha, r.height});
+}
+
 unsigned EffectPeak() { return g_budget.peak; }
 
 bool MeasureWidth(float& out) {

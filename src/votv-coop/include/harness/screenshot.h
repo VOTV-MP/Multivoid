@@ -10,6 +10,9 @@
 
 #pragma once
 
+#include <cstdint>
+#include <vector>
+
 namespace harness::screenshot {
 
 // Start a background thread that watches for the F12 key and, on each press while a window of the game is in front,
@@ -25,5 +28,9 @@ bool Capture(const wchar_t* label);
 // name replaces: for a proof that names its picture (a drill's one picture per screen). `fileName`
 // is a bare file name, with its extension.
 bool CaptureNamed(const wchar_t* fileName);
+
+// The same picture of the client area in memory, top row first, a 0x00RRGGBB word a pixel: for a drill that compares
+// two. False without a window or a frame. Any thread.
+bool CapturePixels(std::vector<uint32_t>& pixels, int& width, int& height);
 
 }  // namespace harness::screenshot

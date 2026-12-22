@@ -21,6 +21,9 @@ HWND GameWindow();
 bool PostKeyDown(unsigned vk);
 bool PostKeyUp(unsigned vk);
 
+// The key-down of an auto-repeat of a held `vk`: the same message with the was-down bit. False without a window.
+bool PostKeyRepeat(unsigned vk);
+
 // A press and release of `vk`, back to back: both calls above in one pump pass. False without a window.
 bool PostKeyPress(unsigned vk);
 
@@ -32,6 +35,10 @@ bool PostChar(wchar_t c);
 // `keys` as its wParam. The OS cursor is not touched: a drill uses it where the real mouse must stay untouched.
 // False without a window.
 bool PostMouse(unsigned msg, int x, int y, uintptr_t keys);
+
+// A turn of the wheel by `delta` over client pixel (x, y). Unlike the other mouse messages it carries screen pixels, so the
+// point is converted here. False without a window.
+bool PostWheel(int x, int y, int delta);
 
 // The virtual key of a key the game displays as `displayName` (Key_GetDisplayName: a letter, a digit, "Space Bar",
 // "Enter", "Tab", "Backspace", "Escape"), 0 for one this table does not know.

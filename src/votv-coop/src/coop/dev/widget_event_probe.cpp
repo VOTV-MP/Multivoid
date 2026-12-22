@@ -205,14 +205,6 @@ bool Fraction(float& out) {
     return false;
 }
 
-// One wheel notch down at the held pointer. WM_MOUSEWHEEL carries the cursor in SCREEN pixels, unlike the other mouse messages.
-bool PostWheelDown() {
-    HWND win = GW::GameWindow();
-    POINT p{g_aim.x, g_aim.y};
-    if (!win || !::ClientToScreen(win, &p)) return false;
-    return ::PostMessageW(win, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(-WHEEL_DELTA)), MAKELPARAM(p.x, p.y)) != 0;
-}
-
 // A point outside the window's client area is a geometry that is not the visible layout.
 bool InsideClient(const char* what) {
     RECT client{};
@@ -427,7 +419,7 @@ void Tick() {
     case Step::Wheel:
         if (!Fraction(g_fractionBefore)) return;
         g_countBefore = g_scrollCount;
-        if (!PostWheelDown()) {
+        if (!GW::PostWheel(static_cast<int>(g_aim.x), static_cast<int>(g_aim.y), -WHEEL_DELTA)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }

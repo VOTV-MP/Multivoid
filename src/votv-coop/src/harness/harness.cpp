@@ -639,6 +639,8 @@ void Start() {
     ui::window_filter::Init();
     // The chat's typing bar holds a session's text, so it closes when the session ends (coop::session_ended).
     coop::session_ended::surfaces.Add(&ui::chat_bar::Close);
+    if (coop::config::ResolveFlag(::coop::config_registry::rows::voice_nomic_drill))
+        coop::voice_chat::DrillNoMicrophone(true);   // [dev] before the voice devices first start
     if (!ui::imgui_overlay::Init()) {
         UE_LOGW("harness: imgui_overlay::Init failed -- F1 menu unavailable this run");
     }

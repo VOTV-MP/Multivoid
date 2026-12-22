@@ -186,6 +186,11 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/chat_drill.cpp
     src/coop/dev/chat_drill_bubble.cpp
     src/coop/dev/chat_drill_complete.cpp
+    src/coop/dev/chat_drill_native.cpp
+    src/coop/dev/chat_drill_native_client.cpp
+    src/coop/dev/chat_drill_native_cost.cpp
+    src/coop/dev/chat_drill_native_keys.cpp
+    src/coop/dev/chat_drill_native_view.cpp
     src/coop/dev/chat_drill_rich.cpp
     src/coop/dev/l10n_drill.cpp
     src/coop/dev/cheat_drill.cpp
