@@ -100,6 +100,13 @@ void OnRunPost(const sg::Call& c) {
     UE_LOGI("bed_event: host trigger_bedEvent_C ran at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
 }
 
+// CLIENT: the copy hears this machine's own player wake; its woken would teleport them. The host's ends the copy.
+sg::Verdict OnWokenPre(const sg::Call& c) {
+    if (c.tag != kTagWoken || !IsClient()) return sg::Verdict::Run;
+    if (++g_refused <= 2) UE_LOGI("bed_event: client bedEvent_C::woken refused -- the host's ends the copy");
+    return sg::Verdict::Cancel;
+}
+
 void OnWokenPost(const sg::Call& c) {
     N::Session* const s = Running();
     if (c.tag != kTagWoken || !s || s->role() != N::Role::Host || !s->connected() || !c.object) return;
@@ -116,7 +123,7 @@ void Install(N::Session* session) {
     if (g_watchTried) return;
     g_watchTried = true;
     if (sg::WatchName(kRowRunTrigger, kTagRun, &OnRunPre, &OnRunPost) &&
-        sg::WatchName(kRowWoken, kTagWoken, nullptr, &OnWokenPost))
+        sg::WatchName(kRowWoken, kTagWoken, &OnWokenPre, &OnWokenPost))
         UE_LOGI("bed_event: watches on trigger_bedEvent_C::runTrigger and bedEvent_C::woken registered");
     else
         UE_LOGE("bed_event_sync: one or more watches were refused");

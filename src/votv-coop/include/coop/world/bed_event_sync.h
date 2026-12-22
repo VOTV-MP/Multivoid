@@ -4,7 +4,7 @@
 // for mainPlayer_C::wokenUp to teleport player 0 and destroy itself.
 //   HOST   -- watches trigger_bedEvent_C::runTrigger (EventCue 156) and bedEvent_C::woken
 //             (EventCue 157). SendJoin replays a live bedEvent_C.
-//   CLIENT -- refuses un-replayed runTrigger; spawns bedEvent_C on 156 (matching event presence
+//   CLIENT -- refuses runTrigger and the copy's woken; spawns bedEvent_C on 156 (matching event presence
 //             without forcing an unexpected teleport on a non-sleeping client) and destroys it on 157.
 
 #pragma once
