@@ -1,6 +1,6 @@
 // coop/config/config_selftest.h -- the dev selftest seams of the config layer: path-parameterised
 // twins of the readers and writers, and the selftests of the runtime layer, the quoted-value
-// grammar, the announce decision and the generated catalog. Defined in config_selftest.cpp, and
+// grammar, the announce decision, a server value's words and the generated catalog. Defined in config_selftest.cpp, and
 // where a seam sits beside the code it twins, in config_example.cpp (SelftestExampleVerify) and
 // config_ini_write.cpp (SelftestRemoveDuplicates, SelftestReformat, SelftestWriteValue). Used by
 // the autotest and the selftests only; never by product code.
@@ -64,5 +64,8 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)());
 int SelftestQuotedValues();
 // ShouldAnnounce on pure inputs; returns the failure count, one config-selftest line per check.
 int SelftestAnnounce();
+// coop/config/setting_words on fixed values, no session and no row read; returns the failure count, one config-selftest
+// line per check.
+int SelftestSettingWords();
 
 }  // namespace coop::config

@@ -730,6 +730,7 @@ void RunConfigSelftest() {
         [] { return ue_wrap::game_thread::IsGameThread(); });
     fail += cfg::SelftestQuotedValues();
     fail += cfg::SelftestAnnounce();
+    fail += cfg::SelftestSettingWords();
     UE_LOGI("config-selftest: DONE fail=%d", fail);
 }
 

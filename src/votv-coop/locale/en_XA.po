@@ -1771,6 +1771,10 @@ msgstr "[[Server password]]"
 msgid "Server setting changed: %1$s is now %2$s."
 msgstr "[[Server setting changed: %1$s is now %2$s.]]"
 
+#, c-format
+msgid "Server setting changed: %1$s: %2$s."
+msgstr "[[Server setting changed: %1$s: %2$s.]]"
+
 msgid "Server:"
 msgstr "[[Server:]]"
 
@@ -3423,6 +3427,14 @@ msgstr "[[Server name, or a player's name and Enter]]"
 msgctxt "server_browser"
 msgid "Version"
 msgstr "[[Version]]"
+
+msgctxt "setting_value"
+msgid "Off"
+msgstr "[[Off]]"
+
+msgctxt "setting_value"
+msgid "On"
+msgstr "[[On]]"
 
 msgctxt "setting_value"
 msgid "off"

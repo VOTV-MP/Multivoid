@@ -473,7 +473,7 @@ msgstr ""
 msgid "%s can't be used now."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, c-format
 msgid "%s m"
 msgstr ""
@@ -680,7 +680,7 @@ msgstr ""
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "April Fools"
 msgstr ""
 
@@ -777,7 +777,7 @@ msgstr ""
 msgid "Building is done by the host for now."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "By the date"
 msgstr ""
 
@@ -814,7 +814,7 @@ msgstr ""
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Christmas"
 msgstr ""
 
@@ -1149,7 +1149,7 @@ msgstr ""
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Easter"
 msgstr ""
 
@@ -1193,7 +1193,7 @@ msgstr ""
 msgid "Every server is left out by your filters"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Everyone asleep"
 msgstr ""
 
@@ -1303,7 +1303,7 @@ msgstr ""
 msgid "HUD stats"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Halloween"
 msgstr ""
 
@@ -1679,7 +1679,7 @@ msgstr ""
 msgid "Needs a password"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Never"
 msgstr ""
 
@@ -1780,7 +1780,7 @@ msgstr ""
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "None"
 msgstr ""
 
@@ -1886,7 +1886,7 @@ msgstr ""
 msgid "Only the host can do this."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Only the host sleeping"
 msgstr ""
 
@@ -2286,6 +2286,11 @@ msgstr ""
 #: src/coop/session/server_settings_sync.cpp
 #, c-format
 msgid "Server setting changed: %1$s is now %2$s."
+msgstr ""
+
+#: src/coop/session/server_settings_sync.cpp
+#, c-format
+msgid "Server setting changed: %1$s: %2$s."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -3305,7 +3310,7 @@ msgstr ""
 msgid "Unknown settings (nothing reads these)"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 msgid "Unlimited"
 msgstr ""
 
@@ -4453,6 +4458,16 @@ msgstr ""
 #: src/ui/server_browser_table.cpp
 msgctxt "server_browser"
 msgid "Version"
+msgstr ""
+
+#: src/coop/config/setting_words.cpp
+msgctxt "setting_value"
+msgid "Off"
+msgstr ""
+
+#: src/coop/config/setting_words.cpp
+msgctxt "setting_value"
+msgid "On"
 msgstr ""
 
 #: src/coop/session/server_settings_sync.cpp

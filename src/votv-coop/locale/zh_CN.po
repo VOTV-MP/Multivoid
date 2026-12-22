@@ -473,8 +473,7 @@ msgstr "%s（你）"
 msgid "%s can't be used now."
 msgstr "%s 现在无法使用。"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
-#, c-format
+#: src/coop/config/setting_words.cpp
 #, fuzzy, c-format
 msgid "%s m"
 msgstr "%s 米"
@@ -727,7 +726,7 @@ msgstr "任何人"
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr "任何拿到此加入码的人都能找到你的游戏；如果是开放端口游戏，还能得到它的地址。只给朋友。"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "April Fools"
 msgstr "愚人节"
@@ -847,7 +846,7 @@ msgstr "传送到我这里"
 msgid "Building is done by the host for now."
 msgstr "目前建造由房主负责。"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "By the date"
 msgstr "按日期"
@@ -892,7 +891,7 @@ msgstr "检查更新"
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "正在把你保存的按键绑定与游戏的按键核对..."
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Christmas"
 msgstr "圣诞节"
@@ -1299,7 +1298,7 @@ msgstr "重复的设置，值不同"
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr "游戏中的玩家越多，每名玩家变饿得越慢（两名玩家时约为正常速度的四分之三，四名玩家时略高于一半），所以人多时不需要一大堆食物。体力和睡眠不变。默认关闭。"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Easter"
 msgstr "复活节"
@@ -1354,7 +1353,7 @@ msgstr "事件"
 msgid "Every server is left out by your filters"
 msgstr "所有服务器都被你的筛选条件排除了"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Everyone asleep"
 msgstr "所有人都在睡觉"
@@ -1488,7 +1487,7 @@ msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Sh
 msgid "HUD stats"
 msgstr "状态数值"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Halloween"
 msgstr "万圣节"
@@ -1949,7 +1948,7 @@ msgstr "房主更新 Multivoid 后才会显示名字"
 msgid "Needs a password"
 msgstr "需要密码"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Never"
 msgstr "从不"
@@ -2070,7 +2069,7 @@ msgstr "目前没有服务器"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "None"
 msgstr "无"
@@ -2200,7 +2199,7 @@ msgstr "在线服务：服务器列表、房间列表、中继"
 msgid "Only the host can do this."
 msgstr "只有房主能这样做。"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Only the host sleeping"
 msgstr "仅房主睡觉"
@@ -2681,6 +2680,11 @@ msgstr "服务器密码"
 #, fuzzy, c-format
 msgid "Server setting changed: %1$s is now %2$s."
 msgstr "服务器设置已更改：%1$s 现在是 %2$s。"
+
+#: src/coop/session/server_settings_sync.cpp
+#, fuzzy, c-format
+msgid "Server setting changed: %1$s: %2$s."
+msgstr "服务器设置已更改：%1$s：%2$s。"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
@@ -3932,7 +3936,7 @@ msgstr "UFO 投下一个油罐 + 猪"
 msgid "Unknown settings (nothing reads these)"
 msgstr "未知设置（没有任何东西读取它们）"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Unlimited"
 msgstr "不限"
@@ -5322,6 +5326,18 @@ msgstr "服务器名称，或玩家名字后按 Enter"
 msgctxt "server_browser"
 msgid "Version"
 msgstr "版本"
+
+#: src/coop/config/setting_words.cpp
+#, fuzzy
+msgctxt "setting_value"
+msgid "Off"
+msgstr "关"
+
+#: src/coop/config/setting_words.cpp
+#, fuzzy
+msgctxt "setting_value"
+msgid "On"
+msgstr "开"
 
 #: src/coop/session/server_settings_sync.cpp
 #, fuzzy

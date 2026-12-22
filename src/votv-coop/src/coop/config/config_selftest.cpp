@@ -6,8 +6,8 @@
 // and the arc-3 default/sentinel semantics. The runtime layer's selftest also lives here:
 // SelftestRuntimeLayer drives SetValue's own code against a scratch ini, and SelftestQuotedValues
 // the writer's quoting against the reader's, and SelftestAnnounce the notify decision
-// on pure inputs. Not for product use: product code reads only the module-dir ini
-// via the public config.h API.
+// on pure inputs, and SelftestSettingWords a server value's words on fixed values. Not for
+// product use: product code reads only the module-dir ini via the public config.h API.
 //
 // Extracted from config.cpp (arc 3, soft-cap discipline -- the C5a twins
 // pushed it past 800 LOC; the instrument seams are their own concept). All
@@ -19,6 +19,8 @@
 #include "config_internal.h"
 #include "coop/config/config_registry.h"
 #include "coop/config/config_selftest.h"
+#include "coop/config/setting_words.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -407,6 +409,54 @@ int SelftestAnnounce() {
     expect("equal spelling", !ShouldAnnounce(row, "4800", "4800.0"));
     expect("changed", ShouldAnnounce(row, "4800", breakAnnounce ? "4800" : "6000"));
     expect("not notify", !ShouldAnnounce(*reg::rows::net_ratecontrol.row, "0", "1"));
+    return fail;
+}
+
+int SelftestSettingWords() {
+    namespace reg = config_registry;
+    namespace words = setting_words;
+    int fail = 0;
+    auto expect = [&](const char* what, bool ok, const std::string& said) {
+        if (ok) UE_LOGI("config-selftest: words %s ok ('%s')", what, said.c_str());
+        else { UE_LOGW("config-selftest: FAIL words %s ('%s')", what, said.c_str()); ++fail; }
+    };
+    const reg::Row* range = reg::rows::voice_distance_cm.row;
+    const reg::Row* sleep = reg::rows::world_sleep_speedup.row;
+    const reg::Row* holidays = reg::rows::world_holidays.row;
+    const reg::Row* limit = reg::rows::net_max_players.row;
+    const reg::Row* flag = reg::rows::chat_skin_changes.row;
+    // The exact English words are compared only in an English interface; no lookup is made here.
+    const bool english = !*l10n::ActiveLocale();
+
+    const std::string metres = words::Words(range, "3000");
+    expect("voice range in metres",
+           metres.find("30") != std::string::npos && metres.find("3000") == std::string::npos &&
+               (!english || metres == "30 m"), metres);
+    std::vector<words::Choice> choices;
+    words::Choices(sleep, std::string(), choices);
+    const std::string who = words::Words(sleep, "host");
+    expect("sleep choice label",
+           !choices.empty() && choices.front().token == "host" && choices.front().label == who && who != "host" &&
+               (!english || who == "Only the host sleeping"), who);
+    const std::string both = words::Words(holidays, "halloween,easter");
+    expect("both holidays named", both != "halloween,easter" && both.find(", ") != std::string::npos &&
+                                      (!english || both == "Halloween, Easter"), both);
+    const std::string typed = words::Words(holidays, "easter,my\nday");
+    expect("no control character in a typed holiday", typed.find('\n') == std::string::npos &&
+                                                          typed.find("myday") != std::string::npos, typed);
+    const std::string seats = words::Words(limit, "8");
+    words::Choices(limit, std::string(), choices);
+    expect("player limit is a choice and a number", choices.size() == 4 && seats == "8", seats);
+    const std::string unlimited = words::Words(range, "0");
+    expect("unlimited range in words", unlimited != "0" && (!english || unlimited == "Unlimited"), unlimited);
+    const std::string on = words::Words(flag, "1");
+    const std::string off = words::Words(flag, "0");
+    expect("flag on", on != "1" && on != off && (!english || on == "On"), on);
+    expect("flag off", off != "0" && (!english || off == "Off"), off);
+    expect("words apart from numbers and flags",
+           words::ReadsAsWords(sleep, "host") && words::ReadsAsWords(holidays, "halloween,easter") &&
+               words::ReadsAsWords(range, "0") && !words::ReadsAsWords(range, "3000") &&
+               !words::ReadsAsWords(limit, "8") && !words::ReadsAsWords(flag, "1"), std::string());
     return fail;
 }
 

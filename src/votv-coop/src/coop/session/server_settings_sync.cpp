@@ -8,6 +8,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/config/setting_words.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"
@@ -68,18 +69,25 @@ std::string ShownText(const reg::Row* row) {
 
 // The chat line for a changed notify row: our own label and our own rendering of the value,
 // never the sender's text. Source prints the event's cvar name and value string
-// (clientmode_shared.cpp:1235-1251); we print our label and our own rendering of the held value.
-// The label and a flag's on/off are looked up in this peer's language; an enum or number stays
-// its token, the word the player also types in /set. The log lines keep ShownText's English.
+// (clientmode_shared.cpp:1235-1251); we print our label and our own words for the held value,
+// the ones the Settings screen lists (coop/config/setting_words), in this peer's language; a
+// flag's on/off is lower-case inside the sentence. A choice made of words of its own stands
+// after a colon, since it does not read as the end of a sentence about a new value. The log
+// lines keep ShownText's English.
 void PushAnnouncementLine(const reg::Row* row) {
+    namespace words = coop::config::setting_words;
     const std::string shown = ShownText(row);
-    const char* value = shown.c_str();
-    if (row->kind == reg::Kind::Flag)
-        value = shown == "on" ? l10n::Tc("setting_value", "on") : l10n::Tc("setting_value", "off");
+    const std::string value =
+        row->kind != reg::Kind::Flag ? words::Words(row, shown)
+        : shown == "on"              ? std::string(l10n::Tc("setting_value", "on"))
+                                     : std::string(l10n::Tc("setting_value", "off"));
+    const char* const label = l10n::T(reg::RowLabel(row));
     char line[256];
-    if (l10n::Fmt(line, sizeof(line), l10n::T("Server setting changed: %1$s is now %2$s."),
-                  l10n::T(reg::RowLabel(row)), value) >= 0)
-        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence);
+    const int n =
+        words::ReadsAsWords(row, shown)
+            ? l10n::Fmt(line, sizeof(line), l10n::T("Server setting changed: %1$s: %2$s."), label, value.c_str())
+            : l10n::Fmt(line, sizeof(line), l10n::T("Server setting changed: %1$s is now %2$s."), label, value.c_str());
+    if (n >= 0) coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence);
 }
 
 // One row to one slot. The value is printed through the registry's one printed form.
