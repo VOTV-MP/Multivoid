@@ -10,6 +10,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/obj_keyed_cache.h"
@@ -107,19 +108,21 @@ void PlayCue(void* body, uint8_t cue) {
     if (cue != coop::net::kPlayerHitCueWalker) return;
     // The asset is read at its use, here, and held while it lives. A miss is two object-table walks, so it is remembered
     // for the world it was made in: the next hit of that world does not walk again, the next world asks again.
-    static void* sSound = nullptr;
+    static ue_wrap::CachedObjRef sSound;
     static uint32_t sMissWorld = 0;
     const uint32_t world = ue_wrap::world_identity::Generation();
-    if ((!sSound || !R::IsLive(sSound)) && sMissWorld != world) {
-        sSound = R::FindObject(L"break_flesh_3", L"SoundWave");
-        if (!sSound) sSound = R::FindObject(L"break_flesh_3", L"SoundCue");
-        sMissWorld = sSound ? 0 : world;
+    if (!sSound.Alive() && sMissWorld != world) {
+        void* found = R::FindObject(L"break_flesh_3", L"SoundWave");
+        if (!found) found = R::FindObject(L"break_flesh_3", L"SoundCue");
+        sSound.Set(found);
+        sMissWorld = found ? 0 : world;
     }
-    if (!sSound || !R::IsLive(sSound)) {
+    void* const sound = sSound.Get();
+    if (!sound) {
         if (++g_cuesLost == 1) UE_LOGW("player_hit: the walker's hit sound break_flesh_3 is not loaded here -- not played");
         return;
     }
-    EN::PlaySound2D(body, sSound, 1.f, 1.f, 0.f, true);
+    EN::PlaySound2D(body, sound, 1.f, 1.f, 0.f, true);
 }
 
 struct ApplyScope {

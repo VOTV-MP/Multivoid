@@ -4,6 +4,7 @@
 
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
@@ -58,13 +59,13 @@ void PlayIfStateChanged(void* puppetActor, uint8_t peerSlot, bool newState) {
     //    ue_wrap::engine::PlaySoundAtLocation (section 5) now, so they no
     //    longer live here (RULE 2 -- one dispatch, shared with the trash-clump
     //    throw whoosh in coop::prop_sound).
-    static void* sSoundAsset  = nullptr;
+    //    The sound is held by slot and serial: the collector may take it with the last thing that
+    //    names it. The attenuation is ours and rooted.
+    static ue_wrap::CachedObjRef sSoundAsset;
     static void* sAttenuation = nullptr;
 
-    if (!sSoundAsset) {
-        sSoundAsset = R::FindObject(P::name::FlashlightClickSoundName,
-                                    P::name::SoundWaveClass);
-    }
+    if (!sSoundAsset.Alive())
+        sSoundAsset.Set(R::FindObject(P::name::FlashlightClickSoundName, P::name::SoundWaveClass));
 
     // 3) RULE 1 native path: construct our own USoundAttenuation through
     //    UGameplayStatics::SpawnObject, with no coupling to VOTV's cooked `att_*` content assets.
@@ -100,13 +101,13 @@ void PlayIfStateChanged(void* puppetActor, uint8_t peerSlot, bool newState) {
     // 5) Fire the click via the shared PlaySoundAtLocation wrapper (resolves +
     //    caches the GameplayStatics CDO + UFunction internally; tolerates a
     //    null attenuation -> 2D). Owned by the puppet so it plays in its world.
-    if (sSoundAsset) {
-        ue_wrap::engine::PlaySoundAtLocation(puppetActor, sSoundAsset, loc, sAttenuation);
+    if (void* const click = sSoundAsset.Get()) {
+        ue_wrap::engine::PlaySoundAtLocation(puppetActor, click, loc, sAttenuation);
         UE_LOGI("flashlight: click sound played at puppet pos (%.0f, %.0f, %.0f) "
                 "attenuation=%p (sphere r=6.67m falloff=66.7m)",
                 loc.X, loc.Y, loc.Z, sAttenuation);
     } else {
-        UE_LOGW("flashlight: click sound NOT played -- asset unresolved (%p)", sSoundAsset);
+        UE_LOGW("flashlight: click sound NOT played -- asset unresolved");
     }
 }
 
