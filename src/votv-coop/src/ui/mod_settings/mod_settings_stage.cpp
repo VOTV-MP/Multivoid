@@ -1,5 +1,6 @@
-// ui/mod_settings/mod_settings_stage.cpp -- the pending values of the mod's settings rows. A change of a row's widget stages its
-// value; the game's Apply writes everything staged through the rows' own writers; Back, and the screen starting again, drop it.
+// ui/mod_settings/mod_settings_stage.cpp -- what the player's changes and the game's buttons do to the staged values
+// (mod_settings_staged.cpp holds them). A change of a row's widget stages its value; the game's Apply writes everything staged
+// through the rows' own writers; Back, and the screen starting again, drop it.
 // See ui/mod_settings/mod_settings.h. Game thread (the watches' callbacks run on it).
 
 #include "ui/mod_settings/mod_settings.h"
@@ -7,6 +8,7 @@
 #include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
+#include "coop/config/config.h"
 #include "ue_wrap/core/log.h"
 
 #include <string>
@@ -15,21 +17,30 @@ namespace ui::mod_settings {
 namespace detail {
 namespace {
 
-// What each row's widget changed to and the config does not hold yet.
-struct Pending {
-    bool        has = false;
-    std::string token;
-};
-Pending g_pending[kEntryCount];
-
 // The dev red arm: a change is written where it happens, so Back has nothing to discard.
 bool g_writeThrough = false;
 
-void Drop() {
-    for (Pending& p : g_pending) {
-        p.has = false;
-        p.token.clear();
-    }
+// A row's new value: staged, or unstaged when the row holds it already (the player put it back).
+void Stage(size_t i, const Entry& e, const std::string& token) {
+    if (token != e.read()) PutStaged(i, token);
+    else DropStaged(i);
+}
+
+void StageLinked(size_t i, const std::string& token) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    const Entry& e = entries[i];
+    if (e.link == Link::None) return;
+    // One of the name colour's pair: the other follows (its widget is set; the exact text is staged, the combo is not).
+    const profile::LinkAction a = profile::ColourLink(e.link, token);
+    if (!a.touch) return;
+    const Link want = e.link == Link::ColourPreset ? Link::ColourText : Link::ColourPreset;
+    size_t partner = 0;
+    while (partner < n && entries[partner].link != want) ++partner;
+    if (partner >= n) return;
+    FillToken(partner, a.token);
+    if (a.stage) Stage(partner, entries[partner], a.token);
+    else DropStaged(partner);
 }
 
 }  // namespace
@@ -44,6 +55,12 @@ void OnChange(size_t i) {
     const Entry* entries = Entries(n);
     if (i >= n) return;
     const Entry& e = entries[i];
+    // A row that is not enabled in the state last applied stages nothing, whatever its widget's delegate did: the widget is
+    // put back to what the row shows.
+    if (Sec().locked[i]) {
+        FillShown(i);
+        return;
+    }
     std::string token;
     if (!WidgetToken(i, token)) {
         UE_LOGW("%s: the widget of %s could not be read after a change", kTag, e.row->key);
@@ -52,27 +69,16 @@ void OnChange(size_t i) {
     Events& ev = Ev();
     ev.lastRow = static_cast<int>(i);
     ++ev.changeSeq;
-    if (part::Closed(i)) return;   // the gate: a closed nameplate row stages nothing, whatever its widget did
     if (g_writeThrough) {
         e.write(token);
+        ApplyStates();
         return;
     }
-    // A value the row already holds is no change: the player put it back.
-    g_pending[i].has = token != e.read();
-    g_pending[i].token = g_pending[i].has ? token : std::string();
+    Stage(i, e, token);
     part::Staged(i);
-    if (e.link == Link::None) return;
-    // One of the name colour's pair: the other follows (its widget is set; the exact text is staged, the combo is not).
-    const profile::LinkAction a = profile::ColourLink(e.link, token);
-    if (!a.touch) return;
-    const Link want = e.link == Link::ColourPreset ? Link::ColourText : Link::ColourPreset;
-    size_t partner = 0;
-    while (partner < n && entries[partner].link != want) ++partner;
-    if (partner >= n) return;
-    FillToken(partner, a.token);
-    Pending& other = g_pending[partner];
-    other.has = a.stage && a.token != entries[partner].read();
-    other.token = other.has ? a.token : std::string();
+    StageLinked(i, token);
+    // What a staged value changes in another row's state (a row that follows a pick) is applied now.
+    ApplyStates();
 }
 
 void OnApply() {
@@ -80,27 +86,31 @@ void OnApply() {
     const Entry* entries = Entries(n);
     int wrote = 0, refused = 0;
     for (size_t i = 0; i < n; ++i) {
-        if (!g_pending[i].has) continue;
-        if (entries[i].write(g_pending[i].token)) ++wrote;
+        std::string token;
+        if (!StagedToken(i, token)) continue;
+        if (entries[i].write(token)) ++wrote;
         else {
             ++refused;
             UE_LOGW("%s: the row %s refused '%s'", kTag, entries[i].row->key,
-                    coop::config_registry::ValueForLog(entries[i].row, g_pending[i].token).c_str());
+                    coop::config_registry::ValueForLog(entries[i].row, token).c_str());
         }
     }
-    // The widgets show what the rows now hold: a name is trimmed by its writer, a slider is clamped to its range.
+    // The widgets show what the rows now hold: a name is trimmed by its writer, a slider is clamped to its range. A row whose state
+    // asks for a token shows that token instead.
+    bool written[kEntryCount] = {};
+    for (size_t i = 0; i < n; ++i) written[i] = HasStaged(i);
+    DropStage();
     for (size_t i = 0; i < n; ++i)
-        if (g_pending[i].has) Fill(i);
-    Drop();
-    part::Filled();   // the style rows may have changed: the gate and the preview follow
+        if (written[i]) FillShown(i);
+    part::Filled();   // the style rows may have changed: the copy button and the preview follow
+    ApplyStates();
     ++Ev().applySeq;
     UE_LOGI("%s: APPLY wrote %d rows, %d refused", kTag, wrote, refused);
 }
 
-void DropStage() { Drop(); }
-
 void OnBack() {
-    Drop();
+    DropStage();
+    ApplyStates();
     ++Ev().backSeq;
     UE_LOGI("%s: BACK dropped the staged values", kTag);
 }
@@ -116,17 +126,13 @@ void OnReset() {
         }
         if (entries[i].reset()) ++reset;
     }
-    Drop();
+    DropStage();
     FillAll();
+    ForgetApplied();
+    ApplyStates();
     ++Ev().resetSeq;
     UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and kept %zu rows the player chose", kTag, reset,
             n - reset - kept, kept);
-}
-
-bool StagedToken(size_t i, std::string& out) {
-    if (i >= kEntryCount || !g_pending[i].has) return false;
-    out = g_pending[i].token;
-    return true;
 }
 
 void StageToken(size_t i, const std::string& token) {
@@ -136,14 +142,17 @@ void StageToken(size_t i, const std::string& token) {
     Events& ev = Ev();
     ev.lastRow = static_cast<int>(i);
     ++ev.changeSeq;
-    g_pending[i].has = token != entries[i].read();
-    g_pending[i].token = g_pending[i].has ? token : std::string();
+    Stage(i, entries[i], token);
+    // What the staged value changes in other rows' states (the Custom rows follow the style) is applied now.
+    ApplyStates();
 }
 
 void OnOpen() {
-    Drop();
+    DropStage();
     profile::OnOpened();
     FillAll();
+    ForgetApplied();
+    ApplyStates();
     ++Ev().fillSeq;
 }
 
@@ -153,11 +162,7 @@ bool Staged(const coop::config_registry::Row* row, std::string& token, size_t nt
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row && nth-- == 0) {
-            if (!detail::g_pending[i].has) return false;
-            token = detail::g_pending[i].token;
-            return true;
-        }
+        if (entries[i].row == row && nth-- == 0) return detail::StagedToken(i, token);
     return false;
 }
 
@@ -184,16 +189,21 @@ std::vector<SavedValue> Snapshot() {
     const detail::Entry* entries = detail::Entries(n);
     std::vector<SavedValue> out;
     out.reserve(n);
-    for (size_t i = 0; i < n; ++i) out.push_back({entries[i].row, entries[i].read(), i});
+    const coop::config::SessionSide side = coop::config::SessionLayerSide();
+    // A row that is not editable now (a client's view of the host's rule) is not the drill's to save or write back.
+    for (size_t i = 0; i < n; ++i)
+        if (detail::ScopeState(entries[i], side).enabled) out.push_back({entries[i].row, entries[i].read(), i});
     return out;
 }
 
 void Restore(const std::vector<SavedValue>& saved) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
+    const coop::config::SessionSide side = coop::config::SessionLayerSide();
     for (const SavedValue& s : saved)
         for (size_t i = 0; i < n; ++i)
-            if (entries[i].row == s.row && (s.entry == static_cast<size_t>(-1) || s.entry == i) && entries[i].read() != s.token)
+            if (entries[i].row == s.row && (s.entry == static_cast<size_t>(-1) || s.entry == i) &&
+                detail::ScopeState(entries[i], side).enabled && entries[i].read() != s.token)
                 entries[i].write(s.token);
     detail::OnOpen();
 }

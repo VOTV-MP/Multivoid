@@ -130,7 +130,12 @@ bool HasSubscriber(const config_registry::Row* row);
 void NotifySubscribers(const config_registry::Row* row);
 // Deliver a change of `row` to its subscribers: through the notifier when one is set, else on the
 // calling thread; nothing when the row has none.
-void PostNotify(const config_registry::Row* row);
+// A server-scope row's change also reaches the functions SubscribeServerRows holds, once, unless `serverRows` is false: a
+// session's begin and end tell each row's own subscribers and then those functions once, through PostNotifyServerRows.
+void PostNotify(const config_registry::Row* row, bool serverRows = true);
+// Deliver one "the server rows may have changed" to every function SubscribeServerRows holds, through the notifier like
+// PostNotify; nothing when there are none. A session's begin and end call it, whether or not a row changed.
+void PostNotifyServerRows();
 // The lock that makes a change of the runtime layer and its ini write one step: SetValueAt,
 // ResetValueAt, the keep-line, SessionLayerBegin and SessionLayerEnd hold it. Taken before
 // IniMutex, never after; never held across a notification.

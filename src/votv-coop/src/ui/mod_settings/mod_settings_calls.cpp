@@ -4,6 +4,7 @@
 
 #include "mod_settings_detail.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/ftext_utils.h"
@@ -115,6 +116,29 @@ bool GetText(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& out
     uint8_t text[ue_wrap::ftext_utils::kFTextSize] = {};
     if (!frame.GetRaw(L"ReturnValue", text, ue_wrap::ftext_utils::kFTextSize)) return false;
     out = ue_wrap::ftext_utils::FTextToString(text);
+    return true;
+}
+
+bool FilterWidget(void* worldContext, const wchar_t* name, const wchar_t* prompt, bool& match) {
+    // The default object is found by a walk of the object array, so it is resolved once and again only when it died.
+    static ue_wrap::CachedObjRef libRef;
+    static void* filterFn = nullptr;
+    void* lib = libRef.Get();
+    if (!lib) {
+        lib = R::FindClassDefaultObject(L"lib_C");
+        libRef.Set(lib);
+        filterFn = lib ? R::FindFunction(R::ClassOf(lib), L"filterWidget") : nullptr;
+    }
+    void* const fn = lib ? filterFn : nullptr;
+    if (!fn || !worldContext) return false;
+    ue_wrap::ParamFrame frame(fn);
+    uint8_t nameStr[kStringBytes] = {}, promptStr[kStringBytes] = {};
+    if (!frame.valid() || !ue_wrap::fstring_utils::MintFString(name, nameStr) ||
+        !ue_wrap::fstring_utils::MintFString(prompt, promptStr) || !frame.SetRaw(L"widgetName", nameStr, kStringBytes) ||
+        !frame.SetRaw(L"searchPrompt", promptStr, kStringBytes) || !frame.Set<void*>(L"__WorldContext", worldContext) ||
+        !ue_wrap::Call(lib, frame))
+        return false;
+    match = frame.Get<bool>(L"ReturnValue");
     return true;
 }
 

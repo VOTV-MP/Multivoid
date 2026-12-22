@@ -1,10 +1,12 @@
 // ui/mod_settings/mod_settings_part.h -- the hooks a section that adds more than rows to the settings table registers, so the
-// shared layer (the section builder and the stage) names no section. A private header of ui/mod_settings (src tree). Game thread.
+// shared layer (the table, the section builder, the stage and the state pass) names no section. A private header of ui/mod_settings (src tree). Game thread.
 //
 // The Nameplates section fills the table once, from the module on top of the folder (mod_settings_watch) at its install. With no
-// part registered every call is a no-op and `closed` answers false.
+// part registered every call is a no-op.
 
 #pragma once
+
+#include "mod_settings_detail.h"
 
 #include <cstddef>
 
@@ -15,8 +17,9 @@ struct Hooks {
     bool (*endSection)(int section, void* settings, void* body, const char** why) = nullptr;  // `section` is filled
     void (*filled)() = nullptr;                    // every row's widget was set from the config (or the stage was dropped)
     void (*staged)(size_t index) = nullptr;        // a row was staged
-    bool (*closed)(size_t index) = nullptr;        // a change of this row's widget stages nothing
     void (*unmade)() = nullptr;                    // the sections were dropped
+    bool (*state)(const Entry& e, RowState& out) = nullptr;   // the state of a row whose rule is not its scope's; false for any other
+    void (*pass)(bool begin) = nullptr;            // a state pass begins (true) or ends (false): what it reads once it keeps between
 };
 
 inline Hooks g_hooks;
@@ -35,7 +38,10 @@ inline void Filled() {
 inline void Staged(size_t index) {
     if (g_hooks.staged) g_hooks.staged(index);
 }
-inline bool Closed(size_t index) { return g_hooks.closed && g_hooks.closed(index); }
+inline bool State(const Entry& e, RowState& out) { return g_hooks.state && g_hooks.state(e, out); }
+inline void Pass(bool begin) {
+    if (g_hooks.pass) g_hooks.pass(begin);
+}
 inline void Unmade() {
     if (g_hooks.unmade) g_hooks.unmade();
 }

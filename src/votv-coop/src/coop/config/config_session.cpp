@@ -126,13 +126,16 @@ void SessionLayerBegin(bool host) {
     for (const auto& f : fresh)
         UE_LOGI("config: SESSION %s=%s (host start)", f.first->key,
                 Shown(f.first, f.second).c_str());
-    for (const auto& f : fresh) internal::PostNotify(f.first);
+    for (const auto& f : fresh) internal::PostNotify(f.first, false);
     // A dropped row the new layer does not hold again changed too; a fresh row is told above.
     for (const Row* row : stale) {
         bool refilled = false;
         for (const auto& f : fresh) refilled = refilled || f.first == row;
-        if (!refilled) internal::PostNotify(row);
+        if (!refilled) internal::PostNotify(row, false);
     }
+    // A client's begin holds no row yet, so no row's subscriber was told: the surfaces that show the rows follow the side,
+    // once, after the layer is in its new state.
+    internal::PostNotifyServerRows();
 }
 
 bool SessionLayerPut(const Row* row, const std::string& text) {
@@ -178,7 +181,18 @@ void SessionLayerEnd() {
     }
     if (!had) return;
     UE_LOGI("config: SESSION cleared (%u rows)", static_cast<unsigned>(held.size()));
-    for (const Row* row : held) internal::PostNotify(row);
+    for (const Row* row : held) internal::PostNotify(row, false);
+    // A client held only the replicated rows, so an unreplicated row's subscriber was not told: the surfaces follow the side,
+    // once.
+    internal::PostNotifyServerRows();
+}
+
+SessionSide SessionLayerSide() {
+    switch (g_sessionRole.load(std::memory_order_acquire)) {
+    case 1: return SessionSide::Host;
+    case 2: return SessionSide::Client;
+    default: return SessionSide::None;
+    }
 }
 
 // The accepted limit: a row changed and changed back between two takes (A -> B -> A) stays marked

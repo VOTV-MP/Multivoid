@@ -22,6 +22,7 @@
 #include "coop/config/config_registry.h"
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -44,6 +45,9 @@ std::mutex g_setMutex;
 std::mutex g_layerMutex;
 std::unordered_map<const Row*, std::string> g_layer;
 std::vector<std::pair<const Row*, void (*)()>> g_subscribers;
+// The functions SubscribeServerRows holds; told once per change of a server-scope row and once per session begin and end
+// (guarded by g_layerMutex).
+std::vector<void (*)()> g_serverRowFns;
 void (*g_post)(std::function<void()> task) = nullptr;
 
 // True on a thread while it runs a row's subscribers: SetValueAt refuses a set from there, and
@@ -121,7 +125,7 @@ void NotifySubscribers(const Row* row) {
     for (void (*fn)() : fns) fn();
 }
 
-void PostNotify(const Row* row) {
+void PostNotify(const Row* row, bool serverRows) {
     if (HasSubscriber(row)) {
         void (*post)(std::function<void()> task) = nullptr;
         {
@@ -131,6 +135,24 @@ void PostNotify(const Row* row) {
         if (post) post([row] { NotifySubscribers(row); });
         else NotifySubscribers(row);
     }
+    if (serverRows && config_registry::IsServerScope(row)) PostNotifyServerRows();
+}
+
+void PostNotifyServerRows() {
+    std::vector<void (*)()> fns;
+    void (*post)(std::function<void()> task) = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(g_layerMutex);
+        fns = g_serverRowFns;
+        post = g_post;
+    }
+    if (fns.empty()) return;
+    const auto run = [fns] {
+        const NotifyScope scope;
+        for (void (*fn)() : fns) fn();
+    };
+    if (post) post(run);
+    else run();
 }
 
 SetResult SetValueAt(const std::wstring& iniPath, const Row* row, const char* value) {
@@ -331,6 +353,18 @@ void SubscribeServerScope(void (*onChange)()) {
     const Row* rows = config_registry::Rows(count);
     for (size_t i = 0; i < count; ++i)
         if (config_registry::IsReplicated(&rows[i])) AddSubscriber(&rows[i], onChange);
+}
+
+void SubscribeServerRows(void (*onChange)()) {
+    if (!onChange) {
+        UE_LOGE("config: SubscribeServerRows REFUSED -- onChange is null");
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_layerMutex);
+        if (std::find(g_serverRowFns.begin(), g_serverRowFns.end(), onChange) == g_serverRowFns.end())
+            g_serverRowFns.push_back(onChange);
+    }
 }
 
 void SetNotifier(void (*post)(std::function<void()> task)) {

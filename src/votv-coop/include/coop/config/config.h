@@ -122,6 +122,11 @@ void Subscribe(const config_registry::StringRow& row, void (*onChange)());
 // Follow every REPLICATED server-scope row with one function: the session module's sender. Any
 // thread, once, at boot.
 void SubscribeServerScope(void (*onChange)());
+// Follow every server-scope row (kRowServer), replicated or not, with one function, for a surface that shows them. It is
+// called through the notifier after a set, a reset or a put of any such row, and ONCE after each session begin and end,
+// when the layer is in its new state, even when no row changed (a client's begin holds no row yet, and an end skips the
+// rows a client never held). Any thread, once, at boot. A subscriber never sets a row.
+void SubscribeServerRows(void (*onChange)());
 
 // How a change notification reaches its thread: `post` is handed a task that calls the row's
 // subscribers. The game wires it to the game thread's queue at boot; a process that sets none
@@ -155,6 +160,11 @@ bool SessionLayerValue(const config_registry::StringRow& row, std::string& out);
 // every row it held tells its subscribers, so a consumer resolves the install's own value again.
 // Any thread. Idempotent: with nothing held and no role it logs nothing.
 void SessionLayerEnd();
+// What this process is in the session layer's own words: None (no session), Host, or Client. Set when a session's begin runs
+// (a client's connect starts it, before any row arrives) and cleared by the session-end seam, which a failed join runs too.
+// The one reader of "this peer is a client in a session". Any thread.
+enum class SessionSide : unsigned char { None, Host, Client };
+SessionSide SessionLayerSide();
 // Game thread: the notify rows whose resolved value changed since the last take, in the order first
 // marked; a session's begin and end clear them.
 std::vector<const config_registry::Row*> TakePendingAnnouncements();

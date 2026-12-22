@@ -20,6 +20,10 @@ bool GetFloat(void* obj, const wchar_t* cls, const wchar_t* fn, float& out);
 bool GetString(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& out);
 bool GetText(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& out);
 
+// The game's own search test, lib_C::filterWidget: whether `name` holds every word of `prompt` (an empty prompt matches all).
+// `worldContext` is any live object of the world. False when the call could not be made, `match` then untouched.
+bool FilterWidget(void* worldContext, const wchar_t* name, const wchar_t* prompt, bool& match);
+
 std::string Narrow(const std::wstring& w);
 
 }  // namespace ui::mod_settings::calls

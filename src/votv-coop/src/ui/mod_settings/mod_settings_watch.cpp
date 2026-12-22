@@ -48,6 +48,11 @@ UE_FACT_FN(kMsBindsExit, "mod_settings", L"ui_keybinds_C",
            L"BndEvt__button_exit_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsBindsReset, "mod_settings", L"ui_keybinds_C",
            L"BndEvt__ui_keybinds_button_reset_K2Node_ComponentBoundEvent_1_OnButtonClickedEvent__DelegateSignature", Declared);
+UE_FACT_FN(kMsSearch, "mod_settings", L"ui_settings_C",
+           L"BndEvt__ui_settings_textbox_search_K2Node_ComponentBoundEvent_15_OnEditableTextBoxChangedEvent__DelegateSignature",
+           Declared);
+UE_FACT_FN(kMsHideAll, "mod_settings", L"ui_settings_C",
+           L"BndEvt__ui_settings_Button_93_K2Node_ComponentBoundEvent_16_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsCheck, "mod_settings", L"uicomp_settingsSlot_C",
            L"BndEvt__CheckBox_vres_K2Node_ComponentBoundEvent_1_OnCheckBoxComponentStateChanged__DelegateSignature", Declared);
 UE_FACT_FN(kMsFloatSlider, "mod_settings", L"uicomp_settingsSlot_C",
@@ -101,6 +106,8 @@ int32_t g_selectionOff = -1;
 void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     binds::OnSettingsMoved("the Settings button was pressed");
     ++Ev().startSeq;
+    // The rows that depend on the session follow the config's events from the first press on (a second call is a no-op).
+    SubscribeStates();
     void* screen = self ? NS::DonorField(self, L"umg_settings") : nullptr;
     if (!screen) {
         UE_LOGW("%s: the menu %p that opened Settings holds no umg_settings: no sections", kTag, self);
@@ -170,6 +177,16 @@ void OnBindsResetPost(void* /*self*/, void* /*function*/, void* /*params*/) { bi
 void OnResetPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnReset();
 }
+// The game's search box changed, or its Hide all was pressed: the game's handler has run on its own areas and rows. Our rows are
+// NOT in the screen's `searchElements`, on purpose: the game walks that array for its "I'm feeling lucky" button and calls
+// triggerRandom on every element of it, so rows of ours in it would be given random values (online services, your address,
+// cheats for players). Ours are filtered here with the game's own test instead, in the one state pass.
+void OnSearchPost(void* self, void* /*function*/, void* /*params*/) {
+    if (Sec().settings.Is(self)) OnSearchChanged();
+}
+void OnHideAllPost(void* self, void* /*function*/, void* /*params*/) {
+    if (Sec().settings.Is(self)) OnHideAll();
+}
 
 // One observer: Pending until its class is loaded and the registration is made, then Live, or Dead for good.
 enum class State : uint8_t { Pending, Live, Dead };
@@ -189,6 +206,8 @@ W g_w[] = {
     {kMsBinds,       "ui_settings_C.button_binds",          &OnBindsPost},
     {kMsBindsExit,   "ui_keybinds_C.button_exit",           &OnBindsExitPost},
     {kMsBindsReset,  "ui_keybinds_C.button_reset",          &OnBindsResetPost},
+    {kMsSearch,      "ui_settings_C.textbox_search",        &OnSearchPost},
+    {kMsHideAll,     "ui_settings_C.Button_93",             &OnHideAllPost},
     {kMsCheck,       "uicomp_settingsSlot_C.checkbox",      &OnRowPost},
     {kMsFloatSlider, "uicomp_settingsSlot_C.float slider",  &OnRowPost},
     {kMsCombo,       "uicomp_settingsSlot_C.combo",         &OnComboPost},

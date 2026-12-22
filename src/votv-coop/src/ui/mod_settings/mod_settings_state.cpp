@@ -1,0 +1,215 @@
+// ui/mod_settings/mod_settings_state.cpp -- what each row of the mod's sections shows and allows, in ONE pass (ApplyStates). The
+// rule is StateFor (mod_settings_detail.h), a pure function of the session's side and what the row's config declares; this file is
+// the only place that applies it, and the game's search box is read here too, so a row has exactly one writer of its
+// visibility per pass. See ui/mod_settings/mod_settings.h. Game thread.
+
+#include "ui/mod_settings/mod_settings.h"
+
+#include "mod_settings_detail.h"
+#include "mod_settings_part.h"
+
+#include "coop/config/config.h"
+#include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <algorithm>
+#include <cstring>
+#include <iterator>
+#include <string>
+
+namespace ui::mod_settings {
+namespace detail {
+namespace {
+
+namespace CR = coop::config_registry;
+namespace NS = ui::native_screen;
+namespace E  = ue_wrap::engine;
+namespace U  = ue_wrap::umg;
+
+// ESlateVisibility, as the game's own search sets it on the rows it shows and hides.
+constexpr uint8_t kCollapsed = 1;
+constexpr uint8_t kSelfHitTestInvisible = 4;
+
+// The areas were opened by a search, so a cleared box folds them, as the game folds its own (expandedPostSearch).
+bool g_expandedBySearch = false;
+// A pass is running: a widget set from inside it is not a change, and the pass does not start another.
+bool g_applying = false;
+bool g_filling = false;
+
+// The text of the game's search box. The box counts as empty when its text is empty or is "None" in any case: the game turns the
+// text into an FName and tests it against "None" (ui_settings.cpp search()).
+std::wstring SearchQuery(void* settings) {
+    std::wstring text;
+    void* box = NS::DonorField(settings, L"textbox_search");
+    if (!calls::GetText(box, L"EditableTextBox", L"GetText", text)) {
+        UE_LOGW("%s: the search box could not be read: the rows show as with an empty box", kTag);
+        return {};
+    }
+    if (text.size() == 4 && (text[0] | 0x20) == L'n' && (text[1] | 0x20) == L'o' && (text[2] | 0x20) == L'n' && (text[3] | 0x20) == L'e')
+        return {};
+    return text;
+}
+
+void SetAllAreas(bool open) {
+    for (int s = 0; s < kSectionCount; ++s)
+        if (void* area = Sec().area[s].Get()) calls::SetBool(area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", open);
+}
+
+// A widget property is written only when the pass found it different from what it last wrote.
+void SetVisibility(void* widget, uint8_t& applied, uint8_t vis) {
+    if (applied == vis + 1) return;
+    E::SetWidgetVisibility(widget, vis);
+    applied = static_cast<uint8_t>(vis + 1);
+}
+
+}  // namespace
+
+RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
+    CR::RowScope scope = CR::RowScope::Machine;
+    if (!CR::ScopeOf(e.row, scope)) return {true, true};
+    return StateFor(side, scope);
+}
+
+RowState StateOf(const Entry& e, coop::config::SessionSide side) {
+    RowState own{true, true};
+    return part::State(e, own) ? own : ScopeState(e, side);
+}
+
+void ForgetApplied() {
+    Section& sec = Sec();
+    std::memset(sec.vis, 0, sizeof(sec.vis));
+    std::memset(sec.areaVis, 0, sizeof(sec.areaVis));
+    std::memset(sec.enabledSet, 0, sizeof(sec.enabledSet));
+    for (std::string& t : sec.shownToken) t.clear();
+}
+
+void FillShown(size_t i) {
+    if (g_filling) return;
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    if (i >= n) return;
+    g_filling = true;
+    std::string token = Sec().shownToken[i];
+    if (token.empty() && !StagedToken(i, token)) token = entries[i].read();
+    FillToken(i, token);
+    g_filling = false;
+}
+
+bool ApplyStates() {
+    Section& sec = Sec();
+    void* const settings = sec.settings.Get();
+    if (!sec.built || !settings || g_applying) return false;
+    g_applying = true;
+    part::Pass(true);
+    // The side is read once: every row of one pass is judged against the same session.
+    const coop::config::SessionSide side = coop::config::SessionLayerSide();
+    const std::wstring query = SearchQuery(settings);
+    const bool searching = !query.empty();
+    // A row's answer depends on its label and the text only, so it stands until the text changes (a slider drag asks nothing).
+    if (query != sec.filterQuery) {
+        sec.filterQuery = query;
+        std::fill(std::begin(sec.filterKnown), std::end(sec.filterKnown), false);
+    }
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    bool areaHasRow[kSectionCount] = {};
+    bool filterFailed = false;
+    for (size_t i = 0; i < n; ++i) {
+        void* const row = sec.row[i].Get();
+        if (!row) continue;
+        const RowState st = StateOf(entries[i], side);
+        // A row that has just become locked or hidden shows what the config holds, unless its state keeps the staged value.
+        const bool becameLocked = !st.enabled && !sec.locked[i];
+        sec.locked[i] = !st.enabled;
+        if (becameLocked && !st.keepStaged) {
+            DropStaged(i);
+            Fill(i);
+        }
+        // A state may ask for a token to be shown instead of the row's own value; the widget is filled when that changes.
+        const std::string want = st.token ? st.token : "";
+        if (want != sec.shownToken[i]) {
+            sec.shownToken[i] = want;
+            FillShown(i);
+        }
+        uint8_t vis = kCollapsed;
+        if (st.shown) {
+            vis = kSelfHitTestInvisible;
+            if (searching) {
+                if (!sec.filterKnown[i]) {
+                    bool match = true;
+                    if (!calls::FilterWidget(settings, LabelOf(entries[i]).c_str(), query.c_str(), match)) filterFailed = true;
+                    sec.filterMatch[i] = match;
+                    sec.filterKnown[i] = true;
+                }
+                if (!sec.filterMatch[i]) vis = kCollapsed;
+            }
+        }
+        SetVisibility(row, sec.vis[i], vis);
+        if (vis != kCollapsed) areaHasRow[entries[i].section] = true;
+        // The control and the label text stand disabled, the slot never: a disabled slot takes no hover, and the
+        // description is read on hover.
+        const uint8_t enabledNow = st.enabled ? 1 : 2;
+        if (sec.enabledSet[i] != enabledNow) {
+            U::SetWidgetEnabled(sec.ctl[i].Get(), st.enabled);
+            U::SetWidgetEnabled(NS::DonorField(row, L"textv"), st.enabled);
+            sec.enabledSet[i] = enabledNow;
+        }
+    }
+    if (filterFailed) UE_LOGW("%s: the game's search test could not be called: the rows show as matching", kTag);
+    // While a search text stands, an area with no visible row hides, as the game's own areas do (checkForVisibleSettings).
+    for (int s = 0; s < kSectionCount; ++s)
+        if (void* area = sec.area[s].Get())
+            SetVisibility(area, sec.areaVis[s], !searching || areaHasRow[s] ? kSelfHitTestInvisible : kCollapsed);
+    part::Pass(false);
+    g_applying = false;
+    return searching;
+}
+
+void OnServerRows() {
+    Section& sec = Sec();
+    if (!sec.built) return;
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    for (size_t i = 0; i < n; ++i) {
+        CR::RowScope scope = CR::RowScope::Machine;
+        if (!CR::ScopeOf(entries[i].row, scope) || !IsHostingScope(scope) || HasStaged(i)) continue;
+        if (entries[i].kind == Kind::Text) {
+            // The widget was filled with `textFilled` (FillToken): a value that is still that one leaves what is typed alone.
+            if (sec.textSeen[i] && sec.textFilled[i] == entries[i].read()) continue;
+        }
+        FillShown(i);
+    }
+    RefreshStates();
+}
+
+void OnSearchChanged() {
+    if (!Sec().built) return;
+    if (ApplyStates()) {
+        SetAllAreas(true);
+        g_expandedBySearch = true;
+    } else if (g_expandedBySearch) {
+        SetAllAreas(false);
+        g_expandedBySearch = false;
+    }
+}
+
+void OnHideAll() {
+    Section& sec = Sec();
+    if (!sec.built) return;
+    // The game's handler toggled its own areas to one state; ours take the state of one of them.
+    void* const misc = NS::DonorField(sec.settings.Get(), L"EA_misc");
+    if (misc) SetAllAreas(AreaExpanded(misc));
+}
+
+void SubscribeStates() { coop::config::SubscribeServerRows(&OnServerRows); }
+
+}  // namespace detail
+
+void RefreshStates() {
+    if (Built()) detail::ApplyStates();
+}
+
+}  // namespace ui::mod_settings

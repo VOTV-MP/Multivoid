@@ -1,4 +1,4 @@
-// ui/mod_settings/mod_settings_nameplates.h -- what the Nameplates section adds to the settings table: the gate that opens the
+// ui/mod_settings/mod_settings_nameplates.h -- what the Nameplates section adds to the settings table: the state that opens the
 // Custom rows only while the style is Custom, the Copy to Custom row, and the preview plate. A private header of ui/mod_settings
 // (src tree). Game thread.
 
@@ -15,15 +15,18 @@ bool AfterRow(size_t index, void* settings, void* body, const char** why);
 // Section `section` is filled: the Nameplates section ends with the preview. False, with why, when it could not be made.
 bool EndSection(int section, void* settings, void* body, const char** why);
 
-// The gate: row `index` is a Custom row that is closed (the staged style is not Custom), so a change of its widget stages nothing.
-// True too while the gate itself fills the widgets.
-bool Closed(size_t index);
-// A row of the section was staged (its widget changed): the gate follows a style change, and the preview follows any change.
+// The state of a Custom row, into `out`; false for any other row, which keeps the scope rule. Open while the shown style (staged,
+// else stored) is Custom, and then its own value; else closed, showing the shown style's value for it. The value staged for it is
+// kept through the closed time.
+bool ElementState(const Entry& e, RowState& out);
+// A row of the section was staged (its widget changed): the preview follows, and the Copy button.
 void OnStaged(size_t index);
-// Every row's widget was set from the config (or the stage was dropped): the gate and the preview follow.
+// Every row's widget was set from the config (or the stage was dropped): the Copy button and the preview follow.
 void OnFilled();
 // The sections were dropped: the held widgets are given up.
 void OnUnmade();
+// A state pass begins or ends: the shown style is read once for the pass's eleven rows.
+void OnPass(bool begin);
 
 // The section's hooks go into the shared layer's table (mod_settings_part.h), once, from the module on top at its install.
 void Register();

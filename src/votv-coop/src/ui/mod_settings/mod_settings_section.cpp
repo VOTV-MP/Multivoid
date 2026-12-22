@@ -61,11 +61,6 @@ std::vector<Option> g_options[kEntryCount];
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
-// The label a row shows: its msgid's translation, or a font row's role.
-std::wstring LabelOf(const Entry& e) {
-    return e.label ? Wide(l10n::T(e.label)) : Wide(ui::fonts::RoleLabel(static_cast<ui::fonts::Role>(e.role)));
-}
-
 // The fields the game's own begin() and set() would fill from its tree. The row's parent is the real screen, so its hover text
 // (the description) and its handlers' calls into the screen find an object. A slider's clamp is the game's own, on the integers
 // around the range; the stage clamps to the exact range.
@@ -206,6 +201,10 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
 
 }  // namespace
 
+std::wstring LabelOf(const Entry& e) {
+    return e.label ? Wide(l10n::T(e.label)) : Wide(ui::fonts::RoleLabel(static_cast<ui::fonts::Role>(e.role)));
+}
+
 // A widget of a Blueprint class made the way the game's own tree makes one; null when it was not.
 void* CreateWidget(void* owner, const wchar_t* className) {
     void* cls = R::FindClass(className);
@@ -287,6 +286,8 @@ void FillToken(size_t i, const std::string& token) {
         break;
     case Kind::Text:
         calls::SetText(ctl, L"EditableTextBox", L"SetText", L"InText", Wide(token.c_str()).c_str());  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+        sec.textFilled[i] = token;
+        sec.textSeen[i] = true;
         break;
     case Kind::Picture:
         profile::FillPicture(token);
@@ -296,7 +297,7 @@ void FillToken(size_t i, const std::string& token) {
 
 void FillAll() {
     for (size_t i = 0; i < kEntryCount; ++i) Fill(i);
-    part::Filled();   // the gate over the Custom rows and the preview follow what the rows now hold
+    part::Filled();   // the Copy button and the preview follow what the rows now hold
 }
 
 bool WidgetToken(size_t i, std::string& out) {

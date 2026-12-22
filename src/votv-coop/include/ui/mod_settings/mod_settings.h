@@ -55,6 +55,12 @@ void OnSettingsLeft(Observer fn);
 bool ExpandAreaOf(const coop::config_registry::Row* row);
 // The row's slot widget (the label, the description and the control together), or null; `nth` as Control's.
 void* RowWidget(const coop::config_registry::Row* row, size_t nth = 0);
+// The shown and enabled state of every row is set again from the rules that decide it (the session's side and what a row's config
+// declares, or a row's own state function), together with the search box's filter. A no-op while no sections stand. It sets
+// states only, never a value. The config's own events (a row changed, a session began or ended), the screen's opening and a
+// row's value being staged, applied, dropped or reset call it; an owner whose state no config row announces calls it from its own
+// event. Game thread.
+void RefreshStates();
 
 // ---- for the drill ----
 
@@ -161,7 +167,7 @@ void* NameplateCopyButton();
 void* NameplatePreviewBox();
 // The widget of `row` takes `token` and its change handler runs, as a player's pick does (false when the row is not in the table).
 bool  DevNameplatePick(const coop::config_registry::Row* row, const std::string& token);
-// Dev: while on, the gate over the Custom rows never closes, so a closed row stages its change (the nameplates arm's red step).
+// Dev: while on, a closed Custom row stays enabled, so it stages its change (the nameplates arm's red step).
 void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.
 void  DevDropStage();
