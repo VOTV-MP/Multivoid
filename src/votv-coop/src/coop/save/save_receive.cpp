@@ -327,7 +327,8 @@ void CleanupStaleSlotsAtBoot() {
     if (dir.empty()) return;
     std::error_code ec;
     const auto now = fs::file_time_type::clock::now();
-    for (const auto& e : fs::directory_iterator(dir, ec)) {
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::directory_entry& e = *it;
         const std::wstring name = e.path().filename().wstring();
         // The zcoop_ prefix covers the slots and the bulk stage files (zcoop_<pid>.bulk-<conn>-<id>.stage).
         if (name.rfind(L"zcoop_", 0) != 0) continue;
@@ -336,8 +337,9 @@ void CleanupStaleSlotsAtBoot() {
         if (pid != 0 && atomic_file::ProcessRunning(pid)) continue;
         // Age-gated: the host's scratch (zcoop_hostxfer) names no process, and its sibling may be mid-capture; only
         // leftovers over an hour old are swept.
-        const auto mt = fs::last_write_time(e.path(), ec);
-        if (ec) continue;
+        std::error_code entryEc;
+        const auto mt = fs::last_write_time(e.path(), entryEc);
+        if (entryEc) continue;
         if (now - mt > std::chrono::hours(1)) DeleteFileLogged(e.path());
     }
 }
