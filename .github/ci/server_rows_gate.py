@@ -4,7 +4,7 @@ Settings screen, and every control of that section names such a rule.
 
 WHY THIS EXISTS. A server rule (a registry row with kRowServer) that carries a label (CFG_LABEL) is a
 rule the host is meant to change from a screen. Settings > Multiplayer: Server draws exactly the rows
-that mod_settings_rows.inc lists as MS_SERVER_CHECK / _ENUM / _METRES / _TEXT, taking label and
+that mod_settings_rows.inc lists as MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT, taking label and
 description from the registry. A new labelled server rule with no line there would reach no screen
 at all, and nothing would say so: the host would find it only by reading the registry. The reverse
 is as wrong: a line that names a row the registry does not label as a server rule would draw a
@@ -34,7 +34,7 @@ TABLE = pathlib.Path("src/votv-coop/include/ui/mod_settings/mod_settings_rows.in
 
 FLAGS = re.compile(r"CFG_ROWFLAGS\(\s*(\w+)\s*,([^)]*)\)")
 LABEL = re.compile(r"CFG_LABEL\(\s*(\w+)\s*,")
-LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|TEXT)\(\s*(\w+)\s*,")
+LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT)\(\s*(\w+)\s*,")
 
 
 def code_of(path):

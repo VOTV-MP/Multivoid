@@ -727,6 +727,11 @@ msgstr "任何人"
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr "任何拿到此加入码的人都能找到你的游戏；如果是开放端口游戏，还能得到它的地址。只给朋友。"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "April Fools"
+msgstr "愚人节"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Ariral"
@@ -842,6 +847,11 @@ msgstr "传送到我这里"
 msgid "Building is done by the host for now."
 msgstr "目前建造由房主负责。"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "By the date"
+msgstr "按日期"
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -881,6 +891,11 @@ msgstr "检查更新"
 #, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "正在把你保存的按键绑定与游戏的按键核对..."
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Christmas"
+msgstr "圣诞节"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1284,6 +1299,11 @@ msgstr "重复的设置，值不同"
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr "游戏中的玩家越多，每名玩家变饿得越慢（两名玩家时约为正常速度的四分之三，四名玩家时略高于一半），所以人多时不需要一大堆食物。体力和睡眠不变。默认关闭。"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Easter"
+msgstr "复活节"
+
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "Economy"
@@ -1468,6 +1488,11 @@ msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Sh
 msgid "HUD stats"
 msgstr "状态数值"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Halloween"
+msgstr "万圣节"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Health"
@@ -1509,6 +1534,11 @@ msgid ""
 msgstr ""
 "按住按键，即可在任意距离通过杂音向所有玩家喊话。\n"
 "房主的游戏进行事件期间，电台会被干扰：没有人能听到。"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Holidays"
+msgstr "节日"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
@@ -2040,7 +2070,7 @@ msgstr "目前没有服务器"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/mod_settings/mod_settings_server.cpp
 #, fuzzy
 msgid "None"
 msgstr "无"
@@ -4090,6 +4120,11 @@ msgstr "服务器列表是否显示谁正在这个服务器上玩，以及按名
 #, fuzzy
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效。"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
+msgstr "世界处于哪些节日,对所有玩家生效,与他们自己电脑上的日期无关。“按日期”使用房主电脑的日期。房主的世界会立即采用更改,已摆放的内容除外。已在游戏中的玩家在下次加入时采用。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."

@@ -27,7 +27,7 @@ player.
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
 | Skin change messages | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |
-| (no label; set in chat) | `world.holidays` | The holidays the world is in: `auto` (the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
+| Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
 | Fallen players fall as the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |
@@ -109,7 +109,7 @@ rows are not listed one by one here.
   Player limit, Show player names in the server list and search and Server description host settings.
   For the host the rows are editable and a change is Applied with the game's Apply; a joiner does not
   see the section. The game's Reset all leaves them as they are. The same changes can be typed in chat
-  as `/set <key> <value>` and `/reset <key>`, which also reaches `world.holidays`. Most changes apply to
+  as `/set <key> <value>` and `/reset <key>`. Most changes apply to
   the session at once (a few, such as Allow other builds, from the next join) and are kept as your own
   value for the games you host next.
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save

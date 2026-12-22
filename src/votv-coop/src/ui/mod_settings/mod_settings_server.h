@@ -45,6 +45,29 @@ struct Metres {
     static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
 };
 
+// The value of a string combo's row as one of its words: no spaces round it, in lower case (the game reads the holidays so), and
+// a blank one is "auto", the row's default. A set of several names keeps its names, in lower case.
+inline std::string Word(const std::string& stored) {
+    const size_t b = stored.find_first_not_of(" \t");
+    if (b == std::string::npos) return "auto";
+    const size_t e = stored.find_last_not_of(" \t");
+    std::string w = stored.substr(b, e - b + 1);
+    for (char& c : w)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return w;
+}
+
+// A string row shown as a combo. A joined player reads the session's value, as every row does. The host reads its own choice, the
+// value below the session layer: the session holds what the game resolved from it (the holidays' "by the date" is a set there),
+// and showing that would turn the choice into the set the game picked.
+template <const CR::StringRow& R>
+struct Pick {
+    static std::string Read() {
+        return Word(CF::SessionLayerSide() == CF::SessionSide::Client ? CF::ResolveString(R) : CF::ResolveStringBelowSession(R));
+    }
+    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+};
+
 template <const CR::StringRow& R>
 struct Text {
     static std::string Read() { return CF::ResolveString(R); }
@@ -57,6 +80,9 @@ void OptionsSleep(std::vector<Option>& out);
 // The distances 10, 25, 48, 100 and 200 m, the row's current value as one more choice in its place when it is none of them, and
 // Unlimited (the row's 0) last. It runs at every fill, so the extra choice leaves with the value.
 void OptionsRange(std::vector<Option>& out);
+// By the date, None and the four holidays; a value that is none of these (several names) is one more choice, its
+// label the names joined by ", ". It runs at every fill, so the extra choice leaves with the value.
+void OptionsHolidays(std::vector<Option>& out);
 
 // The line at the head of the section, by the session's side: its msgid, null for a Client (the section is not shown to one).
 const char* Head(CF::SessionSide side);

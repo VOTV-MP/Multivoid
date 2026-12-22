@@ -740,6 +740,11 @@ msgstr "Любой"
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr "Любой, у кого есть этот код, может найти вашу игру, а для игры с открытым портом — и её адрес. Давайте его только друзьям."
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "April Fools"
+msgstr "День дурака"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Ariral"
@@ -855,6 +860,11 @@ msgstr "Перенести ко мне"
 msgid "Building is done by the host for now."
 msgstr "Пока строит только хост."
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "By the date"
+msgstr "По дате"
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -894,6 +904,11 @@ msgstr "Проверить обновления"
 #, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "Сверяем сохранённые назначения клавиш с клавишами игры..."
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Christmas"
+msgstr "Рождество"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1301,6 +1316,11 @@ msgstr "Повторяющиеся настройки с разными знач
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr "Каждый игрок голодает тем медленнее, чем больше игроков в игре (примерно три четверти обычной скорости для двоих, чуть больше половины для четверых), поэтому большой компании не нужна такая же гора еды. Выносливость и сон не меняются. По умолчанию выключено."
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Easter"
+msgstr "Пасха"
+
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "Economy"
@@ -1486,6 +1506,11 @@ msgstr "HOME тоже переключает. WASD -- движение, Space и
 msgid "HUD stats"
 msgstr "Статы HUD"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Halloween"
+msgstr "Хэллоуин"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Health"
@@ -1527,6 +1552,11 @@ msgid ""
 msgstr ""
 "Удерживайте клавишу, чтобы говорить со всеми игроками сразу, на любом расстоянии, через помехи.\n"
 "Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Holidays"
+msgstr "Праздники"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 #, fuzzy
@@ -2063,7 +2093,7 @@ msgstr "Сейчас серверов нет"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "В реестре пока никого нет (игроки записываются при подключении)."
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/mod_settings/mod_settings_server.cpp
 #, fuzzy
 msgid "None"
 msgstr "Нет"
@@ -4129,6 +4159,11 @@ msgstr "Показывает ли список серверов, кто игра
 #, fuzzy
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr "Показывает ли список серверов ваше имя рядом с сервером, на котором вы играете, и может ли поиск по имени вас найти. Настройка самого сервера тоже действует: ваше имя показывается, только если разрешают оба. Она отправляется при входе, поэтому изменение вступит в силу со следующего входа."
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
+msgstr "Какие праздники идут в мире у всех игроков, какая бы дата ни стояла на их ПК. «По дате» берёт дату ПК хоста. Мир хоста принимает изменение сразу, кроме уже расставленного. Игроки, которые уже в игре, получают его при следующем входе."
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."

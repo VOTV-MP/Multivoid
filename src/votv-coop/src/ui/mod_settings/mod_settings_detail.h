@@ -132,6 +132,7 @@ enum SectionId : int {
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
 #define MS_SERVER_METRES(...)
+#define MS_SERVER_PICK(...)
 #define MS_SERVER_TEXT(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
@@ -151,6 +152,7 @@ enum SectionId : int {
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
+#undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
     kSectionCount
 };
@@ -173,6 +175,7 @@ enum : size_t {
 #define MS_SERVER_CHECK(...) + 1
 #define MS_SERVER_ENUM(...) + 1
 #define MS_SERVER_METRES(...) + 1
+#define MS_SERVER_PICK(...) + 1
 #define MS_SERVER_TEXT(...) + 1
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
@@ -192,6 +195,7 @@ enum : size_t {
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
+#undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
 };
 

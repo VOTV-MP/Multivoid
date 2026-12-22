@@ -47,6 +47,31 @@ void OptionsRange(std::vector<Option>& out) {
     out.push_back({"0", Wide(l10n::T("Unlimited"))});
 }
 
+void OptionsHolidays(std::vector<Option>& out) {
+    out.push_back({"auto", Wide(l10n::T("By the date"))});
+    out.push_back({"none", Wide(l10n::T("None"))});
+    out.push_back({"halloween", Wide(l10n::T("Halloween"))});
+    out.push_back({"christmas", Wide(l10n::T("Christmas"))});
+    out.push_back({"easter", Wide(l10n::T("Easter"))});
+    out.push_back({"april1st", Wide(l10n::T("April Fools"))});
+    const std::string now = Pick<CR::rows::world_holidays>::Read();
+    if (now.empty() || std::any_of(out.begin(), out.end(), [&](const Option& o) { return o.token == now; })) return;
+    std::string names;
+    size_t from = 0;
+    while (from <= now.size()) {
+        size_t comma = now.find(',', from);
+        if (comma == std::string::npos) comma = now.size();
+        const size_t b = now.find_first_not_of(' ', from);
+        const size_t e = now.find_last_not_of(' ', comma == 0 ? 0 : comma - 1);
+        if (b != std::string::npos && b < comma && e != std::string::npos && e >= b) {
+            if (!names.empty()) names += ", ";
+            names.append(now, b, e - b + 1);
+        }
+        from = comma + 1;
+    }
+    out.push_back({now, Wide(names.c_str())});
+}
+
 // The line at the head of the section, by the session's side: a msgid, or null for a Client, who sees none of the section.
 const char* Head(CF::SessionSide side) {
     switch (side) {

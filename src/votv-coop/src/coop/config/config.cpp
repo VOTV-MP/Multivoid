@@ -534,6 +534,12 @@ std::string ResolveString(const config_registry::StringRow& h) {
     return raw;
 }
 
+std::string ResolveStringBelowSession(const config_registry::StringRow& h) {
+    std::string raw;
+    internal::RawBelowSession(internal::LiveIniPath(), h.row, raw);
+    return raw;
+}
+
 // The answering layer's own text, not a canonical print: a client resolves the same bytes through
 // the same reader as the host, so the two agree on the value.
 std::string EffectiveText(const config_registry::Row& row) {

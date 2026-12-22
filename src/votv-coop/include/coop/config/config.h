@@ -208,6 +208,10 @@ FailClosedRead ResolveFailClosed(const config_registry::FailClosedEnumRow& row, 
 // then a value set while the game runs (the runtime layer), then the environment variable, then
 // the ini value, then the row default; no validation.
 std::string ResolveString(const config_registry::StringRow& row);
+// A string row's value with no session layer: the runtime layer, the environment twin, the ini, the default. On the host in a
+// session it is what the host chose, where ResolveString answers what the session holds (a row the game resolves from its own
+// choice, as the holidays' "by the date", holds the resolved set there). Any thread.
+std::string ResolveStringBelowSession(const config_registry::StringRow& row);
 // The text every Resolve of this row starts from: the top layer that answers, or the default as
 // text. Any thread.
 std::string EffectiveText(const config_registry::Row& row);

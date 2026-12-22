@@ -221,6 +221,7 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
 #define MS_SERVER_METRES(...)
+#define MS_SERVER_PICK(...)
 #define MS_SERVER_TEXT(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
@@ -240,6 +241,7 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
+#undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
     };
     // The sections that open with a line of words (a head), once.
@@ -299,6 +301,7 @@ const Entry* Entries(size_t& count) {
 #define MS_SERVER_ENUM(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Enum<CR::rows::id>)
 #define MS_SERVER_METRES(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Metres<CR::rows::id>)
 #define MS_SERVER_TEXT(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, server::Text<CR::rows::id>)
+#define MS_SERVER_PICK(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Pick<CR::rows::id>)
     static const Entry kEntries[] = {
 #include "ui/mod_settings/mod_settings_rows.inc"
     };
@@ -322,6 +325,7 @@ const Entry* Entries(size_t& count) {
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
+#undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
     static_assert(sizeof(kEntries) / sizeof(kEntries[0]) == kEntryCount, "the table and its count read the same .inc");
     count = kEntryCount;

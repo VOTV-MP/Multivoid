@@ -680,6 +680,10 @@ msgstr ""
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "April Fools"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Ariral"
 msgstr ""
@@ -773,6 +777,10 @@ msgstr ""
 msgid "Building is done by the host for now."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "By the date"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
@@ -804,6 +812,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Checking your saved keybinds against the game's keys..."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Christmas"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1137,6 +1149,10 @@ msgstr ""
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Easter"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Economy"
 msgstr ""
@@ -1287,6 +1303,10 @@ msgstr ""
 msgid "HUD stats"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Halloween"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Health"
 msgstr ""
@@ -1319,6 +1339,10 @@ msgstr ""
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Holidays"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
@@ -1756,7 +1780,7 @@ msgstr ""
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/mod_settings/mod_settings_server.cpp
 msgid "None"
 msgstr ""
 
@@ -3437,6 +3461,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp

@@ -542,6 +542,9 @@ msgstr "[[Anyone]]"
 msgid "Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends."
 msgstr "[[Anyone with this code can find your game, and for an Open-port game, its address. Give it only to friends.]]"
 
+msgid "April Fools"
+msgstr "[[April Fools]]"
+
 msgid "Ariral"
 msgstr "[[Ariral]]"
 
@@ -612,6 +615,9 @@ msgstr "[[Bring them here]]"
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
 
+msgid "By the date"
+msgstr "[[By the date]]"
+
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
@@ -636,6 +642,9 @@ msgstr "[[Check for an update]]"
 
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "[[Checking your saved keybinds against the game's keys...]]"
+
+msgid "Christmas"
+msgstr "[[Christmas]]"
 
 msgid "Classic bar"
 msgstr "[[Classic bar]]"
@@ -887,6 +896,9 @@ msgstr "[[Duplicate settings with different values]]"
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr "[[Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default.]]"
 
+msgid "Easter"
+msgstr "[[Easter]]"
+
 msgid "Economy"
 msgstr "[[Economy]]"
 
@@ -1000,6 +1012,9 @@ msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fas
 msgid "HUD stats"
 msgstr "[[HUD stats]]"
 
+msgid "Halloween"
+msgstr "[[Halloween]]"
+
 msgid "Health"
 msgstr "[[Health]]"
 
@@ -1027,6 +1042,9 @@ msgid ""
 msgstr ""
 "[[Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it.]]"
+
+msgid "Holidays"
+msgstr "[[Holidays]]"
 
 msgid "Host"
 msgstr "[[Host]]"
@@ -2644,6 +2662,9 @@ msgstr "[[Whether the server list shows who is playing on this server, and a nam
 
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join.]]"
+
+msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
+msgstr "[[Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join.]]"
 
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
 msgstr "[[While it is muted, nobody hears you. A key for it can be set in Settings, under Binds.]]"
