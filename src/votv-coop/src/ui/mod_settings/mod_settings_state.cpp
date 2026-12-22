@@ -9,6 +9,8 @@
 #include "mod_settings_part.h"
 
 #include "coop/config/config.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
@@ -84,6 +86,7 @@ void ForgetApplied() {
     std::memset(sec.areaVis, 0, sizeof(sec.areaVis));
     std::memset(sec.enabledSet, 0, sizeof(sec.enabledSet));
     for (std::string& t : sec.shownToken) t.clear();
+    for (const char*& h : sec.headShown) h = nullptr;
 }
 
 void FillShown(size_t i) {
@@ -159,10 +162,21 @@ bool ApplyStates() {
         }
     }
     if (filterFailed) UE_LOGW("%s: the game's search test could not be called: the rows show as matching", kTag);
-    // While a search text stands, an area with no visible row hides, as the game's own areas do (checkForVisibleSettings).
+    // The head line of a section that has one follows the session's side.
+    size_t nSections = 0;
+    const SectionInfo* sections = Sections(nSections);
+    for (int s = 0; s < kSectionCount; ++s) {
+        void* const head = sections[s].head ? sec.head[s].Get() : nullptr;
+        if (!head) continue;
+        const char* const msgid = sections[s].head(side);
+        if (!msgid || msgid == sec.headShown[s]) continue;   // a client sees none of a hosting section, so no line
+        E::SetWidgetText(head, coop::text::FromUtf8Lossy(l10n::T(msgid)).c_str());
+        sec.headShown[s] = msgid;
+    }
+    // An area with no visible row is collapsed, with a search text or without: so the Server section leaves a guest's screen whole.
     for (int s = 0; s < kSectionCount; ++s)
         if (void* area = sec.area[s].Get())
-            SetVisibility(area, sec.areaVis[s], !searching || areaHasRow[s] ? kSelfHitTestInvisible : kCollapsed);
+            SetVisibility(area, sec.areaVis[s], areaHasRow[s] ? kSelfHitTestInvisible : kCollapsed);
     part::Pass(false);
     g_applying = false;
     return searching;

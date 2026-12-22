@@ -241,10 +241,10 @@ void Render() {
     ImGui::SameLine();
     ImGui::TextDisabled("%s", l10n::T("Read-only. The host's save sets the rules for everyone."));
     ui::f1_search::Anchor("rules");
-    // Administration is the host's page (the nav tree's HostRole gate): a client is not pointed at it.
+    // The Server section is the host's (a client in a session sees none of its rows): a client is not pointed at it.
     if (coop::roster::LocalIsHost())
-        ImGui::TextDisabled("%s", l10n::T("Coop settings (player limit, sleep speed-up, cheats) are under Administration > "
-                                          "Server settings."));
+        ImGui::TextDisabled("%s", l10n::T("Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: "
+                                          "Server."));
 
     static View s_view;       // render thread only
     static int  s_viewGen = 0;

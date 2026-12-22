@@ -162,6 +162,12 @@ jobs:
       - name: Log person gate (a log line that prints a person's name or written text marks it; the list of exceptions only shrinks)
         run: python3 .github/ci/log_person_gate.py
 
+      - name: Server rows gate drill
+        run: python3 .github/ci/server_rows_gate_drill.py
+
+      - name: Server rows gate (every labelled server rule has its control in Settings, and every control a rule)
+        run: python3 .github/ci/server_rows_gate.py
+
       - name: Workflow expression gate (a run script reads its values through env, never a pasted expression)
         run: python3 .github/ci/workflow_expr_gate.py
 

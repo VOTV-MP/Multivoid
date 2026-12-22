@@ -1,17 +1,18 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Five sections ("Multiplayer: Profile", "Multiplayer: General", "Multiplayer: Voice chat", "Multiplayer: Interface",
-// "Multiplayer: Nameplates"), each a header cloned from the game's Misc section over rows
+// Six sections ("Multiplayer: Profile", "Multiplayer: General", "Multiplayer: Server", "Multiplayer: Voice chat",
+// "Multiplayer: Interface", "Multiplayer: Nameplates"), each a header cloned from the game's Misc section over rows
 // that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
 // the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
 // writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
-// its default. A row carries a variableIndex no game switch has, so the game's settingsCopy is never written. The sections are added
-// when the player presses Settings, not when the screen is made; the press, the rows and Apply, Back and Reset are followed by
-// process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold. The one exception is the
-// game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind and gen are called by name
-// inside its graphs, so the gate is held from the Binds button until the screen is left (its Back, the game's Escape, the pause
-// menu closing, a world change). Principle 7: the engine only through ue_wrap, the config only through the rows' own writers.
-//
+// its default but the player's own choices and the host's rules (a row's state: mod_settings_state.cpp). A row carries a
+// variableIndex no game switch has, so the game's settingsCopy is never written. The sections are added when the player presses
+// Settings, not when the screen is made; the press, the rows and Apply, Back and Reset are followed by process-event post observers
+// on their widget-delegate handlers, with no poll and no script-gate hold. The one exception is the game's Binds screen, which lists
+// the mod's four voice keys (mod_settings_binds_*): the game's setBind and gen are called by name inside its graphs, so the gate is
+// held from the Binds button until the screen is left (its Back, the game's Escape, the pause menu closing, a world change).
+// Principle 7: the engine only through ue_wrap, the config only through the rows' own writers.
+
 // The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
 #pragma once

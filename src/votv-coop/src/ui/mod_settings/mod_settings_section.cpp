@@ -143,6 +143,18 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, changed, why);
 }
 
+// The line of words at the head of a section's body: made empty and wrapping; the state pass sets its text by the session's side.
+bool MakeHead(int s, void* body, const char** why) {
+    void* const text = NS::Spawn(L"TextBlock", body);
+    if (!text || !U::StyleTextBlock(text, 14, NS::Text(), 0, U::FontFace::Ui) || !U::SetAutoWrapText(text, true) ||
+        !U::AddChild(body, text)) {
+        *why = "a section's head line could not be made";
+        return false;
+    }
+    Sec().head[s].Set(text);
+    return true;
+}
+
 // One section: the area, its header and body spawned, styled like the game's, filled with its rows and attached to the scroll box.
 bool MakeSection(int s, void* settings, void* scroll, ChangedFn changed, const char** why) {
     Section& sec = Sec();
@@ -151,6 +163,7 @@ bool MakeSection(int s, void* settings, void* scroll, ChangedFn changed, const c
     const SectionInfo* sections = Sections(nSections);
     Area a;
     if (!BeginArea(settings, L"EA_misc", scroll, Wide(l10n::Tc(kSectionCtx, sections[s].header)), a, why)) return false;
+    if (sections[s].head && !MakeHead(s, a.body, why)) return false;
     for (size_t i = 0; i < n; ++i) {
         if (entries[i].section != s) continue;
         if (!MakeRow(i, entries[i], settings, a.body, changed, why)) return false;

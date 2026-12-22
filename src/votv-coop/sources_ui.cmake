@@ -24,7 +24,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/custom_content_pane.cpp
     src/ui/admin_panel.cpp
     src/ui/bug_report_pane.cpp
-    src/ui/server_settings_pane.cpp
     src/ui/world_rules_panel.cpp
     src/ui/help_marker.cpp
     src/ui/status_label.cpp
@@ -57,6 +56,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_profile.cpp
     src/ui/mod_settings/mod_settings_nameplates.cpp
     src/ui/mod_settings/mod_settings_rows.cpp
+    src/ui/mod_settings/mod_settings_server.cpp
     src/ui/mod_settings/mod_settings_section.cpp
     src/ui/mod_settings/mod_settings_stage.cpp
     src/ui/mod_settings/mod_settings_staged.cpp

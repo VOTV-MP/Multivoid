@@ -57,7 +57,7 @@ the players live by.
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
 | (no label; ini only) | `net.reliable_rate` | How many messages a second one player may send over time. A player past both is disconnected. |
 
-Allow other builds is the one host value that is also sent to joiners; no page shows it to them.
+Allow other builds and Player limit are the host values that are also sent to joiners; a joiner does not see the Server section in Settings.
 "ini only" means the setting lives in `multivoid.ini` in the mod's folder and has no page.
 
 ## Your player choices
@@ -87,11 +87,11 @@ rows are not listed one by one here.
 
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
-  game: the Server settings page is the host's. The page does not list the rules to joiners. Voice
-  range is the one rule shown to you: the Voice chat panel (press `V`) reads "Voice range: ... (set
-  by the host)". Let players use cheats shows up as the Items, Economy and Events pages under Player
-  tools when it is on.
-- **Host settings.** They are the host's alone and joiners do not see them.
+  game: Settings > Multiplayer: Server is not shown to you while you are joined, and comes back when you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the
+  host)". Let players use cheats shows up as the Items, Economy and Events pages under Player tools
+  when it is on.
+- **Host settings.** They are the host's alone and joiners do not see them, except Allow other builds
+  and Player limit.
 - **Player choices.** They are yours. The host checks a name and a skin when you join, and can remove
   a player; the table above says which rows have a limit today.
 - **The game's own rules.** The rules in the save's game settings travel with the save, so you play
@@ -99,17 +99,19 @@ rows are not listed one by one here.
 
 ## Where they live
 
-- **Settings** (the game's own screen, from the main menu or the pause menu), the mod's four
+- **Settings** (the game's own screen, from the main menu or the pause menu), the mod's
   sections. Multiplayer: Profile: your name, skin, name colour, the two name toggles. Multiplayer:
-  General: custom content, your address, language and the chat toggles. Multiplayer: Voice chat: talk
-  mode, microphone and volumes. Multiplayer: Interface: size, network stats, fonts. These hold your
-  player choices and your own machine settings.
-- **F1 > Administration > Server settings**, while you host: every server rule that has a label,
-  and the Allow other builds, Player limit, Show player names in the server list and search and
-  Server description host settings. The same changes can be typed in chat as `/set <key> <value>`
-  and `/reset <key>`, which also reaches `world.holidays`. Most changes apply to the session at once
-  (a few, such as Allow other builds, from the next join) and are kept as your own value for the
-  games you host next.
+  General: custom content, your address, language and the chat toggles. Multiplayer: Server: the
+  server rules and host settings below. Multiplayer: Voice chat: talk mode, microphone and volumes.
+  Multiplayer: Interface: size, network stats, fonts. Multiplayer: Nameplates: the style of the plate
+  over another player. Apart from Server, these hold your player choices and your own machine settings.
+- **Settings > Multiplayer: Server**: every server rule that has a label, and the Allow other builds,
+  Player limit, Show player names in the server list and search and Server description host settings.
+  For the host the rows are editable and a change is Applied with the game's Apply; a joiner does not
+  see the section. The game's Reset all leaves them as they are. The same changes can be typed in chat
+  as `/set <key> <value>` and `/reset <key>`, which also reaches `world.holidays`. Most changes apply to
+  the session at once (a few, such as Allow other builds, from the next join) and are kept as your own
+  value for the games you host next.
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.
@@ -117,7 +119,7 @@ rows are not listed one by one here.
 
 ## Example: voice range
 
-The host sets Voice range to 3000 in Server settings. Every player now hears others by that range,
+The host sets Voice range to 30 m in Settings > Multiplayer: Server. Every player now hears others by that range,
 each on their own machine, and a joiner sees "Voice range: 3000 cm (set by the host)". A joiner
 cannot change it, and the value they had in their own file comes back when they leave. What stays
 theirs: Talk mode and Microphone boost are their player choices, and Microphone, Voice activation

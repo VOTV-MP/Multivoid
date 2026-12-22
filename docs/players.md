@@ -366,7 +366,7 @@ with the map. `untitled_untitled`'s hook check counts a hook in the map only, no
 Its ATV and `untitled_219`'s day-night cycle, copies of the world's own, are removed or held.
 
 The host can close the backrooms for everyone: "Allow the backrooms" (`world.backrooms`, on by
-default) in F1's `Administration > Server settings`, or `/set world.backrooms 0`. Off, every peer
+default) in the game's Settings under "Multiplayer: Server", or `/set world.backrooms 0`. Off, every peer
 answers the game's own clip check no for its own player, so no clip is taken and no trip is
 sent (the game rewrites `backroomsEnabled` itself, so the mod answers the check, which is the one
 place that reads it, and writes nothing into the game's state); a clip already past the check
@@ -494,8 +494,8 @@ The host's server settings -- today the voice range, `voice.distance_cm`, in cen
 ([join.md](join.md)), and "Allow the backrooms", `world.backrooms` (see "Another map: the
 backrooms" above) -- change with
 `/set <setting> <value>` and go back to their default with `/reset <setting>`; every peer follows
-at once. When a server setting such as the voice range changes, every player's chat says so. F1's
-`Administration > Server settings` draws each of them and runs those same lines. A
+at once. When a server setting such as the voice range changes, every player's chat says so. The game's Settings
+section "Multiplayer: Server" shows each of them and writes them the same way. A
 friend given `multivoid.set` in the permission files can change them too: their line runs on the
 host. A setting that holds a password is never set or shown by command.
 
@@ -503,7 +503,7 @@ host. A setting that holds a password is never set or shown by command.
 
 The host's F1 **Host tools** (Items, Economy, Events, Entities, Time and weather; see [ui.md](ui.md)) are the host's alone. The
 server setting "Let players use cheats", `net.allow_player_cheats`, is off by default; changed with `/set` or by the
-checkbox in Administration > Server settings, it persists with the host's other settings and tells every player when it
+checkbox in Settings > Multiplayer: Server, it persists with the host's other settings and tells every player when it
 changes. The host can also withhold the right from one player: the permission node `multivoid.dev.local.cheats` is
 granted by default and projected to each client like the other local grants (Source's `sv_cheats` is the master switch,
 MTA's per-right check the per-player layer). While the setting is on and the right is held, a client's menu offers

@@ -177,7 +177,7 @@ Administration > Players: restore vitals, bring to the host and go to a player, 
 A client sees
 **Player tools** instead: Myself (unstuck onto the nearest safe floor, the free camera and position readout when
 the host grants them) and, only while the host's setting "Let players use cheats" (`net.allow_player_cheats`,
-a replicated server row, off by default, also in Administration > Server settings) is on and the host has not withheld the
+a replicated server row, off by default, also in Settings > Multiplayer: Server) is on and the host has not withheld the
 right from that player, Teleport to the host and the same Items,
 Economy and Events panes. The panes call `coop/cheats/cheat_request`: the host's call runs at once; a client's
 is a `CheatRequest` the host checks and runs ([players.md](players.md)), so a client never writes the world.
@@ -359,7 +359,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/admin_panel`, `ui/bug_report_pane`, `ui/config_review_panel` |
 | the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`) and the network stats drill (`netstats_drill`, two players) |

@@ -376,9 +376,8 @@ CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
     "Master playback volume multiplier for incoming voice.")
 CFG_SCOPE(voice_volume, Machine)
 CFG_FLOAT(voice_distance_cm, "voice.distance_cm", "voice", 4800.0f, 0, 1000000, nullptr,
-    L10N_MARK("Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper "
-    "stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the "
-    "host's to choose."))
+    L10N_MARK("How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set "
+    "command takes centimetres, 0 for unlimited."))
 CFG_SCOPE(voice_distance_cm, Server)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_distance_cm, L10N_MARK("Voice range"))
@@ -389,7 +388,7 @@ CFG_SCOPE(chat_skin_changes, Server)
 CFG_ROWFLAGS(chat_skin_changes, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_skin_changes, L10N_MARK("Skin change messages"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",
-    L10N_MARK("Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs "
+    L10N_MARK("Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs "
     "the official one, the official build when this server runs a modified one. Applies to the next joins; players "
     "already in stay."))
 CFG_SCOPE(net_allow_other_builds, Host)
@@ -443,10 +442,10 @@ CFG_SCOPE(net_hunger_shared, Server)
 CFG_ROWFLAGS(net_hunger_shared, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_hunger_shared, L10N_MARK("Slower hunger in larger groups"))
 CFG_ENUM(world_sleep_speedup, "world.sleep_speedup", "world", "everyone", "host|everyone|never", "VOTVCOOP_WORLD_SLEEP_SPEEDUP",
-    L10N_MARK("Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the "
-    "others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal "
-    "speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at "
-    "normal speed."))
+    L10N_MARK("Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single "
+    "player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, "
+    "and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; "
+    "every sleeper rests at normal speed."))
 CFG_SCOPE(world_sleep_speedup, Server)
 CFG_ROWFLAGS(world_sleep_speedup, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_sleep_speedup, L10N_MARK("Time speeds up while sleeping"))

@@ -120,7 +120,7 @@ void OnReset() {
     const Entry* entries = Entries(n);
     size_t reset = 0, kept = 0;
     for (size_t i = 0; i < n; ++i) {
-        if (!entries[i].reset) {   // a text row: what the player typed is theirs, and the game's Reset asks nothing
+        if (!entries[i].reset) {   // the player's own, or the host's rule: the game's Reset asks nothing
             ++kept;
             continue;
         }
@@ -131,7 +131,7 @@ void OnReset() {
     ForgetApplied();
     ApplyStates();
     ++Ev().resetSeq;
-    UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and kept %zu rows the player chose", kTag, reset,
+    UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and left %zu rows alone (the player's own text, and the host's rules)", kTag, reset,
             n - reset - kept, kept);
 }
 

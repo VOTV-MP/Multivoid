@@ -11,8 +11,8 @@
 //   MS_COLOUR_TEXT(row, section, label, desc)     the name colour as #RRGGBB, the config row's only writer; the pair stay in step
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
-// game's Reset sends every row to its default EXCEPT the text rows, the skin and colour of Multiplayer: Profile and the nameplate
-// Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT): Reset asks no confirmation, so what the player typed or chose stays theirs.
+// game's Reset sends every row to its default EXCEPT the text rows, the skin and colour of Multiplayer: Profile, the nameplate
+// Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the Server rows: Reset asks no confirmation, so what was chosen stays.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
@@ -72,6 +72,23 @@ MS_PICK(ui_language, kMultiplayer, L10N_MARK("Mod language"),
         L10N_MARK("The language of the mod's own text. Automatic follows your Windows display language. It applies the next "
                   "time you start the game."),
         OptionsLanguage)
+
+// The Server section: MS_SERVER_CHECK / _ENUM / _METRES / _TEXT (row, section[, options]) are a host's rules of the game, the
+// labelled server rows of the registry: label and description are the registry's own, and a change is written as /set writes it.
+// ENUM is a combo over an enum row, METRES a combo of distances over a float row (its token is centimetres), TEXT a text box.
+// server_rows_gate.py keeps these lines and the registry's labelled server rows the same set.
+MS_SECTION(kServer, L10N_MARK_C("settings section", "Multiplayer: Server"))
+MS_SERVER_ENUM(net_max_players, kServer, OptionsPlayerLimit)
+MS_SERVER_CHECK(net_allow_other_builds, kServer)
+MS_SERVER_CHECK(net_allow_player_cheats, kServer)
+MS_SERVER_ENUM(world_sleep_speedup, kServer, OptionsSleep)
+MS_SERVER_METRES(voice_distance_cm, kServer, OptionsRange)
+MS_SERVER_CHECK(net_hunger_shared, kServer)
+MS_SERVER_CHECK(world_backrooms, kServer)
+MS_SERVER_CHECK(world_ragdoll_plush, kServer)
+MS_SERVER_CHECK(chat_skin_changes, kServer)
+MS_SERVER_CHECK(net_list_names, kServer)
+MS_SERVER_TEXT(net_description, kServer)
 
 MS_SECTION(kVoice, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))
 MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),

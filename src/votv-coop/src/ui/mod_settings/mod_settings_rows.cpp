@@ -2,6 +2,7 @@
 // row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
 
 #include "mod_settings_profile.h"
+#include "mod_settings_server.h"
 
 #include "coop/config/config.h"
 #include "coop/session/session_manager.h"
@@ -202,8 +203,8 @@ void OptionsPlateBackdrop(std::vector<Option>& out) {
 }  // namespace
 
 const SectionInfo* Sections(size_t& count) {
-    static const SectionInfo kSections[] = {
-#define MS_SECTION(id, header) {header},
+    static SectionInfo kSections[] = {
+#define MS_SECTION(id, header) {header, nullptr},
 #define MS_CHECK(...)
 #define MS_FLOAT(...)
 #define MS_ENUM(...)
@@ -217,6 +218,10 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_COLOUR(...)
 #define MS_COLOUR_TEXT(...)
 #define MS_FONT(...)
+#define MS_SERVER_CHECK(...)
+#define MS_SERVER_ENUM(...)
+#define MS_SERVER_METRES(...)
+#define MS_SERVER_TEXT(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -232,7 +237,17 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_COLOUR
 #undef MS_COLOUR_TEXT
 #undef MS_FONT
+#undef MS_SERVER_CHECK
+#undef MS_SERVER_ENUM
+#undef MS_SERVER_METRES
+#undef MS_SERVER_TEXT
     };
+    // The sections that open with a line of words (a head), once.
+    static const bool headed = [] {
+        kSections[kServer].head = &server::Head;
+        return true;
+    }();
+    (void)headed;
     count = sizeof(kSections) / sizeof(kSections[0]);
     return kSections;
 }
@@ -276,6 +291,14 @@ const Entry* Entries(size_t& count) {
 #define MS_NICK(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, NickAccess)
 #define MS_FONT(id, role, sec, desc) \
     MS_ENTRY(Kind::Combo, sec, id, nullptr, desc, role, 0, 0, 0, &OptionsFonts, EnumAccess<CR::rows::id>)
+// The Server section's rows take the registry's own label and description, and have no reset: the game's Reset leaves them to the host.
+#define MS_SERVER_ENTRY(kind, sec, id, opts, ...)                                                                   \
+    {kind, sec, CR::rows::id.row, CR::RowLabel(CR::rows::id.row), CR::rows::id.row->desc, -1, 0, 0, 0, opts, \
+     &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
+#define MS_SERVER_CHECK(id, sec) MS_SERVER_ENTRY(Kind::Check, sec, id, nullptr, server::Flag<CR::rows::id>)
+#define MS_SERVER_ENUM(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Enum<CR::rows::id>)
+#define MS_SERVER_METRES(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Metres<CR::rows::id>)
+#define MS_SERVER_TEXT(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, server::Text<CR::rows::id>)
     static const Entry kEntries[] = {
 #include "ui/mod_settings/mod_settings_rows.inc"
     };
@@ -295,6 +318,11 @@ const Entry* Entries(size_t& count) {
 #undef MS_TEXT
 #undef MS_NICK
 #undef MS_FONT
+#undef MS_SERVER_ENTRY
+#undef MS_SERVER_CHECK
+#undef MS_SERVER_ENUM
+#undef MS_SERVER_METRES
+#undef MS_SERVER_TEXT
     static_assert(sizeof(kEntries) / sizeof(kEntries[0]) == kEntryCount, "the table and its count read the same .inc");
     count = kEntryCount;
     return kEntries;

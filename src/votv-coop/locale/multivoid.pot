@@ -473,6 +473,11 @@ msgstr ""
 msgid "%s can't be used now."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, c-format
+msgid "%s m"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%s server list address is not valid"
@@ -617,10 +622,6 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Allow the backrooms"
-msgstr ""
-
-#: src/ui/server_settings_pane.cpp
-msgid "Already at its default."
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -897,7 +898,7 @@ msgid "Continue anyway"
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
-msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+msgid "Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1176,6 +1177,10 @@ msgstr ""
 msgid "Every server is left out by your filters"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Everyone asleep"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Everyone in the registry is online."
 msgstr ""
@@ -1344,6 +1349,10 @@ msgstr ""
 msgid "Hosted with"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud other players' voices are."
 msgstr ""
@@ -1436,7 +1445,7 @@ msgid "Let players use cheats"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
+msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -1502,10 +1511,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes your microphone louder or quieter, in decibels."
-msgstr ""
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1648,6 +1653,10 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Needs a password"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Never"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1851,6 +1860,10 @@ msgstr ""
 
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
 msgid "Only the host can do this."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Only the host sleeping"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2129,11 +2142,6 @@ msgstr ""
 msgid "Report a bug"
 msgstr ""
 
-#: src/ui/server_settings_pane.cpp
-#, c-format
-msgid "Resets to %s."
-msgstr ""
-
 #: src/ui/admin_panel.cpp
 msgid "Restore everyone's vitals"
 msgstr ""
@@ -2254,10 +2262,6 @@ msgstr ""
 #: src/coop/session/server_settings_sync.cpp
 #, c-format
 msgid "Server setting changed: %1$s is now %2$s."
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Server settings"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -2500,10 +2504,6 @@ msgstr ""
 
 #: src/ui/chat_input.cpp
 msgid "Tab = complete, Up/Down = choose, click = pick"
-msgstr ""
-
-#: src/ui/server_settings_pane.cpp
-msgid "Takes effect at the next session."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3132,10 +3132,6 @@ msgstr ""
 msgid "This server has left the list"
 msgstr ""
 
-#: src/ui/server_settings_pane.cpp
-msgid "This server has no settings to change here."
-msgstr ""
-
 #: src/ui/server_browser_actions.cpp
 msgid "This server is full."
 msgstr ""
@@ -3285,6 +3281,10 @@ msgstr ""
 msgid "Unknown settings (nothing reads these)"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Unlimited"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Unstuck"
 msgstr ""
@@ -3305,6 +3305,10 @@ msgstr ""
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "Used when you host a game. Reset all does not change these."
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -3464,7 +3468,7 @@ msgid "Who may join"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -3537,6 +3541,10 @@ msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "You cannot draw on this board from here."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
@@ -3791,10 +3799,6 @@ msgstr ""
 msgid "duration"
 msgstr ""
 
-#: src/ui/server_settings_pane.cpp
-msgid "empty"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "event_crys"
 msgstr ""
@@ -3966,11 +3970,6 @@ msgstr ""
 
 #: src/coop/bug_report/report_files.cpp
 msgid "not present"
-msgstr ""
-
-#: src/ui/server_settings_pane.cpp
-#, c-format
-msgid "now: %s"
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -4278,11 +4277,6 @@ msgctxt "button"
 msgid "Host"
 msgstr ""
 
-#: src/ui/server_settings_pane.cpp
-msgctxt "f1"
-msgid "Apply"
-msgstr ""
-
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
 msgid "Ban"
@@ -4298,12 +4292,12 @@ msgctxt "f1"
 msgid "Cancel"
 msgstr ""
 
-#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/world_rules_panel.cpp
 msgctxt "f1"
 msgid "Off"
 msgstr ""
 
-#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/world_rules_panel.cpp
 msgctxt "f1"
 msgid "On"
 msgstr ""
@@ -4311,11 +4305,6 @@ msgstr ""
 #: src/ui/world_rules_panel.cpp
 msgctxt "f1"
 msgid "Refresh"
-msgstr ""
-
-#: src/ui/server_settings_pane.cpp
-msgctxt "f1"
-msgid "Reset"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -4466,6 +4455,11 @@ msgstr ""
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Server"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

@@ -473,6 +473,12 @@ msgstr "%s（你）"
 msgid "%s can't be used now."
 msgstr "%s 现在无法使用。"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, c-format
+#, fuzzy, c-format
+msgid "%s m"
+msgstr "%s 米"
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "%s server list address is not valid"
@@ -650,11 +656,6 @@ msgstr "允许其他版本"
 #, fuzzy
 msgid "Allow the backrooms"
 msgstr "允许进入后室"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "Already at its default."
-msgstr "已是默认值。"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -992,7 +993,8 @@ msgstr "仍然继续"
 
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
-msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+#| msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+msgid "Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server."
 msgstr "联机设置（玩家上限、睡眠加速、作弊）在「管理」>「服务器设置」里。"
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1332,6 +1334,11 @@ msgstr "事件"
 msgid "Every server is left out by your filters"
 msgstr "所有服务器都被你的筛选条件排除了"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Everyone asleep"
+msgstr "所有人都在睡觉"
+
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Everyone in the registry is online."
@@ -1538,6 +1545,11 @@ msgstr "房主工具"
 msgid "Hosted with"
 msgstr "开房方式"
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
+msgstr "语音能传多远。「不限」：所有人都能听到所有人，但耳语仍然只在近处可闻。/set 命令以厘米为单位，0 表示不限。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "How loud other players' voices are."
@@ -1651,7 +1663,8 @@ msgstr "允许玩家使用作弊"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
+#| msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
+msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr "允许 Multivoid 版本与这个服务器不同的玩家加入——服务器运行官方版本时允许非官方版本，服务器运行修改版时允许官方版本。对之后加入的人生效；已在房间里的玩家不受影响。"
 
 #: include/coop/config/config_registry_rows.inc
@@ -1732,11 +1745,6 @@ msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和
 #, fuzzy
 msgid "Makes your microphone louder or quieter, in decibels."
 msgstr "调大或调小你的麦克风音量，单位为分贝。"
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
-msgstr "语音最大可听距离，单位为厘米（4800 = 48 米）；0 = 不限（耳语仍只在附近）；会话中以房主的设置为准。1 到 99 的值近乎静音范围，由房主自行决定。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1910,6 +1918,11 @@ msgstr "房主更新 Multivoid 后才会显示名字"
 #, fuzzy
 msgid "Needs a password"
 msgstr "需要密码"
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Never"
+msgstr "从不"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -2156,6 +2169,11 @@ msgstr "在线服务：服务器列表、房间列表、中继"
 #, fuzzy
 msgid "Only the host can do this."
 msgstr "只有房主能这样做。"
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Only the host sleeping"
+msgstr "仅房主睡觉"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -2493,11 +2511,6 @@ msgstr "报告"
 msgid "Report a bug"
 msgstr "报告错误"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy, c-format
-msgid "Resets to %s."
-msgstr "重置为 %s。"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
@@ -2638,11 +2651,6 @@ msgstr "服务器密码"
 #, fuzzy, c-format
 msgid "Server setting changed: %1$s is now %2$s."
 msgstr "服务器设置已更改：%1$s 现在是 %2$s。"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Server settings"
-msgstr "服务器设置"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
@@ -2937,11 +2945,6 @@ msgstr "系统默认"
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "Takes effect at the next session."
-msgstr "下次会话生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
@@ -3714,11 +3717,6 @@ msgstr "这个服务器有自定义内容"
 msgid "This server has left the list"
 msgstr "这个服务器已离开列表"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "This server has no settings to change here."
-msgstr "这个服务器在这里没有可更改的设置。"
-
 #: src/ui/server_browser_actions.cpp
 #, fuzzy
 msgid "This server is full."
@@ -3904,6 +3902,11 @@ msgstr "UFO 投下一个油罐 + 猪"
 msgid "Unknown settings (nothing reads these)"
 msgstr "未知设置（没有任何东西读取它们）"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Unlimited"
+msgstr "不限"
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Unstuck"
@@ -3928,6 +3931,11 @@ msgstr "请把游戏更新到 VOTV %1$s。"
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Used when you host a game. Reset all does not change these."
+msgstr "在你创建游戏时使用。「全部重置」不会更改这些设置。"
 
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
@@ -4119,7 +4127,8 @@ msgstr "谁可以加入"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+#| msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr "谁睡觉会让世界加速。host：只有房主睡觉才会，和单人游戏一样，不管其他人在做什么。everyone：只有所有玩家都睡着时世界才加速，只要有人醒着或有人加入，就立刻恢复正常速度。never：谁睡觉都不会让世界加速；所有睡觉的人都以正常速度休息。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -4211,6 +4220,11 @@ msgstr "你从那里看不到那个"
 #, fuzzy
 msgid "You cannot draw on this board from here."
 msgstr "你在这里不能在这块板子上画画。"
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr "这些设置由你为自己的游戏决定。除非描述另有说明，更改会立即生效。「全部重置」不会更改这些设置。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
@@ -4519,11 +4533,6 @@ msgstr "掉落寿司和 enasus 便条"
 msgid "duration"
 msgstr "时长"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "empty"
-msgstr "空"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "event_crys"
@@ -4730,11 +4739,6 @@ msgstr "未被封禁"
 #, fuzzy
 msgid "not present"
 msgstr "不存在"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy, c-format
-msgid "now: %s"
-msgstr "当前：%s"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -5111,12 +5115,6 @@ msgctxt "button"
 msgid "Host"
 msgstr "创建游戏"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Apply"
-msgstr "应用"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgctxt "f1"
@@ -5134,13 +5132,13 @@ msgctxt "f1"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgctxt "f1"
 msgid "Off"
 msgstr "关"
 
-#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgctxt "f1"
 msgid "On"
@@ -5150,12 +5148,6 @@ msgstr "开"
 msgctxt "f1"
 msgid "Refresh"
 msgstr "刷新"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Reset"
-msgstr "重置"
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
@@ -5331,6 +5323,12 @@ msgstr "多人游戏：名牌"
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
 msgstr "多人游戏：个人资料"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgctxt "settings section"
+msgid "Multiplayer: Server"
+msgstr "多人游戏：服务器"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

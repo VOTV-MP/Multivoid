@@ -83,7 +83,7 @@ static_assert(!StateFor(S::Client, C::Server).keepStaged && StateFor(S::Client, 
 }  // namespace state_check
 
 // One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
-// number at the row's decimals, an enum or string token); `write` and `reset` are the writers the F1 pane of that row used. A row
+// number at the row's decimals, an enum or string token); `write` and `reset` are the row's writers. A row
 // with no `reset` (null) is one the game's Reset leaves: what the player typed or chose (a text row, a nameplate Custom row), or a
 // rule other players live under. `reset` says whether it set anything (a row at its default is left).
 struct Entry {
@@ -104,6 +104,9 @@ struct Entry {
 
 struct SectionInfo {
     const char* header;      // msgid
+    // The line of words at the head of the section's body, by the session's side: its msgid, null when the side shows none. Null
+    // for a section with no head line.
+    const char* (*head)(coop::config::SessionSide side);
 };
 
 // The table, in the order the .inc lists it. Built once; read from the game thread.
@@ -126,6 +129,10 @@ enum SectionId : int {
 #define MS_COLOUR(...)
 #define MS_COLOUR_TEXT(...)
 #define MS_FONT(...)
+#define MS_SERVER_CHECK(...)
+#define MS_SERVER_ENUM(...)
+#define MS_SERVER_METRES(...)
+#define MS_SERVER_TEXT(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -141,6 +148,10 @@ enum SectionId : int {
 #undef MS_COLOUR
 #undef MS_COLOUR_TEXT
 #undef MS_FONT
+#undef MS_SERVER_CHECK
+#undef MS_SERVER_ENUM
+#undef MS_SERVER_METRES
+#undef MS_SERVER_TEXT
     kSectionCount
 };
 enum : size_t {
@@ -159,6 +170,10 @@ enum : size_t {
 #define MS_COLOUR(...) + 1
 #define MS_COLOUR_TEXT(...) + 1
 #define MS_FONT(...) + 1
+#define MS_SERVER_CHECK(...) + 1
+#define MS_SERVER_ENUM(...) + 1
+#define MS_SERVER_METRES(...) + 1
+#define MS_SERVER_TEXT(...) + 1
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -174,6 +189,10 @@ enum : size_t {
 #undef MS_COLOUR
 #undef MS_COLOUR_TEXT
 #undef MS_FONT
+#undef MS_SERVER_CHECK
+#undef MS_SERVER_ENUM
+#undef MS_SERVER_METRES
+#undef MS_SERVER_TEXT
 };
 
 // The specialCase every row carries: an FName that no branch of ui_settings_C's three special-case switches names, and a
@@ -189,12 +208,14 @@ struct Section {
     ue_wrap::CachedObjRef settings;               // the ui_settings_C the section was added to
     ue_wrap::CachedObjRef scroll;                 // its scrollboxRoot
     ue_wrap::CachedObjRef area[kSectionCount];    // one UExpandableArea per section
+    ue_wrap::CachedObjRef head[kSectionCount];    // the text block of a section's head line (null for a section with none)
     ue_wrap::CachedObjRef row[kEntryCount];       // the uicomp_settingsSlot_C of each row
     ue_wrap::CachedObjRef ctl[kEntryCount];       // the control inside it that a player presses
     // What the state pass last applied, so a pass touches the engine only for what changed (0 = not applied yet).
     bool locked[kEntryCount] = {};                // the row was not enabled
     uint8_t vis[kEntryCount] = {};                // the slot's visibility + 1
     uint8_t areaVis[kSectionCount] = {};          // the area's visibility + 1
+    const char* headShown[kSectionCount] = {};    // the msgid the head line shows
     uint8_t enabledSet[kEntryCount] = {};         // 1 enabled, 2 disabled
     std::string shownToken[kEntryCount];          // the token the widget was last filled with by a state's `token`
     // The game's search test per row, for the text it last ran with: a pass with the same text asks the engine nothing.
@@ -279,7 +300,7 @@ void StageToken(size_t index, const std::string& token);
 void OnApply();
 // The game's Back: the stage is dropped.
 void OnBack();
-// The game's Reset: every row but a text row goes to its default and is written; a text row keeps what the player typed.
+// The game's Reset: every row with a reset goes to its default and is written; the others stay as they are.
 void OnReset();
 
 // The states (mod_settings_state.cpp). Every decision about a row's shown or enabled state goes through StateFor and

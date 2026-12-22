@@ -53,7 +53,7 @@ constexpr Query kQueries[] = {
     {"unstuck", "Myself", "unstuck"},
     {"feedback", "Report", "report"},
     {"griefer", "Players", "players_offline"},
-    {"sleep", "Server settings", "world.sleep_speedup"},
+    {"unban", "Players", "players_banned"},
 };
 constexpr size_t kQueryCount = sizeof(kQueries) / sizeof(kQueries[0]);
 

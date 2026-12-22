@@ -24,7 +24,6 @@
 #include "ui/custom_content_pane.h"
 #include "ui/cheat_panes.h"
 #include "ui/f1_search.h"
-#include "ui/server_settings_pane.h"
 
 #include <algorithm>
 #include <atomic>
@@ -122,7 +121,6 @@ const std::vector<Cat>& Tree() {
         { L10N_MARK("Administration"), {
             // HOST-role-gated (not dev): online/offline/banned player admin.
             { L10N_MARK("Players"), { { &RenderAdminPlayers, false } }, false, Gate::HostRole },
-            { L10N_MARK("Server settings"), { { &ui::server_settings_pane::Render, false } }, false, Gate::HostRole },
         }, false, Gate::HostRole },
         { L10N_MARK("Custom content"), {
             { L10N_MARK("From servers"), { { &ui::custom_content_pane::Render, false } }, false },

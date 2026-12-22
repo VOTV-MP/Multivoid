@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""server_rows_gate_drill -- show .github/ci/server_rows_gate.py RED before trusting it green.
+
+The gate reads the registry's row lists and the settings table. This drill copies the files the gate
+reads into a throwaway tree, requires the gate to PASS it, and then breaks one thing per tree: a
+control line removed, a line for a row that is no server rule, a line written twice, a new labelled
+server rule with no line, and an unlabelled server rule that must NOT be asked for a line. Every
+mutant must turn the gate RED for the reason it is about (the last one must stay GREEN).
+
+Each tree has its own folder under the work directory and is written afresh on every run.
+
+    python .github/ci/server_rows_gate_drill.py [--work <dir>]
+"""
+import argparse
+import pathlib
+import shutil
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+GATE = HERE / "server_rows_gate.py"
+
+sys.path.insert(0, str(HERE))
+import server_rows_gate as gate  # noqa: E402  (the paths the gate reads are the files it needs)
+
+REGISTRY = gate.REGISTRY_DIR / "config_registry_rows.inc"
+
+# (name, file, old text, new text, exit code the gate must give, text its output must carry)
+MUTANTS = [
+    ("a control line removed", gate.TABLE,
+     "MS_SERVER_CHECK(net_hunger_shared, kServer)\n", "", 1,
+     "net_hunger_shared: a labelled server rule with no MS_SERVER_* line"),
+    ("a line for a row that is no server rule", gate.TABLE,
+     "MS_SERVER_CHECK(net_hunger_shared, kServer)\n",
+     "MS_SERVER_CHECK(net_hunger_shared, kServer)\nMS_SERVER_CHECK(ui_scale, kServer)\n", 1,
+     "ui_scale: an MS_SERVER_* line for a row that is not a labelled server rule"),
+    ("a line written twice", gate.TABLE,
+     "MS_SERVER_CHECK(net_hunger_shared, kServer)\n",
+     "MS_SERVER_CHECK(net_hunger_shared, kServer)\nMS_SERVER_CHECK(net_hunger_shared, kServer)\n", 1,
+     "net_hunger_shared: more than one MS_SERVER_* line"),
+]
+
+
+def plant(tree):
+    for rel in (gate.TABLE, REGISTRY):
+        dest = tree / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, dest)
+
+
+def run_gate(tree):
+    return subprocess.run([sys.executable, str(GATE), "--root", str(tree)], capture_output=True,
+                          text=True, encoding="utf-8", errors="replace")
+
+
+def mutate(tree, rel, old, new):
+    path = tree / rel
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if old not in text:
+        return "anchor {!r} is not in {}".format(old, rel)
+    path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="")
+    return None
+
+
+def extra_mutants():
+    """The two arms that need text written, not swapped: a new labelled server rule (RED) and an
+    unlabelled one (GREEN)."""
+    labelled = ("CFG_FLAG(drill_rule, \"drill.rule\", \"net\", false, nullptr, \"x\")\n"
+                "CFG_ROWFLAGS(drill_rule, kRowServer | kRowLive)\n"
+                "CFG_LABEL(drill_rule, \"Drill rule\")\n")
+    unlabelled = ("CFG_FLAG(drill_rule, \"drill.rule\", \"net\", false, nullptr, \"x\")\n"
+                  "CFG_ROWFLAGS(drill_rule, kRowServer | kRowLive)\n")
+    return [("a new labelled server rule with no line", labelled, 1,
+             "drill_rule: a labelled server rule with no MS_SERVER_* line"),
+            ("an unlabelled server rule needs no line", unlabelled, 0, "PASS")]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", type=pathlib.Path, default=ROOT / "ignore_folder" / "gate-fixture-server-rows",
+                    help="where the throwaway trees are written (default: the git-ignored folder)")
+    work = ap.parse_args().work.resolve()
+    bad = []
+    total = 0
+
+    clean = work / "clean"
+    plant(clean)
+    r = run_gate(clean)
+    total += 1
+    ok = r.returncode == 0
+    print("  {} the unmutated tree passes{}".format("PASS" if ok else "FAIL",
+                                                    "" if ok else " -- " + r.stdout.strip()[-300:]))
+    if not ok:
+        bad.append("the clean tree")
+
+    for i, (name, rel, old, new, code, fragment) in enumerate(MUTANTS):
+        tree = work / "mutant{}".format(i)
+        plant(tree)
+        problem = mutate(tree, rel, old, new)
+        total += 1
+        if problem:
+            print("  FAIL {} -- {}".format(name, problem))
+            bad.append(name)
+            continue
+        r = run_gate(tree)
+        ok = r.returncode == code and fragment in r.stdout
+        print("  {} {}{}".format("PASS" if ok else "FAIL", name,
+                                 "" if ok else " -- exit {}, {}".format(
+                                     r.returncode, r.stdout.strip().splitlines()[-1:] or "no output")))
+        if not ok:
+            bad.append(name)
+
+    for j, (name, text, code, fragment) in enumerate(extra_mutants()):
+        tree = work / "extra{}".format(j)
+        plant(tree)
+        path = tree / REGISTRY
+        path.write_text(path.read_text(encoding="utf-8", errors="replace") + "\n" + text,
+                        encoding="utf-8", newline="")
+        total += 1
+        r = run_gate(tree)
+        ok = r.returncode == code and fragment in r.stdout
+        print("  {} {}{}".format("PASS" if ok else "FAIL", name,
+                                 "" if ok else " -- exit {}, {}".format(
+                                     r.returncode, r.stdout.strip().splitlines()[-1:] or "no output")))
+        if not ok:
+            bad.append(name)
+
+    if bad:
+        print("server_rows_gate_drill: {} of {} arms did not behave: {}".format(len(bad), total, "; ".join(bad)))
+        return 1
+    print("server_rows_gate_drill: ALL {} arms behave, the clean tree PASSes".format(total))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -484,6 +484,12 @@ msgstr "%s (вы)"
 msgid "%s can't be used now."
 msgstr "%s сейчас нельзя использовать."
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, c-format
+#, fuzzy, c-format
+msgid "%s m"
+msgstr "%s м"
+
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
 msgid "%s server list address is not valid"
@@ -663,11 +669,6 @@ msgstr "Разрешить другие сборки"
 #, fuzzy
 msgid "Allow the backrooms"
 msgstr "Разрешить закулисье"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "Already at its default."
-msgstr "Уже по умолчанию."
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1006,7 +1007,8 @@ msgstr "Всё равно продолжить"
 
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
-msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+#| msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+msgid "Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server."
 msgstr "Настройки кооператива (лимит игроков, ускорение сна, читы) находятся в разделе Администрирование > Настройки сервера."
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1349,6 +1351,11 @@ msgstr "События"
 msgid "Every server is left out by your filters"
 msgstr "Ваши фильтры скрывают все серверы"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Everyone asleep"
+msgstr "Спят все"
+
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Everyone in the registry is online."
@@ -1556,6 +1563,11 @@ msgstr "Инструменты хоста"
 msgid "Hosted with"
 msgstr "Способ открытия игры"
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
+msgstr "Как далеко разносятся голоса. «Без ограничений»: все слышат всех, но шёпот всё равно слышен только рядом. Команда /set принимает сантиметры, 0 -- без ограничений."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "How loud other players' voices are."
@@ -1669,7 +1681,8 @@ msgstr "Разрешить игрокам использовать читы"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
+#| msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
+msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr "Разрешить подключаться игрокам, чья сборка Multivoid отличается от серверной -- неофициальная сборка, когда сервер работает на официальной, и официальная, когда сервер работает на изменённой. Действует для следующих подключений; игроки, уже находящиеся на сервере, остаются."
 
 #: include/coop/config/config_registry_rows.inc
@@ -1751,11 +1764,6 @@ msgstr "Делает меню, чат и таблички с именами мо
 #, fuzzy
 msgid "Makes your microphone louder or quieter, in decibels."
 msgstr "Делает ваш микрофон громче или тише, в децибелах."
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
-msgstr "Максимальная слышимость голоса в сантиметрах (4800 = 48 м); 0 = без ограничения (шёпот остаётся локальным); в сессии действует настройка хоста. Значение 1..99 -- почти полное заглушение, выбор за хостом."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1931,6 +1939,11 @@ msgstr "Имена появятся, когда хост обновит Multivoi
 #, fuzzy
 msgid "Needs a password"
 msgstr "Нужен пароль"
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Never"
+msgstr "Никогда"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -2179,6 +2192,11 @@ msgstr "Онлайн-сервисы: список серверов, публик
 #, fuzzy
 msgid "Only the host can do this."
 msgstr "Это может сделать только хост."
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Only the host sleeping"
+msgstr "Спит только хост"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -2519,11 +2537,6 @@ msgstr "Отчёт"
 msgid "Report a bug"
 msgstr "Сообщить об ошибке"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy, c-format
-msgid "Resets to %s."
-msgstr "Сбрасывается на %s."
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
@@ -2675,11 +2688,6 @@ msgstr "Пароль сервера"
 #, fuzzy, c-format
 msgid "Server setting changed: %1$s is now %2$s."
 msgstr "Настройка сервера изменена: %1$s теперь %2$s."
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Server settings"
-msgstr "Настройки сервера"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
@@ -2975,11 +2983,6 @@ msgstr "Системное по умолчанию"
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелчок = подставить"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "Takes effect at the next session."
-msgstr "Вступит в силу в следующей сессии."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
@@ -3752,11 +3755,6 @@ msgstr "На этом сервере есть пользовательский �
 msgid "This server has left the list"
 msgstr "Этот сервер пропал из списка"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "This server has no settings to change here."
-msgstr "На этом сервере здесь нечего настраивать."
-
 #: src/ui/server_browser_actions.cpp
 #, fuzzy
 msgid "This server is full."
@@ -3942,6 +3940,11 @@ msgstr "НЛО сбрасывает танк и свинью"
 msgid "Unknown settings (nothing reads these)"
 msgstr "Неизвестные настройки (их ничто не читает)"
 
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Unlimited"
+msgstr "Без ограничений"
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Unstuck"
@@ -3966,6 +3969,11 @@ msgstr "Обновите игру до VOTV %1$s."
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "Used when you host a game. Reset all does not change these."
+msgstr "Применяются, когда вы создаёте игру. «Сбросить всё» их не меняет."
 
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
@@ -4158,7 +4166,8 @@ msgstr "Кто может подключиться"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+#| msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr "Чей сон ускоряет мир. host: только сон хоста, как в одиночной игре, что бы ни делали остальные. everyone: мир ускоряется, только пока спят все игроки, и возвращается к обычной скорости, как только кто-то проснулся или вошёл. never: ничей сон не ускоряет мир; каждый спящий отдыхает с обычной скоростью."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -4250,6 +4259,11 @@ msgstr "Вы не можете увидеть это оттуда"
 #, fuzzy
 msgid "You cannot draw on this board from here."
 msgstr "Отсюда нельзя рисовать на этой доске."
+
+#: src/ui/mod_settings/mod_settings_server.cpp
+#, fuzzy
+msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr "Эти настройки вы задаёте для своей игры. Изменение действует сразу, если в описании не сказано иное. «Сбросить всё» их не меняет."
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
@@ -4560,11 +4574,6 @@ msgstr "бросает суши и записку enasus"
 msgid "duration"
 msgstr "длительность"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgid "empty"
-msgstr "пусто"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "event_crys"
@@ -4778,11 +4787,6 @@ msgstr "не забанен"
 #, fuzzy
 msgid "not present"
 msgstr "отсутствует"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy, c-format
-msgid "now: %s"
-msgstr "сейчас: %s"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -5160,12 +5164,6 @@ msgctxt "button"
 msgid "Host"
 msgstr "Открыть игру"
 
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Apply"
-msgstr "Применить"
-
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgctxt "f1"
@@ -5184,13 +5182,13 @@ msgctxt "f1"
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgctxt "f1"
 msgid "Off"
 msgstr "Выкл"
 
-#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
+#: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgctxt "f1"
 msgid "On"
@@ -5201,12 +5199,6 @@ msgstr "Вкл"
 msgctxt "f1"
 msgid "Refresh"
 msgstr "Обновить"
-
-#: src/ui/server_settings_pane.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Reset"
-msgstr "Сбросить"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -5387,6 +5379,12 @@ msgstr "Мультиплеер: Таблички"
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
 msgstr "Мультиплеер: Профиль"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgctxt "settings section"
+msgid "Multiplayer: Server"
+msgstr "Мультиплеер: Сервер"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

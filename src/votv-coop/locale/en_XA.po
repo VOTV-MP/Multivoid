@@ -387,6 +387,10 @@ msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
 #, c-format
+msgid "%s m"
+msgstr "[[%s m]]"
+
+#, c-format
 msgid "%s server list address is not valid"
 msgstr "[[%s server list address is not valid]]"
 
@@ -495,9 +499,6 @@ msgstr "[[Allow other builds]]"
 
 msgid "Allow the backrooms"
 msgstr "[[Allow the backrooms]]"
-
-msgid "Already at its default."
-msgstr "[[Already at its default.]]"
 
 msgid "Already in"
 msgstr "[[Already in]]"
@@ -705,8 +706,8 @@ msgstr "[[Contact (optional, e.g. a Discord name)]]"
 msgid "Continue anyway"
 msgstr "[[Continue anyway]]"
 
-msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
-msgstr "[[Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings.]]"
+msgid "Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server."
+msgstr "[[Coop settings (player limit, sleep speed-up, cheats) are under Settings > Multiplayer: Server.]]"
 
 msgid "Copied"
 msgstr "[[Copied]]"
@@ -916,6 +917,9 @@ msgstr "[[Events]]"
 msgid "Every server is left out by your filters"
 msgstr "[[Every server is left out by your filters]]"
 
+msgid "Everyone asleep"
+msgstr "[[Everyone asleep]]"
+
 msgid "Everyone in the registry is online."
 msgstr "[[Everyone in the registry is online.]]"
 
@@ -1045,6 +1049,9 @@ msgstr "[[Host tools]]"
 msgid "Hosted with"
 msgstr "[[Hosted with]]"
 
+msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
+msgstr "[[How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited.]]"
+
 msgid "How loud other players' voices are."
 msgstr "[[How loud other players' voices are.]]"
 
@@ -1114,8 +1121,8 @@ msgstr "[[Let a player's clip through the world take them to the backrooms and t
 msgid "Let players use cheats"
 msgstr "[[Let players use cheats]]"
 
-msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr "[[Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay.]]"
+msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
+msgstr "[[Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay.]]"
 
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
@@ -1165,9 +1172,6 @@ msgstr "[[Makes the mod's own menus, chat and nameplates bigger or smaller, on t
 
 msgid "Makes your microphone louder or quieter, in decibels."
 msgstr "[[Makes your microphone louder or quieter, in decibels.]]"
-
-msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
-msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
 msgid "Menu"
 msgstr "[[Menu]]"
@@ -1275,6 +1279,9 @@ msgstr "[[Names show when the host updates Multivoid]]"
 
 msgid "Needs a password"
 msgstr "[[Needs a password]]"
+
+msgid "Never"
+msgstr "[[Never]]"
 
 msgid "New code"
 msgstr "[[New code]]"
@@ -1428,6 +1435,9 @@ msgstr "[[Online services: server list, hosting list, relay]]"
 
 msgid "Only the host can do this."
 msgstr "[[Only the host can do this.]]"
+
+msgid "Only the host sleeping"
+msgstr "[[Only the host sleeping]]"
 
 msgid "Only the sun's angle; the clock above is what events and the save follow."
 msgstr "[[Only the sun's angle; the clock above is what events and the save follow.]]"
@@ -1640,10 +1650,6 @@ msgstr "[[Report]]"
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
 
-#, c-format
-msgid "Resets to %s."
-msgstr "[[Resets to %s.]]"
-
 msgid "Restore everyone's vitals"
 msgstr "[[Restore everyone's vitals]]"
 
@@ -1746,9 +1752,6 @@ msgstr "[[Server password]]"
 #, c-format
 msgid "Server setting changed: %1$s is now %2$s."
 msgstr "[[Server setting changed: %1$s is now %2$s.]]"
-
-msgid "Server settings"
-msgstr "[[Server settings]]"
 
 msgid "Server:"
 msgstr "[[Server:]]"
@@ -1932,9 +1935,6 @@ msgstr "[[System default]]"
 
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
-
-msgid "Takes effect at the next session."
-msgstr "[[Takes effect at the next session.]]"
 
 msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
 msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game.]]"
@@ -2413,9 +2413,6 @@ msgstr "[[This server has custom content]]"
 msgid "This server has left the list"
 msgstr "[[This server has left the list]]"
 
-msgid "This server has no settings to change here."
-msgstr "[[This server has no settings to change here.]]"
-
 msgid "This server is full."
 msgstr "[[This server is full.]]"
 
@@ -2528,6 +2525,9 @@ msgstr "[[UFO drops a tank + pig]]"
 msgid "Unknown settings (nothing reads these)"
 msgstr "[[Unknown settings (nothing reads these)]]"
 
+msgid "Unlimited"
+msgstr "[[Unlimited]]"
+
 msgid "Unstuck"
 msgstr "[[Unstuck]]"
 
@@ -2544,6 +2544,9 @@ msgstr "[[Update the game to VOTV %1$s.]]"
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.]]"
+
+msgid "Used when you host a game. Reset all does not change these."
+msgstr "[[Used when you host a game. Reset all does not change these.]]"
 
 msgid "Value"
 msgstr "[[Value]]"
@@ -2663,8 +2666,8 @@ msgstr "[[White-red]]"
 msgid "Who may join"
 msgstr "[[Who may join]]"
 
-msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed.]]"
+msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
+msgstr "[[Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed.]]"
 
 msgid "With stats"
 msgstr "[[With stats]]"
@@ -2719,6 +2722,9 @@ msgstr "[[You can't see that from there]]"
 
 msgid "You cannot draw on this board from here."
 msgstr "[[You cannot draw on this board from here.]]"
+
+msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr "[[You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these.]]"
 
 msgid "You have dug too many holes already."
 msgstr "[[You have dug too many holes already.]]"
@@ -2910,9 +2916,6 @@ msgstr "[[drops sushi + the enasus note]]"
 msgid "duration"
 msgstr "[[duration]]"
 
-msgid "empty"
-msgstr "[[empty]]"
-
 msgid "event_crys"
 msgstr "[[event_crys]]"
 
@@ -3049,10 +3052,6 @@ msgstr "[[not blocked]]"
 
 msgid "not present"
 msgstr "[[not present]]"
-
-#, c-format
-msgid "now: %s"
-msgstr "[[now: %s]]"
 
 msgid "off"
 msgstr "[[off]]"
@@ -3285,10 +3284,6 @@ msgid "Host"
 msgstr "[[Host]]"
 
 msgctxt "f1"
-msgid "Apply"
-msgstr "[[Apply]]"
-
-msgctxt "f1"
 msgid "Ban"
 msgstr "[[Ban]]"
 
@@ -3311,10 +3306,6 @@ msgstr "[[On]]"
 msgctxt "f1"
 msgid "Refresh"
 msgstr "[[Refresh]]"
-
-msgctxt "f1"
-msgid "Reset"
-msgstr "[[Reset]]"
 
 msgctxt "f1"
 msgid "Unban"
@@ -3435,6 +3426,10 @@ msgstr "[[Multiplayer: Nameplates]]"
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
 msgstr "[[Multiplayer: Profile]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Server"
+msgstr "[[Multiplayer: Server]]"
 
 msgctxt "settings section"
 msgid "Multiplayer: Voice chat"

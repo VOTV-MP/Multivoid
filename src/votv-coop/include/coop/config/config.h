@@ -217,11 +217,6 @@ std::string ResolvedText(const config_registry::Row& row, const std::string& raw
 // True when `row` is notify and its resolved value differs between the two raw texts.
 bool ShouldAnnounce(const config_registry::Row& row, const std::string& before,
                     const std::string& after);
-// What a pane draws from EffectiveText, the readers' own steps exposed unchanged. FlagVerdict: 1 for
-// 1/true/yes/on, -1 for 0/false/no/off, 0 for anything else (a reader answers the row's default);
-// CookValue: the text cooked as the typed readers cook it, to compare with a row's tokens.
-int FlagVerdict(const std::string& raw);
-std::string CookValue(const std::string& raw);
 
 // The net Config from the runtime layer, env and ini; `enabled` is true iff a host or client role
 // is configured, otherwise hands-on play stays single-machine.
