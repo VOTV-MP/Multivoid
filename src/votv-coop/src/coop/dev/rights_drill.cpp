@@ -11,11 +11,13 @@
 #include "coop/dev/game_window.h"
 #include "coop/input/game_key_use.h"
 #include "coop/net/session.h"
+#include "coop/net/session_serial.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -47,10 +49,12 @@ namespace GM = ue_wrap::game_mode;
 namespace GW = coop::dev::game_window;
 namespace LG = coop::session::local_grants;
 namespace R  = ue_wrap::reflection;
+namespace RV = coop::rig_verdict;
 namespace SG = coop::cheats::sandbox_gate;
 namespace sg = ue_wrap::script_gate;
 
 constexpr const char* kTag = "[RIGHTS-DRILL]";
+constexpr const char* kVerdict = "rights";
 constexpr uint64_t kStepBoundMs = 120000;   // a peer waiting on the other: INVALID only
 constexpr uint64_t kEventBoundMs = 20000;   // a posted key, a grants bit or a birth reaching this peer: INVALID only
 constexpr int kSlot = 1;
@@ -58,17 +62,20 @@ constexpr const wchar_t* kRow = L"cube";    // the prop the menu's click spawns
 
 enum class Arm : uint8_t { Off, Sandbox, Story };
 
-// The game's own events of the spawn menu's key, counted: a release is never refused, and a press is refused only where
-// the game itself would open the menu.
+// The game's own events of the two menus' keys, counted after their bodies ran (a refused body counts nothing): what a
+// press did is then there to read.
 UE_FACT_FN(kRowPress, "rights_drill", L"mainPlayer_C", L"InpActEvt_spawnmenu_K2Node_InputActionEvent_2", Declared);
 UE_FACT_FN(kRowRelease, "rights_drill", L"mainPlayer_C", L"InpActEvt_spawnmenu_K2Node_InputActionEvent_3", Declared);
-constexpr int kTagPress = 0x52444B50;     // 'RDKP'
-constexpr int kTagRelease = 0x52444B52;   // 'RDKR'
+UE_FACT_FN(kRowCheatPress, "rights_drill", L"mainPlayer_C", L"InpActEvt_cheatmenu_K2Node_InputActionEvent_12", Declared);
+constexpr int kTagPress = 0x52444B50;        // 'RDKP'
+constexpr int kTagRelease = 0x52444B52;      // 'RDKR'
+constexpr int kTagCheatPress = 0x52444B43;   // 'RDKC'
 
-uint32_t g_presses = 0, g_releases = 0;
+uint32_t g_presses = 0, g_releases = 0, g_cheatPresses = 0;
 
-sg::Verdict OnPress(const sg::Call&) { ++g_presses; return sg::Verdict::Run; }
-sg::Verdict OnRelease(const sg::Call&) { ++g_releases; return sg::Verdict::Run; }
+void OnPressRan(const sg::Call&) { ++g_presses; }
+void OnReleaseRan(const sg::Call&) { ++g_releases; }
+void OnCheatPressRan(const sg::Call&) { ++g_cheatPresses; }
 
 struct State {
     int step = 0;            // the script's step, 1-based; 0 before the peers are ready
@@ -95,7 +102,12 @@ Arm ArmNow() {
 uint64_t Now() { return ::GetTickCount64(); }
 void Sub(int sub) { g.sub = sub; g.at = Now(); }
 bool Late(uint64_t bound) { return Now() - g.at > bound; }
-void Step(int step) { g.step = step; g.said = false; Sub(0); }
+void Step(int step) {
+    g.step = step;
+    g.said = false;
+    Sub(0);
+    UE_LOGI("%s step %d", kTag, step);
+}
 
 void* Local() { return coop::players::Registry::Get().Local(); }
 
@@ -149,18 +161,28 @@ int CountRow() {
 
 void HostPut(const char* value);   // the host's entry about the client
 
-void End(bool host, const char* word, const std::string& why) {
+// Every ending. The host is the judge: it takes its entry about the client back and then says the verdict, its own or the
+// one a client told it, so the entry is gone before the verdict ends the run. A client logs what it measured at once and
+// tells the host; only the host can say PASS.
+void End(bool host, RV::Outcome how, const std::string& why) {
     const char* const role = host ? "host" : "client";
-    if (std::string(word) == "PASS") UE_LOGI("%s %s PASS -- %s", kTag, role, why.c_str());
-    else if (std::string(word) == "FAIL") UE_LOGE("%s %s FAIL: %s", kTag, role, why.c_str());
+    const char* const word = how == RV::Outcome::Pass ? "PASS" : how == RV::Outcome::Fail ? "FAIL" : "INVALID";
+    if (how == RV::Outcome::Pass) UE_LOGI("%s %s PASS -- %s", kTag, role, why.c_str());
+    else if (how == RV::Outcome::Fail) UE_LOGE("%s %s FAIL: %s", kTag, role, why.c_str());
     else UE_LOGW("%s %s INVALID -- %s", kTag, role, why.c_str());
-    if (host) HostPut("unset");
-    if (!host) DC::Say("rightsdrill end " + std::string(word) + " " + std::to_string(g.step) + " " + why);
+    if (host) {
+        HostPut("unset");
+        RV::Say(kVerdict, how, "%s", why.c_str());
+    } else {
+        DC::Say("rightsdrill end " + std::string(word) + " " + why);
+    }
     CH::SetResultObserver(nullptr);
     g.done = true;
 }
-void Fail(const std::string& why) { End(false, "FAIL", "step " + std::to_string(g.step) + ": " + why); }
-void Invalid(bool host, const std::string& why) { End(host, "INVALID", "step " + std::to_string(g.step) + ": " + why); }
+void Fail(const std::string& why) { End(false, RV::Outcome::Fail, "step " + std::to_string(g.step) + ": " + why); }
+void Invalid(bool host, const std::string& why) {
+    End(host, RV::Outcome::Invalid, "step " + std::to_string(g.step) + ": " + why);
+}
 
 // ---- the keys ---------------------------------------------------------------------------------------------------
 
@@ -177,9 +199,11 @@ bool ReadKeys() {
 
 // ---- the client's acts ------------------------------------------------------------------------------------------
 
-// The bits this step runs under have arrived. False while they have not.
+// The bits this step runs under have arrived from this session's host. False while they have not: before any word of
+// the host's, every bit reads false, which is also what a denial reads.
 bool BitsAre(bool menu, bool cheats) {
-    return LG::Has(G::Projected::SandboxMenu) == menu && LG::Has(G::Projected::Cheats) == cheats;
+    return LG::AppliedSerial() == coop::net::session_serial::Current() &&
+           LG::Has(G::Projected::SandboxMenu) == menu && LG::Has(G::Projected::Cheats) == cheats;
 }
 
 // A press the module must refuse: done when its refusal is counted, with nothing opened. Sub `s` posts, `s`+1 judges,
@@ -191,7 +215,7 @@ bool RefusedKey(int s, unsigned vk, SG::Route route, const char* what) {
         Sub(s + 1);
     } else if (g.sub == s + 1) {
         const bool shown = route == SG::Route::CheatKey ? CheatMenuShown() : ue_wrap::spawn_menu::Visible();
-        if (shown) { GW::PostKeyUp(vk); Fail(std::string(what) + " opened for a player without the right"); return false; }
+        if (shown) { GW::PostKeyUp(vk); Fail(std::string(what) + " opened though its key is to be refused"); return false; }
         if (SG::Refusals(route) > g.base) {
             g.base = g_releases;
             GW::PostKeyUp(vk);
@@ -212,14 +236,22 @@ bool RefusedKey(int s, unsigned vk, SG::Route route, const char* what) {
     return false;
 }
 
-// A press that opens the menu, the game's own way; `hold` keeps the key down. Sub `s`, `s`+1.
+// A press that opens the menu, the game's own way; the key stays down. A press that ran with no menu is the failure; the
+// bound only says no press arrived. Sub `s`, `s`+1.
 bool OpenByKey(int s, const char* what) {
     if (g.sub == s) {
+        g.base = g_presses;
         GW::PostKeyDown(g_menuKey);
         Sub(s + 1);
     } else if (g.sub == s + 1) {
         if (ue_wrap::spawn_menu::Visible()) return true;
-        if (Late(kEventBoundMs)) { GW::PostKeyUp(g_menuKey); Fail(std::string(what) + ": the key did not open the menu"); }
+        if (g_presses != g.base) {
+            GW::PostKeyUp(g_menuKey);
+            Fail(std::string(what) + ": the key's press ran and the menu did not open");
+        } else if (Late(kEventBoundMs)) {
+            GW::PostKeyUp(g_menuKey);
+            Invalid(false, std::string(what) + ": the press never reached the game");
+        }
     }
     return false;
 }
@@ -374,17 +406,22 @@ bool SandboxClient() {
         }
         return true;
     }
-    case 5:   // allowed by name while the setting is no
+    case 5:   // allowed by name while the setting is no: the menu opens, the cheat menu's key is refused all the same
         if (g.sub == 0) {
             if (BitsAre(true, true)) Sub(1);
             else if (Late(kEventBoundMs)) Invalid(false, "the permission never reached this player");
             return false;
         }
-        if (g.sub <= 2) {
-            if (OpenByKey(1, "allowed by name")) Sub(3);
+        if (g.sub <= 3) {
+            if (RefusedKey(1, g_cheatKey, SG::Route::CheatKey, "the cheat menu, for a player who holds both rights,"))
+                Sub(4);
             return false;
         }
-        return Release(3, "allowed by name");
+        if (g.sub <= 5) {
+            if (OpenByKey(4, "allowed by name")) Sub(6);
+            return false;
+        }
+        return Release(6, "allowed by name");
     case 6:   // the host's own cheat menu: nothing for this peer
         return true;
     case 7:   // by_mode gives the menu in Sandbox, never the cheat tools
@@ -454,7 +491,7 @@ void ClientTick() {
     if (ArmNow() == Arm::Sandbox ? SandboxClient() : StoryClient()) {
         DC::Say("rightsdrill ok " + std::to_string(g.step));
         g.said = true;
-        if (g.step >= LastStep()) End(false, "PASS", "every step of this peer's script passed");
+        if (g.step >= LastStep()) End(false, RV::Outcome::Pass, "every step of this peer's script passed");
     }
 }
 
@@ -489,12 +526,25 @@ void HostSetUp(int step) {
     }
 }
 
-// The host's own cheat menu opens on its key, which the gate is not there to refuse. True once it opened and shut.
+// The host's own cheat menu opens on its key, which the gate is not there to refuse. True once it opened and shut. A
+// press that ran with no menu is the failure; a bound only says INVALID.
 bool HostCheatMenu() {
-    if (g.sub == 0) { GW::PostKeyPress(g_cheatKey); Sub(1); return false; }
+    if (g.sub == 0) {
+        g.base = g_cheatPresses;
+        GW::PostKeyPress(g_cheatKey);
+        Sub(1);
+        return false;
+    }
     if (g.sub == 1) {
-        if (CheatMenuShown()) { GW::PostKeyPress(g_cheatKey); Sub(2); }
-        else if (Late(kEventBoundMs)) { End(true, "FAIL", "the cheat menu did not open on the host"); }
+        if (CheatMenuShown()) {
+            GW::PostKeyPress(g_cheatKey);
+            Sub(2);
+        } else if (g_cheatPresses != g.base) {
+            End(true, RV::Outcome::Fail,
+                "step " + std::to_string(g.step) + ": the cheat key's press ran and the menu did not open on the host");
+        } else if (Late(kEventBoundMs)) {
+            Invalid(true, "the host's cheat key never reached the game");
+        }
         return false;
     }
     if (!CheatMenuShown()) return true;
@@ -503,15 +553,18 @@ bool HostCheatMenu() {
 }
 
 void HostTick(coop::net::Session& s) {
-    if (DC::SeenHas("rightsdrill end FAIL")) { End(true, "FAIL", "the client's line has why"); return; }
-    if (DC::SeenHas("rightsdrill end INVALID")) { End(true, "INVALID", "the client's line has why"); return; }
+    std::string told;
+    if (DC::SeenRestOf("rightsdrill end FAIL ", &told)) { End(true, RV::Outcome::Fail, "client, " + told); return; }
+    if (DC::SeenRestOf("rightsdrill end INVALID ", &told)) { End(true, RV::Outcome::Invalid, "client, " + told); return; }
     if (g.step == 0) {
         if (!s.IsSlotWorldReady(kSlot) || !coop::roster_ledger::Get(kSlot).occupied()) return;
+        HostPut("unset");   // what a run of this drill cut short left in the host's permission file
         const int mode = GM::ReadLocal();
         const int want = ArmNow() == Arm::Sandbox ? GM::kSandbox : GM::kStory;
         if (mode != want) {
-            End(true, "INVALID", "the host's world is mode " + GM::NameOrOrdinal(mode) + ", not " + GM::NameOrOrdinal(want) +
-                                     ": give the run a save of that mode (VOTVCOOP_RIG_SLOT)");
+            End(true, RV::Outcome::Invalid,
+                "the host's world is mode " + GM::NameOrOrdinal(mode) + ", not " + GM::NameOrOrdinal(want) +
+                    ": start the host with --host-fresh, and new_game_mode=sandbox for a Sandbox world");
             return;
         }
         if (!ReadKeys()) { Invalid(true, "the game binds no plain key to spawnmenu or cheatmenu"); return; }
@@ -541,7 +594,7 @@ void HostTick(coop::net::Session& s) {
         if (Late(kStepBoundMs)) Invalid(true, "the client's click was never born on the host");
         return;
     }
-    if (g.step >= LastStep()) { End(true, "PASS", "every step passed on both peers"); return; }
+    if (g.step >= LastStep()) { End(true, RV::Outcome::Pass, "every step passed on both peers"); return; }
     Step(g.step + 1);
 }
 
@@ -549,8 +602,9 @@ void HostTick(coop::net::Session& s) {
 
 void Tick(coop::net::Session* session) {
     if (ArmNow() == Arm::Off || g.done || !session || !session->running()) return;
-    static const bool watched = sg::WatchName(kRowPress, kTagPress, &OnPress, nullptr) &&
-                                sg::WatchName(kRowRelease, kTagRelease, &OnRelease, nullptr);
+    static const bool watched = sg::WatchName(kRowPress, kTagPress, nullptr, &OnPressRan) &&
+                                sg::WatchName(kRowRelease, kTagRelease, nullptr, &OnReleaseRan) &&
+                                sg::WatchName(kRowCheatPress, kTagCheatPress, nullptr, &OnCheatPressRan);
     if (!watched) { Invalid(session->role() == coop::net::Role::Host, "the script gate refused a watch"); return; }
     if (session->role() == coop::net::Role::Host) HostTick(*session);
     else ClientTick();
@@ -559,7 +613,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     CH::SetResultObserver(nullptr);
     g = State{};
-    g_presses = g_releases = 0;
+    g_presses = g_releases = g_cheatPresses = 0;
 }
 
 }  // namespace coop::dev::rights_drill

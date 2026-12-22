@@ -92,6 +92,15 @@ void HandFreshGameRules() {
     if (!rules.empty()) UE_LOGI("harness: new game rules applied: %s", applied.c_str());
 }
 
+// The mode of a fresh New Game no caller named: story, the campaign the game itself opens on, unless the dev row
+// new_game_mode asks a drill's world to start in Sandbox.
+int UnnamedFreshMode() {
+    if (!cfg::MasterEnabled() || cfg::ResolveEnum(coop::config_registry::rows::new_game_mode) != "sandbox")
+        return ue_wrap::game_mode::kStory;
+    UE_LOGI("harness: new_game_mode=sandbox -- the fresh New Game starts in Sandbox");
+    return ue_wrap::game_mode::kSandbox;
+}
+
 }  // namespace
 
 bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int forceGameMode) {
@@ -114,10 +123,11 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
     // fresh_boot ini row.
     const bool freshBoot =
         !slotOverride && (forceFresh || cfg::ResolveFlag(coop::config_registry::rows::fresh_boot));
-    // A blank New Game has no slot file, so nothing names its mode but the caller. Un-named, it is
-    // story: the campaign the game itself opens on. A slot boot derives its own and wants -1.
-    const int freshMode =
-        ue_wrap::game_mode::IsValid(forceGameMode) ? forceGameMode : ue_wrap::game_mode::kStory;
+    // A blank New Game has no slot file, so nothing names its mode but the caller. A slot boot derives
+    // its own and wants -1.
+    const int freshMode = ue_wrap::game_mode::IsValid(forceGameMode) ? forceGameMode
+                          : freshBoot                                ? UnnamedFreshMode()
+                                                                     : ue_wrap::game_mode::kStory;
     // The save slot: an explicit override, else the VOTVCOOP_SAVE / ini `save` row (the test
     // launcher pins the host's per run), else the default.
     std::wstring slot;

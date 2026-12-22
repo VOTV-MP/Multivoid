@@ -128,6 +128,9 @@ CFG_STRING(new_game_rules, "new_game_rules", "dev", "", "VOTVCOOP_NEW_GAME_RULES
     "menu's toggles write them. A list of key=value separated by ';' over the game's rule names (a bool is "
     "0 or 1, an enum its ordinal, a float its number), e.g. enableLightsOut=1;difficulty=2. A rule the "
     "game does not have is logged and skipped. A world loaded from a save is never touched.")
+CFG_ENUM(new_game_mode, "new_game_mode", "dev", "story", "story|sandbox", "VOTVCOOP_NEW_GAME_MODE",
+    "Drill (any peer that boots a fresh New Game whose mode no caller names): sandbox starts that world in Sandbox "
+    "mode. It acts only with the dev master switch on. A world loaded from a save, and a join, keep their own mode.")
 CFG_FLAG(atv_adopt_break,"atv_adopt_break", "dev", false, "VOTVCOOP_DEV_ATV_ADOPT_BREAK",
     "Red arm: an announced ATV is never adopted from the world's own copy; a mirror is spawned beside it.")
 CFG_FLAG(atv_set_break, "atv_set_break", "dev", false, "VOTVCOOP_DEV_ATV_SET_BREAK",
