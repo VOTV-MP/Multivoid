@@ -13,8 +13,6 @@
 #include "container_route_drill_detail.h"
 #include "drive_drill_verbs.h"  // Pocket, Hold: the player's own verbs (co-located private header)
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/dev/container_pick.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
@@ -388,11 +386,6 @@ void StepHandRead() {
 }
 
 void StepWalk() {
-    if (PutDroneTarget()) {   // the world's drone container: no nav route reaches it
-        if (!PutOpenDrone(g_pack.Get())) { CFail("openPropInv did not dispatch on the drone container"); return; }
-        CNext(CStep::OpenWait);
-        return;
-    }
     if (!StartWalk(/*carry=*/false)) {
         CFail("the walk to the target could not start");
         return;

@@ -125,8 +125,6 @@ bool Put2IsJoiner();                    // putjoin's role rule: a client with a 
 void Put2BeforeAsk();                   // holds the replay for the arms that interleave
 bool Put2Hooked();                      // after the ask the arm runs Put2Hook, not the plain act wait
 int  Put2Pockets();                     // how many items the arm's client pockets
-bool PutDroneTarget();                  // putshift with container_intent_target_drone: the target is the world's drone container
-bool PutOpenDrone(void* drone);         // stand beside it and open its screen (no nav route reaches it); false when it will not
 void Put2Hook();
 bool Put2Judge(const PutSettle& s);     // the verdict of an arm that is not putrecord's; false: the plain verdict applies
 void Put2Reset();

@@ -13,14 +13,12 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/net/protocol.h"
-#include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_act_request.h"
 
 #include "ue_wrap/actors/container_view.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/engine/engine.h"
 
 #include <windows.h>
 
@@ -479,19 +477,6 @@ bool Put2Hooked() {
     const Arm a = ArmOf();
     return a == Arm::PutHover || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutShift ||
            (a == Arm::PutJoin && !Put2IsJoiner());
-}
-
-bool PutDroneTarget() {
-    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::container_intent_target_drone);
-    return on && ArmOf() == Arm::PutShift;
-}
-
-bool PutOpenDrone(void* drone) {
-    void* const me = coop::players::Registry::Get().Local();
-    ue_wrap::FVector at{};
-    if (drone && me && ue_wrap::engine::TryGetActorLocation(drone, at))
-        ue_wrap::engine::TeleportTo(me, {at.X + 120.f, at.Y, at.Z + 40.f}, {});
-    return drone && CV::Open(drone);
 }
 
 int Put2Pockets() { return ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutShift || (ArmOf() == Arm::PutJoin && !Put2IsJoiner()) ? 2 : 1; }

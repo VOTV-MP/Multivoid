@@ -138,9 +138,6 @@ CFG_FLAG(container_slice_accept_red, "container_slice_accept_red", "dev", false,
 CFG_FLAG(container_act_no_hover_guard, "container_act_no_hover_guard", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_HOVER_GUARD",
     "Red arm for the put drill's puthover (CLIENT): the replay of a hotbar-key put no longer checks that no slot "
     "is hovered, so a slot hovered after the ask is pressed by the replay and its record is taken unjudged.")
-CFG_FLAG(container_intent_target_drone, "container_intent_target_drone", "dev", false, "VOTVCOOP_CONTAINER_INTENT_TARGET_DRONE",
-    "Drill option (HOST): the put drill's putshift takes the world's own drone container (prop_inventoryContainer_drone_C, "
-    "from the loaded save) as its target instead of a spawned backpack, and fails when the world holds none.")
 CFG_FLAG(container_act_no_reselect, "container_act_no_reselect", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_RESELECT",
     "Red arm for the put drill's putshift (CLIENT): the replay of a hotbar-key put does not select the asked record again, "
     "so a selection that moved aborts the put.")
