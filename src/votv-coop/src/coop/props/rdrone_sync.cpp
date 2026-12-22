@@ -75,6 +75,7 @@ constexpr size_t   kMaxHeld            = 64;
 constexpr size_t   kMaxIntents         = 64;
 constexpr wchar_t  kLaptopClaim[]      = L"laptop";
 constexpr N::IntentBudget kControlBudget{16.f, 30.f};
+constexpr N::IntentBudget kIntentBudget{8.f, 4.f};  // a quick light on-off-on passes whole
 
 coop::net::Session* g_session = nullptr;
 bool g_watched = false;
@@ -169,7 +170,6 @@ std::vector<Known> g_known;
 
 struct QueuedIntent { int slot; N::RdroneIntentPayload p; };
 std::vector<QueuedIntent> g_intents;
-uint64_t g_lastIntentMs[N::kMaxPeers] = {};
 
 struct RemoteControl {
     int      slot = 0;
@@ -181,6 +181,7 @@ struct RemoteControl {
 };
 std::vector<RemoteControl> g_remoteControls;
 coop::roster_ledger::PerSlotState<N::IntentBucket> g_controlBuckets;
+coop::roster_ledger::PerSlotState<N::IntentBucket> g_intentBuckets;
 
 bool SendState(void* drone, uint8_t flags, float energy, int slot) {
     if (!g_session) return false;
@@ -593,9 +594,7 @@ void OnIntent(int senderSlot, const coop::net::RdroneIntentPayload& p) {
                 kMaxIntents, senderSlot, p.eid);
         return;
     }
-    const uint64_t now = NowMs();
-    if (now - g_lastIntentMs[senderSlot] < kIntentEveryMs) return;
-    g_lastIntentMs[senderSlot] = now;
+    if (!g_intentBuckets[senderSlot].Take(kIntentBudget, NowMs())) return;
     g_intents.push_back({senderSlot, p});
 }
 
@@ -667,7 +666,6 @@ void OnDisconnect() {
     g_known.clear();
     g_intents.clear();
     g_remoteControls.clear();
-    std::memset(g_lastIntentMs, 0, sizeof(g_lastIntentMs));
 }
 
 }  // namespace coop::rdrone_sync
