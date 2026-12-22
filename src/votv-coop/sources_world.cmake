@@ -15,6 +15,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/hexpillar_sync.cpp
     src/coop/world/hole_sync.cpp
     src/coop/world/flyover_sync.cpp
+    src/coop/world/world_speed_sync.cpp
     src/coop/world/sirenpost_sync.cpp
     src/coop/world/wanderer_sync.cpp
     src/coop/world/sound_relay.cpp

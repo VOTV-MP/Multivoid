@@ -27,6 +27,7 @@
 #include "coop/world/spawner_roll_intent.h"
 #include "coop/world/wanderer_sync.h"  // the ghost log, booth, sheet ghost and William in one place
 #include "coop/world/zero_gravity.h"  // the zero gravity event's props float on every machine
+#include "coop/world/world_speed_sync.h"  // a time clock's world speed is the host's
 #include "ue_wrap/core/walk_timer.h"  // per-sync [WALK-TIME] attribution (diagnostic)
 
 namespace coop::subsystems::world_events {
@@ -44,6 +45,7 @@ void Install(coop::net::Session& session) {
     coop::obelisk_sync::Install(&session);  // the warning obelisk falls on every machine
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
     coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
+    coop::world_speed_sync::Install(&session);  // a time clock's world speed is the host's
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
     coop::hole_sync::Install(&session);  // the Hole Repair's guards hunt every player
     coop::firetank_sync::Install(&session);  // the Firetank's flame on every machine
@@ -84,6 +86,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::arir_tower_ship_sync::OnDisconnect();
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
+    coop::world_speed_sync::OnDisconnect();
     coop::flyover_sync::OnDisconnect();
     coop::firetank_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
