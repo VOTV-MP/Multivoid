@@ -269,7 +269,7 @@ CFG_PLACE(player_skin, Settings)
 CFG_BOUND(player_skin, Validated, "IsValidSkinName")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "Show my name above my head. Off: other players no longer see the floating name and health over your "
-    "head, including players who join later (also a row in Settings > Multiplayer: Profile).")
+    "head, including players who join later (also a row in Settings > Multiplayer: Nameplates).")
 CFG_SCOPE(nameplate, Player)
 CFG_PLACE(nameplate, Settings)
 CFG_BOUND(nameplate, Pending, "not built yet: the permission multivoid.plate.hide")
@@ -493,7 +493,7 @@ CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", true, nullptr,
     L10N_MARK("Show every player a chat line when someone changes their skin. Off, nobody in this session sees "
     "them, whatever their own setting."))
 CFG_SCOPE(chat_skin_changes, Server)
-CFG_PLACE(chat_skin_changes, Settings)
+CFG_FILE_ONLY(chat_skin_changes, "each player has his own switch; the host keeps /set")
 CFG_ROWFLAGS(chat_skin_changes, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_skin_changes, L10N_MARK("Skin change messages"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",

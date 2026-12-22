@@ -12,7 +12,7 @@
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
 // game's Reset sends every row to its default EXCEPT the text rows, the skin and colour of Multiplayer: Profile, the nameplate
-// Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the Server rows: Reset asks no confirmation, so what was chosen stays.
+// Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
@@ -26,75 +26,58 @@ MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
                     "players who join later. Default leaves each place its own colour. Reset keeps your colour."))
 MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
                L10N_MARK("The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."))
-MS_CHECK(nameplate, kProfile, L10N_MARK("Show my name above my head"),
-         L10N_MARK("Off: other players no longer see the floating name and health over your head, including players who "
-                   "join later."))
 MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists and search"),
          L10N_MARK("Lets the server list show your name beside the server you are in, and a name search find it. The "
                    "server's own setting still applies: your name shows only when both allow it. It is sent when you "
                    "join, so a change applies from your next join."))
 
-MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer: General"))
-MS_CHECK(net_online_services, kMultiplayer, L10N_MARK("Online services"),
+MS_SECTION(kConnection, L10N_MARK_C("settings section", "Multiplayer: Connection"))
+MS_CHECK(net_online_services, kConnection, L10N_MARK("Online services"),
          L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
                    "joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, "
                    "the game's name and version, and how many are playing (no player names). When off, no new "
                    "contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game "
                    "already in progress keeps its connections until it ends."))
-MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions"),
-         L10N_MARK("Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat "
-                   "line when Show player events as popups is off."))
-MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes"),
-         L10N_MARK("Shows a line when another player changes their skin. It is a popup, or a chat line when Show player "
-                   "events as popups is off. The host can also turn these lines off for everyone."))
-MS_CHECK(ui_events_as_popups, kMultiplayer, L10N_MARK("Show player events as popups"),
-         L10N_MARK("Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own "
-                   "popups. Off: they appear in the chat instead."))
-MS_FAILCLOSED(content_custom, kMultiplayer, L10N_MARK("Custom content from servers"),
-              L10N_MARK("Pictures and printed models that a server's host made. Ask lists what the server offers when you "
-                        "join, and nothing downloads before you choose. The host always sees its own content."),
-              OptionsContent)
-MS_TEXT(net_master_custom, kMultiplayer, L10N_MARK("Custom server list"),
-        L10N_MARK("The address of your own server list, as host:port. It applies the next time you start the game. "
-                  "Reset keeps this address."))
-MS_FAILCLOSED(net_ice, kMultiplayer, L10N_MARK("Your address"),
+MS_FAILCLOSED(net_ice, kConnection, L10N_MARK("Your address"),
               L10N_MARK("Always use the relay keeps your address from the host and the other players when you JOIN: "
                         "everything goes through the relay. The server list and the relay still see it, as any internet "
                         "server does. Open-port games cannot be joined this way, and an Open port game you host shows "
                         "your address to whoever joins. It applies to your next connection."),
               OptionsRoute)
-MS_CHECK(multiplayer_menu_off, kMultiplayer, L10N_MARK("Hide Join a game in the main menu"),
-         L10N_MARK("Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a "
-                   "game."))
-MS_CHECK(ui_hide_thanks, kMultiplayer, L10N_MARK("Hide the thanks list in the main menu"),
-         L10N_MARK("Takes the list of people behind Multivoid off the main menu."))
-MS_PICK(ui_language, kMultiplayer, L10N_MARK("Mod language"),
-        L10N_MARK("The language of the mod's own text. Automatic follows your Windows display language. It applies the next "
-                  "time you start the game."),
-        OptionsLanguage)
+MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
+        L10N_MARK("The address of your own server list, as host:port. It applies the next time you start the game. "
+                  "Reset keeps this address."))
 
-// The Server section: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT (row, section[, options]) are a host's rules of the game, the
-// labelled server rows of the registry: label and description are the registry's own, and a change is written as /set writes it.
-// ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances over a float row (its token is
-// centimetres), PICK a combo over a string row (the host reads its own choice, not the session's), TEXT a text box.
-// settings_rows_gate.py keeps the table's lines and the rows the registry places in Settings the same set.
-MS_SECTION(kServer, L10N_MARK_C("settings section", "Multiplayer: Server"))
-MS_SERVER_ENUM(net_max_players, kServer, OptionsPlayerLimit)
-MS_SERVER_CHECK(net_allow_other_builds, kServer)
-MS_SERVER_ENUM(net_allow_player_cheats, kServer, OptionsCheats)
-MS_SERVER_ENUM(world_sleep_speedup, kServer, OptionsSleep)
-MS_SERVER_METRES(voice_distance_cm, kServer, OptionsRange)
-MS_SERVER_CHECK(net_hunger_shared, kServer)
-MS_SERVER_CHECK(world_backrooms, kServer)
-MS_SERVER_CHECK(world_ragdoll_plush, kServer)
-MS_SERVER_PICK(world_holidays, kServer, OptionsHolidays)
-MS_SERVER_CHECK(chat_skin_changes, kServer)
-MS_SERVER_CHECK(net_list_names, kServer)
-MS_SERVER_TEXT(net_description, kServer)
+// A host's rules of the game: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT (row, section[, options]) are the labelled
+// server rows of the registry, each in the section of its own subject: label and description are the registry's own, and a
+// change is written as /set writes it. ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances
+// over a float row (its token is centimetres), PICK a combo over a string row (the host reads its own choice, not the
+// session's), TEXT a text box.
+MS_SECTION(kHosting, L10N_MARK_C("settings section", "Multiplayer: Hosting"))
+MS_SERVER_ENUM(net_max_players, kHosting, OptionsPlayerLimit)
+MS_SERVER_TEXT(net_description, kHosting)
+MS_SERVER_CHECK(net_list_names, kHosting)
+MS_SERVER_CHECK(net_allow_other_builds, kHosting)
+
+MS_SECTION(kCoopRules, L10N_MARK_C("settings section", "Multiplayer: Co-op rules"))
+MS_SERVER_ENUM(net_allow_player_cheats, kCoopRules, OptionsCheats)
+MS_SERVER_ENUM(world_sleep_speedup, kCoopRules, OptionsSleep)
+MS_SERVER_CHECK(net_hunger_shared, kCoopRules)
+MS_SERVER_PICK(world_holidays, kCoopRules, OptionsHolidays)
+MS_SERVER_CHECK(world_backrooms, kCoopRules)
+MS_SERVER_CHECK(world_ragdoll_plush, kCoopRules)
+
+MS_SECTION(kContent, L10N_MARK_C("settings section", "Multiplayer: Custom content"))
+MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers"),
+              L10N_MARK("Pictures and printed models that a server's host made. Ask lists what the server offers when you "
+                        "join, and nothing downloads before you choose. The host always sees its own content."),
+              OptionsContent)
 
 MS_SECTION(kVoice, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))
 MS_CHECK(voice_enabled, kVoice, L10N_MARK("Voice chat"),
          L10N_MARK("Turns voice chat on or off. It applies the next time you start the game."))
+MS_FLOAT(voice_volume, kVoice, L10N_MARK("Voice volume"),
+         L10N_MARK("How loud other players' voices are."), 0.0, 3.0, 2)
 MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
         L10N_MARK("Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the "
                   "activation level."),
@@ -102,28 +85,45 @@ MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
 MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation level"),
          L10N_MARK("In Open mic, speech louder than this level is sent. Set it just above the noise in your room."),
          -100.0, 0.0, 0)
-MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("Microphone boost"),
-         L10N_MARK("Makes your microphone louder or quieter, in decibels."), -40.0, 24.0, 0)
-MS_FLOAT(voice_volume, kVoice, L10N_MARK("Voice volume"),
-         L10N_MARK("How loud other players' voices are."), 0.0, 3.0, 2)
 MS_PICK(voice_mic_device, kVoice, L10N_MARK("Microphone"),
         L10N_MARK("The microphone your voice is taken from. System default follows Windows."), OptionsMicrophones)
+MS_FLOAT(voice_mic_gain_db, kVoice, L10N_MARK("Microphone boost"),
+         L10N_MARK("Makes your microphone louder or quieter, in decibels."), -40.0, 24.0, 0)
 MS_PICK(voice_output_device, kVoice, L10N_MARK("Speakers"),
         L10N_MARK("The device other players' voices play on. It is used only while voices do not play through the game's "
                   "sound."),
         OptionsSpeakers)
+MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
 MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's sound"),
          L10N_MARK("Mainly for the in-game video camera: with this on, the camera records other players' voices, and each "
                    "voice comes from where its player stands. Turn it off to play voices on a separate device."))
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Multiplayer: Interface"))
+MS_CHECK(ui_events_as_popups, kInterface, L10N_MARK("Show player events as popups"),
+         L10N_MARK("Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own "
+                   "popups. Off: they appear in the chat instead."))
+MS_CHECK(ui_chat_peer_actions, kInterface, L10N_MARK("Show other players' actions"),
+         L10N_MARK("Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat "
+                   "line when Show player events as popups is off."))
+MS_CHECK(ui_chat_skin_changes, kInterface, L10N_MARK("Show skin changes"),
+         L10N_MARK("Shows a line when another player changes their skin. It is a popup, or a chat line when Show player "
+                   "events as popups is off. The host can also turn these lines off for everyone."))
+MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
+         L10N_MARK("While you are connected to other players, shows your ping and how much data the game sends and "
+                   "receives, in the lower right corner."))
+MS_PICK(ui_language, kInterface, L10N_MARK("Mod language"),
+        L10N_MARK("The language of the mod's own text. Automatic follows your Windows display language. It applies the next "
+                  "time you start the game."),
+        OptionsLanguage)
+MS_CHECK(multiplayer_menu_off, kInterface, L10N_MARK("Hide Join a game in the main menu"),
+         L10N_MARK("Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a "
+                   "game."))
+MS_CHECK(ui_hide_thanks, kInterface, L10N_MARK("Hide the thanks list in the main menu"),
+         L10N_MARK("Takes the list of people behind Multivoid off the main menu."))
 MS_FLOAT(ui_scale, kInterface, L10N_MARK("Mod interface size"),
          L10N_MARK("Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your "
                    "screen."),
          0.75, 1.75, 2)
-MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
-         L10N_MARK("While you are connected to other players, shows your ping and how much data the game sends and "
-                   "receives, in the lower right corner."))
 MS_FONT(ui_font_menu, 0, kInterface, L10N_MARK("The font of the mod's menus and panels."))
 MS_FONT(ui_font_chat, 1, kInterface, L10N_MARK("The font of the chat."))
 
@@ -169,3 +169,6 @@ MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
                    L10N_MARK("A dark box behind the whole plate, so it reads against bright ground. Open while the style is "
                              "Custom."),
                    OptionsPlateBackdrop)
+MS_CHECK(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
+         L10N_MARK("Off: other players no longer see the floating name and health over your head, including players who "
+                   "join later."))

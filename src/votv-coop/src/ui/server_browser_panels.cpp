@@ -196,7 +196,7 @@ void Sync(bool force) {
         std::string off;
         if (why == slots::OffReason::OnlineServicesOff)
             off = l10n::T("Online services are off. Multivoid contacts no server unless you turn them on: "
-                          "Settings > Multiplayer: General > Online services.");
+                          "Settings > Multiplayer: Connection > Online services.");
         else if (why == slots::OffReason::Rejected)
             l10n::Fmt(none, sizeof(none), l10n::T("%s server list address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));

@@ -320,8 +320,8 @@ bool BuildLeft(void* body, const WF::Frame& frame) {
     if (!g_parts.note || !g_parts.waiting || !g_parts.coopBox) return false;
     Pad(g_parts.note, 0.f, 0.f, 0.f, 8.f);
     NS::AddVFill(column, g_parts.coopBox, 0.f, NS::kFill, NS::kTop);
-    for (const CR::Row* row : ui::mod_settings::ServerSectionRows())
-        if (CR::IsReplicated(row) && CR::RowLabel(row) && !BuildCoopLine(g_parts.coopBox, row)) return false;
+    for (const CR::Row* row : ui::mod_settings::ReplicatedRows())
+        if (CR::RowLabel(row) && !BuildCoopLine(g_parts.coopBox, row)) return false;
     return true;
 }
 

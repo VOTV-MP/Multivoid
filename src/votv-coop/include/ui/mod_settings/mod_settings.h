@@ -1,7 +1,8 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Six sections ("Multiplayer: Profile", "Multiplayer: General", "Multiplayer: Server", "Multiplayer: Voice chat",
-// "Multiplayer: Interface", "Multiplayer: Nameplates"), each a header cloned from the game's Misc section over rows
+// Eight sections ("Multiplayer: Profile", "Multiplayer: Connection", "Multiplayer: Hosting", "Multiplayer: Co-op rules",
+// "Multiplayer: Custom content", "Multiplayer: Voice chat", "Multiplayer: Interface", "Multiplayer: Nameplates"), each a header
+// cloned from the game's Misc section over rows
 // that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
 // the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
 // writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
@@ -65,8 +66,8 @@ void RefreshStates();
 
 // ---- for a surface that shows the host's rules ----
 
-// The rows of the Server section, once each, in the order the section shows them.
-std::vector<const coop::config_registry::Row*> ServerSectionRows();
+// The host's rows whose values reach every player, once each, in the order of the screen, whichever section holds them.
+std::vector<const coop::config_registry::Row*> ReplicatedRows();
 
 // ---- for the drill ----
 
@@ -192,7 +193,7 @@ void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.
 void  DevDropStage();
 
-// ---- the Server section, for the drill ----
+// ---- the host's rows, for the drill ----
 
 // Dev: while on, no row has a state of its own (every row is shown and enabled); the states apply at the next RefreshStates: the
 // instrument's control, and the server arm's red.

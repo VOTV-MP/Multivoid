@@ -59,7 +59,7 @@ master mix, so with this on it records other players' voices `[?]`. Off, a playb
 ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
 (`coop/voice/voice_gain`): linear distance attenuation and a vertical fade. Whispering halves the radius. The voice range is the host's
-setting (`voice.distance_cm`, in centimetres: `/set` or Settings > Multiplayer: Server,
+setting (`voice.distance_cm`, in centimetres: `/set` or Settings > Multiplayer: Voice chat,
 or the host's multivoid.ini); 0 is unlimited,
 and a whisper stays local `[?]`. A peer is drawn as talking when a
 frame of theirs decoded within the last quarter second; mute, disabled and whisper are presence

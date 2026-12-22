@@ -228,7 +228,7 @@ void UpdateVersionLabel(void* menu) {
     }
 }
 
-std::string OfflineLine() { return l10n::T("Update check off (Settings > Multiplayer: General > Online services)"); }
+std::string OfflineLine() { return l10n::T("Update check off (Settings > Multiplayer: Connection > Online services)"); }
 
 // The update-check-off line while online services are off; empty, and collapsed, while they are on. The inject API puts a
 // block at the top of the label rows, so it sits above the version label, not under it. Game thread only.

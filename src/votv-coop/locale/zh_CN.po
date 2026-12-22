@@ -1426,6 +1426,23 @@ msgstr "已触发"
 msgid "For Open port games: the host's address, or address:port."
 msgstr "用于开放端口的游戏：房主的地址，或 地址:端口。"
 
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+#| msgid "Used when you host a game. Reset all does not change these."
+msgid "For everyone in the games you host. Reset all does not change these."
+msgstr "对你创建的游戏中的所有人生效。「全部重置」不会更改这些设置。"
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+#| msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr "用于你创建的游戏。除非描述另有说明，更改会立即生效。「全部重置」不会更改这些设置。"
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
+msgstr "用于你创建的游戏。名称、密码和可见性会在创建时询问。「全部重置」不会更改这些设置。"
+
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
 msgid "Forget every server you answered for? You will be asked again on each."
@@ -1670,8 +1687,9 @@ msgstr "正在加入 %s"
 
 #: include/ui/browser_code_window.h
 #, fuzzy
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
-msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏：常规 中开启，或通过 IP 加入。"
+#| msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
+msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏：连接 中开启，或通过 IP 加入。"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -2210,13 +2228,15 @@ msgstr "在线服务"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
-msgstr "在线服务已关闭。除非你开启它们，Multivoid 不会联系任何服务器：设置 > 多人游戏：常规 > 在线服务。"
+#| msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
+msgstr "在线服务已关闭。除非你开启它们，Multivoid 不会联系任何服务器：设置 > 多人游戏：连接 > 在线服务。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
-msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏：常规 > 在线服务 中开启。"
+#| msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
+msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
+msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏：连接 > 在线服务 中开启。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2727,8 +2747,9 @@ msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所
 
 #: include/coop/net/master_slots.h
 #, fuzzy
-msgid "Settings > Multiplayer: General > Custom server list"
-msgstr "设置 > 多人游戏：常规 > 自定义服务器列表"
+#| msgid "Settings > Multiplayer: General > Custom server list"
+msgid "Settings > Multiplayer: Connection > Custom server list"
+msgstr "设置 > 多人游戏：连接 > 自定义服务器列表"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -3974,8 +3995,9 @@ msgstr "未测试的游戏版本"
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
-msgid "Update check off (Settings > Multiplayer: General > Online services)"
-msgstr "更新检查已关闭（设置 > 多人游戏：常规 > 在线服务）"
+#| msgid "Update check off (Settings > Multiplayer: General > Online services)"
+msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
+msgstr "更新检查已关闭（设置 > 多人游戏：连接 > 在线服务）"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -3986,11 +4008,6 @@ msgstr "请把游戏更新到 VOTV %1$s。"
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
-
-#: src/ui/mod_settings/mod_settings_server.cpp
-#, fuzzy
-msgid "Used when you host a game. Reset all does not change these."
-msgstr "在你创建游戏时使用。「全部重置」不会更改这些设置。"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy
@@ -4296,11 +4313,6 @@ msgstr "你在这里不能在这块板子上画画。"
 msgid "You change these in Start game, before the world is loaded."
 msgstr "你在世界加载前于 Start game 中更改这些规则。"
 
-#: src/ui/mod_settings/mod_settings_server.cpp
-#, fuzzy
-msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
-msgstr "这些设置由你为自己的游戏决定。除非描述另有说明，更改会立即生效。「全部重置」不会更改这些设置。"
-
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "You have dug too many holes already."
@@ -4318,8 +4330,9 @@ msgstr "你的地址"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
-msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏：常规 > 你的地址 中设置好。"
+#| msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
+msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏：连接 > 你的地址 中设置好。"
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -5385,8 +5398,30 @@ msgstr "开"
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Multiplayer: General"
-msgstr "多人游戏：常规"
+msgid "Multiplayer: Co-op rules"
+msgstr "多人游戏：合作规则"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgctxt "settings section"
+#| msgid "Multiplayer: Server"
+msgctxt "settings section"
+msgid "Multiplayer: Connection"
+msgstr "多人游戏：连接"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgctxt "settings section"
+msgid "Multiplayer: Custom content"
+msgstr "多人游戏：自定义内容"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgctxt "settings section"
+#| msgid "Multiplayer: General"
+msgctxt "settings section"
+msgid "Multiplayer: Hosting"
+msgstr "多人游戏：创建游戏"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5405,12 +5440,6 @@ msgstr "多人游戏：名牌"
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
 msgstr "多人游戏：个人资料"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgctxt "settings section"
-msgid "Multiplayer: Server"
-msgstr "多人游戏：服务器"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

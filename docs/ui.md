@@ -163,9 +163,9 @@ through the same `/set` and `/reset` commands a person types).
 A search box heads the tree: typing lists the controls whose label, help or player words match every word typed, in the
 player's language or in English, and a click opens that pane, scrolls to the control and flashes it once. Each pane
 declares its own entries beside its drawing code (`ui/f1_search`); nothing lists every control in one place `[?]`.
-The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer: General, beside the peer
+The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer: Interface, beside the peer
 action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
-Joins, leaves, the host's notices, server-setting changes and the game's refusals of your own actions show as the game's own hint popups, a burst of joins as one row and at most three standing at once; `ui.events_as_popups` (Settings > Multiplayer: General, "Show player events as popups") off, or the game's own popups setting off, sends them to the chat instead. Chat itself stays in the chat. `[?]`
+Joins, leaves, the host's notices, server-setting changes and the game's refusals of your own actions show as the game's own hint popups, a burst of joins as one row and at most three standing at once; `ui.events_as_popups` (Settings > Multiplayer: Interface, "Show player events as popups") off, or the game's own popups setting off, sends them to the chat instead. Chat itself stays in the chat. `[?]`
 
 The host, and a solo player, also see **Host tools**, with no developer switch: Items (every prop the
 game lists, from its own prop renderer's name table, searchable, with a count, spawned in front of the host
@@ -177,7 +177,7 @@ Administration > Players: restore vitals, bring to the host and go to a player, 
 A client sees
 **Player tools** instead: Myself (unstuck onto the nearest safe floor, the free camera and position readout when
 the host grants them) and, only while the host gives that player the cheats right (the server setting "Let players use
-cheats", `net.allow_player_cheats`: `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Server, or the host's
+cheats", `net.allow_player_cheats`: `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's
 answer for that player), Teleport to the host and the same Items,
 Economy and Events panes. `[?]` The panes call `coop/cheats/cheat_request`: the host's call runs at once; a client's
 is a `CheatRequest` the host checks and runs ([players.md](players.md)), so a client never writes the world.
@@ -241,14 +241,19 @@ out and must FAIL) puts a camera in the hand and takes it away, and reads the st
 
 ### The mod's settings, in the game's Settings screen
 
-The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in five sections after the game's:
-Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex, the nameplate),
-Multiplayer: General (chat lines, custom content, custom server list, your address, the menu button, language), Multiplayer: Voice
-chat, Multiplayer: Interface (size, network stats, the fonts), and Multiplayer: Nameplates (a style: Minimal, HUD stats,
+The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), in eight sections after the game's, by
+subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
+whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
+Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
+Multiplayer: Custom content, Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
+players' actions, skin changes, network stats, language, the two Hide rows, the mod's size and fonts), and Multiplayer:
+Nameplates (a style: Minimal, HUD stats,
 Terminal, Classic bar or Custom; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
-values while closed; a Copy to Custom row starts Custom from the style shown; an enlarged preview plate under the rows
-follows every change before Apply). Every header starts with "Multiplayer: ", which
+values while closed; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
+last row; an enlarged preview plate under the rows follows every change before Apply). A setting says where a player changes it at
+its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that the rows placed in
+Settings are the rows of this screen `[?]`. Every header starts with "Multiplayer: ", which
 `.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a

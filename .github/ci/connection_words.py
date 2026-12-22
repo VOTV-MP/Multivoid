@@ -25,7 +25,9 @@ table, never from a list here: a new section is covered the day it is added. The
 
   - a path "Settings > Multiplayer: X" whose X is none of the table's names;
   - an old header or path: "Settings > Multiplayer" without a colon, "Settings > Voice chat", "Settings > Profile",
-    "under Voice chat", "under Profile", "under Multiplayer" without a colon, "Multiplayer interface", "Multiplayer voice".
+    "under Voice chat", "under Profile", "under Multiplayer" without a colon, "Multiplayer interface", "Multiplayer voice";
+  - a path "Settings > Multiplayer: X > Y" whose Y is no row that stands in section X. A section's rows are its MS_* lines:
+    a line's own label, or for a host's row (MS_SERVER_*) the CFG_LABEL of its registry row. A font row has no label here.
 
 Those are scanned in every msgid, every player doc above, the docs that send a player to a section (SECTION_DOCS) and the
 string literals of every config_registry_rows*.inc (the help text a player reads). A text is read as one line with its
@@ -91,7 +93,7 @@ OLD_PHRASINGS = (
 # The exact msgid that may name the ini key (the J28 end reason).
 ALLOWED_EXACT = (
     "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are "
-    "refused until it is set in Settings > Multiplayer: General > Your address.",
+    "refused until it is set in Settings > Multiplayer: Connection > Your address.",
 )
 
 # The mod's sections of the game's Settings screen: every header starts with this and names the section, so no player
@@ -99,6 +101,14 @@ ALLOWED_EXACT = (
 SECTION_PREFIX = "Multiplayer: "
 SECTION_LINE = re.compile(r"^\s*MS_SECTION\(")
 SECTION_HEADER = re.compile(r'^\s*MS_SECTION\(\s*\w+\s*,\s*L10N_MARK_C\(\s*"settings section"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)\s*\)\s*$')
+# The rows of a section: the section id a header declares, a line with its own label, a host's row (its label is the
+# registry's) and the registry's labels.
+SECTION_ID = re.compile(r'^\s*MS_SECTION\(\s*(\w+)\s*,\s*L10N_MARK_C\(\s*"settings section"\s*,\s*"((?:[^"\\]|\\.)*)"',
+                        re.MULTILINE)
+OWN_ROW = re.compile(r'^MS_(?!SECTION\b|SERVER_|FONT\b)\w+\(\s*\w+\s*,\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"',
+                     re.MULTILINE)
+HOST_ROW = re.compile(r"^MS_SERVER_\w+\(\s*(\w+)\s*,\s*(\w+)\b", re.MULTILINE)
+CFG_LABEL = re.compile(r'CFG_LABEL\(\s*(\w+)\s*,\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*\)')
 BINDS_HEADER = re.compile(r'constexpr\s+const\s+char\s*\*\s*kHeader\s*=\s*L10N_MARK\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;')
 
 # Between the words of a path a doc may put spaces, line breaks, bold or code marks.
@@ -117,10 +127,14 @@ OLD_SECTION_NAMES = (
     re.compile(r"multiplayer voice", re.IGNORECASE),   # the key bindings' old header
 )
 
-# Fixtures of the selftest only: the table's own names are read from mod_settings_rows.inc by the scan.
-FIXTURE_NAMES = ("General", "Profile", "Voice chat", "Interface")
+# Fixtures of the selftest only: the table's own names and rows are read from mod_settings_rows.inc by the scan.
+FIXTURE_NAMES = {
+    "Profile": ("Your name",), "Connection": ("Online services", "Your address"), "Hosting": ("Player limit",),
+    "Co-op rules": ("Holidays",), "Custom content": (), "Voice chat": ("Talk mode",), "Interface": ("Mod language",),
+    "Nameplates": ("Style",),
+}
 
-# One old naming per entry; each must hit as a msgid and as a doc text, so a dropped pattern fails the selftest.
+# One old or wrong naming per entry; each must hit as a msgid and as a doc text, so a dropped pattern fails the selftest.
 OLD_SECTION_PHRASINGS = (
     "Turn them on in Settings > Multiplayer, or join by IP.",
     "Settings > Multiplayer > Your address.",
@@ -134,25 +148,33 @@ OLD_SECTION_PHRASINGS = (
     "The four voice keys have rows under Multiplayer voice.",
     "Settings > Multiplayer: Genral > Online services.",
     "Settings > Multiplayer: Voice",
-    "Settings > Multiplayer:General",
+    "Settings > Multiplayer:Connection",
+    "Settings > Multiplayer: General > Online services.",
+    "Settings > Multiplayer: Server",
     "Settings >\nVoice chat",
     "**Settings > Voice chat**",
     "Settings > **Multiplayer** > Your address.",
+    # The right row under the wrong section, and a row no section has.
+    "Settings > Multiplayer: Profile > Online services.",
+    "**Settings > Multiplayer: Hosting** > Holidays",
+    "Settings > Multiplayer: Connection > Online servers.",
 )
 # Phrasings that name a section as ours and must stay clean.
 NEW_SECTION_PHRASINGS = (
-    "Settings > Multiplayer: General > Online services.",
+    "Settings > Multiplayer: Connection > Online services.",
     "Settings > Multiplayer: Voice chat",
+    "Settings > Multiplayer: Voice chat > Talk mode",
     "Settings > Multiplayer: Profile",
     "Settings > Multiplayer: Interface",
-    "**Settings > Multiplayer: General**",
-    "Settings >\nMultiplayer: General > Online services.",
+    "Settings > Multiplayer: Co-op rules > Holidays, or /set.",
+    "**Settings > Multiplayer: Connection**",
+    "Settings >\nMultiplayer: Connection > Online services.",
     "The rows are under Multiplayer: Voice chat.",
-    "Settings > Multiplayer: **General**",
-    "Settings > Multiplayer: `General`",
-    "Settings > **Multiplayer**: General",
-    "**Settings > Multiplayer:** General",
-    "Settings > Multiplayer: General\u4e2d",
+    "Settings > Multiplayer: **Connection** > **Your address**",
+    "Settings > Multiplayer: `Connection`",
+    "Settings > **Multiplayer**: Connection",
+    "**Settings > Multiplayer:** Connection",
+    "Settings > Multiplayer: Connection\u4e2d",
 )
 
 _UNESCAPE = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
@@ -211,13 +233,30 @@ def _patterns(names):
     return OLD_SECTION_NAMES + (unknown,)
 
 
+@functools.lru_cache(maxsize=None)
+def _row_path(names):
+    """A path that goes on from a section's name to a row: group 1 is the section, the row's words follow the match."""
+    alt = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True)) or "(?!)"
+    return re.compile(r"(?i:settings" + _SEP + ">" + _SEP + r"multiplayer[*`]*):[*`]* [*`\"]*(" + alt + r")(?![A-Za-z0-9_])"
+                      r"[*`\"]*" + _SEP + ">" + r"[\s*`\"]*")
+
+
+def _starts_with_row(text, labels):
+    return any(text.startswith(label) and not re.match(r"[A-Za-z0-9_]", text[len(label):]) for label in labels)
+
+
 def section_matches(text, names):
-    """[(offset in `text` where the match starts, the matched words)] of every wrong naming of a mod section, in order."""
+    """[(offset in `text` where the match starts, the matched words)] of every wrong naming of a mod section, in order.
+    `names` maps each section's name to the labels of the rows that stand in it."""
     norm, starts = normalise(text)
     found = []
     for p in _patterns(tuple(names)):
         for m in p.finditer(norm):
             found.append((starts[m.start()], m.group(0)))
+    for m in _row_path(tuple(names)).finditer(norm):
+        rest = norm[m.end():]
+        if not _starts_with_row(rest, names[m.group(1)]):
+            found.append((starts[m.start()], m.group(0) + rest[:40]))
     return sorted(found)
 
 
@@ -293,6 +332,24 @@ def section_names(text):
         if m is not None and m.group(1).startswith(SECTION_PREFIX) and m.group(1)[len(SECTION_PREFIX):].strip():
             names.append(m.group(1)[len(SECTION_PREFIX):])
     return names
+
+
+def section_rows(table_text, registry_texts):
+    """{a section's name: the labels of the rows that stand in it}, read from the table's text and the registry's."""
+    code = "\n".join(ln for ln in table_text.splitlines() if not ln.lstrip().startswith("//"))
+    ids = {ident: header[len(SECTION_PREFIX):] for ident, header in SECTION_ID.findall(code)
+           if header.startswith(SECTION_PREFIX)}
+    rows = {name: [] for name in section_names(table_text)}
+    labels = {}
+    for text in registry_texts:
+        labels.update((row, _decode(label)) for row, label in CFG_LABEL.findall(text))
+    for ident, label in OWN_ROW.findall(code):
+        if ident in ids:
+            rows[ids[ident]].append(_decode(label))
+    for row, ident in HOST_ROW.findall(code):
+        if ident in ids and row in labels:
+            rows[ids[ident]].append(labels[row])
+    return {name: tuple(found) for name, found in rows.items()}
 
 
 def _header_why(header):
@@ -378,7 +435,7 @@ def selftest_sections():
     macro = '#define MS_SECTION(id, header)\n//   MS_SECTION(id, header)   a section\n'
     good = macro + 'MS_SECTION(kA, L10N_MARK_C("settings section", "Multiplayer: Profile"))\nMS_CHECK(x)\n'
     bare = good + 'MS_SECTION(kB, L10N_MARK_C("settings section", "Profile"))\n'
-    odd = good + 'MS_SECTION(kB, L10N_MARK("Multiplayer: General"))\n'
+    odd = good + 'MS_SECTION(kB, L10N_MARK("Multiplayer: Connection"))\n'
     nameless = good + 'MS_SECTION(kB, L10N_MARK_C("settings section", "Multiplayer: "))\n'
     for name, text, want in (("a prefixed header", good, []), ("a bare header", bare, [(5, "")]),
                              ("an unreadable header", odd, [(5, "")]), ("a header with no name", nameless, [(5, "")]),
@@ -390,6 +447,12 @@ def selftest_sections():
             ok = False
     if section_names(good + 'MS_SECTION(kB, L10N_MARK_C("settings section", "Multiplayer: Voice chat"))\n') != ["Profile", "Voice chat"]:
         print("connection_words selftest: the names read from the table are not Profile and Voice chat")
+        ok = False
+    table = good.replace("MS_CHECK(x)\n", 'MS_CHECK(a, kA, L10N_MARK("Your name"),\n    L10N_MARK("d"))\n'
+                                          "MS_SERVER_CHECK(b, kA)\nMS_FONT(f, 0, kA, x)\n")
+    got = section_rows(table, ['CFG_LABEL(b, L10N_MARK("Player limit"))'])
+    if got != {"Profile": ("Your name", "Player limit")}:
+        print("connection_words selftest: the rows read from the table are %r" % got)
         ok = False
     for name, text, want in (("a prefixed key bindings header", 'constexpr const char* kHeader = L10N_MARK("Multiplayer: Voice chat");', 0),
                              ("a bare key bindings header", 'x\nconstexpr const char* kHeader = L10N_MARK("Voice chat");', 1),
@@ -415,8 +478,15 @@ def main(argv):
         if not path.is_file():
             print("connection_words: %s %s is missing" % (what, path))
             return 1
+    rows = sorted(CONFIG_ROWS.glob(CONFIG_ROWS_GLOB))
+    if not rows:
+        print("connection_words: %s holds no %s (a wrong path would read as clean)" % (CONFIG_ROWS, CONFIG_ROWS_GLOB))
+        return 1
     sections_text = SECTIONS.read_text(encoding="utf-8")
-    names = tuple(section_names(sections_text))
+    names = section_rows(sections_text, [p.read_text(encoding="utf-8") for p in rows])
+    if not any(names.values()):
+        print("connection_words: no row of any section was read from %s" % SECTIONS)
+        return 1
     section_found = [(SECTIONS.relative_to(ROOT).as_posix(), line, why) for line, why in section_hits(sections_text)]
     section_found += [(BINDS.relative_to(ROOT).as_posix(), line, why) for line, why in binds_hits(BINDS.read_text(encoding="utf-8"))]
     for rel, line, why in section_found:
@@ -440,10 +510,6 @@ def main(argv):
             print("connection_words: the player doc %s is missing" % rel)
             return 1
         doc_found += doc_hits(rel, path.read_text(encoding="utf-8"), names, rel in SECTION_DOCS)
-    rows = sorted(CONFIG_ROWS.glob(CONFIG_ROWS_GLOB))
-    if not rows:
-        print("connection_words: %s holds no %s (a wrong path would read as clean)" % (CONFIG_ROWS, CONFIG_ROWS_GLOB))
-        return 1
     for path in rows:
         doc_found += literal_hits(path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8"), names)
     for where, word in doc_found:

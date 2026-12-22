@@ -1,6 +1,7 @@
-// ui/mod_settings/mod_settings_server.h -- what the "Multiplayer: Server" section reads and writes: the host's rules of the game,
-// each through the server-row path (the one the /set command takes), with the registry's own label and description. A private header
-// of ui/mod_settings (src tree). Game thread.
+// ui/mod_settings/mod_settings_host_rows.h -- what the host's rows read and write, in whichever section they stand: the host's
+// rules of the game, each through the server-row path (the one the /set command takes), with the registry's own label and
+// description, and the head lines of the two sections that hold only such rows. A private header of ui/mod_settings (src tree).
+// Game thread.
 
 #pragma once
 
@@ -14,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace ui::mod_settings::detail::server {
+namespace ui::mod_settings::detail::host_rows {
 
 namespace CR = coop::config_registry;
 namespace CF = coop::config;
@@ -82,7 +83,9 @@ void OptionsRange(std::vector<Option>& out);
 // label the names joined by ", ". It runs at every fill, so the extra choice leaves with the value.
 void OptionsHolidays(std::vector<Option>& out);
 
-// The line at the head of the section, by the session's side: its msgid, null for a Client (the section is not shown to one).
-const char* Head(CF::SessionSide side);
+// The line at the head of the Hosting section and of the Co-op rules section, by the session's side: its msgid, null for a
+// Client, who sees neither section.
+const char* HostingHead(CF::SessionSide side);
+const char* CoopRulesHead(CF::SessionSide side);
 
-}  // namespace ui::mod_settings::detail::server
+}  // namespace ui::mod_settings::detail::host_rows

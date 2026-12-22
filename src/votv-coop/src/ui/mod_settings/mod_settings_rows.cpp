@@ -1,8 +1,8 @@
 // ui/mod_settings/mod_settings_rows.cpp -- the table of the mod's settings rows (mod_settings_rows.inc) turned into entries: for each
 // row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
 
+#include "mod_settings_host_rows.h"
 #include "mod_settings_profile.h"
-#include "mod_settings_server.h"
 
 #include "coop/config/config.h"
 #include "coop/session/session_manager.h"
@@ -248,7 +248,8 @@ const SectionInfo* Sections(size_t& count) {
     };
     // The sections that open with a line of words (a head), once.
     static const bool headed = [] {
-        kSections[kServer].head = &server::Head;
+        kSections[kHosting].head = &host_rows::HostingHead;
+        kSections[kCoopRules].head = &host_rows::CoopRulesHead;
         return true;
     }();
     (void)headed;
@@ -295,15 +296,15 @@ const Entry* Entries(size_t& count) {
 #define MS_NICK(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, NickAccess)
 #define MS_FONT(id, role, sec, desc) \
     MS_ENTRY(Kind::Combo, sec, id, nullptr, desc, role, 0, 0, 0, &OptionsFonts, EnumAccess<CR::rows::id>)
-// The Server section's rows take the registry's own label and description, and have no reset: the game's Reset leaves them to the host.
+// A host's rows take the registry's own label and description, and have no reset: the game's Reset leaves them to the host.
 #define MS_SERVER_ENTRY(kind, sec, id, opts, ...)                                                                   \
     {kind, sec, CR::rows::id.row, CR::RowLabel(CR::rows::id.row), CR::rows::id.row->desc, -1, 0, 0, 0, opts, \
      &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
-#define MS_SERVER_CHECK(id, sec) MS_SERVER_ENTRY(Kind::Check, sec, id, nullptr, server::Flag<CR::rows::id>)
-#define MS_SERVER_ENUM(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Enum<CR::rows::id>)
-#define MS_SERVER_METRES(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Metres<CR::rows::id>)
-#define MS_SERVER_TEXT(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, server::Text<CR::rows::id>)
-#define MS_SERVER_PICK(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &server::opts, server::Pick<CR::rows::id>)
+#define MS_SERVER_CHECK(id, sec) MS_SERVER_ENTRY(Kind::Check, sec, id, nullptr, host_rows::Flag<CR::rows::id>)
+#define MS_SERVER_ENUM(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Enum<CR::rows::id>)
+#define MS_SERVER_METRES(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Metres<CR::rows::id>)
+#define MS_SERVER_TEXT(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, host_rows::Text<CR::rows::id>)
+#define MS_SERVER_PICK(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Pick<CR::rows::id>)
     static const Entry kEntries[] = {
 #include "ui/mod_settings/mod_settings_rows.inc"
     };
@@ -338,12 +339,12 @@ const Entry* Entries(size_t& count) {
 
 namespace ui::mod_settings {
 
-std::vector<const coop::config_registry::Row*> ServerSectionRows() {
+std::vector<const coop::config_registry::Row*> ReplicatedRows() {
     size_t count = 0;
     const detail::Entry* const entries = detail::Entries(count);
     std::vector<const coop::config_registry::Row*> out;
     for (size_t i = 0; i < count; ++i) {
-        if (entries[i].section != detail::kServer) continue;
+        if (!coop::config_registry::IsReplicated(entries[i].row)) continue;
         if (std::find(out.begin(), out.end(), entries[i].row) == out.end()) out.push_back(entries[i].row);
     }
     return out;

@@ -30,15 +30,15 @@ REGISTRY = gate.REGISTRY_DIR / "config_registry_rows.inc"
 # (name, file, old text, new text, exit code the gate must give, text its output must carry)
 MUTANTS = [
     ("a control line removed", gate.TABLE,
-     "MS_SERVER_CHECK(net_hunger_shared, kServer)\n", "", 1,
+     "MS_SERVER_CHECK(net_hunger_shared, kCoopRules)\n", "", 1,
      "net_hunger_shared: a labelled server rule placed Settings with no MS_SERVER_* line"),
     ("a line for a row that is no server rule", gate.TABLE,
-     "MS_SERVER_CHECK(net_hunger_shared, kServer)\n",
-     "MS_SERVER_CHECK(net_hunger_shared, kServer)\nMS_SERVER_CHECK(ui_scale, kServer)\n", 1,
+     "MS_SERVER_CHECK(net_hunger_shared, kCoopRules)\n",
+     "MS_SERVER_CHECK(net_hunger_shared, kCoopRules)\nMS_SERVER_CHECK(ui_scale, kCoopRules)\n", 1,
      "ui_scale: an MS_SERVER_* line for a row that is not a labelled server rule"),
     ("a line written twice", gate.TABLE,
-     "MS_SERVER_CHECK(net_hunger_shared, kServer)\n",
-     "MS_SERVER_CHECK(net_hunger_shared, kServer)\nMS_SERVER_CHECK(net_hunger_shared, kServer)\n", 1,
+     "MS_SERVER_CHECK(net_hunger_shared, kCoopRules)\n",
+     "MS_SERVER_CHECK(net_hunger_shared, kCoopRules)\nMS_SERVER_CHECK(net_hunger_shared, kCoopRules)\n", 1,
      "net_hunger_shared: more than one MS_SERVER_* line"),
 ]
 

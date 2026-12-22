@@ -37,7 +37,7 @@ Snapshot          g_snap;
 std::atomic<int>  g_count{0};
 
 // Per-player plate visibility. ALL of it is atomic, any-thread by construction: the local pref
-// is read by the render thread (the Settings > Multiplayer: Profile row), and the per-slot store is written by game-thread
+// is read by the render thread (the Settings > Multiplayer: Nameplates row), and the per-slot store is written by game-thread
 // wire handlers AND by the bringup-thread session-start reset -- player_handshake::Reset runs
 // on the TimelineThread, so a game-thread assert here would trip on every session start, the
 // one-shot-session-start-helper trap hot_path_guard.h describes. Stored INVERTED as

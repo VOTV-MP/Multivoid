@@ -36,7 +36,7 @@ inline constexpr int kOfficialIndex = 0;
 inline constexpr int kCustomIndex   = 1;
 
 // Where a player sets the Custom address, as the browser's notice says it: the row of the mod's settings section.
-inline constexpr const char* kCustomMasterPlace = L10N_MARK("Settings > Multiplayer: General > Custom server list");
+inline constexpr const char* kCustomMasterPlace = L10N_MARK("Settings > Multiplayer: Connection > Custom server list");
 
 // The two slots for a Custom address text: the official one, then Custom, whose url is the text
 // (a path after the port dropped, as the HTTP client drops it) or empty when the text is empty or

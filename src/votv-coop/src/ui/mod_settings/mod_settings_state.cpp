@@ -178,7 +178,7 @@ bool ApplyStates() {
         sec.headShown[s] = msgid;
     }
     part::PassEnds(areaHasRow);
-    // An area with no visible row is collapsed, with a search text or without: so the Server section leaves a guest's screen whole.
+    // An area with no visible row is collapsed, with a search text or without: so Hosting and Co-op rules leave a guest's screen.
     for (int s = 0; s < kSectionCount; ++s)
         if (void* area = sec.area[s].Get())
             SetVisibility(area, sec.areaVis[s], areaHasRow[s] ? kSelfHitTestInvisible : kCollapsed);

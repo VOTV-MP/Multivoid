@@ -9,7 +9,7 @@ how a host lists itself, how a client joins through them, and what a self-hoster
 here ships inside the mod.
 
 A player's game contacts neither service until they turn on Online services (`net.online_services`,
-Settings > Multiplayer: General), which is off by default. With it off the Public master, its relay and its
+Settings > Multiplayer: Connection), which is off by default. With it off the Public master, its relay and its
 update and thanks checks are never asked; a Custom master or an address the player typed is their
 own choice and still works, and a session already running keeps its connections until it ends
 (`coop/net/online_services`).

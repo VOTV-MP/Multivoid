@@ -1439,6 +1439,23 @@ msgstr "Запущено"
 msgid "For Open port games: the host's address, or address:port."
 msgstr "Для игр в режиме «Открытый порт»: адрес хоста или адрес:порт."
 
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+#| msgid "Used when you host a game. Reset all does not change these."
+msgid "For everyone in the games you host. Reset all does not change these."
+msgstr "Для всех в играх, которые вы открываете. «Сбросить всё» эти настройки не меняет."
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+#| msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr "Для игр, которые вы открываете. Изменение действует сразу, если в описании не сказано иное. «Сбросить всё» эти настройки не меняет."
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+#, fuzzy
+msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
+msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. «Сбросить всё» эти настройки не меняет."
+
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
 msgid "Forget every server you answered for? You will be asked again on each."
@@ -1683,8 +1700,9 @@ msgstr "Подключение к %s"
 
 #: include/ui/browser_code_window.h
 #, fuzzy
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
-msgstr "Подключение по коду использует список серверов, а онлайн-сервисы выключены. Включите их в Настройки > Мультиплеер: Основное или подключитесь по IP."
+#| msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
+msgstr "Подключение по коду использует список серверов, а онлайн-сервисы выключены. Включите их в Настройки > Мультиплеер: Подключение или подключитесь по IP."
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -2228,13 +2246,15 @@ msgstr "Онлайн-сервисы"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
-msgstr "Онлайн-сервисы выключены. Multivoid не обращается ни к одному серверу, пока вы их не включите: Настройки > Мультиплеер: Основное > Онлайн-сервисы."
+#| msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
+msgstr "Онлайн-сервисы выключены. Multivoid не обращается ни к одному серверу, пока вы их не включите: Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
-msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их в Настройки > Мультиплеер: Основное > Онлайн-сервисы."
+#| msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
+msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
+msgstr "Онлайн-сервисы выключены. Чтобы пользоваться ретранслятором, включите их в Настройки > Мультиплеер: Подключение > Онлайн-сервисы."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2758,8 +2778,9 @@ msgstr "Устанавливает собственные часы игры. П�
 
 #: include/coop/net/master_slots.h
 #, fuzzy
-msgid "Settings > Multiplayer: General > Custom server list"
-msgstr "Настройки > Мультиплеер: Основное > Свой список серверов"
+#| msgid "Settings > Multiplayer: General > Custom server list"
+msgid "Settings > Multiplayer: Connection > Custom server list"
+msgstr "Настройки > Мультиплеер: Подключение > Свой список серверов"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -4006,8 +4027,9 @@ msgstr "Непроверенная версия игры"
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
-msgid "Update check off (Settings > Multiplayer: General > Online services)"
-msgstr "Проверка обновлений выключена (Настройки > Мультиплеер: Основное > Онлайн-сервисы)"
+#| msgid "Update check off (Settings > Multiplayer: General > Online services)"
+msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
+msgstr "Проверка обновлений выключена (Настройки > Мультиплеер: Подключение > Онлайн-сервисы)"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format
@@ -4018,11 +4040,6 @@ msgstr "Обновите игру до VOTV %1$s."
 #, fuzzy, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
-
-#: src/ui/mod_settings/mod_settings_server.cpp
-#, fuzzy
-msgid "Used when you host a game. Reset all does not change these."
-msgstr "Применяются, когда вы создаёте игру. «Сбросить всё» их не меняет."
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy
@@ -4329,11 +4346,6 @@ msgstr "Отсюда нельзя рисовать на этой доске."
 msgid "You change these in Start game, before the world is loaded."
 msgstr "Вы меняете эти правила в Start game, до загрузки мира."
 
-#: src/ui/mod_settings/mod_settings_server.cpp
-#, fuzzy
-msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
-msgstr "Эти настройки вы задаёте для своей игры. Изменение действует сразу, если в описании не сказано иное. «Сбросить всё» их не меняет."
-
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "You have dug too many holes already."
@@ -4351,8 +4363,9 @@ msgstr "Ваш адрес"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
-msgstr "Ваш адрес в multivoid.ini (net.ice) не равен all или relay, либо файл не удаётся прочитать, поэтому интернет-сессии отклоняются, пока он не задан в Настройки > Мультиплеер: Основное > Ваш адрес."
+#| msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
+msgstr "Ваш адрес в multivoid.ini (net.ice) не равен all или relay, либо файл не удаётся прочитать, поэтому интернет-сессии отклоняются, пока он не задан в Настройки > Мультиплеер: Подключение > Ваш адрес."
 
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
@@ -5436,8 +5449,30 @@ msgstr "вкл"
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgctxt "settings section"
-msgid "Multiplayer: General"
-msgstr "Мультиплеер: Основное"
+msgid "Multiplayer: Co-op rules"
+msgstr "Мультиплеер: Правила коопа"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgctxt "settings section"
+#| msgid "Multiplayer: Server"
+msgctxt "settings section"
+msgid "Multiplayer: Connection"
+msgstr "Мультиплеер: Подключение"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgctxt "settings section"
+msgid "Multiplayer: Custom content"
+msgstr "Мультиплеер: Пользовательский контент"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgctxt "settings section"
+#| msgid "Multiplayer: General"
+msgctxt "settings section"
+msgid "Multiplayer: Hosting"
+msgstr "Мультиплеер: Создание игры"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5456,12 +5491,6 @@ msgstr "Мультиплеер: Таблички"
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
 msgstr "Мультиплеер: Профиль"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgctxt "settings section"
-msgid "Multiplayer: Server"
-msgstr "Мультиплеер: Сервер"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

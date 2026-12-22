@@ -1257,6 +1257,18 @@ msgstr ""
 msgid "For Open port games: the host's address, or address:port."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+msgid "For everyone in the games you host. Reset all does not change these."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_host_rows.cpp
+msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
+msgstr ""
+
 #: src/ui/custom_content_pane.cpp
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr ""
@@ -1455,7 +1467,7 @@ msgid "Joining %s"
 msgstr ""
 
 #: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -1900,11 +1912,11 @@ msgid "Online services"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
+msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2330,7 +2342,7 @@ msgid "Sets the game's own clock. Jumping the day forward runs every event sched
 msgstr ""
 
 #: include/coop/net/master_slots.h
-msgid "Settings > Multiplayer: General > Custom server list"
+msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -3347,7 +3359,7 @@ msgid "Untested game version"
 msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
-msgid "Update check off (Settings > Multiplayer: General > Online services)"
+msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -3358,10 +3370,6 @@ msgstr ""
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
-msgstr ""
-
-#: src/ui/mod_settings/mod_settings_server.cpp
-msgid "Used when you host a game. Reset all does not change these."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -3612,10 +3620,6 @@ msgstr ""
 msgid "You change these in Start game, before the world is loaded."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_server.cpp
-msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
-msgstr ""
-
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "You have dug too many holes already."
 msgstr ""
@@ -3629,7 +3633,7 @@ msgid "Your address"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -4515,7 +4519,22 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
-msgid "Multiplayer: General"
+msgid "Multiplayer: Co-op rules"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Connection"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Custom content"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Hosting"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4531,11 +4550,6 @@ msgstr ""
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgctxt "settings section"
-msgid "Multiplayer: Server"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

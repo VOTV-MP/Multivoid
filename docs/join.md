@@ -17,7 +17,7 @@ since that capture is replayed on top. History is never replayed; current state 
 
 ### 1. Connect and admission
 
-The server list is asked only with Online services on (Settings > Multiplayer: General, off by default): with
+The server list is asked only with Online services on (Settings > Multiplayer: Connection, off by default): with
 it off the Public tab says so and asks nothing, a join that needs our relay is refused (`MV-J34`), and
 Join by IP still dials the address typed (`coop/net/online_services`). Join by code also uses the server list, so it needs Online services.
 

@@ -366,7 +366,7 @@ with the map. `untitled_untitled`'s hook check counts a hook in the map only, no
 Its ATV and `untitled_219`'s day-night cycle, copies of the world's own, are removed or held.
 
 The host can close the backrooms for everyone: "Allow the backrooms" (`world.backrooms`, on by
-default) in the game's Settings under "Multiplayer: Server", or `/set world.backrooms 0`. Off, every peer
+default) in the game's Settings under "Multiplayer: Co-op rules", or `/set world.backrooms 0`. Off, every peer
 answers the game's own clip check no for its own player, so no clip is taken and no trip is
 sent (the game rewrites `backroomsEnabled` itself, so the mod answers the check, which is the one
 place that reads it, and writes nothing into the game's state); a clip already past the check
@@ -495,7 +495,7 @@ The host's server settings -- today the voice range, `voice.distance_cm`, in cen
 backrooms" above) -- change with
 `/set <setting> <value>` and go back to their default with `/reset <setting>`; every peer follows
 at once. When a server setting such as the voice range changes, every player's chat says so. The game's Settings
-section "Multiplayer: Server" shows each of them and writes them the same way. A
+show each of them, in "Multiplayer: Voice chat", "Multiplayer: Hosting" and "Multiplayer: Co-op rules", and write them the same way. A
 friend given `multivoid.set` in the permission files can change them too: their line runs on the
 host. A setting that holds a password is never set or shown by command.
 
@@ -505,7 +505,7 @@ The host's F1 **Host tools** (Items, Economy, Events, Entities, Time and weather
 server setting "Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about:
 `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in every mode, `no`
 neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or
-Settings > Multiplayer: Server changes it; every player is told. What the host set for one player on the node
+Settings > Multiplayer: Co-op rules changes it; every player is told. What the host set for one player on the node
 `multivoid.dev.local.cheats` wins over it either way. Each client is sent its own two answers as grant bits (Source's
 `sv_cheats` is a switch alone, MTA's per-right check answers one player). With the cheats right, a client's menu offers
 Player tools > Items, Economy and Events (and Teleport to the host, a client-local move), and each use is a

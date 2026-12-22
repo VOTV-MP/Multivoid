@@ -978,6 +978,15 @@ msgstr "[[Fired]]"
 msgid "For Open port games: the host's address, or address:port."
 msgstr "[[For Open port games: the host's address, or address:port.]]"
 
+msgid "For everyone in the games you host. Reset all does not change these."
+msgstr "[[For everyone in the games you host. Reset all does not change these.]]"
+
+msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
+msgstr "[[For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these.]]"
+
+msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
+msgstr "[[For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these.]]"
+
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
 
@@ -1129,8 +1138,8 @@ msgstr "[[Joined %1$s's game]]"
 msgid "Joining %s"
 msgstr "[[Joining %s]]"
 
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
-msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP.]]"
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
+msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.]]"
 
 #, c-format
 msgid "Keep line %1$d: %2$s"
@@ -1465,11 +1474,11 @@ msgstr "[[On the radio]]"
 msgid "Online services"
 msgstr "[[Online services]]"
 
-msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services."
-msgstr "[[Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: General > Online services.]]"
+msgid "Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services."
+msgstr "[[Online services are off. Multivoid contacts no server unless you turn them on: Settings > Multiplayer: Connection > Online services.]]"
 
-msgid "Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay."
-msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: General > Online services to use the relay.]]"
+msgid "Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay."
+msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: Connection > Online services to use the relay.]]"
 
 msgid "Online services: server list, hosting list, relay"
 msgstr "[[Online services: server list, hosting list, relay]]"
@@ -1806,8 +1815,8 @@ msgstr "[[Set clock]]"
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr "[[Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once.]]"
 
-msgid "Settings > Multiplayer: General > Custom server list"
-msgstr "[[Settings > Multiplayer: General > Custom server list]]"
+msgid "Settings > Multiplayer: Connection > Custom server list"
+msgstr "[[Settings > Multiplayer: Connection > Custom server list]]"
 
 msgid "Show"
 msgstr "[[Show]]"
@@ -2573,8 +2582,8 @@ msgstr "[[Unstuck]]"
 msgid "Untested game version"
 msgstr "[[Untested game version]]"
 
-msgid "Update check off (Settings > Multiplayer: General > Online services)"
-msgstr "[[Update check off (Settings > Multiplayer: General > Online services)]]"
+msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
+msgstr "[[Update check off (Settings > Multiplayer: Connection > Online services)]]"
 
 #, c-format
 msgid "Update the game to VOTV %1$s."
@@ -2583,9 +2592,6 @@ msgstr "[[Update the game to VOTV %1$s.]]"
 #, c-format
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.]]"
-
-msgid "Used when you host a game. Reset all does not change these."
-msgstr "[[Used when you host a game. Reset all does not change these.]]"
 
 msgid "Values that could not be used"
 msgstr "[[Values that could not be used]]"
@@ -2774,9 +2780,6 @@ msgstr "[[You cannot draw on this board from here.]]"
 msgid "You change these in Start game, before the world is loaded."
 msgstr "[[You change these in Start game, before the world is loaded.]]"
 
-msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
-msgstr "[[You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these.]]"
-
 msgid "You have dug too many holes already."
 msgstr "[[You have dug too many holes already.]]"
 
@@ -2786,8 +2789,8 @@ msgstr "[[You were sent to the crematorium.]]"
 msgid "Your address"
 msgstr "[[Your address]]"
 
-msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
-msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address.]]"
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
+msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address.]]"
 
 #, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
@@ -3469,8 +3472,20 @@ msgid "on"
 msgstr "[[on]]"
 
 msgctxt "settings section"
-msgid "Multiplayer: General"
-msgstr "[[Multiplayer: General]]"
+msgid "Multiplayer: Co-op rules"
+msgstr "[[Multiplayer: Co-op rules]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Connection"
+msgstr "[[Multiplayer: Connection]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Custom content"
+msgstr "[[Multiplayer: Custom content]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Hosting"
+msgstr "[[Multiplayer: Hosting]]"
 
 msgctxt "settings section"
 msgid "Multiplayer: Interface"
@@ -3483,10 +3498,6 @@ msgstr "[[Multiplayer: Nameplates]]"
 msgctxt "settings section"
 msgid "Multiplayer: Profile"
 msgstr "[[Multiplayer: Profile]]"
-
-msgctxt "settings section"
-msgid "Multiplayer: Server"
-msgstr "[[Multiplayer: Server]]"
 
 msgctxt "settings section"
 msgid "Multiplayer: Voice chat"

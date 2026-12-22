@@ -2,7 +2,7 @@
 //
 // The host decides the right from its setting net.allow_player_cheats ("Let players use cheats") and its entry for the
 // player (coop/cheats/cheat_rights), and sends it as a bit. The setting's one control is its row in
-// Settings > Multiplayer: Server, which changes it the way a typed /set does. This file only holds what ui/dev_menu
+// Settings > Multiplayer: Co-op rules, which changes it the way a typed /set does. This file only holds what ui/dev_menu
 // read before it drew a pane on a client.
 
 #include "ui/cheat_panes.h"

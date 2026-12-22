@@ -57,7 +57,7 @@ the players live by.
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
 | (no label; ini only) | `net.reliable_rate` | How many messages a second one player may send over time. A player past both is disconnected. |
 
-Allow other builds and Player limit are the host values that are also sent to joiners; a joiner does not see the Server section in Settings.
+Allow other builds and Player limit are the host values that are also sent to joiners; a joiner does not see the host's rows in Settings.
 "ini only" means the setting lives in `multivoid.ini` in the mod's folder and has no page.
 
 ## Your player choices
@@ -87,8 +87,8 @@ rows are not listed one by one here.
 
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
-  game: Settings > Multiplayer: Server is not shown to you while you are joined, and comes back when
-  you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the host)". The cheat tools show up as the Items, Economy and Events pages under Player
+  game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range are not shown to you
+  while you are joined, and come back when you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the host)". The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
 - **Host settings.** They are the host's alone and joiners do not see them, except Allow other builds
   and Player limit.
@@ -99,19 +99,27 @@ rows are not listed one by one here.
 
 ## Where they live
 
-- **Settings** (the game's own screen, from the main menu or the pause menu), the mod's
-  sections. Multiplayer: Profile: your name, skin, name colour, the two name toggles. Multiplayer:
-  General: custom content, your address, language and the chat toggles. Multiplayer: Server: the
-  server rules and host settings below. Multiplayer: Voice chat: talk mode, microphone and volumes.
-  Multiplayer: Interface: size, network stats, fonts. Multiplayer: Nameplates: the style of the plate
-  over another player. Apart from Server, these hold your player choices and your own machine settings.
-- **Settings > Multiplayer: Server**: every server rule that has a label, and the Allow other builds,
-  Player limit, Show player names in the server list and search and Server description host settings.
-  For the host the rows are editable and a change is Applied with the game's Apply; a joiner does not
-  see the section. The game's Reset all leaves them as they are. The same changes can be typed in chat
-  as `/set <key> <value>` and `/reset <key>`. Most changes apply to
-  the session at once (a few, such as Allow other builds, from the next join) and are kept as your own
-  value for the games you host next.
+- **Settings** (the game's own screen, from the main menu or the pause menu), the mod's sections,
+  each headed "Multiplayer: " and a name `[?]`:
+  - Profile: your name, skin, name colour, and whether server lists show your name.
+  - Connection: Online services, Your address, Custom server list.
+  - Hosting (the host's): Player limit, Server description, Show player names in the server list and
+    search, Allow other builds.
+  - Co-op rules (the host's): Let players use cheats, Time speeds up while sleeping, Slower hunger in
+    larger groups, Holidays, Allow the backrooms, Fallen players fall as the plush Kel.
+  - Custom content: what you take of a host's pictures and printed models.
+  - Voice chat: voice chat on or off, volume, talk mode, activation level, the microphone and its
+    boost, the speakers, Voice range (the host's), and voices through the game's sound.
+  - Interface: popups, other players' actions, skin changes, network stats, language, the two Hide
+    rows, the mod's interface size and fonts.
+  - Nameplates: the style of the plate over another player and its parts, and whether your own name
+    shows above your head.
+- **The host's rows** (Hosting, Co-op rules and Voice range) are for the host: a change is Applied
+  with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
+  Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a
+  label can be typed in chat as `/set <key> <value>` and `/reset <key>`. Most changes apply to the
+  session at once (a few, such as Allow other builds, from the next join) and are kept as your own
+  value for the games you host next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.
@@ -119,7 +127,7 @@ rows are not listed one by one here.
 
 ## Example: voice range
 
-The host sets Voice range to 30 m in Settings > Multiplayer: Server. Every player now hears others by that range,
+The host sets Voice range to 30 m in Settings > Multiplayer: Voice chat. Every player now hears others by that range,
 each on their own machine, and a joiner sees "Voice range: 3000 cm (set by the host)". A joiner
 cannot change it, and the value they had in their own file comes back when they leave. What stays
 theirs: Talk mode and Microphone boost are their player choices, and Microphone, Voice activation

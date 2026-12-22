@@ -1,12 +1,12 @@
-// ui/mod_settings/mod_settings_server.cpp -- the choices of the "Multiplayer: Server" section's combos as the screen takes them (the
-// words are coop/config/setting_words') and the line at its head. See mod_settings_server.h.
+// ui/mod_settings/mod_settings_host_rows.cpp -- the choices of the host rows' combos as the screen takes them (the words are
+// coop/config/setting_words') and the head lines of the Hosting and the Co-op rules sections. See mod_settings_host_rows.h.
 
-#include "mod_settings_server.h"
+#include "mod_settings_host_rows.h"
 
 #include "coop/text/utf8_codec.h"
 #include "l10n/mark.h"
 
-namespace ui::mod_settings::detail::server {
+namespace ui::mod_settings::detail::host_rows {
 namespace {
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
@@ -25,18 +25,24 @@ void OptionsSleep(std::vector<Option>& out) { Fill(CR::rows::world_sleep_speedup
 void OptionsRange(std::vector<Option>& out) { Fill(CR::rows::voice_distance_cm.row, Metres<CR::rows::voice_distance_cm>::Read(), out); }
 void OptionsHolidays(std::vector<Option>& out) { Fill(CR::rows::world_holidays.row, Pick<CR::rows::world_holidays>::Read(), out); }
 
-// The line at the head of the section, by the session's side: a msgid, or null for a Client, who sees none of the section.
-const char* Head(CF::SessionSide side) {
+// Both lines are a msgid, or null for a Client, who sees neither section.
+const char* HostingHead(CF::SessionSide side) {
     switch (side) {
     case CF::SessionSide::None:
-        return L10N_MARK("Used when you host a game. Reset all does not change these.");
+        return L10N_MARK("For the games you host. Name, password and visibility are asked when you start one. Reset all does "
+                         "not change these.");
     case CF::SessionSide::Host:
-        return L10N_MARK("You decide these for your game. A change applies at once unless its description says otherwise. "
-                         "Reset all does not change these.");
+        return L10N_MARK("For the games you host. A change applies at once unless its description says otherwise. Reset all "
+                         "does not change these.");
     case CF::SessionSide::Client:
         break;
     }
     return nullptr;
 }
 
-}  // namespace ui::mod_settings::detail::server
+const char* CoopRulesHead(CF::SessionSide side) {
+    if (side == CF::SessionSide::Client) return nullptr;
+    return L10N_MARK("For everyone in the games you host. Reset all does not change these.");
+}
+
+}  // namespace ui::mod_settings::detail::host_rows
