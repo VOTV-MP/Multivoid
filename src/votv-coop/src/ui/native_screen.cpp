@@ -441,6 +441,10 @@ void* SpawnScrollBox(void* parent, void* barDonor) {
     return box;
 }
 
+// A button label's padding, left and right, above and below.
+constexpr float kBtnPadX = 16.f;
+constexpr float kBtnPadY = 6.f;
+
 // A chrome UButton with a text label, styled from a donor UButton. A real UButton, for the sound:
 // the cloned style carries the game's press and hover FSlateSounds, and Slate's press visual
 // comes free. The label is authored, never cloned (a donor UTextBlock reads null at some timings
@@ -486,7 +490,8 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
             *(cs + P::off::UButtonSlot_HAlign) = kCenter;
             *(cs + P::off::UButtonSlot_VAlign) = kCenter;
             auto* pad = reinterpret_cast<float*>(cs + P::off::UButtonSlot_Padding);
-            pad[0] = 16.f; pad[1] = 6.f; pad[2] = 16.f; pad[3] = 6.f;
+            pad[0] = pad[2] = kBtnPadX;
+            pad[1] = pad[3] = kBtnPadY;
         }
     }
     if (void* s = U::AddChild(parent, b))
@@ -506,6 +511,12 @@ void* BuildSizedButton(void* hbox, void* donorBtn, const wchar_t* label, int32_t
     AddHFill(hbox, box, 0.f, kLeft, kCenter);
     void* btn = BuildButton(row, donorBtn, label, fontSize);
     if (btn) SetHSlot(SlotOf(btn), 1.f, kFill, kFill);
+    // BuildButton pads the label to make the hit area; along a side the caller fixed, the box is the hit area, and the padding
+    // would only push the label past the edge of a small button.
+    if (void* const text = btn ? U::ChildAt(btn, 0) : nullptr) {
+        const float side = widthPx > 0.f ? 0.f : kBtnPadX, rise = heightPx > 0.f ? 0.f : kBtnPadY;
+        SetSlotPadding(SlotOf(text), P::off::UButtonSlot_Padding, side, rise, side, rise);
+    }
     if (outBox) *outBox = box;
     return btn;
 }
