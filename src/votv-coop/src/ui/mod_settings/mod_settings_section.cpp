@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <vector>
@@ -126,12 +127,24 @@ bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, voi
     return true;
 }
 
+bool g_actsStage = false;   // the dev red arm: a press stages a value for the act
+
+// The place in the table of the act or fact named `ident`, kEntryCount when there is none.
+size_t EntryNamed(const char* ident) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    size_t i = 0;
+    while (i < n && (HasValue(entries[i]) || std::strcmp(entries[i].ident, ident) != 0)) ++i;
+    return i;
+}
+
 // An act's button was pressed: the entry whose control it is runs its act.
 void OnActionClick(void* widget, void* /*params*/) {
     size_t n = 0;
     const Entry* entries = Entries(n);
     for (size_t i = 0; i < n; ++i)
         if (entries[i].kind == Kind::Action && Sec().ctl[i].Is(widget)) {
+            if (g_actsStage) PutStaged(i, "1");
             entries[i].press();
             return;
         }
@@ -438,6 +451,23 @@ void* RowWidget(const coop::config_registry::Row* row, size_t nth) {
         if (detail::HasValue(entries[i]) && entries[i].row == row && nth-- == 0) return detail::Sec().row[i].Get();
     return nullptr;
 }
+
+void* NamedControl(const char* ident) {
+    const size_t i = detail::EntryNamed(ident);
+    return i < detail::kEntryCount ? detail::Sec().ctl[i].Get() : nullptr;
+}
+
+void* NamedRow(const char* ident) {
+    const size_t i = detail::EntryNamed(ident);
+    return i < detail::kEntryCount ? detail::Sec().row[i].Get() : nullptr;
+}
+
+bool NamedStaged(const char* ident) {
+    const size_t i = detail::EntryNamed(ident);
+    return i < detail::kEntryCount && detail::HasStaged(i);
+}
+
+void DevActsStage(bool on) { detail::g_actsStage = on; }
 
 bool ExpandAreaOf(const coop::config_registry::Row* row) {
     size_t n = 0;

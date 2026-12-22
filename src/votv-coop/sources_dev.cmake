@@ -224,6 +224,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/mod_settings_drill_profile.cpp
     src/coop/dev/mod_settings_drill_profile_judge.cpp
     src/coop/dev/mod_settings_drill_headers.cpp
+    src/coop/dev/mod_settings_drill_help.cpp
+    src/coop/dev/mod_settings_drill_preview.cpp
+    src/coop/dev/mod_settings_drill_copy.cpp
     src/coop/dev/mod_settings_drill_menuline.cpp
     src/coop/dev/mod_settings_drill_scroll.cpp
     src/coop/dev/widget_event_probe.cpp

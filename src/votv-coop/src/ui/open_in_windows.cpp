@@ -19,6 +19,8 @@ namespace {
 
 std::atomic<bool> g_openingUrl{false};
 std::atomic<bool> g_openingFolder{false};
+bool         g_recordOnly = false;   // the dev stand-in: ShowInFolder records and opens nothing
+std::wstring g_asked;                // what it was asked for
 
 // ShellExecute "open" on a worker of its own: it wants COM initialized on its thread, apartment-threaded. `what` is what the
 // log names: a page's address, or a file's name without its folders, which may hold the player's.
@@ -44,8 +46,19 @@ void Url(const std::string& url) {
 }
 
 void ShowInFolder(const std::wstring& path) {
+    if (g_recordOnly) {
+        g_asked = path;
+        return;
+    }
     Open(g_openingFolder, L"explorer.exe", L"/select,\"" + path + L"\"",
          "the folder of " + coop::text::ToUtf8(std::filesystem::path(path).filename().wstring()));
 }
+
+void DevRecordOnly(bool on) {
+    g_recordOnly = on;
+    g_asked.clear();
+}
+
+const std::wstring& DevAskedFolder() { return g_asked; }
 
 }  // namespace ui::open_in_windows

@@ -116,7 +116,9 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "the name colour combo's Default, presses Apply and judges that the local body wears the skin, the ini holds it and the name "
     "colour row reads the colour, then picks a skin again and presses Back and judges that nothing was written; ends on 'rig: "
     "VERDICT mod-settings-profile'. headers (solo, at the main menu): presses Settings, folds each of the mod's sections "
-    "through its header's own press, judges that the screen holds the rows in the table's sections and order, "
+    "through its header's own press, judges that the screen holds the rows in the table's sections and order, that the Help section's "
+    "other mods row lists the census's mods (hidden with none) and that [Open folder] asks for the settings file (the "
+    "drill's stand-in opens no window), "
     "scrolls the game's last sections and the mod's into view together, gives the first "
     "header a text no view holds and judges that the cut check calls it cut (INVALID when it does not), puts the header's "
     "text back, and judges that each header starts with 'Multiplayer: ' (in another language, with the first header's text up "
@@ -130,7 +132,9 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "each style but Custom its ten rows are closed and show that style's values, nothing they do is staged, Custom opens them "
     "on their stored values, Copy to Custom stages the shown style's rows and switches to Custom, Back drops it and writes "
     "nothing, the preview plate's health element follows each pick (also on the screen opened again), a second Copy then Apply stores "
-    "the copy, and the game's Reset puts the style at minimal and keeps the Custom rows; the eleven rows end at their defaults; "
+    "the copy, and the game's Reset puts the style at minimal and keeps the Custom rows; under Off the preview holds no plate "
+    "and says so, and a picked size builds the preview again at that size; the style, the size and the eleven rows end at "
+    "their defaults; "
     "a red step inside the run turns the gate's seam on and the drill's own check must see a closed row staged; it takes the pictures "
     "settings-nameplates-hud and settings-nameplates-custom (the health a number placed with the stats); ends on 'rig: VERDICT mod-settings-nameplates'. "
     "menuline (solo, at the main menu, booted with multiplayer_menu_off=1): presses Start game and judges that our Join a game "
@@ -144,7 +148,7 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "rules areas are hidden (the control finds them with the state function off), a direct write and a sent ServerSetting leave "
     "the session's value, the search finds only rows of ours and the lucky button changes none; takes the pictures server-host "
     "and server-client; ends on the client's 'rig: VERDICT mod-settings-server'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server|headers", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server|headers|act_staged|off_draws", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -155,7 +159,9 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "ui.hide_thanks, so the drill must FAIL at that step. "
     "server (with server): the state function is kept off for the whole run, so the client's first judgment finds "
     "the hosting rows shown and the drill must FAIL there. headers (with headers): two neighbouring rows of the expected "
-    "order are swapped, so the drill must FAIL naming them.")
+    "order are swapped, so the drill must FAIL naming them. act_staged (with headers): the press of [Open folder] stages a "
+    "value for the act, so the drill must FAIL at the press. off_draws (with nameplates): the preview draws a plate under "
+    "the style Off, so the drill must FAIL at the Off step.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
     "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "

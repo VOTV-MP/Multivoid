@@ -4,14 +4,18 @@
 #pragma once
 
 #include "coop/config/config_registry.h"
+#include "coop/session/rig_verdict.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ui/mod_settings/mod_settings.h"
 
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace coop::net { class Session; }
+namespace coop::plate_style { struct PlateSpec; }
 
 namespace coop::dev::mod_settings_drill::detail {
 
@@ -57,15 +61,67 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm, or the boot's return before the
 // menu is installed, or the thanks roll left shown under its row, for the menuline arm, or the state function kept off, for the
-// server arm, or two rows of the expected order swapped, for the headers arm.
-enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server, Headers };
+// server arm, or two rows of the expected order swapped or an act staged as a value, for the headers arm, or the preview drawn
+// under the style Off, for the nameplates arm.
+enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server, Headers, ActStaged, OffDraws };
 RedArm RedNow();
+
+// The nameplates arm's judges of the preview (mod_settings_drill_preview.cpp): the style Off and the size row. False with `why`.
+// Game thread.
+namespace preview {
+// With Off picked: no plate in the preview, a caption that says so, Copy and the Size row closed.
+bool JudgeOff(std::string& why);
+// A style that draws is picked, then a size; false when the preview did not stand at its own size in between.
+bool PickSize(std::string& why);
+// The size is staged and the preview was built again at it.
+bool JudgeSize(std::string& why);
+}
+
+// The headers arm's judges of the Help section (mod_settings_drill_help.cpp). Game thread.
+namespace help_section {
+inline constexpr const char* kOpenFolder = "help_settings_folder";   // the act's identifier in the table
+// The fact row against the census of the other mods: shown with their count and names, or hidden with none. `mods` is the count.
+bool JudgeOtherMods(size_t& mods, std::string& why);
+// Before [Open folder] is pressed: the opener records and opens nothing.
+void ArmPress();
+// After the press. Wait: nothing was asked for yet. Holds: the settings file was asked for and nothing is staged.
+enum class Act { Wait, Holds, Fails };
+Act JudgePress(std::string& why);
+// On every exit: the opener opens again.
+void End();
+}
 
 // The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are
 // closed under every style but Custom and show that style's values), the Copy to Custom staging, Back, and the preview's tree. Once
 // per frame tail while the arm is on. Game thread.
 namespace nameplates {
 void OnFrameTail();
+
+// What the arm's legs share, for the judges in mod_settings_drill_copy.cpp. The eleven Custom rows by element index, and the
+// token the arm seeds each with.
+const coop::config_registry::Row* ElementRow(int k);
+const char* SeedToken(int k);
+// The preview's health element a style's table names.
+int HealthKind(const coop::plate_style::PlateSpec& spec);
+// The eleven rows hold `spec`'s values and are closed or open; false with `why`.
+bool JudgeRows(const coop::plate_style::PlateSpec& spec, bool open, const char* what, char* why, size_t len,
+               bool allowStaged = false);
+// The preview's health element is of kind `want`; false with `why`.
+bool PreviewIs(int want, const char* what, char* why, size_t len);
+}
+
+// The nameplates arm's judges of the legs from Copy to Custom on (mod_settings_drill_copy.cpp): the copy, Back, the screen
+// opened again, Apply and Reset. False with `why`. Game thread.
+namespace copy {
+// Before the press: the button reads its words. Pass: press it; else the leg ends with this outcome and `why`.
+coop::rig_verdict::Outcome JudgeButton(std::string& why);
+bool JudgeCopy(std::string& why);
+// After Back: nothing is staged and the config holds `seeded`.
+bool JudgeBack(const std::vector<ui::mod_settings::SavedValue>& seeded, std::string& why);
+bool JudgeReopened(std::string& why);
+bool JudgeFollow(std::string& why);
+bool JudgeApply(std::string& why);
+bool JudgeReset(std::string& why);
 }
 
 // The binds arm: the drill that opens Settings and its Binds screen with posted clicks, gives our push-to-talk row a key, presses its

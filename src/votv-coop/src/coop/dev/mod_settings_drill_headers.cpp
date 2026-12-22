@@ -5,6 +5,9 @@
 // in the same run: the first header is given a text no view holds and must be called cut, else INVALID. That text is taken off on
 // every exit. The rows' order on the screen is held against the table's when the screen opens. The verdict is said as soon as the
 // headers are judged and names the game's language. Its red (mod_settings_drill_red=headers) swaps two rows of the expected order.
+// Before the folds it judges the Help section (mod_settings_drill_help.cpp): the row of other mods against the census, then a press
+// on [Open folder], answered by the opener's stand-in. Its red act_staged stages a value for that act. Run with mods_drill=1 for a
+// list of planted mods; an install with no other mod judges the row hidden.
 // pictures photographs each section from its header down, a page at a time (`rig: SHOT section-<name>`, then -2 and on), and
 // judges nothing: PASS with the counts, or INVALID naming a section it could not picture or that passed the page cap.
 // Run lines (mp.py): `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers`, and
@@ -75,12 +78,13 @@ constexpr const wchar_t* kLongText =
 // A tolerance of the widths, in the units the widths are read in: a laid-out text is within this of its allotment.
 constexpr float kFitSlack = 1.0f;
 
-enum class Press { Settings, Fold };
+enum class Press { Settings, Open, Fold };
 enum class Step { WaitReady, MenuHold, Aim, Down, Up, Effect, ScrollEnd, ProbeCut, Measure, ShotTop, ShotHold, ShotPage, Done };
 
 const char* PressName(Press p, size_t at) {
     static char buf[96];
     if (p == Press::Settings) return "the main menu's Settings button";
+    if (p == Press::Open) return "the [Open folder] button";
     std::snprintf(buf, sizeof(buf), "the header of section %zu", at);
     return buf;
 }
@@ -101,6 +105,7 @@ const char* StepWaits(Step s, Press p) {
     case Step::Done:       return "nothing";
     case Step::Effect:
         return p == Press::Settings ? "the settings screen to be shown and given the sections"
+             : p == Press::Open     ? "the press on [Open folder] to ask for the settings file"
                                     : "the section's area to fold under the press on its header";
     }
     return "?";
@@ -114,6 +119,7 @@ size_t   g_at = 0;                 // the section whose header is being folded
 PC::Aim  g_aim;
 bool     g_scrolled = false;       // this press's scroll request was made
 bool     g_classChecked = false;
+size_t   g_mods = 0;               // the other mods the Help section listed, for the verdict
 bool     g_sawBuilt = false;       // the sections stood in a screen: from then on their going is INVALID
 bool     g_endRequested = false;   // the scroll to the end of the view was requested
 bool     g_painted = false;        // the first header holds the probe text, which every exit must take off
@@ -141,6 +147,7 @@ void Go(Step s) {
 // The verdict, said at once and once.
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
+    help_section::End();
     if (g_painted) {
         E::SetWidgetText(MS::SectionHeader(0), g_text0.c_str());
         g_painted = false;
@@ -165,7 +172,8 @@ void FinishF(RV::Outcome o, const char* fmt, ...) {
 }
 
 void* TargetOf() {
-    return g_press == Press::Settings ? NS::DonorField(g_menu.Get(), kSettingsButton) : MS::SectionHeader(g_at);
+    if (g_press == Press::Settings) return NS::DonorField(g_menu.Get(), kSettingsButton);
+    return g_press == Press::Open ? MS::NamedControl(help_section::kOpenFolder) : MS::SectionHeader(g_at);
 }
 
 void Next(Press p, size_t at) {
@@ -183,7 +191,7 @@ void AimStep() {
     void* w = TargetOf();
     if (!w) return;
     if (!g_classChecked) {
-        if (g_press == Press::Settings && R::ClassNameOf(w) != L"Button") {
+        if (g_press != Press::Fold && R::ClassNameOf(w) != L"Button") {
             FinishF(RV::Outcome::Invalid, "%s is a %ls, not a Button: the screen changed shape", PressName(g_press, g_at),
                     R::ClassNameOf(w).c_str());
             return;
@@ -267,7 +275,20 @@ void Effect() {
             return;
         }
         if (!OrderHolds()) return;
-        Next(Press::Fold, 0);
+        std::string bad;
+        if (!help_section::JudgeOtherMods(g_mods, bad)) {
+            Finish(RV::Outcome::Fail, bad.c_str());
+            return;
+        }
+        help_section::ArmPress();
+        Next(Press::Open, 0);   // the areas are built open, so the act stands in its view
+        return;
+    }
+    if (g_press == Press::Open) {
+        std::string bad;
+        const help_section::Act act = help_section::JudgePress(bad);
+        if (act == help_section::Act::Fails) Finish(RV::Outcome::Fail, bad.c_str());
+        if (act == help_section::Act::Holds) Next(Press::Fold, 0);
         return;
     }
     // A player's press on the header: the area folds itself.
@@ -523,8 +544,9 @@ void Judge(const std::vector<Reading>& rs) {
             prefix.c_str(), widestName.c_str(), double(widest), double(widestAllot));
     FinishF(RV::Outcome::Pass,
             "the %zu headers of the mod's sections start with '%s', read as built and fit the width they are painted in and the "
-            "settings view; the cut check saw the probe text by its %s test",
-            n, prefix.c_str(), g_sawWidth && g_sawView ? "width and view" : g_sawWidth ? "width" : "view");
+            "settings view; the cut check saw the probe text by its %s test; Help lists %zu other mods and [Open folder] asks "
+            "for the settings file",
+            n, prefix.c_str(), g_sawWidth && g_sawView ? "width and view" : g_sawWidth ? "width" : "view", g_mods);
 }
 
 // The proof of the cut check, in the run itself: the first header is given a text no view holds, and once it is laid out the check

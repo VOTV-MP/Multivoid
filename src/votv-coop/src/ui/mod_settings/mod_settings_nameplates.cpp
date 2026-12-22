@@ -102,6 +102,7 @@ bool g_gateOff = false;     // the dev red arm: a closed row stays enabled, so i
 
 ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_caption, g_holder, g_outer;
 bool                  g_captionNone = false;   // the caption says that no plate is shown
+bool                  g_offDraws = false;      // the dev red arm: the preview draws under Off too
 NC::Composed          g_plate;          // the preview plate's widgets
 float                 g_plateScale = 0.f;    // the size row the preview plate was built at
 bool                  g_plateSaid = false;   // a failed build was said once
@@ -175,7 +176,7 @@ void Preview() {
     void* const holder = g_holder.Get();
     void* const outer = g_outer.Get();
     if (!holder || !outer || !Where().found) return;
-    const bool none = ShownPreset() == PS::PresetId::Off;
+    const bool none = ShownPreset() == PS::PresetId::Off && !g_offDraws;
     if (void* const caption = g_caption.Get(); caption && none != g_captionNone) {
         E::SetWidgetText(caption, coop::text::FromUtf8Lossy(CaptionText(none)).c_str());
         g_captionNone = none;
@@ -416,6 +417,15 @@ bool DevNameplatePick(const coop::config_registry::Row* row, const std::string& 
 void* NameplateCopyButton() { return detail::nameplates::g_copyButton.Get(); }
 
 void* NameplatePreviewBox() { return detail::nameplates::g_previewBox.Get(); }
+
+void* NameplatePreviewCaption() { return detail::nameplates::g_caption.Get(); }
+
+float NameplatePreviewScale() {
+    const ui::nameplate_compose::Composed& c = detail::nameplates::g_plate;
+    return c.root ? c.scale : 0.f;
+}
+
+void DevNameplateOffDraws(bool on) { detail::nameplates::g_offDraws = on; }
 
 void DevNameplateGateOff(bool off) {
     detail::nameplates::g_gateOff = off;

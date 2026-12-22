@@ -1,15 +1,12 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Nine sections ("Multiplayer: Profile", "Multiplayer: Connection", "Multiplayer: Hosting", "Multiplayer: Co-op rules",
-// "Multiplayer: Custom content", "Multiplayer: Voice chat", "Multiplayer: Interface", "Multiplayer: Nameplates",
-// "Multiplayer: Help"), each a header
-// cloned from the game's Misc section over rows that are the game's own settings slots (uicomp_settingsSlot_C), are added to the
-// ui_settings_C that is shown: the main menu's, and the pause menu's own in a world. The rows are listed in mod_settings_rows.inc.
-// The game's model is kept: a change is staged, Apply writes every staged value through the row's own writer, Back (or the screen
-// opening again) drops them, Reset sends every row to its default but the player's own choices and the host's rules (a row's
-// state: mod_settings_state.cpp). A row carries a variableIndex no game switch has, so the game's settingsCopy is never written.
-// The sections are added when the player presses Settings, not when the screen is made; the press, the rows and Apply, Back and
-// Reset are followed by process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold.
+// Nine "Multiplayer: ..." sections, each a header cloned from the game's Misc section over the game's own settings slots
+// (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and the pause menu's own in a world. The
+// rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply writes it through the row's own
+// writer, Back (or the screen opening again) drops it, Reset sends every row to its default but the player's own choices and the
+// host's rules (mod_settings_state.cpp). A row carries a variableIndex no game switch has, so settingsCopy is never written.
+// The sections are added when the player presses Settings; the press, the rows and Apply, Back and Reset are followed by
+// process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold.
 // The one exception is the game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind
 // and gen are called by name inside its graphs, so the gate is held from the Binds button until the screen is left (its Back,
 // the game's Escape, the pause menu closing, a world change). Principle 7: the engine only through ue_wrap, the config only
@@ -196,12 +193,27 @@ int   NameplatePreviewHealth();
 void* NameplateCopyButton();
 // The preview's box, the last widget of the section, or null.
 void* NameplatePreviewBox();
+// The preview's caption, or null, and the size the preview plate is built at (0 while none is).
+void* NameplatePreviewCaption();
+float NameplatePreviewScale();
+// Dev: while on, the preview draws a plate under the style Off too (the nameplates arm's red).
+void  DevNameplateOffDraws(bool on);
 // The widget of `row` takes `token` and its change handler runs, as a player's pick does (false when the row is not in the table).
 bool  DevNameplatePick(const coop::config_registry::Row* row, const std::string& token);
 // Dev: while on, a closed Custom row stays enabled, so it stages its change (the nameplates arm's red step).
 void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.
 void  DevDropStage();
+
+// ---- the acts and the facts, for the drill ----
+
+// The button and the slot widget of the act or fact named `ident` (its identifier in the table), or null.
+void* NamedControl(const char* ident);
+void* NamedRow(const char* ident);
+// Whether something is staged for it, which an act or a fact never has.
+bool  NamedStaged(const char* ident);
+// Dev: while on, an act's press stages a value for it, as a row with a value does (the headers arm's red).
+void  DevActsStage(bool on);
 
 // ---- the host's rows, for the drill ----
 

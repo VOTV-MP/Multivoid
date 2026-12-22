@@ -1,21 +1,17 @@
-// ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's own settings in the game's Settings screen: a line per row, in the
+// ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's settings in the game's Settings screen: a line per row, in the
 // order shown, by section. Included by mod_settings_rows.cpp (the table) and mod_settings_detail.h (the counts) under their macros.
-//   MS_SECTION(id, header)                        a section: its header text, a name of the SectionId enum
-//   MS_CHECK(row, section, label, desc)           a checkbox over a flag row
+//   MS_SECTION(id, header)                  a section: its header text, a name of the SectionId enum
+//   MS_CHECK / MS_TEXT(row, section, label, desc)   a checkbox over a flag row, a text box over a string row (MS_NICK: net.nick)
 //   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
 //   MS_ENUM(row, section, label, desc, options)   a combo over an enum row (MS_FAILCLOSED, MS_PICK: a fail-closed / a free-string
-//                                                 row); `options` fills the (token, label) list
-//   MS_TEXT(row, section, label, desc)            a text box over a string row (MS_NICK: net.nick, written as the browser's field did)
-//   MS_SKIN(row, section, label, desc)            the skin: a picture and a button opening the kit's picture list (the slot's button page)
-//   MS_COLOUR(row, section, label, desc)          the name colour's preset combo: sets nothing, its value is read off the config row
-//   MS_COLOUR_TEXT(row, section, label, desc)     the name colour as #RRGGBB, the config row's only writer; the pair stay in step
-//   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
+//                                           row); `options` fills the (token, label) list; MS_FONT(row, role, section, desc) too
+//   MS_SKIN(row, section, label, desc)      the skin: a picture and a button opening the kit's picture list (the button page)
+//   MS_COLOUR / MS_COLOUR_TEXT(row, section, label, desc)   the name colour: the preset combo and the #RRGGBB box, kept in step
 //   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
-//   MS_INFO(ident, section, label, desc, read)    a fact: no row, a short text; `read` fills it and the description when the
-//                                                 screen opens, and answers false to hide the row
-// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
-// game's Reset sends every row to its default EXCEPT the text rows, the skin and colour of Multiplayer: Profile, the nameplate
-// Custom rows (MS_CHECK_KEPT, MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
+//   MS_INFO(ident, section, label, desc, read)   a fact: no row, a short text `read` fills at the screen's opening; false hides it
+// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. Reset
+// sends every row to its default EXCEPT the text rows, Profile's skin and colour, the nameplate Custom rows (MS_CHECK_KEPT,
+// MS_FAILCLOSED_KEPT) and the host's rules: Reset asks no confirmation, so what was chosen stays.
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Multiplayer: Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
