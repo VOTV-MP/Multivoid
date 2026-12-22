@@ -82,6 +82,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pause_players_drill_solo.cpp
     src/coop/dev/hint_feed_drill.cpp
     src/coop/dev/netstats_drill.cpp
+    src/coop/dev/mods_drill.cpp
     src/coop/dev/settings_opener_drill.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/hs_drill.cpp

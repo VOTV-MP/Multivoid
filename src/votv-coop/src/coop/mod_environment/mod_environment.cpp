@@ -2,6 +2,7 @@
 
 #include "coop/mod_environment/mod_environment.h"
 
+#include "coop/dev/mods_drill.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
@@ -221,7 +222,10 @@ std::vector<OtherMod> Census(const Roots& roots, bool readEnabledTxt) {
 
 void Run() {
     std::call_once(g_once, [] {
-        g_others = Census(InstallRoots());
+        Roots roots = InstallRoots();
+        bool readEnabledTxt = true;
+        coop::dev::mods_drill::TakeRoots(roots, readEnabledTxt);  // [dev] mods_drill: its planted folders stand in for these
+        g_others = Census(roots, readEnabledTxt);
         g_ready.store(true, std::memory_order_release);
         if (g_others.empty())
             UE_LOGI("mod_env: no other mods beside Multivoid in this install");
