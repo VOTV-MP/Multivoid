@@ -8,9 +8,17 @@
 
 #include "ue_wrap/core/script_gate.h"
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::cheats::sandbox_gate {
+
+// What was refused: the four cancels, and the close of a menu that was up when the right went.
+enum class Route : uint8_t { MenuKey, Click, CheatKey, Gun, Close, Count };
+
+// How many this session's module refused by `route`. The rights drill judges each cancel by it.
+uint32_t Refusals(Route route);
 
 // The subsystem install, asked on every tick: in a client's session the watches are armed, once.
 void Install(coop::net::Session* session);
