@@ -148,7 +148,7 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "rules areas are hidden (the control finds them with the state function off), a direct write and a sent ServerSetting leave "
     "the session's value, the search finds only rows of ours and the lucky button changes none; takes the pictures server-host "
     "and server-client; ends on the client's 'rig: VERDICT mod-settings-server'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server|headers|act_staged|off_draws", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape|menuline|thanks|server|headers|act_staged|meter_always|off_draws", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
@@ -160,7 +160,8 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "server (with server): the state function is kept off for the whole run, so the client's first judgment finds "
     "the hosting rows shown and the drill must FAIL there. headers (with headers): two neighbouring rows of the expected "
     "order are swapped, so the drill must FAIL naming them. act_staged (with headers): the press of [Open folder] stages a "
-    "value for the act, so the drill must FAIL at the press. off_draws (with nameplates): the preview draws a plate under "
+    "value for the act, so the drill must FAIL at the press. meter_always (with headers): the microphone row is kept up in "
+    "Push to talk, so the drill must FAIL at that row. off_draws (with nameplates): the preview draws a plate under "
     "the style Off, so the drill must FAIL at the Off step.")
 CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
     "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "

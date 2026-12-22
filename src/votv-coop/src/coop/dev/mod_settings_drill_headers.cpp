@@ -5,9 +5,9 @@
 // in the same run: the first header is given a text no view holds and must be called cut, else INVALID. That text is taken off on
 // every exit. The rows' order on the screen is held against the table's when the screen opens. The verdict is said as soon as the
 // headers are judged and names the game's language. Its red (mod_settings_drill_red=headers) swaps two rows of the expected order.
-// Before the folds it judges the Help section (mod_settings_drill_help.cpp): the row of other mods against the census, then a press
-// on [Open folder], answered by the opener's stand-in. Its red act_staged stages a value for that act. Run with mods_drill=1 for a
-// list of planted mods; an install with no other mod judges the row hidden.
+// Before the folds it judges the microphone row (.._meter.cpp; red meter_always) and the Help section (.._help.cpp): the row of
+// other mods against the census, then a press on [Open folder], answered by the opener's stand-in (red act_staged stages a value
+// for that act). Run with mods_drill=1 for a list of planted mods; an install with no other mod judges the row hidden.
 // pictures photographs each section from its header down, a page at a time (`rig: SHOT section-<name>`, then -2 and on), and
 // judges nothing: PASS with the counts, or INVALID naming a section it could not picture or that passed the page cap.
 // Run lines (mp.py): `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers`, and
@@ -148,6 +148,7 @@ void Go(Step s) {
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     help_section::End();
+    meter_row::End();
     if (g_painted) {
         E::SetWidgetText(MS::SectionHeader(0), g_text0.c_str());
         g_painted = false;
@@ -276,7 +277,7 @@ void Effect() {
         }
         if (!OrderHolds()) return;
         std::string bad;
-        if (!help_section::JudgeOtherMods(g_mods, bad)) {
+        if (!meter_row::Judge(bad) || !help_section::JudgeOtherMods(g_mods, bad)) {
             Finish(RV::Outcome::Fail, bad.c_str());
             return;
         }
@@ -544,8 +545,8 @@ void Judge(const std::vector<Reading>& rs) {
             prefix.c_str(), widestName.c_str(), double(widest), double(widestAllot));
     FinishF(RV::Outcome::Pass,
             "the %zu headers of the mod's sections start with '%s', read as built and fit the width they are painted in and the "
-            "settings view; the cut check saw the probe text by its %s test; Help lists %zu other mods and [Open folder] asks "
-            "for the settings file",
+            "settings view; the cut check saw the probe text by its %s test; the microphone row stands in Open mic alone; Help "
+            "lists %zu other mods and [Open folder] asks for the settings file",
             n, prefix.c_str(), g_sawWidth && g_sawView ? "width and view" : g_sawWidth ? "width" : "view", g_mods);
 }
 

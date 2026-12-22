@@ -61,9 +61,9 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm, or the boot's return before the
 // menu is installed, or the thanks roll left shown under its row, for the menuline arm, or the state function kept off, for the
-// server arm, or two rows of the expected order swapped or an act staged as a value, for the headers arm, or the preview drawn
-// under the style Off, for the nameplates arm.
-enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server, Headers, ActStaged, OffDraws };
+// server arm, or two rows of the expected order swapped, an act staged as a value or the microphone row kept up, for the headers
+// arm, or the preview drawn under the style Off, for the nameplates arm.
+enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws };
 RedArm RedNow();
 
 // The nameplates arm's judges of the preview (mod_settings_drill_preview.cpp): the style Off and the size row. False with `why`.
@@ -88,6 +88,15 @@ void ArmPress();
 enum class Act { Wait, Holds, Fails };
 Act JudgePress(std::string& why);
 // On every exit: the opener opens again.
+void End();
+}
+
+// The headers arm's judge of the microphone row (mod_settings_drill_meter.cpp). Game thread.
+namespace meter_row {
+// The row is hidden in Push to talk, stands in Open mic and is hidden again, nothing is staged for it and its slider takes no
+// pointer. It picks as a player does, applies nothing and puts the picks back.
+bool Judge(std::string& why);
+// On every exit: the red arm is taken off.
 void End();
 }
 

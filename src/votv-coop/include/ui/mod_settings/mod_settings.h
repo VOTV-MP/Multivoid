@@ -216,6 +216,8 @@ void* NamedRow(const char* ident);
 bool  NamedStaged(const char* ident);
 // Dev: while on, an act's press stages a value for it, as a row with a value does (the headers arm's red).
 void  DevActsStage(bool on);
+// Dev: while on, a meter's row stands whatever its own rule says; applied at the next state pass (the headers arm's red).
+void  DevMeterAlways(bool on);
 
 // ---- the host's rows, for the drill ----
 

@@ -43,6 +43,8 @@ bool g_filling = false;
 // Dev switches of the server arm: the state function, and the config's notice of the server rows, taken away.
 bool g_devStatesOff = false;
 bool g_devRowsOff = false;
+// The dev red arm of the headers arm: a meter's row stands whatever its own rule says.
+bool g_devMeterAlways = false;
 
 // The text of the game's search box. The box counts as empty when its text is empty or is "None" in any case: the game turns the
 // text into an FName and tests it against "None" (ui_settings.cpp search()).
@@ -95,7 +97,7 @@ RowState StateOf(const Entry& e, coop::config::SessionSide side) {
         const size_t index = static_cast<size_t>(&e - Entries(n));
         return {Sec().infoShown[index], true};
     }
-    if (e.kind == Kind::Meter) return {e.shown(&ChosenOf), true};
+    if (e.kind == Kind::Meter) return {g_devMeterAlways || e.shown(&ChosenOf), true};
     RowState own{true, true};
     return part::State(e, own) ? own : ScopeState(e, side);
 }
@@ -248,6 +250,7 @@ void SubscribeStates() { coop::config::SubscribeServerRows(&OnServerRows); }
 
 void DevStatesOff(bool off) { detail::g_devStatesOff = off; }
 void DevServerRowsOff(bool off) { detail::g_devRowsOff = off; }
+void DevMeterAlways(bool on) { detail::g_devMeterAlways = on; }
 
 void RefreshStates() {
     if (Built()) detail::ApplyStates();
