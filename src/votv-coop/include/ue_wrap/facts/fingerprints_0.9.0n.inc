@@ -775,6 +775,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"rcm_cameramanager_c", L"updui", L"rcm_cameramanager_c.updui", 0x6a2d5d90ab51fa2dull, 0xa9e3ae76a7ff723bull},
     {L"redskyevent_c", L"set", L"redskyevent_c.set", 0x55be0186cde44f1dull, 0x6affb457e57d7506ull},
     {L"rug_c", L"setskin", L"rug_c.setskin", 0x6a2d5d90ab51fa2dull, 0x4bf44db81496d825ull},
+    {L"saltpile_c", L"dropheart", L"saltpile_c.dropheart", 0x6a2d5d90ab51fa2dull, 0x2c2a665a9aa6b862ull},
     {L"save_main_c", L"save", L"save_main_c.save", 0x6a2d5d90ab51fa2dull, 0xed253dcd4fef7b2cull},
     {L"saveslot_c", L"addrecipe", L"saveslot_c.addrecipe", 0x39c755abd2dba39cull, 0x699bbef1599de936ull},
     {L"saveslot_c", L"getsigobj", L"saveslot_c.getsigobj", 0xf2995c4e0018cec8ull, 0x51d3c9e576bea6f0ull},
