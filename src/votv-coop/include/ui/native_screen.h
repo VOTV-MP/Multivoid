@@ -82,6 +82,16 @@ void* Spawn(const wchar_t* cls, void* outer);
 // page, the game instance for a surface on the viewport. False, outs null, when any of the three did not spawn.
 bool SpawnTreeRoot(void* outer, void*& root, void*& overlay);
 
+// A UUserWidget whose tree is a canvas with one auto-sized VerticalBox held in a corner of the screen, `marginX` and
+// `marginY` Slate units inward from it, wired the way a cooked widget is. The caller fills the box and shows the root.
+struct CornerBox {
+    void* root = nullptr;
+    void* box  = nullptr;
+};
+enum class Corner : uint8_t { LowerRight, LowerLeft };
+// False, `out` untouched, when a part did not spawn or the canvas slot did not take its values.
+bool BuildCornerBox(void* outer, Corner corner, float marginX, float marginY, CornerBox& out);
+
 // One styled UTextBlock in `panel`; fillWeight > 0 makes it a filling horizontal-box slot
 // (clipped, with a right gutter), 0 leaves the slot auto-sized.
 void* AddText(void* panel, const wchar_t* initial, int32_t size, const FLinearColor& col,

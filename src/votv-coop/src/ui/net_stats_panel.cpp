@@ -17,7 +17,6 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
-#include "ue_wrap/engine/widget_values.h"
 
 #include <atomic>
 #include <cstdint>
@@ -143,38 +142,20 @@ void OnReleased() {
     g_released = true;
 }
 
-bool SetCanvasSlot(void* slot) {
-    const float anchors[4] = {1.f, 1.f, 1.f, 1.f};                       // min and max: the lower right corner
-    const float pivot[2] = {1.f, 1.f};                                   // the box's own lower right sits on it
-    const float offsets[4] = {-kMarginUnits, -kMarginUnits, 0.f, 0.f};   // left, top: the position; no size, it is auto
-    const bool autoSize = true;
-    return slot && U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAnchors", anchors, sizeof(anchors)) &&
-           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAlignment", pivot, sizeof(pivot)) &&
-           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAutoSize", &autoSize, sizeof(autoSize)) &&
-           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetOffsets", offsets, sizeof(offsets));
-}
-
-// UserWidget > CanvasPanel > VerticalBox > one right-justified text block per line, every block collapsed until it is
+// A box in the lower right corner holding one right-justified text block per line, every block collapsed until it is
 // written. Null when a part does not build or attach.
 void* BuildTree(void* outer) {
-    void* const root = NS::Spawn(P::name::UserWidgetClass, outer);
-    void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
-    void* const canvas = tree ? NS::Spawn(L"CanvasPanel", tree) : nullptr;
-    void* const box = canvas ? NS::Spawn(P::name::VerticalBoxClass, canvas) : nullptr;
-    if (!box) return nullptr;
+    NS::CornerBox corner;
+    if (!NS::BuildCornerBox(outer, NS::Corner::LowerRight, kMarginUnits, kMarginUnits, corner)) return nullptr;
     for (void*& block : g_block) {
-        block = NS::Spawn(P::name::TextBlockClass, box);
+        block = NS::Spawn(P::name::TextBlockClass, corner.box);
         if (!block || !U::StyleTextBlock(block, kFontSize, NS::Text(), NS::kJustRight, U::FontFace::Terminal) ||
             !U::SetTextShadow(block, kShadowUnits, kShadowUnits, NS::Black()) ||
-            !NS::AddVFill(box, block, 0.f, NS::kFill, NS::kTop))
+            !NS::AddVFill(corner.box, block, 0.f, NS::kFill, NS::kTop))
             return nullptr;
         E::SetWidgetVisibility(block, kCollapsed);
     }
-    if (!SetCanvasSlot(U::AddChild(canvas, box))) return nullptr;
-    // The two back-pointers UMG writes for a cooked widget; without them the tree renders nothing.
-    *reinterpret_cast<void**>(static_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
-    *reinterpret_cast<void**>(static_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = canvas;
-    return root;
+    return corner.root;
 }
 
 // The tree built and on the viewport. False with no viewport yet (the next look asks again) and on a failed build.

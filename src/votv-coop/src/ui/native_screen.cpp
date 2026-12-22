@@ -14,6 +14,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <windows.h>   // POINT
 
@@ -121,6 +122,31 @@ bool SpawnTreeRoot(void* outer, void*& root, void*& overlay) {
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = ovl;
     root = r;
     overlay = ovl;
+    return true;
+}
+
+bool BuildCornerBox(void* outer, Corner corner, float marginX, float marginY, CornerBox& out) {
+    void* const root   = Spawn(P::name::UserWidgetClass, outer);
+    void* const tree   = root ? Spawn(P::name::WidgetTreeClass, root) : nullptr;
+    void* const canvas = tree ? Spawn(L"CanvasPanel", tree) : nullptr;
+    void* const box    = canvas ? Spawn(P::name::VerticalBoxClass, canvas) : nullptr;
+    void* const slot   = box ? U::AddChild(canvas, box) : nullptr;
+    if (!slot) return false;
+    const float x = corner == Corner::LowerRight ? 1.f : 0.f;   // the screen's side the corner is on
+    const float anchors[4] = {x, 1.f, x, 1.f};                  // min and max: that corner
+    const float pivot[2] = {x, 1.f};                            // the box's own same corner sits on it
+    // Left, top: the position, inward from the corner; no size, it is auto.
+    const float offsets[4] = {corner == Corner::LowerRight ? -marginX : marginX, -marginY, 0.f, 0.f};
+    const bool autoSize = true;
+    if (!U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAnchors", anchors, sizeof(anchors)) ||
+        !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAlignment", pivot, sizeof(pivot)) ||
+        !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAutoSize", &autoSize, sizeof(autoSize)) ||
+        !U::CallOneValue(slot, L"CanvasPanelSlot", L"SetOffsets", offsets, sizeof(offsets)))
+        return false;
+    // The two back-pointers UMG writes for a cooked widget; without them the tree renders nothing.
+    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
+    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = canvas;
+    out = CornerBox{root, box};
     return true;
 }
 
