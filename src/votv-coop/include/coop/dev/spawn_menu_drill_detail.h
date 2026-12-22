@@ -31,7 +31,8 @@ struct State {
     uint32_t mark = 0;       // the marker being waited on
     uint32_t ticks = 0;
     int born = 0;            // cube rows counted before the act
-    uint32_t answered = 0;   // HOST: the client's requests the host had answered ok before the step
+    uint32_t answered = 0;   // HOST: the client's requests the host had answered before the step, whatever the answer
+    uint16_t dropped = 0;    // HOST: the player number of the row the drill dropped
     int click = 0;           // the posted click's stage
     coop::dev::posted_click::Aim aim;
 };
@@ -56,7 +57,9 @@ bool ReadKey();          // the key the game binds to the spawn menu
 bool CursorShown();
 int CountRow();          // the live props of the drill's row
 bool SpawnCube();        // the menu's own spawn() of that row
-bool ToolHalfShown();
+bool ToolHalf(bool& shown);   // the toolgun half drawn or not; INVALID and false when not found
+bool ClickSearchBox();   // the posted click on the button over the search box, to its end
+bool SearchHeld();       // the menu's own release rule: the box or the parameters hold it open
 void RefusedSlots(int& total, int& drawn);   // the slots of rows a player is not offered, and those not collapsed
 ue_wrap::reflection::FName ToolgunSpawn();
 bool AltClickCube();     // the click on the cube's slot with Alt held

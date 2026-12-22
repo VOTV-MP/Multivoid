@@ -294,7 +294,12 @@ bool HideToolHalf(void* menu) {
     return half && SetVis(half, 1);
 }
 
-bool ToolHalfShown(void* menu) { return Shown(ReadVis(ToolHalf(menu))); }
+bool ReadToolHalf(void* menu, bool& shown) {
+    void* const half = ToolHalf(menu);
+    if (!half) return false;
+    shown = Shown(ReadVis(half));
+    return true;
+}
 
 void CollectSlots(void* menu, bool (*pick)(const wchar_t* row), std::vector<void*>& out) {
     if (!menu || !pick) return;

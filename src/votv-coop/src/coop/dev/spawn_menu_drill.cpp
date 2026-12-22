@@ -63,7 +63,9 @@ bool GuestsOwnMenu() {
     if (g.sub == 5) {
         if (!Opened("the guest's own menu")) return false;
         if (Strip::CountButton()) return Fail("the guest's own menu carries the strip");
-        if (!ToolHalfShown()) return Fail("the guest's own menu lost its toolgun half");
+        bool half = false;
+        if (!ToolHalf(half)) return false;
+        if (!half) return Fail("the guest's own menu lost its toolgun half");
         const uint32_t bodies = Bodies();
         if (!SpawnCube()) return false;
         if (Bodies() != bodies + 1) return Fail("the guest's click in his own menu did not run in his game");
@@ -155,7 +157,9 @@ bool StoryClient() {
         }
         if (g.sub == 7) {
             if (!Opened("the guest's switch")) return false;
-            if (ToolHalfShown()) return Fail("the guest's menu shows its toolgun half");
+            bool half = false;
+            if (!ToolHalf(half)) return false;
+            if (half) return Fail("the guest's menu shows its toolgun half");
             int total = 0, drawn = 0;
             RefusedSlots(total, drawn);
             if (!total) return Invalid("the menu lists no row a player is not offered");
@@ -215,7 +219,7 @@ bool StoryClient() {
 }
 
 int ClientLastStep() { return ArmNow() == Arm::Sandbox ? 3 : 5; }
-int HostLastStep() { return ArmNow() == Arm::Sandbox ? 3 : 6; }
+int HostLastStep() { return ArmNow() == Arm::Sandbox ? 3 : 8; }
 
 void ClientTick() {
     if (g.step == 0) {
@@ -238,6 +242,14 @@ void ClientTick() {
 
 // ---- the host's steps -------------------------------------------------------------------------------------------
 
+// The requests of the client the host has answered, whatever the answer.
+uint32_t Asks() {
+    uint32_t n = 0;
+    for (int r = 0; r < static_cast<int>(coop::net::CheatReason::Count); ++r)
+        n += CH::AnsweredFor(kSlot, static_cast<coop::net::CheatReason>(r));
+    return n;
+}
+
 // What the host puts in force before the client's step runs.
 void HostSetUp(int step) {
     if (ArmNow() == Arm::Sandbox) {
@@ -254,7 +266,7 @@ void HostSetUp(int step) {
         HostPut("true");
     }
     g.born = CountRow();
-    g.answered = CH::AnsweredFor(kSlot, coop::net::CheatReason::Ok);
+    g.answered = Asks();
 }
 
 // The strip's count turned to 5 and, when `atGuest`, its player to the guest. Sub `s`..`s`+4.
@@ -293,6 +305,93 @@ bool SpawnFive(int s) {
         return true;
     }
     return false;
+}
+
+// A click into the search box keeps the menu up past the key's release, until the next press.
+bool SearchKeepsTheMenu() {
+    if (g.sub <= 3) {
+        if (Press(0)) Sub(4);
+        return false;
+    }
+    if (g.sub == 4) {
+        if (!Opened("before the search box")) return false;
+        Sub(5);
+        return false;
+    }
+    if (g.sub == 5) {
+        if (ClickSearchBox()) Sub(6);
+        return false;
+    }
+    if (g.sub == 6) {
+        if (!SearchHeld()) return Invalid("the click did not reach the search box");
+        Sub(7);
+        return false;
+    }
+    if (g.sub <= 10) {
+        if (ReleaseKey(7)) Sub(11);
+        return false;
+    }
+    if (g.sub == 11) {
+        if (!Opened("after the release, with the search box clicked")) return false;
+        Sub(12);
+        return false;
+    }
+    if (g.sub <= 15) {
+        if (Press(12)) Sub(16);
+        return false;
+    }
+    if (!ReleaseKey(16)) return false;
+    return Closed("the release after the next press");
+}
+
+// The chosen player's row is dropped as a departure drops it, and the pump fills the slot again under a new number, as
+// it does for the next joiner: the strip is back to "in front of me" and its next click asks nothing at that slot. The
+// last step, since the guest's session does not outlive it.
+bool DepartedTargetIsForgotten() {
+    if (g.sub == 0) {
+        if (Strip::Target() != kSlot) return Invalid("the strip no longer aims at the guest");
+        g.dropped = coop::roster_ledger::Get(kSlot).playerNo;
+        HostPut("unset");   // while the row still names the player
+        Sub(1);
+        return false;
+    }
+    if (g.sub <= 2) {
+        if (Drained(1)) Sub(3);
+        return false;
+    }
+    if (g.sub == 3) {
+        coop::roster_ledger::ClearRow(kSlot);
+        if (Strip::Target() != coop::net::kCheatInFront) return Fail("dropping the player left the strip aimed at them");
+        Sub(4);
+        return false;
+    }
+    if (g.sub == 4) {
+        const uint16_t now = coop::roster_ledger::Get(kSlot).playerNo;
+        if (now != 0 && now != g.dropped) Sub(5);
+        else if (Late(kEventBoundMs)) Invalid("the slot was not filled again");
+        return false;
+    }
+    if (g.sub <= 8) {
+        if (Press(5)) Sub(9);
+        return false;
+    }
+    if (g.sub == 9) {
+        if (!Opened("after the player's row was dropped")) return false;
+        if (Strip::Target() != coop::net::kCheatInFront) return Fail("the strip aims at the slot's next player");
+        Sub(10);
+        return false;
+    }
+    if (g.sub <= 13) {
+        if (SpawnFive(10)) Sub(14);
+        return false;
+    }
+    if (g.sub == 14) {
+        if (Strip::LastAsked() != coop::net::kCheatInFront) return Fail("the next click still spawned at that slot");
+        Sub(15);
+        return false;
+    }
+    if (!ReleaseKey(15)) return false;
+    return Closed("the host's last release");
 }
 
 // The host's own part of a step, run while or after the client's: true when it has passed.
@@ -448,6 +547,8 @@ bool StoryHost() {
             return false;
         }
         return ReleaseKey(10);
+    case 7: return SearchKeepsTheMenu();
+    case 8: return DepartedTargetIsForgotten();
     default: return false;
     }
 }
@@ -489,14 +590,14 @@ void HostTick(coop::net::Session& s) {
     }
     // The guest's click and Alt-click of this step: one request answered, one prop born.
     if (ArmNow() == Arm::Story && g.step == 4) {
-        if (CH::AnsweredFor(kSlot, coop::net::CheatReason::Ok) != g.answered + 1) {
+        if (Asks() != g.answered + 1) {
             Fail("the guest's click was not one request answered by the host");
             return;
         }
         if (CountRow() != g.born + 1) { Fail("the guest's click did not bear one prop at the host"); return; }
     }
     // A guest's click in his own Sandbox menu asks nothing of the host.
-    if (ArmNow() == Arm::Sandbox && g.step <= 2 && CH::AnsweredFor(kSlot, coop::net::CheatReason::Ok) != g.answered) {
+    if (ArmNow() == Arm::Sandbox && g.step <= 2 && Asks() != g.answered) {
         Fail("the guest's click in his own Sandbox menu was asked of the host");
         return;
     }

@@ -65,8 +65,8 @@ bool AltHeld(void* localPlayer);
 // Collapse `menu`'s toolgun half, the canvas holding the tool list and the parameters. False when it was not found.
 // GAME THREAD ONLY.
 bool HideToolHalf(void* menu);
-// Whether that half of `menu` is drawn. GAME THREAD ONLY.
-bool ToolHalfShown(void* menu);
+// Whether that half of `menu` is drawn, in `shown`. False when the half was not found. GAME THREAD ONLY.
+bool ReadToolHalf(void* menu, bool& shown);
 
 // The catalog slots of `menu` (its own `slots` array) whose row name `pick` accepts, appended to `out`. GAME THREAD ONLY.
 void CollectSlots(void* menu, bool (*pick)(const wchar_t* row), std::vector<void*>& out);

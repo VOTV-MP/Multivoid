@@ -203,7 +203,19 @@ bool Drawn(void* widget) {
 
 }  // namespace
 
-bool ToolHalfShown() { return SM::ToolHalfShown(SM::Widget()); }
+bool ToolHalf(bool& shown) {
+    return SM::ReadToolHalf(SM::Widget(), shown) || Invalid("the menu's toolgun half was not found");
+}
+
+// The search box is covered by a button until it is pressed; the press is what marks the menu as searching.
+bool ClickSearchBox() {
+    void* const menu = SM::Widget();
+    const int32_t off = menu ? R::FindPropertyOffset(R::ClassOf(menu), L"Button_search") : -1;
+    void* const button = off < 0 ? nullptr : *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(menu) + off);
+    return Click(button, "the search box");
+}
+
+bool SearchHeld() { return SM::HeldByBox(); }
 
 // The refused rows' slots, and how many of them are not collapsed.
 void RefusedSlots(int& total, int& drawn) {
