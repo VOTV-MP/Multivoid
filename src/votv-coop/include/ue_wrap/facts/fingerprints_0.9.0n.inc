@@ -252,7 +252,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"eg_c", L"receivebeginplay", L"eg_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xa7ae5bb7910294c4ull},
     {L"eg_c", L"receivetick", L"eg_c.receivetick", 0x6082ffdfa2cda429ull, 0xa990487e9fa5eba4ull},
     {L"eg_c", L"retrieve", L"eg_c.retrieve", 0x6a2d5d90ab51fa2dull, 0x8f51f49420c4935dull},
-    {L"event_bottomholecontroller_c", L"bndevt__event_bottomholecontroller_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"event_bottomholecontroller_c.bndevt__event_bottomholecontroller_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x0ull, 0x0ull},
+    {L"event_bottomholecontroller_c", L"bndevt__event_bottomholecontroller_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"event_bottomholecontroller_c.bndevt__event_bottomholecontroller_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x4a44a591943e8063ull},
     {L"event_trashpiles_c", L"bndevt__event_funnygascans_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"event_trashpiles_c.bndevt__event_funnygascans_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x8202f247b7e27515ull},
     {L"explosion_c", L"receivebeginplay", L"explosion_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xe96fb2ac56d27efeull},
     {L"explosion_c", L"runecheck", L"explosion_c.runecheck", 0x6a2d5d90ab51fa2dull, 0x8c7ca455c1c2c2f6ull},

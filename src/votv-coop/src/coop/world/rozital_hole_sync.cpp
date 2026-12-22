@@ -8,10 +8,12 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/keyed_objects.h"
 #include "ue_wrap/world/world_instances.h"
@@ -22,6 +24,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace coop::rozital_hole_sync {
 namespace {
@@ -30,6 +33,8 @@ namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace E  = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
+namespace WI = ue_wrap::world_instances;
 
 constexpr const wchar_t* kCtrlClass = L"event_bottomHoleController_C";
 constexpr const wchar_t* kCtrlPath  = L"/Game/objects/event_bottomHoleController.event_bottomHoleController_C";
@@ -38,13 +43,10 @@ UE_FACT_FN(kRowOverlap, "rozital_hole_sync", L"event_bottomHoleController_C",
            Declared);
 constexpr int kTag = 0x525A484C;  // 'RZHL'
 constexpr float kMatchCm = 200.f;
-constexpr uint64_t kPollMs = 500;
 constexpr uint64_t kRetryMs = 20000;
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;
-uint64_t g_nextPollMs = 0;
-bool g_hostSentAt = false;
 bool g_hostFired = false;
 ue_wrap::FVector g_pendingAt{};
 bool g_hasPendingAt = false;
@@ -55,7 +57,25 @@ N::Session* Running() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     return s && s->running() ? s : nullptr;
 }
+bool IsHost()   { N::Session* s = Running(); return s && s->role() == N::Role::Host; }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
+
+// HOST: the controllers the engine announced and this lane has not sent yet. The index names a class as it gets its first
+// instance, before that instance's own birth is reported.
+struct Born { void* obj; int32_t index; };
+void* g_cls = nullptr;
+bool g_listening = false;
+std::vector<Born> g_born;
+
+void OnClassAppeared(void*, void* cls, void*) {
+    if (R::NameEquals(R::NameOf(cls), kCtrlClass)) g_cls = cls;
+}
+void OnClassGone(void*, void* cls) {
+    if (g_cls == cls) g_cls = nullptr;
+}
+void OnCreated(void*, void* obj, void* cls, int32_t index) {
+    if (cls && cls == g_cls && IsHost()) g_born.push_back({obj, index});
+}
 
 bool Near(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
@@ -133,6 +153,28 @@ void ApplyHoleOpen() {
     if (didAny) ++g_applied;
 }
 
+// HOST: each new one is sent once it can be read; a default object or one already gone is dropped.
+void SendBorn(N::Session& s) {
+    if (!g_listening)
+        g_listening = OI::AddListener({nullptr, &OnCreated, nullptr, &OnClassAppeared, &OnClassGone});
+    if (g_born.empty()) return;
+    std::vector<Born> born;
+    born.swap(g_born);
+    for (const Born& b : born) {
+        if (!R::IsLiveByIndex(b.obj, b.index)) continue;
+        if (R::SlotFlags(b.index) & R::slot_flags::NotYetReadable) {
+            g_born.push_back(b);
+            continue;
+        }
+        ue_wrap::FVector at{};
+        if (!s.connected() || !WI::IsTakeable(b.obj, b.index, true, ue_wrap::world_identity::CurrentWorld()) ||
+            !E::TryGetActorLocation(b.obj, at))
+            continue;
+        Send(s, kCueRozitalHoleAt, at, -1);
+        UE_LOGI("rozital_hole: host controller appeared at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
+    }
+}
+
 sg::Verdict OnOverlapPre(const sg::Call& c) {
     if (c.tag != kTag || !IsClient()) return sg::Verdict::Run;
     if (++g_refused <= 2)
@@ -142,10 +184,10 @@ sg::Verdict OnOverlapPre(const sg::Call& c) {
 
 void OnOverlapPost(const sg::Call& c) {
     N::Session* const s = Running();
-    if (c.tag != kTag || !s || s->role() != N::Role::Host || !s->connected() || !c.object) return;
+    if (c.tag != kTag || !s || s->role() != N::Role::Host || !c.object) return;
+    g_hostFired = true;  // with no client here too: SendJoin tells the next one
     ue_wrap::FVector at{};
-    if (!E::TryGetActorLocation(c.object, at)) return;
-    g_hostFired = true;
+    if (!s->connected() || !E::TryGetActorLocation(c.object, at)) return;
     Send(*s, kCueRozitalHoleFire, at, -1);
     UE_LOGI("rozital_hole: host overlap fired at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
 }
@@ -167,14 +209,7 @@ void Tick() {
     if (!s) return;
     const uint64_t now = ::GetTickCount64();
     if (s->role() == N::Role::Host) {
-        if (g_hostSentAt || !s->connected() || now < g_nextPollMs) return;
-        g_nextPollMs = now + kPollMs;
-        ue_wrap::FVector at{};
-        if (FindCtrl(&at)) {
-            g_hostSentAt = true;
-            Send(*s, kCueRozitalHoleAt, at, -1);
-            UE_LOGI("rozital_hole: host controller appeared at (%.0f,%.0f,%.0f) -- EventCue sent", at.X, at.Y, at.Z);
-        }
+        SendBorn(*s);
     } else if (s->role() == N::Role::Client && g_hasPendingAt) {
         if (SpawnOrMatch(g_pendingAt) || now > g_pendingUntil) g_hasPendingAt = false;
     }
@@ -214,8 +249,8 @@ void OnDisconnect() {
         UE_LOGI("rozital_hole: session end -- sent %u, spawned %u, applied %u, refused %u",
                 g_sent, g_spawned, g_applied, g_refused);
     g_sent = g_spawned = g_applied = g_refused = 0;
-    g_hostSentAt = g_hostFired = g_hasPendingAt = false;
-    g_nextPollMs = 0;
+    g_hostFired = g_hasPendingAt = false;
+    g_born.clear();
     g_session.store(nullptr, std::memory_order_release);
 }
 

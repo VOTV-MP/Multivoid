@@ -2,7 +2,7 @@
 //
 // On overlap, event_bottomHoleController_C spawns prop_rozitalBeacon_C actors and a static grate prop
 // (all ride the prop lane), destroys holeGrate, and sets holeFence's StaticMesh mobility to Movable.
-//   HOST   -- polls live event_bottomHoleController_C actors (EventCue 152) and watches the overlap
+//   HOST   -- hears each event_bottomHoleController_C birth (EventCue 152) and watches the overlap
 //             trigger (EventCue 153). SendJoin replays live controllers.
 //   CLIENT -- refuses its own overlap (no double-spawned beacons/props); spawns the mirror controller
 //             on 152 and destroys holeGrate + unlocks holeFence StaticMesh mobility on 153.
