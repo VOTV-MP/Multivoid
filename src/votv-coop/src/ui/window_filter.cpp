@@ -29,16 +29,16 @@ bool EventKeysOff() {
 
 // A press of a user-bound event key is taken when no overlay surface captures input and the game does not own text input;
 // its auto-repeats are taken too and fire nothing. Only the press is recorded here; the event fires from a task posted to
-// the game thread (ui/cheat_event_binds.h). The cheap question first: with no bound key live, nothing after it is asked.
-// The cheat drill's posted key is counted.
+// the game thread (ui/cheat_event_binds.h). It draws nothing, so whether the overlay came up is not asked. The cheap
+// question first: with no bound key live, nothing after it is asked. The cheat drill's posted key is counted.
 bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     namespace binds = ui::cheat_panes;
     namespace owner = coop::input::input_owner;
     if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
     const auto vk = static_cast<uint16_t>(wParam);
     const bool drill = vk != 0 && binds::DrillPost() == vk;
-    const bool taken = !(drill && EventKeysOff()) && ui::imgui_overlay::ImguiReady() && binds::EventBindsLive() &&
-                       !ui::imgui_overlay::HoldsInput() && !ui::pause_menu_state::IsPauseMenuOpen() && (drill ? owner::KeyFreeOfTextOwner(vk) : owner::MayTakeKey(vk)) &&
+    const bool taken = !(drill && EventKeysOff()) && binds::EventBindsLive() && !ui::imgui_overlay::HoldsInput() &&
+                       !ui::pause_menu_state::IsPauseMenuOpen() && (drill ? owner::KeyFreeOfTextOwner(vk) : owner::MayTakeKey(vk)) &&
                        binds::TryTriggerEventBind(vk, (lParam & (1 << 30)) != 0);
     if (drill) binds::CountDrillPost(taken);
     return taken;
