@@ -30,7 +30,7 @@ player.
 | Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the host's set whatever their own date is. |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
-| Fallen players fall as the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |
+| Fallen players look like the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |
 | Let players use cheats | `net.allow_player_cheats` | Whether players may open the Sandbox menu and use the cheat tools (items, points, safe events). `by_mode`, the default: the Sandbox menu in Sandbox games, nothing elsewhere. `yes`: both, in every mode. `no`: neither. The host's answer for one player wins. The host runs and logs each use of the cheat tools. `[?]` |
 
 ## Host setting
@@ -40,9 +40,9 @@ the players live by.
 
 | Setting | ini key | What it does |
 |---|---|---|
-| Allow other builds | `net.allow_other_builds` | Lets players whose Multivoid build differs from the server's join. Applies to the next joins. |
+| Allow other mod versions | `net.allow_other_builds` | Lets players whose Multivoid build differs from the server's join. Applies to the next joins. |
 | Player limit | `net.max_players` | How many players the server seats, the host included. A lower number never removes anyone. |
-| Show player names in the server list and search | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
+| Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
 | Who may join (Host this game window) | `net.lobby_locked` | Whether the sessions you host ask for the password: Anyone or Password. |
 | Password (Host this game window) | `net.lobby_password` | The password for a locked session. One is made for you when you lock with the box empty. |
@@ -57,7 +57,7 @@ the players live by.
 | (no label; ini only) | `net.reliable_burst` | How many messages one player may send at once. |
 | (no label; ini only) | `net.reliable_rate` | How many messages a second one player may send over time. A player past both is disconnected. |
 
-Allow other builds and Player limit are the host values that are also sent to joiners; a joiner does not see the host's rows in Settings.
+Allow other mod versions and Player limit are the host values that are also sent to joiners; a joiner does not see the host's rows in Settings.
 "ini only" means the setting lives in `multivoid.ini` in the mod's folder and has no page.
 
 ## Your player choices
@@ -70,16 +70,16 @@ These are yours, because they are about you. They reach other people, so some ar
 | Skin | `player_skin` | How other players see you. | The host checks the skin name. |
 | Name colour | `nick_color` | Colours your name for every other player. | None. Removing a player is the host's tool. |
 | Show my name above my head | `nameplate` | Off, other players do not see your floating name and health bar. | The host cannot limit this today. |
-| Show my name in server lists and search | `net.show_my_name` | Whether the server list and name search may show your name. | Your name shows only when this and the host's Show player names in the server list and search both allow it. |
-| Voice chat | `voice.enabled` | Turns your voice chat on or off, from the next start. | The host cannot limit this today. |
+| Show my name in server lists | `net.show_my_name` | Whether the server list and name search may show your name. | Your name shows only when this and the host's Show the players of my game in the list both allow it. |
+| Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host cannot limit this today. |
 | Talk mode | `voice.mode` | Push to talk or open mic. | The host cannot limit this today. |
-| Microphone boost | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The host cannot limit this today. |
+| My microphone boost | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The host cannot limit this today. |
 
 ## Your own machine
 
-Only you see the effect. Examples: Mod interface size, the fonts, Mod language, Voice volume,
-Microphone, Speakers, Voice activation level, Custom content from servers, Your address, Show skin
-changes in chat, and the voice keys in the game's own key bindings. The rest of this kind changes
+Only you see the effect. Examples: Mod interface size, the fonts, Mod language, Volume of other players,
+Microphone, Speakers, Voice activation level, Custom content from servers, Your address, Tell me
+about skin changes, and the voice keys in the game's own key bindings. The rest of this kind changes
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
 rows are not listed one by one here.
 
@@ -90,7 +90,7 @@ rows are not listed one by one here.
   game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range are not shown to you
   while you are joined, and come back when you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the host)". The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
-- **Host settings.** They are the host's alone and joiners do not see them, except Allow other builds
+- **Host settings.** They are the host's alone and joiners do not see them, except Allow other mod versions
   and Player limit.
 - **Player choices.** They are yours. The host checks a name and a skin when you join, and can remove
   a player; the table above says which rows have a limit today.
@@ -103,12 +103,12 @@ rows are not listed one by one here.
   each headed "Multiplayer: " and a name `[?]`:
   - Profile: your name, skin, name colour, and whether server lists show your name.
   - Connection: Online services, Your address, Custom server list.
-  - Hosting (the host's): Player limit, Server description, Show player names in the server list and
-    search, Allow other builds.
+  - Hosting (the host's): Player limit, Server description, Show the players of my game in the list,
+    Allow other mod versions.
   - Co-op rules (the host's): Let players use cheats, Time speeds up while sleeping, Slower hunger in
-    larger groups, Holidays, Allow the backrooms, Fallen players fall as the plush Kel.
+    larger groups, Holidays, Allow the backrooms, Fallen players look like the plush Kel.
   - Custom content: what you take of a host's pictures and printed models.
-  - Voice chat: voice chat on or off, volume, talk mode, activation level, the microphone and its
+  - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
     boost, the speakers, Voice range (the host's), and voices through the game's sound.
   - Interface: popups, other players' actions, skin changes, network stats, language, the two Hide
     rows, the mod's interface size and fonts.
@@ -118,7 +118,7 @@ rows are not listed one by one here.
   with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
   Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a
   label can be typed in chat as `/set <key> <value>` and `/reset <key>`. Most changes apply to the
-  session at once (a few, such as Allow other builds, from the next join) and are kept as your own
+  session at once (a few, such as Allow other mod versions, from the next join) and are kept as your own
   value for the games you host next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
@@ -130,5 +130,5 @@ rows are not listed one by one here.
 The host sets Voice range to 30 m in Settings > Multiplayer: Voice chat. Every player now hears others by that range,
 each on their own machine, and a joiner sees "Voice range: 3000 cm (set by the host)". A joiner
 cannot change it, and the value they had in their own file comes back when they leave. What stays
-theirs: Talk mode and Microphone boost are their player choices, and Microphone, Voice activation
-level and Voice volume stay on their own machine.
+theirs: Talk mode and My microphone boost are their player choices, and Microphone, Voice activation
+level and Volume of other players stay on their own machine.

@@ -61,16 +61,17 @@ CFG_SCOPE(net_nick, Player)
 CFG_PLACE(net_nick, Settings)
 CFG_ROWFLAGS(net_nick, kRowPersonName)
 CFG_BOUND(net_nick, Validated, "nick arbiter")
-// Client scope: this player's own say over the server list showing their name. It is sent in the Join, so a change
-// applies from the next join (never mid-session), and the host's net.list_names still applies on top of it.
+// Client scope: this player's own say over the server list showing their name. It is sent in the Join, so a
+// client's change applies from its next join (never mid-session), the host's own entry follows the row at once, and
+// the host's net.list_names still applies on top of both.
 CFG_FLAG(net_show_my_name, "net.show_my_name", "net", true, "VOTVCOOP_NET_SHOW_MY_NAME",
     L10N_MARK("Whether the server list shows your name beside the server you are in, and whether a name search can "
     "find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you "
-    "join, so a change applies from your next join."))
+    "join, so a change applies from your next join, and at once when you host."))
 CFG_SCOPE(net_show_my_name, Player)
 CFG_PLACE(net_show_my_name, Settings)
 CFG_BOUND(net_show_my_name, Key, "net.list_names")
-CFG_LABEL(net_show_my_name, L10N_MARK("Show my name in server lists and search"))
+CFG_LABEL(net_show_my_name, L10N_MARK("Show my name in server lists"))
 // The lobby password, remembered between sessions so a host who has told friends one value
 // need not tell them a new one every time. Written by the hosting window, which mints one the
 // moment the player chooses a password and leaves it editable. It has an env twin: an env var
@@ -134,7 +135,7 @@ CFG_ROWFLAGS(net_server, kRowPersonText)
 CFG_INT(net_port, "net.port", "net", ::coop::net::kDefaultPort, 1, 65535, "VOTVCOOP_NET_PORT",
     "UDP port a DIRECT host listens on: the lan topology, and a DIRECT game hosted from the menu.")
 CFG_SCOPE(net_port, Host)
-CFG_FILE_ONLY(net_port, "shown in the Host window; its row comes with it")
+CFG_FILE_ONLY(net_port, "set in the file until its row in Hosting is built")
 CFG_ENUM(net_topology, "net.topology", "net", "lan", "lan|p2p", "VOTVCOOP_NET_TOPOLOGY",
     "Transport shape: lan = direct UDP, p2p = internet session via the signaling server "
     "(NAT traversal, no port forwarding needed).")
@@ -434,7 +435,7 @@ CFG_PLACE(ui_font_chat, Settings)
 
 // The [voice] section.
 CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED",
-    "Master switch for voice chat (restart the game after changing).")
+    "Master switch for voice chat. A change applies when you next join or host.")
 CFG_SCOPE(voice_enabled, Player)
 CFG_PLACE(voice_enabled, Settings)
 CFG_BOUND(voice_enabled, Pending, "not built yet: the permission multivoid.mute")
@@ -483,8 +484,7 @@ CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
 CFG_SCOPE(voice_volume, Machine)
 CFG_PLACE(voice_volume, Settings)
 CFG_FLOAT(voice_distance_cm, "voice.distance_cm", "voice", 4800.0f, 0, 1000000, nullptr,
-    L10N_MARK("How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set "
-    "command takes centimetres, 0 for unlimited."))
+    L10N_MARK("How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."))
 CFG_SCOPE(voice_distance_cm, Server)
 CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
@@ -497,16 +497,14 @@ CFG_FILE_ONLY(chat_skin_changes, "each player has his own switch; the host keeps
 CFG_ROWFLAGS(chat_skin_changes, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_skin_changes, L10N_MARK("Skin change messages"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",
-    L10N_MARK("Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs "
-    "the official one, the official build when this server runs a modified one. Applies to the next joins; players "
-    "already in stay."))
+    L10N_MARK("Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game "
+              "version and build number must still match."))
 CFG_SCOPE(net_allow_other_builds, Host)
 CFG_PLACE(net_allow_other_builds, Settings)
 CFG_ROWFLAGS(net_allow_other_builds, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(net_allow_other_builds, L10N_MARK("Allow other builds"))
+CFG_LABEL(net_allow_other_builds, L10N_MARK("Allow other mod versions"))
 CFG_ENUM(net_max_players, "net.max_players", "net", "2", "2|4|8|16", "VOTVCOOP_NET_MAX_PLAYERS",
-    L10N_MARK("How many players this server seats, you included. Applies to the next joins; players already in "
-    "stay, and a lower number never removes anyone."))
+    L10N_MARK("How many can play at once, you included. A lower number removes nobody who is already in."))
 CFG_SCOPE(net_max_players, Host)
 CFG_PLACE(net_max_players, Settings)
 // Replicated for display, as net.allow_other_builds is: the host's admission is the only reader of the limit. A joined player's
@@ -518,24 +516,21 @@ CFG_LABEL(net_max_players, L10N_MARK("Player limit"))
 // The two rows the host tells the master (coop/net/announce_facts): server-scope and live, not replicated, since
 // nothing in a session reads either on a client; the browser gets both from the master.
 CFG_FLAG(net_list_names, "net.list_names", "net", true, "VOTVCOOP_NET_LIST_NAMES",
-    L10N_MARK("Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody "
-    "can see the players' names from the list; a password-locked server never shows them. Each player's own setting "
-    "applies as well, so a player may keep their name out. Takes effect within seconds."))
+    L10N_MARK("For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a "
+              "game with a password shows none."))
 CFG_SCOPE(net_list_names, Host)
 CFG_PLACE(net_list_names, Settings)
 CFG_ROWFLAGS(net_list_names, kRowServer | kRowLive)
-CFG_LABEL(net_list_names, L10N_MARK("Show player names in the server list and search"))
+CFG_LABEL(net_list_names, L10N_MARK("Show the players of my game in the list"))
 CFG_STRING(net_description, "net.description", "net", "", "VOTVCOOP_NET_DESCRIPTION", false,
-    L10N_MARK("A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer "
-    "text is cut. A change reaches the list within a minute."))
+    L10N_MARK("A few words about your game for people who pick it in the list. Changes show there within a minute."))
 CFG_SCOPE(net_description, Host)
 CFG_PLACE(net_description, Settings)
 CFG_ROWFLAGS(net_description, kRowServer | kRowLive | kRowPersonText)
 CFG_LABEL(net_description, L10N_MARK("Server description"))
 CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
-    L10N_MARK("Let a player's clip through the world take them to the backrooms and the game's two secret maps, each "
-    "player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until "
-    "their visit ends."))
+    L10N_MARK("A player who falls through the world lands alone in the backrooms or one of two secret maps. Off: falling "
+              "through takes nobody there. Who is there already may finish the visit."))
 CFG_SCOPE(world_backrooms, Server)
 CFG_PLACE(world_backrooms, Settings)
 CFG_ROWFLAGS(world_backrooms, kRowServer | kRowReplicated | kRowLive | kRowNotify)
@@ -545,43 +540,38 @@ CFG_LABEL(world_backrooms, L10N_MARK("Allow the backrooms"))
 // winter and the ATV's April Fools look; things the host's world decided when it loaded keep the date-based holidays, and
 // everything after the session starts, and every joiner, holds this set.
 CFG_STRING(world_holidays, "world.holidays", "world", "auto", "VOTVCOOP_HOLIDAYS", false,
-    L10N_MARK("Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the "
-    "host's PC. The host's world takes a change at once, except things it already placed. Players already in the "
-    "game take it when they next join."))
+    L10N_MARK("Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things "
+              "already placed stay. Players who are already in see it when they join again."))
 CFG_SCOPE(world_holidays, Server)
 CFG_PLACE(world_holidays, Settings)
 CFG_ROWFLAGS(world_holidays, kRowServer | kRowReplicated | kRowLive)
 CFG_LABEL(world_holidays, L10N_MARK("Holidays"))
 CFG_FLAG(net_hunger_shared, "net.hunger_shared", "net", false, "VOTVCOOP_NET_HUNGER_SHARED",
-    L10N_MARK("Each player gets hungry slower the more players are in the game (about three quarters of the normal "
-    "rate for two players, just over half for four), so a larger group does not need a "
-    "matching mountain of food. Stamina and sleep are unchanged. Off by default."))
+    L10N_MARK("The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just "
+              "over half with four."))
 CFG_SCOPE(net_hunger_shared, Server)
 CFG_PLACE(net_hunger_shared, Settings)
 CFG_ROWFLAGS(net_hunger_shared, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_hunger_shared, L10N_MARK("Slower hunger in larger groups"))
 CFG_ENUM(world_sleep_speedup, "world.sleep_speedup", "world", "everyone", "host|everyone|never", "VOTVCOOP_WORLD_SLEEP_SPEEDUP",
-    L10N_MARK("Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single "
-    "player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, "
-    "and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; "
-    "every sleeper rests at normal speed."))
+    L10N_MARK("Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. "
+              "Everyone asleep: all players at once. Never: the clock always runs as usual."))
 CFG_SCOPE(world_sleep_speedup, Server)
 CFG_PLACE(world_sleep_speedup, Settings)
 CFG_ROWFLAGS(world_sleep_speedup, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_sleep_speedup, L10N_MARK("Time speeds up while sleeping"))
 // Source's FCVAR_REPLICATED shape (ragdoll_shared.cpp:711-713): the host's value is every client's; read at each fall's start.
 CFG_FLAG(world_ragdoll_plush, "world.ragdoll_plush", "world", false, "VOTVCOOP_WORLD_RAGDOLL_PLUSH",
-    L10N_MARK("Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from "
-    "the next fall."))
+    L10N_MARK("On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."))
 CFG_SCOPE(world_ragdoll_plush, Server)
 CFG_PLACE(world_ragdoll_plush, Settings)
 CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
-CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players fall as the plush Kel"))
+CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players look like the plush Kel"))
 CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "by_mode", "by_mode|yes|no", "no",
     "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, "
-    "events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one "
-    "player on the Players page."))
+              "events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n\nYou can decide "
+              "for one player on the Players page."))
 CFG_SCOPE(net_allow_player_cheats, Server)
 CFG_PLACE(net_allow_player_cheats, Settings)
 CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)

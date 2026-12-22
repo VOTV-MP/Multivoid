@@ -490,7 +490,7 @@ A command rewrites the one file it changes in its own layout, so keep notes else
 permission file.
 
 The host's server settings -- today the voice range, `voice.distance_cm`, in centimetres, and
-"Allow other builds", `net.allow_other_builds`, which admits players on another Multivoid build
+"Allow other mod versions", `net.allow_other_builds`, which admits players on another Multivoid build
 ([join.md](join.md)), and "Allow the backrooms", `world.backrooms` (see "Another map: the
 backrooms" above) -- change with
 `/set <setting> <value>` and go back to their default with `/reset <setting>`; every peer follows

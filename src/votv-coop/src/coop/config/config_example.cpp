@@ -57,14 +57,15 @@ std::string FormatDouble(double v) {
     return buf;
 }
 
-// Word-wrap `text` into `;; ` prose lines of <= ~100 cols.
+// Word-wrap `text` into `;; ` prose lines of <= ~100 cols. A line break in the text (a paragraph of a description) starts a
+// new prose line, so no part of it lands in the file without its `;; `.
 void EmitProse(std::vector<std::string>& out, const std::string& text, const char* indent = "") {
     const size_t cap = 100;
     std::string line = std::string(";; ") + indent;
     const size_t prefixLen = line.size();
     size_t pos = 0;
     while (pos < text.size()) {
-        size_t sp = text.find(' ', pos);
+        const size_t sp = text.find_first_of(" \n", pos);
         const std::string word =
             text.substr(pos, (sp == std::string::npos ? text.size() : sp) - pos);
         if (line.size() > prefixLen && line.size() + 1 + word.size() > cap) {
@@ -73,6 +74,10 @@ void EmitProse(std::vector<std::string>& out, const std::string& text, const cha
         }
         if (line.size() > prefixLen) line += " ";
         line += word;
+        if (sp != std::string::npos && text[sp] == '\n' && line.size() > prefixLen) {
+            out.push_back(line + "\n");
+            line = std::string(";; ") + indent;
+        }
         pos = (sp == std::string::npos) ? text.size() : sp + 1;
     }
     if (line.size() > prefixLen) out.push_back(line + "\n");

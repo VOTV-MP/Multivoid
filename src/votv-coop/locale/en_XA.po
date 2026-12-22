@@ -447,11 +447,11 @@ msgstr "[[(your server)]]"
 msgid "2nd Victor server break"
 msgstr "[[2nd Victor server break]]"
 
-msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
-msgstr "[[A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom.]]"
+msgid "A dark box behind the plate, for bright ground."
+msgstr "[[A dark box behind the plate, for bright ground.]]"
 
-msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
-msgstr "[[A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute.]]"
+msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
+msgstr "[[A few words about your game for people who pick it in the list. Changes show there within a minute.]]"
 
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
@@ -465,6 +465,9 @@ msgstr "[[A plant cannot be buried in a hole.]]"
 
 msgid "A player"
 msgstr "[[A player]]"
+
+msgid "A player who falls through the world lands alone in the backrooms or one of two secret maps. Off: falling through takes nobody there. Who is there already may finish the visit."
+msgstr "[[A player who falls through the world lands alone in the backrooms or one of two secret maps. Off: falling through takes nobody there. Who is there already may finish the visit.]]"
 
 msgid "A proof arrived before a hello."
 msgstr "[[A proof arrived before a hello.]]"
@@ -487,6 +490,9 @@ msgstr "[[ATV teleport]]"
 msgid "Above name"
 msgstr "[[Above name]]"
 
+msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
+msgstr "[[Above or below the name, below hunger and sleep, or in one row with them (numbers only).]]"
+
 msgid "Actions"
 msgstr "[[Actions]]"
 
@@ -502,8 +508,8 @@ msgstr "[[Administration]]"
 msgid "All of them are the game's defaults."
 msgstr "[[All of them are the game's defaults.]]"
 
-msgid "Allow other builds"
-msgstr "[[Allow other builds]]"
+msgid "Allow other mod versions"
+msgstr "[[Allow other mod versions]]"
 
 msgid "Allow the backrooms"
 msgstr "[[Allow the backrooms]]"
@@ -531,9 +537,6 @@ msgstr "[[Always use the relay]]"
 
 msgid "Always use the relay is on, and this session has no relay server."
 msgstr "[[Always use the relay is on, and this session has no relay server.]]"
-
-msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
-msgstr "[[Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection.]]"
 
 msgid "Amber"
 msgstr "[[Amber]]"
@@ -632,8 +635,14 @@ msgstr "[[Building is done by the host for now.]]"
 msgid "By game mode"
 msgstr "[[By game mode]]"
 
-msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
-msgstr "[[By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page.]]"
+msgid ""
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"\n"
+"You can decide for one player on the Players page."
+msgstr ""
+"[[By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"\n"
+"You can decide for one player on the Players page.]]"
 
 msgid "By the date"
 msgstr "[[By the date]]"
@@ -701,8 +710,8 @@ msgstr "[[Code:]]"
 msgid "Codes need a secure server list address"
 msgstr "[[Codes need a secure server list address]]"
 
-msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
-msgstr "[[Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour.]]"
+msgid "Colour of names"
+msgstr "[[Colour of names]]"
 
 msgid "Complete now"
 msgstr "[[Complete now]]"
@@ -911,9 +920,6 @@ msgstr "[[Drop the camera or put it away to close this view.]]"
 msgid "Duplicate settings with different values"
 msgstr "[[Duplicate settings with different values]]"
 
-msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
-msgstr "[[Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default.]]"
-
 msgid "Easter"
 msgstr "[[Easter]]"
 
@@ -956,8 +962,8 @@ msgstr "[[Everyone in the registry is online.]]"
 msgid "Exchanging identities with the host"
 msgstr "[[Exchanging identities with the host]]"
 
-msgid "Fallen players fall as the plush Kel"
-msgstr "[[Fallen players fall as the plush Kel]]"
+msgid "Fallen players look like the plush Kel"
+msgstr "[[Fallen players look like the plush Kel]]"
 
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
@@ -986,6 +992,12 @@ msgstr "[[For the games you host. A change applies at once unless its descriptio
 
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
 msgstr "[[For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these.]]"
+
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
+msgstr "[[For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host.]]"
+
+msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
+msgstr "[[For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none.]]"
 
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
@@ -1051,8 +1063,14 @@ msgstr "[[Health colours]]"
 msgid "Health position"
 msgstr "[[Health position]]"
 
+msgid "Hear and talk to other players. Applies when you next join or host; to silence everyone now, set Volume of other players to 0."
+msgstr "[[Hear and talk to other players. Applies when you next join or host; to silence everyone now, set Volume of other players to 0.]]"
+
 msgid "Hidden"
 msgstr "[[Hidden]]"
+
+msgid "Hidden, a number, a number only when hurt, ten sticks, or a bar."
+msgstr "[[Hidden, a number, a number only when hurt, ten sticks, or a bar.]]"
 
 msgid "Hide"
 msgstr "[[Hide]]"
@@ -1094,26 +1112,26 @@ msgstr "[[Host tools]]"
 msgid "Hosted with"
 msgstr "[[Hosted with]]"
 
-msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
-msgstr "[[How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited.]]"
+msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
+msgstr "[[How far a voice carries. The host sets it for everyone in his game. A whisper always stays near.]]"
 
-msgid "How loud other players' voices are."
-msgstr "[[How loud other players' voices are.]]"
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
+msgstr "[[How loud everyone is for you. Volume and mute for one player: the Players page.]]"
 
-msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
-msgstr "[[How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone.]]"
+msgid "How many can play at once, you included. A lower number removes nobody who is already in."
+msgstr "[[How many can play at once, you included. A lower number removes nobody who is already in.]]"
 
-msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
-msgstr "[[How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin.]]"
+msgid "How other players see you. It changes when you press Apply."
+msgstr "[[How other players see you. It changes when you press Apply.]]"
 
-msgid "How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom."
-msgstr "[[How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom.]]"
+msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "[[How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
 
 msgid "ID"
 msgstr "[[ID]]"
 
-msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
-msgstr "[[In Open mic, speech louder than this level is sent. Set it just above the noise in your room.]]"
+msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
+msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the noise in your room.]]"
 
 msgid "In front of me"
 msgstr "[[In front of me]]"
@@ -1141,6 +1159,9 @@ msgstr "[[Joining %s]]"
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.]]"
 
+msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
+msgstr "[[Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat.]]"
+
 #, c-format
 msgid "Keep line %1$d: %2$s"
 msgstr "[[Keep line %1$d: %2$s]]"
@@ -1163,17 +1184,11 @@ msgstr "[[Last seen]]"
 msgid "Left the session."
 msgstr "[[Left the session.]]"
 
-msgid "Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends."
-msgstr "[[Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends.]]"
-
 msgid "Let players use cheats"
 msgstr "[[Let players use cheats]]"
 
-msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr "[[Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay.]]"
-
-msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr "[[Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join.]]"
+msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
+msgstr "[[Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match.]]"
 
 msgid "Lime"
 msgstr "[[Lime]]"
@@ -1203,14 +1218,11 @@ msgstr "[[MULTIPLAYER]]"
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
-msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
-msgstr "[[Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device.]]"
-
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "[[Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
 
-msgid "Makes your microphone louder or quieter, in decibels."
-msgstr "[[Makes your microphone louder or quieter, in decibels.]]"
+msgid "Makes you louder or quieter for the others."
+msgstr "[[Makes you louder or quieter for the others.]]"
 
 msgid "Menu"
 msgstr "[[Menu]]"
@@ -1226,9 +1238,6 @@ msgstr "[[Mic muted]]"
 
 msgid "Microphone"
 msgstr "[[Microphone]]"
-
-msgid "Microphone boost"
-msgstr "[[Microphone boost]]"
 
 msgid "Minimal"
 msgstr "[[Minimal]]"
@@ -1296,6 +1305,9 @@ msgstr "[[Mute microphone]]"
 
 msgid "Mute my microphone"
 msgstr "[[Mute my microphone]]"
+
+msgid "My microphone boost"
+msgstr "[[My microphone boost]]"
 
 msgid "Myself"
 msgstr "[[Myself]]"
@@ -1456,11 +1468,8 @@ msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 msgid "Number"
 msgstr "[[Number]]"
 
-msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
-msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
-
-msgid "Off: other players no longer see the floating name and health over your head, including players who join later."
-msgstr "[[Off: other players no longer see the floating name and health over your head, including players who join later.]]"
+msgid "Off: other players see no plate over you, neither name nor health."
+msgstr "[[Off: other players see no plate over you, neither name nor health.]]"
 
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "[[Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers.]]"
@@ -1470,6 +1479,21 @@ msgstr "[[Offline (seen before)]]"
 
 msgid "On the radio"
 msgstr "[[On the radio]]"
+
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
+msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body.]]"
+
+msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
+msgstr "[[On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device.]]"
+
+msgid ""
+"On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
+"\n"
+"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
+msgstr ""
+"[[On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
+"\n"
+"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends.]]"
 
 msgid "Online services"
 msgstr "[[Online services]]"
@@ -1550,8 +1574,8 @@ msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 
-msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
-msgstr "[[Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content.]]"
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgstr "[[Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing.]]"
 
 msgid "Ping"
 msgstr "[[Ping]]"
@@ -1633,8 +1657,8 @@ msgstr "[[Push to talk]]"
 msgid "Push to talk needs a key."
 msgstr "[[Push to talk needs a key.]]"
 
-msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
-msgstr "[[Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level.]]"
+msgid "Push to talk: you are heard while you hold the key (Settings, Binds). Open mic: whenever you are louder than the activation level."
+msgstr "[[Push to talk: you are heard while you hold the key (Settings, Binds). Open mic: whenever you are louder than the activation level.]]"
 
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
@@ -1839,8 +1863,8 @@ msgstr "[[Show in the server browser]]"
 msgid "Show my name above my head"
 msgstr "[[Show my name above my head]]"
 
-msgid "Show my name in server lists and search"
-msgstr "[[Show my name in server lists and search]]"
+msgid "Show my name in server lists"
+msgstr "[[Show my name in server lists]]"
 
 msgid "Show network stats"
 msgstr "[[Show network stats]]"
@@ -1857,14 +1881,11 @@ msgstr "[[Show ping]]"
 msgid "Show player events as popups"
 msgstr "[[Show player events as popups]]"
 
-msgid "Show player names in the server list and search"
-msgstr "[[Show player names in the server list and search]]"
-
-msgid "Show skin changes"
-msgstr "[[Show skin changes]]"
-
 msgid "Show sleep"
 msgstr "[[Show sleep]]"
+
+msgid "Show the players of my game in the list"
+msgstr "[[Show the players of my game in the list]]"
 
 #, c-format
 msgid "Showing %1$d of %2$d; refine the search"
@@ -1873,24 +1894,6 @@ msgstr "[[Showing %1$d of %2$d; refine the search]]"
 #, c-format
 msgid "Showing the %s server list."
 msgstr "[[Showing the %s server list.]]"
-
-msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
-msgstr "[[Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone.]]"
-
-msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
-msgstr "[[Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off.]]"
-
-msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
-msgstr "[[Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom.]]"
-
-msgid "Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."
-msgstr "[[Shows how fed the player is, with the game's hunger icon. Open while the style is Custom.]]"
-
-msgid "Shows how rested the player is, with the game's stamina icon. Open while the style is Custom."
-msgstr "[[Shows how rested the player is, with the game's stamina icon. Open while the style is Custom.]]"
-
-msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
-msgstr "[[Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead.]]"
 
 msgid "Shows servers that ask for a password."
 msgstr "[[Shows servers that ask for a password.]]"
@@ -1903,12 +1906,6 @@ msgstr "[[Shows servers that run a different game version or mod build than your
 
 msgid "Shows servers with nobody in them but the host."
 msgstr "[[Shows servers with nobody in them but the host.]]"
-
-msgid "Shows the player's ping after the name. Open while the style is Custom."
-msgstr "[[Shows the player's ping after the name. Open while the style is Custom.]]"
-
-msgid "Shows what the player says in chat as a bubble over the plate. Open while the style is Custom."
-msgstr "[[Shows what the player says in chat as a bubble over the plate. Open while the style is Custom.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
@@ -1993,8 +1990,8 @@ msgstr "[[System default]]"
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
-msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game.]]"
+msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
+msgstr "[[Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays.]]"
 
 msgid "Takes the list of people behind Multivoid off the main menu."
 msgstr "[[Takes the list of people behind Multivoid off the main menu.]]"
@@ -2019,6 +2016,15 @@ msgstr "[[Teleport to them]]"
 
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "[[Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
+
+msgid "Tell me about skin changes"
+msgstr "[[Tell me about skin changes]]"
+
+msgid "Tells you when somebody changes their skin, if the host allows these messages."
+msgstr "[[Tells you when somebody changes their skin, if the host allows these messages.]]"
+
+msgid "Tells you when somebody does something shared, such as deleting an email."
+msgstr "[[Tells you when somebody does something shared, such as deleting an email.]]"
 
 msgid "Terminal"
 msgstr "[[Terminal]]"
@@ -2104,8 +2110,8 @@ msgstr "[[That way is closed while playing together.]]"
 msgid "That's your own server -- you're already hosting it."
 msgstr "[[That's your own server -- you're already hosting it.]]"
 
-msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
-msgstr "[[The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address.]]"
+msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
+msgstr "[[The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game.]]"
 
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
@@ -2113,14 +2119,11 @@ msgstr "[[The ban file has entries this version cannot read, so bans made now la
 msgid "The cheat menu works only for the host in co-op."
 msgstr "[[The cheat menu works only for the host in co-op.]]"
 
-msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
-msgstr "[[The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in.]]"
+msgid "The colour each player picked, or white for all."
+msgstr "[[The colour each player picked, or white for all.]]"
 
-msgid "The colour of the name: the one that player picked, or plain white. Open while the style is Custom."
-msgstr "[[The colour of the name: the one that player picked, or plain white. Open while the style is Custom.]]"
-
-msgid "The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom."
-msgstr "[[The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom.]]"
+msgid "The colour of your name on nameplates, in the chat and in the player list. A player's own nameplate style may show it white."
+msgstr "[[The colour of your name on nameplates, in the chat and in the player list. A player's own nameplate style may show it white.]]"
 
 msgid "The connection fell too far behind and was closed."
 msgstr "[[The connection fell too far behind and was closed.]]"
@@ -2134,14 +2137,14 @@ msgstr "[[The connection was lost.]]"
 msgid "The creatures are the game's own; every player sees them."
 msgstr "[[The creatures are the game's own; every player sees them.]]"
 
-msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
-msgstr "[[The device other players' voices play on. It is used only while voices do not play through the game's sound.]]"
+msgid "The device other players' voices play on, while they do not play through the game's sound."
+msgstr "[[The device other players' voices play on, while they do not play through the game's sound.]]"
+
+msgid "The device your voice comes from."
+msgstr "[[The device your voice comes from.]]"
 
 msgid "The download of the host's world stopped part way through."
 msgstr "[[The download of the host's world stopped part way through.]]"
-
-msgid "The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom."
-msgstr "[[The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom.]]"
 
 msgid "The font of the chat."
 msgstr "[[The font of the chat.]]"
@@ -2164,11 +2167,17 @@ msgstr "[[The game refused it.]]"
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
 
+msgid "The game's menu font or its terminal font."
+msgstr "[[The game's menu font or its terminal font.]]"
+
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"
 
 msgid "The game's spawn menu on its key"
 msgstr "[[The game's spawn menu on its key]]"
+
+msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
+msgstr "[[The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off.]]"
 
 msgid "The ground there cannot be dug."
 msgstr "[[The ground there cannot be dug.]]"
@@ -2340,14 +2349,17 @@ msgstr "[[The identity proof did not arrive in time.]]"
 msgid "The join failed before it started. The log has the error."
 msgstr "[[The join failed before it started. The log has the error.]]"
 
-msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
-msgstr "[[The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game.]]"
+msgid "The language of the mod's texts. Automatic follows Windows. Applies when you restart the game."
+msgstr "[[The language of the mod's texts. Automatic follows Windows. Applies when you restart the game.]]"
 
-msgid "The microphone your voice is taken from. System default follows Windows."
-msgstr "[[The microphone your voice is taken from. System default follows Windows.]]"
+msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
+msgstr "[[The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four.]]"
 
-msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
-msgstr "[[The name other players see. It applies the next time you join or host a game. Reset keeps your name.]]"
+msgid "The name other players see. Applies when you next join or host."
+msgstr "[[The name other players see. Applies when you next join or host.]]"
+
+msgid "The player's ping after the name."
+msgstr "[[The player's ping after the name.]]"
 
 msgid "The printer is already printing."
 msgstr "[[The printer is already printing.]]"
@@ -2360,6 +2372,9 @@ msgstr "[[The remover cannot remove that in multiplayer]]"
 
 msgid "The report could not be made."
 msgstr "[[The report could not be made.]]"
+
+msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
+msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
 
 msgid "The server is full."
 msgstr "[[The server is full.]]"
@@ -2543,9 +2558,6 @@ msgstr "[[Try again in a moment.]]"
 msgid "Try fewer or shorter words."
 msgstr "[[Try fewer or shorter words.]]"
 
-msgid "Turns voice chat on or off. It applies the next time you start the game."
-msgstr "[[Turns voice chat on or off. It applies the next time you start the game.]]"
-
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
@@ -2629,11 +2641,11 @@ msgstr "[[Voice range: %s (set by the host)]]"
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
 msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)]]"
 
-msgid "Voice volume"
-msgstr "[[Voice volume]]"
-
 msgid "Volume"
 msgstr "[[Volume]]"
+
+msgid "Volume of other players"
+msgstr "[[Volume of other players]]"
 
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
@@ -2666,8 +2678,8 @@ msgstr "[[Weather]]"
 msgid "What happened"
 msgstr "[[What happened]]"
 
-msgid "What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown."
-msgstr "[[What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown.]]"
+msgid "What he writes in the chat, over the plate."
+msgstr "[[What he writes in the chat, over the plate.]]"
 
 msgid "What you expected"
 msgstr "[[What you expected]]"
@@ -2681,23 +2693,17 @@ msgstr "[[When hurt]]"
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
 
-msgid "Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom."
-msgstr "[[Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom.]]"
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
+msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host.]]"
 
-msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
-msgstr "[[Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds.]]"
-
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join.]]"
-
-msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
-msgstr "[[Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join.]]"
+msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgstr "[[Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again.]]"
 
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
 msgstr "[[While it is muted, nobody hears you. A key for it can be set in Settings, under Binds.]]"
 
-msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
-msgstr "[[While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner.]]"
+msgid "While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner."
+msgstr "[[While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner.]]"
 
 msgid "Whisper"
 msgstr "[[Whisper]]"
@@ -2708,17 +2714,32 @@ msgstr "[[Whispering]]"
 msgid "White"
 msgstr "[[White]]"
 
+msgid "White to red, always red, or green to red."
+msgstr "[[White to red, always red, or green to red.]]"
+
 msgid "White-red"
 msgstr "[[White-red]]"
 
 msgid "Who may join"
 msgstr "[[Who may join]]"
 
-msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgstr "[[Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed.]]"
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgstr "[[Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual.]]"
+
+msgid ""
+"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"\n"
+"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+msgstr ""
+"[[Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"\n"
+"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection.]]"
 
 msgid "With stats"
 msgstr "[[With stats]]"
+
+msgid "With the game's own icons."
+msgstr "[[With the game's own icons.]]"
 
 msgid "World"
 msgstr "[[World]]"

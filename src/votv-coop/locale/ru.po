@@ -578,13 +578,15 @@ msgstr "Второй сбой сервера Виктора"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
-msgstr "Тёмный фон под всей табличкой, чтобы она читалась на светлом. Доступно, когда выбран стиль «Свой»."
+#| msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
+msgid "A dark box behind the plate, for bright ground."
+msgstr "Тёмный фон за табличкой, для светлых мест."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
-msgstr "Несколько слов об этом сервере, которые видят те, кто выбирает его в списке серверов: до 240 байт, более длинный текст обрезается. Изменение попадает в список в течение минуты."
+#| msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
+msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
+msgstr "Несколько слов о вашей игре для тех, кто выбирает её в списке. Изменения появляются там в течение минуты."
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -605,6 +607,11 @@ msgstr "Растение нельзя закопать в яму."
 #, fuzzy
 msgid "A player"
 msgstr "Игрок"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "A player who falls through the world lands alone in the backrooms or one of two secret maps. Off: falling through takes nobody there. Who is there already may finish the visit."
+msgstr "Игрок, провалившийся сквозь мир, попадает в одиночку в закулисье или на одну из двух секретных карт. Выкл.: провал никого туда не переносит. Кто уже там, может закончить визит."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -641,6 +648,11 @@ msgstr "Телепорт квадроцикла"
 msgid "Above name"
 msgstr "Над именем"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
+msgstr "Над именем или под ним, под голодом и сном или в одной строке с ними (только числом)."
+
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Actions"
@@ -668,8 +680,9 @@ msgstr "Все правила — значения игры по умолчан�
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Allow other builds"
-msgstr "Разрешить другие сборки"
+#| msgid "Allow other builds"
+msgid "Allow other mod versions"
+msgstr "Разрешить другие версии мода"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -715,11 +728,6 @@ msgstr "Всегда использовать ретранслятор"
 #, fuzzy
 msgid "Always use the relay is on, and this session has no relay server."
 msgstr "Параметр «Всегда использовать ретранслятор» включён, а у этой сессии нет ретранслятора."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
-msgstr "«Всегда использовать ретранслятор» скрывает ваш адрес от хоста и других игроков, когда вы ПОДКЛЮЧАЕТЕСЬ: всё идёт через ретранслятор. Список серверов и ретранслятор его всё равно видят, как любой интернет-сервер. К играм в режиме «Открытый порт» так подключиться нельзя, а игра в режиме «Открытый порт», которую вы создаёте, показывает ваш адрес всем, кто подключается. Применяется к следующему подключению."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -881,8 +889,16 @@ msgid "By game mode"
 msgstr "По режиму игры"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
-msgstr "По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к вам, в любом режиме. Нет: ничего из этого. Для отдельного игрока решение можно принять на странице «Игроки»."
+#, fuzzy
+#| msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
+msgid ""
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"\n"
+"You can decide for one player on the Players page."
+msgstr ""
+"По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к вам, в любом режиме. Нет: ничего из этого.\n"
+"\n"
+"Для отдельного игрока это можно решить на странице «Игроки»."
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -991,8 +1007,8 @@ msgstr "Для кодов нужен защищённый адрес списк�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
-msgstr "Окрашивает ваше имя везде, где оно показывается (табличка, чат, список игроков), для всех остальных игроков, включая тех, кто подключится позже. «По умолчанию» -- у каждого места свой цвет. «Сбросить» не меняет ваш цвет."
+msgid "Colour of names"
+msgstr "Цвет имён"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -1329,11 +1345,6 @@ msgstr "Бросьте камеру или уберите её, чтобы за�
 msgid "Duplicate settings with different values"
 msgstr "Повторяющиеся настройки с разными значениями"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
-msgstr "Каждый игрок голодает тем медленнее, чем больше игроков в игре (примерно три четверти обычной скорости для двоих, чуть больше половины для четверых), поэтому большой компании не нужна такая же гора еды. Выносливость и сон не меняются. По умолчанию выключено."
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Easter"
@@ -1406,8 +1417,9 @@ msgstr "Обмен данными о личности с хостом"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Fallen players fall as the plush Kel"
-msgstr "Павшие игроки падают в виде плюшевого КЕЛа"
+#| msgid "Fallen players fall as the plush Kel"
+msgid "Fallen players look like the plush Kel"
+msgstr "Упавшие игроки выглядят как плюшевый КЕЛ"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -1455,6 +1467,16 @@ msgstr "Для игр, которые вы открываете. Изменен�
 #, fuzzy
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
 msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. «Сбросить всё» эти настройки не меняет."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
+msgstr "Только про вас: те, кто смотрит список, видят, что вы там играете, и могут найти вас по имени. Хост может отключить имена в своей игре. Действует при следующем подключении; если вы хост — сразу."
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
+msgstr "Для всей вашей игры: в списке видно, кто играет. Игрок, скрывший своё имя, остаётся скрытым; игра с паролем не показывает никого."
 
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
@@ -1561,10 +1583,22 @@ msgstr "Цвета здоровья"
 msgid "Health position"
 msgstr "Место здоровья"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Hear and talk to other players. Applies when you next join or host; to silence everyone now, set Voice volume to 0."
+msgid "Hear and talk to other players. Applies when you next join or host; to silence everyone now, set Volume of other players to 0."
+msgstr "Слышать других игроков и говорить с ними. Применяется при следующем входе в игру или её создании; чтобы заглушить всех сейчас, поставьте «Громкость других игроков» на 0."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Hidden"
 msgstr "Скрыто"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Off, a number, a number only when hurt, ten sticks, or a bar."
+msgid "Hidden, a number, a number only when hurt, ten sticks, or a bar."
+msgstr "Скрыто, число, число только при ранении, десять палочек или полоса."
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -1630,28 +1664,29 @@ msgstr "Способ открытия игры"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
-msgstr "Как далеко разносятся голоса. «Без ограничений»: все слышат всех, но шёпот всё равно слышен только рядом. Команда /set принимает сантиметры, 0 -- без ограничений."
+#| msgid "How far a voice carries. A whisper always stays near."
+msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
+msgstr "Как далеко слышен голос. Хост задаёт это для всех в своей игре. Шёпот всегда слышен только рядом."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How loud other players' voices are."
-msgstr "Громкость голосов других игроков."
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
+msgstr "Насколько громко вы слышите всех. Громкость и отключение звука одного игрока: на странице «Игроки»."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
-msgstr "Сколько игроков вмещает этот сервер, включая вас. Действует для следующих подключений; игроки, уже находящиеся на сервере, остаются, а меньшее число никого не удаляет."
+msgid "How many can play at once, you included. A lower number removes nobody who is already in."
+msgstr "Сколько человек может играть одновременно, считая вас. Меньшее число не удаляет никого из уже вошедших."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
-msgstr "Как вас видят другие игроки. Его картинка рисуется по самому скину при открытии этого раздела и хранится в папке игры; у скина без картинки показывается его название. Скин меняется, когда вы нажимаете «Применить». «Сбросить» оставляет ваш скин."
+msgid "How other players see you. It changes when you press Apply."
+msgstr "Каким вас видят другие игроки. Меняется, когда вы нажимаете «Применить»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom."
-msgstr "Как показано здоровье игрока: никак, числом, числом только после ранения, десятью палочками или полосой в рамке. Доступно, когда выбран стиль «Свой»."
+msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "Как вы видите таблички над другими. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, голод и сон. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; для готовых стилей они серые."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1660,8 +1695,9 @@ msgstr "ID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
-msgstr "В режиме «Открытый микрофон» передаётся речь громче этого уровня. Установите его чуть выше шума в вашей комнате."
+#| msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
+msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
+msgstr "В режиме «Открытый микрофон» — насколько громко нужно говорить, чтобы вас слышали. Поставьте чуть выше шума в вашей комнате."
 
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
@@ -1704,6 +1740,12 @@ msgstr "Подключение к %s"
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "Подключение по коду использует список серверов, а онлайн-сервисы выключены. Включите их в Настройки > Мультиплеер: Подключение или подключитесь по IP."
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat."
+msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
+msgstr "Входы, выходы и сообщения хоста показываются собственными всплывающими подсказками игры. Выкл.: в чате. Если в настройках игры выключено «Enable info popups», они идут в чат."
+
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
 msgid "Keep line %1$d: %2$s"
@@ -1742,24 +1784,13 @@ msgstr "Вы покинули сессию."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends."
-msgstr "Позволяет игроку, проваливающемуся сквозь мир (клип), попадать в закулисье и на две секретные карты игры, каждому в одиночку. Если выключено, клип ни на кого в сессии не действует, а игрок, уже оказавшийся там, остаётся до конца визита."
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
 msgid "Let players use cheats"
 msgstr "Разрешить игрокам использовать читы"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr "Разрешить подключаться игрокам, чья сборка Multivoid отличается от серверной -- неофициальная сборка, когда сервер работает на официальной, и официальная, когда сервер работает на изменённой. Действует для следующих подключений; игроки, уже находящиеся на сервере, остаются."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr "Позволяет списку серверов показывать ваше имя рядом с сервером, в котором вы находитесь, а поиску по имени -- находить его. Настройка самого сервера всё равно действует: ваше имя показывается, только если разрешают обе. Оно отправляется при подключении, поэтому изменение вступит в силу со следующего подключения."
+msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
+msgstr "Пускает игроков с неофициальной сборкой мода, когда у вас официальная, и наоборот. Версия игры и номер сборки всё равно должны совпадать."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -1808,18 +1839,14 @@ msgstr "ПРОВЕРКА НАСТРОЕК MULTIVOID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
-msgstr "В основном для внутриигровой видеокамеры: когда включено, камера записывает голоса других игроков, и каждый голос звучит оттуда, где стоит его игрок. Выключите, чтобы воспроизводить голоса на отдельном устройстве."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "Делает меню, чат и таблички с именами мода крупнее или мельче, поверх автоматического масштаба под ваш экран."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Makes your microphone louder or quieter, in decibels."
-msgstr "Делает ваш микрофон громче или тише, в децибелах."
+#| msgid "Makes your microphone louder or quieter, in decibels."
+msgid "Makes you louder or quieter for the others."
+msgstr "Делает вас громче или тише для остальных."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1845,11 +1872,6 @@ msgstr "Микрофон выключен"
 #, fuzzy
 msgid "Microphone"
 msgstr "Микрофон"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Microphone boost"
-msgstr "Усиление микрофона"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1955,6 +1977,12 @@ msgstr "Выключить микрофон"
 #, fuzzy
 msgid "Mute my microphone"
 msgstr "Выключить мой микрофон"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Microphone boost"
+msgid "My microphone boost"
+msgstr "Усиление моего микрофона"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2072,12 +2100,14 @@ msgid "No microphone -- voice is receive-only."
 msgstr "Нет микрофона -- голос только принимается."
 
 #: src/coop/voice/voice_chat.cpp
+#, fuzzy
 msgid "No microphone found: other players can't hear you."
-msgstr ""
+msgstr "Микрофон не найден: другие игроки вас не слышат."
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
-msgstr ""
+msgstr "Микрофон не найден, поэтому вас никто не слышит. Выберите его в Настройки > Мультиплеер: Голосовой чат."
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -2214,15 +2244,10 @@ msgstr "Сейчас: день %1$d, %2$02d:%3$02d"
 msgid "Number"
 msgstr "Число"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
-msgstr "Выкл.: упавший игрок падает в собственном теле. Вкл.: в виде плюшевого КЕЛа, как в одиночной игре. Действует со следующего падения."
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Off: other players no longer see the floating name and health over your head, including players who join later."
-msgstr "Выкл.: другие игроки больше не видят над вашей головой плавающие имя и полосу здоровья, включая тех, кто подключится позже."
+msgid "Off: other players see no plate over you, neither name nor health."
+msgstr "Выкл.: другие игроки не видят над вами таблички — ни имени, ни здоровья."
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
@@ -2238,6 +2263,27 @@ msgstr "Не в сети (был ранее)"
 #, fuzzy
 msgid "On the radio"
 msgstr "По радио"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
+msgstr "Вкл.: упавший игрок превращается в плюшевого КЕЛа, как в одиночной игре. Выкл.: падает в собственном теле."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
+msgstr "Вкл.: голос слышен оттуда, где стоит игрок, и игровая видеокамера его записывает. Выкл.: голоса можно вывести на отдельное устройство."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid ""
+"On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
+"\n"
+"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
+msgstr ""
+"Вкл.: общий список игр, коды для входа, подключение через интернет без открытия порта, проверка обновлений. Выкл.: только ваша сеть, «Подключиться по IP» или VPN и ваш собственный список серверов, если он задан.\n"
+"\n"
+"Ваша игра регистрируется там с адресом, названием, версией и числом игроков. Скрытая игра тоже регистрируется, чтобы работал её код, но не попадает в список и не отправляет имён игроков. Если выключить во время игры, это подействует после её окончания."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2367,8 +2413,9 @@ msgstr "Картинки (плакаты, ковры, флаги, картины
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
-msgstr "Картинки и напечатанные модели, сделанные хостом сервера. «Спрашивать при подключении к серверу» показывает список того, что предлагает сервер, и ничего не загружается, пока вы не выберете. Хост всегда видит собственный контент."
+#| msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgstr "Картинки и напечатанные модели, сделанные хостом. «Спрашивать при подключении к серверу»: вы выбираете тогда. Ответ, который мод запомнил для сервера, применяется без вопроса. «Загрузить и показать»: скачивается всё. «Показывать только то, что у меня уже есть»: показывается то, что уже на этом ПК. «Не показывать пользовательский контент»: ничего."
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -2496,8 +2543,9 @@ msgstr "Для режима «Нажми и говори» нужна клави
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
-msgstr "«Нажми и говори»: удерживайте клавишу разговора, чтобы вас слышали. «Открытый микрофон»: вас слышно, когда вы говорите громче уровня активации."
+#| msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
+msgid "Push to talk: you are heard while you hold the key (Settings, Binds). Open mic: whenever you are louder than the activation level."
+msgstr "«Нажми и говори»: вас слышно, пока вы держите клавишу (Настройки, «Управление»). «Открытый микрофон»: когда вы говорите громче уровня активации."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -2819,8 +2867,9 @@ msgstr "Показывать моё имя над головой"
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show my name in server lists and search"
-msgstr "Показывать моё имя в списках серверов и поиске"
+#| msgid "Show my name in server lists and search"
+msgid "Show my name in server lists"
+msgstr "Показывать моё имя в списках серверов"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2847,20 +2896,16 @@ msgstr "Показывать пинг"
 msgid "Show player events as popups"
 msgstr "Показывать события игроков всплывающими подсказками"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Show player names in the server list and search"
-msgstr "Показывать имена игроков в списке серверов и поиске"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Show skin changes"
-msgstr "Показывать смену скинов в чате"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Show sleep"
 msgstr "Показывать бодрость"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+#| msgid "Show player names in the server list and search"
+msgid "Show the players of my game in the list"
+msgstr "Показывать в списке игроков моей игры"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -2871,36 +2916,6 @@ msgstr "Показано %1$d из %2$d; уточните поиск"
 #, fuzzy, c-format
 msgid "Showing the %s server list."
 msgstr "Показан список серверов: %s."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
-msgstr "Показывает строку в чате, когда другой игрок меняет скин. Хост также может отключить эти строки для всех."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
-msgstr "Показывает строку в чате, когда другой игрок совершает общее действие, например удаляет письмо."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
-msgstr "Показывает значок микрофона после имени, пока игрока слышно, и перечёркнутый, пока он заглушён. Доступно, когда выбран стиль «Свой»."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."
-msgstr "Показывает сытость игрока с игровым значком голода. Доступно, когда выбран стиль «Свой»."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows how rested the player is, with the game's stamina icon. Open while the style is Custom."
-msgstr "Показывает, насколько игрок отдохнул, с игровым значком выносливости. Доступно, когда выбран стиль «Свой»."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
-msgstr "Показывает входы, выходы, уведомления хоста и отказы игры на ваши действия в виде собственных всплывающих подсказок игры. Если выключено, они появляются в чате."
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
@@ -2921,16 +2936,6 @@ msgstr "Показывает серверы с другой версией иг�
 #, fuzzy
 msgid "Shows servers with nobody in them but the host."
 msgstr "Показывает серверы, на которых никого нет, кроме хоста."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows the player's ping after the name. Open while the style is Custom."
-msgstr "Показывает пинг игрока после имени. Доступно, когда выбран стиль «Свой»."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows what the player says in chat as a bubble over the plate. Open while the style is Custom."
-msgstr "Показывает сообщения игрока в чате облачком над табличкой. Доступно, когда выбран стиль «Свой»."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -3063,8 +3068,9 @@ msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелчок = подставить"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
-msgstr "Убирает нашу строку из главного меню. Хостинг из Start game и страница «Игроки» остаются. Снимите галочку, чтобы присоединиться к игре."
+#, fuzzy
+msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
+msgstr "Убирает нашу строку из главного меню. Снимите галочку, чтобы присоединиться к игре. Создание игры из «Начать игру» остаётся."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes the list of people behind Multivoid off the main menu."
@@ -3104,6 +3110,22 @@ msgstr "Телепортировать ко мне"
 #, fuzzy
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "«Телепорт», «Выгнать» и «Забанить» видны по вашим правам. Бан и крематорий просят подтверждения."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Show skin changes"
+msgid "Tell me about skin changes"
+msgstr "Сообщать о смене скинов"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Tells you when somebody changes their skin, if the host allows these messages."
+msgstr "Сообщает, когда кто-то меняет скин, если хост разрешает такие сообщения."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Tells you when somebody does something shared, such as deleting an email."
+msgstr "Сообщает, когда кто-то делает общее действие, например удаляет письмо."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3247,8 +3269,8 @@ msgstr "Это ваш собственный сервер -- вы уже его 
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
-msgstr "Адрес вашего собственного списка серверов в виде host:port. Применяется при следующем запуске игры. «Сбросить» сохраняет этот адрес."
+msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
+msgstr "Адрес другого списка серверов, например вашего клуба. Затем выберите вкладку «Свой» в «Присоединиться к игре». Применяется после перезапуска игры."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -3262,18 +3284,14 @@ msgstr "В кооперативе меню читов работает толь�
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
-msgstr "Цвет в виде шести шестнадцатеричных цифр, например #FF8900. Пустое поле означает «По умолчанию». Выбор цвета выше заполняет это поле."
+msgid "The colour each player picked, or white for all."
+msgstr "Цвет, выбранный каждым игроком, или белый для всех."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The colour of the name: the one that player picked, or plain white. Open while the style is Custom."
-msgstr "Цвет имени: выбранный самим игроком или просто белый. Доступно, когда выбран стиль «Свой»."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom."
-msgstr "Цвета здоровья: белый, который с потерей здоровья становится оранжевым и красным; красный, как у здоровья в самой игре; или зелёный, который становится жёлтым и красным. Доступно, когда выбран стиль «Свой»."
+#| msgid "The colour of your name on nameplates, in the chat and in the player list. A player who chose white names on his screen sees white."
+msgid "The colour of your name on nameplates, in the chat and in the player list. A player's own nameplate style may show it white."
+msgstr "Цвет вашего имени на табличках, в чате и в списке игроков. Из-за настроек табличек у самого игрока он может выглядеть белым."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3297,18 +3315,19 @@ msgstr "Существа принадлежат самой игре; их вид
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
-msgstr "Устройство, на котором воспроизводятся голоса других игроков. Используется, только пока голоса не воспроизводятся через звук игры."
+#| msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
+msgid "The device other players' voices play on, while they do not play through the game's sound."
+msgstr "Устройство, на котором звучат голоса других игроков, пока они не идут через звук игры."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "The device your voice comes from."
+msgstr "Устройство, с которого берётся ваш голос."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "The download of the host's world stopped part way through."
 msgstr "Загрузка мира хоста оборвалась на полпути."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom."
-msgstr "Шрифт имени: как в меню игры или терминальный, как на игровом экране. Доступно, когда выбран стиль «Свой»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3345,6 +3364,11 @@ msgstr "Игра отклонила это."
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "Список предметов игры ещё загружается -- он заполняется чуть позже, после входа в мир."
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "The game's menu font or its terminal font."
+msgstr "Шрифт меню игры или шрифт её терминала."
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "The game's own key list could not be read."
@@ -3354,6 +3378,12 @@ msgstr "Не удалось прочитать список клавиш сам�
 #, fuzzy
 msgid "The game's spawn menu on its key"
 msgstr "Меню спавна игры по своей клавише"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "The game's speaker beside the name while he talks, crossed out when he cannot be heard."
+msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
+msgstr "Игровой значок динамика рядом с именем, пока игрок говорит, и перечёркнутый, когда он выключил микрофон или голосовой чат."
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
@@ -3637,18 +3667,26 @@ msgstr "Вход не удался ещё до начала. Ошибка зап
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
-msgstr "Язык собственных текстов мода. «Автоматически» следует языку интерфейса Windows. Применяется при следующем запуске игры."
+#| msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
+msgid "The language of the mod's texts. Automatic follows Windows. Applies when you restart the game."
+msgstr "Язык текстов мода. «Автоматически» — как в Windows. Применяется после перезапуска игры."
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
+msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём — примерно три четверти обычной скорости, вчетвером — чуть больше половины."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The microphone your voice is taken from. System default follows Windows."
-msgstr "Микрофон, с которого берётся ваш голос. «Системное по умолчанию» берёт устройство из Windows."
+#| msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
+msgid "The name other players see. Applies when you next join or host."
+msgstr "Имя, которое видят другие игроки. Применяется при следующем входе в игру или её создании."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
-msgstr "Имя, которое видят другие игроки. Применяется при следующем входе в игру или её создании. «Сбросить» сохраняет ваше имя."
+#| msgid "Shows the player's ping after the name. Open while the style is Custom."
+msgid "The player's ping after the name."
+msgstr "Пинг игрока после имени."
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
@@ -3669,6 +3707,12 @@ msgstr "Инструмент удаления не может удалить э�
 #, fuzzy
 msgid "The report could not be made."
 msgstr "Не удалось создать отчёт."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
+msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
+msgstr "Тот же цвет в виде кода, например #FF8900. Пустое поле — цвет по умолчанию."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3960,11 +4004,6 @@ msgstr "Повторите через мгновение."
 msgid "Try fewer or shorter words."
 msgstr "Попробуйте меньше слов или слова покороче."
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Turns voice chat on or off. It applies the next time you start the game."
-msgstr "Включает или выключает голосовой чат. Применяется при следующем запуске игры."
-
 #: include/coop/commands/command_dispatcher.h
 #, fuzzy
 msgid "Type /help for the commands."
@@ -4096,15 +4135,15 @@ msgstr "Дальность голоса: %s (задана хостом)"
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
 msgstr "Дальность голоса: %s (вашего сервера; multivoid.ini, пока нет страницы настроек)"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Voice volume"
-msgstr "Громкость голоса"
-
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Volume"
 msgstr "Громкость"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Volume of other players"
+msgstr "Громкость других игроков"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4158,8 +4197,8 @@ msgstr "Что произошло"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown."
-msgstr "Что показывает табличка над другим игроком, только на вашем экране. «Минимальный»: имя, а после ранения и здоровье. «Свой» позволяет выбрать каждую часть ниже; «Скопировать в „Свой“» начинает с показанного стиля."
+msgid "What he writes in the chat, over the plate."
+msgstr "То, что игрок пишет в чат, над табличкой."
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -4176,39 +4215,33 @@ msgstr "Когда"
 msgid "When hurt"
 msgstr "При ранении"
 
-#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+#: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "Когда включено, Multivoid обращается к своему списку серверов за публичными играми, проверкой обновлений и благодарностей и к своему ретранслятору, чтобы подключаться через интернет без проброса портов. Ваша размещённая игра попадает в список; скрытая игра всё равно регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков). Когда выключено, новые соединения не открываются: играйте в вашей собственной сети, через Подключение по IP или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет свои соединения до конца."
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom."
-msgstr "Где показано здоровье: отдельной строкой над именем или под ним, отдельной строкой под сытостью и бодростью или в одной строке с ними, с сердечком (только число: палочки и полоса слишком широкие и остаются под именем). Доступно, когда выбран стиль «Свой»."
+#| msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
+msgstr "Показывает ли список серверов ваше имя рядом с сервером, на котором вы играете, и может ли поиск по имени вас найти. Настройка самого сервера тоже действует: ваше имя показывается, только если разрешают оба. Она отправляется при входе, поэтому изменение вступит в силу со следующего входа, а если хост вы, то сразу."
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
-msgstr "Показывает ли список серверов, кто играет на этом сервере, и может ли поиск по имени найти игроков. Когда выключено, никто не видит имена игроков в списке; сервер с паролем никогда их не показывает. Учитывается и собственная настройка каждого игрока, так что игрок может скрыть своё имя. Вступает в силу в течение нескольких секунд."
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr "Показывает ли список серверов ваше имя рядом с сервером, на котором вы играете, и может ли поиск по имени вас найти. Настройка самого сервера тоже действует: ваше имя показывается, только если разрешают оба. Она отправляется при входе, поэтому изменение вступит в силу со следующего входа."
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
-msgstr "Какие праздники идут в мире у всех игроков, какая бы дата ни стояла на их ПК. «По дате» берёт дату ПК хоста. Мир хоста принимает изменение сразу, кроме уже расставленного. Игроки, которые уже в игре, получают его при следующем входе."
+#| msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; players who are already in see it when they join again."
+msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgstr "Какой праздник отмечает мир. «По дате» — как делает сама игра. Ваш мир меняется сразу; уже расставленные вещи остаются. Уже вошедшие игроки увидят это, когда подключатся заново."
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
-msgstr ""
+msgstr "Пока микрофон выключен, вас никто не слышит. Клавишу для этого можно назначить в Настройках, в разделе «Назначение клавиш»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
-msgstr "Пока вы связаны с другими игроками, показывает в правом нижнем углу ваш пинг и сколько данных игра отправляет и получает."
+#| msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
+msgid "While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner."
+msgstr "Пока вы связаны с другими игроками: ваш пинг и сколько данных игра отправляет и получает, в правом нижнем углу."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -4225,6 +4258,11 @@ msgstr "Шепчет"
 msgid "White"
 msgstr "Белый"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "White to red, always red, or green to red."
+msgstr "От белого к красному, всегда красный или от зелёного к красному."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "White-red"
@@ -4237,14 +4275,34 @@ msgstr "Кто может подключиться"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgstr "Чей сон ускоряет мир. host: только сон хоста, как в одиночной игре, что бы ни делали остальные. everyone: мир ускоряется, только пока спят все игроки, и возвращается к обычной скорости, как только кто-то проснулся или вошёл. never: ничей сон не ускоряет мир; каждый спящий отдыхает с обычной скоростью."
+#| msgid "Who must sleep for the night to pass quickly. Host: you alone, as in single player. Everyone: all players at once. Never: the clock always runs as usual."
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgstr "Кто должен спать, чтобы ночь прошла быстро. «Спит только хост»: только вы, как в одиночной игре. «Спят все»: все игроки сразу. «Никогда»: часы всегда идут как обычно."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid ""
+#| "Who sees your internet address when you join a game. Direct: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+#| "\n"
+#| "If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+msgid ""
+"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"\n"
+"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+msgstr ""
+"Кто видит ваш интернет-адрес, когда вы присоединяетесь к игре. «Подключаться напрямую, когда возможно»: его видит хост. «Всегда использовать ретранслятор»: хост не видит, только наш ретранслятор и список серверов; в игры с открытым портом тогда войти нельзя.\n"
+"\n"
+"Если вы создаёте игру с открытым портом, все вошедшие видят ваш адрес в любом случае. Действует для следующего подключения."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "With stats"
 msgstr "Со статами"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "With the game's own icons."
+msgstr "Со значками самой игры."
 
 #: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -4448,8 +4506,9 @@ msgid "Your turn on this board has ended."
 msgstr "Ваша очередь на этой доске закончилась."
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Your voice"
-msgstr ""
+msgstr "Ваш голос"
 
 #: src/coop/save/save_transfer.cpp
 #, fuzzy, c-format
@@ -4860,8 +4919,9 @@ msgid "new"
 msgstr "новый"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "no microphone"
-msgstr ""
+msgstr "нет микрофона"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

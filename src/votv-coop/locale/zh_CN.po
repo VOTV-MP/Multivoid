@@ -568,13 +568,15 @@ msgstr "第二次 Victor 服务器故障"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
-msgstr "在整个名牌后面加一个深色底框，在明亮的背景上也能看清。样式为“自定义”时可用。"
+#| msgid "A dark box behind the whole plate, so it reads against bright ground. Open while the style is Custom."
+msgid "A dark box behind the plate, for bright ground."
+msgstr "名牌后面的深色底框，用于明亮的背景。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
-msgstr "关于这个服务器的几句话，在服务器列表里选中它的人会看到：最多 240 字节，超出的部分会被截掉。更改会在一分钟内同步到列表。"
+#| msgid "A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer text is cut. A change reaches the list within a minute."
+msgid "A few words about your game for people who pick it in the list. Changes show there within a minute."
+msgstr "给在列表中选中你游戏的人看的几句话。更改会在一分钟内显示在列表中。"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
@@ -595,6 +597,11 @@ msgstr "植物不能埋进坑里。"
 #, fuzzy
 msgid "A player"
 msgstr "一名玩家"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "A player who falls through the world lands alone in the backrooms or one of two secret maps. Off: falling through takes nobody there. Who is there already may finish the visit."
+msgstr "穿过世界掉下去的玩家会独自进入后室或两张秘密地图之一。关闭：掉下去不会把任何人带到那里。已经在里面的人可以完成这次访问。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -631,6 +638,11 @@ msgstr "ATV 传送"
 msgid "Above name"
 msgstr "名字上方"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
+msgstr "在名字上方或下方、在饥饿和睡眠下方，或与它们同一行（仅限数字）。"
+
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Actions"
@@ -658,8 +670,9 @@ msgstr "全部为游戏默认值。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Allow other builds"
-msgstr "允许其他版本"
+#| msgid "Allow other builds"
+msgid "Allow other mod versions"
+msgstr "允许其他模组版本"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -705,11 +718,6 @@ msgstr "始终使用中继"
 #, fuzzy
 msgid "Always use the relay is on, and this session has no relay server."
 msgstr "「始终使用中继」已开启，但这个会话没有中继服务器。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
-msgstr "「始终使用中继」会在你加入时，不让房主和其他玩家得知你的地址：一切都经由中继转发。服务器列表和中继仍然能看到它，任何互联网服务器都是如此。无法用这种方式加入开放端口的游戏，而且你自己开的开放端口游戏会把你的地址暴露给每个加入的人。下次连接时生效。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -871,8 +879,16 @@ msgid "By game mode"
 msgstr "按游戏模式"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
-msgstr "按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到你身边。否：以上都没有。你可以在“玩家”页面为单个玩家单独决定。"
+#, fuzzy
+#| msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
+msgid ""
+"By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it.\n"
+"\n"
+"You can decide for one player on the Players page."
+msgstr ""
+"按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到你身边。否：以上都没有。\n"
+"\n"
+"你可以在“玩家”页面为单个玩家单独决定。"
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -981,8 +997,8 @@ msgstr "使用加入码需要安全的服务器列表地址"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
-msgstr "为所有其他玩家（包括之后加入的玩家）给你的名字上色，在名字出现的各处都生效（名牌、聊天、玩家列表）。「默认」让每处保留自己的颜色。「重置」会保留你的颜色。"
+msgid "Colour of names"
+msgstr "名字颜色"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -1316,11 +1332,6 @@ msgstr "放下相机或收起它，即可关闭这个视图。"
 msgid "Duplicate settings with different values"
 msgstr "重复的设置，值不同"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
-msgstr "游戏中的玩家越多，每名玩家变饿得越慢（两名玩家时约为正常速度的四分之三，四名玩家时略高于一半），所以人多时不需要一大堆食物。体力和睡眠不变。默认关闭。"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Easter"
@@ -1393,8 +1404,9 @@ msgstr "正在与房主交换身份"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Fallen players fall as the plush Kel"
-msgstr "倒下的玩家会变成毛绒 Kel 倒下"
+#| msgid "Fallen players fall as the plush Kel"
+msgid "Fallen players look like the plush Kel"
+msgstr "倒下的玩家看起来像毛绒 Kel"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -1442,6 +1454,16 @@ msgstr "用于你创建的游戏。除非描述另有说明，更改会立即生
 #, fuzzy
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
 msgstr "用于你创建的游戏。名称、密码和可见性会在创建时询问。「全部重置」不会更改这些设置。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
+msgstr "只涉及你自己：查看列表的人能看到你在那里玩，并能按名字找到你。房主可以为自己的游戏关闭名字显示。下次加入时生效；你做房主时立即生效。"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none."
+msgstr "对你的整局游戏生效：人们能在列表中看到谁在玩。自己隐藏名字的玩家仍然隐藏；有密码的游戏不显示任何人。"
 
 #: src/ui/custom_content_pane.cpp
 #, fuzzy
@@ -1548,10 +1570,22 @@ msgstr "生命值颜色"
 msgid "Health position"
 msgstr "生命值位置"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Hear and talk to other players. Applies when you next join or host; to silence everyone now, set Voice volume to 0."
+msgid "Hear and talk to other players. Applies when you next join or host; to silence everyone now, set Volume of other players to 0."
+msgstr "与其他玩家语音交流。下次加入或创建游戏时生效；要立即让所有人静音，请把“其他玩家音量”设为 0。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Hidden"
 msgstr "隐藏"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Off, a number, a number only when hurt, ten sticks, or a bar."
+msgid "Hidden, a number, a number only when hurt, ten sticks, or a bar."
+msgstr "隐藏、数字、仅受伤时显示数字、十根短条或血条。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -1617,28 +1651,29 @@ msgstr "开房方式"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set command takes centimetres, 0 for unlimited."
-msgstr "语音能传多远。「不限」：所有人都能听到所有人，但耳语仍然只在近处可闻。/set 命令以厘米为单位，0 表示不限。"
+#| msgid "How far a voice carries. A whisper always stays near."
+msgid "How far a voice carries. The host sets it for everyone in his game. A whisper always stays near."
+msgstr "声音能传多远。由房主为他游戏中的所有人设置。耳语永远只能在近处听到。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How loud other players' voices are."
-msgstr "其他玩家的语音有多大声。"
+msgid "How loud everyone is for you. Volume and mute for one player: the Players page."
+msgstr "你听到所有人的音量。单个玩家的音量和静音：在“玩家”页面。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
-msgstr "这个服务器最多容纳多少名玩家（包括你）。对之后加入的人生效；已在房间里的玩家不受影响，调低数字也不会踢走任何人。"
+msgid "How many can play at once, you included. A lower number removes nobody who is already in."
+msgstr "可同时游玩的人数，包括你。调低数字不会移除任何已经在游戏中的人。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
-msgstr "其他玩家看到你的样子。打开本栏时会根据皮肤本身绘制预览图并保存在游戏文件夹里；还没有预览图的皮肤会显示名称。按下「应用」后皮肤才会更换。重置不会改变你的皮肤。"
+msgid "How other players see you. It changes when you press Apply."
+msgstr "其他玩家看到的你的样子。按下“应用”后更改。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "How the player's health shows: not at all, a number, a number only once they are hurt, ten sticks, or a framed bar. Open while the style is Custom."
-msgstr "玩家生命值的显示方式：不显示、数字、仅在受伤后显示数字、十根竖条，或带边框的血条。样式为“自定义”时可用。"
+msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "你看到的其他玩家头顶名牌的样子。“极简”：名字，仅受伤时显示生命值。“状态数值”：生命值数字、饥饿和睡眠。“终端”：深色底框上的终端字体，带延迟和十根生命短条。“经典条”：名字在上，血条在下。“自定义”：在下面逐项选择；现成样式下这些选项为灰色。"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -1647,8 +1682,9 @@ msgstr "ID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
-msgstr "在开放麦克风模式下，比这个音量大的说话声会被发送。请把它设在比你房间噪音略高的位置。"
+#| msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
+msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
+msgstr "开放麦克风模式下，多大声才会被听到。设置得略高于房间里的噪音。"
 
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
@@ -1691,6 +1727,12 @@ msgstr "正在加入 %s"
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏：连接 中开启，或通过 IP 加入。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat."
+msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
+msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
+
 #: src/ui/config_review_panel.cpp
 #, fuzzy, c-format
 msgid "Keep line %1$d: %2$s"
@@ -1729,24 +1771,13 @@ msgstr "已离开会话。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends."
-msgstr "允许玩家通过穿过世界的剪辑把自己带到后室和游戏的两张秘密地图，每名玩家单独前往。关闭后，该剪辑对会话中的所有人都不起作用；已经在里面的玩家会留到本次访问结束。"
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
 msgid "Let players use cheats"
 msgstr "允许玩家使用作弊"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr "允许 Multivoid 版本与这个服务器不同的玩家加入——服务器运行官方版本时允许非官方版本，服务器运行修改版时允许官方版本。对之后加入的人生效；已在房间里的玩家不受影响。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr "让服务器列表在你所在服务器旁显示你的名字，并让按名字搜索能找到它。服务器自己的设置依然有效：只有两边都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效。"
+msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
+msgstr "当你使用官方版本时，允许使用非官方模组版本的玩家加入，反之亦然。游戏版本和构建号仍须一致。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -1794,18 +1825,14 @@ msgstr "MULTIVOID 设置检查"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
-msgstr "主要用于游戏里的摄像机：开启后，摄像机会录下其他玩家的语音，每个声音都来自该玩家所站的位置。关闭后可在单独的设备上播放语音。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和名牌调大或调小。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Makes your microphone louder or quieter, in decibels."
-msgstr "调大或调小你的麦克风音量，单位为分贝。"
+#| msgid "Makes your microphone louder or quieter, in decibels."
+msgid "Makes you louder or quieter for the others."
+msgstr "让别人听到的你更响或更轻。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1831,11 +1858,6 @@ msgstr "麦克风已静音"
 #, fuzzy
 msgid "Microphone"
 msgstr "麦克风"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Microphone boost"
-msgstr "麦克风增益"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -1939,6 +1961,12 @@ msgstr "静音麦克风"
 #: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Microphone boost"
+msgid "My microphone boost"
+msgstr "我的麦克风增益"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2055,12 +2083,14 @@ msgid "No microphone -- voice is receive-only."
 msgstr "没有麦克风——语音只能接收。"
 
 #: src/coop/voice/voice_chat.cpp
+#, fuzzy
 msgid "No microphone found: other players can't hear you."
-msgstr ""
+msgstr "未找到麦克风：其他玩家听不到你。"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
-msgstr ""
+msgstr "未找到麦克风，所以没有人能听到你。请在 设置 > 多人游戏：语音聊天 中选择一个。"
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -2196,15 +2226,10 @@ msgstr "现在：第 %1$d 天，%2$02d:%3$02d"
 msgid "Number"
 msgstr "数字"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
-msgstr "关闭：倒下的玩家倒在自己的身体里。开启：变成毛绒玩具 Kel，即单人游戏里的样子。下次倒下时生效。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Off: other players no longer see the floating name and health over your head, including players who join later."
-msgstr "关闭：其他玩家不再看到你头顶悬浮的名字和血条，之后加入的玩家也看不到。"
+msgid "Off: other players see no plate over you, neither name nor health."
+msgstr "关闭：其他玩家看不到你头顶的名牌，既没有名字也没有生命值。"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
@@ -2220,6 +2245,27 @@ msgstr "离线（以前见过）"
 #, fuzzy
 msgid "On the radio"
 msgstr "在电台中"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
+msgstr "开启：倒下的玩家会变成毛绒 Kel，和单人游戏一样。关闭：以自己的身体倒下。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
+msgstr "开启：声音从玩家所在位置传来，游戏内摄像机会录下它。关闭：语音可在单独的设备上播放。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid ""
+"On: the public game list, join codes, joining over the internet without opening a port, update checks. Off: only your own network, Join by IP or a VPN, and your own server list if you set one.\n"
+"\n"
+"A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
+msgstr ""
+"开启：公共游戏列表、加入码、无需开放端口即可通过互联网加入、更新检查。关闭：只能使用你自己的网络、通过 IP 加入或 VPN，以及你设置的自定义服务器列表。\n"
+"\n"
+"你创建的游戏会连同地址、名称、版本和玩家人数在那里登记。隐藏的游戏也会登记，以便其加入码可用，但不会列出，也不发送玩家名字。在游戏进行中关闭，会在该游戏结束后生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2347,8 +2393,9 @@ msgstr "图片（海报、地毯、旗帜、画作）"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
-msgstr "服务器房主制作的图片和打印模型。选「询问」会在你加入时列出服务器提供的内容，在你选择之前不会下载任何东西。房主始终能看到自己的内容。"
+#| msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgstr "房主制作的图片和打印模型。“加入服务器时询问我”：到时由你选择。模组为某个服务器记住的回答会直接采用，不再询问。“下载并显示”：下载所有内容。“只显示我已有的”：只显示这台电脑上已有的内容。“不显示自定义内容”：什么都不显示。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -2476,8 +2523,9 @@ msgstr "按键说话需要设置一个按键。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
-msgstr "按键说话：按住说话键才能被听到。开放麦克风：只要你的声音超过激活音量，就会被听到。"
+#| msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
+msgid "Push to talk: you are heard while you hold the key (Settings, Binds). Open mic: whenever you are louder than the activation level."
+msgstr "按键说话：按住按键时别人才能听到你（设置中的按键绑定）。开放麦克风：只要你的音量高于激活电平。"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -2787,8 +2835,9 @@ msgstr "在我头顶显示我的名字"
 
 #: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show my name in server lists and search"
-msgstr "在服务器列表和搜索中显示我的名字"
+#| msgid "Show my name in server lists and search"
+msgid "Show my name in server lists"
+msgstr "在服务器列表中显示我的名字"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2815,20 +2864,16 @@ msgstr "显示延迟"
 msgid "Show player events as popups"
 msgstr "以弹出提示显示玩家事件"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Show player names in the server list and search"
-msgstr "在服务器列表和搜索中显示玩家名字"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Show skin changes"
-msgstr "在聊天中显示皮肤更换"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Show sleep"
 msgstr "显示精力"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+#| msgid "Show player names in the server list and search"
+msgid "Show the players of my game in the list"
+msgstr "在列表中显示我游戏的玩家"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -2839,36 +2884,6 @@ msgstr "显示 %2$d 个中的 %1$d 个；请缩小搜索范围"
 #, fuzzy, c-format
 msgid "Showing the %s server list."
 msgstr "正在显示 %s 服务器列表。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a line when another player changes their skin. It is a popup, or a chat line when Show player events as popups is off. The host can also turn these lines off for everyone."
-msgstr "其他玩家更换皮肤时显示一条聊天消息。房主也可以为所有人关闭这些消息。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a line when another player does a shared action, such as deleting an email. It is a popup, or a chat line when Show player events as popups is off."
-msgstr "其他玩家执行共享操作（例如删除邮件）时显示一条聊天消息。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
-msgstr "能听到该玩家时在名字后显示麦克风图标，被静音时显示带斜线的图标。样式为“自定义”时可用。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."
-msgstr "用游戏的饥饿图标显示玩家的饱食度。样式为“自定义”时可用。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows how rested the player is, with the game's stamina icon. Open while the style is Custom."
-msgstr "用游戏的体力图标显示玩家的精力。样式为“自定义”时可用。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows joins, leaves, the host's notices and the game's refusals of your own actions as the game's own popups. Off: they appear in the chat instead."
-msgstr "以游戏自带的弹出提示显示玩家加入、离开、房主通知，以及游戏对你自身操作的拒绝。关闭时，这些消息会显示在聊天中。"
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
@@ -2889,16 +2904,6 @@ msgstr "显示游戏版本或模组版本与你不同的服务器，加入按钮
 #, fuzzy
 msgid "Shows servers with nobody in them but the host."
 msgstr "显示除房主外没有其他人的服务器。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows the player's ping after the name. Open while the style is Custom."
-msgstr "在名字后显示玩家的延迟。样式为“自定义”时可用。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows what the player says in chat as a bubble over the plate. Open while the style is Custom."
-msgstr "以名牌上方的气泡显示玩家的聊天内容。样式为“自定义”时可用。"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -3031,8 +3036,9 @@ msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay. Untick it to join a game."
-msgstr "从主菜单移除我们的这一行。从 Start game 开房和「玩家」页面保留。要加入游戏，请取消勾选。"
+#, fuzzy
+msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
+msgstr "从主菜单移除我们的那一行。要加入游戏请取消勾选。从“开始游戏”创建游戏仍然可用。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes the list of people behind Multivoid off the main menu."
@@ -3072,6 +3078,22 @@ msgstr "传送到我这里"
 #, fuzzy
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "「传送」「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Show skin changes"
+msgid "Tell me about skin changes"
+msgstr "告诉我皮肤更换"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Tells you when somebody changes their skin, if the host allows these messages."
+msgstr "当有人更换皮肤时通知你，前提是房主允许这类消息。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Tells you when somebody does something shared, such as deleting an email."
+msgstr "当有人执行共享操作（例如删除邮件）时通知你。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3215,8 +3237,8 @@ msgstr "那是你自己的服务器 —— 你已经在开房了。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
-msgstr "你自己的服务器列表的地址，格式为 主机:端口。下次启动游戏时生效。重置会保留此地址。"
+msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
+msgstr "另一个服务器列表的地址，例如你社团的列表。然后在“加入游戏”中选择“自定义”标签页。重启游戏后生效。"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -3230,18 +3252,14 @@ msgstr "联机时作弊菜单只对房主可用。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
-msgstr "颜色用六位十六进制数表示，例如 #FF8900。留空即为默认。上面选了颜色会自动填入这里。"
+msgid "The colour each player picked, or white for all."
+msgstr "每位玩家自选的颜色，或所有人都用白色。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The colour of the name: the one that player picked, or plain white. Open while the style is Custom."
-msgstr "名字的颜色：该玩家自选的颜色，或纯白色。样式为“自定义”时可用。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The colours of the health: white turning orange and red as it falls, the red of the game's own health text, or green turning yellow and red. Open while the style is Custom."
-msgstr "生命值的颜色：随生命值降低由白变橙再变红；游戏自身生命值文字的红色；或由绿变黄再变红。样式为“自定义”时可用。"
+#| msgid "The colour of your name on nameplates, in the chat and in the player list. A player who chose white names on his screen sees white."
+msgid "The colour of your name on nameplates, in the chat and in the player list. A player's own nameplate style may show it white."
+msgstr "你的名字在名牌、聊天和玩家列表中的颜色。玩家自己的名牌样式可能把它显示为白色。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3265,18 +3283,19 @@ msgstr "这些生物是游戏自带的；每个玩家都能看到它们。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
-msgstr "其他玩家的语音所播放的设备。只在语音不通过游戏音效播放时使用。"
+#| msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
+msgid "The device other players' voices play on, while they do not play through the game's sound."
+msgstr "当其他玩家的语音不经由游戏声音播放时，播放它们的设备。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "The device your voice comes from."
+msgstr "采集你声音的设备。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "The download of the host's world stopped part way through."
 msgstr "下载房主的世界时中途停止了。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The face of the name: the game's menu font, or the terminal font of its on-screen display. Open while the style is Custom."
-msgstr "名字的字体：游戏的菜单字体，或游戏屏幕显示所用的终端字体。样式为“自定义”时可用。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3313,6 +3332,11 @@ msgstr "游戏拒绝了它。"
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "游戏的物品列表仍在加载 —— 进入世界后稍等片刻就会填满。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "The game's menu font or its terminal font."
+msgstr "游戏的菜单字体或终端字体。"
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "The game's own key list could not be read."
@@ -3322,6 +3346,12 @@ msgstr "无法读取游戏自己的按键列表。"
 #, fuzzy
 msgid "The game's spawn menu on its key"
 msgstr "用按键打开游戏的生成菜单"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "The game's speaker beside the name while he talks, crossed out when he cannot be heard."
+msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
+msgstr "玩家说话时名字旁显示游戏的扬声器图标，他静音了麦克风或关闭了语音时图标划掉。"
 
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
@@ -3605,18 +3635,26 @@ msgstr "加入在开始之前就失败了。日志里有错误信息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
-msgstr "本模组自己文字的语言。「自动」跟随你的 Windows 显示语言。下次启动游戏时生效。"
+#| msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
+msgid "The language of the mod's texts. Automatic follows Windows. Applies when you restart the game."
+msgstr "模组文字的语言。“自动”跟随 Windows。重启游戏后生效。"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
+msgstr "玩家越多，每个人饿得越慢：两人时约为正常速度的四分之三，四人时略高于一半。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The microphone your voice is taken from. System default follows Windows."
-msgstr "采集你声音的麦克风。「系统默认」跟随 Windows。"
+#| msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
+msgid "The name other players see. Applies when you next join or host."
+msgstr "其他玩家看到的名字。下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
-msgstr "其他玩家看到的名字。下次加入或创建游戏时生效。重置会保留你的名字。"
+#| msgid "Shows the player's ping after the name. Open while the style is Custom."
+msgid "The player's ping after the name."
+msgstr "在名字后显示玩家的延迟。"
 
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
@@ -3637,6 +3675,12 @@ msgstr "多人游戏中移除工具不能移除那个"
 #, fuzzy
 msgid "The report could not be made."
 msgstr "无法生成报告。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
+msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
+msgstr "用代码表示的同一颜色，例如 #FF8900。留空为默认颜色。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3928,11 +3972,6 @@ msgstr "请稍后再试。"
 msgid "Try fewer or shorter words."
 msgstr "请少用几个词，或用更短的词。"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Turns voice chat on or off. It applies the next time you start the game."
-msgstr "开启或关闭语音聊天。下次启动游戏时生效。"
-
 #: include/coop/commands/command_dispatcher.h
 #, fuzzy
 msgid "Type /help for the commands."
@@ -4064,14 +4103,15 @@ msgstr "语音范围：%s（由房主设定）"
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
 msgstr "语音范围：%s（你服务器的设置；在设置页面做好前请编辑 multivoid.ini）"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Voice volume"
-msgstr "语音音量"
-
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Volume"
 msgstr "音量"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Volume of other players"
+msgstr "其他玩家音量"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -4125,8 +4165,8 @@ msgstr "发生了什么"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "What the floating plate over another player shows, on your screen only. Minimal is the name, and the health once they are hurt. Custom lets you choose each part below; Copy to Custom starts it from the style shown."
-msgstr "其他玩家头顶名牌显示的内容，仅影响你的屏幕。“极简”只显示名字，受伤后显示生命值。“自定义”可逐项选择下面的内容；“复制到自定义”以当前显示的样式为起点。"
+msgid "What he writes in the chat, over the plate."
+msgstr "他在聊天中输入的内容，显示在名牌上方。"
 
 #: src/ui/bug_report_pane.cpp
 #, fuzzy
@@ -4143,39 +4183,33 @@ msgstr "时间"
 msgid "When hurt"
 msgstr "受伤时"
 
-#: include/coop/config/config_registry_rows.inc include/ui/mod_settings/mod_settings_rows.inc
+#: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "开启时，Multivoid 会联系它的服务器列表（获取公开游戏，以及更新和鸣谢检查），并使用它的中继，让你无需端口转发即可通过互联网加入。你创建的游戏会列在其中；你隐藏的游戏仍会登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名）。关闭时，不会建立任何新的连接：在你自己的网络中游玩，使用通过 IP 加入，或使用像 Radmin 这样的 VPN 组网。正在进行的游戏会保持连接直到结束。"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Where the health shows: on its own line above the name or below it, on its own line under the hunger and sleep row, or in that row with a heart (a number only: sticks and the bar are too wide and stay below the name). Open while the style is Custom."
-msgstr "生命值的显示位置：单独一行在名字上方或下方，单独一行在饱食度和精力下方，或与它们同一行并带心形图标（仅限数字：竖条和血条太宽，会留在名字下方）。样式为“自定义”时可用。"
+#| msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
+msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
+msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效，你是房主时则立即生效。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-msgid "Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody can see the players' names from the list; a password-locked server never shows them. Each player's own setting applies as well, so a player may keep their name out. Takes effect within seconds."
-msgstr "服务器列表是否显示谁正在这个服务器上玩，以及按名字搜索能否找到他们。关闭后，没有人能从列表里看到玩家的名字；有密码锁的服务器从不显示。每个玩家自己的设置同样生效，所以玩家可以不公开自己的名字。几秒内生效。"
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
-msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以及按名字搜索能否找到你。服务器自己的设置仍然有效：只有双方都允许时才会显示你的名字。它在你加入时发送，所以更改要到下次加入才生效。"
-
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Which holidays the world is in, for every player, whatever the date on their own PC. By the date uses the host's PC. The host's world takes a change at once, except things it already placed. Players already in the game take it when they next join."
-msgstr "世界处于哪些节日,对所有玩家生效,与他们自己电脑上的日期无关。“按日期”使用房主电脑的日期。房主的世界会立即采用更改,已摆放的内容除外。已在游戏中的玩家在下次加入时采用。"
+#| msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; players who are already in see it when they join again."
+msgid "Which holiday the world celebrates. By the date is the game's own way. Your world changes at once; things already placed stay. Players who are already in see it when they join again."
+msgstr "世界庆祝哪个节日。“按日期”是游戏本身的方式。你的世界立即改变；已经摆放的东西保持原样。已经在游戏中的玩家重新加入后才能看到。"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
-msgstr ""
+msgstr "麦克风静音时，没有人能听到你。可以在设置的「按键绑定」里为此设置按键。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
-msgstr "与其他玩家联机时，在右下角显示你的延迟以及游戏收发的数据量。"
+#| msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
+msgid "While you are connected to other players: your ping and how much data the game sends and receives, in the lower right corner."
+msgstr "当你与其他玩家连接时：在右下角显示你的延迟以及游戏收发的数据量。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -4192,6 +4226,11 @@ msgstr "正在耳语"
 msgid "White"
 msgstr "白色"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "White to red, always red, or green to red."
+msgstr "白到红、始终红色，或绿到红。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "White-red"
@@ -4204,14 +4243,34 @@ msgstr "谁可以加入"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
-#| msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgid "Whose sleep speeds the world up. Only the host sleeping: only the host's sleep does, as in single player, whatever the others are doing. Everyone asleep: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; every sleeper rests at normal speed."
-msgstr "谁睡觉会让世界加速。host：只有房主睡觉才会，和单人游戏一样，不管其他人在做什么。everyone：只有所有玩家都睡着时世界才加速，只要有人醒着或有人加入，就立刻恢复正常速度。never：谁睡觉都不会让世界加速；所有睡觉的人都以正常速度休息。"
+#| msgid "Who must sleep for the night to pass quickly. Host: you alone, as in single player. Everyone: all players at once. Never: the clock always runs as usual."
+msgid "Who must sleep for the night to pass quickly. Only the host sleeping: you alone, as in single player. Everyone asleep: all players at once. Never: the clock always runs as usual."
+msgstr "谁睡觉时黑夜才会快速过去。“仅房主睡觉”：只有你，和单人游戏一样。“所有人都在睡觉”：全部玩家同时。“从不”：时间始终照常流逝。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid ""
+#| "Who sees your internet address when you join a game. Direct: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+#| "\n"
+#| "If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+msgid ""
+"Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
+"\n"
+"If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+msgstr ""
+"你加入游戏时谁能看到你的互联网地址。“尽可能直接连接”：房主能看到。“始终使用中继”：房主看不到，只有我们的中继和服务器列表能看到；此时无法加入开放端口的游戏。\n"
+"\n"
+"如果你以开放端口创建游戏，所有加入者无论如何都能看到你的地址。下次连接时生效。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "With stats"
 msgstr "与状态同行"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "With the game's own icons."
+msgstr "使用游戏自带的图标。"
 
 #: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -4414,8 +4473,9 @@ msgid "Your turn on this board has ended."
 msgstr "你在这块白板上的回合已结束。"
 
 #: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
 msgid "Your voice"
-msgstr ""
+msgstr "你的语音"
 
 #: src/coop/save/save_transfer.cpp
 #, fuzzy, c-format
@@ -4816,8 +4876,9 @@ msgid "new"
 msgstr "新"
 
 #: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
 msgid "no microphone"
-msgstr ""
+msgstr "没有麦克风"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
