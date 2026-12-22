@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 
 namespace coop::atv_corrector {
 
@@ -107,18 +108,28 @@ uint64_t g_restPlaces = 0;   // ...and how often a PARKED author's pose had to b
 uint64_t g_lastSampleLogMs = 0;
 constexpr uint64_t kSampleLogMs = 1000;
 
-// The one write rule, at every site that writes a velocity onto a mirror: assigning a linear
-// velocity to one body of a settled constraint rig wakes it and it sinks, so the rule is about
-// the linear component alone and applied here rather than at one branch. A gate on a whole
-// early return let the warp arm keep writing a linear velocity onto a resting mirror, and was
-// defeated by a parked-but-rocking author whose angular velocity exceeded the band and routed
-// the packet onto the full write path. Two quantities, two gates, one place.
+// The nudge's write. A parked author's mirror takes the angular component alone: a linear write every packet would push a body that
+// already rests. The two components have their own gates, since a parked author may still rock.
 void WriteMirrorVelocity(void* actor, const FVector& lin, const FVector& ang, bool linAtRest) {
     if (linAtRest) {
         ue_wrap::engine::SetActorRootPhysicsAngularVelocity(actor, ang);
         return;
     }
     ue_wrap::engine::SetActorRootPhysicsVelocity(actor, lin, ang);
+}
+
+// A cut: the whole rig put on the author's pose with the author's velocity. A placement keeps what each body had, so a
+// mirror cut again and again on a slope kept every fall between two packets and gathered 23 m/s in six seconds beside a parked
+// author. False when the rig could not be placed: the authority's velocity is then not written onto a body still in
+// the wrong place, which would only carry it farther off.
+bool Cut(void* actor, const FVector& pos, const FRotator& rot, const FVector& lin, const FVector& ang) {
+    if (!Rig::TeleportRig(actor, pos, rot)) return false;
+    if (!Rig::SetRigVelocity(actor, lin, ang)) {
+        static bool sSaid = false;
+        if (!sSaid) UE_LOGW("atv: a body of the rig took no velocity at a cut -- it keeps the motion it had");
+        sSaid = true;
+    }
+    return true;
 }
 
 void LogWire(const char* what, const AtvEntry& e, float dist,
@@ -182,13 +193,11 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     // the property, since a nested-ternary max silently returns the finite operand.
     if (snap || !(dist <= warpD) ||
         !(dPitch <= kWarpAngleDeg) || !(dYaw <= kWarpAngleDeg) || !(dRoll <= kWarpAngleDeg)) {
-        // Fail closed: if the rig could not be re-placed (the teleport unresolved after a game
-        // update), do not write the authority's velocity onto a body still in the wrong place; that
-        // accelerates the error. Logged after the teleport succeeds; an instrument reporting an
-        // action it did not take is worse than none.
-        if (!Rig::TeleportRig(e.actor, wirePos, wireRot)) return;
-        LogWire("WARP", e, dist, wireLin, cur, wirePos);
-        WriteMirrorVelocity(e.actor, wireLin, wireAng, linAtRest);
+        // Logged after the cut succeeds; an instrument reporting an action it did not take is worse than none.
+        if (!Cut(e.actor, wirePos, wireRot, wireLin, wireAng)) return;
+        char what[64];
+        std::snprintf(what, sizeof(what), "WARP off by pitch=%.0f yaw=%.0f roll=%.0f", dPitch, dYaw, dRoll);
+        LogWire(what, e, dist, wireLin, cur, wirePos);
         ++g_warps;
         return;
     }
@@ -204,12 +213,8 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         if (e.restReplaces >= kRestMaxReplaces) return;   // already said our piece, below
         ++e.restReplaces;
         e.lastRestPlaceMs = now;
-        if (!Rig::TeleportRig(e.actor, wirePos, wireRot)) return;
+        if (!Cut(e.actor, wirePos, wireRot, FVector{}, FVector{})) return;   // put down still, as its author stands
         ++g_restPlaces;
-        // No velocity write after the teleport. The two cut paths write one immediately after the
-        // teleport, so the rig was never once put down and left to rest, and fell-back-because-the-
-        // worlds-differ could not be told from fell-back-because-we-pushed-it. This branch is the
-        // experiment as well as the fix.
         if (e.restReplaces >= kRestMaxReplaces) {
             // The line names the class, not a subsystem, and points at the cheapest discriminator
             // first: ride height, the body's Z above the mean of its own rig bodies in the probe
@@ -243,9 +248,8 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     if (e.stallPackets >= kStallWarpPackets) {
         e.stallPackets = 0;
         e.lastErrCm = -1.f;
-        if (!Rig::TeleportRig(e.actor, wirePos, wireRot)) return;
+        if (!Cut(e.actor, wirePos, wireRot, wireLin, wireAng)) return;
         LogWire("CUT", e, dist, wireLin, cur, wirePos);
-        WriteMirrorVelocity(e.actor, wireLin, wireAng, linAtRest);
         ++g_stallWarps;
         UE_LOGI("atv: correction stalled at %.1f cm -- cut to the authority's pose "
                 "(a nudge cannot move a body at rest)", dist);
@@ -267,10 +271,10 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         }
         lin.X += corr.X; lin.Y += corr.Y; lin.Z += corr.Z;
     }
-    // Rotation gets no continuous corrective term: mapping a rotator delta onto an angular
+    // Rotation gets no corrective velocity: mapping a rotator delta onto an angular
     // velocity is only exact for small aligned deltas, and an ATV on the ground takes its
-    // orientation from the terrain once its position and velocity agree. Orientation divergence
-    // is caught by the angle warp arm instead: one measurable mechanism, not a guessed gain.
+    // orientation from the terrain once its position and velocity agree. The step turns a slow
+    // author's copy, and the angle warp arm catches the rest.
     if (now - g_lastSampleLogMs >= kSampleLogMs) {
         g_lastSampleLogMs = now;
         LogWire(dist > kCorrDeadbandCm ? "NUDGE" : "INBAND", e, dist, wireLin, cur, wirePos);

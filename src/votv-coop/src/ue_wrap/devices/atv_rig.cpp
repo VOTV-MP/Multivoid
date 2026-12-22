@@ -6,7 +6,9 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/root_frame.h"
+#include "ue_wrap/engine/engine_attach.h"   // the root's velocity
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_physics.h"  // a wheel body's velocity
 
 #include <cmath>
 #include <cstdint>
@@ -90,6 +92,17 @@ bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot) {
             return false;
     }
     return Call(atv, put);
+}
+
+bool SetRigVelocity(void* atv, const FVector& lin, const FVector& ang) {
+    if (!atv) return false;
+    bool all = engine::SetActorRootPhysicsVelocity(atv, lin, ang);
+    for (int i = 0; i < kWheelCount; ++i) {
+        void* const wheel = Part(atv, i, false);
+        all = wheel && engine::SetComponentLinearVelocity(wheel, lin.X, lin.Y, lin.Z) &&
+              engine::SetComponentAngularVelocity(wheel, ang.X, ang.Y, ang.Z) && all;
+    }
+    return all;
 }
 
 }  // namespace ue_wrap::atv_rig

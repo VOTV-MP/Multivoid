@@ -1,5 +1,5 @@
 // ue_wrap/devices/atv_rig.h -- an ATV_C put somewhere as a whole: its four physics bodies (the root mesh, `frontWheel_R`,
-// `frontWheel_L`, `backWheelRoot`) placed together. Engine access only, no coop state. Game thread.
+// `frontWheel_L`, `backWheelRoot`) placed and given their motion together. Engine access only, no coop state. Game thread.
 
 #pragma once
 
@@ -12,8 +12,12 @@ namespace ue_wrap::atv_rig {
 // this rig's own, turned whole with its root; a pose another machine sent gives the root's place alone. A bare SetActorLocation
 // moves the root alone. The game's shorter teleportVehicle puts the wheels at their axles, as if no weight lay on the suspension:
 // the body of a parked ATV then drops 21 cm and takes a second to rise. Only a wheel off its suspension (60 cm or more from its
-// axle: caught under something) goes to its axle, or it would be put back just as caught. Every body keeps its velocity.
-// False on null, a function that does not resolve or dispatch, or a part that does not read.
+// axle: caught under something) goes to its axle, or it would be put back just as caught. Every body keeps its velocity; follow
+// it with SetRigVelocity. False on null, a function that does not resolve or dispatch, or a part that does not read.
 bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot);
+
+// The linear (cm/s) and angular (deg/s) velocity of all four bodies, so none drags the others by the motion it had before. False
+// when a body or its write is missing.
+bool SetRigVelocity(void* atv, const FVector& lin, const FVector& ang);
 
 }  // namespace ue_wrap::atv_rig
