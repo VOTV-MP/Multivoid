@@ -11,7 +11,7 @@
 //! ever held across an await — while still using the multi-thread tokio runtime.
 
 
-use coop_server::admission::{Pool, CONNECTS};
+use coop_server::admission::{Pool, ACCEPT_RETRY, CONNECTS};
 use coop_server::common::{bind_ip, env_int, env_str, log};
 use coop_server::http_transport::{
     json_bytes, parse_head, read_head, write_response, HeadErr, HeadReject, CONNS, HTTP_TIMEOUT, MAX_BODY,
@@ -286,7 +286,10 @@ async fn serve_plain(listener: TcpListener, pool: &'static Pool, budget: Duratio
                     handle(stream, peer, deadline).await
                 });
             }
-            Err(e) => log(&format!("accept error: {e}")),
+            Err(e) => {
+                log(&format!("accept error: {e}"));
+                tokio::time::sleep(ACCEPT_RETRY).await;
+            }
         }
     }
 }
@@ -323,7 +326,10 @@ async fn serve_tls(
                     }
                 });
             }
-            Err(e) => log(&format!("tls accept error: {e}")),
+            Err(e) => {
+                log(&format!("tls accept error: {e}"));
+                tokio::time::sleep(ACCEPT_RETRY).await;
+            }
         }
     }
 }

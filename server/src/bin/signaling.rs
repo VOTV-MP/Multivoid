@@ -58,7 +58,7 @@
 //! 5s drain timeout — a slow/stalled destination can never head-of-line block a
 //! sender, and memory per destination is bounded by the channel capacity.
 
-use coop_server::admission::{Pool, Slot, CONNECTS};
+use coop_server::admission::{Pool, Slot, ACCEPT_RETRY, CONNECTS};
 use coop_server::common::{
     bind_ip, clamp_str, ct_eq, env_int, env_str, identity_shape_ok, log, port_from, token_hex,
     SIGNALING_QUERY_PORT_DEFAULT,
@@ -388,7 +388,7 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
             outbound = rx.recv() => {
                 match outbound {
                     Some(frame) => {
-                        if wh.write_all(&frame.bytes).await.is_err() {
+                        if wh.write_all(&frame.bytes).await.is_err() || wh.flush().await.is_err() { // TLS buffers
                             break;
                         }
                     }
@@ -551,7 +551,10 @@ async fn serve_plain(listener: TcpListener, pool: &'static Pool, budget: Duratio
                 let deadline = Instant::now() + budget;
                 tokio::spawn(handle(stream, ip, "plain", pending, deadline));
             }
-            Err(e) => log(&format!("accept error: {e}")),
+            Err(e) => {
+                log(&format!("accept error: {e}"));
+                tokio::time::sleep(ACCEPT_RETRY).await;
+            }
         }
     }
 }
@@ -585,7 +588,10 @@ async fn serve_tls(
                     }
                 });
             }
-            Err(e) => log(&format!("tls accept error: {e}")),
+            Err(e) => {
+                log(&format!("tls accept error: {e}"));
+                tokio::time::sleep(ACCEPT_RETRY).await;
+            }
         }
     }
 }
