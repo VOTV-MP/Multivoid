@@ -78,11 +78,12 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     // this runs several times per row, so an unbounded retry on a long list is hundreds of full
     // walks in a frame. The attempts span several frames of widget building, long enough for a
     // late-loading font and short enough to be free, then it says so once.
-    static void* sFont = nullptr;
+    static CachedObjRef sFont;
     static int   sFontTries = 0;
-    if (!faceFont && !sFont && sFontTries < 16) {
-        sFont = R::FindObject(P::name::MenuFontName, P::name::FontClassName);
-        if (!sFont && ++sFontTries == 16)
+    if (!faceFont && !sFont.Alive() && sFontTries < 16) {
+        sFont.Set(R::FindObject(P::name::MenuFontName, P::name::FontClassName));
+        if (sFont.Alive()) sFontTries = 0;   // one the collector takes later is looked for afresh
+        else if (++sFontTries == 16)
             UE_LOGW("umg: font '%ls' not found after %d attempts -- text blocks keep whatever "
                     "face they already carry, and this stops looking (the lookup is a full "
                     "object-array walk and runs 5x per row)",
@@ -94,7 +95,7 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     // has (a wrong font is a visible defect, a default one a silent one). Whichever font the
     // block carries then gets the system's faces behind it.
     if (faceFont) *reinterpret_cast<void**>(font) = faceFont;
-    else if (sFont) *reinterpret_cast<void**>(font) = sFont;
+    else if (void* const menuFont = sFont.Get()) *reinterpret_cast<void**>(font) = menuFont;
     ue_wrap::font_fallback::WrapFontInfo(font);
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = fontSize;
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_OutlineSettings +

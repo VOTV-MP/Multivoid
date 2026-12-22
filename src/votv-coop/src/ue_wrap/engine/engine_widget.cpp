@@ -5,6 +5,7 @@
 
 #include "ue_wrap/engine/engine.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
@@ -45,11 +46,11 @@ void MakeIdentityTransform(uint8_t (&xform)[0x30]) {
 void* g_npActorClass = nullptr, *g_npCompClass = nullptr;
 void* g_npAddFn = nullptr, *g_npFinishFn = nullptr, *g_npTintFn = nullptr;
 void* g_npRedrawFn = nullptr, *g_npRenderUpdateFn = nullptr, *g_npTickFn = nullptr, *g_npSetWidgetFn = nullptr;
-void* g_npTransMat = nullptr, *g_npTransMatOneSided = nullptr;
 void* g_npKtlCdo = nullptr, *g_npConvFn = nullptr;
 // Own-widget construction: the classes NewObject is asked for (object_spawn::SpawnObject mints them).
 void* g_npUserWidgetClass = nullptr, *g_npWidgetTreeClass = nullptr, *g_npTbClass = nullptr;
-void* g_npTbSetTextFn = nullptr, *g_npFont = nullptr;
+void* g_npTbSetTextFn = nullptr;
+CachedObjRef g_npFont;
 // The vertical box class and its add-child function.
 void* g_npVBoxClass = nullptr, *g_npAddChildVBoxFn = nullptr;
 
@@ -67,13 +68,11 @@ bool ResolveNameplateFns() {
     if (void* acc = R::FindClass(P::name::ActorComponentClass)) {
         if (!g_npTickFn) g_npTickFn = R::FindFunction(acc, P::name::SetComponentTickEnabledFn);
     }
-    // Three object finds that no return value waits on: asked once, since each is a name search of the whole object array.
-    static bool objectsTried = false;
-    if (!objectsTried) {
-        objectsTried = true;
-        g_npTransMat = R::FindObject(P::name::Widget3DTranslucentMatName, P::name::MaterialInstanceConstantClass);
-        g_npTransMatOneSided = R::FindObject(P::name::Widget3DTranslucentOneSidedMatName, P::name::MaterialInstanceConstantClass);
-        g_npFont = R::FindObject(P::name::FontName, P::name::FontClassName);
+    // An object find that no return value waits on: asked once, since it is a name search of the whole object array.
+    static bool fontTried = false;
+    if (!fontTried) {
+        fontTried = true;
+        g_npFont.Set(R::FindObject(P::name::FontName, P::name::FontClassName));
     }
     // The UMG classes and the font.
     if (!g_npUserWidgetClass) g_npUserWidgetClass = R::FindClass(P::name::UserWidgetClass);
@@ -116,7 +115,7 @@ void SetTextOnBlock(void* txt, const wchar_t* text, void* caller, bool ownInput 
 void ConfigureTextBlock(void* txt, const wchar_t* text, const FLinearColor& color,
                         int32_t fontSize, uint8_t justification) {
     auto tU8 = reinterpret_cast<uint8_t*>(txt);
-    if (g_npFont) *reinterpret_cast<void**>(tU8 + P::off::UTextBlock_Font) = g_npFont;
+    if (void* const face = g_npFont.Get()) *reinterpret_cast<void**>(tU8 + P::off::UTextBlock_Font) = face;
     ue_wrap::font_fallback::WrapFontInfo(tU8 + P::off::UTextBlock_Font);
     *reinterpret_cast<int32_t*>(tU8 + P::off::UTextBlock_Font + P::off::FSlateFontInfo_Size) = fontSize;
     *reinterpret_cast<FLinearColor*>(tU8 + P::off::UTextBlock_ColorAndOpacity) = color;
@@ -179,13 +178,13 @@ bool ResolveScreenWidgetFns() {
 void* g_biButtonClass = nullptr, *g_biContentWidgetClass = nullptr;
 void* g_biSetContentFn = nullptr;
 void* g_biClearChildrenFn = nullptr;  // UPanelWidget::ClearChildren (insert-at-top reorder)
-void* g_votvMenuFont = nullptr;       // font_ui (Share Tech Mono) -- VOTV's native menu label font
+CachedObjRef g_votvMenuFont;          // font_ui (Share Tech Mono) -- VOTV's native menu label font
 
 bool ResolveButtonInjectFns() {
     if (!ResolveNameplateFns()) return false;  // UMG text classes + text fns + AddChildToVerticalBox
     // The game's menu-label font, resolved so the injected label matches; loaded whenever the menu
     // is up.
-    if (!g_votvMenuFont) g_votvMenuFont = R::FindObject(P::name::MenuFontName, P::name::FontClassName);
+    if (!g_votvMenuFont.Alive()) g_votvMenuFont.Set(R::FindObject(P::name::MenuFontName, P::name::FontClassName));
     if (!g_biButtonClass) g_biButtonClass = R::FindClass(P::name::ButtonClass);
     if (!g_biContentWidgetClass) g_biContentWidgetClass = R::FindClass(P::name::ContentWidgetClass);
     if (g_biContentWidgetClass && !g_biSetContentFn)
@@ -386,7 +385,8 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton,
         auto* font = d + P::off::UTextBlock_Font;
         // The native menu font, with the engine's default as a fallback so the label is always
         // readable.
-        void* chosenFont = g_votvMenuFont ? g_votvMenuFont : g_npFont;
+        void* chosenFont = g_votvMenuFont.Get();
+        if (!chosenFont) chosenFont = g_npFont.Get();
         if (chosenFont) *reinterpret_cast<void**>(font) = chosenFont;
         ue_wrap::font_fallback::WrapFontInfo(font);
         *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = 16;
