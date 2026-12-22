@@ -45,3 +45,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   freed the board on its own screen only. His commit sent the pry to every peer; on top, a client's pry is an ask the host
   judges (reach, the crowbar, not yet pried), the fall is the host's physics streamed to every copy, a radiator's or a TV's
   four joints break in the host's order on every peer, and a joiner takes the host's joints with the prop's row.
+- **Three passengers on the ATV** ([#149](https://github.com/VOTV-MP/Multivoid/pull/149)): three seats on the rear deck, with the host owning the
+  seats and judging each boarding. Kept: the three places and the host's judgements (reach, pace, a seat taken, a full ATV). On top: the
+  seats live in the ATV's own seat table and cross in its state instead of three new messages, and the sit is the game's own from
+  Ghezra's request.

@@ -491,3 +491,8 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   save collapses come back; the host keeps its marks for a rejoiner when its last client leaves; a decal class a joiner
   lacks is loaded from the lane's own table; and a drill lays blood, poo and a step and rejoins, each with a red, and
   measures one cleaned twin on both peers.
+- **A second player on the ATV** ([#116](https://github.com/VOTV-MP/Multivoid/pull/116)): only one player could ride an ATV. The request let a
+  second player take the spot behind the driver, judged by the host, seated by the game's own chair sit on a sit box the mod puts on
+  the ATV. Kept: that sit, the box, the ask through the seat request and the rider's collision while it sits. On top: three seats from
+  petmav's request, one table for both, a rider whose sit is only started on the host's yes, a seat freed for every reason in one
+  place, a kerfur and a player side by side, a joiner who finds a seated rider, and a drill with a red for each rule.
