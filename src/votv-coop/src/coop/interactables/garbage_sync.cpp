@@ -42,23 +42,19 @@ coop::net::Session* LoadSession() {
 }
 
 // Installer state, one-shot per process: set once the open-container half has settled, installed or
-// refused for good. The classes this file hooks are loaded at the main menu and live for the process
-// (coop/dev/class_lifetime_probe measures it), so the pointers below and the registrations hold across
-// a world change.
+// refused for good. The functions hooked are declared on classes loaded at the main menu that live for the
+// process (coop/dev/class_lifetime_probe measures it), so the registrations hold across a world change.
+// prop_garbageContainer_C itself does not: it is unloaded with a world and comes back at another address.
 std::atomic<bool> g_installed{false};
 
-// The garbage-container class, resolved once at install and reused per tick for a
-// pointer-compare class filter. A per-call class-name search allocated a fresh string on
-// every dispatch, on the blueprint dispatch hot path, one heap allocation per frame per open
-// container; a pointer compare allocates nothing. Only the garbage container is the
-// open-container subclass that matters (the garbage bag derives from the prop base and the
-// bin from the container class, neither on the intercepted target). The compare is EXACT, so a
-// future garbage-only subclass of it would not be caught and would need a descendant test here.
-void* g_garbageContainerCls = nullptr;
-
-bool IsGarbageInstance(void* self) {
-    if (!g_garbageContainerCls) return false;  // not resolved yet
-    return R::ClassOf(self) == g_garbageContainerCls;
+// Whether `self` is of exactly the class named: by name, since a class held by pointer from one world matches nothing in the
+// next. The compare allocates nothing, and the bodies filtered run at 4 Hz a container and once a cleaner. EXACT, so a future
+// subclass would not be caught and would need a descendant test here; for the container, the garbage container is the only
+// open-container subclass that matters (the garbage bag derives from the prop base and the bin from the container class,
+// neither on the intercepted target).
+bool IsExactly(void* self, const wchar_t* className) {
+    void* const cls = R::ClassOf(self);
+    return cls && R::NameEquals(R::NameOf(cls), className);
 }
 
 // The interceptor: a client and the garbage class returns true (cancel the blueprint body);
@@ -69,7 +65,7 @@ bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
     // so a bare role gate keeps cancelling in solo play after a client session ends. A
     // function-body cancel self-restores once gated on running.
     if (!s || !s->running() || s->role() != coop::net::Role::Client) return false;
-    if (!IsGarbageInstance(self)) return false;
+    if (!IsExactly(self, L"prop_garbageContainer_C")) return false;
     // A throttled cancel log, so the path proves it fires the first few times while a 4 Hz tick
     // (the class's own TickInterval is 0.25 s) over many garbage containers does not drown the
     // log. The same throttle policy as the grab observer's per-tick logs.
@@ -115,9 +111,6 @@ MAKE_SPAWNER_CANCEL(OnArirTrasherTrashPre,
                     "arirTrasher.trash")
 #undef MAKE_SPAWNER_CANCEL
 
-// The trash-bits cleaner's class, resolved at install for the filter below.
-void* g_trashBitsCleanerCls = nullptr;
-
 // The cleaner is NOT a spawner and cannot use the macro above. Its begin-play box-overlaps and
 // DESTROYS actors, so cancelling it on a client is only right where the host's destroy reaches
 // the client some other way -- which is true of the trash bits and of nothing else in the family.
@@ -128,7 +121,7 @@ void* g_trashBitsCleanerCls = nullptr;
 bool OnBaseCleanerTrashBitsBeginPlayPre(void* self, void* /*params*/) {
     auto* s = LoadSession();
     if (!s || !s->running() || s->role() != coop::net::Role::Client) return false;
-    if (!g_trashBitsCleanerCls || R::ClassOf(self) != g_trashBitsCleanerCls) return false;
+    if (!IsExactly(self, L"baseCleaner_trashBits_C")) return false;
     static std::atomic<uint64_t> sCount{0};
     const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n <= 3 || (n % 60) == 0) {
@@ -198,9 +191,6 @@ bool InstallSpawnerSuppressors() {
             continue;
         }
         void* const declarer = R::OuterOf(fn.Fn());  // the class the dispatch climb stopped on
-        // The class its callback filters on, captured from the row that owns it -- not a second
-        // lookup, which would be another walk of the object array.
-        if (t.cb == &OnBaseCleanerTrashBitsBeginPlayPre) g_trashBitsCleanerCls = cls;
         if (declarer != cls) {
             // One UFunction for the whole family under `declarer`, so this row's callback must
             // filter on the instance -- logged, because a silent family-wide seam is how a
@@ -251,7 +241,6 @@ void Install() {
     if (!garbageCls) return;
     // Settled from here, as a spawner row is above.
     g_installed.store(true, std::memory_order_release);
-    g_garbageContainerCls = garbageCls;
     const ue_wrap::facts::Resolved tickFn = ue_wrap::facts::ResolveOn(kRowReceiveTick, garbageCls);
     if (!tickFn) {
         UE_LOGW("garbage_sync: ReceiveTick not found on prop_garbageContainer_C or its supers -- "
@@ -272,7 +261,7 @@ void Install() {
     }
     UE_LOGI("garbage_sync: installed -- ReceiveTick PRE-interceptor (client-side, garbageContainer "
             "UClass=%p, declared on %ls)",
-            g_garbageContainerCls, R::ToString(R::NameOf(declarer)).c_str());
+            garbageCls, R::ToString(R::NameOf(declarer)).c_str());
 }
 
 }  // namespace coop::garbage_sync
