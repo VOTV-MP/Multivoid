@@ -128,7 +128,7 @@ void OnBreak(void* constraint) {
 bool Execute(coop::net::Session& s, const coop::net::PryAskPayload& p, uint8_t slot) {
     const std::wstring key = coop::net::StringFromWireKey(p.key);
     void* prop = coop::prop_key_index::Find(key);
-    if (!prop || !R::IsLive(prop) || PP::KindOf(prop) == PP::Kind::None) {
+    if (!prop || !R::IsLive(prop) || !PP::IsPryable(PP::KindOf(prop))) {
         Refuse(slot, key, Why::NoProp);
         return true;
     }

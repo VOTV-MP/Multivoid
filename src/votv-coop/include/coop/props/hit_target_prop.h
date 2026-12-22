@@ -49,7 +49,8 @@ void* HostTarget(uint32_t eid);
 // HOST: the judged swing of the client in `slot` at the prop `eid`: elect that client the prop's syncer, echoing the
 // swing's sequence, with the host's own place for the prop as the start. False when the prop is gone, the struck point
 // lies more than 100 cm from the prop, or the election was refused (prop_syncer_host counts and says it); `why` names
-// the refusal. The host applies no damage.
+// the refusal. The host applies no damage, but to a jointed prop (a radiator, a TV, a fixture such as the secret wall):
+// that one breaks by its health, so the swing's damage runs on the host's copy and nobody is elected.
 bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& judged, const char*& why);
 
 // HOST: a swing at `eid` was refused after its target resolved, by the judge, the election or the struck point's

@@ -41,6 +41,10 @@ namespace PP = ue_wrap::prop_pry;
 // Watched by name: every class's crowbarOpen fires, so the callbacks gate on the object's class first.
 UE_FACT_FN(kRowCrowbarOpen, "prop_pry_sync", nullptr, L"crowbarOpen", AnyClass);
 constexpr int kTagPry = 0x50505259;  // 'PPRY'
+// A jointed prop's damage: its health and its break are the host's. A client's copy runs none of it; a client's swing
+// reaches the host as a hit intent, whose host half runs this on the host's copy (coop/props/hit_target_prop).
+UE_FACT_FN(kRowDoDamage, "prop_pry_sync", L"prop_asologoPiece_C", L"doDamage", Declared);
+constexpr int kTagDamage = 0x50504447;  // 'PPDG'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchAsked = false;
@@ -122,7 +126,7 @@ sg::Verdict ClientPre(coop::net::Session& s, const sg::Call& c, const std::wstri
 
 sg::Verdict OnCrowbarPre(const sg::Call& c) {
     auto* s = LaneSession();
-    if (!s || PP::KindOf(c.object) == PP::Kind::None) return sg::Verdict::Run;
+    if (!s || !PP::IsPryable(PP::KindOf(c.object))) return sg::Verdict::Run;
     const std::wstring key = KeyOf(c.object);
     if (s->role() == coop::net::Role::Client) return ClientPre(*s, c, key);
     // The host runs its own pry, and cancels only a second one of a pried key: a minigame that ends after the host
@@ -136,10 +140,24 @@ sg::Verdict OnCrowbarPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+// CLIENT: a host prop's copy takes no damage of its own: the host's health breaks it, and its joints arrive as PryState.
+sg::Verdict OnDoDamagePre(const sg::Call& c) {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::jointed_damage_off);  // the red
+    auto* s = LaneSession();
+    if (off || !s || s->role() != coop::net::Role::Client || !PP::HasJoints(PP::KindOf(c.object)) || KeyOf(c.object).empty())
+        return sg::Verdict::Run;
+    static bool said = false;
+    if (!said) {
+        said = true;
+        UE_LOGI("prop_pry_sync: CLIENT a jointed prop's own damage is cancelled -- its health and its break are the host's");
+    }
+    return sg::Verdict::Cancel;
+}
+
 // The host's own pry has run on its copy.
 void OnCrowbarPost(const sg::Call& c) {
     auto* s = LaneSession();
-    if (!s || s->role() != coop::net::Role::Host || PP::KindOf(c.object) == PP::Kind::None) return;
+    if (!s || s->role() != coop::net::Role::Host || !PP::IsPryable(PP::KindOf(c.object))) return;
     MarkPried(c.object);
 }
 
@@ -152,6 +170,8 @@ void Install(coop::net::Session* session) {
     if (!sg::WatchName(kRowCrowbarOpen, kTagPry, &OnCrowbarPre, &OnCrowbarPost))
         UE_LOGE("prop_pry_sync: the script gate refused the watch on crowbarOpen -- for the rest of this process a "
                 "pried plank changes only where it is pried");
+    if (!sg::WatchName(kRowDoDamage, kTagDamage, &OnDoDamagePre, nullptr))
+        UE_LOGE("prop_pry_sync: the script gate refused the watch on doDamage -- a client's copy of a fixture breaks alone");
 }
 
 std::wstring KeyOf(void* prop) {
@@ -160,6 +180,11 @@ std::wstring KeyOf(void* prop) {
 }
 
 bool IsPried(const std::wstring& key) { return g_rec.find(key) != g_rec.end(); }
+
+unsigned JointMask(void* prop) {
+    const auto it = g_rec.find(KeyOf(prop));
+    return it == g_rec.end() ? 0u : it->second.mask;
+}
 
 void ForgetIfStale(void* prop) {
     if (g_rec.empty()) return;
@@ -268,7 +293,7 @@ void ConvergePried(void* actor, uint8_t physFlags, uint8_t pryMask, int senderSl
         else
             r.freed = true;
     }
-    if (kind != PP::Kind::Hanging) return;
+    if (!PP::HasJoints(kind)) return;
     for (int n = 1; n <= PP::kJoints; ++n) {
         const uint8_t bit = static_cast<uint8_t>(1u << (n - 1));
         if (!(pryMask & bit) || (r.mask & bit)) continue;
@@ -325,7 +350,7 @@ void OnState(const coop::net::PryStatePayload& payload) {
         UE_LOGI("prop_pry_sync: PRY applied '%ls' (%s; #%llu)", key.c_str(),
                 rec.freed ? "flags cleared" : "setPropProps did not run", static_cast<unsigned long long>(g_stats.applied));
     }
-    if (kind != PP::Kind::Hanging) return;
+    if (!PP::HasJoints(kind)) return;
     for (int n = 1; n <= PP::kJoints; ++n) {
         const uint8_t bit = static_cast<uint8_t>(1u << (n - 1));
         if (!(payload.brokenMask & bit) || (it->second.mask & bit)) continue;
