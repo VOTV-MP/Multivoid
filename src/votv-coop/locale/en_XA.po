@@ -1011,8 +1011,8 @@ msgstr "[[Hidden]]"
 msgid "Hide"
 msgstr "[[Hide]]"
 
-msgid "Hide the Multiplayer menu button"
-msgstr "[[Hide the Multiplayer menu button]]"
+msgid "Hide Join a game in the main menu"
+msgstr "[[Hide Join a game in the main menu]]"
 
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
@@ -1933,8 +1933,8 @@ msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 msgid "Takes effect at the next session."
 msgstr "[[Takes effect at the next session.]]"
 
-msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
-msgstr "[[Takes the Multiplayer button off the main menu. It applies the next time you start the game.]]"
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay."
+msgstr "[[Takes our line off the main menu. Hosting from Start game and the Players page stay.]]"
 
 msgid "Talk mode"
 msgstr "[[Talk mode]]"

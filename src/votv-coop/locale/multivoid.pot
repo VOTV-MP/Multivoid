@@ -1303,7 +1303,7 @@ msgid "Hide"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Hide the Multiplayer menu button"
+msgid "Hide Join a game in the main menu"
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -2503,7 +2503,7 @@ msgid "Takes effect at the next session."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

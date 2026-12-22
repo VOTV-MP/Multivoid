@@ -46,14 +46,14 @@ namespace {
 
 std::atomic<bool> g_running{false};
 std::atomic<bool> g_armed{false};   // Init found VOTVCOOP_MENU_PROCEED=1
-std::atomic<bool> g_ready{false};   // the menu is up, the Join a game button is injected and the helper has said MENU-SHOT READY
+std::atomic<bool> g_ready{false};   // the menu is up with our part of it in place, and the helper has said MENU-SHOT READY
 
 // What the thread reads off the game each poll. Every field is read on the game thread.
 struct Probe {
     std::wstring world = L"<null>";   // the live UWorld leaf name
     bool gamemodeLive = false;        // a live mainGamemode_C: the object transition() is called on
     bool menuLive     = false;        // a live ui_menu_C: the main menu is ticking
-    bool injected     = false;        // our Join a game button is on that menu
+    bool injected     = false;        // our part of that menu is in place (multiplayer_menu::IsInjectedInto)
 };
 
 // Run `body` on the game thread and wait for it. False when the game thread did not get to it

@@ -156,6 +156,11 @@ void Tick(void* menu, void* switcher, bool shown) {
     case Step::WaitReady:
         // The button is part of the leg being judged, so it must exist before the browser opens.
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
+        if (coop::multiplayer_menu::IsLineHidden()) {
+            RV::Say(kTag, RV::Outcome::Invalid, "multiplayer_menu_off is on: there is no Join a game button to judge");
+            Go(Step::Done);
+            return;
+        }
         // The very first Show of the process has no prior page yet: its read is made to work but name none.
         UE_LOGI("browser-state: arm %d -- opening the browser the way the Join a game button does, its first "
                 "Show reading no page to return to", static_cast<int>(WhichArm()));

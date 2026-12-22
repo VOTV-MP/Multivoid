@@ -63,8 +63,8 @@ MS_FAILCLOSED(net_ice, kMultiplayer, L10N_MARK("Your address"),
                         "server does. Open-port games cannot be joined this way, and an Open port game you host shows "
                         "your address to whoever joins. It applies to your next connection."),
               OptionsRoute)
-MS_CHECK(multiplayer_menu_off, kMultiplayer, L10N_MARK("Hide the Multiplayer menu button"),
-         L10N_MARK("Takes the Multiplayer button off the main menu. It applies the next time you start the game."))
+MS_CHECK(multiplayer_menu_off, kMultiplayer, L10N_MARK("Hide Join a game in the main menu"),
+         L10N_MARK("Takes our line off the main menu. Hosting from Start game and the Players page stay."))
 MS_PICK(ui_language, kMultiplayer, L10N_MARK("Mod language"),
         L10N_MARK("The language of the mod's own text. Automatic follows your Windows display language. It applies the next "
                   "time you start the game."),

@@ -1505,9 +1505,8 @@ msgid "Hide"
 msgstr "Скрыть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Hide the Multiplayer menu button"
-msgstr "Скрыть кнопку меню «Мультиплеер»"
+msgid "Hide Join a game in the main menu"
+msgstr ""
 
 #: src/ui/voice_panel.cpp
 #, fuzzy
@@ -2979,9 +2978,8 @@ msgid "Takes effect at the next session."
 msgstr "Вступит в силу в следующей сессии."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
-msgstr "Убирает кнопку «Мультиплеер» из главного меню. Применяется при следующем запуске игры."
+msgid "Takes our line off the main menu. Hosting from Start game and the Players page stay."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

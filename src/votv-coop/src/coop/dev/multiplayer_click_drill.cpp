@@ -9,6 +9,7 @@
 #include "ui/native_pointer.h"
 #include "ui/server_browser_actions.h"
 #include "ui/server_browser_native.h"
+#include "ui/multiplayer_menu.h"
 #include "ui/server_browser_surface.h"
 #include "ue_wrap/core/log.h"
 
@@ -136,6 +137,10 @@ void Tick(void* button) {
         case Step::Aim: {
             // The first click needs the browser closed, every later one needs it open.
             const bool open = ui::server_browser_surface::IsOpen();
+            if (g_target == Target::Multiplayer && coop::multiplayer_menu::IsLineHidden()) {
+                Finish(RV::Outcome::Invalid, "multiplayer_menu_off is on: there is no Join a game button to click");
+                return;
+            }
             if (g_target == Target::Multiplayer && open) {
                 Finish(RV::Outcome::Invalid, "the browser was open before the click");
                 return;

@@ -638,7 +638,7 @@ void Start() {
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,
     // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a
-    // bounded retry. On by default; [coop] multiplayer_menu_off=1 disables it.
+    // bounded retry. [coop] multiplayer_menu_off=1 hides the Join a game line alone.
     coop::multiplayer_menu::Init();
     // The native surfaces' own release watches, queued for the game thread (the brush selftest runs when the menu is up).
     ui::native_surface::Init();
