@@ -127,7 +127,10 @@ void Playback::Stop() {
 bool Playback::SetThroughGame(bool on) {
     if (on == throughGame_) return true;
     throughGame_ = on;
-    if (!running_) return true;
+    if (!running_) {   // our own device had failed to open, so the playback never started
+        running_ = on || OpenDevice();
+        return running_;
+    }
     coop::voice::engine_play::EndAll();
     if (on) {
         CloseDevice();   // joins the callback: the rings are safe to reset after

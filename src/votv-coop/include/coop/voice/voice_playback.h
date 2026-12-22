@@ -49,7 +49,8 @@ public:
     bool running() const { return running_; }
 
     // Game thread: switch the output. Every open voice ends and every channel's stream state resets, then the miniaudio device closes
-    // (on) or opens on the configured device (off). False when that device failed to open.
+    // (on) or opens on the configured device (off). False when that device failed to open. A Start that failed on the device is
+    // made good here. Only between Start and Stop.
     bool SetThroughGame(bool on);
     bool ThroughGame() const { return throughGame_; }
 
