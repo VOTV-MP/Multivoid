@@ -163,9 +163,11 @@ bool Bake(Entry& e, double applyMs) {
     }
     // The skin's earlier files, of another pak stamp or another version, are no use now.
     const std::wstring prefix = std::wstring(e.name.begin(), e.name.end()) + L".v";
-    for (const auto& de : fs::directory_iterator(fs::path(e.path).parent_path(), ec)) {
+    for (fs::directory_iterator it(fs::path(e.path).parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::directory_entry& de = *it;
+        std::error_code entryEc;
         const std::wstring file = de.path().filename().wstring();
-        if (file.compare(0, prefix.size(), prefix) == 0 && de.path() != fs::path(e.path)) fs::remove(de.path(), ec);
+        if (file.compare(0, prefix.size(), prefix) == 0 && de.path() != fs::path(e.path)) fs::remove(de.path(), entryEc);
     }
     const double t2 = QpcMs();
     UE_LOGI("skin_thumbs: baked '%s' apply=%.1f shoot2=%.1f encode=%.1f bytes=%zu", e.name.c_str(), applyMs, t1 - t0, t2 - t1,
