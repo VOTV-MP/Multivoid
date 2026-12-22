@@ -17,6 +17,7 @@
 
 #include "atv_gate_drill_detail.h"   // co-located private header of the gate drill: ChooseAtv and CopyResolves
 #include "atv_riders_drill_detail.h"
+#include "atv_seat_picture.h"
 
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/dev/atv_riders_join_hold.h"
@@ -185,7 +186,7 @@ bool ClientArrive(Role me) {
 
 bool RunHost() {
     std::string t, why;
-    HostSetsNoon();   // before any join window: a joiner loads into the host's day
+    coop::dev::atv_seat_picture::SetNoon(&Aborted);   // before any join window: a joiner loads into the host's day
     if (coop::dev::atv_riders_arm::RunsFirstJoin() && !HostFirstJoin()) return false;
     if (!AwaitMark("c_ready", t, kJoinS) || !AwaitMark("o_ready", t, kJoinS)) return false;
     if (g_key.empty()) g_key = coop::dev::atv_gate_drill::detail::ChooseAtv();   // step 0 chose it when it ran

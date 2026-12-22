@@ -14,13 +14,16 @@
 // `playerHit` is where its capsule is parked and nothing in the BP says a visible body stands there.
 
 #include "atv_riders_drill_detail.h"
+#include "atv_seat_picture.h"
 
+#include "coop/dev/atv_riders_join_hold.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/actors/puppet.h"
+#include "ue_wrap/core/root_frame.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
@@ -28,6 +31,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace coop::dev::atv_riders_drill::detail {
@@ -36,19 +40,7 @@ namespace {
 namespace E = ue_wrap::engine;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
-
-// `p` from the root's place, in the root's axes (UE's rotation matrix of the root's FRotator, undone).
-FVector InRootFrame(const FVector& p, const FVector& root, const FRotator& rot) {
-    constexpr float kRad = 3.14159265358979f / 180.f;
-    const float sp = std::sin(rot.Pitch * kRad), cp = std::cos(rot.Pitch * kRad);
-    const float sy = std::sin(rot.Yaw * kRad), cy = std::cos(rot.Yaw * kRad);
-    const float sr = std::sin(rot.Roll * kRad), cr = std::cos(rot.Roll * kRad);
-    const float dx = p.X - root.X, dy = p.Y - root.Y, dz = p.Z - root.Z;
-    const FVector ax{cp * cy, cp * sy, sp};
-    const FVector ay{sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp};
-    const FVector az{-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp};
-    return {dx * ax.X + dy * ax.Y + dz * ax.Z, dx * ay.X + dy * ay.Y + dz * ay.Z, dx * az.X + dy * az.Y + dz * az.Z};
-}
+using ue_wrap::root_frame::InRootFrame;
 
 std::string Triple(const FVector& v) {
     char buf[64];
@@ -293,6 +285,22 @@ bool Seated(const SeatBody& b) {
 std::string Describe(const char* name, const SeatBody& b) {
     return std::string(name) + ": pelvis " + b.pelvis + " in the ATV's axes; thighs " + Num("%.0f", b.thighDeg[0]) + " and " +
            Num("%.0f", b.thighDeg[1]) + " degrees from horizontal";
+}
+
+// The kerfur that stands beside the ATV: its eid is the rider's once named, else the one the host marked at the fixture. Game thread.
+void* KerfurBeside() {
+    uint32_t eid = g_eid;
+    std::string mark;
+    if (!eid && PS::Peek("kerfur-eid", mark)) eid = static_cast<uint32_t>(std::strtoul(mark.c_str(), nullptr, 10));
+    return eid ? KerfurActorGt(eid) : nullptr;
+}
+
+// The picture of a judged seat; the watcher joined far from the ATV, so it is put beside it first.
+void PictureOfSeat(int step, const ue_wrap::FVector& pelvis) {
+    const char* const who = coop::dev::atv_riders_join_hold::RejoinedLife() ? "rejoined" : RoleName(MyRole());
+    coop::dev::atv_seat_picture::Take({g_key, std::string("atv-seat-") + who + "-step" + std::to_string(step) + "-pass",
+                                       MyRole() == kWatcher, &KerfurBeside, &Aborted},
+                                      pelvis);
 }
 
 }  // namespace

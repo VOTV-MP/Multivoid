@@ -1,4 +1,4 @@
-// coop/dev/atv_riders_drill_seat_shot.cpp -- the ATV riders drill's picture of a judged seat. A dev aid, never a part of the
+// coop/dev/atv_seat_picture.cpp -- see coop/dev/atv_seat_picture.h. A dev aid, never a part of the
 // verdict: the peer's camera is turned at the judged pelvis and one line, `rig: SHOT <label>`, tells the rig's watcher to take
 // a picture of this peer's window (the game's own in-process capture is black for 3D gameplay).
 
@@ -11,20 +11,21 @@
 // TeleportTo onto a computed offset. The ATV's front and rear are never stands: they lie on the axis of
 // the drill's drives. The watcher stays at its stand: nothing its later steps read depends on where it stands (they read
 // events). A seated peer has no controller and so no camera to turn: it takes no picture and says so. The host sets the
-// clock to noon at the drill's start (HostSetsNoon), so the pictures are taken in daylight.
+// clock to noon before the pictures (SetNoon), so they are taken in daylight.
 
 // Only a PASS is pictured: a FAIL ends the run at once (the rig kills the peers on it), so no picture follows one.
-// The label is `atv-seat-<role|rejoined>-step<N>-pass`, one per call site (the rejoined life names itself).
 
-#include "atv_riders_drill_detail.h"
+#include "atv_seat_picture.h"
 
-#include "coop/dev/atv_riders_join_hold.h"
+#include "coop/dev/atv_drive.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/stand_check.h"
 #include "coop/dev/set_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/teleport_client.h"
+
+#include "harness/autotest/peer_signal.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -36,15 +37,17 @@
 
 #include <atomic>
 #include <cmath>
-#include <cstdlib>
 #include <set>
 #include <string>
 #include <vector>
 
-namespace coop::dev::atv_riders_drill::detail {
+namespace coop::dev::atv_seat_picture {
 namespace {
 
+namespace AD = coop::dev::atv_drive;
 namespace E = ue_wrap::engine;
+namespace PS = harness::autotest::peer_signal;
+using AD::OnGt;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
@@ -56,6 +59,7 @@ constexpr float kEyeCm = 160.f;        // the stand's eye above the NavMesh floo
 constexpr float kSlipCm = 50.f;        // margin beyond the least clearance: the director's NavMesh query moves a stand up to 40 cm
 constexpr float kRouteEndCm = 150.f;   // a route to the ATV counts when it ends this near the ATV's own NavMesh point
 constexpr float kLandedCm = 40.f;      // the watcher has landed when it stands this near its stand
+constexpr float kEyeNearCm = 200.f;    // and its camera has come along when it is this near it
 constexpr float kTurnedDeg = 3.f;      // the camera has turned when its view is this near the wanted one
 constexpr int kWaitSteps = 50;         // 100 ms each: a picture that cannot be staged is given up, never held
 
@@ -124,9 +128,9 @@ std::string SightRefusal(void* me, void* atv, void* kerfur, const FVector& eye, 
 
 // The stand and the landing, on the game thread: false with `why` set when no stand was found or the teleport did not report.
 // One log line says the ATV's measurements and why each side was refused.
-bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, const char*& why) {
+bool LandBesideAtv(const Shot& shot, const FVector& aim, FVector& centre, const char*& why) {
     void* const me = AD::Me();
-    void* const atv = AD::Atv(g_key);
+    void* const atv = AD::Atv(shot.key);
     FVector root{}, origin{}, extent{};
     FRotator rot{};
     if (!me || !atv || !ue_wrap::atv::GetRootTransform(atv, root, rot)) {
@@ -151,7 +155,7 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
     const float halfWidth = std::fabs(sy) * extent.X + std::fabs(cy) * extent.Y;
     const float minLateral = halfWidth + kClearCm;
     const float lateral = minLateral + kSlipCm > kStandCm ? minLateral + kSlipCm : kStandCm;
-    void* const kerfur = kerfurEid ? KerfurActorGt(kerfurEid) : nullptr;
+    void* const kerfur = shot.other ? shot.other() : nullptr;
     std::string refused[2] = {"not tried", "not tried"};
     int pick = -1;
     // The director's RingStand tries the points round a centre, the ATV's front and rear among them, so the sides are the drill's
@@ -212,29 +216,27 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
 }
 
 // The watcher put on foot beside the ATV, once per life. False (said) when it could not be, or did not land.
-bool StageWatcher(const FVector& aim) {
+bool StageWatcher(const Shot& shot, const FVector& aim) {
     if (g_staged.load()) return true;
     FVector centre{};
     const char* why = nullptr;
     bool sent = false;
-    // The drill's kerfur stands beside the ATV: its eid is the rider's once named, else the one the host marked at the fixture.
-    uint32_t kerfurEid = g_eid;
-    std::string mark;
-    if (!kerfurEid && PS::Peek("kerfur-eid", mark)) kerfurEid = static_cast<uint32_t>(std::strtoul(mark.c_str(), nullptr, 10));
-    OnGt([&] { sent = LandBesideAtv(aim, kerfurEid, centre, why); });
+    OnGt([&] { sent = LandBesideAtv(shot, aim, centre, why); });
     if (!sent) {
         NoShot(why);
         return false;
     }
     for (int i = 0; i < kWaitSteps; ++i) {
-        if (Aborted()) return false;
-        FVector at{};
+        if (shot.aborted()) return false;
+        FVector at{}, eye{};
         bool read = false;
         OnGt([&] {
             void* const me = AD::Me();
             read = me && E::TryGetActorLocation(me, at);
+            eye = E::GetCameraLocation();
         });
-        if (read && Between(at, centre) <= kLandedCm) {
+        // The camera follows at its next update; aimed from where it was, it would look past the ATV.
+        if (read && Between(at, centre) <= kLandedCm && Between(eye, centre) <= kEyeNearCm) {
             UE_LOGI("atv-seat: the watcher stands beside the ATV at (%.0f,%.0f,%.0f) for the picture", centre.X, centre.Y,
                     centre.Z);
             g_staged.store(true);
@@ -248,9 +250,8 @@ bool StageWatcher(const FVector& aim) {
 
 }  // namespace
 
-void PictureOfSeat(int step, const FVector& aim) {
-    if (Aborted()) return;
-    if (MyRole() == kWatcher && !StageWatcher(aim)) return;
+void Take(const Shot& shot, const FVector& aim) {
+    if (shot.aborted() || (shot.stage && !StageWatcher(shot, aim))) return;
     FRotator want{};
     const char* why = nullptr;
     OnGt([&] {
@@ -274,7 +275,7 @@ void PictureOfSeat(int step, const FVector& aim) {
     // next update.
     bool turned = false;
     for (int i = 0; i < kWaitSteps && !turned; ++i) {
-        if (Aborted()) return;
+        if (shot.aborted()) return;
         FRotator view{};
         OnGt([&] { view = E::GetCameraRotation(); });
         turned = AngleDiffDeg(view.Yaw, want.Yaw) <= kTurnedDeg && AngleDiffDeg(view.Pitch, want.Pitch) <= kTurnedDeg;
@@ -284,21 +285,20 @@ void PictureOfSeat(int step, const FVector& aim) {
         NoShot("the camera did not turn at the pelvis");
         return;
     }
-    const std::string who = coop::dev::atv_riders_join_hold::RejoinedLife() ? "rejoined" : RoleName(MyRole());
-    UE_LOGI("rig: SHOT atv-seat-%s-step%d-pass", who.c_str(), step);
+    UE_LOGI("rig: SHOT %s", shot.label.c_str());
 }
 
-void HostSetsNoon() {
+void SetNoon(bool (*aborted)()) {
     bool set = false;
     for (int i = 0; i < kWaitSteps && !set; ++i) {
-        if (Aborted()) return;
+        if (aborted()) return;
         OnGt([&] { set = coop::dev::set_clock::ApplyTimeFraction(0.5f); });
         if (!set) PS::detail::SleepStep();   // the clock is not resolved yet
     }
     if (set)
-        UE_LOGI("atv-riders: the host set the clock to noon: the pictures are taken in daylight");
+        UE_LOGI("atv-seat: the host set the clock to noon: the pictures are taken in daylight");
     else
-        UE_LOGI("atv-riders: the host could not set the clock to noon: the pictures are taken at the save's hour");
+        UE_LOGI("atv-seat: the host could not set the clock to noon: the pictures are taken at the save's hour");
 }
 
-}  // namespace coop::dev::atv_riders_drill::detail
+}  // namespace coop::dev::atv_seat_picture
