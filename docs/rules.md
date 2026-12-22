@@ -113,8 +113,8 @@ rows are not listed one by one here.
     boost, the speakers, Voice range (the host's), and voices through the game's sound.
   - Interface: popups, other players' actions, skin changes, network stats, language, the two Hide
     rows, the mod's interface size and fonts.
-  - Nameplates: the style of the plate over another player (or none at all) and its parts, and whether
-    your own name shows above your head. `[?]`
+  - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
+    whether your own name shows above your head. `[?]`
 - **The host's rows** (Hosting, Co-op rules and Voice range) are for the host: a change is Applied
   with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
   Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a

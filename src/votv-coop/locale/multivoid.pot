@@ -1547,7 +1547,11 @@ msgid "Local network"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Makes the plates bigger or smaller, on your screen only."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2433,6 +2437,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Signal"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Size"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players/pause_players_details.cpp

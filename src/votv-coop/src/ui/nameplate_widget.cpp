@@ -50,7 +50,7 @@ constexpr int kViewportZ = 200;
 constexpr uint8_t kCollapsed = 1, kVisible = 3;
 
 // The margin is in window pixels, like the positions it clamps. The sizes of the plate's own parts are the composer's, in Slate
-// units times the size pref (the ui.scale row): the viewport's DPI scale turns them into pixels once.
+// units times 1.25 (`kPlayerPlateScale`) times the row (ui.plate.size): the viewport's DPI scale turns them into pixels once.
 constexpr float kMarginPx = 6.f;
 // A head this close to a viewport edge may push the plate past it, so its size is asked of Slate; elsewhere it is not.
 constexpr float kEdgeBandPx = 300.f;
@@ -84,7 +84,7 @@ Plate g_plates[kMaxSlots];
 uint64_t g_buildRetryMs[kMaxSlots] = {};    // per slot: the steady-clock time before which no build is tried
 int g_buildFails[kMaxSlots] = {};           // per slot: builds that failed in a row since the style or the world last changed
 coop::nameplate::Snapshot g_snap;           // game thread only: too large to sit on the stack every tick
-float g_sizePref = 0.f;                     // the ui.scale row as last resolved; 0 = not read yet
+float g_sizePref = 0.f;                     // the ui.plate.size row as last resolved; 0 = not read yet
 coop::plate_style::PlateSpec g_spec;        // the style rows as last resolved, with g_sizePref
 bool g_off = false;                          // the style is Off: no plate is drawn; read with g_spec
 std::atomic<bool> g_rebuildPending{false};  // set by the rows' subscriber; the next Tick takes it
@@ -127,7 +127,7 @@ bool Build(Plate& p, bool say) {
     void* const outer = E::GetWorldContext();   // the GameInstance: the widget outlives no world, but is no world's child
     void* const root = outer ? NS::Spawn(P::name::UserWidgetClass, outer) : nullptr;
     void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
-    if (!root || !tree || !NC::Build(p.composed, tree, nullptr, g_spec, g_sizePref)) {
+    if (!root || !tree || !NC::Build(p.composed, tree, nullptr, g_spec, NC::kPlayerPlateScale * g_sizePref)) {
         if (say) UE_LOGW("nameplate_widget: a plate did not build (root=%p tree=%p)", root, tree);
         return false;
     }
@@ -281,7 +281,7 @@ void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
 void SubscribeStyleRows() {
     namespace CR = coop::config_registry;
     namespace CF = coop::config;
-    CF::Subscribe(CR::rows::ui_scale, &OnStyleChanged);
+    CF::Subscribe(CR::rows::ui_plate_size, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_preset, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_name_font, &OnStyleChanged);
     CF::Subscribe(CR::rows::ui_plate_name_colour, &OnStyleChanged);
@@ -307,7 +307,7 @@ void Tick() {
     static const bool sSubscribed = (SubscribeStyleRows(), true);
     (void)sSubscribed;
     if (g_sizePref <= 0.f || g_rebuildPending.exchange(false, std::memory_order_acquire)) {
-        const float size = coop::config::ResolveFloat(coop::config_registry::rows::ui_scale);
+        const float size = coop::config::ResolveFloat(coop::config_registry::rows::ui_plate_size);
         g_off = coop::plate_style::CurrentPreset() == coop::plate_style::PresetId::Off;
         // Off has no spec to read; g_spec stays what the plates that exist were built from.
         const coop::plate_style::PlateSpec spec = g_off ? g_spec : coop::plate_style::Current();

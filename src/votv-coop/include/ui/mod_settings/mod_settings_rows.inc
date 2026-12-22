@@ -118,8 +118,7 @@ MS_CHECK(multiplayer_menu_off, kInterface, L10N_MARK("Hide Join a game in the ma
 MS_CHECK(ui_hide_thanks, kInterface, L10N_MARK("Hide the thanks list in the main menu"),
          L10N_MARK("Takes the list of people behind Multivoid off the main menu."))
 MS_FLOAT(ui_scale, kInterface, L10N_MARK("Mod interface size"),
-         L10N_MARK("Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your "
-                   "screen."),
+         L10N_MARK("Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."),
          0.75, 1.75, 2)
 MS_FLOAT(ui_chat_size, kInterface, L10N_MARK("Chat text size"),
          L10N_MARK("Makes the text of the chat bigger or smaller, on your screen only."),
@@ -162,5 +161,7 @@ MS_CHECK_KEPT(ui_plate_bubble, kNameplates, L10N_MARK("Chat bubble"),
 MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
                    L10N_MARK("A dark box behind the plate, for bright ground."),
                    OptionsPlateBackdrop)
+MS_FLOAT(ui_plate_size, kNameplates, L10N_MARK("Size"),
+         L10N_MARK("Makes the plates bigger or smaller, on your screen only."), 0.75, 1.75, 2)
 MS_CHECK(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))

@@ -25,7 +25,9 @@
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_values.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 
 namespace ui::mod_settings {
@@ -42,13 +44,14 @@ namespace FIO = ue_wrap::field_io;
 namespace WC  = ue_wrap::widget_click;
 
 constexpr size_t kNone = static_cast<size_t>(-1);
-constexpr float kPreviewScale = 2.f;       // the preview plate is drawn at twice the plate over a player
-constexpr float kPreviewPx = 190.f;        // the preview's height: a plate at that size with its stats, and the caption
+constexpr float kPreviewScale = 2.f;       // the preview plate's scale at the size row's 1; it grows with the row as a player's does
+constexpr float kPreviewPx = 190.f;        // the preview's height at size 1 (a plate with its stats and the caption); a bigger size adds to it
 constexpr int32_t kButtonPage = 3;         // the slot's variableType whose page is a button
 
-// The table's places of the style row and the ten Custom rows, in PS::Element order.
+// The table's places of the style row, the size row and the Custom rows, in PS::Element order.
 struct Places {
     size_t preset = kNone;
+    size_t size = kNone;
     size_t element[PS::kElementCount];
     bool   found = false;
 };
@@ -71,13 +74,17 @@ const Places& Where() {
                 w.preset = i;
                 ++seen;
             }
+            if (entries[i].row == CR::rows::ui_plate_size.row) {
+                w.size = i;
+                ++seen;
+            }
             for (int k = 0; k < PS::kElementCount; ++k)
                 if (entries[i].row == rows[k]) {
                     w.element[k] = i;
                     ++seen;
                 }
         }
-        w.found = seen == 1 + PS::kElementCount;
+        w.found = seen == 2 + PS::kElementCount;
         return w;
     }();
     return p;
@@ -96,6 +103,7 @@ bool g_gateOff = false;     // the dev red arm: a closed row stays enabled, so i
 ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_caption, g_holder, g_outer;
 bool                  g_captionNone = false;   // the caption says that no plate is shown
 NC::Composed          g_plate;          // the preview plate's widgets
+float                 g_plateScale = 0.f;    // the size row the preview plate was built at
 bool                  g_plateSaid = false;   // a failed build was said once
 
 // The value the player sees in a row: what is staged for it, else what the config holds.
@@ -154,6 +162,9 @@ NC::PlateData Sample(const char* nick) {
     return d;
 }
 
+// The size row as shown, what the preview plate is scaled by.
+float ShownSize() { return std::strtof(Shown(Where().size).c_str(), nullptr); }
+
 const char* CaptionText(bool none) {
     return none ? l10n::T("No nameplates are shown.") : l10n::T("Preview (enlarged)");
 }
@@ -175,10 +186,13 @@ void Preview() {
         return;
     }
     const PS::PlateSpec spec = ShownSpec();
-    if (!g_plate.root || !(spec == g_plate.spec)) {
+    const float size = ShownSize();
+    if (!g_plate.root || !(spec == g_plate.spec) || size != g_plateScale) {
         if (g_plate.root) U::RemoveChild(holder, g_plate.root);
         g_plate = NC::Composed{};
-        if (!NC::Build(g_plate, outer, holder, spec, kPreviewScale)) {
+        g_plateScale = size;
+        if (void* const box = g_previewBox.Get()) U::SetSizeBoxHeight(box, kPreviewPx * std::max(1.f, size));
+        if (!NC::Build(g_plate, outer, holder, spec, kPreviewScale * size)) {
             if (!g_plateSaid) UE_LOGW("%s: the preview plate did not build", kTag);
             g_plateSaid = true;
             g_plate = NC::Composed{};
@@ -269,6 +283,10 @@ bool ElementState(const Entry& e, RowState& out) {
     if (!w.found) return false;
     size_t n = 0;
     const size_t index = static_cast<size_t>(&e - Entries(n));
+    if (index == w.size) {   // open for every style but Off; closed, it keeps what is staged for it
+        out = {true, (g_inPass ? g_passId : ShownPreset()) != PS::PresetId::Off, true, nullptr};
+        return true;
+    }
     if (!IsElement(index)) return false;
     out = {true, true, true, nullptr};
     const PS::PresetId id = g_inPass ? g_passId : ShownPreset();
@@ -280,7 +298,7 @@ bool ElementState(const Entry& e, RowState& out) {
 
 void OnStaged(size_t index) {
     const Places& w = Where();
-    if (!w.found || (index != w.preset && !IsElement(index))) return;
+    if (!w.found || (index != w.preset && index != w.size && !IsElement(index))) return;
     EnableCopy();
     Preview();
     if (index == w.preset) ApplyStates();   // the eleven rows open or close with the style
@@ -298,7 +316,7 @@ static void ApplyAlong(bool* shows) {
     void* const settings = sec.settings.Get();
     if (!w.found || !settings) return;
     const auto rowShown = [&](size_t i) { return i != kNone && sec.vis[i] != 0 && sec.vis[i] != kCollapsedVis + 1; };
-    bool any = rowShown(w.preset);
+    bool any = rowShown(w.preset) || rowShown(w.size);
     for (size_t e : w.element) any = any || rowShown(e);
     bool copyShown = true;
     if (!sec.filterQuery.empty()) {

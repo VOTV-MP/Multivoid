@@ -348,6 +348,10 @@ CFG_ENUM_FAILCLOSED(ui_plate_backdrop, "ui.plate.backdrop", "ui", "off", "off|bo
     "Custom plate: off = no background, box = the game's dark box behind the plate.")
 CFG_SCOPE(ui_plate_backdrop, Machine)
 CFG_PLACE(ui_plate_backdrop, Settings)
+CFG_FLOAT(ui_plate_size, "ui.plate.size", "ui", 1.0f, 0.75, 1.75, nullptr,
+    "The size of the floating plates over other players, for you only, in every style: 1 is the plate's own size.")
+CFG_SCOPE(ui_plate_size, Machine)
+CFG_PLACE(ui_plate_size, Settings)
 CFG_FLOAT(ui_chat_size, "ui.chat.size", "ui", 1.0f, 0.75, 2.0, nullptr,
     "The size of the chat's text, for this player only: 1 is the base size.")
 CFG_SCOPE(ui_chat_size, Machine)

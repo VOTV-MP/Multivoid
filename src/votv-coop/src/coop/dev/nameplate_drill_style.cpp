@@ -13,6 +13,7 @@
 #include "coop/player/plate_style.h"
 #include "coop/player/players_registry.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/nameplate_compose.h"
 
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/log.h"
@@ -313,7 +314,7 @@ bool CheckElements(const ui::nameplate_widget::Parts& p, const PS::PlateSpec& sp
             if (!p.barFill || collapsed) return Why(why, n, "the bar is not shown at %d", hp);
             float width = 0.f;
             if (!U::SizeBoxWidthOverride(p.barFill, width)) { invalid = true; return Why(why, n, "the bar fill's width could not be read"); }
-            const float scale = CF::ResolveFloat(CR::rows::ui_scale);
+            const float scale = ui::nameplate_compose::kPlayerPlateScale * CF::ResolveFloat(CR::rows::ui_plate_size);
             const float want = static_cast<float>(hp) * 0.8f * scale;
             if (std::fabs(width - want) > kFillTolPx) {
                 std::snprintf(why, n, "the bar fill is %.1f wide, %d%% of the bar is %.1f", static_cast<double>(width), hp,

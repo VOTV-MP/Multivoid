@@ -17,6 +17,10 @@
 
 namespace ui::nameplate_compose {
 
+// A plate over a player, at the size row's 1, is built at this scale: the look the plates had at ui.scale's default before they had
+// a size of their own. The settings preview has a scale of its own.
+inline constexpr float kPlayerPlateScale = 1.25f;
+
 // What one plate shows of a player. Plain values: the caller fills it from its own source (the snapshot, or the preview's
 // sample).
 enum class Voice : uint8_t { Idle, Speaking, Muted };   // Idle draws nothing; Muted is muted or voice off

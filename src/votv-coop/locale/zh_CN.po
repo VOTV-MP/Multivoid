@@ -1803,9 +1803,14 @@ msgstr "本地网络"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
+#| msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
 msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和名牌调大或调小。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Makes the plates bigger or smaller, on your screen only."
+msgstr "放大或缩小名牌，只在你的屏幕上。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2890,6 +2895,11 @@ msgstr "显示除房主外没有其他人的服务器。"
 #, fuzzy
 msgid "Signal"
 msgstr "信号"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Size"
+msgstr "大小"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players/pause_players_details.cpp
 #, fuzzy

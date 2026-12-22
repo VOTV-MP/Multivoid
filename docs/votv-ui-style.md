@@ -373,8 +373,9 @@ borrows the HUD's own pieces: its terminal face, its stat icons and its text sha
   preset and in a Custom plate that picks the green and red colours; every other style uses the white and orange ramp or
   the fixed red. `[?]` the three greens and yellows are ours, not measured from the game.
 - **Fonts.** The name and the health text use the game's menu font (`font_ui`) or the terminal font (`font_terminal`,
-  FSEX300) as the style says, at 16 Slate units times the interface size row; the hunger and sleep numbers always use the
-  terminal face with the HUD's (1.5, 1.5) black shadow. The name keeps a 1 px black outline.
+  FSEX300) as the style says, at 16 Slate units times 1.25 (`kPlayerPlateScale`) times the nameplate size row
+  (`ui.plate.size`) `[?]`; the hunger and sleep numbers always use the terminal face with the HUD's (1.5, 1.5) black
+  shadow. The name keeps a 1 px black outline.
 - **Icons.** Hunger and sleep draw `icon_hunger` and `icon_stamina` at 12 units, tinted as above; the voice icon draws
   `camSound` while the player is heard and `camSoundNo` when they are muted or have voice off, 16 units. They are HUD
   assets, loaded by path where the HUD is not resident (the main menu, for the settings preview).

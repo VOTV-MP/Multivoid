@@ -36,7 +36,7 @@ using ue_wrap::FVector2D;
 // ESlateVisibility: Collapsed takes no room and draws nothing; HitTestInvisible draws and never takes a click.
 constexpr uint8_t kCollapsed = 1, kVisible = 3;
 
-// Sizes are Slate units at the base, times the size pref (the viewport's DPI scale supplies the resolution).
+// Sizes are Slate units at the base, times the plate's scale (the viewport's DPI scale supplies the resolution).
 constexpr float kBasePx = 14.08f;        // the plate's 16, at 0.88
 constexpr float kWrapPx = 240.f;
 constexpr float kGapPx = 4.f;            // between the bubble and the nick

@@ -1200,8 +1200,11 @@ msgstr "[[Loading the world...]]"
 msgid "Local network"
 msgstr "[[Local network]]"
 
-msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgstr "[[Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
+msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
+msgstr "[[Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen.]]"
+
+msgid "Makes the plates bigger or smaller, on your screen only."
+msgstr "[[Makes the plates bigger or smaller, on your screen only.]]"
 
 msgid "Makes the text of the chat bigger or smaller, on your screen only."
 msgstr "[[Makes the text of the chat bigger or smaller, on your screen only.]]"
@@ -1880,6 +1883,9 @@ msgstr "[[Shows servers with nobody in them but the host.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
+
+msgid "Size"
+msgstr "[[Size]]"
 
 msgid "Skin"
 msgstr "[[Skin]]"

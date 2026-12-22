@@ -1815,9 +1815,14 @@ msgstr "Локальная сеть"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
-msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
+#| msgid "Makes the mod's own menus and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgid "Makes the mod's own menus bigger or smaller, on top of the automatic scale for your screen."
 msgstr "Делает меню, чат и таблички с именами мода крупнее или мельче, поверх автоматического масштаба под ваш экран."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Makes the plates bigger or smaller, on your screen only."
+msgstr "Делает таблички крупнее или мельче, только на вашем экране."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2912,6 +2917,11 @@ msgstr "Показывает серверы, на которых никого н
 #, fuzzy
 msgid "Signal"
 msgstr "Сигнал"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Size"
+msgstr "Размер"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
