@@ -860,6 +860,14 @@ msgid "Building is done by the host for now."
 msgstr "Пока строит только хост."
 
 #: src/coop/config/setting_words.cpp
+msgid "By game mode"
+msgstr "По режиму игры"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
+msgstr "По режиму игры: игроки получают меню песочницы только в играх режима «Песочница». Да: меню песочницы, предметы, очки, события, которые не могут испортить сохранение, и телепорт к вам, в любом режиме. Нет: ничего из этого. Для отдельного игрока решение можно принять на странице «Игроки»."
+
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "By the date"
 msgstr "По дате"
@@ -1714,11 +1722,6 @@ msgstr "Разрешить игрокам использовать читы"
 msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr "Разрешить подключаться игрокам, чья сборка Multivoid отличается от серверной -- неофициальная сборка, когда сервер работает на официальной, и официальная, когда сервер работает на изменённой. Действует для следующих подключений; игроки, уже находящиеся на сервере, остаются."
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
-msgstr "Позволяет игрокам этой игры пользоваться читерскими инструментами хоста: спавнить предметы, добавлять и убирать очки и запускать события. Их запросы отправляются хосту, который проверяет и выполняет каждый из них; собственные инструменты хоста всегда принадлежат только ему. Пока опция включена, игроки видят «Предметы», «Экономика» и «События» в разделе «Инструменты игрока», каждое использование записывается на компьютере хоста и показывается в его чате, игрокам предлагаются только безопасные события и никаких взрывчатых веществ, а сюжетные события и всё, что перемещает игроков, остаются только за хостом. По умолчанию выключено."
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
@@ -1979,7 +1982,7 @@ msgstr "Никогда"
 msgid "New code"
 msgstr "Новый код"
 
-#: src/ui/server_browser_pane.cpp
+#: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "No"
 msgstr "Нет"
@@ -3460,11 +3463,6 @@ msgstr "Хост не разрешил читы."
 msgid "The host has not allowed you to use the printer"
 msgstr "Хост не разрешил вам пользоваться принтером"
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "The host has not given you the cheat tools."
-msgstr "Хост не выдал вам чит-инструменты."
-
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
 msgid "The host is printing your model."
@@ -4238,7 +4236,7 @@ msgstr "Неверный пароль."
 msgid "Yellow"
 msgstr "Жёлтый"
 
-#: src/ui/server_browser_pane.cpp
+#: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Yes"
 msgstr "Да"

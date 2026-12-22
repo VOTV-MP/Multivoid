@@ -75,13 +75,13 @@ MS_PICK(ui_language, kMultiplayer, L10N_MARK("Mod language"),
 
 // The Server section: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT (row, section[, options]) are a host's rules of the game, the
 // labelled server rows of the registry: label and description are the registry's own, and a change is written as /set writes it.
-// ENUM is a combo over an enum row, METRES a combo of distances over a float row (its token is centimetres), PICK a combo over a
-// string row (the host reads its own choice, not the session's), TEXT a text box.
+// ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances over a float row (its token is
+// centimetres), PICK a combo over a string row (the host reads its own choice, not the session's), TEXT a text box.
 // server_rows_gate.py keeps these lines and the registry's labelled server rows the same set.
 MS_SECTION(kServer, L10N_MARK_C("settings section", "Multiplayer: Server"))
 MS_SERVER_ENUM(net_max_players, kServer, OptionsPlayerLimit)
 MS_SERVER_CHECK(net_allow_other_builds, kServer)
-MS_SERVER_CHECK(net_allow_player_cheats, kServer)
+MS_SERVER_ENUM(net_allow_player_cheats, kServer, OptionsCheats)
 MS_SERVER_ENUM(world_sleep_speedup, kServer, OptionsSleep)
 MS_SERVER_METRES(voice_distance_cm, kServer, OptionsRange)
 MS_SERVER_CHECK(net_hunger_shared, kServer)

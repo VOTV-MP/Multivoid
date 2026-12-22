@@ -60,6 +60,8 @@ std::string ReadLiveIniValue(const char* key, const char* def, IniScan* scanOut,
                              IniFault* faultOut);
 int LookupTriStateAtPath(const std::wstring& path, const char* key);
 int ScanWithInjectedFailure(int failAfterLines);
+// A flag word as every reader takes it: 1 for 1/true/yes/on, -1 for 0/false/no/off, 0 for anything else.
+int FlagVerdict(const std::string& raw);
 bool FlagFromRaw(const config_registry::Row* row, bool have, const std::string& raw);
 long IntFromRaw(const config_registry::Row* row, bool have, const std::string& raw);
 float FloatFromRaw(const config_registry::Row* row, bool have, const std::string& raw);
@@ -117,6 +119,10 @@ std::string NormalizeValue(const char* value, bool trimEdges);
 std::string QuoteIniValueIfNeeded(const std::string& safe, bool stringRow);
 // The one locked ini write: takes IniMutex, writes `key=value` into the ini at `path`.
 bool WriteIniKeyAtPath(const std::wstring& path, const char* key, const char* value);
+// The token an old flag word of net.allow_player_cheats is rewritten as, "yes" or "no"; null when the stored value
+// is a token already or is no flag word (the fail-closed read refuses the latter). Pure.
+const char* CheatRowWordFor(const std::string& stored);
+
 // The one locked line removal: takes IniMutex, drops every `key` line from the ini at `path`.
 // `removed` is their count; false when the file could not be read or rewritten (nothing lost),
 // true when it is absent or had no such line.

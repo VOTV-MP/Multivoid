@@ -12,6 +12,7 @@
 #include "coop/session/local_grants.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/world/game_mode.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -46,7 +47,10 @@ Arm ExpectNow() {
 
 // Whether `arm` expects this peer to hold the projected node `n`.
 bool Expects(Arm arm, bool host, G::Projected n) {
-    if (n == G::Projected::Cheats) return true;   // granted by default; no arm withholds it
+    // The cheats rights follow the setting's default, which no arm changes: the host holds both, a client the Sandbox
+    // menu in a Sandbox world alone.
+    if (n == G::Projected::Cheats) return host;
+    if (n == G::Projected::SandboxMenu) return host || ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
     if (host) return !(arm == Arm::HostDeny && n == G::Projected::Hud);
     return arm == Arm::Grant && n == G::Projected::Hud;
 }

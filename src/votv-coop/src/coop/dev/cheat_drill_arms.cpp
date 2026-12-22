@@ -3,6 +3,7 @@
 // and judges each arm from its own counts; the client's half sends the requests and judges each answer.
 
 #include "coop/cheats/cheat_request.h"
+#include "coop/cheats/cheat_rights.h"
 #include "coop/cheats/self_teleport.h"
 #include "coop/commands/command_sync.h"
 #include "coop/dev/cheat_drill_raw.h"
@@ -11,9 +12,9 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/permissions/grants_core.h"
-#include "coop/permissions/permission_host.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/session/local_grants.h"
 #include "coop/session/teleport_client.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
@@ -56,7 +57,7 @@ std::string ClientGuid(coop::net::Session& s) {
     return s.ProvedGuidForSlotWithToken(1, coop::roster_ledger::Get(1).bornGeneration);
 }
 bool ClientHoldsRight(coop::net::Session& s) {
-    return coop::permissions::host::Allows(ClientGuid(s), RightEntry().node, RightEntry().defaultGranted, false);
+    return coop::cheats::rights::RightsOfId(ClientGuid(s), false).cheats;
 }
 
 // Stage arm `arm`: its baselines and, where it needs one, its setup. True when the client may be told to go.
@@ -277,8 +278,7 @@ void ClientArmTick(coop::net::Session& s) {
         break;
     case 4:   // K: the host withheld the right
         if (g.sub == 1) {
-            if (!CH::ReadClientRights().mine) {
-                if (CH::ReadClientRights().Open()) { ClientFail(A, "the panes offer the cheats while the right is withheld"); return; }
+            if (!coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats)) {
                 Step();
             } else if (Timed(20000)) {
                 ClientInvalid(A, "the host's withheld right never reached this client");

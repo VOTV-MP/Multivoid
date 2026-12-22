@@ -1,14 +1,61 @@
 // coop/permissions/permissions_cases_grants.cpp -- the checks of coop/permissions/grants_core.h: the
-// bit's read rule across serials and roles, the recompute rule at its edges, the expiry merge, and
-// the table's defaults.
+// bit's read rule across serials and roles, the recompute rule at its edges, the expiry merge, the
+// table's defaults, and the whole table of the two cheats rights.
 
 #include "coop/permissions/grants_core.h"
 #include "coop/permissions/permissions_selftest.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace coop::permissions {
+namespace {
+
+// The two cheats rights for every answer of the host's, row and world.
+void RunCheatRightsCases(CheckSink& sink) {
+    namespace G = grants;
+    using Row = G::CheatRow;
+    using Own = G::OwnAnswer;
+    struct Unset {
+        Row row;
+        bool sandbox, menu, cheats;
+    };
+    constexpr Unset kUnset[] = {
+        {Row::ByMode, true, true, false}, {Row::ByMode, false, false, false},
+        {Row::Yes, true, true, true},     {Row::Yes, false, true, true},
+        {Row::No, true, false, false},    {Row::No, false, false, false},
+    };
+    bool unset = true, allowed = true, denied = true, owner = true, oneOutside = true;
+    for (const Unset& c : kUnset) {
+        const G::CheatRights u = G::DecideCheatRights(false, Own::Unset, c.row, c.sandbox);
+        const G::CheatRights a = G::DecideCheatRights(false, Own::Allowed, c.row, c.sandbox);
+        const G::CheatRights d = G::DecideCheatRights(false, Own::Denied, c.row, c.sandbox);
+        const G::CheatRights o = G::DecideCheatRights(true, Own::Denied, c.row, c.sandbox);
+        unset = unset && u.sandboxMenu == c.menu && u.cheats == c.cheats;
+        allowed = allowed && a.sandboxMenu && a.cheats;
+        denied = denied && !d.sandboxMenu && !d.cheats;
+        owner = owner && o.sandboxMenu && o.cheats;
+        // A spawn-menu ATV asks the menu's right in every world: outside Sandbox it must be the cheats right.
+        if (!c.sandbox)
+            oneOutside = oneOutside && u.sandboxMenu == u.cheats && a.sandboxMenu == a.cheats && d.sandboxMenu == d.cheats;
+    }
+    sink.Check(unset, "grants: with no answer of the host's, the row and the world's mode decide the cheats rights");
+    sink.Check(allowed, "grants: a player the host allowed has both cheats rights, whatever the row and the world");
+    sink.Check(denied, "grants: a player the host refused has neither cheats right, whatever the row and the world");
+    sink.Check(owner, "grants: the host has both cheats rights whatever is set");
+    sink.Check(oneOutside, "grants: outside a Sandbox world the two cheats rights are one");
+    sink.Check(G::CheatRowOfToken("yes") == Row::Yes && G::CheatRowOfToken("by_mode") == Row::ByMode &&
+                   G::CheatRowOfToken("no") == Row::No && G::CheatRowOfToken("1") == Row::No &&
+                   G::CheatRowOfToken("") == Row::No,
+               "grants: a token names its row, and anything else is No");
+    const G::Entry& menu = G::kProjected[static_cast<size_t>(G::Projected::SandboxMenu)];
+    const G::Entry& cheats = G::kProjected[static_cast<size_t>(G::Projected::Cheats)];
+    sink.Check(std::string_view(menu.node) == cheats.node && menu.origin == G::Origin::SharedNode,
+               "grants: the Sandbox menu's bit is of the cheats node and declares none");
+}
+
+}  // namespace
 
 void RunGrantsCases(CheckSink& sink) {
     namespace G = grants;
@@ -41,8 +88,10 @@ void RunGrantsCases(CheckSink& sink) {
 
     bool defaultsRight = true;
     for (size_t i = 0; i < static_cast<size_t>(G::Projected::Count); ++i)
-        if (G::kProjected[i].defaultGranted != (i == static_cast<size_t>(G::Projected::Cheats))) defaultsRight = false;
-    sink.Check(defaultsRight, "grants: every projected node is denied by default but the cheats right");
+        if (G::kProjected[i].defaultGranted) defaultsRight = false;
+    sink.Check(defaultsRight, "grants: every projected node is denied by default");
+
+    RunCheatRightsCases(sink);
 }
 
 }  // namespace coop::permissions

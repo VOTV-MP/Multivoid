@@ -778,6 +778,14 @@ msgid "Building is done by the host for now."
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
+msgid "By game mode"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
+msgstr ""
+
+#: src/coop/config/setting_words.cpp
 msgid "By the date"
 msgstr ""
 
@@ -1472,10 +1480,6 @@ msgstr ""
 msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
 msgstr ""
@@ -1687,7 +1691,7 @@ msgstr ""
 msgid "New code"
 msgstr ""
 
-#: src/ui/server_browser_pane.cpp
+#: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 msgid "No"
 msgstr ""
 
@@ -2892,10 +2896,6 @@ msgstr ""
 msgid "The host has not allowed you to use the printer"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
-msgid "The host has not given you the cheat tools."
-msgstr ""
-
 #: src/coop/props/printer_job_client.cpp
 msgid "The host is printing your model."
 msgstr ""
@@ -3527,7 +3527,7 @@ msgstr ""
 msgid "Yellow"
 msgstr ""
 
-#: src/ui/server_browser_pane.cpp
+#: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 msgid "Yes"
 msgstr ""
 

@@ -847,6 +847,14 @@ msgid "Building is done by the host for now."
 msgstr "目前建造由房主负责。"
 
 #: src/coop/config/setting_words.cpp
+msgid "By game mode"
+msgstr "按游戏模式"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one player on the Players page."
+msgstr "按游戏模式：玩家只在沙盒游戏中获得沙盒菜单。是：在任何模式中都可使用沙盒菜单、物品、点数、不会损坏存档的事件，以及传送到你身边。否：以上都没有。你可以在“玩家”页面为单个玩家单独决定。"
+
+#: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "By the date"
 msgstr "按日期"
@@ -1696,11 +1704,6 @@ msgstr "允许玩家使用作弊"
 msgid "Let players whose Multivoid build differs from this server's join: an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr "允许 Multivoid 版本与这个服务器不同的玩家加入——服务器运行官方版本时允许非官方版本，服务器运行修改版时允许官方版本。对之后加入的人生效；已在房间里的玩家不受影响。"
 
-#: include/coop/config/config_registry_rows.inc
-#, fuzzy
-msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
-msgstr "允许本局游戏中的玩家使用房主的作弊工具：生成物品、增减点数和触发事件。他们的请求会发送给房主，由房主检查并逐条执行；房主自己的工具始终只属于房主。开启后，玩家会在「玩家工具」下看到物品、经济和事件，每次使用都会记录在房主的电脑上并显示在聊天里；玩家只能使用安全事件，不能使用爆炸物，剧情事件和任何会移动玩家的操作仍只有房主能用。默认关闭。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Lets the server list show your name beside the server you are in, and a name search find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
@@ -1958,7 +1961,7 @@ msgstr "从不"
 msgid "New code"
 msgstr "新的加入码"
 
-#: src/ui/server_browser_pane.cpp
+#: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "No"
 msgstr "否"
@@ -3422,11 +3425,6 @@ msgstr "房主没有允许作弊。"
 msgid "The host has not allowed you to use the printer"
 msgstr "房主没有允许你使用打印机"
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "The host has not given you the cheat tools."
-msgstr "房主没有给你作弊工具。"
-
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
 msgid "The host is printing your model."
@@ -4199,7 +4197,7 @@ msgstr "密码错误。"
 msgid "Yellow"
 msgstr "黄色"
 
-#: src/ui/server_browser_pane.cpp
+#: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Yes"
 msgstr "是"

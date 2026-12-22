@@ -1,0 +1,84 @@
+// coop/cheats/cheat_rights.cpp -- see coop/cheats/cheat_rights.h.
+
+#include "coop/cheats/cheat_rights.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/session.h"
+#include "coop/permissions/permission_host.h"
+#include "coop/player/roster_ledger.h"
+#include "ue_wrap/world/game_mode.h"
+
+#include <atomic>
+
+namespace coop::cheats::rights {
+namespace {
+
+namespace G  = coop::permissions::grants;
+namespace PH = coop::permissions::host;
+
+// Whether the running world's mode is Sandbox, as the last Moved() read it. The mode, not the game's cheat gate, which
+// also answers for a flying player.
+std::atomic<bool> g_sandbox{false};
+std::atomic<bool> g_rowMoved{true};
+
+void OnRowChanged() { g_rowMoved.store(true, std::memory_order_release); }
+
+// The setting as the table reads it. A value that is no token, or a file that cannot be read, is "no".
+G::CheatRow Row() {
+    std::string token;
+    if (coop::config::ResolveFailClosed(coop::config_registry::rows::net_allow_player_cheats, token) !=
+        coop::config::FailClosedRead::Value)
+        return G::CheatRow::No;
+    return G::CheatRowOfToken(token);
+}
+
+// What the host said about this player, as the permission model answers for him, groups and wildcards included. The
+// model gives the caller's default only when nothing is set, so two defaults that disagree mean unset. A broken store
+// refuses whatever the default, so it reads as denied.
+G::OwnAnswer OwnAnswerOf(const std::string& id) {
+    const char* const node = G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
+    const bool orNo = PH::Allows(id, node, false, false);
+    const bool orYes = PH::Allows(id, node, true, false);
+    if (orNo != orYes) return G::OwnAnswer::Unset;
+    return orNo ? G::OwnAnswer::Allowed : G::OwnAnswer::Denied;
+}
+
+G::CheatRights Decide(const std::string& id, bool owner, bool askNode) {
+    // The host is answered before any entry is read: neither the setting nor a group's deny binds him.
+    if (owner) return G::DecideCheatRights(true, G::OwnAnswer::Unset, G::CheatRow::No, false);
+    if (id.empty()) return {};
+    const G::OwnAnswer own = askNode ? OwnAnswerOf(id) : G::OwnAnswer::Unset;
+    return G::DecideCheatRights(false, own, Row(), g_sandbox.load(std::memory_order_acquire));
+}
+
+G::CheatRights OfSender(const coop::net::Session& s, uint8_t slot) {
+    // The dev red arm: the player's own entry is not asked when the host judges what he sends.
+    static const bool nodeCheckOff = coop::config::ResolveFlag(coop::config_registry::rows::cheat_node_check_off);
+    return Decide(s.ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration), false,
+                  !nodeCheckOff);
+}
+
+}  // namespace
+
+G::CheatRights RightsOfId(const std::string& id, bool owner) { return Decide(id, owner, true); }
+
+bool SenderMayCheat(const coop::net::Session& s, uint8_t slot) { return OfSender(s, slot).cheats; }
+
+bool SenderMayUseMenu(const coop::net::Session& s, uint8_t slot) { return OfSender(s, slot).sandboxMenu; }
+
+bool Moved() {
+    // Subscribed before the first read of the setting, so no change is missed; latched, as this runs every tick.
+    static const bool subscribed = [] {
+        coop::config::Subscribe(coop::config_registry::rows::net_allow_player_cheats, &OnRowChanged);
+        return true;
+    }();
+    (void)subscribed;
+    // Nothing announces the mode: a world's boot writes the byte, so it is compared on each pass.
+    const bool sandbox = ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
+    const bool modeMoved = g_sandbox.exchange(sandbox, std::memory_order_acq_rel) != sandbox;
+    const bool rowMoved = g_rowMoved.exchange(false, std::memory_order_acq_rel);
+    return modeMoved || rowMoved;
+}
+
+}  // namespace coop::cheats::rights

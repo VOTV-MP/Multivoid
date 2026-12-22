@@ -2,13 +2,12 @@
 // the balance, fire a game event. The host's own panels and a player's request both end here, so a cheat means the
 // same thing whoever asked, and the world is written by the host alone.
 //
-// A request from a player (`senderSlot` >= 1) arrives judged for its rights (coop/cheats/cheat_request: the host's
-// setting net.allow_player_cheats and the sender's own right) and is judged here for the bounds on the numbers, the
-// item against the game's own list and against the explosives a player may not spawn, the target against the
-// session, and an event against OpenToPlayers (only a Safe event outside the story is a player's). The host's own act
-// (slot 0) is judged only for shape. Nothing is sent here; the writes ride the existing lanes (the prop lane expresses
-// a spawned prop, the balance poll mirrors a credit, the event watch broadcasts a fire). Game thread, on the host or in a
-// solo game.
+// A request from a player (`senderSlot` >= 1) arrives judged for the sender's cheats right (coop/cheats/cheat_rights)
+// and is judged here for the bounds on the numbers, the item against the game's own list and against the explosives a
+// player may not spawn, the target against the session, and an event against OpenToPlayers (only a Safe event outside
+// the story is a player's). The host's own act (slot 0) is judged only for shape. Nothing is sent here; the writes ride
+// the existing lanes (the prop lane expresses a spawned prop, the balance poll mirrors a credit, the event watch
+// broadcasts a fire). Game thread, on the host or in a solo game.
 
 #pragma once
 

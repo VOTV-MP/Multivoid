@@ -151,7 +151,7 @@ std::string CookIniValue(const std::string& v, bool wsPrecededOnly) {
 // The one truthiness vocabulary, case-insensitive: 1, true, yes, on against 0, false, no, off.
 // Anything else, an empty value included, is garbage: 0, the caller's default applies in memory,
 // the sweep reports it, and nothing rewrites the file.
-static int FlagVerdictFromValue(const std::string& raw) {
+int internal::FlagVerdict(const std::string& raw) {
     std::string v = internal::CookIniValue(raw, /*wsPrecededOnly=*/false);
     for (char& c : v) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
     if (v == "1" || v == "true" || v == "yes" || v == "on") return 1;
@@ -201,7 +201,7 @@ bool ValueValidForKey(const char* key, const std::string& rawValue, std::string*
     char buf[128];
     switch (row->kind) {
         case Kind::Flag:
-            if (FlagVerdictFromValue(v) != 0) return true;
+            if (internal::FlagVerdict(v) != 0) return true;
             if (reasonOut) *reasonOut = "not 1/true/yes/on or 0/false/no/off";
             return false;
         case Kind::Int: {
@@ -359,7 +359,7 @@ int LookupTriStateAt(const std::wstring& path, const char* key) {
         std::string k, v;
         if (ParseIniLine(line, k, v) && _stricmp(k.c_str(), key) == 0) {
             found = true;
-            verdict = FlagVerdictFromValue(v);
+            verdict = internal::FlagVerdict(v);
         }
     });
     return verdict;
@@ -405,7 +405,7 @@ bool PickRawLayered(const config_registry::Row* row, std::string& raw, bool* fro
 
 bool FlagFromRaw(const config_registry::Row* row, bool have, const std::string& raw) {
     if (!have) return row->defB;
-    const int v = FlagVerdictFromValue(raw);
+    const int v = internal::FlagVerdict(raw);
     return v == 0 ? row->defB : v > 0;
 }
 long IntFromRaw(const config_registry::Row* row, bool have, const std::string& raw) {

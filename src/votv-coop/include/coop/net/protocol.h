@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 367;
+inline constexpr uint16_t kProtocolVersion = 368;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1602,9 +1602,9 @@ enum class ReliableKind : uint16_t {
     BulkEnd = 295,
 
     // Client to host: one cheat a player asks for -- spawn items, add or remove points, fire a game event -- which the
-    // host runs only while its setting net.allow_player_cheats is on and the sender holds the right
-    // multivoid.dev.local.cheats (the host may withhold it from a player). The host judges everything (the setting,
-    // the sender's right, the item, the target, what a player may fire or spawn, a rate) and the world is written by
+    // host runs only for a sender who holds the cheats right (coop/cheats/cheat_rights: the setting
+    // net.allow_player_cheats and the node multivoid.dev.local.cheats). The host judges everything (the sender's
+    // right, the item, the target, what a player may fire or spawn, a rate) and the world is written by
     // the host alone; a client never acts on its own request. Answered by CheatResult to that client alone. Never
     // relayed. Late join: none (a request carries no state). Pre-world: not sent (the client's menu offers none before
     // its world is announced); one that arrives is dropped by the host without work or answer. CheatRequestPayload.
@@ -3643,7 +3643,7 @@ enum class CheatOp : uint8_t {
 // player; the rest are the host's own count.
 enum class CheatReason : uint8_t {
     Ok          = 0,  // the host did it
-    Off         = 1,  // the host's setting net.allow_player_cheats is off, or the host withheld the sender's right
+    Off         = 1,  // the sender does not hold the cheats right
     NotReady    = 2,  // the host cannot do it yet: no balance to read, no place for the asker or the target yet
     Rate        = 3,  // too many requests in a moment
     BadRequest  = 4,  // a shape the host refuses: an unknown op, a count or amount out of bounds, a name that is not text

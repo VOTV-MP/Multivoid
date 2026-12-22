@@ -60,8 +60,8 @@ has no save twin, so the host announces it under its game key. A client's spawn 
 ATV row the spawn menu takes is cancelled at the gamemode's `spawnPropThroughGamemode` (the script gate's PRE, entered
 from the menu's own `spawn`), so no ATV is ever made there, and asked of the host (`AtvSpawnAsk`) with the transform's
 place and yaw, and whether it is the witch broom (`car1_witch_C`, which the host made as a plain ATV before);
-the host makes it there for a sender whose world is ready, whom the host lets cheat (the spawn menu is a
-cheat tool: the host's `net.allow_player_cheats` and the sender's right), within 20 m of the sender's body, of a known kind and with zero padding bytes, and one ask per
+the host makes it there for a sender whose world is ready, who holds the right to the Sandbox menu (the host's
+`net.allow_player_cheats` and its answer for that player) `[?]`, within 20 m of the sender's body, of a known kind and with zero padding bytes, and one ask per
 3 s (a bucket of one: a refused ask pays its token), and announces it like any other, so the asker gets its ATV as the
 host's copy. A refusal reaches the asker as the game's hint, sent through the requester-feedback path; the client reads
 the world, cheat and reach bounds first, so such an ask is not sent at all. Before this, the ATV stayed on

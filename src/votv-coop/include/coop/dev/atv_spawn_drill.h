@@ -24,7 +24,7 @@ namespace coop::dev::atv_spawn_drill {
 // and says it granted the ask (a refusal abandons the drill: the aim was out of reach). The client says FAIL at the spawn
 // call if one more ATV stands here than before it, and PASS once the host's ATV was mirrored here and no other stands.
 //
-// The nocheat arm: the host sets net.allow_player_cheats 0, and no ATV may stand on either peer: the client's own refusal
+// The nocheat arm: the host sets net.allow_player_cheats no, and no ATV may stand on either peer: the client's own refusal
 // or the host's counted refusal ends it with the host's DONE; an ATV, or an ask made into one, is the FAIL at once. Its
 // red: atv_spawn_host_cheat_check_off=1 on the host and atv_spawn_cheat_mirror_off=1 on the client.
 //

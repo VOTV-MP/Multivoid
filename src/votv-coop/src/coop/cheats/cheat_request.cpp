@@ -3,6 +3,7 @@
 #include "coop/cheats/cheat_request.h"
 
 #include "coop/cheats/cheat_limits.h"
+#include "coop/cheats/cheat_rights.h"
 #include "coop/cheats/cheat_run.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
@@ -11,11 +12,8 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
-#include "coop/permissions/grants_core.h"
-#include "coop/permissions/permission_host.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -227,28 +225,6 @@ bool PrintableAscii(const char* s, size_t n) {
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
 
-bool PlayersMayCheat() { return coop::config::ResolveFlag(coop::config_registry::rows::net_allow_player_cheats); }
-
-// Whether the host lets this sender use cheats: its master setting, then the per-player right. The id is proved the way
-// the remover derives it; an id that is not proved holds no right.
-bool SenderMayCheat(const coop::net::Session& s, uint8_t slot) {
-    static const bool nodeCheckOff = coop::config::ResolveFlag(coop::config_registry::rows::cheat_node_check_off);
-    if (!PlayersMayCheat()) return false;
-    if (nodeCheckOff) return true;   // the red arm: the right is not asked
-    const std::string guid = s.ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration);
-    if (guid.empty()) return false;
-    const coop::permissions::grants::Entry& right =
-        coop::permissions::grants::kProjected[static_cast<size_t>(coop::permissions::grants::Projected::Cheats)];
-    return coop::permissions::host::Allows(guid, right.node, right.defaultGranted, false);
-}
-
-ClientRights ReadClientRights() {
-    ClientRights r;
-    r.hostAllows = PlayersMayCheat();
-    r.mine = coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats);
-    return r;
-}
-
 void SpawnItem(const std::string& name, int count, int target) {
     Request r;
     r.op = CheatOp::SpawnItem;
@@ -361,7 +337,7 @@ void OnRequest(const coop::net::CheatRequestPayload& p, uint8_t senderSlot) {
         r.count = p.count;
         r.target = p.target;
         r.amount = p.amount;
-        if (!SenderMayCheat(*s, senderSlot)) {
+        if (!rights::SenderMayCheat(*s, senderSlot)) {
             o.reason = CheatReason::Off;
         } else if (cost > 1.0f && !g_bucket[senderSlot].TakeN(coop::cheats::kRequestBudget, now, cost - 1.0f)) {
             overBudget();

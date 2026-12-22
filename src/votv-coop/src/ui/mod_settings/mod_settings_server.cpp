@@ -20,6 +20,7 @@ void Fill(const CR::Row* row, const std::string& now, std::vector<Option>& out) 
 }  // namespace
 
 void OptionsPlayerLimit(std::vector<Option>& out) { Fill(CR::rows::net_max_players.row, {}, out); }
+void OptionsCheats(std::vector<Option>& out) { Fill(CR::rows::net_allow_player_cheats.row, {}, out); }
 void OptionsSleep(std::vector<Option>& out) { Fill(CR::rows::world_sleep_speedup.row, {}, out); }
 void OptionsRange(std::vector<Option>& out) { Fill(CR::rows::voice_distance_cm.row, Metres<CR::rows::voice_distance_cm>::Read(), out); }
 void OptionsHolidays(std::vector<Option>& out) { Fill(CR::rows::world_holidays.row, Pick<CR::rows::world_holidays>::Read(), out); }

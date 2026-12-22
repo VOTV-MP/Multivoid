@@ -2,6 +2,7 @@
 
 #include "coop/session/grants_sync.h"
 
+#include "coop/cheats/cheat_rights.h"
 #include "coop/commands/command_registry.h"
 #include "coop/commands/command_sync.h"
 #include "coop/net/peer_identity.h"
@@ -56,10 +57,16 @@ bool DefaultOf(const G::Entry& entry) {
 // The bits `id` holds, one per projected node in table order; `*earliest` takes the earliest expiry
 // of its answers merged in. `owner` is true for the host's own id alone.
 uint32_t ComputeBits(const std::string& id, bool owner, int64_t* earliest) {
+    // The two cheats bits are one answer's, which the node alone does not decide (coop/cheats/cheat_rights).
+    const G::CheatRights cheat = coop::cheats::rights::RightsOfId(id, owner);
     uint32_t bits = 0;
     for (size_t i = 0; i < static_cast<size_t>(G::Projected::Count); ++i) {
+        const auto n = static_cast<G::Projected>(i);
         const G::Entry& entry = G::kProjected[i];
-        if (PH::Allows(id, entry.node, DefaultOf(entry), owner)) bits |= 1u << i;
+        const bool held = n == G::Projected::Cheats        ? cheat.cheats
+                          : n == G::Projected::SandboxMenu ? cheat.sandboxMenu
+                                                           : PH::Allows(id, entry.node, DefaultOf(entry), owner);
+        if (held) bits |= 1u << i;
     }
     *earliest = G::MergeEarliest(*earliest, PH::NextExpiry(id));
     return bits;
@@ -80,7 +87,8 @@ void HostTick(Session& session) {
     const uint64_t revision = PH::Revision();
     const int64_t now = PH::NowSeconds();
     const uint32_t serial = coop::net::session_serial::Current();
-    const bool due = G::Due(g_last, revision, serial, now);
+    const bool moved = coop::cheats::rights::Moved();   // asked on every pass: it reads the world's mode
+    const bool due = G::Due(g_last, revision, serial, now) || moved;
     if (due) {
         // An empty id (no identity loaded) computes as an unknown user, and the owner passes.
         int64_t earliest = 0;

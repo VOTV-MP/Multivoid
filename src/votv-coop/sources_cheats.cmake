@@ -7,6 +7,7 @@
 set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/balance_readout.cpp
     src/coop/cheats/cheat_request.cpp
+    src/coop/cheats/cheat_rights.cpp
     src/coop/cheats/self_teleport.cpp
     src/coop/cheats/cheat_run.cpp
     src/coop/cheats/item_catalog.cpp

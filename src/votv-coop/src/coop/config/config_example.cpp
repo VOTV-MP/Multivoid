@@ -351,6 +351,14 @@ int SelftestExampleVerify(const std::wstring& examplePath, const std::wstring& s
 }
 
 // ---- retired stored values (see config.h) ----------------------------------
+namespace internal {
+const char* CheatRowWordFor(const std::string& stored) {
+    if (ValueValidForKey(config_registry::rows::net_allow_player_cheats.row->key, stored, nullptr)) return nullptr;
+    const int flag = FlagVerdict(stored);
+    return flag > 0 ? "yes" : flag < 0 ? "no" : nullptr;
+}
+}  // namespace internal
+
 void MigrateRetiredIniValues() {
     // `browser.lastdirect` = "127.0.0.1:7777" is a retired stored value. That is Unreal's default
     // port and never ours -- a host listens on kDefaultPort -- so the box offered a port nothing in
@@ -377,6 +385,18 @@ void MigrateRetiredIniValues() {
             UE_LOGW("config: could not migrate browser.lastdirect (the writer's line above says "
                     "why) -- the direct-connect box will still offer the retired port");
         }
+    }
+
+    // `net.allow_player_cheats` was a flag: its words are rewritten once as the row's tokens, so a host who had it on
+    // keeps it on and one who had it off keeps it off. An environment value is not rewritten: it must be a token.
+    const char* const cheatKey = config_registry::rows::net_allow_player_cheats.row->key;
+    const std::string cheat = internal::ReadLiveIniValue(cheatKey, kAbsent, nullptr, nullptr);
+    if (const char* word = cheat != kAbsent ? internal::CheatRowWordFor(cheat) : nullptr) {
+        if (internal::WriteIniKeyAtPath(internal::LiveIniPath(), cheatKey, word))
+            UE_LOGI("config: migrated net.allow_player_cheats to %s (it was an on or off setting)", word);
+        else
+            UE_LOGW("config: could not rewrite net.allow_player_cheats (the writer's line above says why) -- it "
+                    "reads as no until it is a token");
     }
 
     // How an old ini is read: `net.masters` was a list of masters, and a player who put one of

@@ -3,6 +3,7 @@
 #include "coop/dev/cheat_drill.h"
 
 #include "coop/cheats/cheat_request.h"
+#include "coop/cheats/cheat_rights.h"
 #include "coop/cheats/item_catalog.h"
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
@@ -12,6 +13,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/join_progress.h"
+#include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/core/log.h"
@@ -190,6 +192,10 @@ constexpr Pane kHostPanes[] = {{"Host tools", "Items"},  {"Host tools", "Economy
 
 bool ClientFailed() { return DC::SeenHas("cheatdrill FAIL client"); }
 
+// The cheats right of the client in slot 1, as the host judges it, and this machine's own as the host sent it.
+bool SlotMayCheat(const coop::net::Session& s) { return coop::cheats::rights::SenderMayCheat(s, 1); }
+bool IMayCheat() { return coop::session::local_grants::Has(coop::permissions::grants::Projected::Cheats); }
+
 void HostTick(coop::net::Session* s) {
     namespace EFS = coop::event_fire_sync;
     if (ClientFailed()) { Verdict("host", false, "the client reported a failed arm (its own line has why)"); return; }
@@ -203,9 +209,9 @@ void HostTick(coop::net::Session* s) {
             if (Timed(kSyncBoundMs)) Invalid("host", "no client world, item list or balance within the bound");
             return;
         }
-        UE_LOGI("%s host ready: %zu items listed, setting is %s", kTag, CH::item_catalog::Names()->size(),
-                CH::PlayersMayCheat() ? "ON (the drill needs it off)" : "off");
-        if (CH::PlayersMayCheat()) { Invalid("host", "net.allow_player_cheats starts on; the drill starts from its default"); return; }
+        UE_LOGI("%s host ready: %zu items listed, the client's cheats right is %s", kTag,
+                CH::item_catalog::Names()->size(), SlotMayCheat(*s) ? "HELD (the drill needs it not)" : "not held");
+        if (SlotMayCheat(*s)) { Invalid("host", "the client starts with the cheats right; the drill starts from the default"); return; }
         g.paneIdx = 0;
         g.paneAsked = false;
         Next();
@@ -315,11 +321,11 @@ void HostTick(coop::net::Session* s) {
 
     // E: the host turns the setting on; the client's requests are run.
     case H::EOn:
-        coop::command_sync::Submit("set net.allow_player_cheats 1");
+        coop::command_sync::Submit("set net.allow_player_cheats yes");
         Next();
         return;
     case H::EWaitOn:
-        if (CH::PlayersMayCheat()) { UE_LOGI("%s host E: net.allow_player_cheats is on", kTag); Next(); }
+        if (SlotMayCheat(*s)) { UE_LOGI("%s host E: net.allow_player_cheats is yes", kTag); Next(); }
         else if (Timed(15000)) Invalid("host", "E: the `set` line did not turn the setting on");
         return;
     case H::ESay:
@@ -382,7 +388,7 @@ void HostTick(coop::net::Session* s) {
         Next();
         return;
     case H::FWaitOff:
-        if (!CH::PlayersMayCheat()) { UE_LOGI("%s host F: net.allow_player_cheats is back off", kTag); Next(); }
+        if (!SlotMayCheat(*s)) { UE_LOGI("%s host F: net.allow_player_cheats is back at its default", kTag); Next(); }
         else if (Timed(15000)) Invalid("host", "F: the `reset` line did not turn the setting off");
         return;
     case H::FSay: DC::Say("cheatdrill F off"); Next(); return;
@@ -440,9 +446,9 @@ void ClientTick(coop::net::Session& session) {
             if (Timed(kSyncBoundMs)) Invalid("client", "no world, item list or balance within the bound");
             return;
         }
-        UE_LOGI("%s client ready: %zu items listed, the host's setting is %s", kTag, CH::item_catalog::Names()->size(),
-                CH::PlayersMayCheat() ? "ON (the drill needs it off)" : "off");
-        if (CH::PlayersMayCheat()) { Invalid("client", "the host's setting starts on"); return; }
+        UE_LOGI("%s client ready: %zu items listed, the cheats right is %s", kTag, CH::item_catalog::Names()->size(),
+                IMayCheat() ? "HELD (the drill needs it not)" : "not held");
+        if (IMayCheat()) { Invalid("client", "this client starts with the cheats right"); return; }
         CH::SetResultObserver(&OnResult);
         Next();
         return;
@@ -544,7 +550,7 @@ void ClientTick(coop::net::Session& session) {
         else if (Timed(kSyncBoundMs)) Invalid("client", "E: the host never turned the setting on");
         return;
     case C::EWaitOn:
-        if (CH::PlayersMayCheat()) { UE_LOGI("%s client E: the host's setting arrived: on", kTag); g.paneIdx = 0; g.paneAsked = false; Next(); }
+        if (IMayCheat()) { UE_LOGI("%s client E: the cheats right arrived", kTag); g.paneIdx = 0; g.paneAsked = false; Next(); }
         else if (Timed(20000)) Invalid("client", "E: the host's setting never reached this client");
         return;
     case C::EPanes:
@@ -629,7 +635,7 @@ void ClientTick(coop::net::Session& session) {
         else if (Timed(kSyncBoundMs)) Invalid("client", "F: the host never reset the setting");
         return;
     case C::FWaitOff:
-        if (!CH::PlayersMayCheat()) { g_nResults = 0; Next(); }
+        if (!IMayCheat()) { g_nResults = 0; Next(); }
         else if (Timed(20000)) Invalid("client", "F: the host's reset never reached this client");
         return;
     case C::FReq:

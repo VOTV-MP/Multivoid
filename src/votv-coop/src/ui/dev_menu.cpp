@@ -5,7 +5,6 @@
 
 #include "l10n/l10n.h"
 
-#include "coop/cheats/cheat_request.h"  // ReadClientRights -- the Player tools' cheat subs
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/f1_search_drill.h"
 #include "coop/dev/f1_tour_drill.h"
@@ -327,15 +326,12 @@ void OfferedPanes(std::vector<PaneRef>& out) { out = g_offered; }
 void Render() {
     const bool devMode = DevMode();
     const bool authority = ::coop::dev_gate::Allowed();   // the host or a solo game (lock-free, render-thread safe)
-    // The cheat settings, read once for the frame and handed to the panes: only a client reads them (the host's switch
-    // and its own right); the host's switch is a server setting with a row of its own, read by that pane.
+    // A client's cheats right, read once for the frame and handed to the panes: the bit the host sends, which holds
+    // its setting and its answer for this player. A gate on the UI only: the host judges every request again.
     ui::cheat_panes::CheatFrame cheats;
     const bool hostRole = coop::roster::LocalIsHost();
-    if (!authority) {
-        const auto rights = ::coop::cheats::ReadClientRights();
-        cheats.hostAllows = rights.hostAllows;
-        cheats.mayCheat = rights.Open();
-    }
+    if (!authority)
+        cheats.mayCheat = ::coop::session::local_grants::Has(::coop::permissions::grants::Projected::Cheats);
     ui::cheat_panes::SetCheatFrame(cheats);
     const Viewer viewer{devMode, hostRole, authority, !authority, cheats.mayCheat};
     const auto& tree = Tree();

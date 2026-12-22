@@ -312,15 +312,24 @@ int SelftestFailClosedSession() {
         if (ok) UE_LOGI("config-selftest: fail-closed session %s ok", what);
         else { UE_LOGW("config-selftest: FAIL fail-closed session %s", what); ++fail; }
     };
-    // A row of our own under net.ice's key, so the reader's validator judges it (all|relay), with a fail value that
-    // differs from its default. It is in no table: no layer holds it.
-    reg::Row row = *reg::rows::net_ice.row;
+    // A copy of the cheats row without its environment twin: the reader's validator judges it by the key, and no
+    // layer holds it.
+    reg::Row row = *reg::rows::net_allow_player_cheats.row;
     row.envVar = nullptr;
-    row.failS = "relay";
-    expect("a refused value takes the fail value, not the default",
-           internal::SessionSafe(&row, "banana", "selftest") == "relay" &&
-               internal::SessionSafe(&row, "", "selftest") == "relay");
-    expect("a token passes as it is", internal::SessionSafe(&row, "all", "selftest") == "all");
+    auto held = [&](const char* stored) { return internal::SessionSafe(&row, stored, "selftest"); };
+    expect("a refused value takes the fail value, not the default", held("banana") == "no" && held("") == "no");
+    expect("a token passes as it is", held("by_mode") == "by_mode" && held("yes") == "yes" && held("no") == "no");
+    // Every word the row took while it was a flag, rewritten as the boot migration does, keeps its meaning.
+    auto migrated = [&](const char* stored) {
+        const char* const word = internal::CheatRowWordFor(stored);
+        return held(word ? word : stored);
+    };
+    bool kept = true;
+    for (const char* w : {"1", "true", "yes", "on", "TRUE"}) kept = kept && migrated(w) == "yes";
+    for (const char* w : {"0", "false", "no", "off", "Off"}) kept = kept && migrated(w) == "no";
+    expect("an old flag word keeps its meaning", kept);
+    expect("a typo and an empty value are not rewritten",
+           !internal::CheatRowWordFor("maybe") && !internal::CheatRowWordFor(""));
     auto below = [&](const char* bytes, size_t n) {
         FILE* f = nullptr;
         if (_wfopen_s(&f, scratch.c_str(), L"wb") != 0 || !f) return std::string("<no scratch>");
@@ -331,9 +340,9 @@ int SelftestFailClosedSession() {
         return raw;
     };
     static const char kNoLine[] = "devkeys=1\n";
-    static const char kNotText[] = "net.ice=all\nx=\0\n";
-    expect("an absent line is the default", below(kNoLine, sizeof(kNoLine) - 1) == "all");
-    expect("an ini that cannot be read whole is the fail value", below(kNotText, sizeof(kNotText) - 1) == "relay");
+    static const char kNotText[] = "net.allow_player_cheats=yes\nx=\0\n";
+    expect("an absent line is the default", below(kNoLine, sizeof(kNoLine) - 1) == "by_mode");
+    expect("an ini that cannot be read whole is the fail value", below(kNotText, sizeof(kNotText) - 1) == "no");
     ::DeleteFileW(scratch.c_str());
     return fail;
 }
@@ -477,6 +486,8 @@ int SelftestSettingWords() {
     expect("sleep choice label",
            !choices.empty() && choices.front().token == "host" && choices.front().label == who && who != "host" &&
                (!english || who == "Only the host sleeping"), who);
+    const std::string cheats = words::Words(reg::rows::net_allow_player_cheats.row, "by_mode");
+    expect("cheats rule in words", cheats != "by_mode" && (!english || cheats == "By game mode"), cheats);
     const std::string both = words::Words(holidays, "halloween,easter");
     expect("both holidays named", both != "halloween,easter" && both.find(", ") != std::string::npos &&
                                       (!english || both == "Halloween, Easter"), both);

@@ -102,8 +102,6 @@ void RenderMyself() {
         if (mayCheat)
             ImGui::TextUnformatted(l10n::T("The host lets players use cheats: Items, Economy and Events are on the left. "
                                            "Each use is a request the host checks and runs."));
-        else if (CheatFrameNow().hostAllows)
-            ImGui::TextDisabled("%s", l10n::T("The host has not given you the cheat tools."));
         else
             ImGui::TextDisabled("%s", l10n::T("The host has not allowed cheats."));
     }

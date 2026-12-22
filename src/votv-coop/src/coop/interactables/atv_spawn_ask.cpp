@@ -2,7 +2,7 @@
 
 #include "coop/interactables/atv_spawn_ask.h"
 
-#include "coop/cheats/cheat_request.h"  // SenderMayCheat, ReadClientRights
+#include "coop/cheats/cheat_rights.h"   // SenderMayUseMenu
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/intent_bucket.h"
@@ -13,6 +13,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/requester_feedback/requester_feedback.h"  // a refusal's hint goes to the asker
+#include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -89,11 +90,11 @@ const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, char* detail, size_t 
         std::snprintf(detail, detailCap, "this client has not announced its world ready");
         return l10n::T("Not ready to place this yet.");
     }
-    const coop::cheats::ClientRights rights = coop::cheats::ReadClientRights();
-    if (!CheatMirrorOff() && !rights.Open()) {
+    // The ATV is what the Sandbox menu makes, so the menu's right judges it here and on the host; outside a Sandbox
+    // world that right is the cheats right (coop/permissions/grants_core).
+    if (!CheatMirrorOff() && !coop::session::local_grants::Has(coop::permissions::grants::Projected::SandboxMenu)) {
         ++g_refusedHereCheat;
-        std::snprintf(detail, detailCap, "the host's setting is %s, this player's right is %s",
-                      rights.hostAllows ? "on" : "off", rights.mine ? "granted" : "withheld");
+        std::snprintf(detail, detailCap, "the host has not given this player the Sandbox menu");
         return l10n::T("The host has not allowed cheats.");
     }
     ue_wrap::FVector at{};
@@ -220,7 +221,7 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     } else if (!g_bucket[slot].Take(kAskBudget, N::NowMs())) {
         why = "it asked under 3 s ago";
         hint = l10n::T("Wait a moment before placing another.");
-    } else if (!HostCheatCheckOff() && !coop::cheats::SenderMayCheat(session, static_cast<uint8_t>(slot))) {
+    } else if (!HostCheatCheckOff() && !coop::cheats::rights::SenderMayUseMenu(session, static_cast<uint8_t>(slot))) {
         ++g_refusedCheat;
         why = "the host has not let it use cheats";
         hint = l10n::T("The host has not allowed cheats.");

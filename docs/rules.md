@@ -31,7 +31,7 @@ player.
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
 | Fallen players fall as the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |
-| Let players use cheats | `net.allow_player_cheats` | Lets players use the host's cheat tools (items, points, safe events). The host runs and logs each use. Off by default. |
+| Let players use cheats | `net.allow_player_cheats` | Whether players may open the Sandbox menu and use the cheat tools (items, points, safe events). `by_mode`, the default: the Sandbox menu in Sandbox games, nothing elsewhere. `yes`: both, in every mode. `no`: neither. The host's answer for one player wins. The host runs and logs each use of the cheat tools. `[?]` |
 
 ## Host setting
 
@@ -87,9 +87,9 @@ rows are not listed one by one here.
 
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
-  game: Settings > Multiplayer: Server is not shown to you while you are joined, and comes back when you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the
-  host)". Let players use cheats shows up as the Items, Economy and Events pages under Player tools
-  when it is on.
+  game: Settings > Multiplayer: Server is not shown to you while you are joined, and comes back when
+  you leave. The Voice chat panel (press `V`) reads "Voice range: ... (set by the host)". The cheat tools show up as the Items, Economy and Events pages under Player
+  tools for a player the host gives them to.
 - **Host settings.** They are the host's alone and joiners do not see them, except Allow other builds
   and Player limit.
 - **Player choices.** They are yours. The host checks a name and a skin when you join, and can remove

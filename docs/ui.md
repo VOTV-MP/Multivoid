@@ -176,10 +176,10 @@ camera and position readout the host grants itself). What the host's tools do to
 Administration > Players: restore vitals, bring to the host and go to a player, for one row or for everyone.
 A client sees
 **Player tools** instead: Myself (unstuck onto the nearest safe floor, the free camera and position readout when
-the host grants them) and, only while the host's setting "Let players use cheats" (`net.allow_player_cheats`,
-a replicated server row, off by default, also in Settings > Multiplayer: Server) is on and the host has not withheld the
-right from that player, Teleport to the host and the same Items,
-Economy and Events panes. The panes call `coop/cheats/cheat_request`: the host's call runs at once; a client's
+the host grants them) and, only while the host gives that player the cheats right (the server setting "Let players use
+cheats", `net.allow_player_cheats`: `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Server, or the host's
+answer for that player), Teleport to the host and the same Items,
+Economy and Events panes. `[?]` The panes call `coop/cheats/cheat_request`: the host's call runs at once; a client's
 is a `CheatRequest` the host checks and runs ([players.md](players.md)), so a client never writes the world.
 The developer's diagnostics (the object and bone overlays, the stamina test) stay under Player in the developer
 switch. The config review panel shows the

@@ -29,9 +29,16 @@ struct Flag {
     static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
 };
 
-template <const CR::EnumRow& R>
+// An enum row's token. A fail-closed row whose saved value cannot be read shows no choice, as in the player's own sections.
+inline std::string EnumToken(const CR::EnumRow& row) { return CF::ResolveEnum(row); }
+inline std::string EnumToken(const CR::FailClosedEnumRow& row) {
+    std::string token;
+    return CF::ResolveFailClosed(row, token) == CF::FailClosedRead::Value ? token : std::string();
+}
+
+template <const auto& R>
 struct Enum {
-    static std::string Read() { return CF::ResolveEnum(R); }
+    static std::string Read() { return EnumToken(R); }
     static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
 };
 
@@ -66,6 +73,7 @@ struct Text {
 
 // The choices of the combos, listed in coop/config/setting_words.
 void OptionsPlayerLimit(std::vector<Option>& out);
+void OptionsCheats(std::vector<Option>& out);
 void OptionsSleep(std::vector<Option>& out);
 // The distances 10, 25, 48, 100 and 200 m, the row's current value as one more choice in its place when it is none of them, and
 // Unlimited (the row's 0) last. It runs at every fill, so the extra choice leaves with the value.

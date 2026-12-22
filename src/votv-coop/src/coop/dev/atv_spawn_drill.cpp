@@ -2,7 +2,7 @@
 
 #include "coop/dev/atv_spawn_drill.h"
 
-#include "coop/cheats/cheat_request.h"  // PlayersMayCheat, ReadClientRights
+#include "coop/cheats/cheat_rights.h"
 #include "coop/commands/command_sync.h"  // Submit
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -15,6 +15,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/save/save_transfer.h"  // WorldTakenFor
 #include "coop/session/join_progress.h"
+#include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -259,13 +260,13 @@ void MenuTake() {
     // A player presses the menu after the host holds its body, and looks at the ground near it, not at the horizon: the
     // spawn traces 100 m from the camera, and the host places within 20 m. The aim is written until the view is on it.
     if (!g_hostReadySeen && !(g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady))) return;
-    // The menu is a cheat tool: the player presses it once the host's setting and its own right have reached this machine
-    // (the same read the client's refusal makes). The host said its line after turning the setting on.
-    if (!NoCheat() && !coop::cheats::ReadClientRights().Open()) {
+    // The player presses the menu once the host's right to it has reached this machine (the same read the client's
+    // refusal makes). The host said its line after giving it.
+    if (!NoCheat() && !coop::session::local_grants::Has(coop::permissions::grants::Projected::SandboxMenu)) {
         const uint64_t now = ::GetTickCount64();
         if (!g_rightsSince) g_rightsSince = now;
         if (now - g_rightsSince > kRightsBoundMs)
-            Abandon("within 60 s (a bound, not a verdict) the host's cheat setting and this player's right did not reach this client");
+            Abandon("within 60 s (a bound, not a verdict) the host's right to the Sandbox menu did not reach this client");
         return;
     }
     void* const player = coop::players::Registry::Get().Local();
@@ -381,12 +382,12 @@ void HostTick(coop::net::Session* s) {
         // A refusal after that is the aim's, not the lane's (the lane says which, once): the drill could not do its part.
         if (!g_hostReadySaid) {
             if (Witch() && !EnvHeld()) return;
-            // The host lets its players cheat first: the spawn menu is a cheat tool, and the host refuses an ask from a
-            // player it has not let. The setting is the same one the host's panel sets, put on by the same line.
-            if (coop::cheats::PlayersMayCheat() == NoCheat()) {
+            // The host gives the client the menu first: it refuses an ask from a player without that right. The setting
+            // is the same one the host's panel sets, put by the same line.
+            if (coop::cheats::rights::SenderMayUseMenu(*s, static_cast<uint8_t>(kSlot)) == NoCheat()) {
                 if (!g_hostCheatsAsked) {
                     g_hostCheatsAsked = true;
-                    coop::command_sync::Submit(NoCheat() ? "set net.allow_player_cheats 0" : "set net.allow_player_cheats 1");
+                    coop::command_sync::Submit(NoCheat() ? "set net.allow_player_cheats no" : "set net.allow_player_cheats yes");
                 }
                 return;
             }

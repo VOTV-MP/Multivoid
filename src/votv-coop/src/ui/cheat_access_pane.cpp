@@ -1,9 +1,9 @@
-// ui/cheat_access_pane.cpp -- the cheat settings the menu reads once a frame, for the panes that show them.
+// ui/cheat_access_pane.cpp -- the client's cheats right as the menu read it this frame, for the panes that show it.
 //
-// The host's switch for its players' cheat tools is the server setting net.allow_player_cheats ("Let players use
-// cheats", off by default). Its one control is its row in Settings > Multiplayer: Server, which changes it the
-// way a typed /set does; this file only holds what the menu read of it this frame (ui/dev_menu fills it before it
-// draws a pane on a client), so a pane can say whether the host allows cheats and whether the client's own right holds.
+// The host decides the right from its setting net.allow_player_cheats ("Let players use cheats") and its entry for the
+// player (coop/cheats/cheat_rights), and sends it as a bit. The setting's one control is its row in
+// Settings > Multiplayer: Server, which changes it the way a typed /set does. This file only holds what ui/dev_menu
+// read before it drew a pane on a client.
 
 #include "ui/cheat_panes.h"
 

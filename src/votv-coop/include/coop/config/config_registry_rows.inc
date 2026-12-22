@@ -1,17 +1,16 @@
 // coop/config/config_registry_rows.inc -- the one registry row list, X-macro'd: config_registry.h expands it into
 // the typed handle declarations and the font-role defaults, and config_registry.cpp expands it eight times (index
 // enum, row table, font-role row indices, row flags, row labels, row scopes and bounds, handle definitions, font-role
-// handle array), so every artifact comes from one list with no transcription. The entry forms (ident is the C++ handle name, key
-// the canonical ini spelling, desc the catalog's human text, semantics only, since the allowed tokens, ranges and
-// env twin are generator-emitted from the columns): CFG_FLAG (ident, key, section, default, envVar, desc);
-// CFG_INT and CFG_FLOAT add a range; CFG_ENUM takes the token list, an empty default being the unset sentinel
-// allowed only for the role and ICE rows; CFG_STRING adds the seeded flag; CFG_IDENTITY is minted with no
-// default; CFG_ENUM_FAILCLOSED adds after the tokens the fail value its session layer holds (nullptr for a row that
-// is not server-scope); CFG_FONTROLE takes the role suffix and the default family index. A default is either the value the
-// code used before the registry or an alias of the one owning constant. CFG_ROWFLAGS(ident, flags) marks the row
-// `ident` with RowFlag bits, by convention directly under it, as Source declares FCVAR_REPLICATED with the cvar
-// (config_registry.h). CFG_LABEL(ident, "text") gives the row `ident` a plain-English name for a generated pane
-// (a row without one is never drawn); directly under the row, beside its CFG_ROWFLAGS.
+// handle array), so every artifact comes from one list. The entry forms (ident is the C++ handle name, key the
+// canonical ini spelling, desc the catalog's human text, semantics only, since the allowed tokens, ranges and env twin
+// are generator-emitted from the columns): CFG_FLAG (ident, key, section, default, envVar, desc); CFG_INT and
+// CFG_FLOAT add a range; CFG_ENUM takes the token list, an empty default being the unset sentinel allowed only for the
+// role and ICE rows; CFG_ENUM_FAILCLOSED adds after the tokens the fail value its session layer holds (nullptr for a
+// row that is not server-scope); CFG_STRING adds the seeded flag; CFG_IDENTITY is minted with no default; CFG_FONTROLE
+// takes the role suffix and the default family index. A default is either the value the code used before the registry
+// or an alias of the one owning constant. CFG_ROWFLAGS(ident, flags) marks the row `ident` with RowFlag bits, by
+// convention directly under it, as Source declares FCVAR_REPLICATED with the cvar (config_registry.h).
+// CFG_LABEL(ident, "text"), beside it, gives a plain-English name for a generated pane (no name, never drawn).
 // CFG_SCOPE(ident, Scope) and CFG_BOUND(ident, Kind, "text") declare whose say a row's value is and what limits a Player row (RowScope, BoundKind).
 
 // The [net] section.
@@ -464,12 +463,11 @@ CFG_FLAG(world_ragdoll_plush, "world.ragdoll_plush", "world", false, "VOTVCOOP_W
 CFG_SCOPE(world_ragdoll_plush, Server)
 CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players fall as the plush Kel"))
-CFG_FLAG(net_allow_player_cheats, "net.allow_player_cheats", "net", false, "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
-    L10N_MARK("Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger "
-    "events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its "
-    "own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's "
-    "machine and shown in its chat, players are offered only the safe events and no explosives, and story events and "
-    "anything that moves players stay the host's alone. Off by default."))
+CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "by_mode", "by_mode|yes|no", "no",
+    "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
+    L10N_MARK("By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, "
+    "events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one "
+    "player on the Players page."))
 CFG_SCOPE(net_allow_player_cheats, Server)
 CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_allow_player_cheats, L10N_MARK("Let players use cheats"))

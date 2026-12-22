@@ -395,9 +395,11 @@ bool RegisterBuiltins(Registry& reg) {
         return false;
     // The nodes a machine shows locally (the dev features, the cheats right): declared from the core's
     // table, the one place that names them. A Command entry's node is its command's, declared at the
-    // command's registration, so the table never declares it.
+    // command's registration, so the table never declares it; a SharedNode entry's node is declared once,
+    // by the entry that owns it.
     for (const coop::permissions::grants::Entry& entry : coop::permissions::grants::kProjected) {
-        if (entry.origin == coop::permissions::grants::Origin::Command) continue;
+        if (entry.origin == coop::permissions::grants::Origin::Command ||
+            entry.origin == coop::permissions::grants::Origin::SharedNode) continue;
         if (!reg.DeclareNode({entry.node, entry.defaultGranted, entry.description}, nullptr))
             return false;
     }

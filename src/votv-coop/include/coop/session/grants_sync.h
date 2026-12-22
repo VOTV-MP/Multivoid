@@ -1,7 +1,8 @@
 // coop/session/grants_sync.h -- the projected grants cross the wire: the host computes its own and
 // sends each client its own (ReliableKind::PermissionGrants), at the client's proof, on a change of
-// the host's permission model and past an expiry in it; the client stores what it is sent
-// (coop/session/local_grants). The projected table and its rules are coop/permissions/grants_core.h.
+// the host's permission model, of its cheats setting or of the world's mode, and past an expiry in the
+// model; the client stores what it is sent (coop/session/local_grants). The projected table and its
+// rules are coop/permissions/grants_core.h.
 // Precedents for sending a client its own answer: Source replicates sv_cheats, the server owns the
 // value and the client reads its local copy for its local debug features (FCVAR_CHEAT and
 // FCVAR_REPLICATED, reference/source-sdk-2013/src/public/tier1/iconvar.h:51,57-62; WireFrameMode,
