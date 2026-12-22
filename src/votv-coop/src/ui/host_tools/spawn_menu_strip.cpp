@@ -60,10 +60,9 @@ constexpr float kGapPx = 12.f;               // between the check box and the st
 size_t g_countAt = 0;                        // into kCounts
 int g_target = coop::net::kCheatInFront;     // kCheatInFront, or another player's slot
 ue_wrap::CachedObjRef g_menu, g_countButton, g_targetButton;
+int Chosen() { return kCounts[g_countAt]; }
 bool g_watching = false;                     // the pre stands and the gate is held: while a strip does
 void* g_pressFn = nullptr;
-
-int Count() { return kCounts[g_countAt]; }
 
 // The other player in `slot`, or null: the roster is rebuilt first, so a player who left is gone from it.
 const coop::roster::Row* PlayerIn(coop::roster::Snapshot& snap, int slot) {
@@ -90,7 +89,7 @@ void ShowTarget() {
 
 void OnCountClicked(void* button, void*) {
     g_countAt = (g_countAt + 1) % std::size(kCounts);
-    SetButtonText(button, std::to_wstring(Count()));
+    SetButtonText(button, std::to_wstring(Chosen()));
 }
 
 // "In front of me", then every other player by slot, then round again.
@@ -112,7 +111,7 @@ void OnTargetClicked(void*, void*) {
 // The host's pre on the menu's spawn: one prop in front of the player is the game's own; anything else is asked.
 sg::Verdict OnSpawnPre(const sg::Call& call) {
     if (!MC::FromMenu(call) || !coop::dev_gate::Allowed() || call.callerObject != g_menu.Get()) return sg::Verdict::Run;
-    if (Count() == 1 && g_target == coop::net::kCheatInFront) return sg::Verdict::Run;
+    if (Chosen() == 1 && g_target == coop::net::kCheatInFront) return sg::Verdict::Run;
     R::FName row{};
     if (!MC::Row(call, row)) return sg::Verdict::Run;
     if (MC::VehicleOf(call, row) != MC::Vehicle::None) {
@@ -125,7 +124,7 @@ sg::Verdict OnSpawnPre(const sg::Call& call) {
         coop::hint_feed::Say(l10n::T("That player has left the game."), coop::hint_feed::Kind::Refusal);
         return sg::Verdict::Cancel;
     }
-    CH::SpawnItem(MC::RowName(row), Count(), g_target);
+    CH::SpawnItem(MC::RowName(row), Chosen(), g_target);
     return sg::Verdict::Cancel;
 }
 
@@ -185,7 +184,7 @@ bool Build(void* menu) {
     if (!canvas || !R::NameEquals(R::NameOf(R::ClassOf(canvas)), L"CanvasPanel") || !tabButton) return false;
     void* const row = NS::Spawn(L"HorizontalBox", canvas);
     if (!row || !Label(row, l10n::T("Count"), 0.f)) return false;
-    void* const count = Button(row, tabButton, std::to_wstring(Count()), kCountW);
+    void* const count = Button(row, tabButton, std::to_wstring(Chosen()), kCountW);
     if (!count || !Label(row, l10n::T("Spawn at"), 16.f)) return false;
     void* const target = Button(row, tabButton, Wide(l10n::T("In front of me")), kTargetW);
     if (!target || !WC::BindClicked(count, &OnCountClicked) || !WC::BindClicked(target, &OnTargetClicked)) return false;
@@ -255,5 +254,10 @@ void OnMenuShown() {
         UE_LOGW("spawn_menu_strip: the spawn menu did not take the strip (said once)");
     }
 }
+
+void* CountButton() { return g_countButton.Get(); }
+void* TargetButton() { return g_targetButton.Get(); }
+int Count() { return Chosen(); }
+int Target() { return g_target; }
 
 }  // namespace ui::host_tools::spawn_menu_strip

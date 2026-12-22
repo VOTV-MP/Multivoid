@@ -94,10 +94,9 @@ struct Census {
 Census   g_base;               // HOST (witch): the census when it said it holds the client's body; CLIENT: before the press
 uint64_t g_boundSince = 0;     // witch: when this peer began to wait for the other's step (the INVALID bound)
 
-// The mode and isHalloween as this peer found them, while the witch arm's own are in force.
+// isHalloween as this peer found it, while the witch arm's own is in force.
 struct Env {
     bool held = false;
-    int  mode = -1;
     bool halloween = false;
 };
 Env g_env;
@@ -171,8 +170,9 @@ Census CountClasses() {
 }
 
 // The broom ends itself at begin play in the story mode or outside Halloween (car1_witch's ubergraph, a refund), each
-// peer on its own state, so both peers put the sandbox mode and isHalloween in force before the broom exists on them
-// (the shape of coop/dev/explosion_drill_witch) and put them back when the drill is done. False until they hold.
+// peer on its own state. The world is started in Sandbox (new_game_mode=sandbox, the host's; a client takes the host's
+// mode); both peers put isHalloween in force before the broom exists on them (the shape of
+// coop/dev/explosion_drill_witch) and put it back when the drill is done. False until both hold.
 bool HoldEnv() {
     if (g_env.held) return true;
     void* const gi = ue_wrap::world_singleton::GameInstance();
@@ -186,27 +186,27 @@ bool HoldEnv() {
         return false;
     }
     const int mode = ue_wrap::game_mode::ReadFrom(gi);
-    if (mode < 0) { g_envMissing = "the game instance's mode"; return false; }
+    if (mode != ue_wrap::game_mode::kSandbox) {
+        g_envMissing = "a Sandbox world (start it with new_game_mode=sandbox)";
+        return false;
+    }
     uint8_t* const b = static_cast<uint8_t*>(gm) + off;
-    g_env = Env{true, mode, (*b & mask) != 0};
-    ue_wrap::game_mode::WriteTo(gi, ue_wrap::game_mode::kSandbox);
+    g_env = Env{true, (*b & mask) != 0};
     *b = static_cast<uint8_t>(*b | mask);
-    UE_LOGI("[ATV-SPAWN-DRILL] witch: mode %d and isHalloween %d put in force (sandbox, true)", mode, g_env.halloween ? 1 : 0);
+    UE_LOGI("[ATV-SPAWN-DRILL] witch: isHalloween %d put in force (true)", g_env.halloween ? 1 : 0);
     return true;
 }
 
 void PutEnv() {
     if (!g_env.held) return;
-    void* const gi = ue_wrap::world_singleton::GameInstance();
     void* const gm = ue_wrap::world_singleton::Gamemode();
     int32_t off = -1;
     uint8_t mask = 0;
-    if (gi) ue_wrap::game_mode::WriteTo(gi, g_env.mode);
     if (gm && R::IsLive(gm) && R::FindBoolProperty(R::ClassOf(gm), L"isHalloween", off, mask)) {
         uint8_t* const b = static_cast<uint8_t*>(gm) + off;
         *b = g_env.halloween ? static_cast<uint8_t>(*b | mask) : static_cast<uint8_t>(*b & ~mask);
     }
-    UE_LOGI("[ATV-SPAWN-DRILL] witch: mode and isHalloween put back (%d, %d)", g_env.mode, g_env.halloween ? 1 : 0);
+    UE_LOGI("[ATV-SPAWN-DRILL] witch: isHalloween put back (%d)", g_env.halloween ? 1 : 0);
     g_env = Env{};
 }
 
@@ -218,8 +218,8 @@ bool EnvHeld() {
     if (HoldEnv()) return true;
     if (now - g_boundSince > kWitchEnvBoundMs) {
         char why[160];
-        std::snprintf(why, sizeof(why), "within 60 s (a bound, not a verdict) %s was not available to put the sandbox mode "
-                      "and isHalloween in force", g_envMissing);
+        std::snprintf(why, sizeof(why), "within 60 s (a bound, not a verdict) %s was not available to put isHalloween "
+                      "in force", g_envMissing);
         Abandon(why);
     }
     return false;

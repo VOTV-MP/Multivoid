@@ -28,8 +28,8 @@ namespace coop::dev::atv_spawn_drill {
 // or the host's counted refusal ends it with the host's DONE; an ATV, or an ask made into one, is the FAIL at once. Its
 // red: atv_spawn_host_cheat_check_off=1 on the host and atv_spawn_cheat_mirror_off=1 on the client.
 //
-// The witch arm: the menu arm with the broom's row (witch_broom_0), both peers holding the sandbox mode and isHalloween
-// for the run (the broom ends itself otherwise). The host decides at its grant, the client at the mirror's spawn: a
+// The witch arm: the menu arm with the broom's row (witch_broom_0), in a world started in Sandbox (new_game_mode=sandbox)
+// with both peers holding isHalloween for the run (the broom ends itself otherwise). The host decides at its grant, the client at the mirror's spawn: a
 // car1_witch_C and no other ATV is the PASS; an ATV_C is the FAIL "the host made an ATV for a broom". Its red:
 // atv_spawn_kind_off=1 on the host. A bound (240 s host, 90 s client) says ABANDONED, never a verdict.
 //

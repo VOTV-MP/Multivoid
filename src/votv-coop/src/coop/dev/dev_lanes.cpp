@@ -97,6 +97,7 @@
 #include "coop/dev/bug_report_drill.h"  // [dev] a bug report is saved and its zip judged in memory
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
+#include "coop/dev/spawn_menu_drill.h"  // [dev] the spawn menu's switch, strip and guest trim, on two peers
 #include "coop/dev/pause_quit_drill.h"  // [dev] a peer quits through the pause menu's own button
 #include "coop/dev/vidcam_hint_drill.h"  // [dev] the video camera hint follows the camera in the hand
 #include "coop/dev/pause_menu_probe.h"  // [dev] the pause menu's tree, its frame time and the cost of rows in it
@@ -378,6 +379,7 @@ void EndSession() {
     coop::dev::l10n_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::cheat_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::rights_drill::OnDisconnect();  // [dev] the drill starts over
+    coop::dev::spawn_menu_drill::OnDisconnect();  // [dev] the drill starts over
     coop::dev::ban_drill::OnSessionEnd();  // [dev] empty by design: its one state, the step, stands
     coop::dev::shots_drill::OnDisconnect();  // [dev] the steps and the guards start over
     coop::dev::bury_drill::OnDisconnect();  // [dev] the arm starts over for a rejoin's peers
@@ -574,6 +576,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::l10n_drill::Tick(&session);  // [dev] the l10n drill (a latched read when off)
     coop::dev::cheat_drill::Tick(&session);  // [dev] the cheat tools drill (a latched read when off)
     coop::dev::rights_drill::Tick(&session);  // [dev] the rights drill (a latched read when off)
+    coop::dev::spawn_menu_drill::Tick(&session);  // [dev] the spawn menu drill (a latched read when off)
     coop::dev::ban_drill::Tick(&session);  // [dev] the host ban drill (a latched read when off)
     coop::dev::shots_drill::Tick(&session);  // [dev] the shots drill (a latched string compare when off)
     coop::dev::bug_report_drill::Tick(&session);  // [dev] the bug-report drill (a latched read when off)

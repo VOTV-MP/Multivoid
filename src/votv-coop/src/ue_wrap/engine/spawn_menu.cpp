@@ -121,6 +121,22 @@ bool BoolMember(void* widget, const wchar_t* name) {
     return (*(static_cast<const uint8_t*>(widget) + off) & mask) != 0;
 }
 
+// The toolgun half of `menu`. It has no variable of its own: climb from the tool list, which is one, to the canvas by
+// its name.
+void* ToolHalf(void* menu) {
+    if (!menu) return nullptr;
+    const int32_t listOff = R::FindPropertyOffset(R::ClassOf(menu), L"scrollbox_toolList");
+    if (listOff < 0) return nullptr;
+    void* w = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(menu) + listOff);
+    for (int depth = 0; w && R::IsLive(w) && depth < 8; ++depth) {
+        if (R::NameEquals(R::NameOf(w), L"CanvasPanel_98")) return w;
+        void* const slot = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(w) + P::off::UWidget_Slot);
+        if (!slot || !R::IsLive(slot)) return nullptr;
+        w = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(slot) + P::off::UPanelSlot_Parent);
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 bool Open(void* localPlayer) {
@@ -274,19 +290,11 @@ void* Widget() { return FindSpawnMenuWidget(); }
 bool AltHeld(void* localPlayer) { return localPlayer && BoolMember(localPlayer, L"input_alt"); }
 
 bool HideToolHalf(void* menu) {
-    if (!menu) return false;
-    const int32_t listOff = R::FindPropertyOffset(R::ClassOf(menu), L"scrollbox_toolList");
-    if (listOff < 0) return false;
-    // The half has no variable of its own: climb from the tool list, which is one, to the canvas by its name.
-    void* w = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(menu) + listOff);
-    for (int depth = 0; w && R::IsLive(w) && depth < 8; ++depth) {
-        if (R::NameEquals(R::NameOf(w), L"CanvasPanel_98")) return SetVis(w, 1);
-        void* const slot = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(w) + P::off::UWidget_Slot);
-        if (!slot || !R::IsLive(slot)) return false;
-        w = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(slot) + P::off::UPanelSlot_Parent);
-    }
-    return false;
+    void* const half = ToolHalf(menu);
+    return half && SetVis(half, 1);
 }
+
+bool ToolHalfShown(void* menu) { return Shown(ReadVis(ToolHalf(menu))); }
 
 void CollectSlots(void* menu, bool (*pick)(const wchar_t* row), std::vector<void*>& out) {
     if (!menu || !pick) return;

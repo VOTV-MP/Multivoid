@@ -211,6 +211,7 @@ CFG_ENUM(bug_report_drill, "bug_report_drill", "dev", "off", "off|on|red|names|n
 // The cheat tools drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_cheat.inc"
 #include "coop/config/config_registry_rows_dev_rights.inc"
+#include "coop/config/config_registry_rows_dev_spawn_menu.inc"
 CFG_ENUM(grants_drill, "grants_drill", "dev", "off", "off|grant|none|hostdeny", "VOTVCOOP_GRANTS_DRILL",
     "The local grants drill: checks this machine's dev grants against an arm's expectation.")
 CFG_ENUM(grants_drill_expect, "grants_drill_expect", "dev", "same", "same|grant|none|hostdeny",

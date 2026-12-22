@@ -14,4 +14,11 @@ void Install();
 // The menu is up: build the strip into it if this widget has none yet.
 void OnMenuShown();
 
+// [dev] The strip's two buttons, null without a strip, and what they are turned to (a count; kCheatInFront or a slot).
+// Game thread.
+void* CountButton();
+void* TargetButton();
+int Count();
+int Target();
+
 }  // namespace ui::host_tools::spawn_menu_strip

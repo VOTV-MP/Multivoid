@@ -46,7 +46,7 @@ void Collapse();
 // open then (its `searching` and `focusedOnParams`), until opened() runs again. GAME THREAD ONLY.
 bool HeldByBox();
 
-// An Open() here has not been followed by a Close() or by the game's own close: the menu this
+// An Open() here has not been followed by a Close(), a Collapse() or the game's own close: the menu this
 // layer put up is still up. Any thread. The game's own Q release cannot close it in story mode
 // (the same isBuoyant guard as its open), so whoever opens it owes the player a way out while
 // this is true. When the game does close it, a watch on the Q release event reads the widget's
@@ -65,6 +65,8 @@ bool AltHeld(void* localPlayer);
 // Collapse `menu`'s toolgun half, the canvas holding the tool list and the parameters. False when it was not found.
 // GAME THREAD ONLY.
 bool HideToolHalf(void* menu);
+// Whether that half of `menu` is drawn. GAME THREAD ONLY.
+bool ToolHalfShown(void* menu);
 
 // The catalog slots of `menu` (its own `slots` array) whose row name `pick` accepts, appended to `out`. GAME THREAD ONLY.
 void CollectSlots(void* menu, bool (*pick)(const wchar_t* row), std::vector<void*>& out);

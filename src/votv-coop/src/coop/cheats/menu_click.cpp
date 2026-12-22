@@ -3,6 +3,8 @@
 #include "coop/cheats/menu_click.h"
 
 #include "coop/cheats/cheat_request.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/dev_gate.h"
 #include "coop/net/protocol.h"
 #include "coop/notice/hint_feed.h"
@@ -28,6 +30,20 @@ bool IsMenuSpawn(void* fn) {
     if (n.ComparisonIndex != s_spawn.ComparisonIndex || n.Number != s_spawn.Number) return false;
     void* const owner = R::OuterOf(fn);
     return owner && R::NameEquals(R::NameOf(owner), L"ui_spawnmenu_C");
+}
+
+// The dev red arm (spawn_menu_break=ask): a guest's click is left to run here, and the spawn menu drill's step for it
+// must fail. It acts only in a process the test rig started, which carries the run's epoch.
+bool AskBroken() {
+    static const bool broken = [] {
+        if (coop::config::ResolveEnum(coop::config_registry::rows::spawn_menu_break) != "ask") return false;
+        if (coop::config::ReadEnv("VOTVCOOP_CAN_EPOCH").empty()) {
+            UE_LOGW("menu_click: spawn_menu_break=ask is ignored outside a process the test rig started");
+            return false;
+        }
+        return true;
+    }();
+    return broken;
 }
 
 }  // namespace
@@ -73,7 +89,7 @@ std::string RowName(const R::FName& row) { return coop::text::ToUtf8(R::ToString
 
 sg::Verdict OnGuestClick(const sg::Call& call) {
     // "We opened it" is the engine layer's own word; only a client of a running session is a guest.
-    if (!ue_wrap::spawn_menu::IsOpen() || coop::dev_gate::Allowed()) return sg::Verdict::Run;
+    if (!ue_wrap::spawn_menu::IsOpen() || coop::dev_gate::Allowed() || AskBroken()) return sg::Verdict::Run;
     R::FName row{};
     // A row that cannot be read cannot be asked for, and the guest's own spawn is not the way round.
     if (!Row(call, row)) return sg::Verdict::Cancel;
