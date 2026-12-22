@@ -2,7 +2,7 @@
 // Included by config_registry_rows_dev_siblings.inc at its end, as _dev_nameplate_probe.inc is, so the row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble|styles", "VOTVCOOP_NAMEPLATE_DRILL",
+CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble|styles|styles_off_ignored", "VOTVCOOP_NAMEPLATE_DRILL",
     "Drill of the native nameplate (a host with one client in its world; the client plays no part, except in 'bubble' and 'styles'). 'green': once client 1's "
     "plate is on the host's screen, well inside the view, and its widget has been laid out after its first placement, the host "
     "reads what the engine holds: the plate is in the viewport and visible, its nick text is the peer's nickname, its health element "
@@ -23,7 +23,10 @@ CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble
     "again at 35 health, 62 hunger and 80 sleep once client 1 sets them on the host's cue and its hurt flash is over. For each it "
     "writes the style rows, waits for the plate to be rebuilt to that spec, laid out and caught up, and checks the elements the style "
     "names, the health element's kind and value, the stat numbers and (hurt) the health text's colour, then takes "
-    "nameplate_<style>.png or nameplate_<style>_hurt.png. A last step turns the parser's seam to answer off for unknown_health and "
+    "nameplate_<style>.png or nameplate_<style>_hurt.png. Over the first style's standing plate it sets the style Off, under which "
+    "the engine must say the plate has left the viewport, then that style again, under which the plate must stand again; either "
+    "failing ends the walk there. 'styles_off_ignored' (developer red arm, never set) is that walk with the plates drawn on "
+    "under Off, and expects FAIL at the Off step. A last step turns the parser's seam to answer off for unknown_health and "
     "the same check must refuse that plate. A failed style logs its line and the walk goes on; one verdict, 'rig: VERDICT "
     "nameplate-styles PASS' or FAIL naming every failed style; a style whose plate never stands is INVALID. The rows go back "
     "to their defaults on every outcome.")

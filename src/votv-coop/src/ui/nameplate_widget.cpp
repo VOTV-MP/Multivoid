@@ -308,9 +308,10 @@ void Tick() {
     (void)sSubscribed;
     if (g_sizePref <= 0.f || g_rebuildPending.exchange(false, std::memory_order_acquire)) {
         const float size = coop::config::ResolveFloat(coop::config_registry::rows::ui_plate_size);
-        g_off = coop::plate_style::CurrentPreset() == coop::plate_style::PresetId::Off;
+        const bool off = coop::plate_style::CurrentPreset() == coop::plate_style::PresetId::Off;
+        g_off = off && !coop::dev::nameplate_drill::RedIgnoresOff();
         // Off has no spec to read; g_spec stays what the plates that exist were built from.
-        const coop::plate_style::PlateSpec spec = g_off ? g_spec : coop::plate_style::Current();
+        const coop::plate_style::PlateSpec spec = off ? g_spec : coop::plate_style::Current();
         if (g_sizePref <= 0.f || size != g_sizePref || !(spec == g_spec)) {
             g_sizePref = size;
             g_spec = spec;

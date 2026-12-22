@@ -14,8 +14,10 @@
 #include "coop/player/players_registry.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/nameplate_compose.h"
+#include "ui/pause_menu_state.h"
 
 #include "ue_wrap/actors/vitals.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
@@ -29,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <initializer_list>
 #include <string>
 
 namespace coop::dev::nameplate_drill_style {
@@ -75,12 +78,15 @@ constexpr int kUnknown = 5;
 constexpr int kRed = kStyleCount;
 constexpr uint64_t kStyleBoundMs = 60000;   // from a style's rows written to its plate rebuilt, laid out, caught up and under a still head
 constexpr uint64_t kHurtBoundMs = 120000;   // from the host's cue to client 1's plate showing the hurt health, its flash seen and over
+// Ticks running, with client 1 in view, after which a plate that has not followed the style is a failure. The drill and the plates
+// tick once each in the same game-thread composite, so by then the plates have had the row's change many times over.
+constexpr int kOffSettleTicks = 30;
 
 // What custom holds in a run, before an entry's own health and place: every element on, the health a bar, the terminal face on white,
 // the fixed red.
 constexpr const char* kCustomTokens[PS::kElementCount] = {"terminal", "white", "1", "bar", "below", "red", "1", "1", "1", "1", "box"};
 
-enum class Ph { Write, Wait, Cue };
+enum class Ph { Write, Wait, Cue, Off, Back };   // Off, Back: the style Off over the first entry's plate, then that entry again
 
 bool g_wrote = false;                   // a style row was written (StylesEnd puts them back)
 bool g_cueSaid = false;
@@ -92,6 +98,9 @@ int g_pass = 0;                         // 0 at the client's own health, 1 at th
 int g_i = 0;                            // the entry of kEntries being judged, kRed after the styles of the hurt pass
 uint64_t g_phMs = 0;                    // when the phase began
 std::string g_fails;                    // every failed style, one reason each
+ue_wrap::CachedObjRef g_offRoot;        // the plate that stood when Off was set
+uint32_t g_offShown = 0;                // its shown ticks then
+int g_offTicks = 0;                     // ticks running on which the plate had not yet followed the style
 
 bool SetRow(const CR::FailClosedEnumRow& row, const char* token) { return CF::SetValue(row, token) != CF::SetResult::Refused; }
 bool SetRow(const CR::FlagRow& row, const char* token) { return CF::SetValue(row, token) != CF::SetResult::Refused; }
@@ -255,6 +264,120 @@ void Advance(uint64_t now) {
     }
 }
 
+// Whether client 1 has a plate on the viewport, as the engine says: the one that stood when Off was set, or whichever the slot
+// holds now. False when a read failed.
+bool OnViewport(bool& on) {
+    on = false;
+    ui::nameplate_widget::Parts held;
+    void* const current = ui::nameplate_widget::PartsOf(kSlot, held) ? held.root : nullptr;
+    for (void* const root : {g_offRoot.Get(), current}) {
+        if (!root) continue;
+        bool shown = false;
+        if (!U::IsInViewport(root, shown)) return false;
+        on = on || shown;
+    }
+    return true;
+}
+
+// Sets the style Off over the plate that stands.
+Run BeginOff(const ui::nameplate_widget::Parts& parts, uint64_t now, std::string& why) {
+    bool shown = false;
+    if (!U::IsInViewport(parts.root, shown)) { why = "off: IsInViewport could not be read"; return Run::Invalid; }
+    if (!shown) {
+        why = g_fails.empty() ? "off: the plate was not on the viewport before the style Off was set" : g_fails;
+        return g_fails.empty() ? Run::Invalid : Run::Fail;
+    }
+    g_offRoot.Set(parts.root);
+    g_offShown = parts.shownTicks;
+    g_offTicks = 0;
+    if (!SetRow(CR::rows::ui_plate_preset, PS::PresetToken(PS::PresetId::Off))) {
+        why = "off: the style row refused Off";
+        return Run::Invalid;
+    }
+    g_ph = Ph::Off;
+    g_phMs = now;
+    return Run::Going;
+}
+
+// With Off set, the plate leaves the viewport: a FAIL once it has stayed for the settle ticks. Then the entry's style is written
+// again. A plate that is gone proves nothing without client 1 in view, so those ticks do not count.
+Run OffTick(uint64_t now, std::string& why) {
+    if (D::PlateInView() && !ui::pause_menu_state::IsPauseMenuOpen()) {
+        bool on = false;
+        if (!OnViewport(on)) { why = "off: IsInViewport could not be read"; return Run::Invalid; }
+        if (!on) {
+            UE_LOGI("[NAMEPLATE-DRILL] off: the plate left the viewport; %s is set again", kEntries[g_i].name);
+            if (!WriteEntry(g_i)) { why = "off: a style row refused its value for " + Label(g_i, g_pass); return Run::Invalid; }
+            g_offTicks = 0;
+            g_ph = Ph::Back;
+            g_phMs = now;
+            return Run::Going;
+        }
+        if (++g_offTicks >= kOffSettleTicks) {
+            UE_LOGW("[NAMEPLATE-DRILL] off FAIL: the plate is still on the viewport");
+            why = g_fails + "off: the plate is still on the viewport " + std::to_string(kOffSettleTicks) +
+                  " ticks after the style Off was set";
+            return Run::Fail;
+        }
+    } else {
+        g_offTicks = 0;
+    }
+    if (now - g_phMs > kStyleBoundMs) {
+        why = "off: client 1 was not in view to judge the plate within " + std::to_string(kStyleBoundMs / 1000) + " s";
+        return Run::Invalid;
+    }
+    return Run::Going;
+}
+
+// With the style set again, the plate stands again: back on the viewport within the settle ticks, shown anew, and then judged as
+// every style's plate is.
+Run BackTick(uint64_t now, std::string& why) {
+    const coop::nameplate::Plate* pl = D::PlateInView();
+    const char* lacking = "client 1's plate is not on screen inside the view";
+    if (pl && !ui::pause_menu_state::IsPauseMenuOpen()) {
+        bool on = false;
+        if (!OnViewport(on)) { why = "off: IsInViewport could not be read"; return Run::Invalid; }
+        if (!on) {
+            lacking = "the plate is not on the viewport";
+            if (++g_offTicks >= kOffSettleTicks) {
+                UE_LOGW("[NAMEPLATE-DRILL] off FAIL: the plate did not come back");
+                why = g_fails + "off: the plate did not come back " + std::to_string(kOffSettleTicks) +
+                      " ticks after the style before Off was set again";
+                return Run::Fail;
+            }
+        } else {
+            g_offTicks = 0;
+            ui::nameplate_widget::Parts parts;
+            D::Reading r;
+            bool unreadable = false;
+            lacking = Lacking(pl, parts, r, unreadable);
+            if (unreadable) { why = std::string("off: ") + lacking; return Run::Invalid; }
+            // The plate that stood before keeps its count, so it must have been shown anew since.
+            if (!lacking && parts.root == g_offRoot.Raw() && parts.shownTicks < g_offShown + D::kPresentedTicks)
+                lacking = "the plate is not yet shown again";
+            if (!lacking) {
+                char buf[200] = {};
+                bool invalid = false;
+                D::LogReading("off_back", *pl, r);
+                const bool ok = D::JudgePosition(*pl, parts, r, invalid, buf, sizeof(buf)) &&
+                                Check(parts, Expected(g_i), pl->healthPct, pl->foodPct, pl->sleepPct, invalid, buf, sizeof(buf), 0);
+                if (!ok) {
+                    why = (invalid ? std::string() : g_fails) + "off, then " + kEntries[g_i].name + ": " + buf;
+                    return invalid ? Run::Invalid : Run::Fail;
+                }
+                UE_LOGI("[NAMEPLATE-DRILL] off: the plate stands again under %s", kEntries[g_i].name);
+                Advance(now);
+                return Run::Going;
+            }
+        }
+    }
+    if (now - g_phMs > kStyleBoundMs) {
+        why = std::string("off: ") + lacking + ", within " + std::to_string(kStyleBoundMs / 1000) + " s of the style set again";
+        return Run::Invalid;
+    }
+    return Run::Going;
+}
+
 }  // namespace
 
 bool CaughtUp(const ui::nameplate_widget::Parts& parts, int healthPct) { return parts.healthApplied == healthPct; }
@@ -390,17 +513,25 @@ Run StylesTick(uint64_t now, std::string& why) {
         if (Judge(g_i, *pl, parts, r, why)) return Run::Invalid;
         if (g_pass == 1 && g_i == kRed) {
             if (!g_fails.empty()) { why = g_fails; return Run::Fail; }
-            why = "every style judged at full health and at " + std::to_string(kHurtPct) + "%, and the check refused a broken parser";
+            why = "every style judged at full health and at " + std::to_string(kHurtPct) +
+                  "%, Off took the plate off the viewport and the style set again brought it back, and the check refused a broken "
+                  "parser";
             return Run::Pass;
         }
+        if (g_pass == 0 && g_i == 0) return BeginOff(parts, now, why);   // once, over the first style's standing plate
         Advance(now);   // after the last style of the hurt pass the entry is kRed, the one after kStyleCount
         return Run::Going;
     }
+    case Ph::Off:
+        return OffTick(now, why);
+    case Ph::Back:
+        return BackTick(now, why);
     }
     return Run::Going;
 }
 
 void StylesEnd() {
+    g_offRoot.Reset();
     if (!g_wrote) return;
     g_wrote = false;
     PS::DevRefuseHealthRead(false);

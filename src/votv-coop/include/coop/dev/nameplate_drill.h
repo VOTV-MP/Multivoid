@@ -1,6 +1,6 @@
 // coop/dev/nameplate_drill.h -- [dev] the proof that the native nameplate is on the viewport at the peer's head (ini
-// nameplate_drill=green|red|bubble|styles / env VOTVCOOP_NAMEPLATE_DRILL; the host and client 1; the client plays no part but in
-// bubble and styles).
+// nameplate_drill=green|red|bubble|styles|styles_off_ignored / env VOTVCOOP_NAMEPLATE_DRILL; the host and client 1; the client
+// plays no part but in bubble and styles).
 //
 // The host first puts itself beside client 1 by the director's stand (no stand, a refused or unlanded teleport is INVALID), then waits until
 // client 1's plate is on its screen well inside the view (the projected head clear of every edge). A plate is read only once Slate
@@ -9,10 +9,10 @@
 // viewer's style names (nameplate_drill_style.h), and its rect has its centre within 40 px of the head's x and its bottom no lower
 // than 4 px under the head y (window pixels). SHOT-READY is said first (run it at 1280x720), so a FAIL has its picture; 120 ticks
 // after the PASS a second reading is evidence only. `rig: VERDICT nameplate PASS|FAIL|INVALID`; a time bound says INVALID only.
-// Red: the plate is never placed (the rect FAILs). Bubble: after the PASS the host waits for the emoji table, arms
-// ui/nameplate_bubble's probe and says the chat drill's cue; client 1 says the chat drill's line; `rig: VERDICT nameplate-bubble`
-// (chat_bubble_rich_off FAILs it). Styles: the same stage and the same readings for six styles at two healths, one verdict,
-// `rig: VERDICT nameplate-styles` (nameplate_drill_style.h). The health bar's tint is not judged (no reader).
+// Red: the plate is never placed (the rect FAILs); `styles_off_ignored` FAILs at the Off step. Bubble: after the PASS the host waits
+// for the emoji table, arms ui/nameplate_bubble's probe and says the chat drill's cue; client 1 says the chat drill's line;
+// `rig: VERDICT nameplate-bubble` (chat_bubble_rich_off FAILs it). Styles: the same stage and readings for each style at two
+// healths, one verdict, `rig: VERDICT nameplate-styles` (nameplate_drill_style.h). The health bar's tint is not judged (no reader).
 
 #pragma once
 
@@ -23,6 +23,9 @@ namespace coop::dev::nameplate_drill {
 // True when the run's arm is red: ui::nameplate_widget leaves the plate unplaced. Latched on first call; false in every
 // other arm and with the row off.
 bool RedSkipPlace();
+
+// True when the run's arm is styles_off_ignored: ui::nameplate_widget draws its plates on under the style Off. Latched.
+bool RedIgnoresOff();
 
 // Once per session drill tick. A no-op with the row off and after the verdict, and on a client except in the bubble and styles arms.
 // Game thread.

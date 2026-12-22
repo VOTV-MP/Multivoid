@@ -210,7 +210,7 @@ Arm WhichArm() {
         if (s == "green") return Arm::Green;
         if (s == "red") return Arm::Red;
         if (s == "bubble") return Arm::Bubble;
-        if (s == "styles") return Arm::Styles;
+        if (s == "styles" || s == "styles_off_ignored") return Arm::Styles;   // the red is the styles walk (RedIgnoresOff)
         return Arm::Off;
     }();
     return a;
@@ -381,6 +381,11 @@ void TickClient(coop::net::Session& session) {
 
 bool RedSkipPlace() {
     return WhichArm() == Arm::Red;
+}
+
+bool RedIgnoresOff() {
+    static const bool red = coop::config::ResolveEnum(::coop::config_registry::rows::nameplate_drill) == "styles_off_ignored";
+    return red;
 }
 
 void Tick(coop::net::Session& session) {

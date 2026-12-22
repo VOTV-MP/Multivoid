@@ -5,8 +5,10 @@
 // the health a bar), unknown_health (custom with a health row no parser knows: Minimal's hurt health, never a blank), and six
 // custom entries for the health's place, place_above to place_stats_once_hurt, whose lines are also judged by their rects (CheckLayout
 // in nameplate_drill_detail.h). Each entry: rows written, the event (the plate rebuilt to that spec, laid out, caught up, the head
-// still), the plate judged, nameplate_<entry>.png. The host's cue then makes client 1 hold 35 health, 62 hunger and 80 sleep, and
-// the same entries are judged again (numbers, health colour) once the hurt flash was seen and is over: nameplate_<entry>_hurt.png.
+// still), the plate judged, nameplate_<entry>.png. Over the first entry's plate the style Off is then set: the plate leaves the
+// viewport, and with that style set again it stands again; a plate that does neither ends the run in FAIL there. The host's cue
+// then makes client 1 hold 35 health, 62 hunger and 80 sleep, and the same entries are judged again (numbers, health colour) once
+// the hurt flash was seen and is over: nameplate_<entry>_hurt.png.
 // Last, the red inside the run: unknown_health with the parser answering `off`, which the same check must refuse. A failed entry
 // logs its line and the walk goes on; one verdict, `rig: VERDICT nameplate-styles PASS|FAIL|INVALID`. Every outcome puts the rows
 // and seams back. The same Check serves the green arm with the viewer's own spec. Game thread.

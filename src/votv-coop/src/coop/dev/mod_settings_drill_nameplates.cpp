@@ -1,13 +1,13 @@
 // coop/dev/mod_settings_drill_nameplates.cpp -- the mod-settings drill's nameplates arm: at the main menu it opens Settings by the
-// menu's own handler, seeds the Custom rows to values no style holds, and judges the Nameplates section: under each style but
-// Custom the eleven rows are closed on its values and stage nothing; Custom opens them on the stored values; Copy stages the shown
-// style; Back drops it; the screen opened again keeps a following preview; Apply stores a second Copy and Reset returns the style
-// to `minimal`, keeping the rows. After the Custom picture Off and then a size are picked (mod_settings_drill_preview.cpp), and
-// the legs from Copy on are judged by mod_settings_drill_copy.cpp. Every row ends at its default. The Style combo's first row and
-// the Copy, Back, Apply and Reset buttons are pressed with posted clicks; other picks run the widget's change handler
-// (DevNameplatePick): no click reaches the list's lower rows or a closed row. Reds: in the run, the gate's seam lets a closed row
-// stage and the check must see it; mod_settings_drill_red=off_draws draws the preview under Off, so that step FAILs. No peer is at
-// the main menu: what stands over a player under Off is not judged here.
+// menu's own handler, seeds the Custom rows to values no style holds, and judges the Nameplates section. The Style combo's first
+// row is pressed and picks Off (mod_settings_drill_preview.cpp judges it); under each style but Custom the eleven rows are closed
+// on its values and stage nothing; Custom opens them on the stored values; then a size is picked; Copy stages the shown style;
+// Back drops it; the screen opened again keeps a following preview; Apply stores a second Copy and Reset returns the style to
+// `minimal`, keeping the rows (from Copy on: mod_settings_drill_copy.cpp). Every row ends at its default. The combo and the Copy,
+// Back, Apply and Reset buttons are pressed with posted clicks; other picks run the widget's change handler (DevNameplatePick): no
+// click reaches the list's lower rows or a closed row. Reds: in the run, the gate's seam lets a closed row stage and the check
+// must see it; mod_settings_drill_red=off_draws draws the preview under Off, so the first step FAILs. No peer is at the main menu:
+// what stands over a player under Off is for the two-peer nameplate_drill=styles walk to judge.
 // Run line (mp.py): `menudrill --config mod_settings_drill=nameplates --config drill_cursor=1 --verdict-tag mod-settings-nameplates`.
 // Says `rig: SHOT settings-nameplates-hud` (HUD stats picked, rows closed) and `settings-nameplates-custom` (Custom picked, rows
 // open, the health a number placed with the stats), each with the preview plate at the foot of the view.
@@ -138,14 +138,14 @@ bool PreviewIs(int want, const char* what, char* why, size_t len) {
 
 namespace {
 
-// The styles picked through the change handler, then Custom. Minimal comes from the combo's list; the seed is Terminal.
-constexpr PS::PresetId kStyles[] = {PS::PresetId::Hud, PS::PresetId::Classic, PS::PresetId::Terminal};
+// The styles picked through the change handler, then Custom. Off comes from the combo's list; the seed is Terminal.
+constexpr PS::PresetId kStyles[] = {PS::PresetId::Minimal, PS::PresetId::Hud, PS::PresetId::Classic, PS::PresetId::Terminal};
 constexpr int kStyleCount = static_cast<int>(sizeof(kStyles) / sizeof(kStyles[0]));
 
 // A press: aimed (Settle), the button down, the button up, then the wait for what it does.
 enum class Step {
-    WaitReady, WaitBuilt, JudgeSeed, Settle, Down, Up, AfterUp, WaitOpen, WaitList, JudgeMinimal, Pick, Judge, RedGate, CustomPick, CustomJudge,
-    Shot, OffPick, OffJudge, SizePick, SizeJudge, CopyBase, CopyPress, CopyJudge, BackJudge, Reopen, WaitReopen, ReopenFollow, ApplyJudge, ResetJudge, Done
+    WaitReady, WaitBuilt, JudgeSeed, Settle, Down, Up, AfterUp, WaitOpen, WaitList, OffJudge, Pick, Judge, RedGate, CustomPick, CustomJudge,
+    Shot, SizePick, SizeJudge, CopyBase, CopyPress, CopyJudge, BackJudge, Reopen, WaitReopen, ReopenFollow, ApplyJudge, ResetJudge, Done
 };
 // What the press under way presses, and where the drill goes once it took effect.
 enum class Press { Style, Copy, Back, Apply, Reset };
@@ -237,7 +237,7 @@ bool ClosedHealthPickStages(const PS::PlateSpec& spec, std::string& staged) {
     return took;
 }
 
-// The seed: the Custom rows to values no style holds, and the style Terminal, so the combo's first row (Minimal) is a change.
+// The seed: the Custom rows to values no style holds, and the style Terminal, so the combo's first row (Off) is a change.
 void Seed() {
     std::vector<MS::SavedValue> rows;
     rows.push_back({CR::rows::ui_plate_preset.row, PS::PresetToken(PS::PresetId::Terminal)});
@@ -412,11 +412,12 @@ void Tick() {
             Finish(RV::Outcome::Fail, why);
             return;
         }
-        BeginPress(Press::Style, Step::JudgeMinimal);
+        if (RedNow() == RedArm::OffDraws) MS::DevNameplateOffDraws(true);
+        BeginPress(Press::Style, Step::OffJudge);
         return;
     }
 
-    // The Style combo: its press opens the list, and the press on the list's first row picks Minimal.
+    // The Style combo: its press opens the list, and the press on the list's first row picks Off.
     case Step::Settle:
     case Step::Down:
     case Step::Up:
@@ -442,24 +443,27 @@ void Tick() {
         if (combo::WaitPopup(pw) == Pace::Invalid) Finish(RV::Outcome::Invalid, pw);
         return;
     }
-    case Step::JudgeMinimal: {
-        const PS::PlateSpec& spec = PS::Preset(PS::PresetId::Minimal);
-        std::string staged;
-        if (!MS::Staged(CR::rows::ui_plate_preset.row, staged) || staged != "minimal") {
-            Finish(RV::Outcome::Fail, "minimal: the press on the list's first row did not stage the style minimal");
+    case Step::OffJudge: {
+        std::string staged, bad;
+        if (!MS::Staged(CR::rows::ui_plate_preset.row, staged) || staged != PS::PresetToken(PS::PresetId::Off)) {
+            FinishF(RV::Outcome::Fail, "off: the press on the list's first row staged '%s', not the style off", staged.c_str());
             return;
         }
-        if (!JudgeRows(spec, false, "minimal", why, sizeof(why)) || !PreviewIs(HealthKind(spec), "minimal", why, sizeof(why))) {
+        if (!preview::JudgeOff(bad)) {
+            Finish(RV::Outcome::Fail, bad.c_str());
+            return;
+        }
+        if (!JudgeRows(PS::Preset(PS::PresetId::Off), false, "off", why, sizeof(why))) {
             Finish(RV::Outcome::Fail, why);
             return;
         }
-        UE_LOGI("%s: nameplates: minimal picked from the list: eleven rows closed on its values, preview health kind %d", kTag,
-                HealthKind(spec));
+        UE_LOGI("%s: nameplates: off picked from the list: no plate in the preview and the caption says so; Copy, Size and the "
+                "eleven rows closed", kTag);
         Go(Step::Pick);
         return;
     }
 
-    // Each other style but Custom: picked, its eleven rows must be closed on its own values; a change of a closed row's widget must
+    // Each style that draws but Custom: picked, its eleven rows must be closed on its own values; a change of a closed row's widget must
     // stage nothing.
     case Step::Pick:
         if (!MS::DevNameplatePick(CR::rows::ui_plate_preset.row, PS::PresetToken(kStyles[g_style]))) {
@@ -483,8 +487,9 @@ void Tick() {
         }
         UE_LOGI("%s: nameplates: %s: eleven rows closed on the style's values, nothing staged, preview health kind %d", kTag, name,
                 HealthKind(spec));
+        const bool hud = kStyles[g_style] == PS::PresetId::Hud;   // its closed rows are the arm's first picture
         const Step next = ++g_style < kStyleCount ? Step::Pick : Step::RedGate;
-        if (g_style == 1) BeginShot("settings-nameplates-hud", next);   // the first style picked, HUD stats: its closed rows in the frame
+        if (hud) BeginShot("settings-nameplates-hud", next);
         else Go(next);
         return;
     }
@@ -525,27 +530,7 @@ void Tick() {
         // The picture shows the new element: the number form of the health, placed with the stats (a stage the copy leg overwrites).
         MS::DevNameplatePick(ElementRow(static_cast<int>(PS::Element::Health)), "number");
         MS::DevNameplatePick(ElementRow(static_cast<int>(PS::Element::HealthPlace)), "stats");
-        BeginShot("settings-nameplates-custom", Step::OffPick);   // Custom picked: the rows open
-        return;
-    }
-    case Step::OffPick:
-        if (RedNow() == RedArm::OffDraws) MS::DevNameplateOffDraws(true);
-        MS::DevNameplatePick(CR::rows::ui_plate_preset.row, PS::PresetToken(PS::PresetId::Off));
-        Go(Step::OffJudge);
-        return;
-    case Step::OffJudge: {
-        std::string bad;
-        // The health and its place stay staged from the Custom picture and the closed rows keep them, so a stage is allowed.
-        if (!preview::JudgeOff(bad)) {
-            Finish(RV::Outcome::Fail, bad.c_str());
-            return;
-        }
-        if (!JudgeRows(PS::Preset(PS::PresetId::Off), false, "off", why, sizeof(why), true)) {
-            Finish(RV::Outcome::Fail, why);
-            return;
-        }
-        UE_LOGI("%s: nameplates: off: no plate in the preview and the caption says so; Copy, Size and the eleven rows closed", kTag);
-        Go(Step::SizePick);
+        BeginShot("settings-nameplates-custom", Step::SizePick);   // Custom picked: the rows open
         return;
     }
     case Step::SizePick: {
@@ -708,8 +693,8 @@ void Tick() {
             return;
         }
         Finish(RV::Outcome::Pass,
-               "the style list picks a closed style, closed rows show each style and stage nothing, Custom opens the stored rows, "
-               "Off draws no preview plate, a picked size builds it again, Copy to Custom stages the style, Back drops it, the screen opened again keeps a following preview, Apply stores the "
+               "the style list picks Off, which draws no preview plate; closed rows show each style and stage nothing, Custom opens "
+               "the stored rows, a picked size builds it again, Copy to Custom stages the style, Back drops it, the screen opened again keeps a following preview, Apply stores the "
                "copy and Reset puts the style back at minimal and keeps the Custom rows");
         return;
     }
