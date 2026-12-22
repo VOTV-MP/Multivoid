@@ -4542,7 +4542,8 @@ static_assert(sizeof(KeypadSyncPayload) <= 256 - 20 - 8,
 
 // The power panel (PowerControlState), its breakers a mask in field order: bit0 coord, 1 downl, 2 play, 3 calc,
 // 4 light. Op 0, a client's press: `bits` the breakers it flipped, `flags` bit0 set when the laptop's breaker
-// page pressed them, `terminal` for a page press the portable PC it was made through, by element id (none: the
+// page pressed them (bit1 marks a click-time reach-intent sent before the page's 1.5-25 s Delay), `terminal` for
+// a page press the portable PC it was made through, by element id (none: the
 // laptop itself), `seq` the press's number, counted per session. Op 1, the host's canonical: `bits` the
 // breakers, `flags` bit0 the panel's `disabled`, `leverBits` the breakers a lever just flipped and `leverSlot`
 // whose lever (every other peer plays its click), `ack` per slot the last press seq the host has taken.
