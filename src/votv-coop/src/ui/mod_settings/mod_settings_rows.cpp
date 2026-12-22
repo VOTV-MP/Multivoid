@@ -141,7 +141,7 @@ void OptionsLanguage(std::vector<Option>& out) {
     }
 }
 
-// The devices the voice panel's combos listed, from the same enumerations, with the system's own first (the empty value).
+// A device row's choices: the system's own first (the empty value), then the names its enumeration gave.
 void OptionsDevices(std::vector<Option>& out, const std::vector<std::string>& names) {
     out.push_back({std::string(), Wide(l10n::T("System default"))});
     for (const std::string& n : names) out.push_back({n, Wide(n.c_str())});

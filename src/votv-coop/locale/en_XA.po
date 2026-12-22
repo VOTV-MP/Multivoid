@@ -13,10 +13,6 @@ msgid "  ... (%1$d/%2$d)"
 msgstr "[[  ... (%1$d/%2$d)]]"
 
 #, c-format
-msgid "%.0f cm"
-msgstr "[[%.0f cm]]"
-
-#, c-format
 msgid "%1$.1f of %2$.1f MB"
 msgstr "[[%1$.1f of %2$.1f MB]]"
 
@@ -677,9 +673,6 @@ msgstr "[[Cannot reach the %s server list. Try another list above, or check your
 msgid "Careful"
 msgstr "[[Careful]]"
 
-msgid "Change the voice keys in Settings, under Binds."
-msgstr "[[Change the voice keys in Settings, under Binds.]]"
-
 #, c-format
 msgid "Changed from the game's defaults: %s."
 msgstr "[[Changed from the game's defaults: %s.]]"
@@ -1085,13 +1078,6 @@ msgstr "[[Hide Join a game in the main menu]]"
 msgid "Hide the thanks list in the main menu"
 msgstr "[[Hide the thanks list in the main menu]]"
 
-msgid ""
-"Hold the key to talk to every player at once, at any distance, over static.\n"
-"While the host's game runs an event the radio is jammed: nobody hears it."
-msgstr ""
-"[[Hold the key to talk to every player at once, at any distance, over static.\n"
-"While the host's game runs an event the radio is jammed: nobody hears it.]]"
-
 msgid "Holidays"
 msgstr "[[Holidays]]"
 
@@ -1228,12 +1214,6 @@ msgstr "[[Menu]]"
 
 msgid "Menu / panels"
 msgstr "[[Menu / panels]]"
-
-msgid "Mic"
-msgstr "[[Mic]]"
-
-msgid "Mic muted"
-msgstr "[[Mic muted]]"
 
 msgid "Microphone"
 msgstr "[[Microphone]]"
@@ -1378,17 +1358,11 @@ msgstr "[[No game with this code on the selected server list.]]"
 msgid "No microphone"
 msgstr "[[No microphone]]"
 
-msgid "No microphone -- voice is receive-only."
-msgstr "[[No microphone -- voice is receive-only.]]"
-
 msgid "No microphone found: other players can't hear you."
 msgstr "[[No microphone found: other players can't hear you.]]"
 
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr "[[No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat.]]"
-
-msgid "No output device -- you can't hear voice."
-msgstr "[[No output device -- you can't hear voice.]]"
 
 msgid "No password"
 msgstr "[[No password]]"
@@ -1481,9 +1455,6 @@ msgstr "[[Off: your game is not listed, but it still registers your address, the
 
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
-
-msgid "On the radio"
-msgstr "[[On the radio]]"
 
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body."
 msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: he falls in his own body.]]"
@@ -1677,14 +1648,8 @@ msgstr "[[Push to talk: players near you hear you while you hold the key. The ra
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
-msgid "Radio"
-msgstr "[[Radio]]"
-
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
-
-msgid "Radio push-to-talk"
-msgstr "[[Radio push-to-talk]]"
 
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
@@ -1998,9 +1963,6 @@ msgstr "[[Takes the list of people behind Multivoid off the main menu.]]"
 
 msgid "Talk mode"
 msgstr "[[Talk mode]]"
-
-msgid "Talking"
-msgstr "[[Talking]]"
 
 msgid "Teleport"
 msgstr "[[Teleport]]"
@@ -2612,29 +2574,11 @@ msgstr "[[Voice activation level]]"
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
 
-msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
-msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat.]]"
-
 msgid "Voice icon"
 msgstr "[[Voice icon]]"
 
-msgid "Voice off"
-msgstr "[[Voice off]]"
-
 msgid "Voice range"
 msgstr "[[Voice range]]"
-
-#, c-format
-msgid "Voice range: %s"
-msgstr "[[Voice range: %s]]"
-
-#, c-format
-msgid "Voice range: %s (set by the host)"
-msgstr "[[Voice range: %s (set by the host)]]"
-
-#, c-format
-msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
-msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)]]"
 
 msgid "Volume"
 msgstr "[[Volume]]"
@@ -2699,9 +2643,6 @@ msgstr "[[While you are connected to other players: your ping and how much data 
 
 msgid "Whisper"
 msgstr "[[Whisper]]"
-
-msgid "Whispering"
-msgstr "[[Whispering]]"
 
 msgid "White"
 msgstr "[[White]]"
@@ -3135,9 +3076,6 @@ msgstr "[[not blocked]]"
 msgid "not present"
 msgstr "[[not present]]"
 
-msgid "off"
-msgstr "[[off]]"
-
 msgid "opening this menu"
 msgstr "[[opening this menu]]"
 
@@ -3284,9 +3222,6 @@ msgstr "[[the 'peace' signal (forceObjects)]]"
 msgid "the radio"
 msgstr "[[the radio]]"
 
-msgid "the voice panel"
-msgstr "[[the voice panel]]"
-
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
 msgstr "[[thick rolling fog NOW (weatherFogController_C, 5-20 min)]]"
 
@@ -3322,9 +3257,6 @@ msgstr "[[trigger]]"
 
 msgid "unknown"
 msgstr "[[unknown]]"
-
-msgid "unlimited"
-msgstr "[[unlimited]]"
 
 #, c-format
 msgid "up %1$s  %2$s"

@@ -8,6 +8,7 @@
 #include "coop/player/players_registry.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/native_dialog.h"
+#include "ui/overlay_hotkeys.h"
 #include "ui/pause_menu_state.h"
 #include "ui/window_filter.h"
 #include "ue_wrap/chat/emoji_brush.h"
@@ -107,15 +108,15 @@ bool HeldWalkKey() {
     return true;
 }
 
-bool VoiceKeyIsText() {
+bool ChatKeyIsText() {
     if (!OpenBar()) return false;
     const size_t before = BarLine().size();
     bool owned = false;
-    Q([&] { owned = !coop::input::input_owner::KeyFreeOfTextOwner('V'); return true; });
-    if (!Press('V')) return false;
+    Q([&] { owned = !coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kChatVk); return true; });
+    if (!Press(ui::overlay_hotkeys::kChatVk)) return false;
     const bool typed = WithinFrames(60, [&] { return std::string(ui::chat_bar::ReadForDrill().line).size() > before; });
-    if (!typed) return Failed("v_not_typed", "V did not reach the typing bar");
-    if (!owned) return Failed("v_not_owned", "the voice panel's key is free while the typing bar holds the keyboard");
+    if (!typed) return Failed("t_not_typed", "the chat key did not reach the typing bar");
+    if (!owned) return Failed("t_not_owned", "the chat key is free while the typing bar holds the keyboard");
     return CloseBar();
 }
 
@@ -151,7 +152,7 @@ void CloseYieldDialog() {
 
 bool LegKeys() {
     if (!WalkControl("before the chat")) return false;
-    if (!HeldKeyTypesNothing() || !HeldWalkKey() || !VoiceKeyIsText()) return false;
+    if (!HeldKeyTypesNothing() || !HeldWalkKey() || !ChatKeyIsText()) return false;
     return WalkControl("after the chat");
 }
 

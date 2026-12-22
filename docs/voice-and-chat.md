@@ -82,9 +82,8 @@ heard in 2D at full gain, as before. The Players page's details set each other p
 ### The radio
 
 A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off; set in the game's Binds screen,
-where the four voice keys have rows under Multiplayer: Voice chat and a key Multivoid already uses is refused; the voice panel shows
-it), sends the voice marked as
-radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
+where the four voice keys have rows under Multiplayer: Voice chat and a key Multivoid already uses is refused), sends the voice
+marked as radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
 settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
 it (about -30 dB) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
@@ -139,7 +138,7 @@ while an event runs, and a host that starts hosting during an event reads its co
 | Limit | Evidence |
 |---|---|
 | Walls do not muffle voice; attenuation is distance and height only | `[V]` `coop/voice/voice_gain` |
-| The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `ui/voice_panel` |
+| The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `coop/voice/voice_playback` |
 | No noise suppression or automatic gain; the level threshold and the manual gain are what ships | `[V]` `coop/voice/voice_capture` |
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
 | A radio speaker is heard by radio or by proximity, never both at once; the newest frame's flag decides | `[V]` `coop/voice/voice_engine_play` |
@@ -151,7 +150,7 @@ while an event runs, and a host that starts hosting during an event reads its co
 
 | Concept | Files |
 |---|---|
-| chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble`, `ui/hud` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
+| chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included) |

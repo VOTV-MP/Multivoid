@@ -172,9 +172,7 @@ ALLOWLIST = [
     "src/ui/server_browser_table.cpp",
     "src/ui/settings_check_dialog.cpp",
     "src/ui/thanks_msgids.inc",
-    "src/ui/voice_icons.cpp",
     "src/ui/voice_lines.cpp",
-    "src/ui/voice_panel.cpp",
     "src/ui/world_rules_window.cpp",
 ]
 # The layer itself, which looks strings up on purpose and extracts nothing.

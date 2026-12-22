@@ -16,7 +16,6 @@
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "coop/session/rig_ready.h"
-#include "coop/session/session_ended.h"
 #include "ui/hud.h"
 #include "ui/atlas_watch.h"
 #include "ui/chat/chat_bar.h"
@@ -27,9 +26,7 @@
 #include "ui/fonts.h"
 #include "ui/scale.h"
 #include "ui/style.h"
-#include "ui/voice_panel.h"
 #include "ui/pause_menu_state.h"
-#include "coop/voice/voice_chat.h"
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
@@ -77,17 +74,15 @@ std::atomic<bool> g_visible{false};        // F1 dev menu shown
 // Under a join's cover nothing of the overlay shows: a surface that was open waits and comes back with the world.
 inline bool CoverUp()     { return coop::input::input_owner::CoverUp(); }
 inline bool MenuOpen()    { return !CoverUp() && g_visible.load(std::memory_order_relaxed); }
-inline bool VoiceOpen()   { return !CoverUp() && ui::voice_panel::IsOpen(); }
 // VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
 // never draws over it.
 inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
-inline bool AnyOpen()     { return MenuOpen() || VoiceOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
     // drawn surface would only suppress the cursor recentre and the game's input.
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input.
-    return MenuOpen() || VoiceOpen();
+    return MenuOpen();
 }
 
 // While an interactive surface owns input, swallow UE4's per-tick cursor recentre so the one OS
@@ -187,7 +182,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         if (ui::hud::IsActive() && !PauseMenuOpen() && !CoverUp()) ui::hud::Render();
 
         if (MenuOpen())    ui::dev_menu::Render();
-        if (VoiceOpen())   ui::voice_panel::Render();
 
         // Publish "the overlay is capturing typed text" for the hotkey pollers (voice PTT, freecam,
         // the spawn menu), whose GetAsyncKeyState reads must not fire on a keystroke meant for a
@@ -208,7 +202,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_lastFrameHeldInput = false;  // the handler below publishes the release itself
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
-        ui::voice_panel::Close();  // re-fault guard
         // Unlatch the text-capture publish: a fault above skips the per-frame publish, and with a
         // text field up at the fault every gated hotkey would stay dead. Publish keys-live, the
         // frame's normal end state.
@@ -262,7 +255,7 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
     // ready present whatever the other operands say (a short-circuited operand is never evaluated).
     const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
     const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
-    if (imguiReady && (AnyOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame ||
+    if (imguiReady && (MenuOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame ||
                        ui::atlas_watch::WantsFrame())) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);
@@ -321,18 +314,6 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         result = 0;
         return true;
     }
-    // V toggles the voice settings panel: opens only while voice runs and no surface owns typed
-    // input, closes whenever the panel is up; both edges are swallowed. Surfaces with text fields
-    // never coexist with the panel, so the close path cannot eat a typed letter.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kVoicePanelVk && imguiUp && (lParam & (1 << 30)) == 0) {
-        if (VoiceOpen()) { ui::voice_panel::Close(); result = 0; return true; }
-        if (!CaptureActive() && coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kVoicePanelVk) &&
-            coop::voice_chat::Enabled()) {
-            ui::voice_panel::Toggle();
-            result = 0;
-            return true;
-        }
-    }
     // The block below calls ImGui, so it too waits for the bring-up.
     if (imguiUp) {
         // ImGui must see the release of every key it saw pressed: a surface can close on a key's
@@ -376,8 +357,6 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
 }
 
 bool Init() {
-    // The voice panel holds a session's text, so it closes when the session ends (coop::session_ended).
-    coop::session_ended::surfaces.Add(&ui::voice_panel::Close);
     // The overlay judges its draw seams at the first milestone that means a world is up (coop::rig_ready).
     coop::rig_ready::milestones.Add(&OnMilestone);
     if (g_installed.load(std::memory_order_acquire)) return true;
@@ -434,7 +413,6 @@ std::string CaptureOwners() {
         buf += n;
     };
     if (MenuOpen())          add("devMenu(F1)");
-    if (VoiceOpen())         add("voice");
     return buf.empty() ? std::string("none") : buf;
 }
 

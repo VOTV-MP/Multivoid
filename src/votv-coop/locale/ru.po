@@ -13,11 +13,6 @@ msgstr ""
 msgid "  ... (%1$d/%2$d)"
 msgstr "  ... (%1$d/%2$d)"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "%.0f cm"
-msgstr "%.0f см"
-
 #: src/ui/join_cover.cpp
 #, fuzzy, c-format
 msgid "%1$.1f of %2$.1f MB"
@@ -948,11 +943,6 @@ msgstr "Не удаётся связаться со списком сервер�
 msgid "Careful"
 msgstr "Осторожно"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Change the voice keys in Settings, under Binds."
-msgstr "Клавиши голоса меняются в Настройках, в разделе «Назначение клавиш»."
-
 #: src/ui/world_rules_window.cpp
 #, fuzzy, c-format
 msgid "Changed from the game's defaults: %s."
@@ -1617,15 +1607,6 @@ msgstr "Скрыть «Присоединиться к игре» в главн�
 msgid "Hide the thanks list in the main menu"
 msgstr "Скрыть список благодарностей в главном меню"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid ""
-"Hold the key to talk to every player at once, at any distance, over static.\n"
-"While the host's game runs an event the radio is jammed: nobody hears it."
-msgstr ""
-"Удерживайте клавишу, чтобы говорить со всеми игроками сразу, на любом расстоянии, через помехи.\n"
-"Пока в игре хоста идёт событие, радио глушится: никто вас не слышит."
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Holidays"
@@ -1858,16 +1839,6 @@ msgstr "Меню"
 msgid "Menu / panels"
 msgstr "Меню / панели"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Mic"
-msgstr "Микрофон"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Mic muted"
-msgstr "Микрофон выключен"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Microphone"
@@ -1973,7 +1944,7 @@ msgstr "Заглушить для меня"
 msgid "Mute microphone"
 msgstr "Выключить микрофон"
 
-#: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Mute my microphone"
 msgstr "Выключить мой микрофон"
@@ -2099,11 +2070,6 @@ msgstr "В выбранном списке серверов нет игры с �
 msgid "No microphone"
 msgstr "Нет микрофона"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "No microphone -- voice is receive-only."
-msgstr "Нет микрофона -- голос только принимается."
-
 #: src/coop/voice/voice_chat.cpp
 #, fuzzy
 msgid "No microphone found: other players can't hear you."
@@ -2113,11 +2079,6 @@ msgstr "Микрофон не найден: другие игроки вас н�
 #, fuzzy
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr "Микрофон не найден, поэтому вас никто не слышит. Выберите его в Настройки > Мультиплеер: Голосовой чат."
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "No output device -- you can't hear voice."
-msgstr "Нет устройства вывода -- вы не слышите голос."
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -2267,11 +2228,6 @@ msgstr "Выкл.: игра не показывается в списке, но 
 #, fuzzy
 msgid "Offline (seen before)"
 msgstr "Не в сети (был ранее)"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "On the radio"
-msgstr "По радио"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2575,19 +2531,9 @@ msgstr ""
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr "СЛУЧАЙНАЯ шутка арирала по уровню репутации (summonArirPrank)"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Radio"
-msgstr "Радио"
-
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Radio push to talk"
-msgstr "Радио (нажми и говори)"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Radio push-to-talk"
 msgstr "Радио (нажми и говори)"
 
 #: src/ui/cheat_world_pane.cpp
@@ -3092,11 +3038,6 @@ msgstr "Убирает из главного меню список людей, �
 #, fuzzy
 msgid "Talk mode"
 msgstr "Режим разговора"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Talking"
-msgstr "Говорит"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4096,45 +4037,20 @@ msgstr "Обновите игру или используйте Multivoid b%1$s 
 msgid "Voice activation level"
 msgstr "Уровень активации голоса"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Voice chat"
 msgstr "Голосовой чат"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
-msgstr "Голосовой чат выключен. Включите «Голосовой чат» в Настройки > Мультиплеер: Голосовой чат."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Voice icon"
 msgstr "Значок голоса"
 
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Voice off"
-msgstr "Голос выключен"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Voice range"
 msgstr "Дальность голоса"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "Voice range: %s"
-msgstr "Дальность голоса: %s"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "Voice range: %s (set by the host)"
-msgstr "Дальность голоса: %s (задана хостом)"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
-msgstr "Дальность голоса: %s (вашего сервера; multivoid.ini, пока нет страницы настроек)"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -4243,11 +4159,6 @@ msgstr "Пока вы связаны с другими игроками: ваш 
 #, fuzzy
 msgid "Whisper"
 msgstr "Шёпот"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Whispering"
-msgstr "Шепчет"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -4961,11 +4872,6 @@ msgstr "не забанен"
 msgid "not present"
 msgstr "отсутствует"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "off"
-msgstr "выкл"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "opening this menu"
@@ -5206,11 +5112,6 @@ msgstr "сигнал «мир» (forceObjects)"
 msgid "the radio"
 msgstr "радио"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "the voice panel"
-msgstr "панель голоса"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
@@ -5270,11 +5171,6 @@ msgstr "срабатывание"
 #, fuzzy
 msgid "unknown"
 msgstr "неизвестно"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "unlimited"
-msgstr "без ограничений"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format

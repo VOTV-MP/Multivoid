@@ -16,7 +16,6 @@ Function FunctionOnKey(uint16_t vk, uint8_t mods) {
     switch (vk) {
         case kMenuVk: return Function::Menu;
         case kChatVk: return Function::Chat;
-        case kVoicePanelVk: return Function::VoicePanel;
         default: break;
     }
     if (vk == coop::voice_chat::PttKey()) return Function::PushToTalk;
@@ -30,7 +29,6 @@ const char* Name(Function f) {
     switch (f) {
         case Function::Menu: return "menu";
         case Function::Chat: return "chat";
-        case Function::VoicePanel: return "voice panel";
         case Function::PushToTalk: return "push-to-talk";
         case Function::Radio: return "radio";
         case Function::Whisper: return "whisper";

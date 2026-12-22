@@ -415,8 +415,6 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_playback.cpp
     src/coop/voice/radio_fx.cpp
     src/coop/voice/jam.cpp
-    src/ui/voice_icons.cpp
-    src/ui/voice_panel.cpp
   src/coop/dev/floppy_selftest.cpp
     src/coop/input/clipboard.cpp
     src/coop/input/game_window_proc.cpp

@@ -305,8 +305,7 @@ and a check that the screen is still the menu's shown page at each event the wat
 or Settings, or a world change; with any of the screen's watches not live no row is listed and no hold is taken
 (`ui/mod_settings/mod_settings_binds_*`): a key given to one of our rows is refused to the game's `setBind`, converted through
 one table of engine key names and voice tokens, written through the row's config writer, and Escape or a key the mod owns is
-refused with the reason beside the row `[?]`. The row's reset sends it to its registry default; the voice panel shows the radio
-key and names this screen.
+refused with the reason beside the row `[?]`. The row's reset sends it to its registry default.
 
 ### The game's notifications
 
@@ -408,7 +407,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/voice_icons`, `ui/admin_panel`, `ui/bug_report_pane` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/admin_panel`, `ui/bug_report_pane` |
 | the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |

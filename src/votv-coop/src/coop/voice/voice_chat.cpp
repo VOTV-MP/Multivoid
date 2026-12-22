@@ -41,11 +41,9 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 coop::voice::Capture g_capture;
 coop::voice::Playback g_playback;
 
-// Atomic: Enabled() is read off the game thread (the overlay's voice-panel key, in the window
-// procedure) while the game thread writes at Install and OnDisconnect. All other access is
-// game-thread, and the implicit seq_cst ops are fine on these paths.
-std::atomic<bool> g_enabled{false};
-std::atomic<bool> g_started{false};  // devices opened this session
+// Game thread only, as every reader and writer of the two.
+bool g_enabled = false;
+bool g_started = false;  // devices opened this session
 // Install's OWN idempotency latch, separate from g_started on purpose. g_started means
 // "the capture/playback devices are open" and four other readers depend on that meaning
 // (LocalHudIcon, Enabled(), the state snapshot, OnDisconnect's device stop), so it cannot
@@ -258,8 +256,7 @@ void OnVoiceThroughGameRowChanged() {
     g_throughGameChanged.store(true, std::memory_order_release);
 }
 
-// The three slider rows are applied here. The panel's drag shows the same value live through the
-// public setters (a preview) and commits its row on release, which reaches these.
+// The three slider rows are applied here, to the capture's and the playback's atomics.
 void OnVoiceThresholdRowChanged() {
     g_capture.SetThresholdDb(CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db));
 }
@@ -328,8 +325,8 @@ void Install(coop::net::Session* session) {
         UE_LOGI("voice_chat: disabled (voice.enabled=0)");
         return;
     }
-    // A device row set before the session (the panel opens only while voice runs) would queue a
-    // reopen that the first Tick runs right after this open of the same devices.
+    // A device row set before the session would queue a reopen that the first Tick runs right
+    // after this open of the same devices.
     g_restartRequested.store(false, std::memory_order_release);
     g_throughGameChanged.store(false, std::memory_order_release);
     StartDevices();

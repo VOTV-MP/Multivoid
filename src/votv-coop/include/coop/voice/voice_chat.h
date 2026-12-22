@@ -10,8 +10,8 @@
 // listener and speaker positions for the mixer, and walks the mute-key and VoiceState edges.
 // The rest of the surface is the wire and teardown entries declared below.
 //
-// The nameplates and the Players page read PeerVoiceStateFor, the voice panel and the HUD's voice
-// lines the UiSnapshot, all derived client-side from decoded frames. Game thread throughout: the
+// The nameplates and the Players page read PeerVoiceStateFor, the HUD's voice lines the
+// UiSnapshot, all derived client-side from decoded frames. Game thread throughout: the
 // audio threads live inside capture and playback and see only PODs.
 
 #pragma once
@@ -29,7 +29,7 @@ namespace coop::net { class Session; }
 namespace coop::voice_chat {
 
 // The one-icon-per-surface priority enum, ported from Simple Voice Chat's render events.
-// Shared by the nameplate, the voice panel and the HUD's voice lines.
+// Shared by the nameplate and the HUD's voice lines.
 enum class VoiceIcon : uint8_t {
     None = 0,
     Talking,
@@ -93,11 +93,9 @@ float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
 uint32_t Reopens();
 
-// ---- UI snapshot (the voice panel on the render thread, the voice lines on the game thread) ----
-// A POD snapshot rebuilt each game tick under a small mutex (the roster
-// snapshot pattern); the mute and per-player volume setters write atomics and are safe from the render thread directly. A
-// setting changes through its config row, whose subscriber applies it on the game tick (a device change reopens the devices
-// there, never on the render thread).
+// ---- UI snapshot (the voice lines) ----
+// A POD snapshot rebuilt each game tick under a small mutex (the roster snapshot pattern). A setting changes through its
+// config row, whose subscriber applies it on the game tick (a device change reopens the devices there).
 struct UiSnapshot {
     uint8_t icons[coop::players::kMaxPeers] = {};       // VoiceIcon per slot (self = local chain)
     uint8_t localSlot = 0xFF;

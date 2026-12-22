@@ -16,11 +16,6 @@ msgstr ""
 msgid "  ... (%1$d/%2$d)"
 msgstr "  ...（%1$d/%2$d）"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "%.0f cm"
-msgstr "%.0f cm"
-
 #: src/ui/join_cover.cpp
 #, fuzzy, c-format
 msgid "%1$.1f of %2$.1f MB"
@@ -936,11 +931,6 @@ msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或�
 msgid "Careful"
 msgstr "小心"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Change the voice keys in Settings, under Binds."
-msgstr "在设置的「按键绑定」里更改语音按键。"
-
 #: src/ui/world_rules_window.cpp
 #, fuzzy, c-format
 msgid "Changed from the game's defaults: %s."
@@ -1605,15 +1595,6 @@ msgstr "在主菜单中隐藏「加入游戏」"
 msgid "Hide the thanks list in the main menu"
 msgstr "在主菜单中隐藏鸣谢名单"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid ""
-"Hold the key to talk to every player at once, at any distance, over static.\n"
-"While the host's game runs an event the radio is jammed: nobody hears it."
-msgstr ""
-"按住按键，即可在任意距离通过杂音向所有玩家喊话。\n"
-"房主的游戏进行事件期间，电台会被干扰：没有人能听到。"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Holidays"
@@ -1846,16 +1827,6 @@ msgstr "菜单"
 msgid "Menu / panels"
 msgstr "菜单 / 面板"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Mic"
-msgstr "麦克风"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Mic muted"
-msgstr "麦克风已静音"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Microphone"
@@ -1960,7 +1931,7 @@ msgstr "为我静音"
 msgid "Mute microphone"
 msgstr "静音麦克风"
 
-#: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
 
@@ -2084,11 +2055,6 @@ msgstr "所选服务器列表中没有使用此加入码的游戏。"
 msgid "No microphone"
 msgstr "没有麦克风"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "No microphone -- voice is receive-only."
-msgstr "没有麦克风——语音只能接收。"
-
 #: src/coop/voice/voice_chat.cpp
 #, fuzzy
 msgid "No microphone found: other players can't hear you."
@@ -2098,11 +2064,6 @@ msgstr "未找到麦克风：其他玩家听不到你。"
 #, fuzzy
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
 msgstr "未找到麦克风，所以没有人能听到你。请在 设置 > 多人游戏：语音聊天 中选择一个。"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "No output device -- you can't hear voice."
-msgstr "没有输出设备——你听不到语音。"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -2251,11 +2212,6 @@ msgstr "关闭：你的游戏不会列出，但仍会向服务器列表登记你
 #, fuzzy
 msgid "Offline (seen before)"
 msgstr "离线（以前见过）"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "On the radio"
-msgstr "在电台中"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2557,19 +2513,9 @@ msgstr ""
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr "随机的、按声望分级的 Ariral 恶作剧（summonArirPrank）"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Radio"
-msgstr "电台"
-
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Radio push to talk"
-msgstr "电台按键说话"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Radio push-to-talk"
 msgstr "电台按键说话"
 
 #: src/ui/cheat_world_pane.cpp
@@ -3070,11 +3016,6 @@ msgstr "从主菜单移除 Multivoid 背后人员的名单。"
 #, fuzzy
 msgid "Talk mode"
 msgstr "说话模式"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Talking"
-msgstr "正在说话"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -4074,45 +4015,20 @@ msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的
 msgid "Voice activation level"
 msgstr "语音激活阈值"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Voice chat"
 msgstr "语音聊天"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
-msgstr "语音聊天已关闭。请在 设置 > 多人游戏：语音聊天 中开启语音聊天。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "Voice icon"
 msgstr "语音图标"
 
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Voice off"
-msgstr "语音已关闭"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Voice range"
 msgstr "语音范围"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "Voice range: %s"
-msgstr "语音范围：%s"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "Voice range: %s (set by the host)"
-msgstr "语音范围：%s（由房主设定）"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy, c-format
-msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
-msgstr "语音范围：%s（你服务器的设置；在设置页面做好前请编辑 multivoid.ini）"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -4221,11 +4137,6 @@ msgstr "当你与其他玩家连接时：在右下角显示你的延迟以及游
 #, fuzzy
 msgid "Whisper"
 msgstr "耳语"
-
-#: src/ui/voice_icons.cpp
-#, fuzzy
-msgid "Whispering"
-msgstr "正在耳语"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -4935,11 +4846,6 @@ msgstr "未被封禁"
 msgid "not present"
 msgstr "不存在"
 
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "off"
-msgstr "关"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "opening this menu"
@@ -5180,11 +5086,6 @@ msgstr "“和平”信号 (forceObjects)"
 msgid "the radio"
 msgstr "收音机"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "the voice panel"
-msgstr "语音面板"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
@@ -5244,11 +5145,6 @@ msgstr "触发"
 #, fuzzy
 msgid "unknown"
 msgstr "未知"
-
-#: src/ui/voice_panel.cpp
-#, fuzzy
-msgid "unlimited"
-msgstr "无限制"
 
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format

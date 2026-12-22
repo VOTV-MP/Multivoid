@@ -20,7 +20,7 @@ using IniScan = internal::IniScan;
 namespace {
 
 // One lock for every multivoid.ini access: writers come from two threads (the render thread's
-// skins and voice panels, the game thread's boot default writes), and an unserialised
+// panels, the game thread's boot default writes), and an unserialised
 // read-modify-write pair let one writer rebuild the file from the other's half-written state.
 // Readers take it too, so a read never sees the pre-rename transition.
 std::mutex g_iniMutex;

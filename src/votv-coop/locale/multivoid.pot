@@ -12,11 +12,6 @@ msgstr ""
 msgid "  ... (%1$d/%2$d)"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-#, c-format
-msgid "%.0f cm"
-msgstr ""
-
 #: src/ui/join_cover.cpp
 #, c-format
 msgid "%1$.1f of %2$.1f MB"
@@ -852,10 +847,6 @@ msgstr ""
 msgid "Careful"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Change the voice keys in Settings, under Binds."
-msgstr ""
-
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Changed from the game's defaults: %s."
@@ -1393,12 +1384,6 @@ msgstr ""
 msgid "Hide the thanks list in the main menu"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid ""
-"Hold the key to talk to every player at once, at any distance, over static.\n"
-"While the host's game runs an event the radio is jammed: nobody hears it."
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Holidays"
 msgstr ""
@@ -1581,14 +1566,6 @@ msgstr ""
 msgid "Menu / panels"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Mic"
-msgstr ""
-
-#: src/ui/voice_icons.cpp
-msgid "Mic muted"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone"
 msgstr ""
@@ -1677,7 +1654,7 @@ msgstr ""
 msgid "Mute microphone"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_details.cpp src/ui/voice_panel.cpp
+#: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
 msgstr ""
 
@@ -1778,20 +1755,12 @@ msgstr ""
 msgid "No microphone"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "No microphone -- voice is receive-only."
-msgstr ""
-
 #: src/coop/voice/voice_chat.cpp
 msgid "No microphone found: other players can't hear you."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "No output device -- you can't hear voice."
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1914,10 +1883,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Offline (seen before)"
-msgstr ""
-
-#: src/ui/voice_icons.cpp
-msgid "On the radio"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2162,16 +2127,8 @@ msgstr ""
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Radio"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Radio push-to-talk"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2585,10 +2542,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Talk mode"
-msgstr ""
-
-#: src/ui/voice_icons.cpp
-msgid "Talking"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -3393,39 +3346,16 @@ msgstr ""
 msgid "Voice activation level"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Voice chat is turned off. Turn on Voice chat in Settings > Multiplayer: Voice chat."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice icon"
 msgstr ""
 
-#: src/ui/voice_icons.cpp
-msgid "Voice off"
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Voice range"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-#, c-format
-msgid "Voice range: %s"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-#, c-format
-msgid "Voice range: %s (set by the host)"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-#, c-format
-msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -3511,10 +3441,6 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Whisper"
-msgstr ""
-
-#: src/ui/voice_icons.cpp
-msgid "Whispering"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
@@ -4085,10 +4011,6 @@ msgstr ""
 msgid "not present"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "off"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "opening this menu"
 msgstr ""
@@ -4283,10 +4205,6 @@ msgstr ""
 msgid "the radio"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
-msgid "the voice panel"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
 msgstr ""
@@ -4333,10 +4251,6 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 msgid "unknown"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "unlimited"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
