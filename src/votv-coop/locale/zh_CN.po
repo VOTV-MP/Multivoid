@@ -3188,11 +3188,6 @@ msgstr "聊天的字体。"
 msgid "The font of the mod's menus and panels."
 msgstr "本模组菜单和面板的字体。"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the pop-up notices."
-msgstr "弹出通知的字体。"
-
 #: src/coop/bug_report/report_bundle.cpp
 #, fuzzy
 msgid "The game is closing."
@@ -3915,11 +3910,6 @@ msgstr "未测试的游戏版本"
 #, fuzzy
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
 msgstr "更新检查已关闭（设置 > 多人游戏：常规 > 在线服务）"
-
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Update notice"
-msgstr "更新通知"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format

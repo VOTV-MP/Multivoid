@@ -104,7 +104,6 @@ MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
                    "receives, in the lower right corner."))
 MS_FONT(ui_font_menu, 0, kInterface, L10N_MARK("The font of the mod's menus and panels."))
 MS_FONT(ui_font_chat, 1, kInterface, L10N_MARK("The font of the chat."))
-MS_FONT(ui_font_toast, 2, kInterface, L10N_MARK("The font of the pop-up notices."))
 
 MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),

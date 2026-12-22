@@ -3226,11 +3226,6 @@ msgstr "Шрифт чата."
 msgid "The font of the mod's menus and panels."
 msgstr "Шрифт меню и панелей мода."
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the pop-up notices."
-msgstr "Шрифт всплывающих уведомлений."
-
 #: src/coop/bug_report/report_bundle.cpp
 #, fuzzy
 msgid "The game is closing."
@@ -3953,11 +3948,6 @@ msgstr "Непроверенная версия игры"
 #, fuzzy
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
 msgstr "Проверка обновлений выключена (Настройки > Мультиплеер: Основное > Онлайн-сервисы)"
-
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Update notice"
-msgstr "Уведомление об обновлении"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format

@@ -2702,10 +2702,6 @@ msgstr ""
 msgid "The font of the mod's menus and panels."
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The font of the pop-up notices."
-msgstr ""
-
 #: src/coop/bug_report/report_bundle.cpp
 msgid "The game is closing."
 msgstr ""
@@ -3291,10 +3287,6 @@ msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
-msgstr ""
-
-#: src/ui/fonts.cpp
-msgid "Update notice"
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp

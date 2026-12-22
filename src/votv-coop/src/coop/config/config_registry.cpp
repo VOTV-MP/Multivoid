@@ -525,6 +525,9 @@ const char* RetiredKeyNote(const char* key) {
           "retired when the network stats became lines of the game's own HUD, which use the HUD's font, "
           "so there is no mod font to choose for them. This line does nothing now and is safe to "
           "remove." },
+        { "ui.font.toast",
+          "retired because nothing drew with it -- the notices are the game's own popups, in the "
+          "game's font. This line does nothing now and is safe to remove." },
         { "ui.font.nameplate",
           "retired when the nameplate became a widget of the game's own UI, which uses the game's "
           "font, so there is no mod font to choose for it. This line does nothing now and is safe "

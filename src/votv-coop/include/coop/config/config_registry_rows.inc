@@ -331,9 +331,6 @@ CFG_SCOPE(ui_font_menu, Machine)
 CFG_FONTROLE(ui_font_chat, "ui.font.chat", "chat", 3,
     "Font family for the chat feed.")
 CFG_SCOPE(ui_font_chat, Machine)
-CFG_FONTROLE(ui_font_toast, "ui.font.toast", "toast", 3,
-    "Font family for the update/version toast.")
-CFG_SCOPE(ui_font_toast, Machine)
 
 // The [voice] section.
 CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED",

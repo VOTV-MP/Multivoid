@@ -2083,9 +2083,6 @@ msgstr "[[The font of the chat.]]"
 msgid "The font of the mod's menus and panels."
 msgstr "[[The font of the mod's menus and panels.]]"
 
-msgid "The font of the pop-up notices."
-msgstr "[[The font of the pop-up notices.]]"
-
 msgid "The game is closing."
 msgstr "[[The game is closing.]]"
 
@@ -2533,9 +2530,6 @@ msgstr "[[Untested game version]]"
 
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
 msgstr "[[Update check off (Settings > Multiplayer: General > Online services)]]"
-
-msgid "Update notice"
-msgstr "[[Update notice]]"
 
 #, c-format
 msgid "Update the game to VOTV %1$s."
