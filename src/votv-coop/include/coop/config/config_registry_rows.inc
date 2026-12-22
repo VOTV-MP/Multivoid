@@ -1,7 +1,7 @@
 // coop/config/config_registry_rows.inc -- the one registry row list, X-macro'd: config_registry.h expands it into
-// the typed handle declarations and the font-role defaults, and config_registry.cpp expands it eight times (index
-// enum, row table, font-role row indices, row flags, row labels, row scopes and bounds, handle definitions, font-role
-// handle array), so every artifact comes from one list. The entry forms (ident is the C++ handle name, key the
+// the typed handle declarations and the font-role defaults, and config_registry.cpp expands it nine times (index
+// enum, row table, font-role row indices, row flags, row labels, row scopes and bounds, row places, handle
+// definitions, font-role handle array), so every artifact comes from one list. The entry forms (ident is the C++ handle name, key the
 // canonical ini spelling, desc the catalog's human text, semantics only, since the allowed tokens, ranges and env twin
 // are generator-emitted from the columns): CFG_FLAG (ident, key, section, default, envVar, desc); CFG_INT and
 // CFG_FLOAT add a range; CFG_ENUM takes the token list, an empty default being the unset sentinel allowed only for the
@@ -12,6 +12,8 @@
 // convention directly under it, as Source declares FCVAR_REPLICATED with the cvar (config_registry.h).
 // CFG_LABEL(ident, "text"), beside it, gives a plain-English name for a generated pane (no name, never drawn).
 // CFG_SCOPE(ident, Scope) and CFG_BOUND(ident, Kind, "text") declare whose say a row's value is and what limits a Player row (RowScope, BoundKind).
+// Directly under CFG_SCOPE, every row but a Dev one says where a player changes it: CFG_PLACE(ident, Place) with Settings, Binds,
+// Browser, HostWindow or PlayersPage, or CFG_FILE_ONLY(ident, "why") for a row only multivoid.ini changes.
 
 // The [net] section.
 CFG_FLAG(net_online_services, "net.online_services", "net", false, "VOTVCOOP_NET_ONLINE_SERVICES",
@@ -23,9 +25,11 @@ CFG_FLAG(net_online_services, "net.online_services", "net", false, "VOTVCOOP_NET
 CFG_ROWFLAGS(net_online_services, kRowLive)
 CFG_LABEL(net_online_services, L10N_MARK("Online services: server list, hosting list, relay"))
 CFG_SCOPE(net_online_services, Machine)
+CFG_PLACE(net_online_services, Settings)
 CFG_STRING(net_nick, "net.nick", "net", kMyNameDefault, "VOTVCOOP_NET_NICK", true,
     "Your display name, shown to other players (nameplates, chat, the Players page).")
 CFG_SCOPE(net_nick, Player)
+CFG_PLACE(net_nick, Settings)
 CFG_ROWFLAGS(net_nick, kRowPersonName)
 CFG_BOUND(net_nick, Validated, "nick arbiter")
 // Client scope: this player's own say over the server list showing their name. It is sent in the Join, so a change
@@ -35,6 +39,7 @@ CFG_FLAG(net_show_my_name, "net.show_my_name", "net", true, "VOTVCOOP_NET_SHOW_M
     "find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you "
     "join, so a change applies from your next join."))
 CFG_SCOPE(net_show_my_name, Player)
+CFG_PLACE(net_show_my_name, Settings)
 CFG_BOUND(net_show_my_name, Key, "net.list_names")
 CFG_LABEL(net_show_my_name, L10N_MARK("Show my name in server lists and search"))
 // The lobby password, remembered between sessions so a host who has told friends one value
@@ -51,6 +56,7 @@ CFG_STRING(net_lobby_password, "net.lobby_password", "net", "", "VOTVCOOP_NET_LO
     "Password for sessions you host with the lock on. Generated for you when you first turn "
     "the lock on; change it to anything you like. Only players you give it to can join.")
 CFG_SCOPE(net_lobby_password, Host)
+CFG_PLACE(net_lobby_password, HostWindow)
 // The password offered when joining someone else's locked session, a different secret from
 // the one above; separating them closed a real leak. As one row, the join fell back to the
 // lobby password when no prompt had been filled in, and that row holds the password the
@@ -65,59 +71,71 @@ CFG_STRING(net_join_password, "net.join_password", "net", "", "VOTVCOOP_NET_JOIN
     "Password to offer when you join a locked server, for setups with no UI to type it in. "
     "Leave empty -- the server browser asks you when you click Connect on a locked server.")
 CFG_SCOPE(net_join_password, Machine)
+CFG_FILE_ONLY(net_join_password, "a script's or a screenless join's: Join a game asks for the password")
 CFG_FLAG(net_lobby_locked, "net.lobby_locked", "net", false, "VOTVCOOP_NET_LOBBY_LOCKED",
     "Whether the sessions you host require the password above. Set from the hosting window; "
     "remembered so your next session starts the way your last one did.")
 CFG_SCOPE(net_lobby_locked, Host)
+CFG_PLACE(net_lobby_locked, HostWindow)
 // The host window's other answers, remembered like the lock: the name friends see, whether an Open port game shows in the
 // server browser, and how the game is hosted. Read where the window opens and where a host starts, so a set is followed.
 CFG_STRING(net_lobby_name, "net.lobby_name", "net", "", "VOTVCOOP_NET_LOBBY_NAME", false,
     "The name of the sessions you host, as the server browser lists it. Empty means your display name plus 's game.")
 CFG_SCOPE(net_lobby_name, Host)
+CFG_PLACE(net_lobby_name, HostWindow)
 CFG_ROWFLAGS(net_lobby_name, kRowLive | kRowPersonText)
 CFG_FLAG(net_lobby_listed, "net.lobby_listed", "net", true, "VOTVCOOP_NET_LOBBY_LISTED",
     "Whether a game you host with an open port shows in the server browser. An automatic game is always listed: the server "
     "list is how friends find it. A game that is not shown still registers your address, the game's name and version, and how many "
     "are playing (no player names) with the server list; that is how its join code works.")
 CFG_SCOPE(net_lobby_listed, Host)
+CFG_PLACE(net_lobby_listed, HostWindow)
 CFG_ROWFLAGS(net_lobby_listed, kRowLive)
 CFG_ENUM(net_lobby_hosting, "net.lobby_hosting", "net", "auto", "auto|direct", "VOTVCOOP_NET_LOBBY_HOSTING",
     "How the games you host are reached: auto = the server list introduces your friends to you (no setup), direct = an open "
     "port friends connect to straight (you forward the port).")
 CFG_SCOPE(net_lobby_hosting, Host)
+CFG_PLACE(net_lobby_hosting, HostWindow)
 CFG_STRING(net_server, "net.server", "net", "", "VOTVCOOP_NET_SERVER", false,
     "The server this install hosts: the name of its folder under multivoid_servers in the mod's folder. "
     "Set from your nickname the first time you host; empty means you have not hosted yet.")
 CFG_SCOPE(net_server, Host)
+CFG_FILE_ONLY(net_server, "the mod writes it itself")
 CFG_ROWFLAGS(net_server, kRowPersonText)
 CFG_INT(net_port, "net.port", "net", ::coop::net::kDefaultPort, 1, 65535, "VOTVCOOP_NET_PORT",
     "UDP port a DIRECT host listens on: the lan topology, and a DIRECT game hosted from the menu.")
 CFG_SCOPE(net_port, Host)
+CFG_FILE_ONLY(net_port, "shown in the Host window; its row comes with it")
 CFG_ENUM(net_topology, "net.topology", "net", "lan", "lan|p2p", "VOTVCOOP_NET_TOPOLOGY",
     "Transport shape: lan = direct UDP, p2p = internet session via the signaling server "
     "(NAT traversal, no port forwarding needed).")
 CFG_SCOPE(net_topology, Host)
+CFG_FILE_ONLY(net_topology, "a script's transport choice: hosting from the menu sets its own")
 // The official master is compiled in (protocol.h kOfficialMaster); this row is a second master the
 // player runs themselves, the browser's Custom tab. Empty = none set. Read once at start.
 CFG_STRING(net_master_custom, "net.master_custom", "net", "", "VOTVCOOP_NET_MASTER_CUSTOM", false,
     "Your own master server's address (host:port, TLS; http:// for a cleartext test). Adds a Custom "
     "tab to the server browser. Read at launch: a change applies after a restart.")
 CFG_SCOPE(net_master_custom, Machine)
+CFG_PLACE(net_master_custom, Settings)
 CFG_ROWFLAGS(net_master_custom, kRowAddress)
 CFG_STRING(net_master, "net.master", "net", "", nullptr, false,
     "Which master the server browser lists and where a game you host is listed: Public or "
     "Custom. Written when you pick a tab in the browser; empty means Public.")
 CFG_SCOPE(net_master, Machine)
+CFG_PLACE(net_master, Browser)
 CFG_STRING(net_signaling, "net.signaling", "net", "", "VOTVCOOP_NET_SIGNALING", false,
     "Signaling (rendezvous) server for a P2P connection made WITHOUT a master (a test, or a "
     "host's gen: line). Empty means the chosen master's own. Games found in the server browser "
     "always use the one their master hands out.")
 CFG_SCOPE(net_signaling, Machine)
+CFG_FILE_ONLY(net_signaling, "a self-hoster's or a script's: the official flow needs no value here")
 CFG_ROWFLAGS(net_signaling, kRowAddress)
 CFG_STRING(net_signaling_token, "net.signaling_token", "net", "", "VOTVCOOP_NET_SIGNALING_TOKEN", false,
     "Access token for a self-hosted signaling server. The official flow mints per-session "
     "tokens automatically -- leave empty.")
 CFG_SCOPE(net_signaling_token, Machine)
+CFG_FILE_ONLY(net_signaling_token, "a self-hoster's or a script's: the official flow needs no value here")
 // The host identity's job doubled and the description followed. It was a routing value read
 // on the internet branch alone, which host to rendezvous with over signaling; it is now also
 // the anchor a joiner binds the answering key to, and the password proof refuses to be
@@ -132,22 +150,27 @@ CFG_STRING(net_host_identity, "net.host_identity", "net", "", "VOTVCOOP_NET_HOST
     "leftover value makes every direct connection refuse, because the host that answers is "
     "not the one it names. Joining from the server browser never needs it.")
 CFG_SCOPE(net_host_identity, Machine)
+CFG_FILE_ONLY(net_host_identity, "a self-hoster's or a script's: the official flow needs no value here")
 CFG_STRING(net_stun, "net.stun", "net", "", "VOTVCOOP_NET_STUN", false,
     "STUN server list for NAT discovery (host:port, comma-separated). Empty = none; the master hands out "
     "its own when a session needs one.")
 CFG_SCOPE(net_stun, Machine)
+CFG_FILE_ONLY(net_stun, "a self-hoster's or a script's: the official flow needs no value here")
 CFG_ROWFLAGS(net_stun, kRowAddress)
 CFG_STRING(net_turn, "net.turn", "net", "", "VOTVCOOP_NET_TURN", false,
     "Static TURN relay server list. Empty = none; the master mints ephemeral TURN "
     "credentials when a session needs a relay.")
 CFG_SCOPE(net_turn, Machine)
+CFG_FILE_ONLY(net_turn, "a self-hoster's or a script's: the official flow needs no value here")
 CFG_ROWFLAGS(net_turn, kRowAddress)
 CFG_STRING(net_turn_user, "net.turn_user", "net", "", "VOTVCOOP_NET_TURN_USER", false,
     "Static TURN username (dev / self-hosted relays only).")
 CFG_SCOPE(net_turn_user, Machine)
+CFG_FILE_ONLY(net_turn_user, "a self-hoster's or a script's: the official flow needs no value here")
 CFG_STRING(net_turn_pass, "net.turn_pass", "net", "", "VOTVCOOP_NET_TURN_PASS", false,
     "Static TURN password (dev / self-hosted relays only).")
 CFG_SCOPE(net_turn_pass, Machine)
+CFG_FILE_ONLY(net_turn_pass, "a self-hoster's or a script's: the official flow needs no value here")
 CFG_ENUM_FAILCLOSED(net_ice, "net.ice", "net", "all", "all|relay", nullptr, "VOTVCOOP_NET_ICE",
     "What other players see of your address. all = every path, direct first; relay = only "
     "through a TURN relay (the lobby master's, or net.turn), so peers see the relay's address "
@@ -156,6 +179,7 @@ CFG_ENUM_FAILCLOSED(net_ice, "net.ice", "net", "all", "all|relay", nullptr, "VOT
     "multivoid.ini that cannot be read, refuses automatic sessions and every direct join until "
     "it is fixed.")
 CFG_SCOPE(net_ice, Machine)
+CFG_PLACE(net_ice, Settings)
 
 // The receive-boundary novelty cap (coop/text/novelty_ledger.h). Every codepoint in the
 // repertoire is rasterisable on demand from chat text, the one attacker-controlled string in
@@ -168,9 +192,11 @@ CFG_INT(net_novelty_budget, "net.novelty_budget", "net", 512, 0, 100000, nullptr
     "Never-before-seen codepoints one peer may introduce per window (0 = no cap). "
     "A text field that would exceed it is refused whole.")
 CFG_SCOPE(net_novelty_budget, Machine)
+CFG_FILE_ONLY(net_novelty_budget, "a flood bound: a wrong value throws honest players out")
 CFG_INT(net_novelty_window_ms, "net.novelty_window_ms", "net", 10000, 100, 3600000, nullptr,
     "Length of the novelty budget window, in milliseconds.")
 CFG_SCOPE(net_novelty_window_ms, Machine)
+CFG_FILE_ONLY(net_novelty_window_ms, "a flood bound: a wrong value throws honest players out")
 // The host's connection cap at the accept edge (coop/net/connect_history): MTA's join-flood window,
 // thirty seconds per address and then thirty seconds of refusal, but not its four (CGame.cpp:163): an
 // MTA address is one player, while a LAN party or a NAT puts a whole lobby behind one address, so a
@@ -184,10 +210,12 @@ CFG_INT(net_connect_cap, "net.connect_cap", "net", 16, 0,
     "is counted at its identity proof, by the address its route reports or by the identity it "
     "proves over a relay. A refused joiner sees code MV-H29.")
 CFG_SCOPE(net_connect_cap, Host)
+CFG_FILE_ONLY(net_connect_cap, "you would never know when to touch it")
 CFG_INT(net_connect_window_s, "net.connect_window_s", "net", 30, 1, 3600,
     "VOTVCOOP_NET_CONNECT_WINDOW_S",
     "Host: length of the connection-cap window, in seconds; the refusal lasts as long.")
 CFG_SCOPE(net_connect_window_s, Host)
+CFG_FILE_ONLY(net_connect_window_s, "you would never know when to touch it")
 // The host's bound on the messages each client sends (coop/net/receive_budget.h): a token bucket per seated client
 // over every packet it sends but its streams, which have buckets of their own. The numbers sit far above what a
 // client of this build sends (its tickers and pollers allow a few hundred a second together; measured runs peaked
@@ -196,25 +224,30 @@ CFG_SCOPE(net_connect_window_s, Host)
 CFG_INT(net_reliable_burst, "net.reliable_burst", "net", 65536, 1024, 1048576, nullptr,
     "Host: messages one client may send at once before the rate below applies.")
 CFG_SCOPE(net_reliable_burst, Host)
+CFG_FILE_ONLY(net_reliable_burst, "a flood bound: a wrong value throws honest players out")
 CFG_INT(net_reliable_rate, "net.reliable_rate", "net", 8000, 0, 1000000, nullptr,
     "Host: messages a second one client may send over time (0 = no bound). A client past both is "
     "disconnected with code MV-H32.")
 CFG_SCOPE(net_reliable_rate, Host)
+CFG_FILE_ONLY(net_reliable_rate, "a flood bound: a wrong value throws honest players out")
 
 // The [player] section.
 CFG_IDENTITY(player_skin, "player_skin", "player",
     "Persisted body-skin choice, rolled from the starter list on first launch. Change it "
     "in-game (Settings > Multiplayer: Profile).")
 CFG_SCOPE(player_skin, Player)
+CFG_PLACE(player_skin, Settings)
 CFG_BOUND(player_skin, Validated, "IsValidSkinName")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "Show my name above my head. Off: other players no longer see the floating name and health over your "
     "head, including players who join later (also a row in Settings > Multiplayer: Profile).")
 CFG_SCOPE(nameplate, Player)
+CFG_PLACE(nameplate, Settings)
 CFG_BOUND(nameplate, Pending, "not built yet: the permission multivoid.plate.hide")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
     "Your nickname color as RRGGBB hex, or unset. Pick it in-game (Settings > Multiplayer: Profile).")
 CFG_SCOPE(nick_color, Player)
+CFG_PLACE(nick_color, Settings)
 CFG_BOUND(nick_color, Unbounded, "none by design: kick and ban are the host's tool")
 
 // The [ui] section. The scale range is the user-preference clamp; the scale module consumes
@@ -222,108 +255,135 @@ CFG_BOUND(nick_color, Unbounded, "none by design: kick and ban are the host's to
 CFG_FLOAT(ui_scale, "ui.scale", "ui", 1.25f, 0.75, 1.75, "VOTVCOOP_UI_SCALE",
     "Scale multiplier for the mod's UI panels.")
 CFG_SCOPE(ui_scale, Machine)
+CFG_PLACE(ui_scale, Settings)
 CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
     "While you are connected to other players, shows your ping and how much data the game sends and receives, in the "
     "lower right corner.")
 CFG_SCOPE(ui_netstats, Machine)
+CFG_PLACE(ui_netstats, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_preset, "ui.plate_preset", "ui", "minimal", "minimal|hud|terminal|classic|custom", nullptr, nullptr,
     "How the floating plate over another player is drawn, for you only. minimal = the name, with a number or a coloured "
     "health only when they are hurt; hud = the name, the health number, and hunger and sleep as the game's own icons; "
     "terminal = the name in the game's terminal font on a dark box, with ping and a ten-stick health row; classic = the name "
     "with a health bar under it; custom = the ui.plate.* rows below. Any other value is read as minimal.")
 CFG_SCOPE(ui_plate_preset, Machine)
+CFG_PLACE(ui_plate_preset, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_name_font, "ui.plate.name_font", "ui", "ui", "ui|terminal", nullptr, nullptr,
     "Custom plate: the font of the name and the health text. ui = the menu font, terminal = the game's terminal font.")
 CFG_SCOPE(ui_plate_name_font, Machine)
+CFG_PLACE(ui_plate_name_font, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_name_colour, "ui.plate.name_colour", "ui", "own", "own|white", nullptr, nullptr,
     "Custom plate: the colour of the name. own = the colour that player picked, white = always white.")
 CFG_SCOPE(ui_plate_name_colour, Machine)
+CFG_PLACE(ui_plate_name_colour, Settings)
 CFG_FLAG(ui_plate_ping, "ui.plate.ping", "ui", false, nullptr,
     "Custom plate: show the player's ping in grey after the name.")
 CFG_SCOPE(ui_plate_ping, Machine)
+CFG_PLACE(ui_plate_ping, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_health, "ui.plate.health", "ui", "hurt", "off|number|hurt|sticks|bar", nullptr, nullptr,
     "Custom plate: how health is shown. off = not shown, number = always a number, hurt = a number only below full health, "
     "sticks = ten sticks that empty as health drops, bar = a framed bar.")
 CFG_SCOPE(ui_plate_health, Machine)
+CFG_PLACE(ui_plate_health, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_health_place, "ui.plate.health_place", "ui", "below", "above|below|under_stats|stats", nullptr, nullptr,
     "Custom plate: where the health shows. above = its own line over the name, below = its own line under the name, "
     "under_stats = its own line under the hunger and sleep row (below the name when both are off), stats = in the hunger and "
     "sleep row, first, as a heart and the number. Sticks and the bar are too wide for that row and stand below the name.")
 CFG_SCOPE(ui_plate_health_place, Machine)
+CFG_PLACE(ui_plate_health_place, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_health_colours, "ui.plate.health_colours", "ui", "ramp", "ramp|red|greenred", nullptr, nullptr,
     "Custom plate: the colour of the health. ramp = white, then orange and red as health drops; red = the same red at every "
     "health; greenred = green, then yellow and red as health drops.")
 CFG_SCOPE(ui_plate_health_colours, Machine)
+CFG_PLACE(ui_plate_health_colours, Settings)
 CFG_FLAG(ui_plate_hunger, "ui.plate.hunger", "ui", false, nullptr,
     "Custom plate: show the player's hunger as the game's drumstick icon and a number.")
 CFG_SCOPE(ui_plate_hunger, Machine)
+CFG_PLACE(ui_plate_hunger, Settings)
 CFG_FLAG(ui_plate_sleep, "ui.plate.sleep", "ui", false, nullptr,
     "Custom plate: show the player's sleep as the game's stamina icon and a number.")
 CFG_SCOPE(ui_plate_sleep, Machine)
+CFG_PLACE(ui_plate_sleep, Settings)
 CFG_FLAG(ui_plate_voice, "ui.plate.voice", "ui", true, nullptr,
     "Custom plate: show the game's speaker icon beside the name while the player talks, crossed out when they are muted.")
 CFG_SCOPE(ui_plate_voice, Machine)
+CFG_PLACE(ui_plate_voice, Settings)
 CFG_FLAG(ui_plate_bubble, "ui.plate.bubble", "ui", true, nullptr,
     "Custom plate: show the player's last chat message above the plate.")
 CFG_SCOPE(ui_plate_bubble, Machine)
+CFG_PLACE(ui_plate_bubble, Settings)
 CFG_ENUM_FAILCLOSED(ui_plate_backdrop, "ui.plate.backdrop", "ui", "off", "off|box", nullptr, nullptr,
     "Custom plate: off = no background, box = the game's dark box behind the plate.")
 CFG_SCOPE(ui_plate_backdrop, Machine)
+CFG_PLACE(ui_plate_backdrop, Settings)
 CFG_FLAG(ui_chat_peer_actions, "ui.chat.peer_actions", "ui", true, nullptr,
     "Show peer action lines (joins, pickups, device use) as the game's own popups, or in the chat feed when "
     "ui.events_as_popups is off.")
 CFG_SCOPE(ui_chat_peer_actions, Machine)
+CFG_PLACE(ui_chat_peer_actions, Settings)
 CFG_FLAG(ui_chat_skin_changes, "ui.chat.skin_changes", "ui", true, nullptr,
     "Show a line when another player changes their skin, as the game's own popup or in the chat feed when "
     "ui.events_as_popups is off. This player's own view; the host's chat.skin_changes turns the lines off for everyone.")
 CFG_SCOPE(ui_chat_skin_changes, Machine)
+CFG_PLACE(ui_chat_skin_changes, Settings)
 CFG_FLAG(ui_events_as_popups, "ui.events_as_popups", "ui", true, nullptr,
     "Show other players' joins and leaves, the host's notices and the game's refusals of your own actions as the game's own "
     "popups. Off, or while the game's own popups setting is off, they appear in the chat instead.")
 CFG_SCOPE(ui_events_as_popups, Player)
+CFG_PLACE(ui_events_as_popups, Settings)
 CFG_BOUND(ui_events_as_popups, Unbounded, "none by design: it changes only where this player is shown the lines")
 CFG_STRING(ui_language, "ui.language", "ui", "auto", "VOTVCOOP_UI_LANGUAGE", false,
     "The language of the mod's own interface: auto follows the Windows display language, or name "
     "a locale such as zh_CN. A language without a catalogue shows English. Takes effect at the "
     "next start.")
 CFG_SCOPE(ui_language, Machine)
+CFG_PLACE(ui_language, Settings)
 CFG_STRING(browser_lastdirect, "browser.lastdirect", "ui", ::coop::net::kDefaultDirectAddr, nullptr, false,
     "The last address typed into the server browser's direct-connect box (remembered "
     "automatically). Its default names the port a host actually listens on (net.port), "
     "not Unreal's 7777, which nothing in the mod has ever bound. Replacing the address "
     "while keeping the port is the natural edit.")
 CFG_SCOPE(browser_lastdirect, Machine)
+CFG_PLACE(browser_lastdirect, Browser)
 CFG_ROWFLAGS(browser_lastdirect, kRowAddress)
 CFG_FLAG(browser_include_no_guests, "browser.include.no_guests", "ui", true, nullptr,
     "Show servers with nobody in them but the host in the server browser (remembered automatically from the checkbox on "
     "that screen).")
 CFG_SCOPE(browser_include_no_guests, Machine)
+CFG_PLACE(browser_include_no_guests, Browser)
 CFG_FLAG(browser_include_full, "browser.include.full", "ui", true, nullptr,
     "Show servers that have no seat left in the server browser (remembered automatically from the checkbox on that screen).")
 CFG_SCOPE(browser_include_full, Machine)
+CFG_PLACE(browser_include_full, Browser)
 CFG_FLAG(browser_include_locked, "browser.include.locked", "ui", true, nullptr,
     "Show servers that ask for a password in the server browser (remembered automatically from the checkbox on that "
     "screen).")
 CFG_SCOPE(browser_include_locked, Machine)
+CFG_PLACE(browser_include_locked, Browser)
 CFG_FLAG(browser_include_other_versions, "browser.include.other_versions", "ui", true, nullptr,
     "Show servers you could not join, a different game version or mod build, in the server browser (remembered "
     "automatically from the checkbox on that screen).")
 CFG_SCOPE(browser_include_other_versions, Machine)
+CFG_PLACE(browser_include_other_versions, Browser)
 CFG_FLAG(multiplayer_menu_off, "multiplayer_menu_off", "ui", false, "VOTVCOOP_MULTIPLAYER_MENU_OFF",
     "Set to 1 to hide the Join a game line in the main menu. Hosting from Start game and the Players page stay. Untick it to "
     "join a game.")
 CFG_SCOPE(multiplayer_menu_off, Machine)
+CFG_PLACE(multiplayer_menu_off, Settings)
 CFG_FLAG(ui_hide_thanks, "ui.hide_thanks", "ui", false, "VOTVCOOP_UI_HIDE_THANKS",
     "Set to 1 to hide the thanks list in the main menu. The version lines stay, and the list is not fetched while it is hidden.")
 CFG_SCOPE(ui_hide_thanks, Machine)
+CFG_PLACE(ui_hide_thanks, Settings)
 CFG_STRING(game_build_ack, "game_build_ack", "ui", "", nullptr, false,
     "The game build the version popup was last answered for, written by its 'Continue anyway': the popup "
     "is asked once per game build, not per launch. Empty: never answered.")
 CFG_SCOPE(game_build_ack, Machine)
+CFG_FILE_ONLY(game_build_ack, "the mod writes it itself")
 CFG_STRING(mods_told, "mods_told", "ui", "", nullptr, false,
     "The set of other mods the popup about mods beside Multivoid last told, written when it says it: 'name version' "
     "items separated by '; '. The popup is said again when a mod or a version differs. Empty: nothing told.")
 CFG_SCOPE(mods_told, Machine)
+CFG_FILE_ONLY(mods_told, "the mod writes it itself")
 CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "The keys bound to events in the Events cheat pane, written by its Bind buttons: name=vk or name=mods:vk items "
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
@@ -331,64 +391,80 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "the game binds itself or one of Multivoid's own (the menu, chat, voice panel and voice keys) is "
     "removed. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
+CFG_PLACE(ui_event_binds, Binds)
 // The composed font family, per-role enum rows. The default family per role: the menus, chat
 // and the toast use fixedsys; the family index order is the font family token list.
 CFG_FONTROLE(ui_font_menu, "ui.font.menu", "menu", 3,
     "Font family for the mod's menus and panels.")
 CFG_SCOPE(ui_font_menu, Machine)
+CFG_PLACE(ui_font_menu, Settings)
 CFG_FONTROLE(ui_font_chat, "ui.font.chat", "chat", 3,
     "Font family for the chat feed.")
 CFG_SCOPE(ui_font_chat, Machine)
+CFG_PLACE(ui_font_chat, Settings)
 
 // The [voice] section.
 CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED",
     "Master switch for voice chat (restart the game after changing).")
 CFG_SCOPE(voice_enabled, Player)
+CFG_PLACE(voice_enabled, Settings)
 CFG_BOUND(voice_enabled, Pending, "not built yet: the permission multivoid.mute")
 CFG_ENUM(voice_mode, "voice.mode", "voice", "ptt", "ptt|activation", "VOTVCOOP_VOICE_MODE",
     "Voice transmit mode: ptt = push-to-talk, activation = voice-activated.")
 CFG_SCOPE(voice_mode, Player)
+CFG_PLACE(voice_mode, Settings)
 CFG_BOUND(voice_mode, Pending, "not built yet: the permission multivoid.mute")
 CFG_STRING(voice_ptt_key, "voice.ptt_key", "voice", "G", nullptr, false,
     "Push-to-talk key: a single letter, or a virtual-key number.")
 CFG_SCOPE(voice_ptt_key, Machine)
+CFG_PLACE(voice_ptt_key, Binds)
 CFG_STRING(voice_radio_ptt_key, "voice.radio_ptt_key", "voice", "H", nullptr, false,
     "Radio key: hold to talk to every player at once, at any distance, over static. Empty = disabled.")
 CFG_SCOPE(voice_radio_ptt_key, Machine)
+CFG_PLACE(voice_radio_ptt_key, Binds)
 CFG_STRING(voice_whisper_key, "voice.whisper_key", "voice", "", nullptr, false,
     "Whisper key (reduced voice range while held). Empty = disabled.")
 CFG_SCOPE(voice_whisper_key, Machine)
+CFG_PLACE(voice_whisper_key, Binds)
 CFG_STRING(voice_mute_key, "voice.mute_key", "voice", "", nullptr, false,
     "Microphone mute toggle key. Empty = disabled.")
 CFG_SCOPE(voice_mute_key, Machine)
+CFG_PLACE(voice_mute_key, Binds)
 CFG_FLOAT(voice_threshold_db, "voice.threshold_db", "voice", -50.0f, -120, 20, "VOTVCOOP_VOICE_THRESHOLD_DB",
     "Voice-activation threshold in dB: speech louder than this transmits (activation mode).")
 CFG_SCOPE(voice_threshold_db, Machine)
+CFG_PLACE(voice_threshold_db, Settings)
 CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullptr,
     "Microphone gain in dB applied before sending.")
 CFG_SCOPE(voice_mic_gain_db, Player)
+CFG_PLACE(voice_mic_gain_db, Settings)
 CFG_BOUND(voice_mic_gain_db, Pending, "not built yet: the permission multivoid.mute")
 CFG_STRING(voice_mic_device, "voice.mic_device", "voice", "", nullptr, false,
     "Capture device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_mic_device, Machine)
+CFG_PLACE(voice_mic_device, Settings)
 CFG_ROWFLAGS(voice_mic_device, kRowPersonText)
 CFG_STRING(voice_output_device, "voice.output_device", "voice", "", nullptr, false,
     "Playback device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_output_device, Machine)
+CFG_PLACE(voice_output_device, Settings)
 CFG_ROWFLAGS(voice_output_device, kRowPersonText)
 CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
     "Master playback volume multiplier for incoming voice.")
 CFG_SCOPE(voice_volume, Machine)
+CFG_PLACE(voice_volume, Settings)
 CFG_FLOAT(voice_distance_cm, "voice.distance_cm", "voice", 4800.0f, 0, 1000000, nullptr,
     L10N_MARK("How far voices carry. Unlimited: everyone hears everyone, but a whisper still stays near. The /set "
     "command takes centimetres, 0 for unlimited."))
 CFG_SCOPE(voice_distance_cm, Server)
+CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_distance_cm, L10N_MARK("Voice range"))
 CFG_FLAG(chat_skin_changes, "chat.skin_changes", "ui", true, nullptr,
     L10N_MARK("Show every player a chat line when someone changes their skin. Off, nobody in this session sees "
     "them, whatever their own setting."))
 CFG_SCOPE(chat_skin_changes, Server)
+CFG_PLACE(chat_skin_changes, Settings)
 CFG_ROWFLAGS(chat_skin_changes, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(chat_skin_changes, L10N_MARK("Skin change messages"))
 CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCOOP_NET_ALLOW_OTHER_BUILDS",
@@ -396,12 +472,14 @@ CFG_FLAG(net_allow_other_builds, "net.allow_other_builds", "net", false, "VOTVCO
     "the official one, the official build when this server runs a modified one. Applies to the next joins; players "
     "already in stay."))
 CFG_SCOPE(net_allow_other_builds, Host)
+CFG_PLACE(net_allow_other_builds, Settings)
 CFG_ROWFLAGS(net_allow_other_builds, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_allow_other_builds, L10N_MARK("Allow other builds"))
 CFG_ENUM(net_max_players, "net.max_players", "net", "2", "2|4|8|16", "VOTVCOOP_NET_MAX_PLAYERS",
     L10N_MARK("How many players this server seats, you included. Applies to the next joins; players already in "
     "stay, and a lower number never removes anyone."))
 CFG_SCOPE(net_max_players, Host)
+CFG_PLACE(net_max_players, Settings)
 // Replicated for display, as net.allow_other_builds is: the host's admission is the only reader of the limit. A joined player's
 // session layer holds the host's value; no screen shows it to a joiner today (the settings screen hides every Server row from
 // a client). MTA tells its joined clients the new maximum (CStaticFunctionDefinitions.cpp:10483). A client's own value never
@@ -415,12 +493,14 @@ CFG_FLAG(net_list_names, "net.list_names", "net", true, "VOTVCOOP_NET_LIST_NAMES
     "can see the players' names from the list; a password-locked server never shows them. Each player's own setting "
     "applies as well, so a player may keep their name out. Takes effect within seconds."))
 CFG_SCOPE(net_list_names, Host)
+CFG_PLACE(net_list_names, Settings)
 CFG_ROWFLAGS(net_list_names, kRowServer | kRowLive)
 CFG_LABEL(net_list_names, L10N_MARK("Show player names in the server list and search"))
 CFG_STRING(net_description, "net.description", "net", "", "VOTVCOOP_NET_DESCRIPTION", false,
     L10N_MARK("A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer "
     "text is cut. A change reaches the list within a minute."))
 CFG_SCOPE(net_description, Host)
+CFG_PLACE(net_description, Settings)
 CFG_ROWFLAGS(net_description, kRowServer | kRowLive | kRowPersonText)
 CFG_LABEL(net_description, L10N_MARK("Server description"))
 CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
@@ -428,6 +508,7 @@ CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
     "player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until "
     "their visit ends."))
 CFG_SCOPE(world_backrooms, Server)
+CFG_PLACE(world_backrooms, Settings)
 CFG_ROWFLAGS(world_backrooms, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_backrooms, L10N_MARK("Allow the backrooms"))
 // The value is auto (the host's own date decides, as in single player), none, or a comma-separated set of halloween,
@@ -439,6 +520,7 @@ CFG_STRING(world_holidays, "world.holidays", "world", "auto", "VOTVCOOP_HOLIDAYS
     "host's PC. The host's world takes a change at once, except things it already placed. Players already in the "
     "game take it when they next join."))
 CFG_SCOPE(world_holidays, Server)
+CFG_PLACE(world_holidays, Settings)
 CFG_ROWFLAGS(world_holidays, kRowServer | kRowReplicated | kRowLive)
 CFG_LABEL(world_holidays, L10N_MARK("Holidays"))
 CFG_FLAG(net_hunger_shared, "net.hunger_shared", "net", false, "VOTVCOOP_NET_HUNGER_SHARED",
@@ -446,6 +528,7 @@ CFG_FLAG(net_hunger_shared, "net.hunger_shared", "net", false, "VOTVCOOP_NET_HUN
     "rate for two players, just over half for four), so a larger group does not need a "
     "matching mountain of food. Stamina and sleep are unchanged. Off by default."))
 CFG_SCOPE(net_hunger_shared, Server)
+CFG_PLACE(net_hunger_shared, Settings)
 CFG_ROWFLAGS(net_hunger_shared, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_hunger_shared, L10N_MARK("Slower hunger in larger groups"))
 CFG_ENUM(world_sleep_speedup, "world.sleep_speedup", "world", "everyone", "host|everyone|never", "VOTVCOOP_WORLD_SLEEP_SPEEDUP",
@@ -454,6 +537,7 @@ CFG_ENUM(world_sleep_speedup, "world.sleep_speedup", "world", "everyone", "host|
     "and drops back to normal speed the moment anyone is awake or joins. Never: no one's sleep speeds the world up; "
     "every sleeper rests at normal speed."))
 CFG_SCOPE(world_sleep_speedup, Server)
+CFG_PLACE(world_sleep_speedup, Settings)
 CFG_ROWFLAGS(world_sleep_speedup, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_sleep_speedup, L10N_MARK("Time speeds up while sleeping"))
 // Source's FCVAR_REPLICATED shape (ragdoll_shared.cpp:711-713): the host's value is every client's; read at each fall's start.
@@ -461,6 +545,7 @@ CFG_FLAG(world_ragdoll_plush, "world.ragdoll_plush", "world", false, "VOTVCOOP_W
     L10N_MARK("Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from "
     "the next fall."))
 CFG_SCOPE(world_ragdoll_plush, Server)
+CFG_PLACE(world_ragdoll_plush, Settings)
 CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players fall as the plush Kel"))
 CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "by_mode", "by_mode|yes|no", "no",
@@ -469,19 +554,23 @@ CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "
     "events that cannot break the save, and a teleport to you, in every mode. No: none of it. You can decide for one "
     "player on the Players page."))
 CFG_SCOPE(net_allow_player_cheats, Server)
+CFG_PLACE(net_allow_player_cheats, Settings)
 CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_allow_player_cheats, L10N_MARK("Let players use cheats"))
 CFG_INT(voice_jitter_threshold, "voice.jitter_threshold", "voice", 3, 0, 60, nullptr,
     "Jitter buffer: late-packet tolerance in frames before a reset.")
 CFG_SCOPE(voice_jitter_threshold, Machine)
+CFG_FILE_ONLY(voice_jitter_threshold, "the mod should do it itself")
 CFG_INT(voice_prebuffer_frames, "voice.prebuffer_frames", "voice", 5, 0, 60, nullptr,
     "Jitter buffer: frames buffered before playback starts.")
 CFG_SCOPE(voice_prebuffer_frames, Machine)
+CFG_FILE_ONLY(voice_prebuffer_frames, "the mod should do it itself")
 CFG_FLAG(voice_through_game, "voice.through_game", "voice", true, "VOTVCOOP_VOICE_THROUGH_GAME",
     "Play other players' voices through the game's own sound (on, the default): the game's video camera records them and each voice "
     "comes from where its player stands. Off, the voices go to the output device chosen in "
     "Settings > Multiplayer: Voice chat, instead.")
 CFG_SCOPE(voice_through_game, Machine)
+CFG_PLACE(voice_through_game, Settings)
 
 // The [content] section: this client's own say over what the host's custom content does here. A local pref, live.
 // Fail-closed: a value that is neither a token nor readable governs as "fetch nothing and show nothing".
@@ -491,6 +580,7 @@ CFG_ENUM_FAILCLOSED(content_custom, "content.custom", "content", "ask", "ask|all
     "own content whatever this says. Any other value, or a multivoid.ini that cannot be read, fetches and shows "
     "nothing until it is fixed.")
 CFG_SCOPE(content_custom, Machine)
+CFG_PLACE(content_custom, Settings)
 CFG_ROWFLAGS(content_custom, kRowLive)
 CFG_LABEL(content_custom, L10N_MARK("Custom content"))
 

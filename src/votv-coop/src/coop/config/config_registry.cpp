@@ -1,9 +1,9 @@
 // coop/config/config_registry.cpp -- the declarative per-key row table.
 //
 // See config_registry.h. The row LIST lives in config_registry_rows.inc (ONE
-// list); this TU expands it eight times -- index enum, Row table, font-role row
-// indices, row flags, row labels, row scopes and bounds, typed handle definitions, font-role
-// handle array -- so the artifacts cannot drift. ValidateRows() is the permanent constexpr
+// list); this TU expands it nine times -- index enum, Row table, font-role row
+// indices, row flags, row labels, row scopes and bounds, row places, typed handle definitions,
+// font-role handle array -- so the artifacts cannot drift. ValidateRows() is the permanent constexpr
 // compile gate on the table's own coherence (arc 3); the flag asserts below
 // the credential list are the same gate for the rows' flags, and the scope asserts
 // beside them check each row's declared scope against those flags.
@@ -51,6 +51,8 @@ enum RowIndex : size_t {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -59,6 +61,8 @@ enum RowIndex : size_t {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -94,6 +98,8 @@ constexpr Row kRows[] = {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -102,6 +108,8 @@ constexpr Row kRows[] = {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -133,6 +141,8 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
     a[RowIndex_##ident] = (a[RowIndex_##ident] != 0 ? throw "a row is marked twice" : (flags));
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -141,6 +151,8 @@ constexpr std::array<unsigned, kRowCountIndex> BuildRowFlags() {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -175,6 +187,8 @@ constexpr RowLabelEntry kRowLabels[] = {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text) {&kRows[RowIndex_##ident], text},
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -183,6 +197,8 @@ constexpr RowLabelEntry kRowLabels[] = {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -236,6 +252,8 @@ constexpr ScopeTable BuildRowScopes() {
 #define CFG_SCOPE(ident, which) \
     t.scopes[RowIndex_##ident] = (t.scopes[RowIndex_##ident] != kScopeUnset ? throw "a row has two scopes" \
                                                                             : static_cast<uint8_t>(RowScope::which));
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, bkind, btext) \
     t.bounds[RowIndex_##ident] = (t.bounds[RowIndex_##ident].text != nullptr ? throw "a row has two bounds" \
                                                                              : RowBound{BoundKind::bkind, btext});
@@ -246,6 +264,8 @@ constexpr ScopeTable BuildRowScopes() {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -261,6 +281,57 @@ constexpr ScopeTable BuildRowScopes() {
     return t;
 }
 constexpr ScopeTable kRowScopes = BuildRowScopes();
+
+// ---- where a player changes each row (CFG_PLACE and CFG_FILE_ONLY lines, by row identifier) ----------------------
+// A line naming no row does not compile (RowIndex_<ident>), and a row placed twice throws in constant evaluation.
+// settings_rows_gate.py holds the Settings places and the screen's table to be the same set.
+enum class RowPlace : uint8_t { Unset, Settings, Binds, Browser, HostWindow, PlayersPage, FileOnly };
+struct PlaceEntry {
+    RowPlace place;
+    const char* why;  // a file-only row's reason, else null
+};
+constexpr std::array<PlaceEntry, kRowCountIndex> BuildRowPlaces() {
+    std::array<PlaceEntry, kRowCountIndex> a{};
+#define CFG_FLAG(ident, key, section, defB, envVar, desc)
+#define CFG_INT(ident, key, section, defI, lo, hi, envVar, desc)
+#define CFG_FLOAT(ident, key, section, defF, lo, hi, envVar, desc)
+#define CFG_ENUM(ident, key, section, defS, tokens, envVar, desc)
+#define CFG_ENUM_FAILCLOSED(ident, key, section, defS, tokens, failS, envVar, desc)
+#define CFG_STRING(ident, key, section, defS, envVar, seeded, desc)
+#define CFG_IDENTITY(ident, key, section, desc)
+#define CFG_FONTROLE(ident, key, suffix, defFam, desc)
+#define CFG_ROWFLAGS(ident, flags)
+#define CFG_LABEL(ident, text)
+#define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, where)                                                                                     \
+    a[RowIndex_##ident] = (a[RowIndex_##ident].place != RowPlace::Unset ? throw "a row has two places"              \
+                                                                        : PlaceEntry{RowPlace::where, nullptr});
+#define CFG_FILE_ONLY(ident, why)                                                                                   \
+    a[RowIndex_##ident] = (a[RowIndex_##ident].place != RowPlace::Unset ? throw "a row has two places"              \
+                                                                        : PlaceEntry{RowPlace::FileOnly, why});
+#define CFG_BOUND(ident, kind, text)
+#define CFG_DEV_DEFAULT_SCOPE
+#define CFG_DEV_END
+#include "coop/config/config_registry_rows.inc"
+#undef CFG_DEV_END
+#undef CFG_DEV_DEFAULT_SCOPE
+#undef CFG_BOUND
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
+#undef CFG_SCOPE
+#undef CFG_LABEL
+#undef CFG_ROWFLAGS
+#undef CFG_FLAG
+#undef CFG_INT
+#undef CFG_FLOAT
+#undef CFG_ENUM
+#undef CFG_ENUM_FAILCLOSED
+#undef CFG_STRING
+#undef CFG_IDENTITY
+#undef CFG_FONTROLE
+    return a;
+}
+constexpr auto kRowPlaces = BuildRowPlaces();
 
 // ---- the constexpr compile gate (arc 3) -------------------------------------
 constexpr bool CEq(const char* a, const char* b) {
@@ -306,6 +377,8 @@ constexpr size_t kFontRoleRowIndex[] = {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -314,6 +387,8 @@ constexpr size_t kFontRoleRowIndex[] = {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -444,6 +519,8 @@ namespace rows {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -452,6 +529,8 @@ namespace rows {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -478,6 +557,8 @@ const EnumRow* const kFontRoleRows[] = {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -486,6 +567,8 @@ const EnumRow* const kFontRoleRows[] = {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -694,6 +777,16 @@ constexpr bool OnlyServerAndHostCarryServerFlags() {
     }
     return true;
 }
+// A product row says where a player changes it, or why only the file does; a Dev row needs neither.
+constexpr bool EveryProductRowHasAPlace() {
+    for (size_t i = 0; i < kRowCount; ++i) {
+        if (ScopeAt(i) == RowScope::Dev) continue;
+        const PlaceEntry& p = kRowPlaces[i];
+        if (p.place == RowPlace::Unset) return false;
+        if (p.place == RowPlace::FileOnly && (!p.why || !*p.why)) return false;
+    }
+    return true;
+}
 // A Player row has one bound and no other row has any; CFG_BOUND on a row twice does not compile.
 constexpr bool PlayerRowsAreBoundedAlone() {
     for (size_t i = 0; i < kRowCount; ++i)
@@ -716,6 +809,7 @@ static_assert(ReplicatedKeysFitTheWire(),
 static_assert(ReplicatedDefaultsFitTheWire(),
               "a kRowReplicated row's default text is longer than kServerSettingTextMax");
 static_assert(EveryRowHasAScope(), "a product row has no CFG_SCOPE line");
+static_assert(EveryProductRowHasAPlace(), "a product row needs a CFG_PLACE line, or CFG_FILE_ONLY with its reason");
 static_assert(ServerScopeIsServerAndReplicated(), "a Server-scope row must carry kRowServer and kRowReplicated");
 static_assert(HostScopeIsNotReplicated(),
               "a Host-scope row must not be kRowReplicated (net_allow_other_builds and net_max_players are the exceptions)");

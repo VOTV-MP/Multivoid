@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""server_rows_gate_drill -- show .github/ci/server_rows_gate.py RED before trusting it green.
+"""settings_rows_gate_drill -- show .github/ci/settings_rows_gate.py RED before trusting it green.
 
 The gate reads the registry's row lists and the settings table. This drill copies the files the gate
 reads into a throwaway tree, requires the gate to PASS it, and then breaks one thing per tree: a
 control line removed, a line for a row that is no server rule, a line written twice, a new labelled
-server rule with no line, and an unlabelled server rule that must NOT be asked for a line. Every
-mutant must turn the gate RED for the reason it is about (the last one must stay GREEN).
+server rule with no line, an unlabelled server rule that must NOT be asked for a line, a Settings
+place with no line, and a line for a row with no place. Every mutant must turn the gate RED for the
+reason it is about (the unlabelled rule must stay GREEN).
 
 Each tree has its own folder under the work directory and is written afresh on every run.
 
-    python .github/ci/server_rows_gate_drill.py [--work <dir>]
+    python .github/ci/settings_rows_gate_drill.py [--work <dir>]
 """
 import argparse
 import pathlib
@@ -19,10 +20,10 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GATE = HERE / "server_rows_gate.py"
+GATE = HERE / "settings_rows_gate.py"
 
 sys.path.insert(0, str(HERE))
-import server_rows_gate as gate  # noqa: E402  (the paths the gate reads are the files it needs)
+import settings_rows_gate as gate  # noqa: E402  (the paths the gate reads are the files it needs)
 
 REGISTRY = gate.REGISTRY_DIR / "config_registry_rows.inc"
 
@@ -30,7 +31,7 @@ REGISTRY = gate.REGISTRY_DIR / "config_registry_rows.inc"
 MUTANTS = [
     ("a control line removed", gate.TABLE,
      "MS_SERVER_CHECK(net_hunger_shared, kServer)\n", "", 1,
-     "net_hunger_shared: a labelled server rule with no MS_SERVER_* line"),
+     "net_hunger_shared: a labelled server rule placed Settings with no MS_SERVER_* line"),
     ("a line for a row that is no server rule", gate.TABLE,
      "MS_SERVER_CHECK(net_hunger_shared, kServer)\n",
      "MS_SERVER_CHECK(net_hunger_shared, kServer)\nMS_SERVER_CHECK(ui_scale, kServer)\n", 1,
@@ -64,21 +65,29 @@ def mutate(tree, rel, old, new):
 
 
 def extra_mutants():
-    """The two arms that need text written, not swapped: a new labelled server rule (RED) and an
-    unlabelled one (GREEN)."""
+    """The arms that need text appended, not swapped, as (name, file, text, exit code, output): a new labelled
+    server rule (RED), an unlabelled one (GREEN), a Settings place with no line and a line with no place (both RED)."""
     labelled = ("CFG_FLAG(drill_rule, \"drill.rule\", \"net\", false, nullptr, \"x\")\n"
                 "CFG_ROWFLAGS(drill_rule, kRowServer | kRowLive)\n"
-                "CFG_LABEL(drill_rule, \"Drill rule\")\n")
+                "CFG_LABEL(drill_rule, \"Drill rule\")\n"
+                "CFG_PLACE(drill_rule, Settings)\n")
     unlabelled = ("CFG_FLAG(drill_rule, \"drill.rule\", \"net\", false, nullptr, \"x\")\n"
-                  "CFG_ROWFLAGS(drill_rule, kRowServer | kRowLive)\n")
-    return [("a new labelled server rule with no line", labelled, 1,
-             "drill_rule: a labelled server rule with no MS_SERVER_* line"),
-            ("an unlabelled server rule needs no line", unlabelled, 0, "PASS")]
+                  "CFG_ROWFLAGS(drill_rule, kRowServer | kRowLive)\n"
+                  "CFG_FILE_ONLY(drill_rule, \"the drill's\")\n")
+    placed = ("CFG_FLAG(drill_place, \"drill.place\", \"ui\", false, nullptr, \"x\")\n"
+              "CFG_PLACE(drill_place, Settings)\n")
+    unplaced = "MS_CHECK(drill_unplaced, kProfile, \"x\", \"x\")\n"
+    return [("a new labelled server rule with no line", REGISTRY, labelled, 1,
+             "drill_rule: a labelled server rule placed Settings with no MS_SERVER_* line"),
+            ("an unlabelled server rule needs no line", REGISTRY, unlabelled, 0, "PASS"),
+            ("a Settings place with no line", REGISTRY, placed, 1, "drill_place: placed Settings with no MS_* line"),
+            ("a line with no place", gate.TABLE, unplaced, 1,
+             "drill_unplaced: an MS_* line for a row that is not placed Settings")]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--work", type=pathlib.Path, default=ROOT / "ignore_folder" / "gate-fixture-server-rows",
+    ap.add_argument("--work", type=pathlib.Path, default=ROOT / "ignore_folder" / "gate-fixture-settings-rows",
                     help="where the throwaway trees are written (default: the git-ignored folder)")
     work = ap.parse_args().work.resolve()
     bad = []
@@ -111,10 +120,10 @@ def main():
         if not ok:
             bad.append(name)
 
-    for j, (name, text, code, fragment) in enumerate(extra_mutants()):
+    for j, (name, rel, text, code, fragment) in enumerate(extra_mutants()):
         tree = work / "extra{}".format(j)
         plant(tree)
-        path = tree / REGISTRY
+        path = tree / rel
         path.write_text(path.read_text(encoding="utf-8", errors="replace") + "\n" + text,
                         encoding="utf-8", newline="")
         total += 1
@@ -127,9 +136,9 @@ def main():
             bad.append(name)
 
     if bad:
-        print("server_rows_gate_drill: {} of {} arms did not behave: {}".format(len(bad), total, "; ".join(bad)))
+        print("settings_rows_gate_drill: {} of {} arms did not behave: {}".format(len(bad), total, "; ".join(bad)))
         return 1
-    print("server_rows_gate_drill: ALL {} arms behave, the clean tree PASSes".format(total))
+    print("settings_rows_gate_drill: ALL {} arms behave, the clean tree PASSes".format(total))
     return 0
 
 

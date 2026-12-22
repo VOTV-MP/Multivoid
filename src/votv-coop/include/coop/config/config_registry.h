@@ -268,6 +268,8 @@ namespace rows {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -276,6 +278,8 @@ namespace rows {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
@@ -319,6 +323,8 @@ inline constexpr int kFontRoleDefaultFamily[] = {
 #define CFG_ROWFLAGS(ident, flags)
 #define CFG_LABEL(ident, text)
 #define CFG_SCOPE(ident, scope)
+#define CFG_PLACE(ident, place)
+#define CFG_FILE_ONLY(ident, why)
 #define CFG_BOUND(ident, kind, text)
 #define CFG_DEV_DEFAULT_SCOPE
 #define CFG_DEV_END
@@ -327,6 +333,8 @@ inline constexpr int kFontRoleDefaultFamily[] = {
 #undef CFG_DEV_DEFAULT_SCOPE
 #undef CFG_BOUND
 #undef CFG_SCOPE
+#undef CFG_FILE_ONLY
+#undef CFG_PLACE
 #undef CFG_LABEL
 #undef CFG_ROWFLAGS
 #undef CFG_FLAG
