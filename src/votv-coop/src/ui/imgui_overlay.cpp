@@ -63,6 +63,8 @@ HWND    g_hwnd    = nullptr;
 // and the cursor transition runs only inside a built frame, so the frame after the surface closes must still
 // be built to publish the release; this keeps the render gate open for exactly that one. Render thread only.
 bool    g_lastFrameHeldInput = false;
+// A pass faulted: the font check no longer asks for frames, or a fault before its verdict would repeat on every present.
+bool    g_passFaulted = false;
 
 std::atomic<bool> g_installed{false};   // hooks installed
 std::atomic<bool> g_imguiReady{false};  // first-present init done (backend live)
@@ -199,6 +201,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         overlay_backend::RenderDrawData(t);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         UE_LOGE("imgui_overlay: SEH in render frame -- hiding surfaces to protect the render thread");
+        g_passFaulted = true;
         g_lastFrameHeldInput = false;  // the handler below publishes the release itself
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
@@ -256,7 +259,7 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
     const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
     const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
     if (imguiReady && (MenuOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame ||
-                       ui::atlas_watch::WantsFrame())) {
+                       (!g_passFaulted && ui::atlas_watch::WantsFrame()))) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);
     }
