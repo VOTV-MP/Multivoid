@@ -745,6 +745,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/config/config_ini_write.cpp
     src/coop/config/config_example.cpp
     src/coop/config/config_registry.cpp
+    src/coop/config/config_registry_annotations.cpp
     src/coop/config/config_retired_keys.cpp
     src/coop/config/config_runtime.cpp
     src/coop/config/config_session.cpp
