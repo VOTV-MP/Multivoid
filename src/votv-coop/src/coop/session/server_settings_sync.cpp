@@ -71,9 +71,9 @@ std::string ShownText(const reg::Row* row) {
 // never the sender's text. Source prints the event's cvar name and value string
 // (clientmode_shared.cpp:1235-1251); we print our label and our own words for the held value,
 // the ones the Settings screen lists (coop/config/setting_words), in this peer's language; a
-// flag's on/off is lower-case inside the sentence. A choice made of words of its own stands
-// after a colon, since it does not read as the end of a sentence about a new value. The log
-// lines keep ShownText's English.
+// flag's on/off is lower-case. A flag and a choice made of words of its own stand after a
+// colon, since they do not read as the end of a sentence about a new value; a number follows
+// "is now". The log lines keep ShownText's English.
 void PushAnnouncementLine(const reg::Row* row) {
     namespace words = coop::config::setting_words;
     const std::string shown = ShownText(row);

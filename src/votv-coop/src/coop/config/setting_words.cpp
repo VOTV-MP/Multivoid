@@ -163,8 +163,10 @@ std::string Words(const reg::Row* row, const std::string& value) {
 }
 
 bool ReadsAsWords(const reg::Row* row, const std::string& value) {
+    if (!row || value.empty()) return false;
+    if (row->kind == reg::Kind::Flag) return true;
     Choice choice;
-    return row && !value.empty() && FindChoice(row, value, choice) && choice.worded;
+    return FindChoice(row, value, choice) && choice.worded;
 }
 
 }  // namespace coop::config::setting_words

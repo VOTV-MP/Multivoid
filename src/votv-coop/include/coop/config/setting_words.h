@@ -33,8 +33,8 @@ void Choices(const config_registry::Row* row, const std::string& now, std::vecto
 // Never empty for a non-empty value.
 std::string Words(const config_registry::Row* row, const std::string& value);
 
-// Whether the value reads as words of its own (who sleeps, which holidays, an unlimited distance) rather than as a number or a
-// flag, so that a sentence does not run it on after "is now".
+// Whether the value reads as words of its own (a flag's on or off, who sleeps, which holidays, an unlimited distance) rather
+// than as a number, so that a sentence does not run it on after "is now".
 bool ReadsAsWords(const config_registry::Row* row, const std::string& value);
 
 }  // namespace coop::config::setting_words

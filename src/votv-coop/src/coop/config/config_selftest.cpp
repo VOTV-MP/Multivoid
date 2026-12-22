@@ -503,10 +503,11 @@ int SelftestSettingWords() {
     const std::string off = words::Words(flag, "0");
     expect("flag on", on != "1" && on != off && (!english || on == "On"), on);
     expect("flag off", off != "0" && (!english || off == "Off"), off);
-    expect("words apart from numbers and flags",
+    expect("words apart from numbers",
            words::ReadsAsWords(sleep, "host") && words::ReadsAsWords(holidays, "halloween,easter") &&
                words::ReadsAsWords(range, "0") && !words::ReadsAsWords(range, "3000") &&
-               !words::ReadsAsWords(limit, "8") && !words::ReadsAsWords(flag, "1"), std::string());
+               !words::ReadsAsWords(limit, "8") && words::ReadsAsWords(flag, "1") && words::ReadsAsWords(flag, "0"),
+           std::string());
     return fail;
 }
 
