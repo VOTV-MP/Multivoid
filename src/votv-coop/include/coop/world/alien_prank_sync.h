@@ -2,7 +2,7 @@
 //
 // Both prank spawners display a paperalien rig, play an outsideAlien-* sound on Box overlap, and
 // spawn prop_C/prop_food_C (which ride the prop lane).
-//   HOST   -- polls new hillRollerSpawner_C / alienJump_C actors (EventCue 158 rot, 159/160 at)
+//   HOST   -- hears each hillRollerSpawner_C / alienJump_C birth from the object index (EventCue 158 rot, 159/160 at)
 //             and watches their Box overlaps (EventCue 161 fire). SendJoin replays live spawners.
 //   CLIENT -- refuses local Box overlap and spawn() (no duplicate props); spawns the cutout copy
 //             on 159/160 and plays the matching outsideAlien-* audio cue on 161.

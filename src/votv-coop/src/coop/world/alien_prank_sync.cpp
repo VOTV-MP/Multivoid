@@ -7,10 +7,12 @@
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
@@ -21,6 +23,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace coop::alien_prank_sync {
 namespace {
@@ -29,6 +32,8 @@ namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace E  = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
+namespace WI = ue_wrap::world_instances;
 
 constexpr const wchar_t* kHillClass = L"hillRollerSpawner_C";
 constexpr const wchar_t* kHillPath  = L"/Game/objects/hillRollerSpawner.hillRollerSpawner_C";
@@ -51,15 +56,7 @@ constexpr int kTagJumpSpawn   = 0x41504A53;  // 'APJS'
 
 constexpr int kMaxTracked = 16;
 constexpr float kMatchCm = 120.f;
-constexpr uint64_t kPollMs = 500;
 constexpr uint64_t kRetryMs = 20000;
-
-struct SeenEntry {
-    ue_wrap::FVector at{};
-    ue_wrap::FRotator rot{};
-    bool isJump = false;
-    bool valid = false;
-};
 
 struct PendingEntry {
     ue_wrap::FVector at{};
@@ -71,9 +68,6 @@ struct PendingEntry {
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;
-uint64_t g_nextPollMs = 0;
-SeenEntry g_seen[kMaxTracked]{};
-int g_seenCount = 0;
 ue_wrap::FRotator g_pendingRot{};
 bool g_hasPendingRot = false;
 PendingEntry g_pending[kMaxTracked]{};
@@ -83,7 +77,28 @@ N::Session* Running() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     return s && s->running() ? s : nullptr;
 }
+bool IsHost()   { N::Session* s = Running(); return s && s->role() == N::Role::Host; }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
+
+// HOST: the spawners the engine announced and this lane has not sent yet. The index names a class as it gets its first
+// instance, before that instance's own birth is reported.
+struct Born { void* obj; int32_t index; bool isJump; };
+void* g_cls[2] = {};  // hillRollerSpawner_C, alienJump_C
+bool g_listening = false;
+std::vector<Born> g_born;
+
+void OnClassAppeared(void*, void* cls, void*) {
+    if (R::NameEquals(R::NameOf(cls), kHillClass)) g_cls[0] = cls;
+    else if (R::NameEquals(R::NameOf(cls), kJumpClass)) g_cls[1] = cls;
+}
+void OnClassGone(void*, void* cls) {
+    for (void*& c : g_cls)
+        if (c == cls) c = nullptr;
+}
+void OnCreated(void*, void* obj, void* cls, int32_t index) {
+    if (!cls || (cls != g_cls[0] && cls != g_cls[1]) || !IsHost()) return;
+    g_born.push_back({obj, index, cls == g_cls[1]});
+}
 
 bool Near(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
@@ -151,34 +166,29 @@ void QueuePending(bool isJump, const ue_wrap::FVector& at, const ue_wrap::FRotat
     }
 }
 
-void PollClass(N::Session& s, bool isJump) {
-    const wchar_t* clsName = isJump ? kJumpClass : kHillClass;
-    void* found[kMaxTracked];
-    const int n = ue_wrap::world_instances::Find(clsName, found, kMaxTracked);
-    // Forget spawners that are gone, so a later one at the same place is sent and the table cannot fill up.
-    for (int j = g_seenCount - 1; j >= 0; --j) {
-        if (g_seen[j].isJump == isJump && !FindNear(clsName, g_seen[j].at)) g_seen[j] = g_seen[--g_seenCount];
-    }
-    for (int i = 0; i < n; ++i) {
-        if (!found[i] || !R::IsLive(found[i])) continue;
+// HOST: each new one is sent once it can be read; a default object or one already gone is dropped.
+void SendBorn(N::Session& s) {
+    if (!g_listening)
+        g_listening = OI::AddListener({nullptr, &OnCreated, nullptr, &OnClassAppeared, &OnClassGone});
+    if (g_born.empty()) return;
+    std::vector<Born> born;
+    born.swap(g_born);
+    for (const Born& b : born) {
+        if (!R::IsLiveByIndex(b.obj, b.index)) continue;
+        if (R::SlotFlags(b.index) & R::slot_flags::NotYetReadable) {
+            g_born.push_back(b);
+            continue;
+        }
         ue_wrap::FVector at{};
-        if (!E::TryGetActorLocation(found[i], at)) continue;
-        bool seen = false;
-        for (int j = 0; j < g_seenCount; ++j) {
-            if (g_seen[j].valid && g_seen[j].isJump == isJump && Near(g_seen[j].at, at)) {
-                seen = true;
-                break;
-            }
-        }
-        if (seen) continue;
+        if (!s.connected() || !WI::IsTakeable(b.obj, b.index, true, ue_wrap::world_identity::CurrentWorld()) ||
+            !E::TryGetActorLocation(b.obj, at))
+            continue;
         ue_wrap::FRotator rot{};
-        E::TryGetActorRotation(found[i], rot);
-        if (g_seenCount < kMaxTracked) g_seen[g_seenCount++] = SeenEntry{at, rot, isJump, true};
-        if (s.connected()) {
-            SendCue(s, kCueAlienPrankRot, rot.Pitch, rot.Yaw, rot.Roll, -1);
-            SendCue(s, isJump ? kCueAlienJumpAt : kCueHillRollerAt, at.X, at.Y, at.Z, -1);
-            UE_LOGI("alien_prank: host %ls appeared at (%.0f,%.0f,%.0f) -- EventCue sent", clsName, at.X, at.Y, at.Z);
-        }
+        E::TryGetActorRotation(b.obj, rot);
+        SendCue(s, kCueAlienPrankRot, rot.Pitch, rot.Yaw, rot.Roll, -1);
+        SendCue(s, b.isJump ? kCueAlienJumpAt : kCueHillRollerAt, at.X, at.Y, at.Z, -1);
+        UE_LOGI("alien_prank: host %ls appeared at (%.0f,%.0f,%.0f) -- EventCue sent", b.isJump ? kJumpClass : kHillClass,
+                at.X, at.Y, at.Z);
     }
 }
 
@@ -230,10 +240,7 @@ void Tick() {
     if (!s) return;
     const uint64_t now = ::GetTickCount64();
     if (s->role() == N::Role::Host) {
-        if (now < g_nextPollMs) return;
-        g_nextPollMs = now + kPollMs;
-        PollClass(*s, false);
-        PollClass(*s, true);
+        SendBorn(*s);
     } else if (s->role() == N::Role::Client) {
         for (auto& slot : g_pending) {
             if (!slot.valid) continue;
@@ -300,9 +307,8 @@ void OnDisconnect() {
         UE_LOGI("alien_prank: session end -- sent %u, spawned %u, fired %u, refused %u",
                 g_sent, g_spawned, g_fired, g_refused);
     g_sent = g_spawned = g_fired = g_refused = 0;
-    g_seenCount = 0;
+    g_born.clear();
     g_hasPendingRot = false;
-    g_nextPollMs = 0;
     for (auto& slot : g_pending) slot.valid = false;
     g_session.store(nullptr, std::memory_order_release);
 }
