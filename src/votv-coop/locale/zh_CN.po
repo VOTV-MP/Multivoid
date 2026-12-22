@@ -3185,11 +3185,6 @@ msgstr "这一行太长了。"
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr "这看起来像加入码：请使用「通过加入码加入」。如果这是一台计算机的名称，请加上它的端口，例如 NAME:port。"
 
-#: src/ui/host_tools/spawn_menu_strip.cpp
-#, fuzzy
-msgid "That player has left the game."
-msgstr "该玩家已离开游戏。"
-
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
 msgid "That player is not here."
@@ -3299,6 +3294,11 @@ msgstr "本模组菜单和面板的字体。"
 #, fuzzy
 msgid "The game is closing."
 msgstr "游戏正在关闭。"
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "The game is not ready for that yet. Try again in a moment."
+msgstr "游戏还没准备好。请稍后再试。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3599,11 +3599,6 @@ msgstr "房主的世界无法在这台电脑上加载。"
 #, fuzzy
 msgid "The identity proof did not arrive in time."
 msgstr "身份证明没有及时到达。"
-
-#: src/ui/host_tools/spawn_menu_strip.cpp
-#, fuzzy
-msgid "The item list is still loading. Try again in a moment."
-msgstr "物品列表仍在加载，请稍后再试。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

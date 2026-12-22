@@ -16,9 +16,11 @@
 #include "coop/session/net_pump.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/spawn_menu.h"
+#include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/world/game_mode.h"
 #include "ui/host_tools/spawn_menu_strip.h"
 #include "ui/host_tools/spawn_menu_tools.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/pause_menu_state.h"
 
 #include <windows.h>
@@ -344,6 +346,13 @@ bool SearchKeepsTheMenu() {
     return Closed("the release after the next press");
 }
 
+// The words on the strip's Spawn at button.
+bool TargetLabel(std::wstring& out) {
+    void* const button = Strip::TargetButton();
+    void* const label = button ? ue_wrap::umg::ChildAt(button, 0) : nullptr;
+    return label && ui::mod_settings::calls::GetText(label, L"TextBlock", L"GetText", out);
+}
+
 // The chosen player's row is dropped as a departure drops it, and the pump fills the slot again under a new number, as
 // it does for the next joiner: the strip is back to "in front of me" and its next click asks nothing at that slot. The
 // last step, since the guest's session does not outlive it.
@@ -359,16 +368,15 @@ bool DepartedTargetIsForgotten() {
         if (Drained(1)) Sub(3);
         return false;
     }
-    if (g.sub == 3) {
-        coop::roster_ledger::ClearRow(kSlot);
-        if (Strip::Target() != coop::net::kCheatInFront) return Fail("dropping the player left the strip aimed at them");
-        Sub(4);
-        return false;
-    }
-    if (g.sub == 4) {
+    if (g.sub == 3) Sub(5);
+    if (g.sub == 4) {   // after sub 9: the slot has its next player
         const uint16_t now = coop::roster_ledger::Get(kSlot).playerNo;
-        if (now != 0 && now != g.dropped) Sub(5);
-        else if (Late(kEventBoundMs)) Invalid("the slot was not filled again");
+        if (now == 0 || now == g.dropped) {
+            if (Late(kEventBoundMs)) Invalid("the slot was not filled again");
+            return false;
+        }
+        if (Strip::Target() != coop::net::kCheatInFront) return Fail("the strip aims at the slot's next player");
+        Sub(10);
         return false;
     }
     if (g.sub <= 8) {
@@ -376,9 +384,15 @@ bool DepartedTargetIsForgotten() {
         return false;
     }
     if (g.sub == 9) {
-        if (!Opened("after the player's row was dropped")) return false;
-        if (Strip::Target() != coop::net::kCheatInFront) return Fail("the strip aims at the slot's next player");
-        Sub(10);
+        if (!Opened("before the player's row is dropped")) return false;
+        // Dropped while the menu is held up: only the strip's own notice of a player leaving can turn the button's words.
+        std::wstring before, after;
+        if (!TargetLabel(before) || before == Strip::InFrontText()) return Invalid("the Spawn at button does not read the guest's name");
+        coop::roster_ledger::ClearRow(kSlot);
+        if (Strip::Target() != coop::net::kCheatInFront) return Fail("dropping the player left the strip aimed at them");
+        if (!TargetLabel(after)) return Invalid("the Spawn at button could not be read");
+        if (after != Strip::InFrontText()) return Fail("the Spawn at button still names a player who left");
+        Sub(4);
         return false;
     }
     if (g.sub <= 13) {

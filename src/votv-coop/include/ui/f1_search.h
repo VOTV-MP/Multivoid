@@ -10,8 +10,8 @@
 // tables, never marked for translation and never in the template; a pack that wants player words of its own adds them
 // under a context of its own.
 //
-// Nothing runs while the box is empty. With text, the filter runs when the text, the entries or the offered panes
-// change and its rows are cached. A click selects the pane and arms the anchor: the pane's Anchor("id") call, right
+// Nothing runs while the box is empty. With text, the filter runs when the text, the entries, the offered panes or an
+// entry's own `shown` change and its rows are cached. A click selects the pane and arms the anchor: the pane's Anchor("id") call, right
 // after the control, scrolls to it and flashes it once. Render thread only.
 
 #pragma once
@@ -32,7 +32,7 @@ struct Entry {
     const char* help;      // the control's help line, an English msgid (L10N_MARK), or null
     const char* keywords;  // English words a player would type for it, space separated, or null
     const char* ctx = nullptr;   // the label's message context, when the pane looks it up with one
-    bool (*shown)() = nullptr;   // whether the pane draws the control now, asked each time the filter runs; null = always
+    bool (*shown)() = nullptr;   // whether the pane draws the control now, asked each frame while it matches; null = always
 };
 
 // An entry list written by code: appends to `out`. Called once, when the first search runs.

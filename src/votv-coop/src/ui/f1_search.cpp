@@ -132,6 +132,12 @@ char             g_query[kQueryMax] = {};   // the text the hits were built for
 bool             g_valid = false;           // the hits are a pure function of the query, the entries and the offered set
 unsigned         g_gen = 0;
 std::vector<Hit> g_hits;
+// The entries that say for themselves whether they are drawn, with the answer the hits were built on.
+struct Asked {
+    size_t entry;   // into g_all
+    bool   shown;
+};
+std::vector<Asked> g_asked;
 
 // The layout the rows' top and height were measured for: the wrap width, the row gap and the font. A row's height
 // is its text wrapped, so it moves only when one of these does, and the rows are measured then, once, not per frame.
@@ -146,17 +152,31 @@ bool Offered(const std::vector<ui::dev_menu::PaneRef>& offered, const Entry& e) 
     return false;
 }
 
+// An entry's own answer is another than the one the hits were built on: a right given or taken, a mode read, while the text
+// stands. A handful of entries has one, and this runs only while the box holds text.
+bool AnswerChanged() {
+    for (const Asked& a : g_asked)
+        if (g_all[a.entry].shown() != a.shown) return true;
+    return false;
+}
+
 void Rebuild(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned generation) {
     Collect();
     std::snprintf(g_query, sizeof(g_query), "%s", g_buf);
     g_gen = generation;
     g_valid = true;
     g_hits.clear();
+    g_asked.clear();
     g_measuredWrap = -1.0f;   // the rows below are new: measure them on the next draw
     const Words words = Split(g_query);
     for (size_t i = 0; i < g_all.size(); ++i) {
         const Entry& e = g_all[i];
-        if (!Offered(offered, e) || (e.shown && !e.shown()) || !Matches(e, words)) continue;
+        if (!Offered(offered, e) || !Matches(e, words)) continue;
+        if (e.shown) {
+            const bool shown = e.shown();
+            g_asked.push_back({i, shown});
+            if (!shown) continue;
+        }
         Hit h;
         h.entry = i;
         l10n::Fmt(h.text, sizeof(h.text), l10n::T("%1$s > %2$s: %3$s"), l10n::T(e.cat), l10n::T(e.sub), LabelOf(e));
@@ -264,7 +284,7 @@ bool DrawBox() {
 }
 
 void DrawResults(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned generation) {
-    if (!g_valid || generation != g_gen || std::strcmp(g_buf, g_query) != 0) Rebuild(offered, generation);
+    if (!g_valid || generation != g_gen || std::strcmp(g_buf, g_query) != 0 || AnswerChanged()) Rebuild(offered, generation);
     if (g_hits.empty()) {
         ui::pane_state::PaneState(ui::pane_state::PaneKind::Empty, l10n::T("Nothing matches that."),
                                   l10n::T("Try fewer or shorter words."));

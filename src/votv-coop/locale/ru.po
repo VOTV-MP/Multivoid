@@ -3223,11 +3223,6 @@ msgstr "Эта строка слишком длинная."
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr "Это похоже на код игры: используйте «Подключиться по коду». Если это имя компьютера, добавьте к нему порт: NAME:port."
 
-#: src/ui/host_tools/spawn_menu_strip.cpp
-#, fuzzy
-msgid "That player has left the game."
-msgstr "Этот игрок вышел из игры."
-
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
 msgid "That player is not here."
@@ -3337,6 +3332,11 @@ msgstr "Шрифт меню и панелей мода."
 #, fuzzy
 msgid "The game is closing."
 msgstr "Игра закрывается."
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "The game is not ready for that yet. Try again in a moment."
+msgstr "Игра ещё не готова к этому. Попробуйте чуть позже."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -3637,11 +3637,6 @@ msgstr "Мир хоста не загрузился на этом компьют
 #, fuzzy
 msgid "The identity proof did not arrive in time."
 msgstr "Подтверждение личности не пришло вовремя."
-
-#: src/ui/host_tools/spawn_menu_strip.cpp
-#, fuzzy
-msgid "The item list is still loading. Try again in a moment."
-msgstr "Список предметов ещё загружается. Попробуйте чуть позже."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy

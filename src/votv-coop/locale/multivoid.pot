@@ -2706,10 +2706,6 @@ msgstr ""
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr ""
 
-#: src/ui/host_tools/spawn_menu_strip.cpp
-msgid "That player has left the game."
-msgstr ""
-
 #: src/coop/cheats/cheat_request.cpp
 msgid "That player is not here."
 msgstr ""
@@ -2796,6 +2792,10 @@ msgstr ""
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "The game is closing."
+msgstr ""
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "The game is not ready for that yet. Try again in a moment."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3038,10 +3038,6 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The identity proof did not arrive in time."
-msgstr ""
-
-#: src/ui/host_tools/spawn_menu_strip.cpp
-msgid "The item list is still loading. Try again in a moment."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

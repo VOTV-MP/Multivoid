@@ -84,11 +84,13 @@ std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
 void ShowCount() { SetButtonText(g_countButton.Get(), std::to_wstring(Chosen())); }
 
+std::wstring InFront() { return Wide(l10n::T("In front of me")); }
+
 void ShowTarget() {
     const int slot = SlotHolding(g_targetNo);
     if (slot == coop::net::kCheatInFront) g_targetNo = 0;
     SetButtonText(g_targetButton.Get(),
-                  slot == coop::net::kCheatInFront ? Wide(l10n::T("In front of me")) : RL::DisplayName(slot));
+                  slot == coop::net::kCheatInFront ? InFront() : RL::DisplayName(slot));
 }
 
 // The chosen player left, or their slot went to another: the choice is "in front of me" again.
@@ -122,7 +124,7 @@ void SayFailure(coop::net::CheatReason reason, const std::string& who) {
     char line[192];
     const char* text = l10n::T("Could not spawn that item.");
     if (reason == coop::net::CheatReason::NotReady) {
-        text = l10n::T("The item list is still loading. Try again in a moment.");
+        text = l10n::T("The game is not ready for that yet. Try again in a moment.");
     } else if (reason == coop::net::CheatReason::NoTarget && !who.empty()) {
         l10n::Fmt(line, sizeof(line), l10n::T("%s is still loading."), who.c_str());
         text = line;
@@ -133,18 +135,13 @@ void SayFailure(coop::net::CheatReason reason, const std::string& who) {
 // The host's pre on the menu's spawn: one prop in front of the player is the game's own; anything else is asked.
 sg::Verdict OnSpawnPre(const sg::Call& call) {
     if (!MC::FromMenu(call) || !coop::dev_gate::Allowed() || call.callerObject != g_menu.Get()) return sg::Verdict::Run;
-    if (Chosen() == 1 && g_targetNo == 0) return sg::Verdict::Run;
+    const int slot = SlotHolding(g_targetNo);   // a player who left is "in front of me": OnSlotReplaced
+    if (Chosen() == 1 && slot == coop::net::kCheatInFront) return sg::Verdict::Run;
     R::FName row{};
     if (!MC::Row(call, row)) return sg::Verdict::Run;
     if (MC::VehicleOf(call, row) != MC::Vehicle::None) {
         coop::hint_feed::Say(l10n::T("This one spawns one at a time, in front of you."), coop::hint_feed::Kind::Refusal);
         return sg::Verdict::Run;
-    }
-    const int slot = SlotHolding(g_targetNo);
-    if (g_targetNo != 0 && slot == coop::net::kCheatInFront) {
-        ShowTarget();
-        coop::hint_feed::Say(l10n::T("That player has left the game."), coop::hint_feed::Kind::Refusal);
-        return sg::Verdict::Cancel;
     }
     std::string who;
     if (slot != coop::net::kCheatInFront) who = coop::text::ToUtf8(RL::DisplayName(slot));
@@ -217,7 +214,7 @@ bool Build(void* menu) {
     if (!row || !Label(row, l10n::T("Count"), 0.f)) return false;
     void* const count = Button(row, tabButton, std::to_wstring(Chosen()), kCountW);
     if (!count || !Label(row, l10n::T("Spawn at"), 16.f)) return false;
-    void* const target = Button(row, tabButton, Wide(l10n::T("In front of me")), kTargetW);
+    void* const target = Button(row, tabButton, InFront(), kTargetW);
     if (!target || !WC::BindClicked(count, &OnCountClicked) || !WC::BindClicked(target, &OnTargetClicked)) return false;
     void* const slot = U::AddChild(canvas, row);
     const float anchors[4] = {1.f, 0.f, 1.f, 0.f};     // the canvas's right edge
@@ -299,5 +296,6 @@ void* TargetButton() { return g_targetButton.Get(); }
 int Count() { return Chosen(); }
 int Target() { return SlotHolding(g_targetNo); }
 int LastAsked() { return g_lastAsked; }
+std::wstring InFrontText() { return InFront(); }
 
 }  // namespace ui::host_tools::spawn_menu_strip

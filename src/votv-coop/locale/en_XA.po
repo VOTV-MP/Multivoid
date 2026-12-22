@@ -2090,9 +2090,6 @@ msgstr "[[That line is too long.]]"
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr "[[That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port.]]"
 
-msgid "That player has left the game."
-msgstr "[[That player has left the game.]]"
-
 msgid "That player is not here."
 msgstr "[[That player is not here.]]"
 
@@ -2158,6 +2155,9 @@ msgstr "[[The font of the mod's menus and panels.]]"
 
 msgid "The game is closing."
 msgstr "[[The game is closing.]]"
+
+msgid "The game is not ready for that yet. Try again in a moment."
+msgstr "[[The game is not ready for that yet. Try again in a moment.]]"
 
 msgid "The game is shutting down."
 msgstr "[[The game is shutting down.]]"
@@ -2340,9 +2340,6 @@ msgstr "[[The host's world would not load on this machine.]]"
 
 msgid "The identity proof did not arrive in time."
 msgstr "[[The identity proof did not arrive in time.]]"
-
-msgid "The item list is still loading. Try again in a moment."
-msgstr "[[The item list is still loading. Try again in a moment.]]"
 
 msgid "The join failed before it started. The log has the error."
 msgstr "[[The join failed before it started. The log has the error.]]"

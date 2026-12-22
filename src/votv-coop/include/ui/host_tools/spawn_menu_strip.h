@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::host_tools::spawn_menu_strip {
 
 // Once, at boot: the key's own press gets the strip into a menu the game opens itself.
@@ -26,5 +28,7 @@ void* TargetButton();
 int Count();
 int Target();
 int LastAsked();
+// [dev] What the Spawn at button reads for "in front of me".
+std::wstring InFrontText();
 
 }  // namespace ui::host_tools::spawn_menu_strip
