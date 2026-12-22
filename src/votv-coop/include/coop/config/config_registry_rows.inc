@@ -7,7 +7,7 @@
 // no default; CFG_FONTROLE takes the role suffix and default family index. A default is the value the code used before the
 // registry or an alias of the one owning constant. Directly under a row: its RowFlag bits (CFG_ROWFLAGS), a plain-English name
 // (CFG_LABEL), whose say its value is and what limits a Player row (CFG_SCOPE, CFG_BOUND), and, for every row but a Dev one,
-// where a player changes it: CFG_PLACE(ident, Settings, Binds, Browser, HostWindow or PlayersPage), or CFG_FILE_ONLY(ident,
+// where a player changes it: CFG_PLACE(ident, Settings, Binds, Browser, HostWindow, PlayersPage or HostTools), or CFG_FILE_ONLY(ident,
 // "why") for a row only multivoid.ini changes. CFG_FILE_NOTE(ident, "text") is a sentence only the .example file prints.
 
 // An expansion defines every ROW KIND, so a new kind does not compile where it was forgotten, and only the ANNOTATIONS it
@@ -418,7 +418,7 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "the game binds itself or one of Multivoid's own (the menu, chat, voice panel and voice keys) is "
     "removed. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
-CFG_PLACE(ui_event_binds, Binds)
+CFG_PLACE(ui_event_binds, HostTools)
 // The composed font family, per-role enum rows. The default family per role: the menus, chat
 // and the toast use fixedsys; the family index order is the font family token list.
 CFG_FONTROLE(ui_font_menu, "ui.font.menu", "menu", 3,

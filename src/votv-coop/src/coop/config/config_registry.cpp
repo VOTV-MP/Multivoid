@@ -237,7 +237,8 @@ constexpr ScopeTable kRowScopes = BuildRowScopes();
 // ---- where a player changes each row (CFG_PLACE and CFG_FILE_ONLY lines, by row identifier) ----------------------
 // A line naming no row does not compile (RowIndex_<ident>), and a row placed twice throws in constant evaluation.
 // settings_rows_gate.py holds the Settings places and the screen's table to be the same set.
-enum class RowPlace : uint8_t { Unset, Settings, Binds, Browser, HostWindow, PlayersPage, FileOnly };
+// HostTools is the host's tools behind F1.
+enum class RowPlace : uint8_t { Unset, Settings, Binds, Browser, HostWindow, PlayersPage, HostTools, FileOnly };
 struct PlaceEntry {
     RowPlace place;
     const char* why;  // a file-only row's reason, else null
