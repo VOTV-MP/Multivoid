@@ -43,8 +43,8 @@ void Install(coop::net::Session* session);
 // event_feed). On the HOST it is a client's block: applied to the host's copy only if the sender is the
 // ATV's syncer, then re-sent to the other clients stamped with the host's seat and syncer. On a CLIENT it
 // is the host's: the stamp is taken as the table, and the pose and condition correct the local simulating
-// rig toward the wire (a velocity write plus a bounded corrective term, warping via the game's own
-// teleportVehicle only past a speed-scaled threshold) unless this peer syncs the ATV itself or has a
+// rig toward the wire (a velocity write plus a bounded corrective term, re-placed whole by
+// ue_wrap/devices/atv_rig only past a speed-scaled threshold) unless this peer syncs the ATV itself or has a
 // request for it in flight. Called from event_feed.
 void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlot);
 

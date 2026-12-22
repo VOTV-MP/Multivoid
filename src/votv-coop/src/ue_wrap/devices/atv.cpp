@@ -453,28 +453,6 @@ bool ReadTpLocation(void* atv, FVector& out) {
     return tp && engine::TryGetComponentLocation(tp, out);
 }
 
-bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot) {
-    if (!atv || !EnsureResolved()) return false;
-    // The memoised lookup, on the rig's own class: a warp comes at up to 20 Hz and a hit renders no
-    // name, and the answer is held by slot and serial, so a class a world change replaced is asked
-    // again and a miss is held as a miss while its class lives.
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(atv), L"teleportVehicle");
-    if (!fn) {
-        static bool sWarned = false;
-        if (!sWarned) {
-            sWarned = true;
-            UE_LOGE("atv: teleportVehicle unresolved -- the rig can never be warped; "
-                    "a mirror that drifts past the threshold will not be re-placed");
-        }
-        return false;
-    }
-    ParamFrame f(fn);
-    if (!f.valid()) return false;
-    f.Set<FVector>(L"NewLocation", loc);
-    f.Set<FRotator>(L"NewRotation", rot);
-    return Call(atv, f);
-}
-
 const char* SpawnFailText(SpawnFail why) {
     switch (why) {
         case SpawnFail::None:          return "no failure";

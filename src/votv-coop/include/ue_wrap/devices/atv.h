@@ -142,15 +142,6 @@ bool WriteTrap(void* atv, bool v);
 // that does not dispatch. Game thread.
 bool ReadTpLocation(void* atv, FVector& out);
 
-// The game's OWN rig-consistent teleport: ATV_C::teleportVehicle(NewLocation, NewRotation) --
-// K2_SetActorLocation(bTeleport=true) + K2_SetActorRotation(bTeleportPhysics=true), and THEN it
-// re-places frontWheel_R onto ax_FR1, frontWheel_L onto ax_FL1 and backWheelRoot onto `back`
-// [V, disasm ATV.teleportVehicle @0..393]. This is the WARP primitive and the only transform the
-// sync layer ever writes: a bare SetActorLocation moves the ROOT only
-// (engine_attach.cpp:74-82) and leaves the constrained wheel bodies behind -- which is exactly
-// why the game ships two teleport forms. False on unresolved/null. Game thread.
-bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot);
-
 // The step at which SpawnMirror failed. SpawnMirror reports it and logs nothing for it: the caller
 // (coop) says it once per key, since a replay asks again.
 enum class SpawnFail : uint8_t {

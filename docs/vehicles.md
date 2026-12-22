@@ -23,7 +23,8 @@ A peer that does not sync an ATV runs the rig natively, physics on and tick on, 
 steered toward the syncer on every packet (`coop/interactables/atv_corrector`): the
 velocity is written, the position error is closed by a bounded corrective velocity, and past a
 speed-scaled threshold, or when the error stops shrinking, the mirror is cut to the syncer's
-pose through the game's own teleport. This is MTA's vehicle shape, and the one thing a mirror may
+pose whole (`ue_wrap/devices/atv_rig`): the body and its three wheel parts are placed together, each wheel where it lay
+about the body. The game's shorter teleport puts the wheels at their axles, which drops a parked body 21 cm. This is MTA's vehicle shape, and the one thing a mirror may
 not do is author collision damage: the seven hit delegates are intercepted on a peer that does
 not own the rig's tick and dispatched with a zeroed impulse, so the notification runs whole and
 only the damage dies (`coop/interactables/atv_hit_guard`). Cancelling the wheel delegates

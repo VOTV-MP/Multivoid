@@ -192,8 +192,8 @@ bool ResolveOffsets() {
 }
 
 // Can the whole rig be written, or only its root? Every write to a mirrored ATV addresses one
-// of its five bodies: the game's own teleportVehicle re-places the wheels, but the velocity
-// write reaches the root component only, and the four wheels are separate components. A
+// of its five bodies: a cut re-places the wheels too (ue_wrap/devices/atv_rig), but the nudge's
+// velocity write reaches the root component only, and the four wheels are separate components. A
 // rig-wide write needs the component pointers, and this census answers, once, from a live ATV,
 // which of the rig's component properties exist, which are non-null on an instance and what
 // class each is. The names are the components the hit delegates are bound to, plus

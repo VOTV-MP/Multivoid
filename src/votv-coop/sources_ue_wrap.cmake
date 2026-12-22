@@ -122,6 +122,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/atv_condition.cpp
     src/ue_wrap/devices/atv_engine.cpp
     src/ue_wrap/devices/atv_parts.cpp
+    src/ue_wrap/devices/atv_rig.cpp
     src/ue_wrap/devices/drone.cpp
     src/ue_wrap/devices/drone_console.cpp
     src/ue_wrap/devices/windturbine.cpp

@@ -10,6 +10,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/devices/atv_rig.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <cmath>
@@ -18,6 +19,7 @@
 namespace coop::atv_corrector {
 
 namespace A = ue_wrap::atv;
+namespace Rig = ue_wrap::atv_rig;
 using ue_wrap::FVector;
 using ue_wrap::FRotator;
 using coop::atv_sync::AtvEntry;
@@ -184,7 +186,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         // update), do not write the authority's velocity onto a body still in the wrong place; that
         // accelerates the error. Logged after the teleport succeeds; an instrument reporting an
         // action it did not take is worse than none.
-        if (!A::TeleportRig(e.actor, wirePos, wireRot)) return;
+        if (!Rig::TeleportRig(e.actor, wirePos, wireRot)) return;
         LogWire("WARP", e, dist, wireLin, cur, wirePos);
         WriteMirrorVelocity(e.actor, wireLin, wireAng, linAtRest);
         ++g_warps;
@@ -202,7 +204,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         if (e.restReplaces >= kRestMaxReplaces) return;   // already said our piece, below
         ++e.restReplaces;
         e.lastRestPlaceMs = now;
-        if (!A::TeleportRig(e.actor, wirePos, wireRot)) return;
+        if (!Rig::TeleportRig(e.actor, wirePos, wireRot)) return;
         ++g_restPlaces;
         // No velocity write after the teleport. The two cut paths write one immediately after the
         // teleport, so the rig was never once put down and left to rest, and fell-back-because-the-
@@ -241,7 +243,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     if (e.stallPackets >= kStallWarpPackets) {
         e.stallPackets = 0;
         e.lastErrCm = -1.f;
-        if (!A::TeleportRig(e.actor, wirePos, wireRot)) return;
+        if (!Rig::TeleportRig(e.actor, wirePos, wireRot)) return;
         LogWire("CUT", e, dist, wireLin, cur, wirePos);
         WriteMirrorVelocity(e.actor, wireLin, wireAng, linAtRest);
         ++g_stallWarps;
