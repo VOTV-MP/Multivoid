@@ -168,6 +168,7 @@
 #include "coop/world/weather_sync.h"
 #include "coop/world/fridge_knock_sync.h"  // the basement fridge's knocks are the host's
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
+#include "coop/world/arir_buster_sync.h"  // arirBuster radar walker
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
@@ -341,6 +342,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();
+    coop::arir_buster_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
     coop::door_dent_sync::OnDisconnect();
