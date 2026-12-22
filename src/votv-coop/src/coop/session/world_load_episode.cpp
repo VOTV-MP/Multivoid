@@ -10,6 +10,7 @@
 #include "coop/session/save_replay_watch.h"
 
 #include "coop/creatures/npc_sync.h"          // IsAllowlistedClass (the NPC load tail)
+#include "coop/element/registry.h"            // a host mirror is no part of this machine's load
 #include "coop/props/prop_element_tracker.h"  // HasSeededOnce / InPurgeEpisode (purge-aware progress)
 #include "coop/props/prop_lifecycle.h"        // IsPerPlayerPropClass
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -137,11 +138,26 @@ bool SettleIgnoresPieceKey_() {
 // What a class counts as in the census: an allowlisted NPC, a keyed interactable, or a building piece.
 enum class TailKind : uint8_t { Npc, Keyed, Piece };
 
+// The sweep gate's session runs while the host streams what is born in its world: a flesh rain's five clumps a second, with
+// no key and landing as piles, kept the count moving for as long as it fell, and the joiner's pose waits on the latch. An
+// actor bound to a host mirror is that stream and not the load, so that session leaves it out. A load's own session counts
+// every actor: no snapshot has been taken, and the old world's mirrors must be seen to go. Red join_settle_mirrors.
+bool g_skipMirrors = false;
+bool IsHostMirror_(void* obj) {
+    static const bool s_red = coop::config::ResolveFlag(coop::config_registry::rows::join_settle_mirrors);
+    if (!g_skipMirrors || s_red) return false;
+    const auto& reg = coop::element::Registry::Get();
+    const coop::element::ElementId eid = reg.EidForActor(obj);
+    const coop::element::Element* const el = eid != coop::element::kInvalidId ? reg.Get(eid) : nullptr;
+    return el && el->IsMirror();
+}
+
 // One object's term of the census, its class already told: (a) an allowlisted NPC, (b) a keyed interactable, or (c) a
 // building piece, settled once its actor_save key reads (a piece is not an Aprop_C).
 int TailTerm_(void* obj, TailKind kind) {
     if (!R::IsLive(obj)) return 0;
     if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return 0;  // CDO (alloc-free)
+    if (IsHostMirror_(obj)) return 0;
     if (kind == TailKind::Npc) return 1;
     if (kind == TailKind::Piece) {
         if (SettleIgnoresPieceKey_()) return 1;
@@ -208,6 +224,7 @@ int CountLoadTailUnsettled_() {
 void OpenProbeSession_(const char* reason, bool forRequest) {
     g_probeOpen = true;
     g_everOpened = true;
+    g_skipMirrors = !forRequest;
     g_quiesced = false;
     g_probeArmedAt = std::chrono::steady_clock::now();
     g_lastScanAt = {};

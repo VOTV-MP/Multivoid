@@ -143,7 +143,9 @@ build 4be79d00: a rehost whose replay ran with the session live lowered none, an
 it lowered 935; a rehost through the menu replays with the session down, which the arm does not count). `coop/session/save_replay_watch` watches the replay by name on a client, and the quiescence probe opens
 only once it has returned in the world the client stands in. From then on the probe runs: five times a
 second it counts the load-tail population, and the load is settled when the count holds across
-consecutive scans. One absolute deadline bounds a pathological load; past it the client announces
+consecutive scans. The second probe, which the sweep waits on after the snapshot, leaves the host's mirrors
+out of the count: a flesh rain's five births a second kept it moving, and the client's pose waits on it `[V]`
+(`join_pose_drill`). One absolute deadline bounds a pathological load; past it the client announces
 anyway, logged loudly as degraded. The wait for the replay itself has no deadline on a join beyond the
 loading phase's budget, which names the gate ("the save has not finished loading"); a watch that
 cannot see the replay (the script gate refused it, or the game build has no such function) ends the
