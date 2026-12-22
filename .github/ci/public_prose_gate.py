@@ -220,11 +220,13 @@ def measure(repo):
             reach_cache[header] = seen
         return reach_cache[header]
 
+    # A declared name is one whole word, so a file's words are counted once and every name looks its count up.
+    words = {path: collections.Counter(re.findall(r"\w+", bare)) for path, bare in bare_by_file.items()}
+
     c["src.dead_declarations"] = 0
     for name, headers in declared.items():
-        word = re.compile(r"\b" + re.escape(name) + r"\b")
         for header in headers:
-            uses = sum(len(word.findall(bare_by_file[f])) for f in reach(header))
+            uses = sum(words[f][name] for f in reach(header))
             if uses <= 2:                  # its own declaration and its definition, and nothing else
                 c["src.dead_declarations"] += 1
                 who["src.dead_declarations"][header] += 1
