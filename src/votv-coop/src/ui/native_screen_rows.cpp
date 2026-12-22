@@ -91,11 +91,15 @@ void* BuildValueButton(const Row& row, const wchar_t* text, float width) {
     return btn;
 }
 
-void SetValueText(void* valueButton, const wchar_t* text) {
+void* ValueTextBlock(void* valueButton) {
     // The button's one child is the framed box, whose content is the line holding the answer.
     NS::FramedParts parts;
-    if (!NS::FramedBoxParts(U::ChildAt(valueButton, 0), parts) || !parts.content) return;
-    if (void* const answer = U::ChildAt(parts.content, 0)) ue_wrap::engine::SetWidgetText(answer, text);
+    if (!NS::FramedBoxParts(U::ChildAt(valueButton, 0), parts) || !parts.content) return nullptr;
+    return U::ChildAt(parts.content, 0);
+}
+
+void SetValueText(void* valueButton, const wchar_t* text) {
+    if (void* const answer = ValueTextBlock(valueButton)) ue_wrap::engine::SetWidgetText(answer, text);
 }
 
 void* BuildCheckButton(const Row& row, void** outImage) {

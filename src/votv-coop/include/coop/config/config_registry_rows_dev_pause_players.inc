@@ -2,7 +2,7 @@
 // (coop/dev/pause_players_drill.h). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice|armtwice_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|look", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
+CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice|armtwice_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|look", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
     "Drill of the pause menu's Players page, in a session, with drill_cursor on and "
     "menu_autoload into a fresh world: it opens the pause menu as the player does, presses the Players button and the page's "
     "buttons with posted mouse messages and judges each arm on the event it names. Verdict lines `rig: VERDICT "
@@ -22,7 +22,10 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "and the row's value box stays collapsed; 'valuebox' is its script with a red that leaves the box as the game's row shows it), 'perm' (client: a Teleport grant made mid-session shows "
     "the action buttons at the bits event; the host grants and takes it back on every end), 'sessionend' (client: the "
     "host's loss collapses the button, hands the switcher back and clears the code; the rig's --rehost kills the host) and "
-    "'identity' (client: the second life in one process drops the old menu and its rows resolve; --rehost again) and 'look' (client: the host's row picked, a shot of the window in coop-screenshots; a measurement, not a judge). The "
+    "'identity' (client: the second life in one process drops the old menu and its rows resolve; --rehost again) and 'look' (client: the host's row picked, a shot of the window in coop-screenshots; a measurement, not a judge). "
+    "'right' (the host picks the client's card and presses the row for one player's Sandbox menu and cheats three times, judging "
+    "that the client's entry reads Allowed, then Not allowed, then unset and the button says each; its red makes the press write "
+    "nothing). The "
     "client's arms start at `rig: READY joined`. Each '<arm>_red' "
     "(developer red arm, never set) switches off the one production path that arm tests and expects FAIL: the pool "
     "keeps a card per row, the band resolves by the window's first row, one Ban press acts, the reconcile is skipped, "

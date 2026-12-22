@@ -34,6 +34,7 @@ bool BuildRow(void* section, const wchar_t* label, Row& out);
 // (SetValueText). `width` is for a row whose answers do not fit kComboW. Null when a widget did not spawn.
 void* BuildValueButton(const Row& row, const wchar_t* text, float width = kComboW);
 void SetValueText(void* valueButton, const wchar_t* text);
+void* ValueTextBlock(void* valueButton);   // the text block holding the shown answer; null when there is none
 
 // A check button in `row`: a flat button around an image, kCheckPx square. `outImage` is what SetCheck paints. Null when a widget
 // did not spawn.

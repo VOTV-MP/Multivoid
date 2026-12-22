@@ -15,9 +15,11 @@
 #include "coop/permissions/permission_host.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ue_wrap/core/log.h"
@@ -91,6 +93,7 @@ const M::Entry* Target(CR::PlayerRight& right) {
 }
 
 void OnClicked(void*, void*) {
+    if (dev::Red("right")) return;   // the drill's red: the press writes nothing
     if (!page_state::PageShown()) return;
     CR::PlayerRight right;
     const M::Entry* e = Target(right);
@@ -147,6 +150,17 @@ void RightFollow() {
     if (g_w.box && M::ViewerIsHost() &&
         (coop::permissions::host::Revision() != g_paintedRevision || CR::Moves() != g_paintedMoves))
         RightRefresh();
+}
+
+void* RightButtonNow() { return g_w.box && g_heldVis == 0 ? g_w.button : nullptr; }
+
+std::wstring RightAnswerNow(G::OwnAnswer answer) { return Wide(AnswerText(answer)); }
+
+std::wstring RightLabelNow() {
+    std::wstring out;
+    if (void* t = g_w.button ? NR::ValueTextBlock(g_w.button) : nullptr)
+        ui::mod_settings::calls::GetText(t, L"TextBlock", L"GetText", out);
+    return out;
 }
 
 void ForgetRightRow() {

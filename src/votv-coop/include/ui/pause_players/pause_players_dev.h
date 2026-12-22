@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "coop/permissions/grants_core.h"
+
 #include <cstdint>
 #include <string>
 
@@ -19,6 +21,7 @@ struct Counts {
     unsigned opened = 0;    // shows that ran the open work
     unsigned closed = 0;    // close works that ran with the page shown
     unsigned menuDrops = 0; // menus the page dropped because they died or were replaced
+    unsigned frames = 0;    // pause frames the shown page ran, counted once what follows a change is repainted
 };
 const Counts& Seen();
 
@@ -53,6 +56,12 @@ void SetBlinkObserver(BlinkObserver observer);
 // The count line's text and a band button's label (0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban), read back from the widgets.
 std::wstring CountLine();
 std::wstring BandLabel(int which);
+
+// The button of the row for one player's cheats, null while the row is not built or not shown, and its text read back.
+void* RightButton();
+std::wstring RightLabel();
+// The text the page gives an answer on that button, in the interface's language.
+std::wstring RightAnswer(coop::permissions::grants::OwnAnswer answer);
 
 // Synthetic rows through the model's entry (replacing earlier ones; 0 removes them), redrawn as the observers redraw.
 void SetSynthetic(int count);

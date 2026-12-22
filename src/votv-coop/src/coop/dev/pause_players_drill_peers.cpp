@@ -1,19 +1,21 @@
 // coop/dev/pause_players_drill_peers.cpp -- the Players page arms two peers run together, host and client: restore, volume,
-// perm, sessionend, identity and look. The peers sequence themselves on the lobby chat lines of coop/dev/drill_chat.h and the host
-// grants a permission through `mv user #<n> permission set ...` in the shape of command_drill_perm.cpp, taking it back on
-// every end. See coop/dev/pause_players_drill.h.
+// perm, right, sessionend, identity and look. The peers sequence themselves on the lobby chat lines of coop/dev/drill_chat.h
+// and the host grants a permission through `mv user #<n> permission set ...` in the shape of command_drill_perm.cpp, taking
+// it back on every end. See coop/dev/pause_players_drill.h.
 //
 //   restore    the host presses Restore on the client's row; the client's vitals refill, read at the receiver's own apply
 //   volume     client: a drag sets the host's volume to the slider's rounded value; a rebind never writes; Mute sets 0, back,
 //              and the card says "muted for you" and the row's value box stays collapsed (valuebox: the same script, its red leaves
 //              the box as the game's own row shows it)
 //   perm       client: a Teleport grant made mid-session shows the action buttons at the bits event
+//   right      host: three presses of the client's cheats row give Allowed, Not allowed and unset; the red writes nothing
 //   sessionend client (run with --rehost): the host's loss collapses the button, hands the switcher back, clears the code
 //   identity   client (run with --rehost): the second life drops the old menu; its rows resolve
 //   look       client: the host's row picked and a picture of the window; no judge
 
 #include "pause_players_drill_detail.h"
 
+#include "coop/cheats/cheat_rights.h"
 #include "coop/commands/command_sync.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/restore_vitals.h"
@@ -45,6 +47,7 @@ namespace RV  = coop::rig_verdict;
 namespace PP  = ui::pause_players;
 namespace Dev = ui::pause_players::dev;
 namespace M   = ui::pause_players::model;
+namespace CR  = coop::cheats::rights;
 namespace CS  = coop::command_sync;
 namespace DC  = coop::dev::drill_chat;
 namespace G   = coop::permissions::grants;
@@ -454,6 +457,102 @@ const Step kPermHost[] = {
     {"the end", &Complete, kBoundMs, nullptr, true},
 };
 
+// ---- right: the host presses the row for one player's cheats through its three answers --------------------------------------
+
+constexpr const char* kRightIn = "[PPD] right in";
+
+bool g_rightTouched = false;           // the arm presses the row: every end takes the client's entry back
+std::optional<unsigned> g_frame0;      // the page's frame count when the wait for its next one began
+
+// True at the first pause frame the shown page runs after this was first asked: the row repaints on such a frame
+// (RightFollow), and the window presents it before the next.
+bool PageFramePassed() {
+    if (!g_frame0) g_frame0 = Dev::Seen().frames;
+    if (Dev::Seen().frames == *g_frame0) return false;
+    g_frame0.reset();
+    return true;
+}
+
+const char* EntryName(G::OwnAnswer a) {
+    return a == G::OwnAnswer::Allowed ? "Allowed" : a == G::OwnAnswer::Denied ? "Denied" : "Unset";
+}
+
+// The command the page sends for "As in Settings".
+void TakeBackRight() {
+    const std::string line = "mv user #" + std::to_string(coop::roster_ledger::Get(1).playerNo) + " permission unset " +
+                             G::kProjected[static_cast<size_t>(G::Projected::Cheats)].node;
+    UE_LOGI("pause_players_drill: right: /%s", line.c_str());
+    CS::Submit(line);
+}
+
+Res RightStart() {
+    CR::PlayerRight r;
+    if (!CR::ReadPlayerRight(1, r)) {
+        Invalid("the client's cheats entry could not be read");
+    } else if (r.entry != G::OwnAnswer::Unset) {
+        FinishF(RV::Outcome::Invalid, "a leftover entry: the client's cheats entry reads %s before any press", EntryName(r.entry));
+    } else if (!Dev::RightButton()) {
+        Fail("the client's card is picked and the row for its cheats is not shown");
+    } else {
+        g_rightTouched = true;
+        return Res::Done;
+    }
+    return Res::Wait;
+}
+
+Res PressRight() { return Press(Dev::RightButton(), "the row for a player's cheats"); }
+
+// A press is judged at the first page frame after its click: the command the click sent ran before this step (the task queue
+// keeps its order), and the page repaints the row on that frame, not at the command's reply. Arg() is the press's number.
+Res RightJudge() {
+    if (!PageFramePassed()) return Res::Wait;
+    const int press = Arg()[0] - '0';
+    const G::OwnAnswer wantEntry = press == 1 ? G::OwnAnswer::Allowed : press == 2 ? G::OwnAnswer::Denied : G::OwnAnswer::Unset;
+    const std::wstring wantText = Dev::RightAnswer(wantEntry);
+    CR::PlayerRight r;
+    if (!CR::ReadPlayerRight(1, r)) {
+        Invalid("the client's cheats entry could not be read");
+        return Res::Wait;
+    }
+    const std::wstring label = Dev::RightLabel();
+    if (r.entry != wantEntry || label.rfind(wantText, 0) != 0) {
+        FinishF(RV::Outcome::Fail, "press %d: the client's entry reads %s and the button '%ls', not %s and '%ls'", press,
+                EntryName(r.entry), label.c_str(), EntryName(wantEntry), wantText.c_str());
+        return Res::Wait;
+    }
+    if (press < 3) return Res::Done;
+    Finish(RV::Outcome::Pass, "three presses took the client's cheats entry to Allowed, Denied and Unset, and the button said each");
+    return Res::Wait;
+}
+
+// The picture of the first answer, a page frame after its repaint; for the lead's eyes, no part of the verdict.
+Res RightShot() {
+    if (!PageFramePassed()) return Res::Wait;
+    ShotNow(L"pause_players_right.png");
+    return Res::Done;
+}
+
+const Step kRightClient[] = {
+    {"the world, its player, the pause menu and the page's watches", &Ready, kReadyBoundMs},
+    {"its line to be said", &Say, kBoundMs, kRightIn, true},
+};
+const Step kRightHost[] = {
+    {"the world, its player, the pause menu and the page's watches", &Ready, kReadyBoundMs},
+    {"the client's line that it is in the game", &WaitSeen, kPeerBoundMs, kRightIn, true},
+    {"the player's Escape event", &Escape, kBoundMs},
+    {"the pause menu to open with the Players button injected", &WaitMenu, kBoundMs},
+    PP_OPENPAGE,
+    {"the client's card to take a press", &PickClient, kBoundMs},
+    {"the row's button, and no entry on the client", &RightStart, kBoundMs},
+    {"the row to take the first press", &PressRight, kBoundMs},
+    {"the answer of the first press", &RightJudge, kBoundMs, "1"},
+    {"the picture", &RightShot, kBoundMs},
+    {"the row to take the second press", &PressRight, kBoundMs},
+    {"the answer of the second press", &RightJudge, kBoundMs, "2"},
+    {"the row to take the third press", &PressRight, kBoundMs},
+    {"the answer of the third press", &RightJudge, kBoundMs, "3"},
+};
+
 // ---- sessionend: the host's loss closes the page, hands the switcher back and clears the code, decided at the end ----------
 
 // Client: the page is open and a join code stored; this line is what the rig's --rehost-marker waits on.
@@ -555,6 +654,7 @@ Script Of(const Step (&steps)[N]) {
 Script PeerScript(const std::string& arm, bool host) {
     if (arm == "restore") return host ? Of(kRestoreHost) : Of(kRestoreClient);
     if (arm == "perm") return host ? Of(kPermHost) : Of(kPermClient);
+    if (arm == "right") return host ? Of(kRightHost) : Of(kRightClient);
     if (host) return {};
     if (arm == "volume" || arm == "valuebox") return Of(kVolumeClient);
     if (arm == "look") return Of(kLookClient);
@@ -567,6 +667,10 @@ void PeersCleanup() {
     if (g_granted) {
         SendPermission(false);
         g_granted = false;
+    }
+    if (g_rightTouched) {
+        TakeBackRight();
+        g_rightTouched = false;
     }
     CS::RemoveReplyObserver(&OnReply);
     RVit::DevSetReceivedObserver(nullptr);

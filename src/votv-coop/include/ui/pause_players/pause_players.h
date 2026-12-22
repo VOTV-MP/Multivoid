@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "coop/permissions/grants_core.h"
 #include "ui/pause_players/pause_players_code.h"
 #include "ue_wrap/engine/widget_click.h"
 
@@ -91,6 +92,9 @@ void ForgetDetails();
 bool BuildRightRow(void* column);
 void RightRefresh();          // follows the pick: collapsed where the host has no answer to give
 void RightFollow();           // a frame of the shown page: repaints when the answer it shows may have changed
+void* RightButtonNow();       // [dev] the row's button while the row is shown, else null
+std::wstring RightLabelNow();  // [dev] the button's text as the widget holds it
+std::wstring RightAnswerNow(coop::permissions::grants::OwnAnswer answer);   // [dev] the page's text for an answer
 void ForgetRightRow();
 
 }  // namespace detail

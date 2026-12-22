@@ -420,6 +420,7 @@ void OnPauseFrame(void* menu) {
     if (!g_owner.Shown() || !g_pageBuilt) return;
     // The permission model announces no change, so the shown page compares its count and the rights', two integers.
     detail::RightFollow();
+    ++g_seen.frames;
     if (ui::skin_thumbs::Pending() == 0) return;
     ui::skin_thumbs::Tick(true);
     pool::RebindSkinsReady();
@@ -504,6 +505,9 @@ void* CopyButton() { return detail::CopyButtonNow(); }
 bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
+void* RightButton() { return detail::RightButtonNow(); }
+std::wstring RightLabel() { return detail::RightLabelNow(); }
+std::wstring RightAnswer(coop::permissions::grants::OwnAnswer answer) { return detail::RightAnswerNow(answer); }
 int LiveCards() { return pool::LiveCards(); }
 const EndView& LastEnd() { return g_end; }
 bool BandAnyShown() { return page_state::BandAnyShown(); }
