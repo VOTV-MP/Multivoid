@@ -3,6 +3,7 @@
 // kerfur and the seat table read while it drives. Called from the drill's own thread; every read hops to the game thread.
 
 #include "atv_riders_drill_detail.h"
+#include "atv_spawn_near.h"
 
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/element/mirror_managers.h"
@@ -35,6 +36,8 @@ constexpr float kWedgedUpZ = 0.9f;    // an ATV whose up vector points lower tha
 constexpr int kDriveLogGapS = 2;      // at most one drive line per this many seconds of block events
 constexpr int kProbeS = 3;            // the throttle's first seconds: the root must have left its start by kProbeCm in them
 constexpr float kProbeCm = 20.f;
+constexpr float kLaneCm = 1000.f;     // the open ground behind the ATV: the leg and the way it takes to stop
+constexpr float kStandsCmS = 5.f;     // the ATV stands on its lane at this speed or less
 
 constexpr uint8_t kStateIdle = 1;   // enum_kerfurCommand: idle (0 follows the player, 6 goes to an ATV)
 
@@ -143,13 +146,28 @@ std::string SayDrive() {
 
 }  // namespace
 
-// Step 7's second leg on the host: it backs its own ATV kDriveCm (the root's distance, whatever the direction) away from where
-// step 3 stopped it, with its kerfur riding, lets the reverse key go, reads where its kerfur stands (JudgeKerfurSeat) and says
+// Step 7's second leg on the host: it puts its own ATV before open ground (step 3 ends among loose props, which held three runs),
+// backs it kDriveCm (the root's distance, whatever the direction) with its kerfur riding, lets the reverse key go, reads where its kerfur stands (JudgeKerfurSeat) and says
 // `drive7-done` for the clients' reads. An ATV that stands tipped, or that the throttle does not move kProbeCm in the kProbeS
 // seconds after the reverse key is down, ends the leg INVALID at once as wedged. In the control the kerfur is idle and off the ATV, and the leg ends on the
 // 600 cm alone.
 bool HostDriveSeated() {
-    const DriveRead first = ReadDrive();
+    std::string why;
+    bool put = false;
+    OnGt([&] { put = coop::dev::atv_spawn_near::PutBackingLane(g_key, kLaneCm, why); });
+    if (!put) {
+        Invalid(why);
+        return false;
+    }
+    DriveRead first;
+    if (!PollFn("the ATV stands on its lane", kDriveS, [&]() -> int {
+            const FVector before = first.root;
+            first = ReadDrive();
+            if (!first.ok) return 1;   // said below
+            const float fell = std::fabs(first.root.Z - before.Z);
+            return fell < 0.1f && first.speed >= 0.f && first.speed <= kStandsCmS ? 1 : 0;
+        }, [] { return SayDrive(); }))
+        return false;
     if (!first.ok) {
         Invalid("the ATV's root or up vector does not read");
         return false;
@@ -161,8 +179,6 @@ bool HostDriveSeated() {
         return false;
     }
     const FVector start = first.root;
-    std::string why;
-    // The leg backs away: step 3's drive ends against what it struck, ahead of the ATV, so the reverse key has the lane clear.
     if (!DriveBack(g_key, why)) {
         DriveBackOff(g_key);
         Invalid(why + "; " + SayDrive());

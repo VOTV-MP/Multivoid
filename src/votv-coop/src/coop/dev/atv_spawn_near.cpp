@@ -10,6 +10,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/devices/atv_rig.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_nav.h"
 
@@ -106,14 +107,12 @@ bool RouteReaches(void* world, const ue_wrap::FVector& from, const ue_wrap::FVec
 
 }  // namespace
 
-bool SpawnFacingLane(const std::wstring& baseKey, float laneCm, ue_wrap::CachedObjRef& out, std::string& why) {
+bool FindLane(const std::wstring& baseKey, float laneCm, ue_wrap::FVector& ground, float& yaw, std::string& why) {
     void* me = coop::players::Registry::Get().Local();
-    void* cls = ue_wrap::object_index::ClassByName(L"ATV_C");
     coop::atv_sync::TableView tv;
     ue_wrap::FVector mine{}, base{};
-    if (!me || !cls || !E::TryGetActorLocation(me, mine) || !coop::atv_sync::ReadTable(baseKey, tv) ||
-        !E::TryGetActorLocation(tv.actor, base)) {
-        why = "the ATV's class, the host's player or the base ATV does not read";
+    if (!me || !E::TryGetActorLocation(me, mine) || !coop::atv_sync::ReadTable(baseKey, tv) || !E::TryGetActorLocation(tv.actor, base)) {
+        why = "the host's player or the base ATV does not read";
         return false;
     }
     float longest = 0.f;
@@ -127,8 +126,8 @@ bool SpawnFacingLane(const std::wstring& baseKey, float laneCm, ue_wrap::CachedO
             if (!E::ProjectToNav(me, pt, {kProjectCm, kProjectCm, kProjectCm + 0.2f * ring}, &at) || !ClearOfPlayers(at, mine)) continue;
             ++places;
             for (int h = 0; h < kHeadings; ++h) {
-                const float yaw = static_cast<float>(h) * 360.f / static_cast<float>(kHeadings);
-                const float rad = yaw * 6.2831853f / 360.f;
+                const float deg = static_cast<float>(h) * 360.f / static_cast<float>(kHeadings);
+                const float rad = deg * 6.2831853f / 360.f;
                 const float lane = LaneFrom(me, at, std::cos(rad), std::sin(rad), laneCm);
                 if (lane > longest) longest = lane;
                 if (lane < laneCm) continue;
@@ -136,18 +135,10 @@ bool SpawnFacingLane(const std::wstring& baseKey, float laneCm, ue_wrap::CachedO
                     ++unreached;
                     break;
                 }
-                const ue_wrap::FVector loc{at.X, at.Y, at.Z + kLiftCm};
-                const ue_wrap::FRotator rot{0.f, yaw, 0.f};
-                void* const atv = E::BeginDeferredSpawn(cls, loc, rot);
-                if (!atv || !E::FinishDeferredSpawn(atv, loc, rot)) {
-                    if (atv) E::DestroyActor(atv);
-                    why = "the ATV did not spawn";
-                    return false;
-                }
-                out.Set(atv);
-                UE_LOGI("atv_spawn_near: an ATV at (%.0f,%.0f,%.0f) faces %.0f degrees along %.0f cm of open ground, %.0f cm from the "
-                        "base ATV (place %d)",
-                        static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(yaw),
+                ground = at;
+                yaw = deg;
+                UE_LOGI("atv_spawn_near: at (%.0f,%.0f,%.0f), %.0f degrees, %.0f cm of open ground, %.0f cm from the base ATV (place %d)",
+                        static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(deg),
                         static_cast<double>(lane), static_cast<double>(ring), places);
                 return true;
             }
@@ -156,6 +147,36 @@ bool SpawnFacingLane(const std::wstring& baseKey, float laneCm, ue_wrap::CachedO
     why = "none of " + std::to_string(places) + " places around the base ATV has, on a route, " + std::to_string(static_cast<int>(laneCm)) +
           " cm of open ground ahead; the longest is " + std::to_string(static_cast<int>(longest)) + " cm, and " +
           std::to_string(unreached) + " with enough are reached by no route";
+    return false;
+}
+
+bool SpawnFacingLane(const std::wstring& baseKey, float laneCm, ue_wrap::CachedObjRef& out, std::string& why) {
+    void* cls = ue_wrap::object_index::ClassByName(L"ATV_C");
+    ue_wrap::FVector at{};
+    float yaw = 0.f;
+    if (!cls) why = "the ATV's class does not read";
+    if (!cls || !FindLane(baseKey, laneCm, at, yaw, why)) return false;
+    const ue_wrap::FVector loc{at.X, at.Y, at.Z + kLiftCm};
+    const ue_wrap::FRotator rot{0.f, yaw, 0.f};
+    void* const atv = E::BeginDeferredSpawn(cls, loc, rot);
+    if (!atv || !E::FinishDeferredSpawn(atv, loc, rot)) {
+        if (atv) E::DestroyActor(atv);
+        why = "the ATV did not spawn";
+        return false;
+    }
+    out.Set(atv);
+    return true;
+}
+
+bool PutBackingLane(const std::wstring& key, float laneCm, std::string& why) {
+    ue_wrap::FVector at{};
+    float yaw = 0.f;
+    coop::atv_sync::TableView tv;
+    if (!FindLane(key, laneCm, at, yaw, why)) return false;
+    if (coop::atv_sync::ReadTable(key, tv) && ue_wrap::atv_rig::TeleportRig(tv.actor, {at.X, at.Y, at.Z + kLiftCm}, {0.f, yaw + 180.f, 0.f}) &&
+        ue_wrap::atv_rig::SetRigVelocity(tv.actor, {}, {}))
+        return true;
+    why = "the ATV was not put at its lane";
     return false;
 }
 

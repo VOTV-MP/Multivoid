@@ -47,6 +47,10 @@ inline constexpr float kLaneStepCm = 200.f;
 inline constexpr float kLaneStepZCm = 35.f;   // ten degrees
 bool SpawnFacingLane(const std::wstring& baseKey, float laneCm, ue_wrap::CachedObjRef& out, std::string& why);
 
+// The same search about the ATV under `key`, which is then put there itself, still, with that straight behind it: its riders stay
+// on it. For a leg on the reverse key. Game thread.
+bool PutBackingLane(const std::wstring& key, float laneCm, std::string& why);
+
 // The lane's table row for `atv` under a key a chat line can carry: Ok with the key, Wait while the table does not hold it
 // yet, Bad with `*why` when the key holds a space or a non-ASCII character.
 enum class Key : unsigned char { Wait, Ok, Bad };
