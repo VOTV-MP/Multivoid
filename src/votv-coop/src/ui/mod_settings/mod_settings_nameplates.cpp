@@ -187,20 +187,20 @@ bool AfterRow(size_t index, void* settings, void* body, const char** why) {
     void* const row = CreateWidget(settings, L"uicomp_settingsSlot_C");
     if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"the Copy to Custom row", why)) return false;
     void* const button = NS::DonorField(row, L"Button_button");
-    void* const text = NS::DonorField(row, L"text_button");
-    if (!ExpectClass(button, L"Button", L"Button_button", why) || !ExpectClass(text, L"TextBlock", L"text_button", why)) return false;
+    if (!ExpectClass(button, L"Button", L"Button_button", why)) return false;
     const std::wstring label = coop::text::FromUtf8Lossy(l10n::T("Copy to Custom"));
     const std::wstring desc = coop::text::FromUtf8Lossy(
         l10n::T("Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you "
                 "press Apply."));
     const bool ok = FIO::WriteIntProperty(row, L"variableIndex", kFreeIndex) && FIO::WriteIntProperty(row, L"variableType", kButtonPage) &&
                     FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
-                    FIO::WriteTextProperty(row, L"name", label.c_str()) && FIO::WriteTextProperty(row, L"description", desc.c_str());
+                    FIO::WriteTextProperty(row, L"name", label.c_str()) && FIO::WriteTextProperty(row, L"description", desc.c_str()) &&
+                    // beginCalc writes it into the button, now and at every later call of the game's.
+                    FIO::WriteTextProperty(row, L"buttonText", coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") || !U::AddChild(body, row)) {
         *why = "the Copy to Custom row's fields could not be set or the row could not be attached";
         return false;
     }
-    E::SetWidgetText(text, coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
     if (!WC::BindClicked(button, &OnCopyClick)) {
         *why = "the Copy to Custom button's click could not be bound";
         return false;

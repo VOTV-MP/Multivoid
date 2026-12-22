@@ -21,7 +21,10 @@
 #include "coop/dev/posted_click.h"
 #include "coop/player/plate_style.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/mod_settings/mod_settings.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -52,6 +55,7 @@ namespace PC = coop::dev::posted_click;
 namespace NS = ui::native_screen;
 namespace U  = ue_wrap::umg;
 
+constexpr const char* kCopyWords = "Copy";   // the msgid the section gives its button
 constexpr const char* kVerdictTag = "mod-settings-nameplates";
 constexpr uint64_t kBoundMs = 60000;
 constexpr uint64_t kReadyBoundMs = 240000;
@@ -586,10 +590,22 @@ void Tick() {
         return;
     }
     // Copy to Custom from Terminal: the style is picked first (closed, Terminal's values), then the button is pressed.
-    case Step::CopyBase:
+    case Step::CopyBase: {
+        std::wstring words;
+        void* const button = MS::NameplateCopyButton();
+        void* const text = button ? U::ChildAt(button, 0) : nullptr;
+        if (!text || !MS::calls::GetText(text, L"TextBlock", L"GetText", words)) {
+            Finish(RV::Outcome::Invalid, "the Copy to Custom button's words could not be read");
+            return;
+        }
+        if (words != coop::text::FromUtf8Lossy(l10n::T(kCopyWords))) {
+            FinishF(RV::Outcome::Fail, "the Copy to Custom button reads '%s'", coop::text::ToUtf8(words).c_str());
+            return;
+        }
         MS::DevNameplatePick(CR::rows::ui_plate_preset.row, PS::PresetToken(PS::PresetId::Terminal));
         BeginPress(Press::Copy, Step::CopyPress);
         return;
+    }
     case Step::CopyPress:
         // The press's own effect is the stage: wait for it.
         if (!Took()) {
