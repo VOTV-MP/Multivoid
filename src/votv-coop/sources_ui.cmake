@@ -98,6 +98,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/chat/chat_bar.cpp
     src/ui/chat/chat_suggest.cpp
     src/ui/chat/chat_emoji_grid.cpp
+    src/ui/game_icons.cpp
     src/ui/nameplate_compose.cpp
     src/ui/nameplate_heart.cpp
     src/ui/net_stats_panel.cpp

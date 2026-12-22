@@ -3,13 +3,11 @@
 #include "ui/nameplate_compose.h"
 
 #include "coop/text/utf8_codec.h"
+#include "ui/game_icons.h"
 #include "ui/link_format.h"
 #include "ui/nameplate_heart.h"
 #include "ui/native_screen.h"
 
-#include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -29,6 +27,7 @@ namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
+namespace GI = ui::game_icons;
 namespace PS = coop::plate_style;
 using ue_wrap::FLinearColor;
 
@@ -56,38 +55,6 @@ FLinearColor FromRgb(uint32_t rgb, float a = 1.f) {
 FLinearColor Third(uint32_t rgb) {
     const FLinearColor c = FromRgb(rgb);
     return FLinearColor{c.R / 3.f, c.G / 3.f, c.B / 3.f, 1.f};
-}
-
-// ---- the game's icons, loaded by path -----------------------------------------------------------------------------------
-// The HUD's textures are resident only while the HUD is, so none is expected to be loaded: each is loaded by its path once,
-// held by a slot-validated ref (loaded again if the collector took it). A failure with the loader there is latched and said once
-// per path; with no loader it is tried again at the next build.
-enum class Tex : int { Hunger, Sleep, Speaking, Muted, Count };
-
-struct TexSlot {
-    const wchar_t*        path;
-    ue_wrap::CachedObjRef ref;
-    bool                  failed = false;
-};
-
-void* Texture(Tex which) {
-    static TexSlot sSlots[static_cast<int>(Tex::Count)] = {
-        {L"/Game/textures/ui/icon_hunger.icon_hunger"},
-        {L"/Game/textures/ui/icon_stamina.icon_stamina"},
-        {L"/Game/textures/ui/camSound.camSound"},
-        {L"/Game/textures/ui/camSoundNo.camSoundNo"},
-    };
-    TexSlot& s = sSlots[static_cast<int>(which)];
-    if (void* const live = s.ref.Get()) return live;
-    if (s.failed || !ue_wrap::asset_load::Available()) return nullptr;
-    void* const tex = ue_wrap::asset_load::LoadObjectByPath(s.path);
-    if (!tex) {
-        s.failed = true;
-        UE_LOGW("nameplate_compose: the game's picture '%ls' did not load -- its icon stays blank", s.path);
-        return nullptr;
-    }
-    s.ref.Set(tex);
-    return tex;
 }
 
 // ---- the build ----------------------------------------------------------------------------------------------------------
@@ -156,9 +123,9 @@ bool AddStatItem(void* tree, void* stats, bool icon, void* texture, const FLinea
 }
 
 // One stat: its icon and number, in a row of `stats`. The number's colour is the stat's tint.
-void* AddStat(void* tree, void* stats, Tex icon, PS::Stat stat, float scale, bool gapLeft) {
+void* AddStat(void* tree, void* stats, GI::Icon icon, PS::Stat stat, float scale, bool gapLeft) {
     StatItem item;
-    const bool ok = AddStatItem(tree, stats, true, Texture(icon), FromRgb(PS::StatRgb(stat)), scale, gapLeft, false, item);
+    const bool ok = AddStatItem(tree, stats, true, GI::Texture(icon), FromRgb(PS::StatRgb(stat)), scale, gapLeft, false, item);
     return ok ? item.text : nullptr;
 }
 
@@ -252,8 +219,8 @@ bool Build(Composed& c, void* tree, void* parent, const PS::PlateSpec& spec, flo
     if (spec.ping) c.ping = AddText(tree, nameRow, face, scale, true, NS::kJustCenter);
     if (spec.voice) {
         // Both icons are loaded now, with the build, so no load lands in the frame a peer first speaks.
-        Texture(Tex::Speaking);
-        Texture(Tex::Muted);
+        GI::Texture(GI::Icon::Speaking);
+        GI::Texture(GI::Icon::Muted);
         c.voice = AddIcon(tree, nameRow, kVoicePx * scale, NS::Text(), &c.voiceBox);
         if (c.voiceBox) NS::SetSlotPadding(NS::SlotOf(c.voiceBox), P::off::UHorizontalBoxSlot_Padding, 3.f * scale, 0.f, 0.f, 0.f);
     }
@@ -268,8 +235,8 @@ bool Build(Composed& c, void* tree, void* parent, const PS::PlateSpec& spec, flo
         if (!stats || !NS::AddVFill(vbox, stats, 0.f, NS::kCenter, NS::kFill)) return false;
         c.stats = stats;
         if (inRow && !BuildHealth(c, tree, stats, spec, scale, face, true, otherStats)) return false;
-        if (spec.hunger && !(c.foodText = AddStat(tree, stats, Tex::Hunger, PS::Stat::Hunger, scale, false))) return false;
-        if (spec.sleep && !(c.sleepText = AddStat(tree, stats, Tex::Sleep, PS::Stat::Sleep, scale, spec.hunger))) return false;
+        if (spec.hunger && !(c.foodText = AddStat(tree, stats, GI::Icon::Hunger, PS::Stat::Hunger, scale, false))) return false;
+        if (spec.sleep && !(c.sleepText = AddStat(tree, stats, GI::Icon::Sleep, PS::Stat::Sleep, scale, spec.hunger))) return false;
     }
     if (place == PS::Place::UnderStats && !BuildHealth(c, tree, vbox, spec, scale, face, false, false)) return false;
     return parent ? U::AddChild(parent, c.root) != nullptr : true;
@@ -363,7 +330,7 @@ void UpdateVoice(Composed& c, const PlateData& d, bool& resized) {
     const int draw = static_cast<int>(d.voice);
     if (draw == c.voiceDraw) return;
     c.voiceDraw = draw;
-    if (d.voice != Voice::Idle) U::SetImageTexture(c.voice, Texture(d.voice == Voice::Speaking ? Tex::Speaking : Tex::Muted));
+    if (d.voice != Voice::Idle) U::SetImageTexture(c.voice, GI::Texture(d.voice == Voice::Speaking ? GI::Icon::Speaking : GI::Icon::Muted));
     Visible(c.voiceBox, c.voiceVis, d.voice == Voice::Idle ? kCollapsed : kShown, resized);
 }
 
