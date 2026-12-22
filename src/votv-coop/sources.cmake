@@ -70,6 +70,7 @@ set(VOTVCOOP_SOURCES
     src/coop/notice/hint_queue.cpp
     src/coop/notice/hint_queue_selftest.cpp
     src/coop/mod_environment/mod_environment.cpp
+    src/coop/mod_environment/mods_notice.cpp
     src/coop/dispatch/event_feed.cpp
     src/coop/dispatch/event_dispatch_container_act.cpp
     src/coop/dispatch/event_dispatch_cremator.cpp

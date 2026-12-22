@@ -1927,6 +1927,13 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
+#: src/coop/mod_environment/mods_notice.cpp
+#, c-format
+msgid ""
+"Other mods run beside Multivoid: %s.\n"
+"We have not tested them in co-op. If something is slow or breaks, try without them first."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Own colour"
 msgstr ""
@@ -3677,6 +3684,13 @@ msgstr ""
 #: src/ui/cheat_events_pane.cpp
 msgid "ambient"
 msgstr ""
+
+#: src/coop/mod_environment/mods_notice.cpp
+#, c-format
+msgid "and %d more"
+msgid_plural "and %d more"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"

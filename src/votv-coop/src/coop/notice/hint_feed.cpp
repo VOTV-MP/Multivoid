@@ -7,6 +7,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/world/profile.h"
 
+#include <algorithm>
 #include <chrono>
 #include <deque>
 #include <intrin.h>
@@ -72,6 +73,16 @@ uint8_t LevelOf(const Style& style, Kind kind) {
     return kind == Kind::Refusal ? 1 : 0;
 }
 
+// A chat row holds one short line, so each line of the text is a row of its own.
+void ToChat(const std::string& utf8, Kind kind, const Style& style) {
+    ++g_toChat;
+    for (size_t from = 0; from <= utf8.size();) {
+        const size_t end = std::min(utf8.find('\n', from), utf8.size());
+        if (end > from) g_wiring.chat(utf8.substr(from, end - from), kind, style);
+        from = end + 1;
+    }
+}
+
 // A row's turn: the hint feed's row, or, when the game's context is gone or the hint did not run, the chat line the row would
 // have been (the delay it waited is already served).
 bool Raise(void* /*ctx*/, const Row& row) {
@@ -80,8 +91,7 @@ bool Raise(void* /*ctx*/, const Row& row) {
                 ue_wrap::log::Text(row.text).c_str());
         Style style = row.style;
         style.delayMs = 0;
-        ++g_toChat;
-        g_wiring.chat(row.text, row.kind, style);
+        ToChat(row.text, row.kind, style);
         return false;
     }
     if (g_ring.size() >= kRingRows) g_ring.pop_front();
@@ -119,15 +129,13 @@ bool Say(const std::string& utf8, Kind kind, const Style& style) {
     const Policy policy = g_wiring.policy();
     if (!policy.popups || !GamePopupsOn(policy)) {
         UE_LOGI("hint_feed: say kind=%s, in the chat by the settings: %s", KindName(kind), ue_wrap::log::Text(utf8).c_str());
-        ++g_toChat;
-        g_wiring.chat(utf8, kind, style);
+        ToChat(utf8, kind, style);
         return true;
     }
     if (!g_wiring.canRaise()) {
         UE_LOGI("hint_feed: say kind=%s, no hint context (no local player and no menu), in the chat: %s", KindName(kind),
                 ue_wrap::log::Text(utf8).c_str());
-        ++g_toChat;
-        g_wiring.chat(utf8, kind, style);
+        ToChat(utf8, kind, style);
         return true;
     }
     l10n::sink_log::ObserveFeed(utf8.c_str(), _ReturnAddress());

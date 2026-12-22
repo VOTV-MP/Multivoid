@@ -209,4 +209,6 @@ by an earlier build is read no more (the log names it once); you can delete it.
 - **Modded game refuses to start under the manager** — a leftover
   `xinput1_3.dll` next to the game's executable makes the manager's loader
   abort. Delete it (see [Upgrading](#upgrading-from-an-old-pre-mod-folder-install)).
+- **Slow, or something breaks, with other mods installed** — Multivoid is not tested with other mods. When you host or
+  join, the game names them in a popup, once for each set of mods and versions; try without them first.
 - Still stuck? Open a [GitHub issue](https://github.com/VOTV-MP/Multivoid/issues/new) with the zip from F1 > Report a bug.

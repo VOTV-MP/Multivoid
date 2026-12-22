@@ -1485,6 +1485,14 @@ msgstr "[[Orange]]"
 msgid "Other"
 msgstr "[[Other]]"
 
+#, c-format
+msgid ""
+"Other mods run beside Multivoid: %s.\n"
+"We have not tested them in co-op. If something is slow or breaks, try without them first."
+msgstr ""
+"[[Other mods run beside Multivoid: %s.\n"
+"We have not tested them in co-op. If something is slow or breaks, try without them first.]]"
+
 msgid "Own colour"
 msgstr "[[Own colour]]"
 
@@ -2824,6 +2832,12 @@ msgstr "[[all players]]"
 
 msgid "ambient"
 msgstr "[[ambient]]"
+
+#, c-format
+msgid "and %d more"
+msgid_plural "and %d more"
+msgstr[0] "[[and %d more]]"
+msgstr[1] "[[and %d more]]"
 
 msgid "anomalous flowers (mainGamemode.flowerSpawner)"
 msgstr "[[anomalous flowers (mainGamemode.flowerSpawner)]]"

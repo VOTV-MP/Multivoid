@@ -320,6 +320,10 @@ CFG_STRING(game_build_ack, "game_build_ack", "ui", "", nullptr, false,
     "The game build the version popup was last answered for, written by its 'Continue anyway': the popup "
     "is asked once per game build, not per launch. Empty: never answered.")
 CFG_SCOPE(game_build_ack, Machine)
+CFG_STRING(mods_told, "mods_told", "ui", "", nullptr, false,
+    "The set of other mods the popup about mods beside Multivoid last told, written when it says it: 'name version' "
+    "items separated by '; '. The popup is said again when a mod or a version differs. Empty: nothing told.")
+CFG_SCOPE(mods_told, Machine)
 CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "The keys bound to events in the Events cheat pane, written by its Bind buttons: name=vk or name=mods:vk items "
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "

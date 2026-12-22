@@ -2249,6 +2249,15 @@ msgstr "橙色"
 msgid "Other"
 msgstr "其他"
 
+#: src/coop/mod_environment/mods_notice.cpp
+#, fuzzy, c-format
+msgid ""
+"Other mods run beside Multivoid: %s.\n"
+"We have not tested them in co-op. If something is slow or breaks, try without them first."
+msgstr ""
+"Multivoid 旁边还运行着其他模组：%s。\n"
+"我们尚未在联机中测试过它们。如果游戏卡顿或出错，请先停用它们再试。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Own colour"
@@ -4382,6 +4391,12 @@ msgstr "所有玩家"
 #, fuzzy
 msgid "ambient"
 msgstr "环境"
+
+#: src/coop/mod_environment/mods_notice.cpp
+#, fuzzy, c-format
+msgid "and %d more"
+msgid_plural "and %d more"
+msgstr[0] "另有 %d 个"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

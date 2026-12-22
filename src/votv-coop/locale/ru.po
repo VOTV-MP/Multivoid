@@ -2272,6 +2272,15 @@ msgstr "Оранжевый"
 msgid "Other"
 msgstr "Другое"
 
+#: src/coop/mod_environment/mods_notice.cpp
+#, fuzzy, c-format
+msgid ""
+"Other mods run beside Multivoid: %s.\n"
+"We have not tested them in co-op. If something is slow or breaks, try without them first."
+msgstr ""
+"Рядом с Multivoid работают другие моды: %s.\n"
+"Мы не проверяли их в кооперативе. Если что-то тормозит или ломается, сначала попробуйте без них."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Own colour"
@@ -4422,6 +4431,14 @@ msgstr "все игроки"
 #, fuzzy
 msgid "ambient"
 msgstr "эмбиент"
+
+#: src/coop/mod_environment/mods_notice.cpp
+#, fuzzy, c-format
+msgid "and %d more"
+msgid_plural "and %d more"
+msgstr[0] "и ещё %d"
+msgstr[1] "и ещё %d"
+msgstr[2] "и ещё %d"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

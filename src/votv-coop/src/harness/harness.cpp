@@ -21,6 +21,7 @@
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/mod_environment/mod_environment.h"  // Run: the census of the other mods, at boot
+#include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
 #include "coop/props/constraint_ties.h"  // Install, posted at boot
@@ -619,6 +620,7 @@ void Start() {
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict
     coop::host_code::Install();  // the host's join code as one state: the page and the notices follow it
     coop::dev::host_code_drill::Install();  // [dev] k2_drill: subscribes to host_code's lists when the row names an arm
+    coop::mods_notice::Install();  // the other mods beside ours, told in the game's hint feed once per set
     GT::Post([] { harness::hint_feed_wiring::Install(); });   // the hint feed's chat sink, world context and switches: game-thread state, wired before its first line
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
