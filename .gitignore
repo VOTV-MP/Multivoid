@@ -283,6 +283,7 @@ docs/**
 !docs/props-switches.md
 !docs/props-printer.md
 !docs/props-verbs.md
+!docs/shots-rpg.md
 !docs/send-path.md
 !docs/signals.md
 !docs/testing.md

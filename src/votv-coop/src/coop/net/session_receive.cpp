@@ -4,6 +4,7 @@
 // The send paths and the net thread's loop stay in session.cpp.
 
 #include "coop/net/session.h"
+#include "coop/net/session_rpg.h"
 
 #include "coop/dev/traffic_census.h"
 #include "coop/dev/wire_census.h"
@@ -288,6 +289,9 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
         break;
     case MsgType::PropDrivePose:
         StoreRemotePropDriveBatch(routeSlot, data, len, seq);  // session_propdrive.cpp (parse + merge by eid)
+        break;
+    case MsgType::RpgPose:
+        RpgWire::Store(*this, routeSlot, data, len, seq);
         break;
     case MsgType::VoiceFrame:
         // Voice is a stream: every arrival is queued (no header-seq stale drop; the per-payload

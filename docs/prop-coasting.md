@@ -44,7 +44,8 @@ native `[V]` (the body-push drill's HITS lines, on both peers). A coast that res
 resend: the joiner's snapshot is cut after the rest and carries it `[V]` (the coast drill's join arm: the joiner's copy
 rests within 1 cm of the host's with no End sent to it). A push or a runaway thrust in flight when a peer joins is the
 same stream, which every drive row of the prop joins the peer to, so nothing more is owed `[?]` until a join arm reads
-it. A prop that a pushed prop knocks has no verb of its own and is not streamed. A prop a physics constraint ties to a
+it. The body-push watch leaves out the classes the shots lane flies (rockets and bolts): they cross as shot cues and
+have no world element ID `[RD]`. A prop that a pushed prop knocks has no verb of its own and is not streamed. A prop a physics constraint ties to a
 driven one is the sixth feeder: a partner that the constraint drags. When a prop gets a row, or a hand (the host's, or a
 client's at its first pose) takes it, every keyed prop a constraint ties to it, transitively, through bodies that
 simulate physics (props, cord and wire segments, a hook), gets a coasting row of its own (`CoastCause::Joined`,

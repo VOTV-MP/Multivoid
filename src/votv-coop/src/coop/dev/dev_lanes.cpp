@@ -94,6 +94,7 @@
 #include "coop/dev/cheat_drill.h"  // [dev] the host's and the players' cheat tools, end to end
 #include "coop/dev/ban_drill.h"  // [dev] the host bans a joined client by the moderation verb
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
+#include "coop/dev/rpg_guidance_drill.h"
 #include "coop/dev/bug_report_drill.h"  // [dev] a bug report is saved and its zip judged in memory
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
@@ -383,6 +384,7 @@ void EndSession() {
     coop::dev::ban_drill::OnSessionEnd();  // [dev] empty by design: its one state, the step, stands
     coop::dev::shots_drill::OnDisconnect();  // [dev] the steps and the guards start over
     coop::dev::bury_drill::OnDisconnect();  // [dev] the arm starts over for a rejoin's peers
+    coop::dev::rpg_guidance_drill::Reset();
     coop::dev::pause_quit_drill::OnDisconnect();  // [dev] a pending wait for the pause menu is dropped; the per-process latch stands
     coop::dev::vidcam_hint_drill::OnDisconnect();  // [dev] a wait for the overlay state is dropped; the per-process latch stands
     coop::dev::pause_menu_probe::OnDisconnect();  // [dev] a probe in flight ends with its session
@@ -579,6 +581,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::spawn_menu_drill::Tick(&session);  // [dev] the spawn menu drill (a latched read when off)
     coop::dev::ban_drill::Tick(&session);  // [dev] the host ban drill (a latched read when off)
     coop::dev::shots_drill::Tick(&session);  // [dev] the shots drill (a latched string compare when off)
+    coop::dev::rpg_guidance_drill::Tick(session);
     coop::dev::bug_report_drill::Tick(&session);  // [dev] the bug-report drill (a latched read when off)
     coop::dev::grants_drill::Tick(&session);  // [dev] the local grants drill (a latched read when off)
     coop::dev::pause_quit_drill::Tick(&session);  // [dev] the pause-quit drill (a latched read when off)

@@ -676,6 +676,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/session_worldactor.cpp
     src/coop/net/session_trashcarry.cpp
     src/coop/net/session_propdrive.cpp
+    src/coop/net/session_rpg.cpp
     src/coop/net/session_start.cpp
     src/coop/net/session_serial.cpp
     src/coop/net/session_status.cpp

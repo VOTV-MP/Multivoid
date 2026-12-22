@@ -1,6 +1,7 @@
 // coop/shots/shot_fire_body.cpp -- see coop/shots/shot_fire_body.h.
 
 #include "coop/shots/shot_fire_body.h"
+#include "shot_view.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -13,6 +14,8 @@
 #include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/hit_target_prop.h"
+#include "coop/dev/rpg_hardening_drill.h"
+#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_effect.h"
@@ -25,10 +28,8 @@
 #include "coop/shots/shot_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -37,6 +38,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace coop::shots {
@@ -116,6 +118,7 @@ struct Body {
     bool                  ask = false;     // a hosted row: the host will judge this body's shot, so it is cancelled or held and reported
     FVector               origin{};
     FVector               dir{};
+    std::optional<FRotator> launchRotation;
     coop::net::ShotHitEntry entries[kMaxEntries] = {};
     uint8_t               nEntries = 0;
     uint8_t               nBorn    = 0;   // the shot actors this body spawned
@@ -188,60 +191,6 @@ const Row* RowOfGunClass(const std::wstring& className) {
     return nullptr;
 }
 
-// The unit forward of a rotation in degrees: (cos pitch cos yaw, cos pitch sin yaw, sin pitch).
-FVector ForwardOf(const FRotator& rot) {
-    constexpr float kDegToRad = 3.14159265358979f / 180.0f;
-    const float p = rot.Pitch * kDegToRad;
-    const float y = rot.Yaw * kDegToRad;
-    return FVector{std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p)};
-}
-
-// A place and a rotation become the shot's origin and aim; false when any part is not a number.
-bool TakeView(const FVector& loc, const FRotator& rot, FVector& origin, FVector& dir) {
-    const FVector fwd = ForwardOf(rot);
-    if (!std::isfinite(loc.X) || !std::isfinite(loc.Y) || !std::isfinite(loc.Z) || !std::isfinite(fwd.X) ||
-        !std::isfinite(fwd.Y) || !std::isfinite(fwd.Z))
-        return false;
-    origin = loc;
-    dir    = fwd;
-    return true;
-}
-
-// A reflected function of `obj` that answers (OutLocation, OutRotation): the gun's getView, the character's
-// GetActorEyesViewPoint.
-bool CallView(void* obj, const wchar_t* fnName, FVector& loc, FRotator& rot) {
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(obj), fnName);
-    if (!fn) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || f.ParamOffset(L"OutLocation") < 0 || f.ParamOffset(L"OutRotation") < 0) return false;
-    if (!ue_wrap::Call(obj, f)) return false;
-    loc = f.Get<FVector>(L"OutLocation");
-    rot = f.Get<FRotator>(L"OutRotation");
-    return true;
-}
-
-// The gun's muzzle: the scene component its Blueprint spawns the flash at, in the world.
-R::InstanceOffset g_muzzleOff{L"muzzle"};
-bool MuzzleView(void* gun, FVector& loc, FRotator& rot) {
-    const int32_t off = g_muzzleOff.Of(gun);
-    if (off < 0) return false;
-    void* comp = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(gun) + off);
-    return comp && R::IsLive(comp) && ue_wrap::engine::TryGetComponentLocation(comp, loc) &&
-           ue_wrap::engine::TryGetComponentWorldRotation(comp, rot);
-}
-
-// Where the gun aims, as the gun itself reads it: its own getView, a pure Blueprint function that returns the camera of
-// the player holding it (the camera manager's transform). When that does not answer, the local character's eye view
-// point, and then the gun's muzzle; a shot of a body that reads none of the three has no origin to report.
-bool ReadView(void* gun, FVector& origin, FVector& dir) {
-    FVector  loc{};
-    FRotator rot{};
-    if (CallView(gun, L"getView", loc, rot) && TakeView(loc, rot, origin, dir)) return true;
-    void* me = coop::players::Registry::Get().Local();
-    if (me && CallView(me, L"GetActorEyesViewPoint", loc, rot) && TakeView(loc, rot, origin, dir)) return true;
-    return MuzzleView(gun, loc, rot) && TakeView(loc, rot, origin, dir);
-}
-
 // A launcher's shot starts where its first projectile was made, not where its aim is read from: the witch car has no gun to
 // read the view of, and the character's eye view point is not where its rocket leaves. Read when the body ends, with its
 // spawn finished (the unfinished actor has no root yet). False when the actor is gone or its place does not read.
@@ -250,6 +199,15 @@ bool TakeBornOrigin(Body& b) {
     FVector loc{};
     if (!actor || !ue_wrap::engine::TryGetActorLocation(actor, loc)) return false;
     if (!std::isfinite(loc.X) || !std::isfinite(loc.Y) || !std::isfinite(loc.Z)) return false;
+    if (b.row->id == kRpgRow) {
+        FRotator rot{};
+        if (!coop::dev::rpg_hardening_drill::FailRotationRead() && ue_wrap::engine::TryGetActorRotation(actor, rot) &&
+            std::isfinite(rot.Pitch) &&
+            std::isfinite(rot.Yaw) && std::isfinite(rot.Roll))
+            b.launchRotation = rot;
+        else
+            UE_LOGW("shots: RPG launch rotation unreadable, using the aim");
+    }
     b.origin = loc;
     return true;
 }
@@ -264,6 +222,12 @@ void SettleOrigin(Body& b) {
 // the origin; a spawn row's is a direction hint, the point 0.1 s of its speed along the aim.
 FVector EndOf(const Body& b) {
     const Row& row = *b.row;
+    if (row.id == kRpgRow) {
+        namespace H = coop::dev::rpg_hardening_drill;
+        // [dev] the rotation arm's red: an unread rotation is a zero one, as before the aim stood in for it.
+        const FRotator rot = b.launchRotation ? *b.launchRotation : H::Red(H::Fault::Rotation) ? FRotator{} : FacingOf(b.dir);
+        return {ue_wrap::NormalizeAxis(rot.Pitch), ue_wrap::NormalizeAxis(rot.Yaw), ue_wrap::NormalizeAxis(rot.Roll)};
+    }
     if (row.kind == Kind::Hitscan && b.nEntries > 0)
         return FVector{b.entries[0].hitLoc[0], b.entries[0].hitLoc[1], b.entries[0].hitLoc[2]};
     // A hosted shot's end is a direction hint a metre along the aim: the host makes the shot from the origin and the aim.
@@ -382,12 +346,14 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.nEntries  = 0;
     b.nBorn     = 0;
     b.altBorn   = false;
+    b.launchRotation.reset();
     b.first.Reset();
-    // A shot is told to a peer or to the host; with none world-ready it is told to no one, so its view is not read.
+    // The host records RPG shots for viewers joining during flight.
     // A dissolved shot of an item that is no gun is made where the item stands, facing its way: the Erie hold's drag-off at its
     // transform. A gun's is made where its own Blueprint makes it, at its view: the fireball at the camera.
     const bool fromItem = b.row->hosted == HostedMode::Dissolve && !b.row->heldIsGun;
-    b.viewRead  = AnyPeerReady() && (fromItem ? ItemView(call.object, b.origin, b.dir) : ReadView(call.object, b.origin, b.dir));
+    b.viewRead  = (AnyPeerReady() || (b.row->id == kRpgRow && !IsClient())) &&
+                  (fromItem ? ItemView(call.object, b.origin, b.dir) : ReadView(call.object, b.origin, b.dir));
     if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
     // A hosted row's shot is the host's only when the host will judge it AND a report will be sent (the view read): that one
     // decision cancels a cancel body, holds a dissolve body's actor and cuts a reach body's overlap. Otherwise the body runs as
@@ -554,7 +520,7 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
 constexpr BodyDef kDefs[] = {
     {&kRowFireGun,      L"prop_funGun_C",                0, &OnFirePre<0>, &OnFirePost<0>},
     {&kRowFireCrossbow, L"prop_funGun_crossbow_C",       0, &OnFirePre<1>, &OnFirePost<1>},
-    {&kRowFireRpg,      L"prop_funGun_rpg_C",            5, &OnFirePre<2>, &OnFirePost<2>},
+    {&kRowFireRpg,      L"prop_funGun_rpg_C",      kRpgRow, &OnFirePre<2>, &OnFirePost<2>},
     {&kRowFireSticky,   L"prop_funGun_stickyLauncher_C", 6, &OnFirePre<3>, &OnFirePost<3>},
     {&kRowFireWitch,    L"car1_witch_C",                 7, &OnFirePre<4>, &OnFirePost<4>},
     {&kRowFireFireball, L"prop_funGun_fireballgun_C",    8, &OnFirePre<5>, &OnFirePost<5>},
@@ -605,6 +571,7 @@ void SendRetired() {
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
+    rpg::Install();
     judge::Install(s);
     cue::Install(s);
     outbox::Install(s);
@@ -641,6 +608,7 @@ void Tick() {
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
+    if (coop::net::Session* s = g_session.load(std::memory_order_acquire); s && s->running()) rpg::Tick(*s);
     // The watchers' side: the host's own rockets still unspent, and the show copies this peer holds.
     cue::Tick();
     show::Tick();
@@ -708,8 +676,23 @@ uint16_t SeqOf(void* actor) {
     return registry::Find(actor, info) ? info.seq : uint16_t{0};
 }
 
+bool RpgLaunchForDrill(void* rocket, const FVector& dir, FVector& origin, FVector& end) {
+    Body b{};
+    b.row = FindRow(kRpgRow);
+    b.first.Set(rocket);
+    b.dir = dir;
+    b.nBorn = 1;
+    b.viewRead = true;
+    SettleOrigin(b);
+    if (!b.viewRead) return false;
+    origin = b.origin;
+    end = EndOf(b);
+    return true;
+}
+
 void OnWorldChange() {
     hosted::Forget();
+    rpg::OnWorldChange(false);
     registry::Clear();
     ForgetBodies();
     outbox::OnWorldChange();
@@ -720,6 +703,7 @@ void OnWorldChange() {
 }
 
 void OnDisconnect() {
+    rpg::OnWorldChange(true);
     const uint64_t orphaned = coop::shots::detail::MutCounters().orphaned;
     if (g_counters.bodies || orphaned || g_counters.born || g_counters.unrowed || g_counters.claimed || g_counters.lost)
         UE_LOGI("shots: session end bodies=%llu orphaned=%llu born=%llu unrowed=%llu claimed=%llu lost=%llu",

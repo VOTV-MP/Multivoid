@@ -135,3 +135,19 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. "
     "hosted_cook, hosted_zerog and hosted_disint are the effect rows (coop/shots/shot_effect.h): the shooter uses the item once at a target the host staged (a raw patty, a box); its own effect is refused by what the call means and the host makes it. hosted_zerog's watcher must take the look and hold no component; hosted_effect_dir reports the zero-g row with its aim reversed (refused 'not facing'). Reds: shots_effect_refuse_off (the shooter's own effect runs), shots_effect_apply_off (the host makes none). "
     "The reds are the shots_* rows of this file.")
+
+CFG_STRING(rpg_guidance_drill, "rpg_guidance_drill", "dev", "", "VOTVCOOP_RPG_GUIDANCE_DRILL", false,
+    "RPG drill: flight compares the real launcher and its displayed copy across join and rejoin. "
+    "red leaves a received pose unapplied. manual equips a loaded launcher on each peer.")
+CFG_STRING(rpg_hardening_drill, "rpg_hardening_drill", "dev", "", "VOTVCOOP_RPG_HARDENING_DRILL", false,
+    "RPG fault drill, a comma list of arms run in order, each on its own peer. Host: registry_capacity, malformed, "
+    "envelope, pose_step. Client: copy_capacity, replay_order, recovery, copy_flags, backoff, aim_dirty, aim_flags, "
+    "rotation, occupant. Both: laser_reach (the client sends forged laser points, the host judges). Lines are tagged "
+    "[RPG-HARDENING]: 'PASS arm=<arm>', 'FAIL arm=<arm>', 'INVALID arm=<arm>', then 'DONE role=<role>'.")
+CFG_FLAG(rpg_hardening_red, "rpg_hardening_red", "dev", false, "VOTVCOOP_RPG_HARDENING_RED",
+    "Both peers: each listed arm, while it runs, runs with its own guard off (aim_flags: SetAimPoint makes no Activate "
+    "call; laser_reach: the host takes every point). The drill must say '[RPG-HARDENING] FAIL arm=<arm>' for each.")
+CFG_FLAG(rpg_warn_catalog_off, "rpg_warn_catalog_off", "dev", false, "VOTVCOOP_RPG_WARN_CATALOG_OFF",
+    "Omit the RPG mode sound from the catalogue on all peers. The RPG flight drill must find the uncatalogued sound.")
+CFG_FLAG(rpg_warn_class_scope_off, "rpg_warn_class_scope_off", "dev", false, "VOTVCOOP_RPG_WARN_CLASS_SCOPE_OFF",
+    "Enroll projectile classes in the host's body-push watch. The RPG flight drill must find an unkeyed rocket coast.")

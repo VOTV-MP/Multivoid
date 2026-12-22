@@ -4,7 +4,7 @@
 // An entry is every distinct sound the game's `list_physSound` table names in its impact column (what a melee hit plays
 // for the struck material), plus the vent knocker's knock, the church's bell, a scrubbed grime decal's squelch and the
 // sounds a hand item plays to its own player alone (a mop's or a sponge's dip, a bucket's scoop, its
-// water thrown out, its fuel poured, the effect items' fire sound). The entries are sorted by path, so the
+// water thrown out, its fuel poured, the effect items' fire sound and the RPG's mode switch). The entries are sorted by path, so the
 // order is the same on every peer whatever order the game's table stores its rows in, and a peer's table is identified
 // by a digest of the paths (FNV-1a over the sorted paths joined by newlines): a receiver whose own digest differs drops
 // the sound. Each entry carries what the game does with it: the callers that play it, its attenuation, and the volume and

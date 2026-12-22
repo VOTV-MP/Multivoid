@@ -24,11 +24,16 @@ namespace coop::net {
 class Session;
 struct ShotReportPayload;
 struct ShotHitPayload;
+struct RpgRocketPose;
 }  // namespace coop::net
 
 namespace coop::shots {
 struct Row;
 }  // namespace coop::shots
+
+namespace coop::dev::rpg_hardening_drill {
+enum class Verdict : uint8_t;
+}
 
 namespace coop::shots::judge {
 
@@ -48,6 +53,12 @@ struct JudgedShot {
 
 // HOST: the state of the slot's shot `seq` as of `nowMs` (the blast's arrival).
 Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out);
+
+// Host: validate a live RPG sample against its judged shot and seed its display for each viewer's world.
+bool PrepareRpgPose(uint8_t shooter, uint32_t sample, const coop::net::RpgRocketPose& rocket, uint64_t nowMs,
+                    coop::players::SlotMask viewers);
+// [dev] The hardening drill's envelope arm, or its pose_step arm (`step`), through the pose judge.
+dev::rpg_hardening_drill::Verdict CheckRpgFlightForDrill(bool step);
 
 // HOST: the shot's one blast is decided, accepted or refused; a second blast that names it is refused as Spent. Slot 0 is
 // the host's own ring (NoteOwnCue): its entry is spent when its blast is born.

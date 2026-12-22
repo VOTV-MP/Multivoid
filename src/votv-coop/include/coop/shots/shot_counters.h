@@ -32,6 +32,10 @@ struct LaneCounters {
     uint64_t    judged = 0;
     uint64_t    judgedBy[kRowIdSpace] = {};
     uint64_t    refused = 0;
+    uint64_t    rpgEnvelopeRefused = 0;  // distinct rockets, not refused reports or individual poses
+    uint64_t    rpgStepRefused = 0;      // distinct rockets whose pose leapt from the last one taken
+    uint64_t    rpgLaserRefused = 0;     // laser points past the look trace's reach or off the aim, each pose
+    uint64_t    registryRefused = 0;     // EVERY PEER: own shot actors the full registry could not track
     ReasonCount reasons[kReasonCap] = {};
     size_t      nReasons = 0;
     uint64_t    waited = 0;
