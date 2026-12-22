@@ -231,10 +231,12 @@ public:
     const std::deque<Entry>& retained() const { return retained_; }
     bool retainedDirty() const { return retainedDirty_; }
     void clearRetainedDirty() { retainedDirty_ = false; }
+    uint32_t revision() const { return revision_; }
 
     void Birth(Entry&& e, const char* via) {
         ProbeOnPush(via, e, live_.size() + 1);
         live_.push_back(std::move(e));
+        ++revision_;
         while (live_.size() > static_cast<size_t>(kMaxLines)) Retire(via, NowMs());
     }
 
@@ -242,6 +244,7 @@ public:
     // oldest-first, so in practice every one of them appends at the back.
     void Seed(Entry&& e) {
         InsertRetained(std::move(e));
+        ++revision_;
         CapRetained();
     }
 
@@ -256,6 +259,7 @@ public:
         live_.clear();
         retained_.clear();
         retainedDirty_ = true;
+        ++revision_;
     }
 
 private:
@@ -274,6 +278,7 @@ private:
             NoteDestroyed(f.text, f.key, now);
         }
         live_.pop_front();
+        ++revision_;
         CapRetained();
     }
 
@@ -307,15 +312,18 @@ private:
             NoteDestroyed(retained_.front().text, retained_.front().key, NowMs());
             retained_.pop_front();
             retainedDirty_ = true;
+            ++revision_;
         }
     }
 
     std::deque<Entry> live_;
     std::deque<Entry> retained_;
     bool              retainedDirty_ = true;
+    uint32_t          revision_ = 0;   // chat_feed.h's Revision
 };
 
 Store g_store;
+uint32_t g_epoch = 0;   // the resets, game thread
 
 // Published-state bookkeeping, guarded by the mutex, written on the game thread.
 int  g_pubRetained = 0;      // rows currently occupying the snapshot's history prefix
@@ -563,6 +571,38 @@ void ForEachRow(const std::function<void(const RowView&)>& fn) {
     walk(g_store.retained(), true);
 }
 
+uint32_t Revision() {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::Revision)");
+    return g_store.revision();
+}
+
+uint32_t Epoch() {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::Epoch)");
+    return g_epoch;
+}
+
+void ForEachLine(const std::function<void(const LineView&)>& fn) {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::ForEachLine)");
+    auto walk = [&fn](const std::deque<Entry>& tier, bool live) {
+        for (const Entry& e : tier)
+            fn(LineView{e.key, e.text, e.nickBegin, e.nickLen, e.nickArgb, e.action != 0, live});
+    };
+    walk(g_store.retained(), false);
+    walk(g_store.live(), true);
+}
+
+float LiveAlpha(uint64_t key) {
+    UE_ASSERT_GAME_THREAD("g_store (chat_feed::LiveAlpha)");
+    const uint64_t now = NowMs();
+    AdvanceSuspension(now);
+    for (const Entry& e : g_store.live()) {
+        if (e.key != key) continue;
+        const uint64_t wallAge = (now > e.bornMs) ? (now - e.bornMs) : 0;
+        return ComposeAlpha(wallAge, EffectiveAgeMs(e, now));
+    }
+    return 0.f;
+}
+
 void SetChatOpen(bool open) {
     const bool was = g_chatOpen.exchange(open, std::memory_order_relaxed);
     if (was && !open) g_closeAtMs.store(NowMs(), std::memory_order_relaxed);
@@ -577,6 +617,7 @@ void SetRetentionFrozen(bool frozen) {
 
 void Reset() {
     g_store.ClearAll();
+    ++g_epoch;
     g_pending.clear();
     g_suspendedMs = 0;
     g_lastAdvanceMs = 0;

@@ -925,6 +925,10 @@ msgstr "聊天"
 msgid "Chat bubble"
 msgstr "聊天气泡"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Chat text size"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Cheats"
@@ -1827,6 +1831,10 @@ msgstr "MULTIVOID 设置检查"
 #, fuzzy
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "在屏幕自动缩放的基础上，把模组自己的菜单、聊天和名牌调大或调小。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Makes the text of the chat bigger or smaller, on your screen only."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

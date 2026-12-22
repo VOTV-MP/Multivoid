@@ -9,8 +9,9 @@
 // the unambiguous ones. The feed is not the log: this store is one peer's view, mixing lobby
 // chat with the player's own notices, while the lobby's chat record is host-owned (see
 // coop/comms/chat_log.h), and the retained tier is what this peer saw, seeded from that record
-// on join. Push, Tick and Reset run on the game thread; the snapshot, the emptiness check, the
-// reveal state and the two setters are safe from any thread.
+// on join. Push, Tick, Reset and the line readers (Revision, Epoch, ForEachLine, LiveAlpha) run on the
+// game thread; the snapshot, the emptiness check, the reveal state and the two setters are safe from
+// any thread.
 
 #pragma once
 
@@ -162,6 +163,33 @@ struct RowView {
 // published snapshot, so the retained tier is visible whether or not the reveal is up. Game
 // thread only, the store's only thread; `fn` must not push to, tick or reset the feed.
 void ForEachRow(const std::function<void(const RowView&)>& fn);
+
+// One line the store holds, for a view that builds it. `text` is the whole line as it is drawn, at most 255 bytes, and
+// borrows the store's string until the callback ends; the nick fields are Line's; `live` says which tier it is in.
+struct LineView {
+    uint64_t         key;
+    std::string_view text;
+    uint8_t          nickBegin;
+    uint8_t          nickLen;
+    uint32_t         nickArgb;
+    bool             action;
+    bool             live;
+};
+
+// Moves with every change of what the store holds: a line born, retired or evicted, a row seeded, the store cleared. It
+// never goes back, so a view compares it with the one it saw. Game thread.
+uint32_t Revision();
+
+// Moves at a Reset only, after which the keys start again at 1: a view that keeps rows by key drops them all. Game thread.
+uint32_t Epoch();
+
+// Call `fn` for every line held: the retained tier, ascending by key, then the live tier, in the order its lines were born.
+// Two tiers and not one ascending run: a retained key is not always below every live one. Game thread; `fn` must not push
+// to, tick or reset the feed.
+void ForEachLine(const std::function<void(const LineView&)>& fn);
+
+// The store alpha (the TTL curve, as Line::alpha) of the live line `key`, now; 0 when no live line has it. Game thread.
+float LiveAlpha(uint64_t key);
 
 // The chat surface's open and close edge, pushed in by the chat input from whichever thread
 // closed it (the window-procedure Escape path, the render-thread submit, the fault unlatch) and

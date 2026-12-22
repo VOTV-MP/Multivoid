@@ -343,6 +343,10 @@ CFG_ENUM_FAILCLOSED(ui_plate_backdrop, "ui.plate.backdrop", "ui", "off", "off|bo
     "Custom plate: off = no background, box = the game's dark box behind the plate.")
 CFG_SCOPE(ui_plate_backdrop, Machine)
 CFG_PLACE(ui_plate_backdrop, Settings)
+CFG_FLOAT(ui_chat_size, "ui.chat.size", "ui", 1.0f, 0.75, 2.0, nullptr,
+    "The size of the chat's text, for this player only: 1 is the base size.")
+CFG_SCOPE(ui_chat_size, Machine)
+CFG_PLACE(ui_chat_size, Settings)
 CFG_FLAG(ui_chat_peer_actions, "ui.chat.peer_actions", "ui", true, nullptr,
     "Show peer action lines (joins, pickups, device use) as the game's own popups, or in the chat feed when "
     "ui.events_as_popups is off.")

@@ -667,6 +667,9 @@ msgstr "[[Chat]]"
 msgid "Chat bubble"
 msgstr "[[Chat bubble]]"
 
+msgid "Chat text size"
+msgstr "[[Chat text size]]"
+
 msgid "Cheats"
 msgstr "[[Cheats]]"
 
@@ -1220,6 +1223,9 @@ msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
 msgstr "[[Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
+
+msgid "Makes the text of the chat bigger or smaller, on your screen only."
+msgstr "[[Makes the text of the chat bigger or smaller, on your screen only.]]"
 
 msgid "Makes you louder or quieter for the others."
 msgstr "[[Makes you louder or quieter for the others.]]"

@@ -119,6 +119,9 @@ MS_FLOAT(ui_scale, kInterface, L10N_MARK("Mod interface size"),
          L10N_MARK("Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your "
                    "screen."),
          0.75, 1.75, 2)
+MS_FLOAT(ui_chat_size, kInterface, L10N_MARK("Chat text size"),
+         L10N_MARK("Makes the text of the chat bigger or smaller, on your screen only."),
+         0.75, 2.0, 2)
 MS_FONT(ui_font_menu, 0, kInterface, L10N_MARK("The font of the mod's menus and panels."))
 MS_FONT(ui_font_chat, 1, kInterface, L10N_MARK("The font of the chat."))
 

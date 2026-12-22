@@ -840,6 +840,10 @@ msgstr ""
 msgid "Chat bubble"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Chat text size"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Cheats"
 msgstr ""
@@ -1569,6 +1573,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Makes the text of the chat bigger or smaller, on your screen only."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
