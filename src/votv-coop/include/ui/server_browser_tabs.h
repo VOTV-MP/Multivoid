@@ -7,9 +7,8 @@
 // first view, or on every switch with auto-refresh on; the saved tab is restored when the browser
 // is created). Divergence: the tabs re-feed the ONE list rather than each owning a list widget,
 // because a lobby id is per master and the rows are the same shape on every tab; so a switch
-// always fetches, since the rows it showed were the other master's. A tab is the shell's button
-// (native_screen BuildButton), whose own brushes draw its hover and press; the chosen one's
-// background tint is the pick list's selected tint. Its click is the button's own event
+// always fetches, since the rows it showed were the other master's. The strip and its look are
+// ui/native_tabs'; this module is the masters on it. A tab's click is the button's own event
 // (ue_wrap/engine/widget_click). Game thread only.
 
 #pragma once
@@ -25,7 +24,7 @@ bool Build(void* strip, void* donorBtn);
 // The menu instance died and took the widgets with it: their event rows are dropped too.
 void Forget();
 
-// Repaint every tab (a screen just shown). A click repaints only the tabs whose look changed, by itself.
+// The tabs follow the chosen master (a screen just shown); only a tab whose look changed is written. A click does this by itself.
 void Sync();
 
 // Binds every tab's OnClicked to `onClicked`, which hands the button it was raised on to Choose.

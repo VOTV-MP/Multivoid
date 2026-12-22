@@ -51,8 +51,8 @@ pick, Esc goes back. Two tabs
 at the left of the top strip, Public and Custom, pick which master's list it is, the chosen one
 tinted; the
 choice is remembered in the ini and is also where a hosted game is listed (`ui/server_browser_tabs`,
-[master-server.md](master-server.md)). The Custom tab with no address set shows a notice in the list
-area and disables Join. When a master stops answering,
+on the tab strip `ui/native_tabs`; [master-server.md](master-server.md)). The Custom tab with no address set
+shows a notice in the list area and disables Join. When a master stops answering,
 the status lines name it and point at the other tabs. The address
 and the lobby password are typed in their own small windows rather than inline
 (`ui/browser_input_screens`).
@@ -411,7 +411,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | Concept | Files |
 |---|---|
 | the thanks roll | `ui/thanks_roll`, `coop/thanks/thanks_list`, `assets/thanks/thanks.txt`, `resources/thanks.rc` |
-| the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
+| the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ui/native_row_list`, `ui/native_tabs`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
