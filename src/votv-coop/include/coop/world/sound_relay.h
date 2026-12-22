@@ -55,6 +55,10 @@ void OnSoundAt(int senderSlot, const coop::net::SoundAtPayload& p);
 
 void OnDisconnect();
 
+// From now on this machine does not hear the 2D sounds `actor` plays: an actor the host runs for a far client (a flesh rain
+// begun for it), whose sounds that client plays itself. Forgotten when the actor dies. Game thread.
+void Mute2DFrom(void* actor);
+
 // While one lives, a 2D sound the game plays (GameplayStatics::PlaySound2D) is cancelled, counted and kept. A peer's replay
 // of another player's action runs the game's own function, whose 2D sound is heard by the presser alone in single player:
 // here it would play at full volume wherever the listener stands. PlaceAt plays the kept sounds at an actor instead, with

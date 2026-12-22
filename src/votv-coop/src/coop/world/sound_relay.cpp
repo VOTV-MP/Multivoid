@@ -26,6 +26,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -33,6 +34,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace coop::sound_relay {
 namespace {
@@ -246,7 +248,21 @@ constexpr int kKeptCancelled = 8;
 CancelledSound g_kept[kKeptCancelled];
 int g_keptCount = 0;
 
+// Actors whose 2D sounds are another player's (Mute2DFrom), each with its index, so a new object at the address is not it.
+struct Muted {
+    void* actor;
+    int32_t idx;
+};
+std::vector<Muted> g_muted;
+
+bool IsMuted(void* source) {
+    if (g_muted.empty() || !source) return false;
+    std::erase_if(g_muted, [](const Muted& m) { return !R::IsLiveByIndex(m.actor, m.idx); });
+    return std::any_of(g_muted.begin(), g_muted.end(), [&](const Muted& m) { return m.actor == source; });
+}
+
 Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) {
+    if (IsMuted(source)) return Verdict::Cancel;
     if (g_suppress2DDepth > 0) {
         ++g_suppress2DCancelled;
         void* const sound = g_off2DSound >= 0 ? *reinterpret_cast<void* const*>(parms + g_off2DSound) : nullptr;
@@ -325,6 +341,10 @@ const char* RefusalName(Refusal r) {
 
 Counts GetCounts() { return g_counts; }
 
+void Mute2DFrom(void* actor) {
+    if (actor) g_muted.push_back({actor, R::InternalIndexOf(actor)});
+}
+
 ScopedSuppress2D::ScopedSuppress2D() : m_before(g_suppress2DCancelled), m_keptBase(g_keptCount) { ++g_suppress2DDepth; }
 ScopedSuppress2D::~ScopedSuppress2D() {
     if (--g_suppress2DDepth == 0) g_keptCount = 0;
@@ -390,6 +410,7 @@ void OnDisconnect() {
     if (g_fn2D && g_armed2D && H::SetArmed(g_fn2D, &OnPlaySound2DPre, false)) g_armed2D = false;
     for (NotListed& n : g_notListed) n = {};   // a new world may load other sounds at these addresses
     g_notListedNext = 0;
+    g_muted.clear();
     g_session.store(nullptr, std::memory_order_release);
 }
 

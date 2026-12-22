@@ -27,9 +27,11 @@ enum Seam : uint8_t {
     kPlayerCharacter = 1 << 0,  // GameplayStatics::GetPlayerCharacter, a native post-hook
     kPlayerPawn      = 1 << 1,  // GameplayStatics::GetPlayerPawn, a native post-hook
     kMainPlayer      = 1 << 2,  // the Omega's disc-insert lib_C::getMainPlayer calls, a script-body gate watch
+    kPlayerCamera    = 1 << 3,  // GameplayStatics::GetPlayerCameraManager, a native post-hook. The answer is the puppet, no
+                                // camera manager: only for a script that reads that actor's place alone (the flesh rain)
 };
 
-// On a host, install the two post-hooks disarmed and resolve the gate watch once, retiring it until a record
+// On a host, install the three post-hooks disarmed and resolve the gate watch once, retiring it until a record
 // needs it. Idempotent; retried until each settles, and a seam this build lacks is said once and not asked
 // again. Game thread.
 void Install(coop::net::Session* session);
