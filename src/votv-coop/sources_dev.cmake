@@ -540,6 +540,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/content_proof_share.cpp
     src/coop/dev/client_model_probe.cpp
     src/coop/dev/atv_eject_drill.cpp
+    src/coop/dev/seated_view_drill.cpp
     src/coop/dev/atv_gate_drill.cpp
     src/coop/dev/atv_gate_drill_forged.cpp
     src/coop/dev/atv_gate_drill_joiner.cpp

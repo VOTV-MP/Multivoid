@@ -193,3 +193,6 @@ CFG_FLAG(atv_engine_adopt_cue, "atv_engine_adopt_cue", "dev", false, "VOTVCOOP_A
     "Developer red arm: never set (the LISTENING peer, in the join mode). 1 plays the engine's start cue for a seat adopted "
     "from a snapshot, as for a live one, so the ATV engine drill's join arm must FAIL at its first step (the rejoined copy's "
     "start cue component is active).")
+CFG_FLAG(seated_view_drill, "seated_view_drill", "dev", false, "VOTVCOOP_SEATED_VIEW_DRILL",
+    "Drill (the HOST; one client in the session): the host reads its nameplates on foot, in an ATV's seat and off it again. "
+    "'rig: VERDICT seated_view PASS|FAIL|INVALID'; FAIL when no plate is made from the seat.")
