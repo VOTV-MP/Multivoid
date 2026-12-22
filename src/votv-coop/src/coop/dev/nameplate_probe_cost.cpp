@@ -3,7 +3,7 @@
 //
 // The steps run from the session's pump, where a spawn is safe; only the per-frame placement of the screen-space plates rides
 // daynightCycle_C::ReceiveTick, once per frame. The frame time is the gap between presented frames (frame_gaps), which only a
-// frame rate with no cap shows, so what holds the frame (nameplate_probe_uncap.cpp) is lifted for the run and given back,
+// frame rate with no cap shows, so what holds the frame (coop/dev/frame_uncap) is lifted for the run and given back,
 // re-read at the end of every phase (a holder the game set again is lifted and the phase redone once); a `none` phase that
 // still reads one 60 Hz frame ends the run INVALID, since a capped frame hides what plates cost. The run starts once the
 // host has seen its client's join finish and a while has passed, as the ragdoll cost arm does.
@@ -11,6 +11,7 @@
 #include "nameplate_probe_detail.h"
 
 #include "coop/dev/frame_gaps.h"
+#include "coop/dev/frame_uncap.h"
 #include "coop/dev/game_window.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -50,6 +51,7 @@ namespace E  = ue_wrap::engine;
 namespace GT = ue_wrap::game_thread;
 namespace OI = ue_wrap::object_index;
 namespace FG = coop::dev::frame_gaps;
+namespace FU = coop::dev::frame_uncap;
 using ue_wrap::FVector;
 
 // The per-frame source of the screen plates' placement: the day cycle actor ticks once per frame while the world runs.
@@ -163,7 +165,7 @@ bool Release() {
         g_observing = false;
     }
     FG::Stop();
-    return GiveBackFrame();
+    return FU::GiveBack();
 }
 
 void Abort(const char* why) {
@@ -289,7 +291,7 @@ void EndPhase() {
     const HWND game = coop::dev::game_window::GameWindow();
     Fact("%s: the game window %s the foreground window", ph.name, game && ::GetForegroundWindow() == game ? "is" : "is NOT");
     char back[160];
-    if (ReliftFrame(ph.name, back, sizeof(back))) {
+    if (FU::Relift(ph.name, back, sizeof(back))) {
         if (g_redone) {
             Fact("%s: %s came back again after the phase was run again; this reading stands", ph.name, back);
         } else {
@@ -408,7 +410,7 @@ void Prepare() {
     if (!g_tickFn || !GT::RegisterPostObserver(g_tickFn, &OnFrame)) { Abort("daynightCycle_C::ReceiveTick was not taken as the frame tick"); return; }
     g_observing = true;
 
-    if (!UncapFrame()) { Abort("the frame cap was not lifted (a value was unread or the console refused)"); return; }
+    if (!FU::Uncap()) { Abort("the frame cap was not lifted (a value was unread or the console refused)"); return; }
     FG::Start();
     g_serial0 = FG::Serial();
     Fact("armed: the frame cap is lifted and the frame clock runs; the plates stand 3 to 10 m ahead of the camera");

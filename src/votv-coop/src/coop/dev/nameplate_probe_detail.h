@@ -90,14 +90,4 @@ RenderState ReadRender(void* comp);
 void FormatRender(const RenderState& s, char* out, size_t size);
 void DestroyWorldPlate(WorldPlate& p);
 
-// ---- the frame cap (nameplate_probe_uncap.cpp) -----------------------------------------------------------------------------------
-// Reads what can hold the frame at a fixed rate (logging each), lifts it, and gives back every one it changed. False when
-// nothing could be changed (a value unread) or a console call was refused; GiveBackFrame is idempotent and true when all
-// were given back.
-bool UncapFrame();
-bool GiveBackFrame();
-// Reads the holders again, logging them as at the end of `when`; every one that is back is named in `back` (a space-separated
-// list, empty when none is) and lifted again. True when any was back.
-bool ReliftFrame(const char* when, char* back, size_t size);
-
 }  // namespace coop::dev::nameplate_probe::detail

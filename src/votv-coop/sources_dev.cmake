@@ -71,7 +71,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/nameplate_drill.cpp
     src/coop/dev/nameplate_drill_style.cpp
     src/coop/dev/nameplate_drill_layout.cpp
-    src/coop/dev/nameplate_probe_uncap.cpp
     src/coop/dev/skin_thumb_probe.cpp
     src/coop/dev/text_field_drill.cpp
     src/coop/dev/direct_password_drill.cpp
@@ -480,6 +479,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/puppet_reg_probe.cpp
     src/coop/dev/pi0_selftest.cpp
     src/coop/dev/frame_gaps.cpp
+    src/coop/dev/frame_uncap.cpp
     src/coop/dev/perf_probe.cpp
     src/coop/dev/input_focus_probe.cpp
     src/coop/dev/leak_probe.cpp
