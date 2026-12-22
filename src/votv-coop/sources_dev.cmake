@@ -489,6 +489,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/join_minimized_drill.cpp
     src/coop/dev/cover_watch.cpp
     src/coop/dev/join_cover_drill.cpp
+    src/coop/dev/join_resend_drill.cpp
     src/coop/dev/puppet_head_probe.cpp
     src/coop/dev/puppet_reg_probe.cpp
     src/coop/dev/pi0_selftest.cpp

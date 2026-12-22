@@ -106,6 +106,12 @@ CFG_ENUM(join_cover_drill, "join_cover_drill", "dev", "off", "off|on|red",
     "from the open browser and counts every presented frame until `rig: READY joined`: `rig: VERDICT join-cover` "
     "says FAIL at the first one with no join cover standing (or a standing one off the viewport), else PASS once the "
     "cover has lifted and the input is the game's again (then `join-cover: DONE on client`). 'red' does not rebuild the cover in a new world and must FAIL.")
+CFG_ENUM(join_resend_drill, "join_resend_drill", "dev", "off", "off|on|red",
+    "VOTVCOOP_JOIN_RESEND_DRILL",
+    "Drill (CLIENT): once in the game it announces world-ready again, so the host sends its world a second time, and posts "
+    "Escape on the cover that comes up. `rig: VERDICT join-resend` says PASS when the cover took the Escape while that "
+    "world was still arriving, went down, and left the player in the session. 'red' makes the cover's Cancel "
+    "do nothing there and must FAIL.")
 CFG_FLAG(join_abort_red, "join_abort_red", "dev", false, "VOTVCOOP_JOIN_ABORT_RED",
     "Drill red (CLIENT, with join_abort=inventory or world). inventory: the wait for the inventory does not read the "
     "abort word, so the Cancel is not heard and the drill must say FAIL at the wait's bound. world: the way out to the "

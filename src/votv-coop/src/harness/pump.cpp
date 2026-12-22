@@ -33,6 +33,7 @@
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_cover_drill.h"
 #include "coop/dev/join_minimized_drill.h"
+#include "coop/dev/join_resend_drill.h"
 #include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/settings_opener_drill.h"
 #include "coop/dev/widget_event_probe.h"
@@ -218,6 +219,9 @@ void TickFrameTail() {
     // [dev] The join cover proof joins from the open browser and judges every frame until `joined`; a single enum
     // read when off.
     coop::dev::join_cover_drill::OnFrameTail();
+    // [dev] The second-world proof: a client in the game has the host's world sent again and presses Escape on its
+    // cover; a single enum read when off.
+    coop::dev::join_resend_drill::OnFrameTail(g_session.load(std::memory_order_acquire));
     // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
     ui::mod_settings::OnFrameTail();
     // The opener's one cursor move onto the row it showed, once the row's painted rect has settled; a bool read with no request.

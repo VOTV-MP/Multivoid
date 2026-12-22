@@ -3,6 +3,7 @@
 #include "ui/join_cover.h"
 
 #include "coop/dev/join_cover_drill.h"
+#include "coop/dev/join_resend_drill.h"
 #include "coop/session/join_curtain_state.h"
 #include "coop/session/join_progress.h"
 #include "coop/text/utf8_codec.h"
@@ -214,6 +215,7 @@ void Cancel() {
     if (!jp::Active()) {
         if (CS::Get() != CS::Request::Shown) return;   // on the way out, or lifting already
         ++g_cancelPresses;
+        if (coop::dev::join_resend_drill::CancelIgnored()) return;   // [dev] the red arm
         UE_LOGI("join_cover: cancel pressed with no join behind the cover -- it lifts");
         CS::BeginDismiss();
         return;
