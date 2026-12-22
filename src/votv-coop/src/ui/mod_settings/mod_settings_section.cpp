@@ -160,6 +160,35 @@ void FillInfo(size_t i, const Entry& e, void* row) {
         UE_LOGW("%s: the row %s could not be written", kTag, e.ident);
 }
 
+// A fact's value is the button's own label, in the button's small font. It takes the size and the colour of the value a slider
+// row shows, read off this row's own value box (the slot holds one on every page, collapsed on this one). Raw copies: before
+// the row is attached.
+bool StyleFactValue(void* row, const char** why) {
+    void* const text = NS::DonorField(row, L"text_button");
+    void* const box = NS::DonorField(row, L"textbox_value");
+    if (!ExpectClass(text, L"TextBlock", L"text_button", why) || !ExpectClass(box, L"EditableTextBox", L"textbox_value", why))
+        return false;
+    const int32_t style = R::FindPropertyOffset(R::ClassOf(box), L"WidgetStyle");
+    const int32_t colour = R::FindPropertyOffset(R::ClassOf(text), L"ColorAndOpacity");
+    const int32_t colourSize = R::StructSize(R::PropertyInnerStruct(R::ClassOf(text), L"ColorAndOpacity"));
+    int32_t font = -1, fore = -1, foreSize = 0;
+    for (const auto& f : R::EnumerateStructFields(R::PropertyInnerStruct(R::ClassOf(box), L"WidgetStyle"))) {
+        if (::_wcsicmp(f.name.c_str(), L"Font") == 0) font = f.offset;
+        if (::_wcsicmp(f.name.c_str(), L"ForegroundColor") == 0) {
+            fore = f.offset;
+            foreSize = f.size;
+        }
+    }
+    const size_t size = P::off::FSlateFontInfo_Size;
+    if (style < 0 || colour < 0 || font < 0 || fore < 0 || colourSize <= 0 || colourSize != foreSize ||
+        !U::CloneStyle(text, P::off::UTextBlock_Font + size, box, style + font + size, sizeof(int32_t), nullptr, 0) ||
+        !U::CloneStyle(text, colour, box, style + fore, foreSize, nullptr, 0)) {
+        *why = "a fact row's value could not take the size and colour of a slider's value";
+        return false;
+    }
+    return true;
+}
+
 // What only an act or a fact needs once its row stands: an act's button answers a press, a fact's is bare text (the button
 // drawn clear).
 bool BuildValueless(const Entry& e, void* ctl, const char** why) {
@@ -187,6 +216,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
     if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
+    if (e.kind == Kind::Info && !StyleFactValue(row, why)) return false;
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") ||
         !(e.kind == Kind::Picture ? profile::AttachPicture(body, row) : U::AddChild(body, row) != nullptr)) {
