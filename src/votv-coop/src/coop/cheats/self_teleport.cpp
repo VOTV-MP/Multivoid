@@ -12,6 +12,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_nav.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
 #include <cmath>
@@ -49,7 +50,7 @@ bool LandNear(void* local, const ue_wrap::FVector& want, float yaw) {
         return false;
     }
     ue_wrap::FRotator view{};
-    if (void* const ctrl = E::GetController(local)) view = E::GetControlRotation(ctrl);
+    if (void* const ctrl = ue_wrap::world_identity::LocalController()) view = E::GetControlRotation(ctrl);
     coop::teleport_client::ApplyArgs args{};
     args.locX = floor.X;
     args.locY = floor.Y;
@@ -96,7 +97,7 @@ void Lift() {
         return;
     }
     float yaw = 0.f;
-    if (void* const ctrl = E::GetController(local)) yaw = E::GetControlRotation(ctrl).Yaw;
+    if (void* const ctrl = ue_wrap::world_identity::LocalController()) yaw = E::GetControlRotation(ctrl).Yaw;
     LandNear(local, at, yaw);
 }
 

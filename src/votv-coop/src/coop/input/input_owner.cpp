@@ -13,7 +13,6 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/player/players_registry.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -466,10 +465,7 @@ void TickGameThread(bool doFullScan) {
     g_scanTerm = "-";
     // The local PlayerController scopes the descendant test to user 0. One UFunction call per scan,
     // not per widget.
-    {
-        void* lp = coop::players::Registry::Get().Local();
-        g_pcForScan = lp ? ue_wrap::engine::GetController(lp) : nullptr;
-    }
+    g_pcForScan = ue_wrap::world_identity::LocalController();
 
     // The pass instrument. The bucket above accumulates, so it can only say what the two cadences
     // cost per second together; this says what ONE pass costs in the one frame it runs in, which

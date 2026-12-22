@@ -14,6 +14,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/votv_lib.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -39,7 +40,7 @@ bool BodyOf(int slot, ue_wrap::FVector& at, float& fx, float& fy) {
         void* const local = reg.Local();
         if (!local || !E::TryGetActorLocation(local, at)) return false;
         float yawDeg = 0.f;
-        if (void* const ctrl = E::GetController(local)) yawDeg = E::GetControlRotation(ctrl).Yaw;
+        if (void* const ctrl = ue_wrap::world_identity::LocalController()) yawDeg = E::GetControlRotation(ctrl).Yaw;
         const float rad = yawDeg * 0.0174532925f;
         fx = std::cos(rad);
         fy = std::sin(rad);

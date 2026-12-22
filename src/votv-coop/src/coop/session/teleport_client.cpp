@@ -16,6 +16,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
 #include <cmath>
@@ -104,7 +105,7 @@ bool ApplyLocally(const ApplyArgs& args) {
     // Always update the actor + controller rotation. Without the controller's ControlRotation the
     // camera stays aimed in the old direction after the body moves.
     E::SetActorRotation(local, rot);
-    if (void* ctrl = E::GetController(local)) {
+    if (void* ctrl = ue_wrap::world_identity::LocalController()) {
         E::SetControlRotation(ctrl, rot);
     }
     UE_LOGI("teleport_client: applied (local=%p path=%s loc=(%.0f,%.0f,%.0f) rot=(p=%.1f y=%.1f r=%.1f))",

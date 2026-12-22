@@ -61,6 +61,7 @@
 #include "coop/items/player_inventory_sync.h"  // TakeJoinPlacement: where the join's appearance goes
 #include "coop/session/teleport_client.h"  // the checkpoint join spawn (the client pawn-Set edge)
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/daynightcycle.h"  // ReadSavedTime: the day that picks the start point
 
 #include <array>
@@ -83,7 +84,6 @@ namespace P = ue_wrap::profile;
 // is unsafe.
 ue_wrap::CachedObjRef g_netLocal;
 // The cached controller for the same pawn (two dispatches saved per tick); reset with g_netLocal.
-ue_wrap::CachedObjRef g_netLocalController;
 
 // Connected-state edge detectors, file-scope so a session restart resets them explicitly. The
 // aggregate flag gates the global OnDisconnect calls (session-wide state); the per-slot flags let
@@ -642,7 +642,7 @@ void Tick(coop::net::Session& session) {
         coop::subsystems::TickGameplay(session, isConnected, isHost, g_fleeing);
     }
 
-    if (g_netLocal.Raw() && !g_netLocal.Alive()) { g_netLocal.Reset(); g_netLocalController.Reset(); }
+    if (g_netLocal.Raw() && !g_netLocal.Alive()) g_netLocal.Reset();
     if (!g_netLocal.Raw()) {
         g_netLocal.Set(localNow);  // resolved once at the top of this tick
         // The join spawn: a client appearance is placed by us, not left at the transferred save's
@@ -735,11 +735,6 @@ void Tick(coop::net::Session& session) {
                 }
             }
         }
-        // Re-resolve the controller only when missing or invalidated (it is stable between possess
-        // events); ~120 dispatches a second saved at the ~60 Hz pump.
-        if (g_netLocalController.Raw() && !g_netLocalController.Alive()) g_netLocalController.Reset();
-        if (!g_netLocalController.Raw())
-            g_netLocalController.Set(ue_wrap::engine::GetController(g_netLocal.Raw()));
         // The one-shot install of the per-subsystem observers (idempotent).
         { PP::Scope _s{PP::Bucket::InstallObs}; coop::subsystems::Install(session); }
         // The outbound local streams (coop/local_streams). A joining client's pawn is parked and
@@ -753,7 +748,7 @@ void Tick(coop::net::Session& session) {
                    : (IsWorldSettled() &&
                       coop::join_membership_sweep::HasLoadTailQuiesced());
         if (poseAuthoritative)
-            coop::local_streams::Tick(session, g_netLocal.Raw(), g_netLocalController.Raw());
+            coop::local_streams::Tick(session, g_netLocal.Raw(), ue_wrap::world_identity::LocalController());
     }
 
     // The per-slot puppet drive (coop/player/puppet_drive); the worldReadyAnnounced load is

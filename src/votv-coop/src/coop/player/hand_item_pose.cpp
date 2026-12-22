@@ -7,6 +7,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <cmath>
 
@@ -58,7 +59,7 @@ bool MeasureLocalHoldRelative(void* local, void* held, float outPos[3], float ou
         !E::GetBoneWorldLocationByName(mesh, L"head", head))
         return false;
     head.Z += kHeadAnchorLiftCm;
-    void* ctl = E::GetController(local);
+    void* ctl = ue_wrap::world_identity::LocalController();   // a seated body has none of its own
     ue_wrap::FRotator view{};
     if (ctl) view = E::GetControlRotation(ctl);
     else if (!E::TryGetActorRotation(local, view)) return false;

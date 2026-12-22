@@ -15,6 +15,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/trace.h"   // LineBlockedStatDyn -- the occlusion (gray plate) check
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
 #include <array>
@@ -103,11 +104,12 @@ void Update() {
         if (!p || !p->valid()) continue;
 
         if (!pc) {
-            // First live puppet: we need the local controller to project. No local
+            // First live puppet: we need the local controller to project (this machine's, not the
+            // body's: a seated body has none, the ATV holds it). No local
             // player (e.g. at the menu) -> nothing to draw; bail to an empty snapshot.
             lp = reg.Local();
             if (!lp) break;
-            pc = E::GetController(lp);
+            pc = ue_wrap::world_identity::LocalController();
             if (!pc) break;
             if (!E::TryGetActorLocation(lp, viewer)) break;   // no viewer position: an empty snapshot, as no player
             // The occlusion trace starts at the actual VIEW camera (correct in freecam /

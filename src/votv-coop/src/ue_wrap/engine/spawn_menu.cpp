@@ -185,7 +185,7 @@ bool Open(void* localPlayer) {
     // Cursor + UI input so the rendered menu is CLICKABLE (the native open path's
     // SetInputMode_GameAndUIEx(PC, spawnmenu, ...) @12494 + show the mouse cursor). Without this the
     // menu renders but the game stays GameOnly -> no cursor, can't click a prop to spawn it.
-    if (void* pc = ue_wrap::engine::GetController(localPlayer)) {
+    if (void* pc = ue_wrap::world_identity::LocalController()) {
         static void* sWblCdo = nullptr;
         static void* sSetInputFn = nullptr;
         if (!sWblCdo) sWblCdo = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");
@@ -233,7 +233,7 @@ bool Close(void* localPlayer) {
     // block (ExecuteUbergraph_mainPlayer @11555). SetInputMode_GameOnly(APlayerController*) -- single
     // param 'PlayerController' (UMG.hpp).
     if (localPlayer) {
-        if (void* pc = ue_wrap::engine::GetController(localPlayer)) {
+        if (void* pc = ue_wrap::world_identity::LocalController()) {
             static void* sWblCdo     = nullptr;
             static void* sGameOnlyFn = nullptr;
             if (!sWblCdo) sWblCdo = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");

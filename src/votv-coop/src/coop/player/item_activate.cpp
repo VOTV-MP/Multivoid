@@ -188,8 +188,8 @@ void OnUpdateFlashlightPost(void* self, void* function, void* /*params*/) {
     if (g_echoSuppress.load(std::memory_order_acquire)) return;
 
     // Puppets are skipped: a fire on a puppet would send its state back to the peer that authored
-    // it. A controller is the local-versus-puppet discriminator.
-    if (!E::GetController(self)) return;
+    // it. By identity, not by a controller: the local body has none while it sits in an ATV.
+    if (!coop::players::Registry::Get().IsLocal(self)) return;
 
     // The state after the BP ran: the bools carry the new value. One wrapper read.
     ue_wrap::engine::MainPlayerFlashlightState fl{};
