@@ -69,6 +69,7 @@ set(VOTVCOOP_SOURCES
     src/coop/notice/hint_feed.cpp
     src/coop/notice/hint_queue.cpp
     src/coop/notice/hint_queue_selftest.cpp
+    src/coop/mod_environment/mod_environment.cpp
     src/coop/dispatch/event_feed.cpp
     src/coop/dispatch/event_dispatch_container_act.cpp
     src/coop/dispatch/event_dispatch_cremator.cpp
@@ -611,7 +612,6 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_churn_pour.cpp
     src/harness/autotest/media_drill_device.cpp
     src/harness/screenshot.cpp
-    src/harness/mod_environment.cpp
     src/harness/compat_boot.cpp
     src/harness/compat_report.cpp
     src/harness/fingerprint_capture.cpp

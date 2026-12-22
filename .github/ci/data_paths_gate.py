@@ -45,7 +45,7 @@ EXE_DIR_FILES = {
     "coop/dev/f1_tour_drill.cpp": "the F1 tour's page trigger, a rig signal",
     "l10n/l10n.cpp": "multivoid_locale, a translator's own files, read only",
     "coop/player/skin_registry.cpp": "Content/Paks/LogicMods, the game's pak tree, read only",
-    "harness/mod_environment.cpp": "Mods/mods.txt and LogicMods, a census of other mods, read only",
+    "coop/mod_environment/mod_environment.cpp": "Mods/mods.txt and LogicMods, a census of other mods, read only",
     "ue_wrap/core/game_build.cpp": "the game's main pak, read only",
 }
 

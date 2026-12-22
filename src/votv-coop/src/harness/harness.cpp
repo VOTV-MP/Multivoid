@@ -17,10 +17,10 @@
 #include "coop/config/config.h"
 #include "harness/harness_diag.h"
 #include "harness/screenshot.h"
-#include "harness/mod_environment.h"
 #include "coop/dev/freecam.h"
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
+#include "coop/mod_environment/mod_environment.h"  // Run: the census of the other mods, at boot
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
 #include "coop/props/constraint_ties.h"  // Install, posted at boot
@@ -201,11 +201,11 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // reviewed; it arms the settings-check panel at the main menu and never rewrites.
     coop::config_review::RunBootSweep();
 
-    // The census of the other mods in this process, logged and never raised to the player:
-    // file-system reads, posted so a slow disk cannot stall the boot thread. Above the scenario
-    // branch, since every scenario reaches this line; inside the autotest branch it never ran for a
-    // real player, and its own verification could not see that.
-    Post([] { harness::mod_environment::Run(); });
+    // The census of the other mods in this process: file-system reads, posted so a slow disk cannot
+    // stall the boot thread. Above the scenario branch, since every scenario reaches this line;
+    // inside the autotest branch it never ran for a real player, and its own verification could not
+    // see that.
+    Post([] { coop::mod_environment::Run(); });
 
     // The lobby heartbeat's sources (the player count, the players' links), here for the same reason:
     // the scenarios that announce a lobby do not agree on where, and an install in any one of them is

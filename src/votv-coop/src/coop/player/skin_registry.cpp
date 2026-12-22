@@ -160,7 +160,7 @@ std::vector<std::wstring> PakDirs() {
     // garbage. multivoid/ sorts first, by the manual-lane convention and dev deploys, so its
     // entries win the dedupe.
     //
-    // harness/mod_environment.cpp reads this SAME directory for the opposite question, "what is
+    // coop/mod_environment/mod_environment.cpp reads this SAME directory for the opposite question, "what is
     // here that is NOT ours". Keep the two in agreement: foreign blueprint paks sit at the top
     // level on the manual lane and one level down on the managed one.
     const std::wstring base = ue_wrap::paths::ExeDir();
