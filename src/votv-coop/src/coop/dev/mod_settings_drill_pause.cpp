@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace coop::dev::mod_settings_drill::detail::pause {
@@ -52,16 +53,17 @@ constexpr uint64_t kReadyBoundMs = 240000;
 constexpr const wchar_t* kSettingsButton = L"button_Settings";
 constexpr const wchar_t* kSwitcherMember = L"switcher_widgets";
 
-enum class Step { WaitReady, WaitMenu, Settle, Down, Up, WaitShown, Done };
+enum class Step { WaitReady, WaitMenu, Settle, Down, Up, WaitShown, Hand, Done };
 
 const char* StepWaits(Step s) {
     switch (s) {
-    case Step::WaitReady: return "the world's player, the pause menu and the watches to be up";
+    case Step::WaitReady: return "the world's player, the pause menu and the watches to be up (the server arm: its session's milestone too)";
     case Step::WaitMenu:  return "the pause menu to open after the player's Escape event";
     case Step::Settle:    return "the pause menu's Settings button to be laid out and the posted pointer to be on it";
     case Step::Down:      return "the button-down message to be posted";
     case Step::Up:        return "the button to read pressed, and the button-up message to be posted";
     case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the sections";
+    case Step::Hand:      return "the server arm";
     case Step::Done:      return "nothing";
     }
     return "?";
@@ -70,6 +72,8 @@ const char* StepWaits(Step s) {
 // Game thread only: OnFrameTail is the pump's.
 Step      g_step = Step::WaitReady;
 uint64_t  g_stepMs = 0;
+bool      g_server = false;   // the server arm is on: it judges the screen once it stands
+bool      g_ready = false;    // the server arm's session milestone was said: hosting at the host, joined at a client
 PC::Aim   g_aim;
 ue_wrap::CachedObjRef g_menu;     // the pause menu, held once it is seen so its loss is told
 
@@ -135,7 +139,24 @@ void Report(void* menu, void* shown, void* active) {
             R::CountObjectsByClass(L"ui_settings_C"));
 }
 
+// The click was handled to its end and the settings screen does not stand. A click the button lost before the release is no
+// answer about the screen; one it had is the mod's failure, whether the screen came without the sections or not at all.
+void JudgeHandledClick(void* shown, void* active) {
+    if (const char* lost = PC::LostClick()) {
+        Finish(RV::Outcome::Invalid, lost);
+        return;
+    }
+    FinishF(RV::Outcome::Fail, "a click on the Settings button was handled and the settings screen %p %s (page shown %ls, the "
+            "Settings handler seen %u times, sections built %d)", shown,
+            shown && active == shown ? "was shown without the sections" : "was not shown",
+            active ? R::ClassNameOf(active).c_str() : L"none", MS::Seen().start, MS::Built() ? 1 : 0);
+}
+
 void Tick() {
+    if (g_step == Step::Hand) {   // the server arm keeps its own bounds
+        server::Tick();
+        return;
+    }
     if (g_step == Step::Done) return;
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
@@ -151,6 +172,7 @@ void Tick() {
 
     switch (g_step) {
     case Step::WaitReady: {
+        if (g_server && !g_ready) return;   // the Escape would open the menu in a world that is still loading
         if (!coop::players::Registry::Get().Local()) return;
         void* menu = ue_wrap::ui_menu::PauseMenu();
         if (!menu) return;
@@ -239,7 +261,15 @@ void Tick() {
                     "sections were not built: %s", shown, isShown ? "was shown" : "was not shown", failure);
             return;
         }
-        if (!isShown || !MS::Built() || MS::Screen() != shown || MS::Seen().fill == 0) return;
+        if (!isShown || !MS::Built() || MS::Screen() != shown || MS::Seen().fill == 0) {
+            if (PC::ClickHandled(g_aim)) JudgeHandledClick(shown, active);
+            return;
+        }
+        if (g_server) {
+            UE_LOGI("%s: pause: the screen %p stands with the sections; the server arm takes over", kTag, shown);
+            Go(Step::Hand);
+            return;
+        }
         Report(menu, shown, active);
         const bool same = SameAsMainMenu(menu, shown);
         FinishF(RV::Outcome::Pass,
@@ -268,6 +298,14 @@ bool SendEscape() {
     return true;
 }
 
-void OnFrameTail() { Tick(); }
+void OnMilestone(const char* milestone) {
+    const std::string_view m(milestone);
+    if (m == "hosting" || m == "joined") g_ready = true;
+}
+
+void OnFrameTail(bool server) {
+    g_server = server;
+    Tick();
+}
 
 }  // namespace coop::dev::mod_settings_drill::detail::pause

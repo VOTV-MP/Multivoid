@@ -534,11 +534,13 @@ std::string ResolveString(const config_registry::StringRow& h) {
     return raw;
 }
 
-std::string ResolveStringBelowSession(const config_registry::StringRow& h) {
+std::string BelowSessionText(const config_registry::Row& row) {
     std::string raw;
-    internal::RawBelowSession(internal::LiveIniPath(), h.row, raw);
+    internal::RawBelowSession(internal::LiveIniPath(), &row, raw);
     return raw;
 }
+
+std::string ResolveStringBelowSession(const config_registry::StringRow& h) { return BelowSessionText(*h.row); }
 
 // The answering layer's own text, not a canonical print: a client resolves the same bytes through
 // the same reader as the host, so the two agree on the value.

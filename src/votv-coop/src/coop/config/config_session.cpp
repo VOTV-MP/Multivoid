@@ -164,6 +164,9 @@ bool SessionLayerPut(const Row* row, const std::string& text) {
 bool SessionLayerValue(const config_registry::StringRow& row, std::string& out) {
     return internal::SessionLayerGet(row.row, out);
 }
+bool SessionLayerValue(const config_registry::EnumRow& row, std::string& out) {
+    return internal::SessionLayerGet(row.row, out);
+}
 
 void SessionLayerEnd() {
     std::vector<const Row*> held;

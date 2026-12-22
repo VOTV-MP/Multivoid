@@ -152,10 +152,11 @@ void SessionLayerBegin(bool host);
 // running, is dropped with a warning. True when the value was held, false for either refusal. Game
 // thread (the receiver's).
 bool SessionLayerPut(const config_registry::Row* row, const std::string& text);
-// A string row's value as the SESSION layer holds it, and nothing below it: true with `out` the value when a session runs and
+// A row's value as the SESSION layer holds it, and nothing below it: true with `out` the value when a session runs and
 // its layer holds the row (on a client, once the host's row arrived), false otherwise. For a consumer that must act only on
 // what the host sent, never on this install's own runtime, environment or ini value. Any thread.
 bool SessionLayerValue(const config_registry::StringRow& row, std::string& out);
+bool SessionLayerValue(const config_registry::EnumRow& row, std::string& out);
 // The session ended: the layer empties and the role is none, logged `config: SESSION cleared`;
 // every row it held tells its subscribers, so a consumer resolves the install's own value again.
 // Any thread. Idempotent: with nothing held and no role it logs nothing.
@@ -212,6 +213,9 @@ std::string ResolveString(const config_registry::StringRow& row);
 // session it is what the host chose, where ResolveString answers what the session holds (a row the game resolves from its own
 // choice, as the holidays' "by the date", holds the resolved set there). Any thread.
 std::string ResolveStringBelowSession(const config_registry::StringRow& row);
+// The same for any row, as text: what the row holds on this install with no session layer (the runtime layer, the environment twin,
+// the ini, the default). A drill that wrote a row by its own writer puts it back from this. Any thread.
+std::string BelowSessionText(const config_registry::Row& row);
 // The text every Resolve of this row starts from: the top layer that answers, or the default as
 // text. Any thread.
 std::string EffectiveText(const config_registry::Row& row);

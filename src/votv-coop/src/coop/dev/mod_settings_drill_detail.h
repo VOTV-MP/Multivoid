@@ -11,6 +11,8 @@
 #include <optional>
 #include <string>
 
+namespace coop::net { class Session; }
+
 namespace coop::dev::mod_settings_drill::detail {
 
 inline constexpr const char* kTag = "mod-settings-drill";
@@ -54,8 +56,9 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm, or the boot's return before the
-// menu is installed, or the thanks roll left shown under its row, for the menuline arm.
-enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks };
+// menu is installed, or the thanks roll left shown under its row, for the menuline arm, or the state function kept off, for the
+// server arm.
+enum class RedArm { Off, Back, Binds, Escape, MenuLine, Thanks, Server };
 RedArm RedNow();
 
 // The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are
@@ -121,9 +124,20 @@ void OnFrameTail();
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen
 // that is shown took the sections. Once per frame tail while the arm is on. Game thread.
 namespace pause {
-void OnFrameTail();
+// `server`: the arm hands over to server::Tick once the sections stand in the screen it opened, instead of ending on the pause verdict.
+void OnFrameTail(bool server);
+// A session milestone (rig_ready.h): the server arm sends its Escape only after `hosting` (the host) or `joined` (a client).
+void OnMilestone(const char* milestone);
 // The player's Escape event, which opens the pause menu; false when the local player has no such event.
 bool SendEscape();
+}
+
+// The server arm: judges the Multiplayer: Server section in the pause menu's Settings at the host and at the client of one run, and says
+// `rig: VERDICT mod-settings-server`. Feed gives it the process's session, once per frame tail; Tick is one step, called by the pause arm
+// once the sections stand. Game thread.
+namespace server {
+void Feed(coop::net::Session* session);
+void Tick();
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail

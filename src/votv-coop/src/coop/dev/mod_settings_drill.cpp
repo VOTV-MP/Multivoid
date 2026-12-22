@@ -146,14 +146,15 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Nameplates, MenuLine };
+enum class Mode { Off, Menu, Pause, Binds, BindsPause, Profile, Headers, Nameplates, MenuLine, Server };
 
 Mode ModeNow() {
     static const Mode m = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill);
         return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
              : v == "binds_pause" ? Mode::BindsPause : v == "profile" ? Mode::Profile : v == "headers" ? Mode::Headers
-             : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine : Mode::Off;
+             : v == "nameplates" ? Mode::Nameplates : v == "menuline" ? Mode::MenuLine
+             : v == "server" ? Mode::Server : Mode::Off;
     }();
     return m;
 }
@@ -722,11 +723,14 @@ void Tick() {
 
 }  // namespace
 
-void OnFrameTail() {
+void OnMilestone(const char* milestone) { detail::pause::OnMilestone(milestone); }
+
+void OnFrameTail(coop::net::Session* session) {
     const Mode mode = ModeNow();
     if (mode == Mode::Off) return;
-    if (mode == Mode::Pause) {
-        detail::pause::OnFrameTail();
+    if (mode == Mode::Pause || mode == Mode::Server) {
+        detail::server::Feed(session);
+        detail::pause::OnFrameTail(mode == Mode::Server);
         return;
     }
     if (mode == Mode::Binds || mode == Mode::BindsPause) {
@@ -757,7 +761,7 @@ RedArm RedNow() {
     static const RedArm r = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill_red);
         return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : v == "escape" ? RedArm::Escape
-             : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : RedArm::Off;
+             : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : v == "server" ? RedArm::Server : RedArm::Off;
     }();
     return r;
 }

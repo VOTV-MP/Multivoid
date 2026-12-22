@@ -203,6 +203,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pause_menu_probe_wire.cpp
     src/coop/dev/mod_settings_drill.cpp
     src/coop/dev/mod_settings_drill_pause.cpp
+    src/coop/dev/mod_settings_drill_server.cpp
     src/coop/dev/mod_settings_drill_binds.cpp
     src/coop/dev/mod_settings_escape_probe.cpp
     src/coop/dev/mod_settings_drill_game.cpp

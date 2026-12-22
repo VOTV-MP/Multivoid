@@ -40,6 +40,9 @@ bool g_expandedBySearch = false;
 // A pass is running: a widget set from inside it is not a change, and the pass does not start another.
 bool g_applying = false;
 bool g_filling = false;
+// Dev switches of the server arm: the state function, and the config's notice of the server rows, taken away.
+bool g_devStatesOff = false;
+bool g_devRowsOff = false;
 
 // The text of the game's search box. The box counts as empty when its text is empty or is "None" in any case: the game turns the
 // text into an FName and tests it against "None" (ui_settings.cpp search()).
@@ -76,6 +79,7 @@ RowState ScopeState(const Entry& e, coop::config::SessionSide side) {
 }
 
 RowState StateOf(const Entry& e, coop::config::SessionSide side) {
+    if (g_devStatesOff) return {true, true};
     RowState own{true, true};
     return part::State(e, own) ? own : ScopeState(e, side);
 }
@@ -183,6 +187,7 @@ bool ApplyStates() {
 }
 
 void OnServerRows() {
+    if (g_devRowsOff) return;
     Section& sec = Sec();
     if (!sec.built) return;
     size_t n = 0;
@@ -221,6 +226,9 @@ void OnHideAll() {
 void SubscribeStates() { coop::config::SubscribeServerRows(&OnServerRows); }
 
 }  // namespace detail
+
+void DevStatesOff(bool off) { detail::g_devStatesOff = off; }
+void DevServerRowsOff(bool off) { detail::g_devRowsOff = off; }
 
 void RefreshStates() {
     if (Built()) detail::ApplyStates();

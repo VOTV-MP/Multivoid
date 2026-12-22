@@ -19,11 +19,14 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -416,6 +419,37 @@ std::string SectionTitle(size_t section) {
 
 void* SectionHeader(size_t section) {
     return section < SectionCount() ? detail::AreaHeader(detail::Sec().area[section].Get()) : nullptr;
+}
+
+bool SectionAreaShown(size_t section) {
+    if (section >= SectionCount()) return false;
+    const std::optional<uint8_t> v = ue_wrap::umg::WidgetVisibility(detail::Sec().area[section].Get());
+    return v && *v != 1 && *v != 2;   // ESlateVisibility Collapsed, Hidden
+}
+
+int SectionOf(const coop::config_registry::Row* row) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].row == row) return entries[i].section;
+    return -1;
+}
+
+void* SectionHead(size_t section) { return section < SectionCount() ? detail::Sec().head[section].Get() : nullptr; }
+
+std::vector<LiveRow> DevRows() {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    std::vector<LiveRow> out;
+    out.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+        void* const slot = detail::Sec().row[i].Get();
+        if (!slot) continue;
+        const std::optional<uint8_t> vis = ue_wrap::umg::WidgetVisibility(slot);
+        const std::optional<bool> enabled = ue_wrap::umg::WidgetIsEnabled(detail::Sec().ctl[i].Get());
+        out.push_back({entries[i].row, i, vis && *vis != 1 && *vis != 2, enabled && *enabled});   // ESlateVisibility Collapsed, Hidden
+    }
+    return out;
 }
 
 bool SectionAreaExpanded(size_t section) {

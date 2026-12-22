@@ -4,21 +4,30 @@
 // row of each kind (check, slider, combo, text) is changed, then Apply; PASS when the config holds each value, each Subscribe fired and
 // the game's settingsCopy stayed byte-identical. Leg 2, Back: PASS when the ini keeps the old value and the next open shows it. Leg 3,
 // Reset: PASS when check, slider and combo read their defaults and the text row keeps what was typed. `rig: VERDICT mod-settings`.
-// mod_settings_drill_red=back writes a change through at once: leg 2 must end FAIL at the Back event.
-// pause (in a world): presses the pause menu's Settings and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C shown
-// took the sections. binds and binds_pause (mod_settings_drill_binds.cpp): the voice keys in the game's Binds screen, `rig: VERDICT
-// mod-settings-binds`; the reds end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
+// pause (in a world): presses the pause menu's Settings, `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C shown took the
+// sections. binds, binds_pause (mod_settings_drill_binds.cpp): `rig: VERDICT mod-settings-binds`; reds: back (leg 2), binds, escape.
 // profile (mod_settings_drill_profile.cpp): the Profile section's skin pictures, skin and name colour picks, Apply, Reset and Back, `rig:
 // VERDICT mod-settings-profile`; its red, mod_settings_profile_red, is 1 (FAIL at Apply) or 2 (FAIL at the area's header fold).
 // headers (mod_settings_drill_headers.cpp): each header's prefix, text and cut, `rig: VERDICT mod-settings-headers (language <tag>)`.
 // nameplates (mod_settings_drill_nameplates.cpp): the Nameplates section, `rig: VERDICT mod-settings-nameplates`.
 // menuline (mod_settings_drill_menuline.cpp): multiplayer_menu_off on at the main menu, `rig: VERDICT mod-settings-menuline`.
+// server (mod_settings_drill_server.cpp): the Server section in the pause menu's Settings at a host and a client, `rig: VERDICT
+// mod-settings-server`; mod_settings_drill_red=server keeps the state function off, so the client's first judgment must FAIL.
 #pragma once
+
+namespace coop::net { class Session; }
 
 namespace coop::dev::mod_settings_drill {
 
-// Once per pump frame tail (menu and world alike): steps the drill. A latched read when the row is off. Game thread.
-void OnFrameTail();
+// Once per pump frame tail (menu and world alike): steps the drill; `session` is the process's, null with none. A latched read when
+// the row is off. Game thread.
+void OnFrameTail(coop::net::Session* session);
+
+// A session milestone (coop/session/rig_ready.h, called from its Say): the server arm sends its Escape only after `hosting` at the
+// host and `joined` at a client. The host's half changes the sleep row and the voice range and puts them back before its
+// last line, so the rig launches the client after it: --client-after "server: HOST HALF DONE". The client does not exist until
+// the host's half is over, and no later host step can reach it. Game thread.
+void OnMilestone(const char* milestone);
 
 // The menuline arm's red (a probe, exempt from RULE 2): true while that arm and mod_settings_drill_red=menuline are set.
 // multiplayer_menu::Init then returns at boot while the row hides the line, as it did before the row gated the line alone.

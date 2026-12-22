@@ -207,7 +207,7 @@ void TickFrameTail() {
     ui::mod_settings::TickProfile();
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
-    coop::dev::mod_settings_drill::OnFrameTail();
+    coop::dev::mod_settings_drill::OnFrameTail(g_session.load(std::memory_order_acquire));
     coop::dev::pause_players_drill::OnFrameTail();
     // [dev] The settings-opener drill: presses Open Settings on the browser and the code window and judges where the row lands; a
     // latched read when the row is off.

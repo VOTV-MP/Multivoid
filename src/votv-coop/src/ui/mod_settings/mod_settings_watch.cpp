@@ -13,6 +13,7 @@
 #include "mod_settings_nameplates.h"
 #include "mod_settings_profile.h"
 
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/game_thread.h"
@@ -312,6 +313,27 @@ void OnFrameTail() {
 
 void OnSectionsBuilt(Observer fn) { detail::g_built.Add(fn); }
 void OnSettingsLeft(Observer fn) { detail::g_left.Add(fn); }
+
+bool DevSetSearch(const wchar_t* text) {
+    void* const screen = Screen();
+    void* const box = screen ? ui::native_screen::DonorField(screen, L"textbox_search") : nullptr;
+    return box && calls::SetText(box, L"EditableTextBox", L"SetText", L"InText", text) &&  // deslop: allow raw-string -- the drill's typed query, never shown by us
+           calls::SetText(screen, L"ui_settings_C", detail::kMsSearch.Name(), L"Text", text);   // deslop: allow raw-string -- the same query, handed to the handler that takes it
+}
+
+bool DevPressReset() {
+    void* const screen = Screen();
+    return screen && ue_wrap::engine::CallBoundEvent(screen, detail::kMsReset.Name());
+}
+
+// The lucky button has no fact row of ours: its stub is found by its widget's name, once.
+bool DevPressLucky() {
+    void* const screen = Screen();
+    if (!screen) return false;
+    const ue_wrap::engine::BoundEventStub stub =
+        ue_wrap::engine::FindBoundEventStub(screen, L"BndEvt__ui_settings_button_lucky", L"OnButtonClickedEvent");
+    return stub.matches == 1 && ue_wrap::engine::CallBoundEvent(screen, stub.name.c_str());
+}
 
 bool DevPressBack() {
     void* const screen = Screen();

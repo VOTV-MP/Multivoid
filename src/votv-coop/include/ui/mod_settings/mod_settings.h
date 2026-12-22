@@ -117,6 +117,20 @@ size_t      SectionCount();                          // how many sections the mo
 std::string SectionTitle(size_t section);            // the header text the section is built with (the catalogue's lookup), empty out of range
 void*       SectionHeader(size_t section);           // the area's header text block, the part a player presses to fold it; null when absent
 bool        SectionAreaExpanded(size_t section);     // the area's own bIsExpanded, read live (what a player sees)
+bool        SectionAreaShown(size_t section);        // the area's own visibility is not Collapsed or Hidden, read live
+int         SectionOf(const coop::config_registry::Row* row);   // the section that holds the row's first entry, or -1
+void*       SectionHead(size_t section);             // the text block of the section's head line; null when it has none
+
+// One entry of the table as the screen shows it now, a hidden one too: its row (key and scope), its place in the table, whether its
+// slot is shown (not Collapsed or Hidden) and whether its control is enabled, both read live from the widgets. Only the entries
+// whose widgets stand. For the drill's judges, which must see what the player cannot (Snapshot lists the rows a person may change).
+struct LiveRow {
+    const coop::config_registry::Row* row;
+    size_t                            entry;
+    bool                              shown;
+    bool                              enabled;
+};
+std::vector<LiveRow> DevRows();
 
 // ---- the Profile section's skin list, for the drill ----
 
@@ -172,5 +186,18 @@ bool  DevNameplatePick(const coop::config_registry::Row* row, const std::string&
 void  DevNameplateGateOff(bool off);
 // The staged values are dropped and every widget is set from the config again, as the screen opening does.
 void  DevDropStage();
+
+// ---- the Server section, for the drill ----
+
+// Dev: while on, no row has a state of its own (every row is shown and enabled); the states apply at the next RefreshStates: the
+// instrument's control, and the server arm's red.
+void DevStatesOff(bool off);
+// Dev: while on, the config's notice that the server rows changed reaches nobody: the open screen does not follow a put.
+void DevServerRowsOff(bool off);
+// The game's search box takes `text` and its change handler runs, as typing does; empty clears it. False when it cannot be done.
+bool DevSetSearch(const wchar_t* text);
+// The screen's "I'm feeling lucky" and Reset buttons, pressed as their bound events: false when the call was refused.
+bool DevPressLucky();
+bool DevPressReset();
 
 }  // namespace ui::mod_settings
