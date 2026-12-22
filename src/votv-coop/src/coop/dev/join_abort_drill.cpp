@@ -59,11 +59,14 @@ std::atomic<bool> g_heard{false};    // inventory arm: the wait itself read the 
 bool g_announceJudged = false;  // world arm: the post-abort announce-clear check passed
 bool g_atMenu = false;          // world arm: the abort's end reached the menu with the browser
 bool g_rejoinDialed = false;    // world arm: the rejoin ConnectDirect fired
+bool g_rejoinSeen = false;      // world arm: the rejoin's join was seen active, so its end is an end
 bool g_dialed = false;          // the join was dialed from the open browser
-uint64_t g_endedMs = 0;         // inventory arm: when the ended join was first seen at the menu
+uint64_t g_endedMs = 0;         // world and inventory arms: when the ended join was first seen at the menu
 // The browser drops an open asked for longer ago than 20 s (server_browser_native's kIntentTtlMs), so one that has not shown
 // by now never will.
 constexpr uint64_t kBrowserBoundMs = 25000;
+uint64_t g_firstMs = 0;         // when the drill first looked for the browser to dial from
+constexpr uint64_t kFirstBrowserBoundMs = 60000;   // the boot to the menu lies inside this one
 std::atomic<bool> g_done{false};     // terminal: the verdict is printed, nothing more to do
 
 // Where the press on the cover stands (game thread). Closed: the arm's window has not opened. Aim: walking the pointer
@@ -74,9 +77,11 @@ Press g_press = Press::Closed;
 PC::Aim g_aim;
 uint32_t g_cancelsBefore = 0;  // the cover's Cancel count before the press
 uint32_t g_keysBefore = 0;     // the window's count of Escape and Enter before the posted Escape
-int g_waitTicks = 0;           // ticks with no button to aim at, or with the Escape posted and not taken
+int g_waitTicks = 0;           // ticks with no button to aim at, with the Escape posted and not taken, or with a taken Cancel
+int g_aimTicks = 0;            // ticks the pointer has not settled on the button
 bool g_keySeen = false;        // the window has seen the posted Escape
-// Ticks a button may be missing, or a posted Escape unseen, before the arm cannot be judged.
+// Ticks a button may be missing, a pointer unsettled, a posted Escape unseen, or a session running on after a taken
+// Cancel, before the arm cannot be judged.
 constexpr int kPressWaitTicks = 600;
 
 const char* ArmName(Arm arm) {
@@ -126,7 +131,7 @@ bool WindowOpen(Arm arm, coop::net::Session* session) {
 }
 
 // One tick of the press: Escape for the inventory arm, a posted click on the cover's Cancel for the others.
-void DrivePress(Arm arm) {
+void DrivePress(Arm arm, coop::net::Session* session) {
     switch (g_press) {
     case Press::Aim: {
         if (arm == Arm::Inventory) {
@@ -149,14 +154,23 @@ void DrivePress(Arm arm) {
             return;
         }
         switch (PC::AimAtWidget(g_aim, button)) {
-        case PC::Aimed::Wait: return;
+        case PC::Aimed::Wait:
+            if (++g_aimTicks > kPressWaitTicks)
+                PressVerdict(arm, RV::Outcome::Invalid, "the pointer never settled on the cover's Cancel");
+            return;
         case PC::Aimed::NoWindow: PressVerdict(arm, RV::Outcome::Invalid, "the game window was not found to post to"); return;
         case PC::Aimed::Covered: PressVerdict(arm, RV::Outcome::Invalid, PC::kCoveredText); return;
         case PC::Aimed::On: break;
         }
         g_cancelsBefore = JC::CancelPresses();
         if (arm == Arm::World) CW::Start(/*endAtMenu=*/true);   // every frame to the menu world is to be covered
-        if (PC::PostDown(g_aim, button) == PC::Pressed::Sent) g_press = Press::Landing;
+        switch (PC::PostDown(g_aim, button)) {
+        case PC::Pressed::Sent: g_press = Press::Landing; return;
+        case PC::Pressed::NoWindow: PressVerdict(arm, RV::Outcome::Invalid, "the press could not be posted to the game window"); return;
+        case PC::Pressed::Moved: break;
+        }
+        if (++g_aimTicks > kPressWaitTicks)
+            PressVerdict(arm, RV::Outcome::Invalid, "the cover's Cancel moved from under every aim");
         return;
     }
     case Press::Landing: {
@@ -174,16 +188,22 @@ void DrivePress(Arm arm) {
         g_pressed = true;
         PC::PostUp(g_aim);
         g_press = Press::Clicked;
+        g_waitTicks = 0;
         UE_LOGI("[JOIN-ABORT] %s: clicked the cover's Cancel", ArmName(arm));
         return;
     }
     case Press::Clicked: {
         if (JC::CancelPresses() != g_cancelsBefore) {
             g_press = Press::Taken;
+            g_waitTicks = 0;
             ui::native_pointer::Release();
             return;
         }
-        if (!PC::ClickHandled(g_aim)) return;
+        if (!PC::ClickHandled(g_aim)) {
+            if (++g_waitTicks > kPressWaitTicks)
+                PressVerdict(arm, RV::Outcome::Invalid, "the click never left the game window's queue");
+            return;
+        }
         const char* const lost = PC::LostClick();
         PressVerdict(arm, lost ? RV::Outcome::Invalid : RV::Outcome::Fail,
                      lost ? lost : "the click on the cover's Cancel did not cancel");
@@ -203,8 +223,16 @@ void DrivePress(Arm arm) {
             PressVerdict(arm, RV::Outcome::Invalid, "the posted Escape never reached the window");
         }
         return;
-    case Press::Closed:
     case Press::Taken:
+        // The session's end is judged in OnNoSession. One that runs on tells nothing, so only a bound can end it; the
+        // inventory arm has its own (OnInventoryBoundExpired).
+        if (arm == Arm::Inventory || g_atMenu || !session || !session->running()) return;
+        if (++g_waitTicks > kPressWaitTicks)
+            PressVerdict(arm, RV::Outcome::Invalid,
+                         JP::Active() ? "the cover took the Cancel and the join runs on"
+                                      : "the join completed under the press, so the Cancel only lifted the cover");
+        return;
+    case Press::Closed:
         return;
     }
 }
@@ -223,7 +251,10 @@ void OnFrameTail(coop::net::Session* session) {
     const Arm arm = WhichArm();
     if (arm == Arm::Off || g_done) return;
 
-    if (JP::Active()) g_joinSeen = true;
+    if (JP::Active()) {
+        g_joinSeen = true;
+        if (g_rejoinDialed) g_rejoinSeen = true;
+    }
 
     // The rejoin's success (world arm): the second join reaches world-ready.
     if (g_rejoinDialed && coop::net_pump::HasAnnouncedWorldReady()) {
@@ -242,10 +273,15 @@ void OnFrameTail(coop::net::Session* session) {
     }
 
     if (g_press == Press::Closed) {   // one press per run
-        if (!WindowOpen(arm, session)) return;
+        if (!WindowOpen(arm, session)) {
+            // A join that completed first leaves a running session, which OnNoSession never sees.
+            if (!g_done && g_joinSeen && !JP::Active() && session && session->running())
+                End(arm, RV::Outcome::Invalid, "the join completed before its press window opened (the host's hold is off?)");
+            return;
+        }
         g_press = Press::Aim;
     }
-    DrivePress(arm);
+    DrivePress(arm, session);
 }
 
 void OnInventoryWaitEnded(bool heard) {
@@ -278,7 +314,14 @@ void OnNoSession(bool leaving) {
         // At a menu with the browser open the drill joins as a player does, from there: the cover it presses is a
         // browser join's, and the end it judges puts the player back.
         if (!g_dialed && !g_joinSeen) {
-            if (!ui::server_browser_surface::IsOpen() || JP::Active()) return;
+            if (JP::Active()) return;
+            if (!ui::server_browser_surface::IsOpen()) {
+                const uint64_t now = ::GetTickCount64();
+                if (g_firstMs == 0) g_firstMs = now;
+                if (now - g_firstMs > kFirstBrowserBoundMs)
+                    End(arm, RV::Outcome::Invalid, "no browser opened to dial from: run the client at the menu with browser_autoopen");
+                return;
+            }
             g_dialed = true;
             if (!DialHost()) {
                 End(arm, RV::Outcome::Invalid, "the dial from the open browser was not accepted");
@@ -333,7 +376,6 @@ void OnNoSession(bool leaving) {
             return;
         }
         if (!ui::server_browser_surface::IsOpen()) {
-            if (arm != Arm::Inventory) return;
             const uint64_t now = ::GetTickCount64();
             if (g_endedMs == 0) g_endedMs = now;
             if (now - g_endedMs < kBrowserBoundMs) return;
@@ -369,9 +411,13 @@ void OnNoSession(bool leaving) {
     // Then dial the host again (once), as rehost_rejoin does; the pass is the second world-ready, noted
     // in OnFrameTail. The start it queues is drained by the play loop's no-session block.
     if (!g_rejoinDialed) {
-        DialHost();
         g_rejoinDialed = true;
+        if (!DialHost()) End(arm, RV::Outcome::Fail, "the second join was refused at the dial");
+        return;
     }
+    // The first join from this very browser was accepted and got into the world, so one that ends short of it is the
+    // abort's work.
+    if (g_rejoinSeen && !JP::Active()) End(arm, RV::Outcome::Fail, "the second join ended before its world");
 }
 
 }  // namespace coop::dev::join_abort_drill
