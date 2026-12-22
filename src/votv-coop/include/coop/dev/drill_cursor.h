@@ -4,7 +4,8 @@
 // the OS (FWindowsCursor::GetPosition -> user32!GetCursorPos), stays where the hand left it. A button completes a click only
 // while hovered at the release: the posted press and release reached OnPressed and OnReleased and OnClicked never fired.
 // This detours GetCursorPos so that, while ui/native_pointer holds a drill's point, the engine is told that point (client
-// pixels turned to screen pixels on the game window); otherwise the OS answers. SetCursorPos is never called and the real
+// pixels turned to screen pixels on the game window); otherwise the OS answers. WindowFromPoint is answered the same way at that
+// point, so a window of the person's that lies over the game does not take the hover. SetCursorPos is never called and the real
 // cursor never moves. Behind its own config row (`drill_cursor`, default off). Nothing in ui/ knows this exists.
 
 #pragma once
