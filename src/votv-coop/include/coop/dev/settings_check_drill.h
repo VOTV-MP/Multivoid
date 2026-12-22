@@ -8,10 +8,11 @@
 //      the other lines as comments, and every line it had.
 //   d  a posted click on Back: no dialog, and multivoid.ini is as it was.
 //   e  the findings just answered do not open it again, and the answer stands in multivoid.ini (settings_told).
-//   f  one of them changed: it opens.
+//   f  one of them changed: it opens; a posted Enter does nothing, a posted Escape answers it.
 //   g  with another dialog up it waits, and shows once that one is answered.
+//   h  a password written twice: the dialog does not show it, and another password does not change the kept answer.
 // It asks the runner for a picture in b and in c, and says `rig: VERDICT settings-check PASS|FAIL|INVALID`. The row is
-// off|on|red; red makes the tidy leave the differing duplicate, which fails c.
+// off|on|red; red makes the tidy leave the differing duplicate, which fails c; the steps after c have no red.
 
 #pragma once
 

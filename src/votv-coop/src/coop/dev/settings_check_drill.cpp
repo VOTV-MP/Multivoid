@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/config/config_review.h"
 #include "coop/dev/drill_cursor.h"
+#include "coop/dev/game_window.h"
 #include "coop/dev/menu_proceed.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
@@ -17,6 +18,7 @@
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ui/native_dialog.h"
+#include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/native_surface.h"
 #include "ui/settings_check_dialog.h"
@@ -39,6 +41,7 @@ namespace {
 namespace CF = coop::config;
 namespace CR = coop::config_review;
 namespace GT = ue_wrap::game_thread;
+namespace GW = coop::dev::game_window;
 namespace ND = ui::native_dialog;
 namespace PC = coop::dev::posted_click;
 namespace REG = coop::config_registry;
@@ -73,6 +76,13 @@ constexpr const char* kBroken =
 constexpr const char* kChanged =
     "net.nick=drill_first\n"
     "net.nick=drill_third\n";
+// A password written twice, and the same with another second one.
+constexpr const char* kSecret =
+    "net.lobby_password=drill_secret_a\n"
+    "net.lobby_password=drill_secret_b\n";
+constexpr const char* kSecretChanged =
+    "net.lobby_password=drill_secret_a\n"
+    "net.lobby_password=drill_secret_c\n";
 // What the sweep must find in kBroken, and in nothing else: any other finding is the install's own, and the drill
 // could not tell the dialog's answer to its file from its answer to that.
 const char* const kBrokenFindings = "duplicate:net.nick invalid:freecam unknown:browser_native unknown:settings_drill_typo";
@@ -256,6 +266,18 @@ bool Answer(const char* leg) {
     return true;
 }
 
+// A posted key the window has seen and the game thread has acted on; the caller judges its effect.
+bool Key(unsigned vk) {
+    if (!WaitUntil("the dialog to take keys", [] { return ND::TakesClicks(); })) return false;
+    const uint32_t before = ui::native_keys::ModalKeysSeen();
+    if (!Q([vk] { return GW::PostKeyPress(vk); }))
+        return End(RV::Outcome::Invalid, "the game window was not found to post a key to");
+    if (!WaitUntil("the posted key to reach the window", [before] { return ui::native_keys::ModalKeysSeen() != before; }))
+        return false;
+    Drain();
+    return true;
+}
+
 // Where a line stands in the tidied file.
 enum class Where { Live, Comment, Lost };
 
@@ -374,8 +396,20 @@ bool Steps() {
     // f: one finding changed.
     if (!Write(kChanged, "duplicate:net.nick") || !Recheck()) return false;
     if (!Open()) return End(RV::Outcome::Fail, "(f) changed findings opened no dialog");
-    if (!Answer("(f)")) return false;
     Held("(f) changed findings opened it");
+
+    // The keys on it: Enter must not rewrite a file, Escape answers as Back does.
+    if (!WaitShown()) return false;
+    const std::vector<std::string> before = Body();
+    if (!Key(VK_RETURN)) return false;
+    if (!ReadBytes(DrillPath(), now)) return End(RV::Outcome::Invalid, "the drill's file could not be read after Enter");
+    if (!Open() || Body() != before || now != kChanged)
+        return End(RV::Outcome::Fail, "(f) Enter closed the dialog, changed it or rewrote the file");
+    if (!Key(VK_ESCAPE)) return false;
+    if (Open()) return End(RV::Outcome::Fail, "(f) Escape left the dialog open");
+    if (!Recheck()) return false;
+    if (Open()) return End(RV::Outcome::Fail, "(f) the findings answered with Escape opened the dialog again");
+    Held("(f) Enter did nothing and Escape answered it");
 
     // g: behind another dialog.
     Q([] { OpenSample(); return true; });
@@ -389,7 +423,19 @@ bool Steps() {
     if (Q([] { return ND::IsOpen(kSample); })) return End(RV::Outcome::Invalid, "(g) the sample dialog did not close");
     if (!WaitShown()) return false;
     if (!Holds(Body(), "net.nick")) return End(RV::Outcome::Fail, "(g) the settings check did not show after the other dialog");
-    return Answer("(g)");
+    if (!Answer("(g)")) return false;
+    Held("(g) it waited behind another dialog");
+
+    // h: a password.
+    if (!Write(kSecret, "duplicate:net.lobby_password") || !Recheck()) return false;
+    if (!Open()) return End(RV::Outcome::Fail, "(h) a password written twice opened no dialog");
+    if (!WaitShown()) return false;
+    if (Holds(Body(), "drill_secret")) return End(RV::Outcome::Fail, "(h) the dialog shows the password");
+    if (!Answer("(h)")) return false;
+    if (!Write(kSecretChanged, "duplicate:net.lobby_password") || !Recheck()) return false;
+    if (Open()) return End(RV::Outcome::Fail, "(h) the answer kept in multivoid.ini follows the password");
+    Held("(h) neither the dialog nor the kept answer holds the password");
+    return true;
 }
 
 }  // namespace
