@@ -58,13 +58,16 @@ bool Tidyable(const CR::Row& r) {
 }
 
 // The findings that may open the dialog, as the short hash settings_told holds: sorted, so their order in the file does
-// not matter, and hashed, since a value can be private. Empty when there is none.
+// not matter. A value goes in as a log may show it: the row stands in multivoid.ini and a bug report copies it, and a
+// short password can be guessed back from its hash. So a password changed to another wrong one is not told again.
+// Empty when there is none.
 std::string HashOf(const std::vector<CR::Row>& rows) {
     std::vector<std::string> lines;
     for (const CR::Row& r : rows) {
         if (Retired(r)) continue;
-        std::string value = r.value;
-        for (const std::string& v : r.values) value += v + '|';
+        const REG::Row* const row = REG::FindRow(r.key.c_str());
+        std::string value = REG::ValueForLog(row, r.value);
+        for (const std::string& v : r.values) value += REG::ValueForLog(row, v) + '|';
         if (r.type == CR::Row::Type::IniUnreadable) value = coop::config::IniFaultWords(r.fault);
         lines.push_back(std::to_string(static_cast<int>(r.type)) + '|' + r.key + '|' + value);
     }
