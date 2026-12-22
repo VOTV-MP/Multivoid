@@ -2247,6 +2247,9 @@ msgstr "[[The host has not allowed cheats.]]"
 msgid "The host has not allowed you to use the printer"
 msgstr "[[The host has not allowed you to use the printer]]"
 
+msgid "The host has not given you the Sandbox menu."
+msgstr "[[The host has not given you the Sandbox menu.]]"
+
 msgid "The host has turned the Sandbox menu off."
 msgstr "[[The host has turned the Sandbox menu off.]]"
 

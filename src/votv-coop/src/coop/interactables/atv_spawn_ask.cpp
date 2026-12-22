@@ -95,7 +95,7 @@ const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, char* detail, size_t 
     if (!CheatMirrorOff() && !coop::session::local_grants::Has(coop::permissions::grants::Projected::SandboxMenu)) {
         ++g_refusedHereCheat;
         std::snprintf(detail, detailCap, "the host has not given this player the Sandbox menu");
-        return l10n::T("The host has not allowed cheats.");
+        return l10n::T("The host has not given you the Sandbox menu.");
     }
     ue_wrap::FVector at{};
     void* const body = coop::players::Registry::Get().Local();
@@ -223,8 +223,8 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
         hint = l10n::T("Wait a moment before placing another.");
     } else if (!HostCheatCheckOff() && !coop::cheats::rights::SenderMayUseMenu(session, static_cast<uint8_t>(slot))) {
         ++g_refusedCheat;
-        why = "the host has not let it use cheats";
-        hint = l10n::T("The host has not allowed cheats.");
+        why = "the host has not given it the Sandbox menu";
+        hint = l10n::T("The host has not given you the Sandbox menu.");
     } else if (!Finite(p)) {
         why = "the place is not finite";
     } else if (!body || !E::TryGetActorLocation(body, at)) {

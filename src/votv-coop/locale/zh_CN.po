@@ -3440,7 +3440,7 @@ msgstr "房主终止了你对 %s 的使用。"
 msgid "The host has no randomness to challenge with."
 msgstr "房主没有可用于质询的随机数。"
 
-#: src/coop/cheats/cheat_request.cpp src/coop/interactables/atv_spawn_ask.cpp src/ui/player_tools_pane.cpp
+#: src/coop/cheats/cheat_request.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "The host has not allowed cheats."
 msgstr "房主没有允许作弊。"
@@ -3449,6 +3449,11 @@ msgstr "房主没有允许作弊。"
 #, fuzzy
 msgid "The host has not allowed you to use the printer"
 msgstr "房主没有允许你使用打印机"
+
+#: src/coop/cheats/sandbox_gate.cpp src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
+msgid "The host has not given you the Sandbox menu."
+msgstr "房主没有给你沙盒菜单。"
 
 #: src/coop/cheats/sandbox_gate.cpp
 #, fuzzy

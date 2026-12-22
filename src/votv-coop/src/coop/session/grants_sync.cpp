@@ -126,6 +126,8 @@ void HostTick(Session& session) {
         if (session.SendReliableToSlot(slot, ReliableKind::PermissionGrants, &p, sizeof(p))) {
             sent = bits;
             UE_LOGI("grants: sent bits=0x%08x to slot %d", bits, slot);
+        } else {
+            sent.reset();   // the client still holds the bits of before: an empty memory is sent again next tick
         }
     }
 }

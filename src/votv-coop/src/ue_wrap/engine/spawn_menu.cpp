@@ -6,6 +6,7 @@
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/engine/engine.h"      // GetController -- the local player's PlayerController for input mode
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflected_offset.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -126,20 +127,11 @@ bool Open(void* localPlayer) {
     }
 
     // The vanilla open guard: the game's own open block no-ops when `activeInterface` is valid,
-    // another UI being up. Honour it so we never stack the spawn menu over another menu. The
-    // reflection offset is cached; a miss just skips the guard.
-    {
-        static int32_t sActiveIfaceOff = -2;
-        if (sActiveIfaceOff == -2) sActiveIfaceOff = R::FindPropertyOffset(R::ClassOf(localPlayer), L"activeInterface");
-        if (sActiveIfaceOff >= 0) {
-            void* iface = *reinterpret_cast<void* const*>(
-                reinterpret_cast<const uint8_t*>(localPlayer) + sActiveIfaceOff);
-            if (iface) {
-                UE_LOGW("spawn_menu::Open: mainPlayer.activeInterface is SET (%p) -- another UI is "
-                        "open; not opening the spawn menu over it (close it first)", iface);
-                return false;
-            }
-        }
+    // another UI being up. Honour it so we never stack the spawn menu over another menu.
+    if (InterfaceUp(localPlayer)) {
+        UE_LOGW("spawn_menu::Open: another UI is open (mainPlayer.activeInterface is valid); not opening the spawn "
+                "menu over it (close it first)");
+        return false;
     }
 
     // Two routes into the game's own open path are dead ends, so this opens the menu directly.
@@ -220,6 +212,13 @@ bool Open(void* localPlayer) {
 bool IsOpen() { return g_open.load(std::memory_order_acquire); }
 
 bool Visible() { return Shown(ReadVis(FindSpawnMenuWidget())); }
+
+bool InterfaceUp(void* localPlayer) {
+    const int32_t off = reflected_offset::MainPlayer_activeInterface();
+    if (!localPlayer || off < 0) return false;
+    void* const iface = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(localPlayer) + off);
+    return iface && R::IsLive(iface);
+}
 
 bool Close(void* localPlayer) {
     SetOpen(false);

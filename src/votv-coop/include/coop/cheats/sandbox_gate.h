@@ -1,8 +1,10 @@
 // coop/cheats/sandbox_gate.h -- CLIENT: a player without the host's right does not use the Sandbox menu. The one owner
 // of the cancels: the spawn menu's key, its click, the cheat menu's key and the toolgun's two uses, each the game's own
 // function refused at the script gate, and a menu already open is closed when the right goes. The right is the grants
-// bit the host sends (coop/session/local_grants); this machine judges neither the host's setting nor the world's mode,
-// and the host still judges what reaches it. Game thread.
+// bit the host sends (coop/session/local_grants); this machine judges neither the host's setting nor the world's mode.
+// The spawn menu's key is refused only where the game itself would open the menu; the cheat menu's key is refused for
+// every client. These are refusals inside the player's own game: a changed client is not covered. The dev red arm
+// sandbox_gate_break acts only in a process the test rig started. Game thread.
 
 #pragma once
 

@@ -3478,7 +3478,7 @@ msgstr "Хост прекратил ваше использование: %s."
 msgid "The host has no randomness to challenge with."
 msgstr "У хоста нет случайных данных для проверочного запроса."
 
-#: src/coop/cheats/cheat_request.cpp src/coop/interactables/atv_spawn_ask.cpp src/ui/player_tools_pane.cpp
+#: src/coop/cheats/cheat_request.cpp src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "The host has not allowed cheats."
 msgstr "Хост не разрешил читы."
@@ -3487,6 +3487,11 @@ msgstr "Хост не разрешил читы."
 #, fuzzy
 msgid "The host has not allowed you to use the printer"
 msgstr "Хост не разрешил вам пользоваться принтером"
+
+#: src/coop/cheats/sandbox_gate.cpp src/coop/interactables/atv_spawn_ask.cpp
+#, fuzzy
+msgid "The host has not given you the Sandbox menu."
+msgstr "Хост не дал вам меню песочницы."
 
 #: src/coop/cheats/sandbox_gate.cpp
 #, fuzzy

@@ -52,9 +52,17 @@ uint32_t g_refusals[static_cast<size_t>(Route::Count)] = {};
 void Count(Route route) { ++g_refusals[static_cast<size_t>(route)]; }
 
 // The dev red arm (sandbox_gate_break): the one refusal it names is left out, and the rights drill's step for it must
-// fail.
+// fail. It acts only in a process the test rig started, which carries the run's epoch: a player's ini line alone
+// removes no refusal.
 bool Broken(const char* route) {
-    static const std::string broken = coop::config::ResolveEnum(coop::config_registry::rows::sandbox_gate_break);
+    static const std::string broken = [] {
+        std::string v = coop::config::ResolveEnum(coop::config_registry::rows::sandbox_gate_break);
+        if (v != "none" && coop::config::ReadEnv("VOTVCOOP_CAN_EPOCH").empty()) {
+            UE_LOGW("sandbox_gate: sandbox_gate_break=%s is ignored outside a process the test rig started", v.c_str());
+            v = "none";
+        }
+        return v;
+    }();
     return broken == route;
 }
 
@@ -72,32 +80,37 @@ void Say(const char* line, uint64_t& saidAt) {
     coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);
 }
 
-// Until the host's first bits arrive the refusal is silent: the host has said nothing yet.
-void SayMenuOff() {
+// A hint about the menu's right. Until the host's first bits arrive the refusal is silent: the host has said nothing yet.
+void SayAboutMenu(const char* line) {
     if (LG::AppliedSerial() != coop::net::session_serial::Current()) return;
-    Say(l10n::T("The host has turned the Sandbox menu off."), g_saidMenu);
+    Say(line, g_saidMenu);
 }
 
-// Whether the game itself would open one of its two menus on this key press: where it would not, there is nothing to
-// refuse and nothing to say.
-bool GameWouldOpen() {
+void SayMenuOff() { SayAboutMenu(l10n::T("The host has turned the Sandbox menu off.")); }
+
+// The game's own cheat gate, which both of its key handlers ask before they open a menu.
+bool GameAllowsCheats() {
     bool allowed = false;
     return ue_wrap::game_mode::CheatsAllowed(allowed) && allowed;
 }
 
-sg::Verdict OnMenuKey(const sg::Call&) {
-    if (!Refused() || !GameWouldOpen() || Broken("key")) return sg::Verdict::Run;
+// The spawn menu's handler opens nothing while another interface is up or the cheat gate is shut: there is then nothing
+// to refuse and nothing to say (mainPlayer.cpp, Label_12077).
+sg::Verdict OnMenuKey(const sg::Call& c) {
+    if (!Refused() || ue_wrap::spawn_menu::InterfaceUp(c.object) || !GameAllowsCheats() || Broken("key"))
+        return sg::Verdict::Run;
     Count(Route::MenuKey);
     SayMenuOff();
     UE_LOGI("sandbox_gate: the spawn menu's key is refused");
     return sg::Verdict::Cancel;
 }
 
-// The cheat menu stays shut for every client: most of its buttons change only this player's own copy of the world.
+// The cheat menu stays shut for every client, whatever the game's own gate says: most of its buttons change only this
+// player's own copy of the world. The hint is said only where that gate is open.
 sg::Verdict OnCheatKey(const sg::Call&) {
-    if (!ClientSession() || !GameWouldOpen() || Broken("cheatkey")) return sg::Verdict::Run;
+    if (!ClientSession() || Broken("cheatkey")) return sg::Verdict::Run;
     Count(Route::CheatKey);
-    Say(l10n::T("The cheat menu works only for the host in co-op."), g_saidCheat);
+    if (GameAllowsCheats()) Say(l10n::T("The cheat menu works only for the host in co-op."), g_saidCheat);
     UE_LOGI("sandbox_gate: the cheat menu's key is refused");
     return sg::Verdict::Cancel;
 }
@@ -121,7 +134,7 @@ sg::Verdict OnGunUse(const sg::Call& c) {
     }
     if (JudgedByTheHost(tools.picked) && (!tools.pending || JudgedByTheHost(tools.pending))) return sg::Verdict::Run;
     Count(Route::Gun);
-    SayMenuOff();
+    SayAboutMenu(l10n::T("The host has not given you the Sandbox menu."));
     UE_LOGI("sandbox_gate: the toolgun's use is refused");
     return sg::Verdict::Cancel;
 }
