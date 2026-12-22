@@ -19,6 +19,7 @@
 #include "harness/screenshot.h"
 #include "coop/dev/freecam.h"
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
+#include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/mod_environment/mod_environment.h"  // Run: the census of the other mods, at boot
 #include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
@@ -690,6 +691,7 @@ void Start() {
     // menu scenario). If it is not there yet, the frame tail's Tick finds it. Called once here,
     // before the timeline thread that drives the pump exists, so Tick's state has one writer at a time.
     coop::input::game_window_proc::Tick();
+    coop::dev::join_minimized_drill::OnBoot();  // [dev] the window it minimizes is known here, before its first frame
 
     auto* scenario = new std::string(cfg::ReadScenario());
     if (HANDLE t = ::CreateThread(nullptr, 0, TimelineThread, scenario, 0, nullptr)) {

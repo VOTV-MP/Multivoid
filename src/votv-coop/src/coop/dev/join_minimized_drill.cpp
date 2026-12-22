@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/game_window.h"
+#include "coop/input/game_window_proc.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/world_load_episode.h"
 #include "harness/autotest.h"
@@ -37,9 +38,10 @@ bool IsEnabled() {
 
 enum class Stage { Minimize, Join, Lift, Done };
 
-// Game thread, except g_joined (set by the milestone, which any thread may say).
+// Game thread, except g_joined (set by the milestone, which any thread may say) and g_asked (the boot thread's).
 Stage g_stage = Stage::Minimize;
 HWND g_minimized = nullptr;  // the window last minimized: a recreated window is minimized again
+std::atomic<HWND> g_asked{nullptr};  // the window the boot asked to minimize, before any tick
 int g_reasserts = 0;         // times the same window was found restored during the join and minimized again
 int g_liftTicks = 0;         // ticks since the join completed with the cover still held
 std::atomic<bool> g_joined{false};
@@ -50,6 +52,20 @@ void Finish(coop::rig_verdict::Outcome outcome, const char* why) {
 }
 
 }  // namespace
+
+void OnBoot() {
+    if (!IsEnabled() || !harness::autotest::IsClientRole()) return;
+    HWND const hwnd = static_cast<HWND>(coop::input::game_window_proc::Hwnd());
+    if (!hwnd) {
+        UE_LOGW("join-minimized: no game window at boot; the first tick looks for it");
+        return;
+    }
+    // Asked, not sent: the window's own thread is loading and takes it with its next messages, which the engine pumps
+    // ahead of the frame it draws.
+    ::ShowWindowAsync(hwnd, SW_MINIMIZE);
+    g_asked.store(hwnd, std::memory_order_release);
+    UE_LOGI("join-minimized: asked HWND=%p to minimize at boot", hwnd);
+}
 
 void OnMilestone(const char* milestone) {
     if (!IsEnabled() || !milestone || std::strcmp(milestone, "joined") != 0) return;
@@ -80,7 +96,8 @@ void OnFrameTail() {
         }
         ::ShowWindow(hwnd, SW_MINIMIZE);
         g_minimized = hwnd;
-        UE_LOGI("join-minimized: minimized HWND=%p, no frame presented yet", hwnd);
+        UE_LOGI("join-minimized: minimized HWND=%p, no frame presented yet (asked at boot: %s)", hwnd,
+                g_asked.load(std::memory_order_acquire) == hwnd ? "yes" : "no");
         g_stage = Stage::Join;
         return;
 

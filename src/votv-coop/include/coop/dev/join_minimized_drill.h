@@ -14,9 +14,12 @@
 
 namespace coop::dev::join_minimized_drill {
 
-// Minimize the game window once it exists, hold it minimized through the join, judge at the first tick after
-// the join completed, then wait for the cover. From harness::pump::TickFrameTail, after the cover's own tick.
-// Game thread.
+// Ask the game window to minimize, seconds before its first frame: at the first tick the frame and the minimize race.
+// From the harness's boot, once the window is found and before the thread that drives the pump exists.
+void OnBoot();
+
+// Hold the window minimized through the join, judge at the first tick after the join completed, then wait for the
+// cover. From harness::pump::TickFrameTail, after the cover's own tick. Game thread.
 void OnFrameTail();
 
 // Every readiness milestone the rig is told (coop/session/rig_ready.h); `joined` marks the join complete.
