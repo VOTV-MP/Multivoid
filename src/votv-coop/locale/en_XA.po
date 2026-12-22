@@ -317,10 +317,18 @@ msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "[[%1$s, %2$s and %3$s joined the game]]"
 
 #, c-format
+msgid "%1$s, and %2$d more"
+msgstr "[[%1$s, and %2$d more]]"
+
+#, c-format
 msgid "%1$s: %2$llu file, %3$s"
 msgid_plural "%1$s: %2$llu files, %3$s"
 msgstr[0] "[[%1$s: %2$llu file, %3$s]]"
 msgstr[1] "[[%1$s: %2$llu files, %3$s]]"
+
+#, c-format
+msgid "%1$s: %2$s"
+msgstr "[[%1$s: %2$s]]"
 
 #, c-format
 msgid "%1$u / %2$u objects"
@@ -503,6 +511,9 @@ msgstr "[[Add points]]"
 msgid "Administration"
 msgstr "[[Administration]]"
 
+msgid "All of them are the game's defaults."
+msgstr "[[All of them are the game's defaults.]]"
+
 msgid "Allow other builds"
 msgstr "[[Allow other builds]]"
 
@@ -649,6 +660,10 @@ msgstr "[[Careful]]"
 msgid "Change the voice keys in Settings, under Binds."
 msgstr "[[Change the voice keys in Settings, under Binds.]]"
 
+#, c-format
+msgid "Changed from the game's defaults: %s."
+msgstr "[[Changed from the game's defaults: %s.]]"
+
 msgid "Chat"
 msgstr "[[Chat]]"
 
@@ -684,6 +699,9 @@ msgstr "[[Click to assign a keybind to this event.]]"
 
 msgid "Clock"
 msgstr "[[Clock]]"
+
+msgid "Co-op rules"
+msgstr "[[Co-op rules]]"
 
 #, c-format
 msgid "Code %s. Include it in a bug report."
@@ -1008,6 +1026,9 @@ msgstr "[[Game code (custom list)]]"
 msgid "Game code (public list)"
 msgstr "[[Game code (public list)]]"
 
+msgid "Game rules"
+msgstr "[[Game rules]]"
+
 msgid "Gamemode:"
 msgstr "[[Gamemode:]]"
 
@@ -1244,6 +1265,14 @@ msgstr "[[Mod language]]"
 
 msgid "Mode"
 msgstr "[[Mode]]"
+
+#, c-format
+msgid "Mode: %s. The host changes these in Start game, before the world is loaded."
+msgstr "[[Mode: %s. The host changes these in Start game, before the world is loaded.]]"
+
+#, c-format
+msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr "[[Mode: %s. You change these in Start game, before the world is loaded.]]"
 
 msgid "More custom content is offered -- F1 > Custom content > From servers"
 msgstr "[[More custom content is offered -- F1 > Custom content > From servers]]"
@@ -1591,6 +1620,9 @@ msgstr "[[Players (%1$d/%2$d)]]"
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "[[Please describe what happened (at least 20 characters).]]"
 
+msgid "Point at a rule to read what it does."
+msgstr "[[Point at a rule to read what it does.]]"
+
 #, c-format
 msgid "Points: %d"
 msgstr "[[Points: %d]]"
@@ -1734,6 +1766,9 @@ msgstr "[[Rule]]"
 
 msgid "Rules"
 msgstr "[[Rules]]"
+
+msgid "Rules of this world"
+msgstr "[[Rules of this world]]"
 
 msgid "Sandbox"
 msgstr "[[Sandbox]]"
@@ -2190,8 +2225,14 @@ msgstr "[[The host allows %d players.]]"
 msgid "The host banned you."
 msgstr "[[The host banned you.]]"
 
+msgid "The host can change these in Settings at any time."
+msgstr "[[The host can change these in Settings at any time.]]"
+
 msgid "The host cannot run that right now."
 msgstr "[[The host cannot run that right now.]]"
+
+msgid "The host changes these in Start game, before the world is loaded."
+msgstr "[[The host changes these in Start game, before the world is loaded.]]"
 
 msgid "The host closed the connection."
 msgstr "[[The host closed the connection.]]"
@@ -2682,6 +2723,9 @@ msgstr "[[Waiting for the %s list...]]"
 msgid "Waiting for the host to capture its world"
 msgstr "[[Waiting for the host to capture its world]]"
 
+msgid "Waiting for the host's settings."
+msgstr "[[Waiting for the host's settings.]]"
+
 msgid "Waiting for the host's world"
 msgstr "[[Waiting for the host's world]]"
 
@@ -2751,6 +2795,9 @@ msgstr "[[With stats]]"
 msgid "World"
 msgstr "[[World]]"
 
+msgid "World rules"
+msgstr "[[World rules]]"
+
 msgid "Wrong password."
 msgstr "[[Wrong password.]]"
 
@@ -2784,6 +2831,9 @@ msgstr "[[You are too far from that.]]"
 msgid "You are too far from the printer."
 msgstr "[[You are too far from the printer.]]"
 
+msgid "You can change these in Settings at any time."
+msgstr "[[You can change these in Settings at any time.]]"
+
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr "[[You can play anyway. This message will not show again for this game version.]]"
 
@@ -2798,6 +2848,9 @@ msgstr "[[You can't see that from there]]"
 
 msgid "You cannot draw on this board from here."
 msgstr "[[You cannot draw on this board from here.]]"
+
+msgid "You change these in Start game, before the world is loaded."
+msgstr "[[You change these in Start game, before the world is loaded.]]"
 
 msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr "[[You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these.]]"
@@ -3416,6 +3469,10 @@ msgstr "[[Dismiss]]"
 msgctxt "hud"
 msgid "OK"
 msgstr "[[OK]]"
+
+msgctxt "list separator"
+msgid ", "
+msgstr "[[, ]]"
 
 msgctxt "master tab"
 msgid "Custom"

@@ -21,6 +21,7 @@
 #include "ui/pause_players/pause_players_pool.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ui/skin_thumbs.h"
+#include "ui/world_rules_window.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -272,6 +273,11 @@ void OnBackClicked(void*, void*) {
     ClosePage("back");
 }
 
+void OnRulesClicked(void*, void*) {
+    Validate();
+    if (g_owner.Shown()) ui::world_rules_window::Open();
+}
+
 void OnCardClicked(void* widget, void*) {
     Validate();
     if (!g_owner.Shown()) return;
@@ -307,6 +313,7 @@ bool BuildAndAttach(void* menu) {
     }
     detail::PageHandlers h;
     h.back = &OnBackClicked;
+    h.rules = &OnRulesClicked;
     h.cardClicked = &OnCardClicked;
     h.cardHovered = &OnCardHovered;
     h.cardUnhovered = &OnCardUnhovered;
@@ -382,6 +389,7 @@ void OnResumePost(const sg::Call& c) {
     if (!self || !g_menu.Is(self)) return;
     Validate();
     ++g_seen.resume;
+    ui::world_rules_window::Close("the pause menu closed");
     if (dev::Red("resume")) return;   // the drill's red: the close work is skipped
     ClosePage("resume");
 }
@@ -441,6 +449,7 @@ static void CaptureEnd() {
 
 void OnSessionEnd() {
     Validate();
+    ui::world_rules_window::Close("session end");
     detail::ShowButton(false);
     if (!dev::Red("sessionend")) ClosePage("session end");   // the drill's red: the switcher is not handed back
     M::Clear();
@@ -481,6 +490,7 @@ void Install() {
     if (installed) return;
     installed = true;
     M::Install();
+    ui::world_rules_window::Install();
     coop::host_code::changed.Add(&OnHostCodeChanged);
     page_state::SetPageProbes(&PageLive, &PageShown);
     coop::roster_ledger::SubscribeSkin(&OnSkin);

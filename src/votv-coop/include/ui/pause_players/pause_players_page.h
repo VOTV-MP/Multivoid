@@ -11,6 +11,7 @@ namespace ui::pause_players::detail {
 // What the page's build is given by the edges: the handlers each widget family reports to.
 struct PageHandlers {
     ue_wrap::widget_click::Handler back = nullptr;
+    ue_wrap::widget_click::Handler rules = nullptr;   // the World rules button
     ue_wrap::widget_click::Handler cardClicked = nullptr;
     ue_wrap::widget_click::Handler cardHovered = nullptr;
     ue_wrap::widget_click::Handler cardUnhovered = nullptr;
@@ -22,6 +23,7 @@ struct Page {
     void* root = nullptr;           // the UUserWidget the switcher takes
     void* column = nullptr;         // the list panel's vertical box, under the list
     void* backButton = nullptr;
+    void* rulesButton = nullptr;
     void* details = nullptr;        // the details column's box, collapsed until a pick
     void* detailsColumn = nullptr;  // its vertical box
 };

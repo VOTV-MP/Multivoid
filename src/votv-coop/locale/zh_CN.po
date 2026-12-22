@@ -389,11 +389,21 @@ msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "%1$s、%2$s 和 %3$s 加入了游戏"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "%1$s, and %2$d more"
+msgstr "%1$s，另有 %2$d 项"
+
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
 msgid "%1$s: %2$llu file, %3$s"
 msgid_plural "%1$s: %2$llu files, %3$s"
 msgstr[0] "%1$s：%2$llu 个文件，%3$s"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "%1$s: %2$s"
+msgstr "%1$s：%2$s"
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -656,6 +666,11 @@ msgstr "增加点数"
 msgid "Administration"
 msgstr "管理"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "All of them are the game's defaults."
+msgstr "全部为游戏默认值。"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Allow other builds"
@@ -791,7 +806,7 @@ msgstr "在你身处别人的游戏、且设置为「询问我」时可用。"
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "黑色雾 + eyer_C 幽灵（mainGamemode）"
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -894,6 +909,11 @@ msgstr "小心"
 msgid "Change the voice keys in Settings, under Binds."
 msgstr "在设置的「按键绑定」里更改语音按键。"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "Changed from the game's defaults: %s."
+msgstr "与游戏默认值不同：%s。"
+
 #: src/ui/fonts.cpp
 #, fuzzy
 msgid "Chat"
@@ -952,6 +972,11 @@ msgstr "点击为这个事件指定按键绑定。"
 #, fuzzy
 msgid "Clock"
 msgstr "时钟"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Co-op rules"
+msgstr "联机规则"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
@@ -1476,6 +1501,11 @@ msgstr "加入码（自定义列表）"
 msgid "Game code (public list)"
 msgstr "加入码（公开列表）"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Game rules"
+msgstr "游戏规则"
+
 #: src/ui/world_rules_panel.cpp
 msgid "Gamemode:"
 msgstr "游戏模式："
@@ -1857,6 +1887,16 @@ msgstr "模组语言"
 #, fuzzy
 msgid "Mode"
 msgstr "模式"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "Mode: %s. The host changes these in Start game, before the world is loaded."
+msgstr "模式：%s。房主在世界加载前于 Start game 中更改这些规则。"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr "模式：%s。你在世界加载前于 Start game 中更改这些规则。"
 
 #: src/ui/hud.cpp
 #, fuzzy
@@ -2403,6 +2443,11 @@ msgstr "玩家（%1$d/%2$d）"
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "请描述发生了什么（至少 20 个字符）。"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Point at a rule to read what it does."
+msgstr "将鼠标指向某条规则可查看其作用。"
+
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy, c-format
 msgid "Points: %d"
@@ -2619,6 +2664,11 @@ msgstr "规则"
 #, fuzzy
 msgid "Rules"
 msgstr "规则"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Rules of this world"
+msgstr "本世界的规则"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3350,10 +3400,20 @@ msgstr "房主允许 %d 名玩家。"
 msgid "The host banned you."
 msgstr "房主封禁了你。"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "The host can change these in Settings at any time."
+msgstr "房主可以随时在设置中更改这些。"
+
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "The host cannot run that right now."
 msgstr "房主现在无法执行这个操作。"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "The host changes these in Start game, before the world is loaded."
+msgstr "房主在世界加载前于 Start game 中更改这些规则。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4137,6 +4197,11 @@ msgstr "正在等待%s列表..."
 msgid "Waiting for the host to capture its world"
 msgstr "正在等待房主抓取它的世界"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Waiting for the host's settings."
+msgstr "正在等待房主的设置。"
+
 #: src/ui/loading_screen.cpp
 #, fuzzy
 msgid "Waiting for the host's world"
@@ -4252,6 +4317,11 @@ msgstr "与状态同行"
 msgid "World"
 msgstr "世界"
 
+#: src/ui/pause_players/pause_players_page.cpp
+#, fuzzy
+msgid "World rules"
+msgstr "世界规则"
+
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 #, fuzzy
 msgid "Wrong password."
@@ -4307,6 +4377,11 @@ msgstr "你离那个太远了。"
 msgid "You are too far from the printer."
 msgstr "你离打印机太远了。"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "You can change these in Settings at any time."
+msgstr "你可以随时在设置中更改这些。"
+
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
 msgid "You can play anyway. This message will not show again for this game version."
@@ -4331,6 +4406,11 @@ msgstr "你从那里看不到那个"
 #, fuzzy
 msgid "You cannot draw on this board from here."
 msgstr "你在这里不能在这块板子上画画。"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "You change these in Start game, before the world is loaded."
+msgstr "你在世界加载前于 Start game 中更改这些规则。"
 
 #: src/ui/mod_settings/mod_settings_server.cpp
 #, fuzzy
@@ -5306,6 +5386,12 @@ msgctxt "hud"
 msgid "OK"
 msgstr "确定"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgctxt "list separator"
+msgid ", "
+msgstr "，"
+
 #: include/coop/net/master_slots.h
 #, fuzzy
 msgctxt "master tab"
@@ -5405,13 +5491,13 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr "版本"
 
-#: src/coop/config/setting_words.cpp
+#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "Off"
 msgstr "关"
 
-#: src/coop/config/setting_words.cpp
+#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "On"

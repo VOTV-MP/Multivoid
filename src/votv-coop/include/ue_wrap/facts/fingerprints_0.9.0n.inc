@@ -904,6 +904,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"ui_settings_c", L"resume", L"ui_settings_c.resume", 0x6a2d5d90ab51fa2dull, 0x797ea84e7c03b0d2ull},
     {L"ui_signalname_c", L"executeubergraph_ui_signalname", L"ui_signalname_c.executeubergraph_ui_signalname", 0xd3c93c9d2749b427ull, 0xd56f30313cc94b71ull},
     {L"ui_spawnmenu_c", L"setpagelist", L"ui_spawnmenu_c.setpagelist", 0x6a2d5d90ab51fa2dull, 0x38bbae99f3382682ull},
+    {L"uicomp_gameruleslot_c", L"bndevt__ui_gameruleslot_button_147_k2node_componentboundevent_0_onbuttonhoverevent__delegatesignature", L"uicomp_gameruleslot_c.bndevt__ui_gameruleslot_button_147_k2node_componentboundevent_0_onbuttonhoverevent__delegatesignature", 0x6a2d5d90ab51fa2dull, 0xe5046cee344d6f41ull},
     {L"uicomp_keybindslot_c", L"setbind", L"uicomp_keybindslot_c.setbind", 0xba244dce9f431cf1ull, 0xf37ea0ff4c98cba6ull},
     {L"uicomp_playerinvcontainerslot_c", L"pressbutton", L"uicomp_playerinvcontainerslot_c.pressbutton", 0x6a2d5d90ab51fa2dull, 0xcb0b114d7767d161ull},
     {L"uicomp_settingsslot_c", L"bndevt__checkbox_vres_k2node_componentboundevent_1_oncheckboxcomponentstatechanged__delegatesignature", L"uicomp_settingsslot_c.bndevt__checkbox_vres_k2node_componentboundevent_1_oncheckboxcomponentstatechanged__delegatesignature", 0x63235742622c2ed9ull, 0xd8b68d0015863297ull},

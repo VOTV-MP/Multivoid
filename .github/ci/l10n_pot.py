@@ -176,6 +176,7 @@ ALLOWLIST = [
     "src/ui/voice_icons.cpp",
     "src/ui/voice_panel.cpp",
     "src/ui/world_rules_panel.cpp",
+    "src/ui/world_rules_window.cpp",
 ]
 # The layer itself, which looks strings up on purpose and extracts nothing.
 EXEMPT_DIRS = ("src/l10n/", "include/l10n/")

@@ -429,7 +429,7 @@ hunger multiplier, `mainPlayer_C::foodDraining` (`coop/player/hunger_share`); st
 
 ### Roster and moderation
 
-The roster is read and acted on from the pause menu's Players page (`ui/pause_players/`, described in ui.md).
+The roster is read and acted on from the pause menu's Players page (`ui/pause_players/`, described in ui.md). The same page's World rules button shows every player the rules the world is played under `[?]`.
 Slots are recycled, so who is in a slot is a token, never a boolean (`coop/player/roster_ledger`).
 A row carries a session-unique player number, zero when the slot is empty, the host's number for
 the occupancy that its relay stamps, and everything true of the person while they are there:

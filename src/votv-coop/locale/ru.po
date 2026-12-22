@@ -394,6 +394,11 @@ msgstr "%1$s, скрыто вашими фильтрами: %2$d"
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr "%1$s, %2$s и %3$s присоединились к игре"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "%1$s, and %2$d more"
+msgstr "%1$s и ещё %2$d"
+
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
 msgid "%1$s: %2$llu file, %3$s"
@@ -401,6 +406,11 @@ msgid_plural "%1$s: %2$llu files, %3$s"
 msgstr[0] "%1$s: %2$llu файл, %3$s"
 msgstr[1] "%1$s: %2$llu файла, %3$s"
 msgstr[2] "%1$s: %2$llu файлов, %3$s"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "%1$s: %2$s"
+msgstr "%1$s: %2$s"
 
 #: src/ui/loading_screen.cpp
 #, fuzzy, c-format
@@ -669,6 +679,11 @@ msgstr "Добавить очки"
 msgid "Administration"
 msgstr "Администрирование"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "All of them are the game's defaults."
+msgstr "Все правила — значения игры по умолчанию."
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Allow other builds"
@@ -804,7 +819,7 @@ msgstr "Доступно, пока вы в чужой игре, а настро�
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "ЧЁРНЫЙ туман + призраки eyer_C (mainGamemode)"
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -907,6 +922,11 @@ msgstr "Осторожно"
 msgid "Change the voice keys in Settings, under Binds."
 msgstr "Клавиши голоса меняются в Настройках, в разделе «Назначение клавиш»."
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "Changed from the game's defaults: %s."
+msgstr "Изменено относительно значений игры по умолчанию: %s."
+
 #: src/ui/fonts.cpp
 #, fuzzy
 msgid "Chat"
@@ -966,6 +986,11 @@ msgstr "Щёлкните, чтобы назначить клавишу для э
 #, fuzzy
 msgid "Clock"
 msgstr "Часы"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Co-op rules"
+msgstr "Правила кооператива"
 
 #: src/ui/end_reason_dialog.cpp
 #, fuzzy, c-format
@@ -1493,6 +1518,11 @@ msgstr "Код игры (свой список)"
 msgid "Game code (public list)"
 msgstr "Код игры (публичный список)"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Game rules"
+msgstr "Правила игры"
+
 #: src/ui/world_rules_panel.cpp
 #, fuzzy
 msgid "Gamemode:"
@@ -1876,6 +1906,16 @@ msgstr "Язык мода"
 #, fuzzy
 msgid "Mode"
 msgstr "Режим"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "Mode: %s. The host changes these in Start game, before the world is loaded."
+msgstr "Режим: %s. Хост меняет эти правила в Start game, до загрузки мира."
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy, c-format
+msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr "Режим: %s. Вы меняете эти правила в Start game, до загрузки мира."
 
 #: src/ui/hud.cpp
 #, fuzzy
@@ -2428,6 +2468,11 @@ msgstr "Игроки (%1$d/%2$d)"
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "Опишите, что произошло (не менее 20 символов)."
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Point at a rule to read what it does."
+msgstr "Наведите на правило, чтобы прочитать, что оно делает."
+
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy, c-format
 msgid "Points: %d"
@@ -2653,6 +2698,11 @@ msgstr "Правило"
 #, fuzzy
 msgid "Rules"
 msgstr "Правила"
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Rules of this world"
+msgstr "Правила этого мира"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3388,10 +3438,20 @@ msgstr "Игроков, допущенных хостом: %d."
 msgid "The host banned you."
 msgstr "Хост забанил вас."
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "The host can change these in Settings at any time."
+msgstr "Хост может менять их в Настройках в любой момент."
+
 #: src/coop/world/bury/bury_dig_client.cpp
 #, fuzzy
 msgid "The host cannot run that right now."
 msgstr "Хост сейчас не может это выполнить."
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "The host changes these in Start game, before the world is loaded."
+msgstr "Хост меняет эти правила в Start game, до загрузки мира."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -4176,6 +4236,11 @@ msgstr "Ожидание списка: %s..."
 msgid "Waiting for the host to capture its world"
 msgstr "Ожидание, пока хост запишет свой мир"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "Waiting for the host's settings."
+msgstr "Ожидание настроек хоста."
+
 #: src/ui/loading_screen.cpp
 #, fuzzy
 msgid "Waiting for the host's world"
@@ -4291,6 +4356,11 @@ msgstr "Со статами"
 msgid "World"
 msgstr "Мир"
 
+#: src/ui/pause_players/pause_players_page.cpp
+#, fuzzy
+msgid "World rules"
+msgstr "Правила мира"
+
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 #, fuzzy
 msgid "Wrong password."
@@ -4346,6 +4416,11 @@ msgstr "Вы слишком далеко от этого."
 msgid "You are too far from the printer."
 msgstr "Вы слишком далеко от принтера."
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "You can change these in Settings at any time."
+msgstr "Вы можете менять их в Настройках в любой момент."
+
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
 msgid "You can play anyway. This message will not show again for this game version."
@@ -4370,6 +4445,11 @@ msgstr "Вы не можете увидеть это оттуда"
 #, fuzzy
 msgid "You cannot draw on this board from here."
 msgstr "Отсюда нельзя рисовать на этой доске."
+
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgid "You change these in Start game, before the world is loaded."
+msgstr "Вы меняете эти правила в Start game, до загрузки мира."
 
 #: src/ui/mod_settings/mod_settings_server.cpp
 #, fuzzy
@@ -5361,6 +5441,12 @@ msgctxt "hud"
 msgid "OK"
 msgstr "OK"
 
+#: src/ui/world_rules_window.cpp
+#, fuzzy
+msgctxt "list separator"
+msgid ", "
+msgstr ", "
+
 #: include/coop/net/master_slots.h
 #, fuzzy
 msgctxt "master tab"
@@ -5463,13 +5549,13 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr "Версия"
 
-#: src/coop/config/setting_words.cpp
+#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "Off"
 msgstr "Выкл"
 
-#: src/coop/config/setting_words.cpp
+#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "setting_value"
 msgid "On"

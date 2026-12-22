@@ -218,6 +218,13 @@ command would (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `banid #<n>`, `cremate #<n
 buttons. Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
 Show, Copy and New code, and a switch for whether the game is listed `[?]`.
 
+Its **World rules** button, beside Back, opens "Rules of this world" for every player (`ui/world_rules_window`). On the left
+are the co-op rules: the host's replicated server settings, in the Settings section's order and words, following the host's
+changes while the window is open; a guest reads that the window waits until every one of them has arrived. On the right are
+the game's own world rules in the game's own list (`ue_wrap/world/game_rules_list`) with its controls disabled, the mode, and
+which rules differ from the game's defaults. Hovering a line of either side says what it does. The window changes nothing;
+Back and Escape close it `[?]`.
+
 The video camera's hint: the game shows a viewfinder overlay while a video camera is in hand or
 recording, and says nothing of how it goes. A dropped camera keeps recording, and a recording
 counts as a running event, so the pause menu's Save stays off until it stops; only the camera's
@@ -370,4 +377,5 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/admin_panel`, `ui/bug_report_pane`, `ui/config_review_panel` |
 | the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
+| the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`) and the network stats drill (`netstats_drill`, two players) |

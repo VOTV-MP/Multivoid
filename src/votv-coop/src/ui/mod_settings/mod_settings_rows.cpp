@@ -11,7 +11,9 @@
 #include "coop/voice/voice_playback.h"
 #include "l10n/l10n.h"
 #include "ui/fonts.h"
+#include "ui/mod_settings/mod_settings.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -333,3 +335,18 @@ const Entry* Entries(size_t& count) {
 }
 
 }  // namespace ui::mod_settings::detail
+
+namespace ui::mod_settings {
+
+std::vector<const coop::config_registry::Row*> ServerSectionRows() {
+    size_t count = 0;
+    const detail::Entry* const entries = detail::Entries(count);
+    std::vector<const coop::config_registry::Row*> out;
+    for (size_t i = 0; i < count; ++i) {
+        if (entries[i].section != detail::kServer) continue;
+        if (std::find(out.begin(), out.end(), entries[i].row) == out.end()) out.push_back(entries[i].row);
+    }
+    return out;
+}
+
+}  // namespace ui::mod_settings

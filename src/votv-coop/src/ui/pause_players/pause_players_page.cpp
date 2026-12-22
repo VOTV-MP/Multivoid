@@ -122,13 +122,15 @@ bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& o
         return false;
     }
 
-    // Back, under the panel's left edge, in the footer's band.
+    // Back, under the panel's left edge, in the footer's band, with World rules after it.
     void* const backBand = NS::Spawn(L"SizeBox", leftCol);
     void* const backRow = backBand ? NS::Spawn(L"HorizontalBox", backBand) : nullptr;
     void* const back = backRow ? NS::BuildFooterBack(backRow, backDonor,
                                                      coop::text::FromUtf8Lossy(l10n::T("Back")).c_str()) : nullptr;
-    if (!back) {
-        UE_LOGE("pause_players: Back did not build");
+    void* const rules = back ? NS::BuildFooterSecondary(backRow, backDonor,
+                                                        coop::text::FromUtf8Lossy(l10n::T("World rules")).c_str()) : nullptr;
+    if (!rules) {
+        UE_LOGE("pause_players: Back and World rules did not build");
         ForgetModules();
         return false;
     }
@@ -179,15 +181,17 @@ bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& o
     ph.hovered = handlers.cardHovered;
     ph.unhovered = handlers.cardUnhovered;
     ph.scrolled = handlers.scrolled;
-    if (!pool::BindEvents(ph) || !WC::BindClicked(back, handlers.back)) {
+    if (!pool::BindEvents(ph) || !WC::BindClicked(back, handlers.back) || !WC::BindClicked(rules, handlers.rules)) {
         UE_LOGE("pause_players: an event of the page could not be bound -- the page is not built");
         WC::Unbind(back);
+        WC::Unbind(rules);
         ForgetModules();
         return false;
     }
     out.root = root;
     out.column = column;
     out.backButton = back;
+    out.rulesButton = rules;
     out.details = detailsBox;
     out.detailsColumn = detailsCol;
     return true;
@@ -195,6 +199,7 @@ bool BuildPage(void* menu, void* switcher, const PageHandlers& handlers, Page& o
 
 void ForgetPage(const Page& page) {
     if (page.backButton) WC::Unbind(page.backButton);
+    if (page.rulesButton) WC::Unbind(page.rulesButton);
     ForgetModules();
     NS::ForgetBorderDonor();
     NS::ForgetCardBodyDonor();

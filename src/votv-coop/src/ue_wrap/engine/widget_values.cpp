@@ -135,6 +135,17 @@ bool SetTextTypeface(void* textBlock, const wchar_t* faceName) {
     return true;
 }
 
+bool SetTextWrapAt(void* textBlock, float width) {
+    // TextBlock is the engine's own class, listed before any widget of ours is made.
+    static const int32_t at = [] {
+        void* const k = R::FindClass(P::name::TextBlockClass);
+        return k ? R::FindPropertyOffset(k, L"WrapTextAt") : -1;
+    }();
+    if (!textBlock || at < 0) return false;
+    *reinterpret_cast<float*>(static_cast<uint8_t*>(textBlock) + at) = width;
+    return true;
+}
+
 bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba) {
     if (!textBlock || !ResolveOutline()) return false;
     auto* const b = static_cast<uint8_t*>(textBlock);

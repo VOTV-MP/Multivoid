@@ -387,12 +387,22 @@ msgstr ""
 msgid "%1$s, %2$s and %3$s joined the game"
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+#, c-format
+msgid "%1$s, and %2$d more"
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "%1$s: %2$llu file, %3$s"
 msgid_plural "%1$s: %2$llu files, %3$s"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/world_rules_window.cpp
+#, c-format
+msgid "%1$s: %2$s"
+msgstr ""
 
 #: src/ui/loading_screen.cpp
 #, c-format
@@ -627,6 +637,10 @@ msgstr ""
 msgid "Administration"
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgid "All of them are the game's defaults."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Allow other builds"
 msgstr ""
@@ -735,7 +749,7 @@ msgstr ""
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -821,6 +835,11 @@ msgstr ""
 msgid "Change the voice keys in Settings, under Binds."
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+#, c-format
+msgid "Changed from the game's defaults: %s."
+msgstr ""
+
 #: src/ui/fonts.cpp
 msgid "Chat"
 msgstr ""
@@ -867,6 +886,10 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "Clock"
+msgstr ""
+
+#: src/ui/world_rules_window.cpp
+msgid "Co-op rules"
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -1297,6 +1320,10 @@ msgstr ""
 msgid "Game code (public list)"
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgid "Game rules"
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid "Gamemode:"
 msgstr ""
@@ -1606,6 +1633,16 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Mode"
+msgstr ""
+
+#: src/ui/world_rules_window.cpp
+#, c-format
+msgid "Mode: %s. The host changes these in Start game, before the world is loaded."
+msgstr ""
+
+#: src/ui/world_rules_window.cpp
+#, c-format
+msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr ""
 
 #: src/ui/hud.cpp
@@ -2059,6 +2096,10 @@ msgstr ""
 msgid "Please describe what happened (at least 20 characters)."
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgid "Point at a rule to read what it does."
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 #, c-format
 msgid "Points: %d"
@@ -2235,6 +2276,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp src/ui/world_rules_panel.cpp
 msgid "Rules"
+msgstr ""
+
+#: src/ui/world_rules_window.cpp
+msgid "Rules of this world"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -2839,8 +2884,16 @@ msgstr ""
 msgid "The host banned you."
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgid "The host can change these in Settings at any time."
+msgstr ""
+
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host cannot run that right now."
+msgstr ""
+
+#: src/ui/world_rules_window.cpp
+msgid "The host changes these in Start game, before the world is loaded."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3483,6 +3536,10 @@ msgstr ""
 msgid "Waiting for the host to capture its world"
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgid "Waiting for the host's settings."
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 msgid "Waiting for the host's world"
 msgstr ""
@@ -3575,6 +3632,10 @@ msgstr ""
 msgid "World"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_page.cpp
+msgid "World rules"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 msgid "Wrong password."
 msgstr ""
@@ -3619,6 +3680,10 @@ msgstr ""
 msgid "You are too far from the printer."
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgid "You can change these in Settings at any time."
+msgstr ""
+
 #: src/ui/game_build_dialog.cpp
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr ""
@@ -3637,6 +3702,10 @@ msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "You cannot draw on this board from here."
+msgstr ""
+
+#: src/ui/world_rules_window.cpp
+msgid "You change these in Start game, before the world is loaded."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_server.cpp
@@ -4445,6 +4514,11 @@ msgctxt "hud"
 msgid "OK"
 msgstr ""
 
+#: src/ui/world_rules_window.cpp
+msgctxt "list separator"
+msgid ", "
+msgstr ""
+
 #: include/coop/net/master_slots.h
 msgctxt "master tab"
 msgid "Custom"
@@ -4530,12 +4604,12 @@ msgctxt "server_browser"
 msgid "Version"
 msgstr ""
 
-#: src/coop/config/setting_words.cpp
+#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "Off"
 msgstr ""
 
-#: src/coop/config/setting_words.cpp
+#: src/coop/config/setting_words.cpp src/ui/world_rules_window.cpp
 msgctxt "setting_value"
 msgid "On"
 msgstr ""

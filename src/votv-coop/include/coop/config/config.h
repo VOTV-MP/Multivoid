@@ -138,14 +138,12 @@ void SetNotifier(void (*post)(std::function<void()> task));
 // The SESSION layer: the session's value of every server-scope row (config_registry.h), above the
 // runtime layer while a session runs, on the host and on a client alike.
 //
-// A session opened. Any layer left by an earlier session is dropped first (a stale layer can only
-// mean a stop seam that was missed, so it is logged as a warning). On the host, every server-scope
-// row's value is read from the layers below the session (the runtime layer, the environment twin,
-// the ini, the default), sanitised (a value the reader would refuse, or too long for a replicated
-// row, becomes the row's default; a fail-closed row takes its fail value instead, as it does for an ini that cannot
-// be read), held, logged `config: SESSION <key>=<v> (host start)` and
-// announced; a stale row the new layer does not hold again is announced too, so its subscribers
-// resolve the layer below. On a client the layer stays empty until the host's rows arrive. Any
+// A session opened. Any layer left by an earlier session is dropped first (a stale layer can only mean a stop seam that was
+// missed, so it is logged as a warning). On the host, every server-scope row's value is read from the layers below the session
+// (the runtime layer, the environment twin, the ini, the default), sanitised (a value the reader would refuse, or too long for a
+// replicated row, becomes the row's default; a fail-closed row takes its fail value instead, as it does for an ini that cannot be
+// read), held, logged `config: SESSION <key>=<v> (host start)` and announced; a stale row the new layer does not hold again is
+// announced too, so its subscribers resolve the layer below. On a client the layer stays empty until the host's rows arrive. Any
 // thread.
 void SessionLayerBegin(bool host);
 // A server-scope row's session value from the wire (a length-carried value: the wire's bytes are
@@ -159,6 +157,8 @@ bool SessionLayerPut(const config_registry::Row* row, const std::string& text);
 // what the host sent, never on this install's own runtime, environment or ini value. Any thread.
 bool SessionLayerValue(const config_registry::StringRow& row, std::string& out);
 bool SessionLayerValue(const config_registry::EnumRow& row, std::string& out);
+// Whether the session layer holds `row`, of any kind: on a client, whether the host's value has arrived. Any thread.
+bool SessionLayerHolds(const config_registry::Row* row);
 // The session ended: the layer empties and the role is none, logged `config: SESSION cleared`;
 // every row it held tells its subscribers, so a consumer resolves the install's own value again.
 // Any thread. Idempotent: with nothing held and no role it logs nothing.

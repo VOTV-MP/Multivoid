@@ -63,6 +63,11 @@ void* RowWidget(const coop::config_registry::Row* row, size_t nth = 0);
 // event. Game thread.
 void RefreshStates();
 
+// ---- for a surface that shows the host's rules ----
+
+// The rows of the Server section, once each, in the order the section shows them.
+std::vector<const coop::config_registry::Row*> ServerSectionRows();
+
 // ---- for the drill ----
 
 // Runs the settings screen's Back as its button does (the bound event), on the screen the sections stand in. False when no screen

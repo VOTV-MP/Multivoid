@@ -46,6 +46,11 @@ bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba);
 // is null.
 bool SetTextTypeface(void* textBlock, const wchar_t* faceName);
 
+// A text block wraps its line at `width` Slate units (its WrapTextAt), for a block whose slot is as wide as its text and
+// so gives automatic wrapping no width to wrap at. A raw write, so call it before the block's window is shown. False when
+// the block is null or the member does not resolve.
+bool SetTextWrapAt(void* textBlock, float width);
+
 // UWidget::ForceLayoutPrepass: the widget's desired size is worked out now, from its built Slate widget (a widget that is in
 // no live panel has none: this does nothing and its desired size reads zero). Read the size with umg::WidgetDesiredSize.
 bool ForceLayoutPrepass(void* widget);
