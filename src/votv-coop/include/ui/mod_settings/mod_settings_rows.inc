@@ -45,14 +45,15 @@ MS_TEXT(net_master_custom, kConnection, L10N_MARK("Custom server list"),
         L10N_MARK("The address of another server list, for example your club's. Then pick the Custom tab in Join a game. "
                   "Applies when you restart the game."))
 
-// A host's rules of the game: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT (row, section[, options]) are the labelled
+// A host's rules of the game: MS_SERVER_CHECK / _ENUM / _METRES / _PICK / _TEXT / _NUMBER (row, section[, options]) are the labelled
 // server rows of the registry, each in the section of its own subject: label and description are the registry's own, and a
 // change is written as /set writes it. ENUM is a combo over an enum row (a fail-closed one too), METRES a combo of distances
 // over a float row (its token is centimetres), PICK a combo over a string row (the host reads its own choice, not the
-// session's), TEXT a text box.
+// session's), TEXT a text box, NUMBER a text box over an int row (what the row refuses is not taken).
 MS_SECTION(kHosting, L10N_MARK_C("settings section", "Multiplayer: Hosting"))
 MS_SERVER_ENUM(net_max_players, kHosting, OptionsPlayerLimit)
 MS_SERVER_TEXT(net_description, kHosting)
+MS_SERVER_NUMBER(net_port, kHosting)
 MS_SERVER_CHECK(net_list_names, kHosting)
 MS_SERVER_CHECK(net_allow_other_builds, kHosting)
 

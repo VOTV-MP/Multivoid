@@ -12,7 +12,7 @@ and nothing would say so: a player would find it only by reading the registry. A
 placed elsewhere offers a setting in a place its own definition denies.
 
 A server rule (a row with kRowServer and a CFG_LABEL) is drawn by an MS_SERVER_CHECK / _ENUM /
-_METRES / _PICK / _TEXT line, which takes label and description from the registry and writes through
+_METRES / _PICK / _TEXT / _NUMBER line, which takes label and description from the registry and writes through
 the server-row path, so for those rows the kind of line is held too.
 
 WHAT IT HOLDS:
@@ -50,7 +50,7 @@ DEV_BLOCK = re.compile(r"^CFG_DEV_DEFAULT_SCOPE\b.*?^CFG_DEV_END\b", re.MULTILIN
 # A line of the screen's table that draws a row: every MS_* macro but the section's own, whose first
 # argument is a section's name.
 LINE = re.compile(r"^\s*MS_(?!SECTION\b)\w+\(\s*(\w+)\s*,", re.MULTILINE)
-SERVER_LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT)\(\s*(\w+)\s*,")
+SERVER_LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT|NUMBER)\(\s*(\w+)\s*,")
 
 
 def code_of(path):

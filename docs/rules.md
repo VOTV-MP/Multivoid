@@ -44,13 +44,13 @@ the players live by.
 | Player limit | `net.max_players` | How many players the server seats, the host included. A lower number never removes anyone. |
 | Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
+| Port (UDP) | `net.port` | The UDP port an Open port host listens on, and the one to open in the router. Applies to the next game you host. |
 | Who may join (Host this game window) | `net.lobby_locked` | Whether the sessions you host ask for the password: Anyone or Password. |
 | Password (Host this game window) | `net.lobby_password` | The password for a locked session. One is made for you when you lock with the box empty. |
 | Session name (Host this game window) | `net.lobby_name` | The name the server list shows for the sessions you host. Empty means your display name plus 's game. |
 | Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host with an open port shows in the server browser. An Automatic game is always listed. A game that is not shown still registers your address, the game's name and version, and how many are playing (no player names) with the server list; that is how its join code works. |
 | Hosted with (Host this game window) | `net.lobby_hosting` | How friends reach the games you host: `auto` (Automatic), where the server list introduces them to you with no setup, or `direct` (Open port), where they connect straight to a port you forward. |
 | (no label; set for you) | `net.server` | The name of the server this install hosts. It is made from your nickname the first time you host. |
-| (no label; ini only) | `net.port` | The UDP port an Open port host listens on. |
 | (no label; test launches only) | `net.topology` | Read only by test launches. Hosting from the Host this game window follows Hosted with, so setting it in the file changes nothing. |
 | (no label; ini only) | `net.connect_cap` | How many connections one address may open per window before it is refused. 0 means no cap. |
 | (no label; ini only) | `net.connect_window_s` | The length of that window, in seconds. |
@@ -103,8 +103,8 @@ rows are not listed one by one here.
   each headed "Multiplayer: " and a name `[?]`:
   - Profile: your name, skin, name colour, and whether server lists show your name.
   - Connection: Online services, Your address, Custom server list.
-  - Hosting (the host's): Player limit, Server description, Show the players of my game in the list,
-    Allow other mod versions.
+  - Hosting (the host's): Player limit, Server description, Port (UDP), Show the players of my game in the
+    list, Allow other mod versions.
   - Co-op rules (the host's): Let players use cheats, Time speeds up while sleeping, Slower hunger in
     larger groups, Holidays, Allow the backrooms, Fallen players look like the plush Kel.
   - Custom content: what you take of a host's pictures and printed models.

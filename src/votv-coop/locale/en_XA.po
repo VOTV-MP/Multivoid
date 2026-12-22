@@ -1628,6 +1628,9 @@ msgstr "[[Points: %d]]"
 msgid "Points: not available yet"
 msgstr "[[Points: not available yet]]"
 
+msgid "Port (UDP)"
+msgstr "[[Port (UDP)]]"
+
 msgid "Port to open"
 msgstr "[[Port to open]]"
 
@@ -2347,6 +2350,9 @@ msgstr "[[The name other players see. Applies when you next join or host.]]"
 
 msgid "The player's ping after the name."
 msgstr "[[The player's ping after the name.]]"
+
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
+msgstr "[[The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host.]]"
 
 msgid "The printer is already printing."
 msgstr "[[The printer is already printing.]]"

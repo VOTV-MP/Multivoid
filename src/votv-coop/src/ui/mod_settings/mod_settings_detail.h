@@ -135,6 +135,7 @@ enum SectionId : int {
 #define MS_SERVER_METRES(...)
 #define MS_SERVER_PICK(...)
 #define MS_SERVER_TEXT(...)
+#define MS_SERVER_NUMBER(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -155,6 +156,7 @@ enum SectionId : int {
 #undef MS_SERVER_METRES
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
+#undef MS_SERVER_NUMBER
     kSectionCount
 };
 enum : size_t {
@@ -178,6 +180,7 @@ enum : size_t {
 #define MS_SERVER_METRES(...) + 1
 #define MS_SERVER_PICK(...) + 1
 #define MS_SERVER_TEXT(...) + 1
+#define MS_SERVER_NUMBER(...) + 1
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -198,6 +201,7 @@ enum : size_t {
 #undef MS_SERVER_METRES
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
+#undef MS_SERVER_NUMBER
 };
 
 // The specialCase every row carries: an FName that no branch of ui_settings_C's three special-case switches names, and a

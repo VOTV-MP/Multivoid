@@ -2492,6 +2492,11 @@ msgstr "Очки: %d"
 msgid "Points: not available yet"
 msgstr "Очки: пока недоступны"
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Port (UDP)"
+msgstr "Порт (UDP)"
+
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Port to open"
@@ -3678,6 +3683,11 @@ msgstr "Имя, которое видят другие игроки. Приме�
 msgid "The player's ping after the name."
 msgstr "Пинг игрока после имени."
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
+msgstr "Порт, на котором работает игра в режиме «Открытый порт». Друзья не из вашей сети смогут войти, только если он проброшен на этот компьютер в вашем роутере. Число от 1 до 65535, другое не принимается. Действует со следующей игры, которую вы создадите."
+
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
 msgid "The printer is already printing."
@@ -4014,7 +4024,9 @@ msgstr "Введите пароль, которым защищён этот се
 msgid ""
 "UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting."
-msgstr "UDP-порт %1$u уже занят (%2$s).\nЗакройте эту программу или смените порт: Настройки > Мультиплеер: Хостинг."
+msgstr ""
+"UDP-порт %1$u уже занят (%2$s).\n"
+"Закройте эту программу или смените порт: Настройки > Мультиплеер: Хостинг."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy

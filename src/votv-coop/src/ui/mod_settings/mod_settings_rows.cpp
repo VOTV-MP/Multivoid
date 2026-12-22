@@ -225,6 +225,7 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_SERVER_METRES(...)
 #define MS_SERVER_PICK(...)
 #define MS_SERVER_TEXT(...)
+#define MS_SERVER_NUMBER(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
@@ -245,6 +246,7 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_SERVER_METRES
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
+#undef MS_SERVER_NUMBER
     };
     // The sections that open with a line of words (a head), once.
     static const bool headed = [] {
@@ -304,6 +306,7 @@ const Entry* Entries(size_t& count) {
 #define MS_SERVER_ENUM(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Enum<CR::rows::id>)
 #define MS_SERVER_METRES(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Metres<CR::rows::id>)
 #define MS_SERVER_TEXT(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, host_rows::Text<CR::rows::id>)
+#define MS_SERVER_NUMBER(id, sec) MS_SERVER_ENTRY(Kind::Text, sec, id, nullptr, host_rows::Number<CR::rows::id>)
 #define MS_SERVER_PICK(id, sec, opts) MS_SERVER_ENTRY(Kind::Combo, sec, id, &host_rows::opts, host_rows::Pick<CR::rows::id>)
     static const Entry kEntries[] = {
 #include "ui/mod_settings/mod_settings_rows.inc"
@@ -330,6 +333,7 @@ const Entry* Entries(size_t& count) {
 #undef MS_SERVER_METRES
 #undef MS_SERVER_PICK
 #undef MS_SERVER_TEXT
+#undef MS_SERVER_NUMBER
     static_assert(sizeof(kEntries) / sizeof(kEntries[0]) == kEntryCount, "the table and its count read the same .inc");
     count = kEntryCount;
     return kEntries;

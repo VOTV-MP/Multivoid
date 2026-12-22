@@ -130,9 +130,13 @@ CFG_SCOPE(net_server, Host)
 CFG_FILE_ONLY(net_server, "the mod writes it itself")
 CFG_ROWFLAGS(net_server, kRowPersonText)
 CFG_INT(net_port, "net.port", "net", ::coop::net::kDefaultPort, 1, 65535, "VOTVCOOP_NET_PORT",
-    "UDP port a DIRECT host listens on: the lan topology, and a DIRECT game hosted from the menu.")
+    L10N_MARK("The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this "
+              "PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."))
 CFG_SCOPE(net_port, Host)
-CFG_FILE_ONLY(net_port, "set in the file until its row in Hosting is built")
+CFG_PLACE(net_port, Settings)
+CFG_ROWFLAGS(net_port, kRowServer)
+CFG_LABEL(net_port, L10N_MARK("Port (UDP)"))
+CFG_FILE_NOTE(net_port, "A test launch over lan listens on it too.")
 CFG_ENUM(net_topology, "net.topology", "net", "lan", "lan|p2p", "VOTVCOOP_NET_TOPOLOGY",
     "Transport shape: lan = direct UDP, p2p = internet session via the signaling server "
     "(NAT traversal, no port forwarding needed).")

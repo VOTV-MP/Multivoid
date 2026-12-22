@@ -72,6 +72,13 @@ struct Text {
     static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
 };
 
+// An int row in a text box. What is not a number of the row's range is refused by the row itself, and the box shows the old value.
+template <const CR::IntRow& R>
+struct Number {
+    static std::string Read() { return std::to_string(CF::ResolveInt(R)); }
+    static bool Write(const std::string& t) { return Accepted(CF::SetServerRow(R.row, t.c_str())); }
+};
+
 // The choices of the combos, listed in coop/config/setting_words.
 void OptionsPlayerLimit(std::vector<Option>& out);
 void OptionsCheats(std::vector<Option>& out);

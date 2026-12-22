@@ -2474,6 +2474,11 @@ msgstr "点数：%d"
 msgid "Points: not available yet"
 msgstr "点数：暂不可用"
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Port (UDP)"
+msgstr "端口 (UDP)"
+
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Port to open"
@@ -3656,6 +3661,11 @@ msgstr "其他玩家看到的名字。下次加入或创建游戏时生效。"
 msgid "The player's ping after the name."
 msgstr "在名字后显示玩家的延迟。"
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "The port an Open port game listens on. Friends outside your network can join only when it is forwarded to this PC in your router. A number from 1 to 65535; anything else is not taken. Applies to the next game you host."
+msgstr "“开放端口”方式的游戏所监听的端口。网络外的好友只有在您的路由器把它转发到这台电脑后才能加入。请填 1 到 65535 的数字，其他内容不会被接受。从您下一次主持的游戏起生效。"
+
 #: src/coop/props/printer_job_client.cpp
 #, fuzzy
 msgid "The printer is already printing."
@@ -3992,7 +4002,9 @@ msgstr "请输入这个服务器设置的密码。"
 msgid ""
 "UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting."
-msgstr "UDP 端口 %1$u 已被占用（%2$s）。\n请关闭它，或在「设置 > 多人游戏：主机」中更改端口。"
+msgstr ""
+"UDP 端口 %1$u 已被占用（%2$s）。\n"
+"请关闭它，或在「设置 > 多人游戏：主机」中更改端口。"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
