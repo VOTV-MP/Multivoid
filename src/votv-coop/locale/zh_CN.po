@@ -1176,7 +1176,7 @@ msgstr "无法开始报告。"
 msgid "Could not write the report file."
 msgstr "无法写入报告文件。"
 
-#: src/ui/cheat_items_pane.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Count"
 msgstr "数量"
@@ -1626,6 +1626,11 @@ msgstr "ID"
 #, fuzzy
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
 msgstr "在开放麦克风模式下，比这个音量大的说话声会被发送。请把它设在比你房间噪音略高的位置。"
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "In front of me"
+msgstr "在我面前"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2537,7 +2542,7 @@ msgstr "经中继"
 msgid "Remember for this server"
 msgstr "为这个服务器记住"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "远程玩家"
@@ -2942,6 +2947,11 @@ msgstr "声音"
 msgid "Spawn %s in front of me"
 msgstr "在我面前生成 %s"
 
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "Spawn at"
+msgstr "生成位置"
+
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy, c-format
 msgid "Spawn at %s"
@@ -3164,6 +3174,11 @@ msgstr "这一行太长了。"
 #, fuzzy
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr "这看起来像加入码：请使用「通过加入码加入」。如果这是一台计算机的名称，请加上它的端口，例如 NAME:port。"
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "That player has left the game."
+msgstr "该玩家已离开游戏。"
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
@@ -3754,6 +3769,11 @@ msgstr "这台电脑向房主发送了诚实的发送者绝不会产生的图片
 #, fuzzy
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "这台电脑告知房主它的世界已就绪的次数，远多于一次加入应有的次数。"
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "This one spawns one at a time, in front of you."
+msgstr "此物品一次只能生成一个，位于你面前。"
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 #, fuzzy

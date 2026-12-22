@@ -1193,7 +1193,7 @@ msgstr "Не удалось начать отчёт."
 msgid "Could not write the report file."
 msgstr "Не удалось записать файл отчёта."
 
-#: src/ui/cheat_items_pane.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Count"
 msgstr "Количество"
@@ -1644,6 +1644,11 @@ msgstr "ID"
 #, fuzzy
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
 msgstr "В режиме «Открытый микрофон» передаётся речь громче этого уровня. Установите его чуть выше шума в вашей комнате."
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "In front of me"
+msgstr "Передо мной"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -2563,7 +2568,7 @@ msgstr "Через ретранслятор"
 msgid "Remember for this server"
 msgstr "Запомнить для этого сервера"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "Удалённый игрок"
@@ -2980,6 +2985,11 @@ msgstr "Звук"
 msgid "Spawn %s in front of me"
 msgstr "Заспавнить %s передо мной"
 
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "Spawn at"
+msgstr "Спавнить"
+
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy, c-format
 msgid "Spawn at %s"
@@ -3202,6 +3212,11 @@ msgstr "Эта строка слишком длинная."
 #, fuzzy
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr "Это похоже на код игры: используйте «Подключиться по коду». Если это имя компьютера, добавьте к нему порт: NAME:port."
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "That player has left the game."
+msgstr "Этот игрок вышел из игры."
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
@@ -3792,6 +3807,11 @@ msgstr "Этот компьютер отправил хосту картинки
 #, fuzzy
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "Этот компьютер сообщал хосту, что его мир готов, гораздо чаще, чем бывает при входе."
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+#, fuzzy
+msgid "This one spawns one at a time, in front of you."
+msgstr "Этот предмет появляется по одному, перед вами."
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 #, fuzzy

@@ -15,6 +15,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/game_mode.h"
 #include "ui/host_tools/spawn_menu_guest.h"
+#include "ui/host_tools/spawn_menu_strip.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_surface.h"
 #include "ui/pause_menu_state.h"
@@ -79,8 +80,10 @@ void OpenOnPress() {
     void* const local = Local();
     const bool gameOpenedIt = SM::Visible() && !SM::IsOpen();
     if (g_on.load(std::memory_order_acquire) && local && !gameOpenedIt && Right() && !OwnedElsewhere(local) &&
-        SM::Open(local))
+        SM::Open(local)) {
         spawn_menu_guest::OnOpened();
+        spawn_menu_strip::OnMenuShown();
+    }
 }
 
 // Posted by a release, behind the press's open. The two guards of the game's own release block.
@@ -154,6 +157,7 @@ void Install() {
     coop::session_ended::surfaces.Add(&OnSessionEnd);
     coop::cheats::sandbox_gate::menuRightGone.Add(&OnRightGone);
     coop::multiplayer_menu::pauseFrame.Add(&OnPauseFrame);
+    spawn_menu_strip::Install();
 }
 
 bool OfferedNow() { return ModeOffers() && Right(); }

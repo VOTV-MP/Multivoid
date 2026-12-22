@@ -193,6 +193,8 @@ sentence and two secondary buttons, Join by IP and Open Settings (the game's Set
 - a button is the `inst_uiButton` 9-slice; its hover and press are a tint of the brush (the
   save slots: `#E7E7E7` / `#BCBCBC`; Settings: 0.8 / 0.5), never a text colour;
 - no text inside a window has a shadow; the (2,2) shadow is the main menu's, over the 3D backdrop;
+- the spawn menu's own strip of ours (`ui/host_tools/spawn_menu_strip`) clones the menu's tab button (`inst_uiButton`,
+  label 15 in orange) and writes its labels as the menu writes "Show spoilers" (`font_ui` 16, white, inset 4) `[?]`;
 - `font_ui` everywhere except where the game uses `font_terminal` (the in-row text box, 8).
 
 A native screen that differs from its shape names the reason in a comment beside the code.

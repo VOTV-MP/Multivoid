@@ -1102,6 +1102,9 @@ msgstr "[[ID]]"
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
 msgstr "[[In Open mic, speech louder than this level is sent. Set it just above the noise in your room.]]"
 
+msgid "In front of me"
+msgstr "[[In front of me]]"
+
 msgid "Items"
 msgstr "[[Items]]"
 
@@ -1939,6 +1942,9 @@ msgstr "[[Sound]]"
 msgid "Spawn %s in front of me"
 msgstr "[[Spawn %s in front of me]]"
 
+msgid "Spawn at"
+msgstr "[[Spawn at]]"
+
 #, c-format
 msgid "Spawn at %s"
 msgstr "[[Spawn at %s]]"
@@ -2076,6 +2082,9 @@ msgstr "[[That line is too long.]]"
 
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
 msgstr "[[That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port.]]"
+
+msgid "That player has left the game."
+msgstr "[[That player has left the game.]]"
 
 msgid "That player is not here."
 msgstr "[[That player is not here.]]"
@@ -2439,6 +2448,9 @@ msgstr "[[This machine sent the host pictures an honest sender never makes.]]"
 
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "[[This machine told the host its world was ready far more often than a join does.]]"
+
+msgid "This one spawns one at a time, in front of you."
+msgstr "[[This one spawns one at a time, in front of you.]]"
 
 msgid "This paper is still being saved."
 msgstr "[[This paper is still being saved.]]"

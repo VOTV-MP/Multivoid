@@ -1054,7 +1054,7 @@ msgstr ""
 msgid "Could not write the report file."
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/spawn_menu_strip.cpp
 msgid "Count"
 msgstr ""
 
@@ -1417,6 +1417,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
+msgstr ""
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "In front of me"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -2167,7 +2171,7 @@ msgstr ""
 msgid "Remember for this server"
 msgstr ""
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
+#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp src/ui/host_tools/spawn_menu_strip.cpp
 msgid "Remote player"
 msgstr ""
 
@@ -2506,6 +2510,10 @@ msgstr ""
 msgid "Spawn %s in front of me"
 msgstr ""
 
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "Spawn at"
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 #, c-format
 msgid "Spawn at %s"
@@ -2687,6 +2695,10 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
+msgstr ""
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "That player has left the game."
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
@@ -3168,6 +3180,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "This machine told the host its world was ready far more often than a join does."
+msgstr ""
+
+#: src/ui/host_tools/spawn_menu_strip.cpp
+msgid "This one spawns one at a time, in front of you."
 msgstr ""
 
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
