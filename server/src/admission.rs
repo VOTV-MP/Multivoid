@@ -18,6 +18,10 @@ use std::time::{Duration, Instant};
 /// the flood connected, so the line now carries how many refusals it stands for.
 const REFUSAL_LOG_EVERY: Duration = Duration::from_secs(1);
 
+/// How long an accept loop waits after a failed accept. A process out of file descriptors fails every accept at once
+/// and keeps the connection queued, so a loop that asked again at once would spin and write a log line each time.
+pub const ACCEPT_RETRY: Duration = Duration::from_millis(100);
+
 pub struct Pool {
     name: &'static str,
     max_total: usize,

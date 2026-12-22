@@ -11,6 +11,7 @@
 //! is not exactly that request is closed unanswered: the one client is the master, which reads a close as "no
 //! answer".
 
+use crate::admission::ACCEPT_RETRY;
 use crate::common::{identity_shape_ok, log, MAX_PROBES_IN_FLIGHT};
 use std::sync::Arc;
 use std::time::Duration;
@@ -77,7 +78,10 @@ pub async fn serve(listener: TcpListener, lookup: impl Fn(&str) -> bool + Send +
                     serve_one(stream, &*lookup).await;
                 });
             }
-            Err(e) => log(&format!("query accept error: {e}")),
+            Err(e) => {
+                log(&format!("query accept error: {e}"));
+                tokio::time::sleep(ACCEPT_RETRY).await;
+            }
         }
     }
 }
