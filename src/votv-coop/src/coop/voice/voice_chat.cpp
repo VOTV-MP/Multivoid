@@ -500,6 +500,9 @@ void OnDisconnect() {
         g_peerState[slot] = WireState{};
         if (had) NotifyMic(slot);
     }
+    // Only a started voice publishes the snapshot, so the next session must not read this one's.
+    std::lock_guard<std::mutex> lk(g_uiMutex);
+    g_uiSnap = UiSnapshot{};
 }
 
 // ---- UI surface ----
