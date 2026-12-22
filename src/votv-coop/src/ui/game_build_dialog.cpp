@@ -48,17 +48,22 @@ void Continue() {
 void OpenReleasesPage() {
     if (g_opening.exchange(true, std::memory_order_acq_rel)) return;
     std::thread([] {
-        const std::string url = std::string("https://") + coop::net::kReleasesUrl;
-        const std::wstring wurl(url.begin(), url.end());  // ASCII
-        const HRESULT com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        const INT_PTR r = reinterpret_cast<INT_PTR>(
-            ::ShellExecuteW(nullptr, L"open", wurl.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (SUCCEEDED(com)) ::CoUninitialize();
-        if (r <= 32)
-            UE_LOGW("game_build_dialog: opening %s failed (ShellExecuteW %lld)", url.c_str(),
-                    static_cast<long long>(r));
-        else
-            UE_LOGI("game_build_dialog: opened %s", url.c_str());
+        // An exception escaping a detached thread is std::terminate, and the latch must clear on every path.
+        try {
+            const std::string url = std::string("https://") + coop::net::kReleasesUrl;
+            const std::wstring wurl(url.begin(), url.end());  // ASCII
+            const HRESULT com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+            const INT_PTR r = reinterpret_cast<INT_PTR>(
+                ::ShellExecuteW(nullptr, L"open", wurl.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+            if (SUCCEEDED(com)) ::CoUninitialize();
+            if (r <= 32)
+                UE_LOGW("game_build_dialog: opening %s failed (ShellExecuteW %lld)", url.c_str(),
+                        static_cast<long long>(r));
+            else
+                UE_LOGI("game_build_dialog: opened %s", url.c_str());
+        } catch (const std::exception& e) {
+            UE_LOGW("game_build_dialog: opening the releases page stopped on an exception: %s", e.what());
+        }
         g_opening.store(false, std::memory_order_release);
     }).detach();
 }

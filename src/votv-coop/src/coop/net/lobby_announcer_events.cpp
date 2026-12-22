@@ -1,13 +1,36 @@
 // coop/net/lobby_announcer_events.cpp -- the events of coop/net/lobby_announcer.h that tell the held join code: a code (or its loss)
-// and a failure. They call nothing of the create, the heartbeat or the renew, so the files that do call into this one. The list they
+// and a failure, and the heartbeat thread's guard. The events call nothing of the create, the heartbeat or the renew, so the files that do call into this one. The list they
 // call (heldCodeEvents) is defined in lobby_announcer.cpp, beside the header that declares it.
 
 #include "coop/net/lobby_announcer.h"
 
+#include "ue_wrap/core/log.h"
+
+#include <atomic>
+#include <exception>
 #include <mutex>
 #include <string>
 
 namespace coop::net::lobby {
+
+void LobbyAnnouncer::HeartbeatThread() {
+    struct Alive {   // set by whoever started this thread, cleared as it ends, so RetryNow knows whether to start it again
+        std::atomic<bool>& flag;
+        ~Alive() { flag.store(false, std::memory_order_release); }
+    } alive{loopRunning_};
+    for (;;) {
+        // An exception escaping a thread is std::terminate. The loop starts over instead, one interval later: its state is this
+        // object's, and a lobby the master forgot meanwhile is answered to the first beat, which announces it again.
+        try {
+            HeartbeatLoop();
+            return;
+        } catch (const std::exception& e) {
+            UE_LOGW("lobby: the heartbeat stopped on an exception (%s) -- starting it again", ue_wrap::log::Text(e.what()).c_str());
+        } catch (...) {
+            UE_LOGW("lobby: the heartbeat stopped on an unknown error -- starting it again");
+        }
+    }
+}
 
 void LobbyAnnouncer::PublishHeld(bool answerOk, bool reachOnly, bool created) {
     HeldCodeEvent ev;

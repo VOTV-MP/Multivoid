@@ -265,6 +265,7 @@ public:
     bool Failing() const { return failing_.load(std::memory_order_acquire); }
 
 private:
+    void HeartbeatThread();   // the thread's body: HeartbeatLoop, begun again when an exception ends it
     void HeartbeatLoop();
     // Heartbeat thread: POSTs the kept request again.
     ReannounceResult Reannounce();

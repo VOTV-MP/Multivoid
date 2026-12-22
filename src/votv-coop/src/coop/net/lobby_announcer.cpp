@@ -449,7 +449,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             stop_.store(false);
             active_.store(true);
             loopRunning_.store(true);
-            hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
+            hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatThread, this);
             // The master checks a row only from a started beat, and this lobby's session may be running already (a
             // lobby announced late): the first beat goes now and says so.
             RequestBeat();
@@ -558,10 +558,6 @@ void LobbyAnnouncer::HeartbeatLoop() {
     // 30 s: three beats to the master's 90 s lobby expiry, so one lost beat does not delist.
     // Sleep in 0.5s slices so Stop()/shutdown is responsive; bail on global shutdown so
     // we never issue HTTP into a tearing-down process.
-    struct Alive {   // set by whoever started this thread, cleared as it ends, so RetryNow knows whether to start it again
-        std::atomic<bool>& flag;
-        ~Alive() { flag.store(false, std::memory_order_release); }
-    } alive{loopRunning_};
     bool forgotten = false;  // the master answered a beat that it holds no such session
     int retryS = 0;          // seconds the next re-announce waits after a failure; 0: at once
     int waitS = 30;          // seconds before the next beat or re-announce
@@ -753,9 +749,10 @@ void LobbyAnnouncer::SetListed(bool listed) {
     const std::string body = J::Dump(b);
     std::thread([url, body, listed] {
         if (coop::shutdown::IsShuttingDown()) return;
-        const http::Response resp = http::Post({"visibility", true}, url, "/v1/visibility", body, 8000);
-        UE_LOGI("lobby: visibility listed=%d -> %s (%d)", listed ? 1 : 0,
-                resp.ok ? "ok" : "unreachable", resp.status);
+        try {
+            const http::Response resp = http::Post({"visibility", true}, url, "/v1/visibility", body, 8000);
+            UE_LOGI("lobby: visibility listed=%d -> %s (%d)", listed ? 1 : 0, resp.ok ? "ok" : "unreachable", resp.status);
+        } catch (...) { UE_LOGW("lobby: visibility listed=%d stopped on an exception; the next beat carries it", listed ? 1 : 0); }
     }).detach();
     // A row shown is checked at once, not at the next 30 s beat: the beat carries `listed` and the master
     // brings the row's next check forward for a listed one. A row hidden says so at once as well: that beat carries no names and no

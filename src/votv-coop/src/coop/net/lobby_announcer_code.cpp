@@ -102,7 +102,7 @@ bool LobbyAnnouncer::KeepTrying(const std::string& masterUrl, const std::string&
     failing_.store(true, std::memory_order_release);
     stop_.store(false);
     loopRunning_.store(true);
-    hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
+    hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatThread, this);
     UE_LOGI("lobby: the announce failed -- trying again by itself (30 s, then 60, 120, 240, 300)");
     return true;
 }
@@ -117,7 +117,7 @@ bool LobbyAnnouncer::RetryNow() {
         if (hbThread_.joinable()) hbThread_.join();
         stop_.store(false);
         loopRunning_.store(true);
-        hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatLoop, this);
+        hbThread_ = std::thread(&LobbyAnnouncer::HeartbeatThread, this);
     }
     UE_LOGI("lobby: asked to announce again now");
     return true;
