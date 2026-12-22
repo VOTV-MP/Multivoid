@@ -631,9 +631,9 @@ void Session::DoStop_() {
     state_.store(ConnState::Disconnected);
     linkStage_.store(static_cast<uint8_t>(LinkStage::Idle), std::memory_order_release);
     g_session.store(nullptr, std::memory_order_release);
-    // Rates to zero for the net-stats panel's offline state; the totals stay visible until the next
+    // Rates to zero and not connected, so the net-stats lines go; the totals stay until the next
     // Start resets them.
-    net_stats::PublishRates(0.f, 0.f, 0.f, 0.f, 0, -1, false);
+    net_stats::PublishRates(0.f, 0.f, 0.f, 0.f, 0, -1, -1, false);
     UE_LOGI("net: session stopped (sent=%llu recv=%llu)",
             static_cast<unsigned long long>(net_stats::PacketsSent()),
             static_cast<unsigned long long>(net_stats::PacketsRecv()));

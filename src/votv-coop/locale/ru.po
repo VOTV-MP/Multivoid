@@ -1259,14 +1259,6 @@ msgstr "Не показывать пользовательский контен�
 msgid "Done."
 msgstr "Готово."
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "Down:  %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] "Приём:  %1$s сейчас,  %2$s всего,  %3$llu пакет"
-msgstr[1] "Приём:  %1$s сейчас,  %2$s всего,  %3$llu пакета"
-msgstr[2] "Приём:  %1$s сейчас,  %2$s всего,  %3$llu пакетов"
-
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
 msgid "Download"
@@ -1892,27 +1884,6 @@ msgstr "Выключить мой микрофон"
 msgid "Myself"
 msgstr "Я сам"
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "NET  %1$llu peer  %2$d ms"
-msgid_plural "NET  %1$llu peers  %2$d ms"
-msgstr[0] "СЕТЬ  %1$llu участник  %2$d мс"
-msgstr[1] "СЕТЬ  %1$llu участника  %2$d мс"
-msgstr[2] "СЕТЬ  %1$llu участников  %2$d мс"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "NET  %llu peer"
-msgid_plural "NET  %llu peers"
-msgstr[0] "СЕТЬ  %llu участник"
-msgstr[1] "СЕТЬ  %llu участника"
-msgstr[2] "СЕТЬ  %llu участников"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy
-msgid "NET  offline"
-msgstr "СЕТЬ  не в сети"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Name"
@@ -1958,16 +1929,6 @@ msgstr "Имена появятся, когда хост обновит Multivoi
 msgid "Needs a password"
 msgstr "Нужен пароль"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Network"
-msgstr "Сеть"
-
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Network stats"
-msgstr "Статистика сети"
-
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
 msgid "New code"
@@ -1977,11 +1938,6 @@ msgstr "Новый код"
 #, fuzzy
 msgid "No"
 msgstr "Нет"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy
-msgid "No active session."
-msgstr "Нет активной сессии."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -2280,16 +2236,6 @@ msgstr "Пароль"
 #, fuzzy
 msgid "Password  (leave empty if the server has none)"
 msgstr "Пароль  (оставьте пустым, если на сервере его нет)"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "Peers: %1$d,  worst ping %2$d ms"
-msgstr "Участники: %1$d,  худший пинг %2$d мс"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "Peers: %d"
-msgstr "Участники: %d"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy, c-format
@@ -2737,11 +2683,6 @@ msgstr "Настройки сервера"
 msgid "Server:"
 msgstr "Сервер:"
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy
-msgid "Session"
-msgstr "Сессия"
-
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Session name"
@@ -2866,11 +2807,6 @@ msgstr "Показывает строку в чате, когда другой �
 #, fuzzy
 msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
 msgstr "Показывает значок микрофона после имени, пока игрока слышно, и перечёркнутый, пока он заглушён. Доступно, когда выбран стиль «Свой»."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a small box with the connection's ping and packet counts."
-msgstr "Показывает небольшое окно с пингом соединения и счётчиками пакетов."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3006,11 +2942,6 @@ msgstr "Запущено."
 #, fuzzy
 msgid "Starting multiplayer..."
 msgstr "Запуск мультиплеера..."
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Stats"
-msgstr "Статистика"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3296,11 +3227,6 @@ msgstr "Шрифт чата."
 #, fuzzy
 msgid "The font of the mod's menus and panels."
 msgstr "Шрифт меню и панелей мода."
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the network stats box."
-msgstr "Шрифт окна сетевой статистики."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3787,11 +3713,6 @@ msgstr "Этот компьютер отправил хосту картинки
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "Этот компьютер сообщал хосту, что его мир готов, гораздо чаще, чем бывает при входе."
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "This page has no controls yet."
-msgstr "На этой странице пока нет элементов управления."
-
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 #, fuzzy
 msgid "This paper is still being saved."
@@ -4030,14 +3951,6 @@ msgstr "Освободиться"
 msgid "Untested game version"
 msgstr "Непроверенная версия игры"
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакет"
-msgstr[1] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакета"
-msgstr[2] "Отдача: %1$s сейчас,  %2$s всего,  %3$llu пакетов"
-
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
@@ -4216,6 +4129,11 @@ msgstr "Показывает ли список серверов ваше имя 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
 msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
+msgstr "Пока вы связаны с другими игроками, показывает в правом нижнем углу ваш пинг и сколько данных игра отправляет и получает."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -4626,6 +4544,11 @@ msgstr "daynightCycle.causeRain(true)"
 msgid "door keypad guessed (event_passwordGuesser_C)"
 msgstr "подбор кода на двери (event_passwordGuesser_C)"
 
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "down %1$s  %2$s"
+msgstr "приём %1$s  %2$s"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "drops a croissant + the enacros note"
@@ -4721,6 +4644,16 @@ msgstr "контроллер вторжения серого леса"
 msgid "h"
 msgstr "ч"
 
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "highest ping %1$d ms  loss %2$d%%"
+msgstr "макс. пинг %1$d мс  потери %2$d%%"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "highest ping %d ms"
+msgstr "макс. пинг %d мс"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "host"
@@ -4740,6 +4673,11 @@ msgstr "подключается..."
 #, fuzzy
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "свет выключается (event_lightsTurnoffer_C)"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "loss %d%%"
+msgstr "потери %d%%"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4905,15 +4843,20 @@ msgstr "сигнал пикника (forceObjects)"
 msgid "pictures"
 msgstr "картинки"
 
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "ping %1$d ms  loss %2$d%%"
+msgstr "пинг %1$d мс  потери %2$d%%"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "ping %d ms"
+msgstr "пинг %d мс"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "piramid signal (forceObjects)"
 msgstr "сигнал пирамиды (forceObjects)"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "pkt/s  %1$.0f in   %2$.0f out"
-msgstr "пак/с  %1$.0f вх.   %2$.0f исх."
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -5174,6 +5117,11 @@ msgstr "неизвестно"
 #, fuzzy
 msgid "unlimited"
 msgstr "без ограничений"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "up %1$s  %2$s"
+msgstr "отдача %1$s  %2$s"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format

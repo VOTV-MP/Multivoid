@@ -40,7 +40,7 @@ Expect ExpectNow() {
 
 const char* ExpectName() { return ExpectNow() == Expect::Translated ? "translated" : "english"; }
 
-enum class Step : uint8_t { WaitWorld, OpenRules, WaitRules, OpenStats, WaitStats, WaitJoinLine, Flood, Done };
+enum class Step : uint8_t { WaitWorld, OpenRules, WaitRules, WaitJoinLine, Flood, Done };
 Step g_step = Step::WaitWorld;
 bool g_menuOpened = false;
 
@@ -73,8 +73,8 @@ Line JoinLineInFeed(const char* msgid, const std::string& nick) {
     return seen;
 }
 
-// The F1 subs the drill opens, and whether it has already asked the pack if it can judge `translated`.
-constexpr const char* kSubProbes[] = {"Rules", "Stats"};
+// The F1 sub the drill opens, and whether it has already asked the pack if it can judge `translated`.
+constexpr const char* kSubProbe = "Rules";
 bool g_packAsked = false;
 bool g_packInvalid = false;
 
@@ -91,8 +91,7 @@ bool PackCanJudge(bool isHost) {
         if (!missing.empty()) missing += ", ";
         missing += what;
     };
-    for (const char* p : kSubProbes)
-        if (!l10n::HasTranslation(nullptr, p)) note(p);
+    if (!l10n::HasTranslation(nullptr, kSubProbe)) note(kSubProbe);
     // The join line is judged by its text in the feed, so a translation that keeps the English words reads as English
     // there too. Its lookup marks it found, which nothing judges: the feed decides that line.
     if (!l10n::HasTranslation(nullptr, joinMsgid) || std::strcmp(l10n::T(joinMsgid), joinMsgid) == 0) note("the join line");
@@ -106,18 +105,16 @@ void Judge(Line join) {
     int found = 0;
     const char* firstMissing = nullptr;
     const char* firstFound = nullptr;
-    for (const char* p : kSubProbes) {
-        if (l10n::WasFound(nullptr, p)) {
-            ++found;
-            if (!firstFound) firstFound = p;
-        } else if (!firstMissing) {
-            firstMissing = p;
-        }
+    if (l10n::WasFound(nullptr, kSubProbe)) {
+        ++found;
+        firstFound = kSubProbe;
+    } else {
+        firstMissing = kSubProbe;
     }
     if (join == Line::Translated) ++found;
     else if (!firstMissing) firstMissing = "the join line";
     if (join == Line::Translated && !firstFound) firstFound = "the join line";
-    constexpr int kProbes = 3;
+    constexpr int kProbes = 2;
     const char* locale = l10n::ActiveLocale();
     g_step = Step::Done;
     if (ExpectNow() == Expect::Translated && found != kProbes) {
@@ -212,14 +209,6 @@ void Tick(coop::net::Session* session) {
         return;
     case Step::WaitRules:
         if (!ui::dev_menu::DrawnSelection("World", "Rules")) return;
-        g_step = Step::OpenStats;
-        return;
-    case Step::OpenStats:
-        ui::dev_menu::RequestSelect("Network", "Stats");
-        g_step = Step::WaitStats;
-        return;
-    case Step::WaitStats:
-        if (!ui::dev_menu::DrawnSelection("Network", "Stats")) return;
         CloseMenu();
         g_step = Step::WaitJoinLine;
         return;

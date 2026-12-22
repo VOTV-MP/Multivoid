@@ -49,6 +49,7 @@
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/nameplate_widget.h"
+#include "ui/net_stats_panel.h"
 
 #include <windows.h>
 
@@ -138,6 +139,7 @@ void TickFrameTail() {
     // Self-clearing and cheap when idle: an empty nameplate snapshot hides the HUD at the menu.
     coop::nameplate::Update();
     ui::nameplate_widget::Tick();   // the plates on the viewport follow the snapshot just published
+    ui::net_stats_panel::Tick(g_session.load(std::memory_order_acquire));   // the network stats lines, when something moved
     coop::vidcam_hint::Install();  // the watch on the video camera overlay's state, for the HUD's hint line
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();

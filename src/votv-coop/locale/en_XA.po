@@ -862,12 +862,6 @@ msgstr "[[Don't show custom content]]"
 msgid "Done."
 msgstr "[[Done.]]"
 
-#, c-format
-msgid "Down:  %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] "[[Down:  %1$s now,  %2$s total,  %3$llu packet]]"
-msgstr[1] "[[Down:  %1$s now,  %2$s total,  %3$llu packets]]"
-
 msgid "Download"
 msgstr "[[Download]]"
 
@@ -1252,21 +1246,6 @@ msgstr "[[Mute my microphone]]"
 msgid "Myself"
 msgstr "[[Myself]]"
 
-#, c-format
-msgid "NET  %1$llu peer  %2$d ms"
-msgid_plural "NET  %1$llu peers  %2$d ms"
-msgstr[0] "[[NET  %1$llu peer  %2$d ms]]"
-msgstr[1] "[[NET  %1$llu peers  %2$d ms]]"
-
-#, c-format
-msgid "NET  %llu peer"
-msgid_plural "NET  %llu peers"
-msgstr[0] "[[NET  %llu peer]]"
-msgstr[1] "[[NET  %llu peers]]"
-
-msgid "NET  offline"
-msgstr "[[NET  offline]]"
-
 msgid "Name"
 msgstr "[[Name]]"
 
@@ -1294,20 +1273,11 @@ msgstr "[[Names show when the host updates Multivoid]]"
 msgid "Needs a password"
 msgstr "[[Needs a password]]"
 
-msgid "Network"
-msgstr "[[Network]]"
-
-msgid "Network stats"
-msgstr "[[Network stats]]"
-
 msgid "New code"
 msgstr "[[New code]]"
 
 msgid "No"
 msgstr "[[No]]"
-
-msgid "No active session."
-msgstr "[[No active session.]]"
 
 msgid "No answer from the host."
 msgstr "[[No answer from the host.]]"
@@ -1492,14 +1462,6 @@ msgstr "[[Password]]"
 
 msgid "Password  (leave empty if the server has none)"
 msgstr "[[Password  (leave empty if the server has none)]]"
-
-#, c-format
-msgid "Peers: %1$d,  worst ping %2$d ms"
-msgstr "[[Peers: %1$d,  worst ping %2$d ms]]"
-
-#, c-format
-msgid "Peers: %d"
-msgstr "[[Peers: %d]]"
 
 #, c-format
 msgid "Permanently ban %s?"
@@ -1788,9 +1750,6 @@ msgstr "[[Server settings]]"
 msgid "Server:"
 msgstr "[[Server:]]"
 
-msgid "Session"
-msgstr "[[Session]]"
-
 msgid "Session name"
 msgstr "[[Session name]]"
 
@@ -1867,9 +1826,6 @@ msgstr "[[Shows a line when another player does a shared action, such as deletin
 
 msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
 msgstr "[[Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom.]]"
-
-msgid "Shows a small box with the connection's ping and packet counts."
-msgstr "[[Shows a small box with the connection's ping and packet counts.]]"
 
 msgid "Shows how fed the player is, with the game's hunger icon. Open while the style is Custom."
 msgstr "[[Shows how fed the player is, with the game's hunger icon. Open while the style is Custom.]]"
@@ -1955,9 +1911,6 @@ msgstr "[[Started.]]"
 
 msgid "Starting multiplayer..."
 msgstr "[[Starting multiplayer...]]"
-
-msgid "Stats"
-msgstr "[[Stats]]"
 
 msgid "Sticks"
 msgstr "[[Sticks]]"
@@ -2129,9 +2082,6 @@ msgstr "[[The font of the chat.]]"
 
 msgid "The font of the mod's menus and panels."
 msgstr "[[The font of the mod's menus and panels.]]"
-
-msgid "The font of the network stats box."
-msgstr "[[The font of the network stats box.]]"
 
 msgid "The font of the pop-up notices."
 msgstr "[[The font of the pop-up notices.]]"
@@ -2433,9 +2383,6 @@ msgstr "[[This machine sent the host pictures an honest sender never makes.]]"
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "[[This machine told the host its world was ready far more often than a join does.]]"
 
-msgid "This page has no controls yet."
-msgstr "[[This page has no controls yet.]]"
-
 msgid "This paper is still being saved."
 msgstr "[[This paper is still being saved.]]"
 
@@ -2584,12 +2531,6 @@ msgstr "[[Unstuck]]"
 msgid "Untested game version"
 msgstr "[[Untested game version]]"
 
-#, c-format
-msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] "[[Up:    %1$s now,  %2$s total,  %3$llu packet]]"
-msgstr[1] "[[Up:    %1$s now,  %2$s total,  %3$llu packets]]"
-
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
 msgstr "[[Update check off (Settings > Multiplayer: General > Online services)]]"
 
@@ -2703,6 +2644,9 @@ msgstr "[[Whether the server list shows your name beside the server you are in, 
 
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
 msgstr "[[While it is muted, nobody hears you. A key for it can be set in Settings, under Binds.]]"
+
+msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
+msgstr "[[While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner.]]"
 
 msgid "Whisper"
 msgstr "[[Whisper]]"
@@ -2953,6 +2897,10 @@ msgstr "[[daynightCycle.causeRain(true)]]"
 msgid "door keypad guessed (event_passwordGuesser_C)"
 msgstr "[[door keypad guessed (event_passwordGuesser_C)]]"
 
+#, c-format
+msgid "down %1$s  %2$s"
+msgstr "[[down %1$s  %2$s]]"
+
 msgid "drops a croissant + the enacros note"
 msgstr "[[drops a croissant + the enacros note]]"
 
@@ -3010,6 +2958,14 @@ msgstr "[[gray forest invasion controller]]"
 msgid "h"
 msgstr "[[h]]"
 
+#, c-format
+msgid "highest ping %1$d ms  loss %2$d%%"
+msgstr "[[highest ping %1$d ms  loss %2$d%%]]"
+
+#, c-format
+msgid "highest ping %d ms"
+msgstr "[[highest ping %d ms]]"
+
 msgid "host"
 msgstr "[[host]]"
 
@@ -3021,6 +2977,10 @@ msgstr "[[joining...]]"
 
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "[[lights turn off (event_lightsTurnoffer_C)]]"
+
+#, c-format
+msgid "loss %d%%"
+msgstr "[[loss %d%%]]"
 
 msgid "m"
 msgstr "[[m]]"
@@ -3127,12 +3087,16 @@ msgstr "[[picnic signal (forceObjects)]]"
 msgid "pictures"
 msgstr "[[pictures]]"
 
-msgid "piramid signal (forceObjects)"
-msgstr "[[piramid signal (forceObjects)]]"
+#, c-format
+msgid "ping %1$d ms  loss %2$d%%"
+msgstr "[[ping %1$d ms  loss %2$d%%]]"
 
 #, c-format
-msgid "pkt/s  %1$.0f in   %2$.0f out"
-msgstr "[[pkt/s  %1$.0f in   %2$.0f out]]"
+msgid "ping %d ms"
+msgstr "[[ping %d ms]]"
+
+msgid "piramid signal (forceObjects)"
+msgstr "[[piramid signal (forceObjects)]]"
 
 msgid "places the picnic props"
 msgstr "[[places the picnic props]]"
@@ -3289,6 +3253,10 @@ msgstr "[[unknown]]"
 
 msgid "unlimited"
 msgstr "[[unlimited]]"
+
+#, c-format
+msgid "up %1$s  %2$s"
+msgstr "[[up %1$s  %2$s]]"
 
 #, c-format
 msgid "updated %ds ago"

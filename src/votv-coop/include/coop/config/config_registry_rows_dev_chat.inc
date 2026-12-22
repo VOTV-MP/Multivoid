@@ -12,7 +12,7 @@ CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|com
     "own bubble cache that the bubble drew an emote and an animated run, `rig: VERDICT chat-bubble`); each prints "
     "[CHAT-DRILL] PASS, FAIL or ABORT.")
 CFG_ENUM(l10n_drill, "l10n_drill", "dev", "off", "off|translated|english|atlas", "VOTVCOOP_L10N_DRILL",
-    "Developer: the interface-language drill on each peer -- opens two F1 panes, waits for the join line, "
+    "Developer: the interface-language drill on each peer -- opens one F1 pane, waits for the join line, "
     "then expects them translated or English; atlas floods the chat with ideographs under the Chinese pack "
     "and measures the font atlas; prints [L10N-DRILL] DONE or FAIL.")
 CFG_FLAG(chat_span_prefix, "chat_span_prefix", "dev", false, "VOTVCOOP_CHAT_SPAN_PREFIX",

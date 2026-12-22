@@ -1,33 +1,30 @@
-// ui/net_stats_panel.h -- the real-time session NETWORK STATS overlay (host + clients).
+// ui/net_stats_panel.h -- the network stats: three lines of text in the lower right corner of the game's screen.
 //
-// A compact, passive top-right panel: live receive/send rates (GNS wire-level, ~1 s
-// window), the session's total bytes down/up, packet rates, peer count + worst ping,
-// and a 60 s rate sparkline. Data = coop::net::net_stats (the one counter owner --
-// Session's GNS choke points + its ~1 Hz real-time sample); this file only draws.
-// MTA precedent: CNetworkStats (reference/mtasa-blue/Client/mods/deathmatch/logic/) --
-// the same ping/packets/bytes rows; the sparkline + auto-units are ours.
+// The first line is the ping and the share of packets lost (a host's: the worst of its links), the second and third the
+// rate and the session total, down and up. A UserWidget of our own on the viewport in the HUD's stat font, held through
+// ui/native_surface while the switch is on, a peer is connected and the pause menu is closed; it takes no input. The
+// numbers are coop::net::net_stats (the one counter owner); this file only writes them out.
+// MTA precedent: CNetworkStats (reference/mtasa-blue/Client/mods/deathmatch/logic/) -- the ping, loss and byte rows.
 //
-// OFF by default. Toggled from the game's Settings screen, Multiplayer: Interface (all players -- not a dev tool);
-// persisted as multivoid.ini ui.netstats (the ui.scale/ui.font pref shape). Render
-// thread only, no input capture (the chat-window flag set), no per-frame engine reads.
+// OFF by default. The switch is a row of the game's Settings screen, Multiplayer: Interface, and every player's (not a
+// dev tool); it is multivoid.ini ui.netstats.
 
 #pragma once
 
+namespace coop::net { class Session; }
+
 namespace ui::net_stats_panel {
 
-// The ui.netstats row's resolved value (lazy read on first call). Render-thread safe. A change
-// is a config SetValue; the subscriber applies it.
+// The ui.netstats row's resolved value (lazy read on first call). Any thread. A change is a config SetValue; the
+// subscriber applies it.
 bool Enabled();
 
 // Follow the `ui.netstats` row: once, at boot.
 void SubscribeRow();
 
-// The passive overlay window (render thread, inside the ImGui frame). No-op unless
-// Enabled(). Driven from imgui_overlay beside ui::hud::Render.
-void Render();
-
-// The F1 menu page (Network > Stats): a live readout of the session's numbers (the overlay's on/off is a row of
-// Settings > Multiplayer: Interface; the readout works while the overlay is off).
-void RenderReadout();
+// Once per game-thread pump tick. Returns at once, on atomic reads, unless the session published new numbers, the
+// switch moved or the pause menu opened or closed; then the lines are written, shown or taken off the screen.
+// `session` gives the peer's role; null before the harness has one.
+void Tick(const coop::net::Session* session);
 
 }  // namespace ui::net_stats_panel

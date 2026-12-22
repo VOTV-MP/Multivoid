@@ -289,7 +289,7 @@ namespace rows {
 // Role ini-key suffixes, in the font Role order (fonts.cpp asserts its role table against
 // this count; ValidateRows pins each font-role row's key to this suffix, in this order).
 inline constexpr const char* kFontRoleKeys[] = {
-    "menu", "chat", "net", "toast",
+    "menu", "chat", "toast",
 };
 inline constexpr size_t kFontRoleCount = sizeof(kFontRoleKeys) / sizeof(kFontRoleKeys[0]);
 

@@ -156,8 +156,7 @@ game bind.
 F1 opens the menu: a category tree whose developer categories are hidden unless the developer
 switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host
 of a live session, the host or a solo game (whoever writes the world), a client, or a client whose host lets
-players use cheats. For every player it holds Network (the live statistics readout),
-World (the rules this peer runs under), Voice, Report a bug (saves a report file with
+players use cheats. For every player it holds World (the rules this peer runs under), Voice, Report a bug (saves a report file with
 your logs; nothing is sent), and on the host Administration (online,
 offline and banned players with teleport, kick, ban and unban, and the server's settings, changed
 through the same `/set` and `/reset` commands a person types).
@@ -195,6 +194,12 @@ behind geometry (widgets of the game's own UI, `ui/nameplate_compose` and `ui/na
 closes without sending and falls through to the game's pause menu (`ui/chat_input`). The tilde
 key is the game's, always. The players in a session are listed on the pause menu's Players page (`ui/pause_players/`): a card per player, and for the viewer's own grants a row of actions on the picked one. The mod's own surfaces play the game's own menu
 sounds through the game's audio engine so they honour its volume settings (`ui/menu_sfx`).
+
+With Show network stats on (Settings > Multiplayer: Interface, off by default), three lines stand in the lower right corner
+while another player is connected and the pause menu is closed: the ping and the share of packets lost (on the host, the
+worst of its links), then the rate and the session total down and up. They are widgets of the game's own UI in the HUD's stat
+font and take no input (`ui/net_stats_panel`); the numbers are the session's once-a-second sample (`coop/net/net_stats`),
+and the loss counts a packet that arrived out of order too.
 
 The Players page is where the roster is read and acted on: the pause menu's own **Players** button opens it (`ui/pause_players/`).
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
@@ -354,7 +359,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
 | the overlay host | `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/net_stats_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |
-| the HUD | `ui/hud`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |
+| the HUD | `ui/hud`, `ui/net_stats_panel`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | tests | the browser screenshot run, scripted on the rig, and the Players page drill (`pause_players_drill`) |

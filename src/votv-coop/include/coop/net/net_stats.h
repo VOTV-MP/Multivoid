@@ -10,9 +10,9 @@
 //
 // ONE owner of the SESSION totals: packetsSent()/packetsRecv() delegate here; the per-link counters
 // in coop/net/send_rate_control.h are a different quantity (reliable bytes, per slot, reset per
-// connection), never a copy of these. Totals reset at Session::Start and SURVIVE disconnect, so the
-// panel keeps showing what the finished session moved. Every entry point is a lock-free atomic, so
-// the game thread, the net thread and the render thread (ui/net_stats_panel) are all safe.
+// connection), never a copy of these. Totals reset at Session::Start and SURVIVE disconnect, so a
+// reader still sees what the session moved. Every entry point is a lock-free
+// atomic, so any thread may call them.
 
 #pragma once
 
@@ -42,10 +42,12 @@ void AddRecv(uint32_t bytes);
 
 // Session's ~1 Hz net-thread status sample publishes the GNS real-time view:
 // bytes/s + packets/s summed across live connections, the live peer count, the worst
-// ping among them (-1 = none measured), and whether the transport is connected.
-// Disconnected -> all zeros + connected=false (totals stay).
+// ping among them (-1 = none measured), the worst link's loss in whole percent (-1 = unknown)
+// and whether the transport is connected. The loss is what the library's connection quality
+// leaves of 100: that number is the share of packets that arrived in order, so reordering
+// counts as loss. Disconnected -> all zeros + connected=false (totals stay).
 void PublishRates(float inBps, float outBps, float inPktps, float outPktps,
-                  int peers, int pingMaxMs, bool connected);
+                  int peers, int pingMaxMs, int lossPct, bool connected);
 
 uint64_t PacketsSent();
 uint64_t PacketsRecv();
@@ -61,7 +63,9 @@ struct Snapshot {
     float outPktps = 0.f;
     int peers = 0;             // live connections (client: 1 = the host link)
     int pingMaxMs = -1;        // worst live ping, -1 = none measured
+    int lossPct = -1;          // worst live link's loss, -1 = unknown (PublishRates)
     bool connected = false;
+    uint32_t publishSeq = 0;   // +1 at every PublishRates, ResetSession's included: a reader's change signal
 };
 void Get(Snapshot& out);
 

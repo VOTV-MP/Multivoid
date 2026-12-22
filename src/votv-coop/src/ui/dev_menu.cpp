@@ -16,11 +16,9 @@
 #include "coop/player/roster.h"  // LocalIsHost -- the Administration role gate
 #include "ui/admin_panel.h"
 #include "ui/world_rules_panel.h"  // F1 > World > Rules (shown to everyone)
-#include "ui/net_stats_panel.h"
 #include "ui/help_marker.h"
 #include "ui/status_label.h"
 #include "ui/palette.h"
-#include "ui/pane_state.h"
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
 #include "ui/custom_content_pane.h"
@@ -81,10 +79,6 @@ bool SameViewer(const Viewer& a, const Viewer& b) {
            a.clientCheats == b.clientCheats;
 }
 
-// Network stats live readout (its own panel file -- ui/net_stats_panel.cpp;
-// this is just the tree hook). Non-dev: every player gets it; the overlay's switch is a settings row.
-void RenderNetStats() { ui::net_stats_panel::RenderReadout(); }
-
 // F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
 void RenderAdminPlayers() { ui::admin_panel::Render(); }
 
@@ -98,9 +92,8 @@ void RenderWorldRules() { ui::world_rules_panel::Render(); }
 // compares and the widget's id, so neither ever depends on the language.
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
-// World (the rules in force) ; Network ; Administration ; Custom content ; Report a bug (the bug-report form) ; and the
-// developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept rule. Network's
-// Session is the one empty (dev-only) sub.
+// World (the rules in force) ; Administration ; Custom content ; Report a bug (the bug-report form) ; and the
+// developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept rule.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
         // The host's tools (and a solo player's): the panes that write the shared world. Not a dev category: the host
@@ -126,12 +119,6 @@ const std::vector<Cat>& Tree() {
             // (mainGameInstance.gameRules) + gamemode.
             { L10N_MARK("Rules"),    { { &RenderWorldRules, false } }, false },
         }, false },
-        { L10N_MARK("Network"), {
-            // Stats is for EVERYONE (the overlay toggle + live session readout);
-            // Session stays a dev placeholder, hidden for regular players.
-            { L10N_MARK("Stats"),    { { &RenderNetStats, false } }, false },
-            { "Session",  {}, true },
-        }, false },
         { L10N_MARK("Administration"), {
             // HOST-role-gated (not dev): online/offline/banned player admin.
             { L10N_MARK("Players"), { { &RenderAdminPlayers, false } }, false, Gate::HostRole },
@@ -144,7 +131,7 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Report"), { { &ui::bug_report_pane::Render, false } }, false },
         }, false },
         // The developer's diagnostics: hidden unless the dev keys are on, and last, so the pages a player uses come
-        // first. A developer sub inside a player category is last in its category (Network's Session).
+        // first. A developer sub inside a player category is last in its category.
         { "Diagnostics", {
             { "Vitals", { { &ui::dev_panes::RenderStaminaLow, true } }, true },
             { "HUD",    { { &ui::dev_panes::RenderObjectOverlay, true }, { &ui::dev_panes::RenderRagdollBones, true } }, true },
@@ -244,7 +231,7 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
 }
 
 // Dev switch, read ONCE at boot by Init() (off the render thread). devMode=false
-// -> only non-dev (Network, Custom content, Report a bug) show; the menu itself is always available.
+// -> only non-dev (World, Custom content, Report a bug) show; the menu itself is always available.
 bool g_devMode = false;
 
 // The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
@@ -431,8 +418,6 @@ void Render() {
             if (it.render) { it.render(); ++shown; }
         }
         ImGui::PopTextWrapPos();
-        if (shown == 0)
-            ui::pane_state::PaneState(ui::pane_state::PaneKind::Empty, l10n::T("This page has no controls yet."), nullptr);
         if (::coop::dev::f1_tour_drill::Armed())
             ::coop::dev::f1_tour_drill::NotePaneDrawn(ImGui::GetScrollMaxX(), ImGui::GetFrameHeight());
         const uint32_t cat = static_cast<uint32_t>(g_selCat - tree.data());

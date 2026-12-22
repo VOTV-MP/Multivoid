@@ -169,7 +169,7 @@ int ScanPackFailures(ImFontBaked& baked, uint32_t& outFirst) {
 // So it bakes one, deliberately: one glyph of pack area, once per build, the only intentional
 // bake in this file.
 void RunSelftest(ImFontAtlas* atlas, ImTextureData* tex) {
-    ImFont* f = ui::fonts::FontFor(ui::fonts::Role::Net);
+    ImFont* f = ui::fonts::FontFor(ui::fonts::Role::Menu);
     if (!f) { UE_LOGE("font selftest: FAIL -- no overlay face"); return; }
 
     int pass = 0, total = 0;
@@ -263,7 +263,7 @@ void RunSelftest(ImFontAtlas* atlas, ImTextureData* tex) {
                 badSources, atlas->Sources.Size, firstBad);
 
     // The one deliberate bake.
-    const float px = ui::fonts::PxFor(ui::fonts::Role::Net);
+    const float px = ui::fonts::PxFor(ui::fonts::Role::Menu);
     ImFontBaked* baked = f->GetFontBaked(px);
     const ImFontGlyph* emoji =
         baked ? baked->FindGlyphNoFallback(static_cast<ImWchar>(kEmojiProbe)) : nullptr;

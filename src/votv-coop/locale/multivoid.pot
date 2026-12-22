@@ -1104,13 +1104,6 @@ msgstr ""
 msgid "Done."
 msgstr ""
 
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "Down:  %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/ui/content_offer_dialog.cpp
 msgid "Download"
 msgstr ""
@@ -1617,24 +1610,6 @@ msgstr ""
 msgid "Myself"
 msgstr ""
 
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "NET  %1$llu peer  %2$d ms"
-msgid_plural "NET  %1$llu peers  %2$d ms"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "NET  %llu peer"
-msgid_plural "NET  %llu peers"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/net_stats_panel.cpp
-msgid "NET  offline"
-msgstr ""
-
 #: src/ui/server_browser_pane.cpp
 msgid "Name"
 msgstr ""
@@ -1671,24 +1646,12 @@ msgstr ""
 msgid "Needs a password"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Network"
-msgstr ""
-
-#: src/ui/fonts.cpp
-msgid "Network stats"
-msgstr ""
-
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "New code"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "No"
-msgstr ""
-
-#: src/ui/net_stats_panel.cpp
-msgid "No active session."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1933,16 +1896,6 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "Password  (leave empty if the server has none)"
-msgstr ""
-
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "Peers: %1$d,  worst ping %2$d ms"
-msgstr ""
-
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "Peers: %d"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2307,10 +2260,6 @@ msgstr ""
 msgid "Server:"
 msgstr ""
 
-#: src/ui/net_stats_panel.cpp
-msgid "Session"
-msgstr ""
-
 #: src/ui/host_session_settings_build.cpp
 msgid "Session name"
 msgstr ""
@@ -2411,10 +2360,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Shows a small box with the connection's ping and packet counts."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2527,10 +2472,6 @@ msgstr ""
 
 #: src/coop/session/host_start.cpp
 msgid "Starting multiplayer..."
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Stats"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -2759,10 +2700,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The font of the mod's menus and panels."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The font of the network stats box."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3162,10 +3099,6 @@ msgstr ""
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "This page has no controls yet."
-msgstr ""
-
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 msgid "This paper is still being saved."
 msgstr ""
@@ -3356,13 +3289,6 @@ msgstr ""
 msgid "Untested game version"
 msgstr ""
 
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/ui/multiplayer_menu.cpp
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
 msgstr ""
@@ -3511,6 +3437,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
@@ -3844,6 +3774,11 @@ msgstr ""
 msgid "door keypad guessed (event_passwordGuesser_C)"
 msgstr ""
 
+#: src/ui/net_stats_panel.cpp
+#, c-format
+msgid "down %1$s  %2$s"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "drops a croissant + the enacros note"
 msgstr ""
@@ -3920,6 +3855,16 @@ msgstr ""
 msgid "h"
 msgstr ""
 
+#: src/ui/net_stats_panel.cpp
+#, c-format
+msgid "highest ping %1$d ms  loss %2$d%%"
+msgstr ""
+
+#: src/ui/net_stats_panel.cpp
+#, c-format
+msgid "highest ping %d ms"
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgid "host"
 msgstr ""
@@ -3934,6 +3879,11 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "lights turn off (event_lightsTurnoffer_C)"
+msgstr ""
+
+#: src/ui/net_stats_panel.cpp
+#, c-format
+msgid "loss %d%%"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -4067,13 +4017,18 @@ msgstr ""
 msgid "pictures"
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp
-msgid "piramid signal (forceObjects)"
+#: src/ui/net_stats_panel.cpp
+#, c-format
+msgid "ping %1$d ms  loss %2$d%%"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
 #, c-format
-msgid "pkt/s  %1$.0f in   %2$.0f out"
+msgid "ping %d ms"
+msgstr ""
+
+#: src/coop/dev/event_trigger.cpp
+msgid "piramid signal (forceObjects)"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -4282,6 +4237,11 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "unlimited"
+msgstr ""
+
+#: src/ui/net_stats_panel.cpp
+#, c-format
+msgid "up %1$s  %2$s"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp

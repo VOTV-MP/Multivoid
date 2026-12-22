@@ -4,35 +4,52 @@
 
 #include "l10n/l10n.h"
 
-#include "coop/net/net_stats.h"
 #include "coop/config/config.h"
-#include "ui/f1_search.h"
-#include "ui/fonts.h"
-#include "ui/palette.h"
-#include "ui/scale.h"
+#include "coop/net/net_stats.h"
+#include "coop/net/session.h"
+#include "coop/text/utf8_codec.h"
+#include "ui/native_screen.h"
+#include "ui/native_surface.h"
+#include "ui/pause_menu_state.h"
 
-#include "imgui.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
 
-#include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <mutex>
+#include <string>
 
 namespace ui::net_stats_panel {
 namespace {
 
-using ui::scale::S;
-namespace NS = coop::net::net_stats;
+namespace CF = coop::config;
+namespace NT = coop::net::net_stats;
+namespace E  = ue_wrap::engine;
+namespace U  = ue_wrap::umg;
+namespace P  = ue_wrap::profile;
+namespace NS = ui::native_screen;
+namespace SF = ui::native_surface;
 
 std::atomic<bool> g_enabled{false};
 std::once_flag g_prefOnce;
 
 void LoadPrefOnce() {
     std::call_once(g_prefOnce, [] {
-        g_enabled.store(coop::config::ResolveFlag(coop::config_registry::rows::ui_netstats),
-                        std::memory_order_relaxed);
+        g_enabled.store(CF::ResolveFlag(::coop::config_registry::rows::ui_netstats), std::memory_order_relaxed);
     });
+}
+
+// The row's subscriber. The lazy load runs first so a call_once still resolving on another
+// thread cannot store an older read after this one.
+void OnNetStatsRowChanged() {
+    LoadPrefOnce();
+    g_enabled.store(CF::ResolveFlag(::coop::config_registry::rows::ui_netstats), std::memory_order_relaxed);
 }
 
 // ---- formatting (auto units) --------------------------------------------------
@@ -53,104 +70,145 @@ void FmtBytes(uint64_t b, char* out, size_t n) {
     else                                   std::snprintf(out, n, "%.2f GB", d / (1024.0 * 1024.0 * 1024.0));
 }
 
-// ---- the 60 s rate ring (render thread only; sampled ~1 Hz off the snapshot) ---
+// ---- the lines ----------------------------------------------------------------
 
-constexpr int kRing = 60;
-float  g_rxRing[kRing] = {};
-float  g_txRing[kRing] = {};
-int    g_ringHead = 0;      // next write slot; ring[head-1] = newest
-double g_lastSampleAt = 0.0;
+// Top to bottom. The box is anchored by its bottom, so a line added above these does not move them.
+enum Line { kPing, kDown, kUp, kLines };
 
-void SampleRing(const NS::Snapshot& s) {
-    const double now = ImGui::GetTime();
-    if (now - g_lastSampleAt < 1.0) return;
-    g_lastSampleAt = now;
-    g_rxRing[g_ringHead] = s.connected ? s.inBps : 0.f;
-    g_txRing[g_ringHead] = s.connected ? s.outBps : 0.f;
-    g_ringHead = (g_ringHead + 1) % kRing;
-}
-
-ImU32 WithAlpha(ImU32 col, float a) {
-    return (col & 0x00FFFFFFu) | (static_cast<ImU32>(std::clamp(a, 0.f, 1.f) * 255.f) << 24);
-}
-
-// Small solid direction triangle beside each rate row (down = receive, up = send).
-// Drawn, not a glyph: every embedded font family renders it identically.
-void DirTriangle(ImDrawList* dl, ImVec2 center, float half, ImU32 col, bool down) {
-    if (down)
-        dl->AddTriangleFilled(ImVec2(center.x - half, center.y - half * 0.8f),
-                              ImVec2(center.x + half, center.y - half * 0.8f),
-                              ImVec2(center.x, center.y + half), col);
-    else
-        dl->AddTriangleFilled(ImVec2(center.x - half, center.y + half * 0.8f),
-                              ImVec2(center.x + half, center.y + half * 0.8f),
-                              ImVec2(center.x, center.y - half), col);
-}
-
-// One rate row: triangle, the live rate, and the session total right-aligned.
-void RateRow(ImDrawList* dl, float rowW, ImU32 col, bool down, double bps, uint64_t total) {
-    char rate[32], tot[32];
+// The traffic line `fmt` names: the rate and the total padded to fixed widths, which the monospaced font turns into
+// columns.
+std::wstring TrafficText(const char* fmt, double bps, uint64_t total) {
+    char rate[32], tot[32], rateCol[40], totCol[40], line[256];
     FmtRate(bps, rate, sizeof(rate));
     FmtBytes(total, tot, sizeof(tot));
-
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const float rowH = ImGui::GetTextLineHeight();
-    DirTriangle(dl, ImVec2(pos.x + S(5.f), pos.y + rowH * 0.52f), S(4.5f), col, down);
-
-    ImGui::SetCursorScreenPos(ImVec2(pos.x + S(16.f), pos.y));
-    ImGui::PushStyleColor(ImGuiCol_Text, col);
-    ImGui::TextUnformatted(rate);
-    ImGui::PopStyleColor();
-
-    ImFont* font = ImGui::GetFont();
-    const float totW = font->CalcTextSizeA(ImGui::GetFontSize(), 3.4e38f, 0.f, tot).x;
-    dl->AddText(ImVec2(pos.x + rowW - totW, pos.y), ui::palette::kStatsDim, tot);
+    std::snprintf(rateCol, sizeof(rateCol), "%10s", rate);
+    std::snprintf(totCol, sizeof(totCol), "%8s", tot);
+    l10n::Fmt(line, sizeof(line), fmt, rateCol, totCol);
+    return coop::text::FromUtf8Lossy(line);
 }
 
-// The 60 s sparkline: rx as a filled area, tx as a line on top. Shared max
-// normalization (honest relative magnitudes) with a 2 KB/s floor so an idle
-// link doesn't render noise as mountains.
-void Sparkline(ImDrawList* dl, float w, float h) {
-    const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    ImGui::Dummy(ImVec2(w, h));
-    dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + h), ui::palette::kStatsGraphBg, S(3.f));
+// The first line, from what was measured: a part with no number is left out, and with neither the line is empty.
+std::wstring LinkText(const NT::Snapshot& s, bool host) {
+    char line[256] = {};
+    if (s.pingMaxMs >= 0 && s.lossPct >= 0)
+        l10n::Fmt(line, sizeof(line),
+                  host ? l10n::T("highest ping %1$d ms  loss %2$d%%") : l10n::T("ping %1$d ms  loss %2$d%%"),
+                  s.pingMaxMs, s.lossPct);
+    else if (s.pingMaxMs >= 0)
+        l10n::Fmt(line, sizeof(line), host ? l10n::T("highest ping %d ms") : l10n::T("ping %d ms"), s.pingMaxMs);
+    else if (s.lossPct >= 0)
+        l10n::Fmt(line, sizeof(line), l10n::T("loss %d%%"), s.lossPct);
+    return coop::text::FromUtf8Lossy(line);
+}
 
-    float maxV = 2.f * 1024.f;
-    for (int i = 0; i < kRing; ++i) maxV = std::max({maxV, g_rxRing[i], g_txRing[i]});
+// ---- the widget ---------------------------------------------------------------
 
-    const float dx = w / (kRing - 1);
-    auto yOf = [&](float v) { return p0.y + h - (std::min(v, maxV) / maxV) * (h - S(2.f)); };
-    auto at  = [&](const float* ring, int i) { return ring[(g_ringHead + i) % kRing]; };
+// One above the nameplates (ui/nameplate_widget's kViewportZ, 200), so a plate held at this corner never covers a number;
+// under every screen and dialog of ours (1000 and up).
+constexpr int kViewportZ = 201;
+// The game's FPS counter's own look (ui_UI's txt_fps): the stat font at 25 with a black shadow of 1.5.
+constexpr int32_t kFontSize = 25;
+constexpr float kShadowUnits = 1.5f;
+constexpr float kMarginUnits = 10.f;   // from the lower right corner, Slate units
+constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;   // ESlateVisibility
 
-    for (int i = 0; i + 1 < kRing; ++i) {   // rx: filled area + edge line
-        const float x0 = p0.x + dx * i, x1 = p0.x + dx * (i + 1);
-        const float y0 = yOf(at(g_rxRing, i)), y1 = yOf(at(g_rxRing, i + 1));
-        dl->AddQuadFilled(ImVec2(x0, y0), ImVec2(x1, y1),
-                          ImVec2(x1, p0.y + h), ImVec2(x0, p0.y + h), WithAlpha(ui::palette::kStatsRx, 0.18f));
-        dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), WithAlpha(ui::palette::kStatsRx, 0.9f), S(1.2f));
+SF::Handle g_surface;
+void* g_block[kLines] = {};     // the text blocks of the tree on the viewport; alive while its surface is held
+std::wstring g_text[kLines];    // what each block was last written; empty = collapsed
+uint32_t g_seq = 0;             // the last look: the publish it read, the switch and the pause menu
+bool g_sawOn = false;
+bool g_sawPause = false;
+bool g_released = false;        // the surface was taken from us, so the next tick looks whatever it last saw
+bool g_buildFailed = false;     // said once, and not tried again until the switch is turned off
+
+void ForgetTree() {
+    g_surface = {};
+    for (int i = 0; i < kLines; ++i) {
+        g_block[i] = nullptr;
+        g_text[i].clear();
     }
-    for (int i = 0; i + 1 < kRing; ++i)     // tx: line only, on top
-        dl->AddLine(ImVec2(p0.x + dx * i, yOf(at(g_txRing, i))),
-                    ImVec2(p0.x + dx * (i + 1), yOf(at(g_txRing, i + 1))),
-                    WithAlpha(ui::palette::kStatsTx, 0.9f), S(1.2f));
-
-    char peak[32];
-    FmtRate(maxV, peak, sizeof(peak));
-    dl->AddText(ImVec2(p0.x + S(4.f), p0.y + S(1.f)), WithAlpha(ui::palette::kStatsDim, 0.75f), peak);
 }
 
-// The row's subscriber. The lazy load runs first so a call_once still resolving on another
-// thread cannot store an older read after this one.
-void OnNetStatsRowChanged() {
-    LoadPrefOnce();
-    g_enabled.store(coop::config::ResolveFlag(::coop::config_registry::rows::ui_netstats),
-                    std::memory_order_relaxed);
+// native_surface released the surface (a level travel, the menu going): it is already hidden and unpinned.
+void OnReleased() {
+    ForgetTree();
+    g_released = true;
+}
+
+bool SetCanvasSlot(void* slot) {
+    const float anchors[4] = {1.f, 1.f, 1.f, 1.f};                       // min and max: the lower right corner
+    const float pivot[2] = {1.f, 1.f};                                   // the box's own lower right sits on it
+    const float offsets[4] = {-kMarginUnits, -kMarginUnits, 0.f, 0.f};   // left, top: the position; no size, it is auto
+    const bool autoSize = true;
+    return slot && U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAnchors", anchors, sizeof(anchors)) &&
+           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAlignment", pivot, sizeof(pivot)) &&
+           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetAutoSize", &autoSize, sizeof(autoSize)) &&
+           U::CallOneValue(slot, L"CanvasPanelSlot", L"SetOffsets", offsets, sizeof(offsets));
+}
+
+// UserWidget > CanvasPanel > VerticalBox > one right-justified text block per line, every block collapsed until it is
+// written. Null when a part does not build or attach.
+void* BuildTree(void* outer) {
+    void* const root = NS::Spawn(P::name::UserWidgetClass, outer);
+    void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
+    void* const canvas = tree ? NS::Spawn(L"CanvasPanel", tree) : nullptr;
+    void* const box = canvas ? NS::Spawn(P::name::VerticalBoxClass, canvas) : nullptr;
+    if (!box) return nullptr;
+    for (void*& block : g_block) {
+        block = NS::Spawn(P::name::TextBlockClass, box);
+        if (!block || !U::StyleTextBlock(block, kFontSize, NS::Text(), NS::kJustRight, U::FontFace::Terminal) ||
+            !U::SetTextShadow(block, kShadowUnits, kShadowUnits, NS::Black()) ||
+            !NS::AddVFill(box, block, 0.f, NS::kFill, NS::kTop))
+            return nullptr;
+        E::SetWidgetVisibility(block, kCollapsed);
+    }
+    if (!SetCanvasSlot(U::AddChild(canvas, box))) return nullptr;
+    // The two back-pointers UMG writes for a cooked widget; without them the tree renders nothing.
+    *reinterpret_cast<void**>(static_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
+    *reinterpret_cast<void**>(static_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = canvas;
+    return root;
+}
+
+// The tree built and on the viewport. False with no viewport yet (the next look asks again) and on a failed build.
+bool Show() {
+    if (g_buildFailed || !SF::ViewportReady()) return false;
+    void* const outer = E::GetWorldContext();   // the GameInstance
+    if (!outer) return false;
+    void* const root = BuildTree(outer);
+    if (root) g_surface = SF::Show(root, kViewportZ, SF::Input::None, {nullptr, &OnReleased});
+    if (!g_surface.valid()) {
+        ForgetTree();
+        g_buildFailed = true;
+        UE_LOGW("net_stats_panel: the lines did not build or did not reach the viewport; turning the switch off and on "
+                "tries again");
+        return false;
+    }
+    // native_surface puts a root on the viewport as Visible, which would take the clicks under it; these lines take none.
+    E::SetWidgetVisibility(root, kHitTestInvisible);
+    return true;
+}
+
+void TakeDown() {
+    if (!g_surface.valid()) return;
+    SF::Hide(g_surface);
+    ForgetTree();
+}
+
+// A block is written only when its text changed; an empty line takes no room.
+void Write(const std::wstring (&want)[kLines]) {
+    for (int i = 0; i < kLines; ++i) {
+        if (want[i] == g_text[i]) continue;
+        if (want[i].empty() != g_text[i].empty())
+            E::SetWidgetVisibility(g_block[i], want[i].empty() ? kCollapsed : kHitTestInvisible);
+        E::SetWidgetText(g_block[i], want[i].c_str());
+        g_text[i] = want[i];
+    }
 }
 
 }  // namespace
 
 void SubscribeRow() {
-    coop::config::Subscribe(::coop::config_registry::rows::ui_netstats, &OnNetStatsRowChanged);
+    CF::Subscribe(::coop::config_registry::rows::ui_netstats, &OnNetStatsRowChanged);
 }
 
 bool Enabled() {
@@ -158,113 +216,29 @@ bool Enabled() {
     return g_enabled.load(std::memory_order_relaxed);
 }
 
-void Render() {
-    if (!Enabled()) return;
-    NS::Snapshot s;
-    NS::Get(s);
-    SampleRing(s);
+void Tick(const coop::net::Session* session) {
+    NT::Snapshot s;
+    NT::Get(s);
+    const bool on = Enabled();
+    const bool paused = ui::pause_menu_state::IsPauseMenuOpen();
+    if (!g_released && s.publishSeq == g_seq && on == g_sawOn && paused == g_sawPause) return;
+    g_released = false;
+    g_seq = s.publishSeq;
+    g_sawOn = on;
+    g_sawPause = paused;
 
-    const ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - S(14.f), S(14.f)),
-                            ImGuiCond_Always, ImVec2(1.f, 0.f));
-    ImGui::SetNextWindowBgAlpha(0.55f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, S(8.f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(10.f), S(8.f)));
-    ImGui::PushStyleColor(ImGuiCol_Border, ui::palette::kStatsBorder);
-    const ImGuiWindowFlags flags =
-        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus |
-        ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize;
-    if (ImGui::Begin("##coop_netstats", nullptr, flags)) {
-        ImFont* nf = ui::fonts::FontFor(ui::fonts::Role::Net);  // per-role font (Settings > Multiplayer: Interface)
-        if (nf) ImGui::PushFont(nf);
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float rowW = S(196.f);
-
-        // Header: status dot + role/peers/ping.
-        {
-            const ImVec2 pos = ImGui::GetCursorScreenPos();
-            const float rowH = ImGui::GetTextLineHeight();
-            dl->AddCircleFilled(ImVec2(pos.x + S(5.f), pos.y + rowH * 0.52f), S(3.5f),
-                                s.connected ? ui::palette::kStatsLinked
-                                            : ui::palette::kStatsUnlinked);
-            ImGui::SetCursorScreenPos(ImVec2(pos.x + S(16.f), pos.y));
-            char hdr[256];
-            const auto peers = static_cast<unsigned long long>(s.peers);
-            if (!s.connected)
-                std::snprintf(hdr, sizeof(hdr), "%s", l10n::T("NET  offline"));
-            else if (s.pingMaxMs >= 0)
-                l10n::Fmt(hdr, sizeof(hdr), l10n::Tn("NET  %1$llu peer  %2$d ms", "NET  %1$llu peers  %2$d ms", peers),
-                          peers, s.pingMaxMs);
-            else
-                l10n::Fmt(hdr, sizeof(hdr), l10n::Tn("NET  %llu peer", "NET  %llu peers", peers), peers);
-            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kStatsBright);
-            ImGui::TextUnformatted(hdr);
-            ImGui::PopStyleColor();
-            // Establish the fixed content width (the totals right-align against it).
-            ImGui::SameLine(rowW);
-            ImGui::Dummy(ImVec2(1.f, 1.f));
-        }
-
-        RateRow(dl, rowW, ui::palette::kStatsRx, /*down*/true, s.inBps, s.bytesRecv);
-        RateRow(dl, rowW, ui::palette::kStatsTx, /*down*/false, s.outBps, s.bytesSent);
-        ImGui::Spacing();
-        Sparkline(dl, rowW, S(30.f));
-
-        char pk[256];
-        l10n::Fmt(pk, sizeof(pk), l10n::T("pkt/s  %1$.0f in   %2$.0f out"), s.inPktps, s.outPktps);
-        ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kStatsDim);
-        ImGui::TextUnformatted(pk);
-        ImGui::PopStyleColor();
-        if (nf) ImGui::PopFont();
+    if (!on) g_buildFailed = false;
+    if (!on || paused || !session || !s.connected || s.peers <= 0) {
+        TakeDown();
+        return;
     }
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(2);
-}
-
-namespace {
-
-const ui::f1_search::Entry kSearch[] = {
-    {"Network", "Stats", "session", L10N_MARK("Session"), nullptr,
-     "ping peers download upload traffic packets rate worst link"},
-};
-const ui::f1_search::Registrar kSearchReg(kSearch);
-
-}  // namespace
-
-void RenderReadout() {
-    // Live readout -- doubles as a preview while the overlay itself is off.
-    NS::Snapshot s;
-    NS::Get(s);
-    char rateIn[32], rateOut[32], totIn[32], totOut[32];
-    FmtRate(s.inBps, rateIn, sizeof(rateIn));
-    FmtRate(s.outBps, rateOut, sizeof(rateOut));
-    FmtBytes(s.bytesRecv, totIn, sizeof(totIn));
-    FmtBytes(s.bytesSent, totOut, sizeof(totOut));
-    ImGui::Spacing();
-    ImGui::SeparatorText(l10n::Label(l10n::T("Session"), "session"));
-    ui::f1_search::Anchor("session");
-    if (!s.connected) ImGui::TextDisabled("%s", l10n::T("No active session."));
-    char line[256];
-    l10n::Fmt(line, sizeof(line),
-              l10n::Tn("Down:  %1$s now,  %2$s total,  %3$llu packet", "Down:  %1$s now,  %2$s total,  %3$llu packets",
-                       s.packetsRecv),
-              rateIn, totIn, static_cast<unsigned long long>(s.packetsRecv));
-    ImGui::TextUnformatted(line);
-    l10n::Fmt(line, sizeof(line),
-              l10n::Tn("Up:    %1$s now,  %2$s total,  %3$llu packet", "Up:    %1$s now,  %2$s total,  %3$llu packets",
-                       s.packetsSent),
-              rateOut, totOut, static_cast<unsigned long long>(s.packetsSent));
-    ImGui::TextUnformatted(line);
-    if (s.connected) {
-        if (s.pingMaxMs >= 0)
-            l10n::Fmt(line, sizeof(line), l10n::T("Peers: %1$d,  worst ping %2$d ms"), s.peers, s.pingMaxMs);
-        else
-            l10n::Fmt(line, sizeof(line), l10n::T("Peers: %d"), s.peers);
-        ImGui::TextUnformatted(line);
-    }
+    if (!g_surface.valid() && !Show()) return;
+    // The words are looked up at each write, so a language change shows with the next numbers.
+    std::wstring want[kLines];
+    want[kPing] = LinkText(s, session->role() == coop::net::Role::Host);
+    want[kDown] = TrafficText(l10n::T("down %1$s  %2$s"), s.inBps, s.bytesRecv);
+    want[kUp] = TrafficText(l10n::T("up %1$s  %2$s"), s.outBps, s.bytesSent);
+    Write(want);
 }
 
 }  // namespace ui::net_stats_panel

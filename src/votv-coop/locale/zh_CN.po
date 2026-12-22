@@ -1242,12 +1242,6 @@ msgstr "不显示自定义内容"
 msgid "Done."
 msgstr "完成。"
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "Down:  %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] "下行：%1$s/秒，共 %2$s，%3$llu 个数据包"
-
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
 msgid "Download"
@@ -1869,23 +1863,6 @@ msgstr "静音我的麦克风"
 msgid "Myself"
 msgstr "我自己"
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "NET  %1$llu peer  %2$d ms"
-msgid_plural "NET  %1$llu peers  %2$d ms"
-msgstr[0] "网络  %1$llu 名同伴  %2$d ms"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "NET  %llu peer"
-msgid_plural "NET  %llu peers"
-msgstr[0] "网络  %llu 名同伴"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy
-msgid "NET  offline"
-msgstr "网络  离线"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Name"
@@ -1931,16 +1908,6 @@ msgstr "房主更新 Multivoid 后才会显示名字"
 msgid "Needs a password"
 msgstr "需要密码"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Network"
-msgstr "网络"
-
-#: src/ui/fonts.cpp
-#, fuzzy
-msgid "Network stats"
-msgstr "网络统计"
-
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
 msgid "New code"
@@ -1950,10 +1917,6 @@ msgstr "新的加入码"
 #, fuzzy
 msgid "No"
 msgstr "否"
-
-#: src/ui/net_stats_panel.cpp
-msgid "No active session."
-msgstr "当前没有会话。"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -2248,16 +2211,6 @@ msgstr "密码"
 #: src/ui/browser_input_screens.cpp
 msgid "Password  (leave empty if the server has none)"
 msgstr "密码（服务器没设密码就留空）"
-
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "Peers: %1$d,  worst ping %2$d ms"
-msgstr "同伴：%d，最差延迟 %d ms"
-
-#: src/ui/net_stats_panel.cpp
-#, c-format
-msgid "Peers: %d"
-msgstr "同伴：%d"
 
 #: src/ui/admin_panel.cpp
 #, c-format
@@ -2693,11 +2646,6 @@ msgstr "服务器设置"
 msgid "Server:"
 msgstr "服务器："
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy
-msgid "Session"
-msgstr "会话"
-
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Session name"
@@ -2821,11 +2769,6 @@ msgstr "其他玩家执行共享操作（例如删除邮件）时显示一条聊
 #, fuzzy
 msgid "Shows a microphone mark after the name while the player is heard, and a crossed one while they are muted. Open while the style is Custom."
 msgstr "能听到该玩家时在名字后显示麦克风图标，被静音时显示带斜线的图标。样式为“自定义”时可用。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Shows a small box with the connection's ping and packet counts."
-msgstr "显示一个小框，里面是连接的延迟和数据包数量。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2961,11 +2904,6 @@ msgstr "已开始。"
 #, fuzzy
 msgid "Starting multiplayer..."
 msgstr "正在启动..."
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Stats"
-msgstr "统计"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3251,11 +3189,6 @@ msgstr "聊天的字体。"
 #, fuzzy
 msgid "The font of the mod's menus and panels."
 msgstr "本模组菜单和面板的字体。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "The font of the network stats box."
-msgstr "网络统计框的字体。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3742,11 +3675,6 @@ msgstr "这台电脑向房主发送了诚实的发送者绝不会产生的图片
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "这台电脑告知房主它的世界已就绪的次数，远多于一次加入应有的次数。"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "This page has no controls yet."
-msgstr "这里还没有工具 -- 近期推出。"
-
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 #, fuzzy
 msgid "This paper is still being saved."
@@ -3985,12 +3913,6 @@ msgstr "脱困"
 msgid "Untested game version"
 msgstr "未测试的游戏版本"
 
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
-msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
-msgstr[0] "上行：%1$s 当前，%2$s 累计，%3$llu 个数据包"
-
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
 msgid "Update check off (Settings > Multiplayer: General > Online services)"
@@ -4168,6 +4090,11 @@ msgstr "服务器列表是否在你所在的服务器旁显示你的名字，以
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."
 msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "While you are connected to other players, shows your ping and how much data the game sends and receives, in the lower right corner."
+msgstr "与其他玩家联机时，在右下角显示你的延迟以及游戏收发的数据量。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
@@ -4576,6 +4503,11 @@ msgstr "daynightCycle.causeRain(true)"
 msgid "door keypad guessed (event_passwordGuesser_C)"
 msgstr "门禁密码被猜中 (event_passwordGuesser_C)"
 
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "down %1$s  %2$s"
+msgstr "接收 %1$s  %2$s"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "drops a croissant + the enacros note"
@@ -4671,6 +4603,16 @@ msgstr "灰色森林入侵控制器"
 msgid "h"
 msgstr "时"
 
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "highest ping %1$d ms  loss %2$d%%"
+msgstr "最高延迟 %1$d 毫秒  丢包 %2$d%%"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "highest ping %d ms"
+msgstr "最高延迟 %d 毫秒"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "host"
@@ -4690,6 +4632,11 @@ msgstr "加入中..."
 #, fuzzy
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "灯光熄灭 (event_lightsTurnoffer_C)"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "loss %d%%"
+msgstr "丢包 %d%%"
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
@@ -4848,15 +4795,20 @@ msgstr "野餐信号 (forceObjects)"
 msgid "pictures"
 msgstr "图片"
 
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "ping %1$d ms  loss %2$d%%"
+msgstr "延迟 %1$d 毫秒  丢包 %2$d%%"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "ping %d ms"
+msgstr "延迟 %d 毫秒"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "piramid signal (forceObjects)"
 msgstr "金字塔信号 (forceObjects)"
-
-#: src/ui/net_stats_panel.cpp
-#, fuzzy, c-format
-msgid "pkt/s  %1$.0f in   %2$.0f out"
-msgstr "包/秒  收 %1$.0f   发 %2$.0f"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -5116,6 +5068,11 @@ msgstr "未知"
 #, fuzzy
 msgid "unlimited"
 msgstr "无限制"
+
+#: src/ui/net_stats_panel.cpp
+#, fuzzy, c-format
+msgid "up %1$s  %2$s"
+msgstr "发送 %1$s  %2$s"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format

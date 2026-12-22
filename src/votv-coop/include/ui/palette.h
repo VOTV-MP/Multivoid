@@ -52,14 +52,4 @@ inline constexpr ImVec4 kDevBar = ImVec4(0.24f, 0.17f, 0.32f, 1.00f);
 inline constexpr ImVec4 kDevBarHover = ImVec4(0.32f, 0.23f, 0.42f, 1.00f);
 inline constexpr ImVec4 kDevBarActive = ImVec4(0.38f, 0.27f, 0.50f, 1.00f);
 
-// ---- the network-stats overlay (draw-list colours, packed) ------------------------------------------
-inline constexpr ImU32 kStatsRx = IM_COL32(110, 205, 255, 255);        // receive: the roster's sky blue
-inline constexpr ImU32 kStatsTx = IM_COL32(255, 179, 64, 255);         // send: the host's amber
-inline constexpr ImU32 kStatsDim = IM_COL32(160, 165, 175, 255);
-inline constexpr ImU32 kStatsBright = IM_COL32(236, 238, 242, 255);
-inline constexpr ImU32 kStatsGraphBg = IM_COL32(255, 255, 255, 10);
-inline constexpr ImU32 kStatsBorder = IM_COL32(255, 255, 255, 18);
-inline constexpr ImU32 kStatsLinked = IM_COL32(120, 230, 130, 255);    // the status dot with a session
-inline constexpr ImU32 kStatsUnlinked = IM_COL32(120, 125, 135, 255);  // the status dot without one
-
 }  // namespace ui::palette

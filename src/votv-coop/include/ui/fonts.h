@@ -29,19 +29,17 @@ inline constexpr float kChatPx = 18.f;
 enum class Family : int { JetBrainsMono = 0, Roboto = 1, CascadiaCode = 2, Fixedsys = 3 };
 inline constexpr int kFamilyCount = 4;
 
-// GRANULAR font roles: each on-screen surface picks its OWN family, so chat, the net-stats widget,
-// the menu and panels, and the release-and-update toast are independent. Menu is
-// baked FIRST and so becomes ImGui's default font, which every panel -- F1, admin,
-// server browser, loading -- then follows with no per-window push; chat, net and toast
-// are pushed by their consumers.
+// GRANULAR font roles: each on-screen surface picks its OWN family, so chat, the menu and
+// panels, and the release-and-update toast are independent. Menu is baked FIRST and so becomes
+// ImGui's default font, which every panel -- F1, admin, server browser, loading -- then follows
+// with no per-window push; chat and toast are pushed by their consumers.
 //
-// Persisted per role as multivoid.ini ui.font.<menu|chat|net|toast>, each one of
+// Persisted per role as multivoid.ini ui.font.<menu|chat|toast>, each one of
 // fixedsys, roboto, jetbrains or cascadia, and switchable live in Settings > Multiplayer: Interface. The
-// defaults are Fixedsys for menu, chat and toast, and Roboto for net. Fixedsys is the
-// game's own terminal pixel font (FSEX300, font_terminal), taken from the VOTV assets and
-// embedded as RCDATA like the rest.
-enum class Role : int { Menu = 0, Chat = 1, Net = 2, Toast = 3 };
-inline constexpr int kRoleCount = 4;
+// default is Fixedsys for all three. Fixedsys is the game's own terminal pixel font (FSEX300,
+// font_terminal), taken from the VOTV assets and embedded as RCDATA like the rest.
+enum class Role : int { Menu = 0, Chat = 1, Toast = 2 };
+inline constexpr int kRoleCount = 3;
 
 // (Re)bake the overlay fonts into the shared atlas at the current scale + the
 // per-role families. Clears the atlas first. Call only BETWEEN frames (bring-up,
@@ -65,7 +63,7 @@ const char* RoleLabel(Role r);       // the role's name in the player's language
 // The registry token of a family -- what a pane passes to SetValue.
 const char* FamilyToken(Family f);
 
-// Follow the five `ui.font` rows: once, at boot.
+// Follow the `ui.font` rows: once, at boot.
 void SubscribeRows();
 
 // Render thread, once per frame: when a row changed since the last frame (one atomic exchange),

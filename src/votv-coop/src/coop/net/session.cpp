@@ -25,6 +25,7 @@
 #include <steam/isteamnetworkingutils.h>
 #pragma warning(pop)
 
+#include <cmath>
 #include <cstring>
 #include <chrono>
 #include <random>
@@ -650,16 +651,16 @@ void Session::NetThread() {
         // arrives seconds late). An INFO summary, WARNs on high ping, queue latency or pending
         // backlog; rttMsBySlot_ gets each peer's ping.
         if (state_.load() != ConnState::Connected && now >= nextRttSample) {
-            // Not connected: publish zeroed rates so the net-stats panel reads offline rather than
-            // the last live sample frozen.
-            net_stats::PublishRates(0.f, 0.f, 0.f, 0.f, 0, -1, false);
+            // Not connected: publish zeroed rates so the net-stats lines go rather than keeping
+            // the last live sample.
+            net_stats::PublishRates(0.f, 0.f, 0.f, 0.f, 0, -1, -1, false);
             nextRttSample = now + std::chrono::milliseconds(1000);
         }
         if (state_.load() == ConnState::Connected && now >= nextRttSample) {
             // Net stats: the GNS real-time view summed across live connections (wire-level bytes
-            // and packets per second, acks and retransmits included) plus the worst ping.
+            // and packets per second, acks and retransmits included) plus the worst ping and loss.
             float sumInBps = 0.f, sumOutBps = 0.f, sumInPktps = 0.f, sumOutPktps = 0.f;
-            int livePeers = 0, pingMax = -1;
+            int livePeers = 0, pingMax = -1, lossMax = -1;
             for (int i = 0; i < kMaxPeers; ++i) {
                 const uint32_t hConn = peerConns_[i].load();
                 if (hConn == 0) { rttMsBySlot_[i].store(-1, std::memory_order_relaxed); continue; }
@@ -675,6 +676,15 @@ void Session::NetThread() {
                 sumOutPktps += st.m_flOutPacketsPerSec;
                 ++livePeers;
                 if (st.m_nPing >= 0 && st.m_nPing < 60000 && st.m_nPing > pingMax) pingMax = st.m_nPing;
+                // The link's loss, by the worse of its two ends' quality (the share of packets that
+                // arrived in order, so reordering counts as loss); a negative one is unknown.
+                float quality = st.m_flConnectionQualityLocal;
+                const float remote = st.m_flConnectionQualityRemote;
+                if (quality < 0.f || (remote >= 0.f && remote < quality)) quality = remote;
+                if (quality >= 0.f) {
+                    const int loss = static_cast<int>(std::lround((1.f - quality) * 100.f));
+                    if (loss > lossMax) lossMax = loss;
+                }
                 // m_usecQueueTime returns a huge sentinel whenever the estimate is undefined, which
                 // is most of the time, so anything absurd clamps to 0; the pending bytes are the
                 // real backlog signal.
@@ -707,7 +717,7 @@ void Session::NetThread() {
                             st.m_nSendRateBytesPerSecond, queueMs);
             }
             net_stats::PublishRates(sumInBps, sumOutBps, sumInPktps, sumOutPktps,
-                                    livePeers, pingMax, true);
+                                    livePeers, pingMax, lossMax, true);
             if (sendFails > 0)
                 UE_LOGW("net-diag: %llu outbound send(s) REJECTED by GNS since last sample "
                         "(send buffer full / rate-limited)", static_cast<unsigned long long>(sendFails));

@@ -223,7 +223,8 @@ CFG_FLOAT(ui_scale, "ui.scale", "ui", 1.25f, 0.75, 1.75, "VOTVCOOP_UI_SCALE",
     "Scale multiplier for the mod's UI panels.")
 CFG_SCOPE(ui_scale, Machine)
 CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
-    "Show the network statistics overlay.")
+    "While you are connected to other players, shows your ping and how much data the game sends and receives, in the "
+    "lower right corner.")
 CFG_SCOPE(ui_netstats, Machine)
 CFG_ENUM_FAILCLOSED(ui_plate_preset, "ui.plate_preset", "ui", "minimal", "minimal|hud|terminal|classic|custom", nullptr,
     "How the floating plate over another player is drawn, for you only. minimal = the name, with a number or a coloured "
@@ -323,17 +324,13 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "removed. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 // The composed font family, per-role enum rows. The default family per role: the menus, chat
-// and the toast use fixedsys, the net overlay uses roboto; the family index
-// order is the font family token list.
+// and the toast use fixedsys; the family index order is the font family token list.
 CFG_FONTROLE(ui_font_menu, "ui.font.menu", "menu", 3,
     "Font family for the mod's menus and panels.")
 CFG_SCOPE(ui_font_menu, Machine)
 CFG_FONTROLE(ui_font_chat, "ui.font.chat", "chat", 3,
     "Font family for the chat feed.")
 CFG_SCOPE(ui_font_chat, Machine)
-CFG_FONTROLE(ui_font_net, "ui.font.net", "net", 1,
-    "Font family for the net-stats overlay.")
-CFG_SCOPE(ui_font_net, Machine)
 CFG_FONTROLE(ui_font_toast, "ui.font.toast", "toast", 3,
     "Font family for the update/version toast.")
 CFG_SCOPE(ui_font_toast, Machine)

@@ -21,7 +21,9 @@ std::atomic<float>    g_inPktps{0.f};
 std::atomic<float>    g_outPktps{0.f};
 std::atomic<int>      g_peers{0};
 std::atomic<int>      g_pingMaxMs{-1};
+std::atomic<int>      g_lossPct{-1};
 std::atomic<bool>     g_connected{false};
+std::atomic<uint32_t> g_publishSeq{0};
 
 }  // namespace
 
@@ -31,7 +33,7 @@ void ResetSession() {
     g_packetsSent.store(0, std::memory_order_relaxed);
     g_packetsRecv.store(0, std::memory_order_relaxed);
     for (auto& n : g_reliableSent) n.store(0, std::memory_order_relaxed);
-    PublishRates(0.f, 0.f, 0.f, 0.f, 0, -1, false);
+    PublishRates(0.f, 0.f, 0.f, 0.f, 0, -1, -1, false);
 }
 
 void AddSent(uint32_t bytes) {
@@ -62,21 +64,24 @@ void AddRecv(uint32_t bytes) {
 }
 
 void PublishRates(float inBps, float outBps, float inPktps, float outPktps,
-                  int peers, int pingMaxMs, bool connected) {
+                  int peers, int pingMaxMs, int lossPct, bool connected) {
     g_inBps.store(inBps, std::memory_order_relaxed);
     g_outBps.store(outBps, std::memory_order_relaxed);
     g_inPktps.store(inPktps, std::memory_order_relaxed);
     g_outPktps.store(outPktps, std::memory_order_relaxed);
     g_peers.store(peers, std::memory_order_relaxed);
     g_pingMaxMs.store(pingMaxMs, std::memory_order_relaxed);
+    g_lossPct.store(lossPct, std::memory_order_relaxed);
     g_connected.store(connected, std::memory_order_relaxed);
+    g_publishSeq.fetch_add(1, std::memory_order_release);  // after the values: a reader that sees it sees them
 }
 
 uint64_t PacketsSent() { return g_packetsSent.load(std::memory_order_relaxed); }
 uint64_t PacketsRecv() { return g_packetsRecv.load(std::memory_order_relaxed); }
 
 void Get(Snapshot& out) {
-    out.bytesSent   = g_bytesSent.load(std::memory_order_relaxed);
+    out.publishSeq  = g_publishSeq.load(std::memory_order_acquire);  // first: the values are at least that publish's
+    out.bytesSent  = g_bytesSent.load(std::memory_order_relaxed);
     out.bytesRecv   = g_bytesRecv.load(std::memory_order_relaxed);
     out.packetsSent = g_packetsSent.load(std::memory_order_relaxed);
     out.packetsRecv = g_packetsRecv.load(std::memory_order_relaxed);
@@ -86,6 +91,7 @@ void Get(Snapshot& out) {
     out.outPktps    = g_outPktps.load(std::memory_order_relaxed);
     out.peers       = g_peers.load(std::memory_order_relaxed);
     out.pingMaxMs   = g_pingMaxMs.load(std::memory_order_relaxed);
+    out.lossPct     = g_lossPct.load(std::memory_order_relaxed);
     out.connected   = g_connected.load(std::memory_order_relaxed);
 }
 

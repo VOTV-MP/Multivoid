@@ -25,7 +25,6 @@
 #include "ui/loading_screen.h"
 #include "ui/console.h"
 #include "ui/hud.h"
-#include "ui/net_stats_panel.h"
 #include "ui/chat_input.h"
 #include "ui/atlas_watch.h"
 #include "ui/overlay_diag.h"
@@ -201,9 +200,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // surfaces sit on top; it never captures input. Suppressed under the native pause menu,
         // which our pass would otherwise draw over.
         if (ui::hud::IsActive() && !PauseMenuOpen()) ui::hud::Render();
-        // The network-stats overlay (F1 > Network > Stats, off by default): passive, suppressed
-        // under the pause menu, independent of hud::IsActive() (a solo host sees it too).
-        if (ui::net_stats_panel::Enabled() && !PauseMenuOpen()) ui::net_stats_panel::Render();
 
         if (MenuOpen())    ui::dev_menu::Render();
         if (VoiceOpen())   ui::voice_panel::Render();

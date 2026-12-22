@@ -521,6 +521,10 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "ui.font.net",
+          "retired when the network stats became lines of the game's own HUD, which use the HUD's font, "
+          "so there is no mod font to choose for them. This line does nothing now and is safe to "
+          "remove." },
         { "ui.font.nameplate",
           "retired when the nameplate became a widget of the game's own UI, which uses the game's "
           "font, so there is no mod font to choose for it. This line does nothing now and is safe "
