@@ -10,6 +10,9 @@ namespace coop::permissions {
 
 // The action log's file name, inside the folder the caller names.
 inline constexpr wchar_t kActionLogFileName[] = L"actions.jsonl";
+// A file this large is renamed to the older name before the next line, so the two together stay under twice this.
+inline constexpr std::uintmax_t kActionLogMaxBytes = 4 * 1024 * 1024;
+inline constexpr wchar_t kActionLogOldFileName[] = L"actions.old.jsonl";
 
 // One admin action as the action log keeps it -- LuckPerms' record: who acted, on what, and the
 // command line that did it. The fields are LuckPerms' LoggedAction (LoggedAction.java:69-72): who

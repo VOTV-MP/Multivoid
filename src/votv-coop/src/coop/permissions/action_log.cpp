@@ -28,7 +28,12 @@ bool AppendAction(const std::filesystem::path& folder, const Action& action, int
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
     if (ec) return false;
-    std::ofstream out(folder / kActionLogFileName, std::ios::app | std::ios::binary);
+    const std::filesystem::path file = folder / kActionLogFileName;
+    // Full: it becomes the one older file, in the place of the one before. A rename that fails keeps this file growing,
+    // since an action is never dropped for the size.
+    if (std::filesystem::file_size(file, ec) >= kActionLogMaxBytes && !ec)
+        std::filesystem::rename(file, folder / kActionLogOldFileName, ec);
+    std::ofstream out(file, std::ios::app | std::ios::binary);
     if (!out.is_open()) return false;
     out << ActionJson(action, timestamp) << '\n';
     out.flush();
