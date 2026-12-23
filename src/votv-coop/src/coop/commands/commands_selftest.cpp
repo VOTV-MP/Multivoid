@@ -470,6 +470,7 @@ void QualifierCases(Checker& check) {
     Policy full = everything;
     full.holds = &HoldsAnyone;
     full.isExplicit = &ExplicitBobAndE;
+    full.guarded = [](std::string_view) { return false; };
     full.known = &KnownDAndE;
     Policy noOffline = full;
     noOffline.check = &NoOfflineNode;
@@ -728,6 +729,7 @@ bool RunSelftest() {
     ModerationCases(check);
     MuteCases(check);
     MakerCases(check);
+    ModeratorStepCases(check);
     SettingsCases(check);
     GrammarCases(check);
     MvCases(check);

@@ -215,6 +215,7 @@ Handler CremateHandler(const Ports& p) {
         mod::cremate::Order order;
         order.target = TokenOf(*v);
         order.targetNick = v->nick;
+        order.targetId = v->playerId;
         const PlayerView* callerView = ViewOf(ctx.players, ctx.caller.slot);
         order.callerNick = callerView != nullptr ? callerView->nick : std::string("The host");
         order.caller = SeatOf(ctx.caller);

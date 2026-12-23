@@ -36,6 +36,10 @@ void MuteCases(Checker& check);
 // (commands_cases_makers.cpp), called by RunSelftest.
 void MakerCases(Checker& check);
 
+// Nobody but the host acts on a moderator, at the dispatcher, the registry and the crematorium order
+// (commands_cases_moderators.cpp), called by RunSelftest.
+void ModeratorStepCases(Checker& check);
+
 // The settings commands over fake ports (commands_cases_settings.cpp), called by RunSelftest.
 void SettingsCases(Checker& check);
 

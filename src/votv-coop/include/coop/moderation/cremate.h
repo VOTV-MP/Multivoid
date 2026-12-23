@@ -5,7 +5,8 @@
 // cremator's burn volume taking the player's puppet in is the landing; the host then shuts the door and, when the
 // machine is idle, pulls its lever. The machine kills the player on the player's own screen, the host reads that death
 // off the pose stream and ends the player's session with the Cremated end reason, but only for a death the player's
-// burning bit had announced first. The caller's right is asked again before the lever and before the kick. What happens
+// burning bit had announced first. The caller's right, and that the target is no moderator now (the host's own trip
+// apart), is asked again before the lever and before the kick. What happens
 // is told to the caller and to the other admins as plain lines. This file reaches the commands layer only through the
 // functions it is handed: the reply, the log, and the order's stillMay. Game thread throughout.
 
@@ -13,6 +14,7 @@
 
 #include "coop/moderation/moderation.h"
 #include "coop/permissions/action_log.h"
+#include "coop/permissions/moderators.h"
 
 #include <cstdint>
 #include <string>
@@ -20,6 +22,8 @@
 #include <vector>
 
 namespace coop::moderation::cremate {
+
+using coop::permissions::moderators::TripStands;
 
 // Where a reply line goes: a seat and the occupancy generation it was addressed at. Slot 0 or below is the host's own
 // feed. The transport drops a line to a seat whose occupant changed.
@@ -42,9 +46,10 @@ struct Order {
     ReplySeat              caller;      // told every outcome
     std::vector<ReplySeat> told;        // the other admins, told the same outcome lines
     coop::permissions::Action kickRecord;  // written to the action log when the trip ends in the kick
-    // Whether the caller may still do this. Asked where the trip acts, never per tick: before the machine is started
-    // and before the kick. Null answers no: a trip nobody vouches for ends without the fire.
-    bool (*stillMay)(const ReplySeat& caller) = nullptr;
+    std::string            targetId;  // the target's proved id, read at the order
+    // Whether this trip still stands. Asked where the trip acts, never per tick: before the machine is started and
+    // before the kick. Null answers CallerMayNot: a trip nobody vouches for ends without the fire.
+    TripStands (*stillMay)(const ReplySeat& caller, std::string_view targetId) = nullptr;
 };
 
 // Started: the trip is under way. The rest refuse and do nothing. NoSession: no running hosted session. Gone: the

@@ -104,6 +104,7 @@ Policy MutePolicy() {
     p.check = [](const Caller&, std::string_view, bool) { return true; };
     p.holds = [](std::string_view id, std::string_view, bool) { return id == Repeat("d", 32); };
     p.isExplicit = [](std::string_view, std::string_view) { return false; };
+    p.guarded = [](std::string_view) { return false; };
     p.known = [](std::string_view) { return true; };
     p.nowSeconds = [] { return kNow; };
     return p;

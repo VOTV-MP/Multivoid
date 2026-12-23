@@ -32,6 +32,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/permissions/action_log.h"
+#include "coop/permissions/moderators.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -132,7 +133,7 @@ bool SeenBefore(std::string_view id) {
 
 const coop::commands::Policy g_policy{&PermissionCheck, &Pick, &HoldsNode,
                                       &coop::permissions::host::HoldsExplicitly, &SeenBefore,
-                                      &coop::permissions::host::NowSeconds};
+                                      &coop::permissions::host::NowSeconds, &coop::permissions::host::ModeratesOf};
 
 // The nick a seen-players record holds for an id; empty when there is none.
 std::string RecordNick(std::string_view id) {
@@ -422,9 +423,10 @@ void BadRequest(const Caller& caller, uint64_t now) {
 
 void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
 
-bool CremateStillMay(const coop::moderation::cremate::ReplySeat& caller) {
-    UE_ASSERT_GAME_THREAD("command_sync::CremateStillMay");
-    if (caller.slot <= 0) return true;
+namespace {
+
+// The caller's own half of a trip's question: the same occupancy, a proved id, and the node.
+bool CallerMayCremate(const coop::moderation::cremate::ReplySeat& caller) {
     coop::net::Session* s = g_session.load(std::memory_order_acquire);
     if (!s || caller.generation == 0 || s->peerGenerationForSlot(caller.slot) != caller.generation) return false;
     Caller seat{caller.slot, caller.generation, false};
@@ -434,6 +436,18 @@ bool CremateStillMay(const coop::moderation::cremate::ReplySeat& caller) {
     constexpr const char* kNode = "multivoid.cremate";
     const coop::commands::NodeDecl* decl = Commands().FindNode(kNode);
     return PermissionCheck(seat, kNode, decl != nullptr && decl->defaultGranted);
+}
+
+}  // namespace
+
+coop::permissions::moderators::TripStands CremateStillMay(const coop::moderation::cremate::ReplySeat& caller,
+                                                          std::string_view targetId) {
+    UE_ASSERT_GAME_THREAD("command_sync::CremateStillMay");
+    // The host's trip asks nothing of the session or the store.
+    const bool guest = caller.slot > 0;
+    const bool callerMay = !guest || CallerMayCremate(caller);
+    const bool guarded = guest && !targetId.empty() && coop::permissions::host::ModeratesOf(targetId);
+    return coop::permissions::moderators::JudgeTrip(caller.slot, callerMay, targetId, guarded);
 }
 
 coop::commands::Registry& Commands() {

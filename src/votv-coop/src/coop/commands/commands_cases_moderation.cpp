@@ -93,7 +93,10 @@ struct Fakes {
         holder = R().holder;
         return R().cremateResult;
     }
-    static bool StillMay(const coop::moderation::cremate::ReplySeat&) { return true; }
+    static coop::moderation::cremate::TripStands StillMay(const coop::moderation::cremate::ReplySeat&,
+                                                          std::string_view) {
+        return coop::moderation::cremate::TripStands::Yes;
+    }
     static bool Hosted() { return R().hosted; }
     static bool CheatsOn() { return R().cheatsOn; }
     static std::vector<std::string> IdsWithPrefix(std::string_view prefix) {
@@ -149,6 +152,7 @@ bool DenyAll(const Caller&, std::string_view, bool) { return false; }
 // Only Dee holds a notify node.
 bool HoldsDee(std::string_view id, std::string_view, bool) { return id == Repeat("d", 32); }
 bool ExplicitNobody(std::string_view, std::string_view) { return false; }
+bool GuardedNobody(std::string_view) { return false; }
 bool ExplicitCy(std::string_view id, std::string_view) { return id == Repeat("c", 32); }
 
 Policy MakePolicy() {
@@ -156,6 +160,7 @@ Policy MakePolicy() {
     p.check = &AllowAll;
     p.holds = &HoldsDee;
     p.isExplicit = &ExplicitNobody;
+    p.guarded = &GuardedNobody;
     p.known = &Fakes<1>::Known;
     return p;
 }

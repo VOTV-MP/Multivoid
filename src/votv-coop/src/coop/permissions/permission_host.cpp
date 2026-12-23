@@ -4,6 +4,7 @@
 
 #include "coop/moderation/moderation.h"
 #include "coop/net/peer_identity.h"
+#include "coop/permissions/moderators.h"
 #include "coop/permissions/permission_files.h"
 #include "coop/permissions/resolution.h"
 
@@ -168,6 +169,16 @@ bool HoldsExplicitly(std::string_view playerId, std::string_view node) {
     if (g_broken) return false;
     const std::shared_ptr<const Resolved> r = checker.Get(playerId, g_subject, NowSeconds());
     return IsSetExplicitly(*r, node);
+}
+
+bool ModeratesOf(std::string_view playerId) {
+    UE_ASSERT_GAME_THREAD("permission_host::ModeratesOf");
+    Checker& checker = LiveChecker();
+    if (g_broken) return false;
+    const int64_t now = NowSeconds();
+    const std::shared_ptr<const Resolved> his = checker.Get(playerId, g_subject, now);
+    const std::shared_ptr<const Resolved> stranger = checker.Get(std::string_view(), g_subject, now);
+    return moderators::Moderates(*his, *stranger);
 }
 
 ApplyResult Apply(const HolderKey& key, const std::function<bool(Model& copy, std::string* why)>& change,

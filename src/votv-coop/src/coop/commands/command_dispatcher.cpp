@@ -140,7 +140,7 @@ std::string NickOf(const std::vector<PlayerView>& players, int slot) {
 std::string ShortId(const std::string& id) { return id.substr(0, 8); }
 
 // The qualifier steps over the resolved targets, before the handler: the host as a target, an
-// offline target, an exempt target, then who is told. Returns the refusal line, or empty when the
+// offline target, a moderator target, an exempt target, then who is told. Returns the refusal line, or empty when the
 // handler may run (`ctx.notifySlots` is then filled). The offline, exempt and identity steps judge
 // the one Player / PlayerOrId argument of the effective list (`ctx.args`), when it was given.
 std::string ApplyQualifiers(Context& ctx) {
@@ -180,6 +180,23 @@ std::string ApplyQualifiers(Context& ctx) {
 
         const Qualifier* exempt = FindQualifier(spec, QualKind::Exempt);
         if (exempt != nullptr && !caller.isOperator) {
+            // Nobody but the host acts on a moderator, asked before the exempt step. The caller himself is no
+            // target of this.
+            const auto moderatorRefusal = [&](const std::string& id, const std::string& who) -> std::string {
+                if (id.empty() || policy.guarded == nullptr) return who + "'s identity is not proved yet.";
+                if (policy.guarded(id)) return who + " helps the host run this game: only the host can do that.";
+                return std::string();
+            };
+            for (size_t k = 0; k < t.slots.size(); ++k) {
+                if (t.slots[k] == caller.slot) continue;
+                std::string refusal = moderatorRefusal(t.playerIds[k], NickOf(ctx.players, t.slots[k]));
+                if (!refusal.empty()) return refusal;
+            }
+            if (t.offline) {
+                std::string refusal = moderatorRefusal(t.offlineId, ShortId(t.offlineId));
+                if (!refusal.empty()) return refusal;
+            }
+
             const std::string exemptNode = node + "." + exempt->name;
             for (size_t k = 0; k < t.slots.size(); ++k) {
                 const std::string& id = t.playerIds[k];

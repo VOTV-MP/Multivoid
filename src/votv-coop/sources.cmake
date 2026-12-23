@@ -500,6 +500,7 @@ set(VOTVCOOP_SOURCES
     src/coop/commands/commands_cases_mv.cpp
     src/coop/commands/commands_cases_mute.cpp
     src/coop/commands/commands_cases_makers.cpp
+    src/coop/commands/commands_cases_moderators.cpp
     src/coop/commands/moderation_command_parts.cpp
     src/coop/commands/moderation_commands.cpp
     src/coop/commands/mute_commands.cpp
@@ -514,6 +515,7 @@ set(VOTVCOOP_SOURCES
     src/coop/permissions/resolution.cpp
     src/coop/permissions/grants_core.cpp
     src/coop/permissions/gameplay_nodes.cpp
+    src/coop/permissions/moderators.cpp
     src/coop/permissions/permission_files.cpp
     src/coop/permissions/action_log.cpp
     src/coop/permissions/permission_edit.cpp
@@ -527,6 +529,7 @@ set(VOTVCOOP_SOURCES
     src/coop/permissions/permissions_cases_resolution.cpp
     src/coop/permissions/permissions_cases_files.cpp
     src/coop/permissions/permissions_cases_grants.cpp
+    src/coop/permissions/permissions_cases_moderators.cpp
     src/coop/commands/command_sync.cpp
     src/coop/language/language_choice.cpp
     src/harness/harness.cpp

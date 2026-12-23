@@ -185,6 +185,15 @@ struct TreeCheck {
                                 "': a notHost argument or an Exempt qualifier needs a pastTense");
             }
             if (!Qualifiers(s, effective)) return false;
+            // A verb that spares the host acts on a person, and the dispatcher asks who helps the host run the game
+            // only under an Exempt qualifier: a verb that forgets it cannot be registered.
+            bool sparesHost = false, exempt = false;
+            for (const ArgSpec* a : effective)
+                sparesHost = sparesHost ||
+                             (a->notHost && (a->kind == ArgKind::Player || a->kind == ArgKind::PlayerOrId));
+            for (const Qualifier& q : s.qualifiers) exempt = exempt || q.kind == QualKind::Exempt;
+            if (sparesHost && !exempt)
+                return Fail("'" + s.name + "': a notHost Player or PlayerOrId argument needs an Exempt qualifier");
         }
 
         std::string node;

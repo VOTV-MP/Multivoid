@@ -30,15 +30,20 @@ namespace coop::moderation::cremate {
 struct ReplySeat;
 }  // namespace coop::moderation::cremate
 
+namespace coop::permissions::moderators {
+enum class TripStands : uint8_t;
+}  // namespace coop::permissions::moderators
+
 namespace coop::command_sync {
 
 // Store the session pointer (subsystems Install, beside chat_sync's). Atomic.
 void Install(coop::net::Session* s);
 
-// Whether the seat that sent a player to the crematorium may still do it: the host and the console always; a client
-// while its seat holds the same occupancy and the id proved for it holds multivoid.cremate, asked as the dispatcher
-// asks a command's node. The /cremate order carries it. Game thread.
-bool CremateStillMay(const coop::moderation::cremate::ReplySeat& caller);
+// Whether a trip to the crematorium still stands (coop/permissions/moderators, JudgeTrip): the host's always; a
+// client's while its seat holds the same occupancy, the id proved for it holds multivoid.cremate, asked as the
+// dispatcher asks a command's node, and `targetId` is no moderator now. The /cremate order carries it. Game thread.
+coop::permissions::moderators::TripStands CremateStillMay(const coop::moderation::cremate::ReplySeat& caller,
+                                                          std::string_view targetId);
 
 // THE production registry: filled once, on first use, with the built-ins; it exists for the
 // process with or without a session (solo play dispatches too). The verbs of later lanes register

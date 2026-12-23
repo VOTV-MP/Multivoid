@@ -457,6 +457,10 @@ page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to
 you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`.
 The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in
 a file named by its own id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend.
+Nobody but the host acts on a moderator: a player whose own file, or a group other than `default`, gives kick, ban,
+mute or the crematorium, when a player the host said nothing about has none of it. A friend's kick, ban, mute, bring
+or crematorium against such a player, here or not, is refused: "<name> helps the host run this game: only the host can
+do that." A right that the `default` group gives to everyone protects nobody.
 
 Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor
 shorten it ("The host did this: only the host can change it."); a friend can do all of that to what a friend made, and
@@ -472,7 +476,8 @@ the player's pose showed it burning first; it tells whoever ran the command "<na
 player's session with the code MV-H35, "You were sent to the crematorium." and the name of whoever sent them, and writes
 that kick to the moderation action log. The right is asked again as the player lands and before the kick: when the one
 who sent them has left, was kicked or banned, or lost `multivoid.cremate`, the player is let go with the door left open,
-or, after a burn that already ran, is not kicked. **`/cremate` ends in a kick, and `multivoid.kick.exempt` is not
+or, after a burn that already ran, is not kicked. A friend's trip also ends this way when the player has become a
+moderator meanwhile ("<name> now helps the host run this game, and stays."); the host's own trip does not ask. **`/cremate` ends in a kick, and `multivoid.kick.exempt` is not
 consulted**: the command's own node protects, a player holding `multivoid.cremate.exempt` cannot be sent by a friend.
 Nothing is locked: no movement lock and no position lock, since the closed door and the game's burn replace them; the
 waits are bounded by counts of the player's own poses, not by a clock. The other outcomes are one line each and no kick:

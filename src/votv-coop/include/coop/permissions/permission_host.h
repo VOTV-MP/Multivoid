@@ -42,6 +42,10 @@ bool Allows(std::string_view playerId, std::string_view node, bool defaultGrante
 // implies it does not count (IsSetExplicitly). Always false with a broken store. GAME THREAD.
 bool HoldsExplicitly(std::string_view playerId, std::string_view node);
 
+// Whether the player is a moderator, whom nobody but the host acts on (coop/permissions/moderators), against a
+// player the host has said nothing about. Always false with a broken store, which refuses every guest. GAME THREAD.
+bool ModeratesOf(std::string_view playerId);
+
 // The clock the checks use: unix seconds. Any thread.
 int64_t NowSeconds();
 

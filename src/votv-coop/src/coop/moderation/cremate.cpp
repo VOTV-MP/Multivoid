@@ -7,7 +7,7 @@
 //   Running       the host's run is on
 //   Cooling       the run ended with the player alive; waiting for its flames to go out
 // A trip ends with exactly one line, to the caller and to the told seats. The exits are the target's leave, its death,
-// the caller's lost right, the cremator's loss, and a bound in fresh poses on every state that waits for the target or
+// the caller's lost right, a target who has become a moderator, the cremator's loss, and a bound in fresh poses on every state that waits for the target or
 // the machine; a run that is on is bounded by the machine, and a player who keeps burning by Cooling's own count.
 
 #include "coop/moderation/cremate.h"
@@ -57,7 +57,7 @@ constexpr int   kCoolingPoseBound = 1800;
 enum class State : uint8_t { Ordered, Arrived, RunningWait, Running, Cooling };
 enum class Outcome : uint8_t {
     Cremated, Survived, SurvivedBurning, Left, DidNotLand, DiedBeforeLanding, DiedNotByFire, WouldNotStart, CrematorGone,
-    Withdrawn
+    Withdrawn, Guarded
 };
 
 struct Trip {
@@ -70,7 +70,8 @@ struct Trip {
     ReplyFn                   reply = nullptr;
     LogFn                     log = nullptr;
     coop::permissions::Action kickRecord;
-    bool                      (*stillMay)(const ReplySeat& caller) = nullptr;
+    TripStands                (*stillMay)(const ReplySeat& caller, std::string_view targetId) = nullptr;
+    std::string               targetId;
     ue_wrap::CachedObjRef     cremator;
     ue_wrap::FVector          dest{};
     State                     state = State::Ordered;
@@ -205,6 +206,7 @@ std::string LineFor(Outcome o, const std::string& nick) {
         case Outcome::WouldNotStart: return "The cremator would not start for " + nick + ".";
         case Outcome::CrematorGone: return "The cremator is gone, so " + nick + " was not cremated.";
         case Outcome::Withdrawn: return nick + " was let go: the player who sent them may no longer do that.";
+        case Outcome::Guarded: return nick + " now helps the host run this game, and stays.";
     }
     return std::string();
 }
@@ -217,31 +219,37 @@ const char* KickFailure(ModResult r) {
     }
 }
 
-// The drill's red arm: neither question about the caller's right is asked.
+// The drill's red arm: nothing is asked again, neither the caller's right nor the target's standing.
 bool RightsOff() {
     static const bool sOff = coop::config::ResolveFlag(coop::config_registry::rows::cremate_rights_off);
     return sOff;
 }
 
-// Whether the caller may still send the target.
-bool MayStill(const Trip& t) { return RightsOff() || (t.stillMay && t.stillMay(t.caller)); }
+// Whether the trip still stands.
+TripStands MayStill(const Trip& t) {
+    if (RightsOff()) return TripStands::Yes;
+    return t.stillMay ? t.stillMay(t.caller, t.targetId) : TripStands::CallerMayNot;
+}
 
 // Ends a trip with its one line: to the caller, then to the told seats; for a cremation, then the kick (the order is the
 // death edge, the line, the kick, so the kick lands well before the game's own revive). The trip is cleared first, so
 // nothing the kick starts finds it. A kick that did not act is said after the cremation line; one that did is written
 // to the action log, as the /kick command's is.
 //
-// A caller who may no longer send the target gets no kick out of a burn that already ran, and no kick record. The host
-// reads these lines too: it is the caller or among the told seats.
+// A trip that no longer stands gets no kick out of a burn that already ran, and no kick record. The host reads these
+// lines too: it is the caller or among the told seats.
 //
 // The door: a run that never started opens it again, so the player can walk out. A miss never shut it. When the target
 // left, died before landing, or the cremator is gone, the door is left as it is: open or shut is the game's own state
 // then.
 void End(Trip& t, Outcome o) {
-    const bool stays = o == Outcome::Cremated && !MayStill(t);
-    const std::string line = stays
-        ? t.nick + " was cremated and stays in the game: the player who sent them may no longer do that."
-        : LineFor(o, t.nick);
+    const TripStands stands = o == Outcome::Cremated ? MayStill(t) : TripStands::Yes;
+    const bool stays = stands != TripStands::Yes;
+    const std::string line =
+        stands == TripStands::CallerMayNot
+            ? t.nick + " was cremated and stays in the game: the player who sent them may no longer do that."
+        : stands == TripStands::TargetGuarded ? LineFor(Outcome::Guarded, t.nick)
+                                              : LineFor(o, t.nick);
     const std::string nick = t.nick;
     const std::string kickWhy = t.kickWhy;
     const ReplySeat caller = t.caller;
@@ -297,8 +305,9 @@ void Landed(Trip& t) {
     }
     // Before the door is touched: a trip let go here leaves it open, and the target walks out. A machine somebody else
     // has started burns whoever is in it, so that trip goes on to its end, where the kick asks again.
-    if (!active && !anim && !MayStill(t)) {
-        End(t, Outcome::Withdrawn);
+    const TripStands stands = !active && !anim ? MayStill(t) : TripStands::Yes;
+    if (stands != TripStands::Yes) {
+        End(t, stands == TripStands::TargetGuarded ? Outcome::Guarded : Outcome::Withdrawn);
         return;
     }
     if (!C::ShutDoor(cremator, wasOpen)) {
@@ -470,6 +479,7 @@ Result Start(const Order& order, ReplyFn reply, LogFn log, Holder* holder) {
     t.log = log;
     t.kickRecord = order.kickRecord;
     t.stillMay = order.stillMay;
+    t.targetId = order.targetId;
     t.cremator.Set(move.actor);
     t.dest = move.at;
     ++g_active;

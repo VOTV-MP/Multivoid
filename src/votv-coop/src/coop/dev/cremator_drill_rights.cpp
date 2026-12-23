@@ -82,11 +82,11 @@ void OnPose(uint8_t slot, const coop::net::PoseSnapshot& pose) {
     if (slot == kClientSlot && (pose.stateBits & coop::net::kStateBitBurning) != 0) g_burnSeen.store(true);
 }
 
-bool YesUntilBurn(const CR::ReplySeat&) {
+CR::TripStands YesUntilBurn(const CR::ReplySeat&, std::string_view) {
     const bool may = !g_burnSeen.load();
     (may ? g_yes : g_no).fetch_add(1);
     UE_LOGI("cremator-drill: HOST the trip asked its caller's right -- answered %hs", may ? "yes" : "no");
-    return may;
+    return may ? CR::TripStands::Yes : CR::TripStands::CallerMayNot;
 }
 
 // One trip as the drill started it: what it is judged against.
@@ -97,7 +97,8 @@ struct Trip {
 };
 
 // Starts a trip on the client. Game thread. False after the INVALID line said why.
-bool StartTrip(const CR::ReplySeat& caller, bool (*stillMay)(const CR::ReplySeat&), Trip& trip) {
+bool StartTrip(const CR::ReplySeat& caller, CR::TripStands (*stillMay)(const CR::ReplySeat&, std::string_view),
+               Trip& trip) {
     coop::net::Session& s = harness::session_runtime::Session();
     coop::RemotePlayer* puppet = coop::players::Registry::Get().Puppet(kClientSlot);
     ue_wrap::FVector from{};
@@ -116,6 +117,7 @@ bool StartTrip(const CR::ReplySeat& caller, bool (*stillMay)(const CR::ReplySeat
     order.callerNick = "The drill";
     order.caller = caller;
     order.stillMay = stillMay;
+    order.targetId = s.ProvedGuidForSlotWithToken(kClientSlot, trip.generation);
     {
         std::lock_guard<std::mutex> lk(g_lineMu);
         g_endLine.clear();

@@ -42,6 +42,9 @@ struct Policy {
     // The clock a Duration argument is measured from: unix seconds. Null: a line that reaches a
     // Duration argument is refused ("The clock is not available.").
     long long (*nowSeconds)() = nullptr;
+    // Whether the player id is a moderator (coop/permissions/moderators), whom nobody but the host acts on: asked
+    // for a spec with an Exempt qualifier. Null: such a target is refused as "identity is not proved yet".
+    bool (*guarded)(std::string_view playerId) = nullptr;
 };
 
 // What a handler sees, for the handler call only. The caller, the spec, the players, the registry

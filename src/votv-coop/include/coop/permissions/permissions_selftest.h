@@ -40,6 +40,7 @@ void RunFilesCases(CheckSink& sink, const std::filesystem::path& scratch);
 void RunActionLogCases(CheckSink& sink, const std::filesystem::path& scratch);
 void RunEditCases(CheckSink& sink);
 void RunGrantsCases(CheckSink& sink);
+void RunModeratorCases(CheckSink& sink);
 
 // Runs every cases function and logs the result line, once per process; a later call returns the
 // first run's verdict without output. True when every check passed.

@@ -95,6 +95,7 @@ Policy MakersPolicy() {
     Policy p;
     p.check = [](const Caller&, std::string_view, bool) { return true; };
     p.isExplicit = [](std::string_view, std::string_view) { return false; };
+    p.guarded = [](std::string_view) { return false; };
     p.known = [](std::string_view) { return true; };
     p.nowSeconds = [] { return 1000000LL; };
     return p;
