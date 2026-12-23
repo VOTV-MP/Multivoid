@@ -79,6 +79,23 @@ std::string EnforceableAddress(const coop::net::Session& s, int slot, uint32_t g
     return a;
 }
 
+AddressState AddressStateFor(std::string_view address) {
+    return coop::ban_list::IsBannableAddress(address) ? AddressState::Known : AddressState::None;
+}
+
+AddressState AddressStateOf(int slot) {
+    UE_ASSERT_GAME_THREAD("moderation::AddressStateOf");
+    const coop::net::Session* s = HostedSession();
+    if (!s || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return AddressState::None;
+    return AddressStateFor(EnforceableAddress(*s, slot, s->peerGenerationForSlot(slot)));
+}
+
+AddressState AddressStateOfRecord(const char* id) {
+    coop::seen_players::Entry e;
+    if (!coop::seen_players::FindByGuid(id, e)) return AddressState::None;
+    return AddressStateFor(e.ip);
+}
+
 ModResult KickPlayer(const PlayerToken& token, const char* reason) {
     return KickPlayerWithReason(token, reason, coop::net::EndReason::KickedByHost);
 }

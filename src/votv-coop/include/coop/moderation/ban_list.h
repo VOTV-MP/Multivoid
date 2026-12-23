@@ -71,6 +71,10 @@ std::string SerializeBans(const std::vector<Entry>& in);
 // rewritten.
 void Load(const std::wstring& serverDir);
 
+// Any thread. `fn` runs on the game thread after the set changed (Load, Add, Remove), with no lock of this store held.
+// One observer; null clears it.
+void SetObserver(void (*fn)());
+
 // Any thread: the file is not being written this session (see Load). The admin panel's reader.
 bool IsReadOnly();
 

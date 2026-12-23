@@ -1,8 +1,10 @@
 // coop/moderation/ban_list_selftest.cpp -- the un-gated selftest of ban_list's file codec, address
-// rule and address index, run once per session start. In memory only: the live store may hold the
-// previous server's file, so these cases go through the pure functions and never through it.
+// rule and address index, and of moderation's address state, run once per session start. In memory
+// only: the live store may hold the previous server's file, so these cases go through the pure
+// functions and never through it.
 
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/moderation.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -169,6 +171,16 @@ bool RunSelftest() {
               "an empty or unspecified address finds nothing");
         check(LookupAddress(idx, "10.0.0.6") == nullptr, "another address finds nothing");
         check(LookupAddress(idx, "127.0.0.1") == nullptr && idx.size() == 1, "a loopback entry is not indexed");
+    }
+
+    // 10. What the question before a ban says about an address (moderation::AddressState).
+    {
+        using coop::moderation::AddressState;
+        using coop::moderation::AddressStateFor;
+        check(AddressStateFor("10.0.0.5") == AddressState::Known, "an address a ban can name is Known");
+        check(AddressStateFor("") == AddressState::None && AddressStateFor("::") == AddressState::None &&
+                  AddressStateFor("127.0.0.1") == AddressState::None,
+              "no address, an unspecified one and loopback are None");
     }
 
     if (pass == total) {

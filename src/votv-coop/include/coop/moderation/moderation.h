@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace coop::net {
 class Session;
@@ -84,6 +85,17 @@ bool HostedSessionRunning();
 // (p2p_ice.cpp:621-623) and an unknown path has none. The read is gated on `generation`, so it
 // never names a successor. Any thread.
 std::string EnforceableAddress(const coop::net::Session& s, int slot, uint32_t generation);
+
+// Whether a ban of a player can refuse their address too, as the question before a ban shows it. Known: the host holds
+// an address a ban can name. None: it holds none, so only the id is refused. HostDecides: a guest's case, which is never
+// told an address; the queries below answer Known or None.
+enum class AddressState : uint8_t { Known, None, HostDecides };
+// The state an address stands for: Known for one a ban can name (ban_list::IsBannableAddress). PURE.
+AddressState AddressStateFor(std::string_view address);
+// The seated player of `slot`, by the address BanPlayer would take now; None outside a hosted session. Game thread.
+AddressState AddressStateOf(int slot);
+// The record of `id` in seen_players, by the address BanOffline would take; None for an id with no record. Any thread.
+AddressState AddressStateOfRecord(const char* id);
 
 // Disconnect the captured player; `reason` rides the close (null/empty reads kKickDefaultReason).
 // Gone when the target has since left or been replaced -- see the token note above.

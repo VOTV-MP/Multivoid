@@ -5,6 +5,7 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/moderation/moderation.h"    // EnforceableAddress
+#include "coop/moderation/store_observer.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
 #include "coop/text/utf8_codec.h"
@@ -41,6 +42,8 @@ std::unordered_map<std::string, Record> g_records;  // keyed by GUID; guarded by
 // slot -> guid of the peer currently online in that slot ("" = none). Guarded by
 // g_mutex too: written by game-thread join/disconnect edges, read by GetSnapshot.
 std::array<std::string, coop::players::kMaxPeers> g_onlineGuidBySlot{};
+
+coop::moderation::StoreObserver g_observer;
 
 fs::path RegistryPath() {
     const std::wstring dir = ue_wrap::paths::ModDataDir();
@@ -98,9 +101,8 @@ void FillEntryLocked(const std::string& guid, const Record& rec, Entry& e) {
         if (!g.empty() && g == guid) { e.online = true; break; }
 }
 
-}  // namespace
-
-void Load() {
+// Load's work, under the lock.
+void ReadRegistry() {
     std::lock_guard<std::mutex> lk(g_mutex);
     g_records.clear();
     coop::legacy_note::Once(coop::legacy_note::LegacyFile::SeenPlayers, L"multivoid-players.txt");
@@ -141,6 +143,15 @@ void Load() {
             path.c_str());
 }
 
+}  // namespace
+
+void Load() {
+    ReadRegistry();
+    g_observer.Tell();
+}
+
+void SetObserver(void (*fn)()) { g_observer.Set(fn); }
+
 void TouchOnJoin(coop::net::Session& session, int peerSlot) {
     if (peerSlot < 0 || peerSlot >= static_cast<int>(coop::players::kMaxPeers)) return;
     // Game-thread reads (player_handshake owns these strings on the game thread).
@@ -164,34 +175,43 @@ void TouchOnJoin(coop::net::Session& session, int peerSlot) {
     const std::string ip =
         coop::moderation::EnforceableAddress(session, peerSlot, session.peerGenerationForSlot(peerSlot));
 
-    std::lock_guard<std::mutex> lk(g_mutex);
-    Record& rec = g_records[guid];
-    rec.nick = CleanField(nick.c_str());
-    if (!ip.empty()) rec.ip = CleanField(ip.c_str());  // keep the previous address if none now
-    rec.lastSeenUnix = static_cast<long long>(::time(nullptr));
-    g_onlineGuidBySlot[peerSlot] = guid;
-    WriteFileLocked();
-    UE_LOGI("seen_players: slot %d registered (nick='%s' ip=%s) -- %zu known",
-            peerSlot, ue_wrap::log::Name(rec.nick).c_str(), rec.ip.empty() ? "?" : ue_wrap::log::Addr(rec.ip).c_str(),
-            g_records.size());
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        Record& rec = g_records[guid];
+        rec.nick = CleanField(nick.c_str());
+        if (!ip.empty()) rec.ip = CleanField(ip.c_str());  // keep the previous address if none now
+        rec.lastSeenUnix = static_cast<long long>(::time(nullptr));
+        g_onlineGuidBySlot[peerSlot] = guid;
+        WriteFileLocked();
+        UE_LOGI("seen_players: slot %d registered (nick='%s' ip=%s) -- %zu known",
+                peerSlot, ue_wrap::log::Name(rec.nick).c_str(),
+                rec.ip.empty() ? "?" : ue_wrap::log::Addr(rec.ip).c_str(), g_records.size());
+    }
+    g_observer.Tell();
 }
 
 void OnSlotDisconnected(int peerSlot) {
     if (peerSlot < 0 || peerSlot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    std::string& guid = g_onlineGuidBySlot[peerSlot];
-    if (guid.empty()) return;  // never registered (client role / GUID-less peer)
-    auto it = g_records.find(guid);
-    if (it != g_records.end()) {
-        it->second.lastSeenUnix = static_cast<long long>(::time(nullptr));
-        WriteFileLocked();
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        std::string& guid = g_onlineGuidBySlot[peerSlot];
+        if (guid.empty()) return;  // never registered (client role / GUID-less peer)
+        auto it = g_records.find(guid);
+        if (it != g_records.end()) {
+            it->second.lastSeenUnix = static_cast<long long>(::time(nullptr));
+            WriteFileLocked();
+        }
+        guid.clear();
     }
-    guid.clear();
+    g_observer.Tell();
 }
 
 void OnSessionStart() {
-    std::lock_guard<std::mutex> lk(g_mutex);
-    for (auto& g : g_onlineGuidBySlot) g.clear();
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        for (auto& g : g_onlineGuidBySlot) g.clear();
+    }
+    g_observer.Tell();
 }
 
 void GetSnapshot(std::vector<Entry>& out) {

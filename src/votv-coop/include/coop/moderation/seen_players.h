@@ -37,6 +37,10 @@ struct Entry {
 // ban_list::Load.
 void Load();
 
+// Any thread. `fn` runs on the game thread after the records or the online marks changed (Load, TouchOnJoin,
+// OnSlotDisconnected, OnSessionStart), with no lock of this store held. One observer; null clears it.
+void SetObserver(void (*fn)());
+
 // HOST, game thread: a peer's Join landed for `peerSlot` -- record/update its
 // GUID + nick + IP, stamp lastSeen=now, mark online, persist. No-op if the peer
 // sent no (valid) GUID -- an unidentifiable peer can't be registered.

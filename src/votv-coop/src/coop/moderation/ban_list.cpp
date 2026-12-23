@@ -4,6 +4,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/mod_data/legacy_note.h"
+#include "coop/moderation/store_observer.h"
 #include "ue_wrap/core/log.h"
 
 #include <nlohmann/json.hpp>
@@ -32,6 +33,8 @@ std::atomic<bool> g_readOnly{false};   // written under g_writeMutex
 std::mutex g_setMutex;
 std::vector<Entry> g_set;              // guarded by g_setMutex
 AddressIndex g_index;                  // guarded by g_setMutex
+
+coop::moderation::StoreObserver g_observer;
 
 // 32 hex digits, either case.
 bool IsHex32(std::string_view s) {
@@ -195,7 +198,10 @@ std::string SerializeBans(const std::vector<Entry>& in) {
     return root.dump(2, ' ', false, Json::error_handler_t::replace);
 }
 
-void Load(const std::wstring& serverDir) {
+namespace {
+
+// Load's work, under the two locks.
+void ReadSet(const std::wstring& serverDir) {
     std::lock_guard<std::mutex> w(g_writeMutex);
     g_serverDir = serverDir;
     g_readOnly.store(false, std::memory_order_release);
@@ -247,6 +253,15 @@ void Load(const std::wstring& serverDir) {
     g_index = BuildAddressIndex(g_set);
 }
 
+}  // namespace
+
+void Load(const std::wstring& serverDir) {
+    ReadSet(serverDir);
+    g_observer.Tell();
+}
+
+void SetObserver(void (*fn)()) { g_observer.Set(fn); }
+
 bool IsReadOnly() { return g_readOnly.load(std::memory_order_acquire); }
 
 bool IsBanned(std::string_view playerId, std::string_view address, char* reasonOut, int reasonLen) {
@@ -281,40 +296,46 @@ bool Add(const char* playerId, const char* nick, const char* address, const char
     SetField(e.reason, reason ? reason : "");
     e.bannedUnix = static_cast<long long>(::time(nullptr));
 
-    std::lock_guard<std::mutex> w(g_writeMutex);
-    std::vector<Entry> copy;
     {
-        std::lock_guard<std::mutex> s(g_setMutex);
-        if (Entry* prior = FindById(g_set, playerId)) *prior = e;
-        else g_set.push_back(e);
-        g_index = BuildAddressIndex(g_set);
-        copy = g_set;
+        std::lock_guard<std::mutex> w(g_writeMutex);
+        std::vector<Entry> copy;
+        {
+            std::lock_guard<std::mutex> s(g_setMutex);
+            if (Entry* prior = FindById(g_set, playerId)) *prior = e;
+            else g_set.push_back(e);
+            g_index = BuildAddressIndex(g_set);
+            copy = g_set;
+        }
+        WriteFile(copy);
     }
-    WriteFile(copy);
+    g_observer.Tell();
     return true;
 }
 
 bool Remove(const char* playerId) {
     if (!playerId || !playerId[0]) return false;
-    std::lock_guard<std::mutex> w(g_writeMutex);
-    std::vector<Entry> copy;
-    bool removed = false;
-    size_t remaining = 0;
     {
-        std::lock_guard<std::mutex> s(g_setMutex);
-        const auto it = std::find_if(g_set.begin(), g_set.end(),
-                                     [&](const Entry& e) { return std::string_view(playerId) == e.id; });
-        if (it != g_set.end()) {
-            g_set.erase(it);
-            g_index = BuildAddressIndex(g_set);
-            copy = g_set;
-            removed = true;
-            remaining = g_set.size();
+        std::lock_guard<std::mutex> w(g_writeMutex);
+        std::vector<Entry> copy;
+        bool removed = false;
+        size_t remaining = 0;
+        {
+            std::lock_guard<std::mutex> s(g_setMutex);
+            const auto it = std::find_if(g_set.begin(), g_set.end(),
+                                         [&](const Entry& e) { return std::string_view(playerId) == e.id; });
+            if (it != g_set.end()) {
+                g_set.erase(it);
+                g_index = BuildAddressIndex(g_set);
+                copy = g_set;
+                removed = true;
+                remaining = g_set.size();
+            }
         }
+        if (!removed) return false;
+        UE_LOGI("ban_list: unbanned %.8s... -- %zu remain", playerId, remaining);
+        WriteFile(copy);
     }
-    if (!removed) return false;
-    UE_LOGI("ban_list: unbanned %.8s... -- %zu remain", playerId, remaining);
-    WriteFile(copy);
+    g_observer.Tell();
     return true;
 }
 
