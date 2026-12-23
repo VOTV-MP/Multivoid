@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/session/subsystems.h"  // DisconnectEdge
 
 #include <string>
 
@@ -200,7 +201,8 @@ void QueueConnectBroadcastForSlot(int peerSlot);
 // the releases so nobody stays locked out by a leaver).
 void OnDisconnectForSlot(int slot);
 
-// Aggregate teardown: clear the table, the local claim, and any pending send.
-void OnDisconnect();
+// The session ended: clear the table, the local claim and any pending send. On LastPeerLeft nothing goes: the host keeps
+// the claims it holds.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::device_occupancy

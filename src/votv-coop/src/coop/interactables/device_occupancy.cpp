@@ -670,7 +670,11 @@ uint16_t DriversOf(const wchar_t* key) {
 
 }  // namespace dev
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // The host's last client left and the session lives on. Each leaver's rows, its dead and fall bits and its cooldown
+    // markers went with its slot (OnDisconnectForSlot), so every record, row, driver and pending exit still standing is
+    // the host's own.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
     desk_fsm_hold::ForgetAllDead();
     claim_table::Clear();
     CloseAll(nullptr, false);

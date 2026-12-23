@@ -138,9 +138,12 @@ void Tick() {
     detail::join::Pump(now);
 }
 
-// The session ended: the tables of the world go, and so do the counts a client earned in it.
-void OnDisconnect() {
-    OnWorldChange();
+// The session ended: the tables of the world go, and so do the counts a client earned in it. When the last client leaves
+// and the session lives on, the boards' revisions, the disk record, the held boards and an armed write are the host's own
+// and stay; each leaver's send set and snapshot went with its slot (OnPeerLeft).
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) coop::content_budget::Clear();  // the pacing of traffic to the departed
+    else OnWorldChange();
     detail::sink::ForgetStrikeCounts();
 }
 

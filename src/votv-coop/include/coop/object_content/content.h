@@ -16,6 +16,7 @@
 #pragma once
 
 #include "coop/object_content/content_adapter.h"
+#include "coop/session/subsystems.h"  // DisconnectEdge
 
 #include <cstdint>
 
@@ -47,8 +48,9 @@ void NoteStaleJoin(int slot);
 // HOST: slot `slot` left: its send set, its snapshot and its strikes go.
 void OnPeerLeft(int slot);
 
-// The session ended: every table clears.
-void OnDisconnect();
+// The session ended: every table clears. On LastPeerLeft the host keeps its boards; the departed peers' pacing and strike
+// counts go.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // ---- what a kind calls ----
 
