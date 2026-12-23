@@ -40,7 +40,7 @@ const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
         { "Diagnostics", {
             { "Vitals", { &ui::dev_panes::RenderStaminaLow } },
-            { "HUD",    { &ui::dev_panes::RenderObjectOverlay, &ui::dev_panes::RenderRagdollBones } },
+            { "HUD",    { &ui::dev_panes::RenderRagdollBones } },
         } },
     };
     return kTree;

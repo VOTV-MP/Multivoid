@@ -29,7 +29,6 @@
 #include "coop/input/input_owner.h"
 #include "coop/props/constraint_ties.h"  // Install, posted at boot
 #include "coop/props/prop_key_index.h"  // Install, posted at boot
-#include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/save/save_transfer.h"
@@ -69,6 +68,7 @@
 #include "coop/dev/host_code_drill.h"  // [dev] the host code drill
 #include "coop/dev/host_tools_drill.h"  // [dev] the Tools window drill
 #include "coop/dev/mods_drill.h"  // [dev] the other-mods drill
+#include "coop/dev/object_labels_drill.h"  // [dev] the object labels drill
 #include "coop/session/host_intent.h"
 #include "coop/session/server_settings_sync.h"
 #include "coop/session/shutdown.h"
@@ -574,9 +574,6 @@ void Start() {
     // The ImGui overlay, the developer menu's host: dev_menu::Init reads the dev switch off the render
     // thread, and the overlay's Init hooks the engine's present. The dev categories gate on [dev] devkeys inside the menu.
     ui::dev_menu::Init();
-    // The object-overlay labels: menu-toggled normally, force-enabled at boot by [dev]
-    // object_overlay=1 so the smoke exercises the draw path.
-    coop::dev::object_overlay::InitFromIni();
     coop::dev::ragdoll_bone_overlay::InitFromIni();
     // The save transfer's type on the bulk transfer, its boot selftest, and a sweep of stale crash-leftover zcoop_ slots
     // (age-gated, never a running process's).
@@ -673,6 +670,7 @@ void Start() {
     ui::pause_players::Install();
     ui::host_tools::window::Install();   // the Tools window: its watches, before any session
     coop::dev::host_tools_drill::Install();   // [dev] host_tools_drill: listens for the role lines
+    coop::dev::object_labels_drill::Install();   // [dev] object_labels_drill: listens for the hosting line
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

@@ -9,7 +9,6 @@
 namespace ui::dev_panes {
 
 void RenderStaminaLow();
-void RenderObjectOverlay();
 void RenderRagdollBones();
 
 }  // namespace ui::dev_panes

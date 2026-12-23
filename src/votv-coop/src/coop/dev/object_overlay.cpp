@@ -4,10 +4,12 @@
 
 #include "coop/element/registry.h"
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/reflection.h"
@@ -15,11 +17,9 @@
 #include "ue_wrap/core/types.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -33,16 +33,48 @@ namespace UP = ue_wrap::prop;
 
 namespace {
 
-// Controls: the dev menu writes these from the render thread and Update reads them on the
-// game thread; atomics, no lock. A layer or radius change sets the dirty flag, so the
-// candidate cache rebuilds on the next Update instead of waiting out the refresh interval.
-std::atomic<bool>  g_enabled{false};
-std::atomic<bool>  g_layerNames{true};
-std::atomic<bool>  g_layerNet{true};
-std::atomic<bool>  g_layerPhys{false};
-std::atomic<bool>  g_layerHealth{true};
-std::atomic<float> g_radiusM{25.f};
-std::atomic<bool>  g_dirty{false};
+namespace CF = ::coop::config;
+namespace CR = ::coop::config_registry;
+
+// The rows as last read. The config's notifier runs a row's subscribers on the game thread, where Update runs too; a
+// change marks the candidate cache dirty, so the next Update rebuilds instead of waiting out the refresh interval.
+struct Rows {
+    bool  on = false;
+    bool  names = true;
+    bool  net = true;
+    bool  phys = false;
+    bool  health = true;
+    float radiusM = 25.f;
+};
+Rows g_rows;
+bool g_dirty = false;
+
+void ReadRows() {
+    UE_ASSERT_GAME_THREAD("object_overlay::ReadRows");
+    const bool was = g_rows.on;
+    g_rows.on = CF::ResolveFlag(CR::rows::object_overlay);
+    g_rows.names = CF::ResolveFlag(CR::rows::object_overlay_names);
+    g_rows.net = CF::ResolveFlag(CR::rows::object_overlay_net);
+    g_rows.phys = CF::ResolveFlag(CR::rows::object_overlay_phys);
+    g_rows.health = CF::ResolveFlag(CR::rows::object_overlay_health);
+    g_rows.radiusM = static_cast<float>(CF::ResolveInt(CR::rows::object_overlay_radius));
+    g_dirty = true;
+    if (was || g_rows.on)
+        UE_LOGI("object_overlay: %s (names=%d net=%d phys=%d health=%d r=%.0fm)", g_rows.on ? "ON" : "OFF",
+                g_rows.names ? 1 : 0, g_rows.net ? 1 : 0, g_rows.phys ? 1 : 0, g_rows.health ? 1 : 0, g_rows.radiusM);
+}
+
+// Subscribed before the first read, so that no set falls between the two.
+bool Follow() {
+    CF::Subscribe(CR::rows::object_overlay, &ReadRows);
+    CF::Subscribe(CR::rows::object_overlay_names, &ReadRows);
+    CF::Subscribe(CR::rows::object_overlay_net, &ReadRows);
+    CF::Subscribe(CR::rows::object_overlay_phys, &ReadRows);
+    CF::Subscribe(CR::rows::object_overlay_health, &ReadRows);
+    CF::Subscribe(CR::rows::object_overlay_radius, &ReadRows);
+    ReadRows();
+    return true;
+}
 
 // The candidate cache, game thread only (built by Refresh_, read by Project_). Larger than
 // kMaxLabels: the player moves between refreshes, so the per-tick projection re-gates by
@@ -72,25 +104,27 @@ int  g_untrackedInRange = 0;
 // 2 s fresh.
 size_t g_regHost = 0;
 size_t g_regLocal = 0;
-bool g_publishedAnything = false;  // game-thread-local: skip the publish-empty mutex while disabled and already clear
+uint32_t g_refreshes = 0;  // candidate rebuilds since the process began
+Snapshot g_snap;
 
-// The published snapshot (the nameplate pattern: the game thread writes, the render thread
-// copies).
-std::mutex g_mu;
-Snapshot   g_snap;
-
-void Publish_(const Snapshot& s) {
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_snap = s;
-    }
-    g_publishedAnything = (s.count != 0 || s.status[0] != '\0');
+// No label, only the line that says why.
+void PublishEmpty_(const char* status) {
+    g_snap.on = true;
+    g_snap.count = 0;
+    ++g_snap.serial;
+    std::snprintf(g_snap.status, sizeof(g_snap.status), "%s", status);
 }
 
-void PublishEmpty_(const char* status) {
-    Snapshot s;
-    if (status) std::snprintf(s.status, sizeof(s.status), "%s", status);
-    Publish_(s);
+// The overlay does not run: the snapshot says so once, and the next run refreshes at once.
+void Clear_() {
+    if (g_snap.on) {
+        g_snap.on = false;
+        g_snap.count = 0;
+        g_snap.status[0] = '\0';
+        ++g_snap.serial;
+    }
+    if (!g_entries.empty()) g_entries.clear();
+    g_sinceRefresh = kRefreshEveryNTicks;
 }
 
 // Narrow a reflection wstring into a fixed ASCII buffer; FName strings are ASCII in practice,
@@ -190,13 +224,10 @@ bool ReadVitals_(void* actor, float& cur, float& max, bool& isProcess) {
 // superstruct walk, the prop lineage test's idiom): Character for creatures and puppets (the
 // local player is skipped at the call site, a label pinned to the camera being noise) and the
 // grime class for the decal family.
-bool IsLineageOf_(std::atomic<void*>& sticky, const wchar_t* clsName, void* obj) {
-    void* base = sticky.load(std::memory_order_acquire);
-    if (!base) {
-        base = R::FindClass(clsName);
-        if (!base) return false;
-        sticky.store(base, std::memory_order_release);
-    }
+bool IsLineageOf_(void*& sticky, const wchar_t* clsName, void* obj) {
+    if (!sticky) sticky = R::FindClass(clsName);
+    void* const base = sticky;
+    if (!base) return false;
     void* cls = R::ClassOf(obj);
     for (int hops = 0; hops < 16 && cls; ++hops) {
         if (cls == base) return true;
@@ -205,8 +236,8 @@ bool IsLineageOf_(std::atomic<void*>& sticky, const wchar_t* clsName, void* obj)
     }
     return false;
 }
-std::atomic<void*> g_characterCls{nullptr};
-std::atomic<void*> g_grimeCls{nullptr};
+void* g_characterCls = nullptr;
+void* g_grimeCls = nullptr;
 
 // Identity text for one candidate, baked once per refresh; the per-tick work is position and
 // projection only.
@@ -261,11 +292,12 @@ void BuildLines_(Entry& e, void* obj, bool tracked, uint32_t eid, bool mirror,
 // local-only orphans are exactly the problem objects this overlay exists to expose. Game
 // thread.
 void Refresh_(const ue_wrap::FVector& eye, void* lp) {
-    const float radiusCm  = g_radiusM.load(std::memory_order_relaxed) * 100.f;
-    const bool  wantNames = g_layerNames.load(std::memory_order_relaxed);
-    const bool  wantNet   = g_layerNet.load(std::memory_order_relaxed);
-    const bool  wantPhys  = g_layerPhys.load(std::memory_order_relaxed);
-    const bool  wantHp    = g_layerHealth.load(std::memory_order_relaxed);
+    ++g_refreshes;
+    const float radiusCm  = g_rows.radiusM * 100.f;
+    const bool  wantNames = g_rows.names;
+    const bool  wantNet   = g_rows.net;
+    const bool  wantPhys  = g_rows.phys;
+    const bool  wantHp    = g_rows.health;
 
     struct Cand {
         void*    actor;
@@ -351,14 +383,16 @@ void Refresh_(const ue_wrap::FVector& eye, void* lp) {
     }
 }
 
-// Re-project the cached candidates at their current location (a falling wall moves between
-// refreshes, and the label must track it) and publish. Game thread.
+// Re-project the cached candidates at their current location and publish. An object's position has no event to wait for
+// (a falling wall moves between refreshes, and the label must track it), so it is read at every projection.
 void Project_(void* pc, const ue_wrap::FVector& eye) {
-    const float radiusCm = g_radiusM.load(std::memory_order_relaxed) * 100.f;
+    const float radiusCm = g_rows.radiusM * 100.f;
     const float fadeFromCm = radiusCm * 0.85f;  // opaque inside, fading at the rim
-    const bool  wantHp = g_layerHealth.load(std::memory_order_relaxed);
+    const bool  wantHp = g_rows.health;
 
-    Snapshot snap;
+    Snapshot& snap = g_snap;
+    snap.on = true;
+    snap.count = 0;
     for (const Entry& e : g_entries) {
         if (snap.count >= kMaxLabels) break;
         if (!R::IsLiveByIndex(e.actor, e.idx)) continue;  // GC'd since refresh
@@ -370,6 +404,9 @@ void Project_(void* pc, const ue_wrap::FVector& eye) {
         if (!E::ProjectWorldToScreen(pc, loc, scr, false)) continue;  // behind camera
 
         Label& L = snap.labels[snap.count];
+        L = Label{};
+        L.actor = e.actor;
+        L.actorIdx = e.idx;
         L.x = scr.X;
         L.y = scr.Y;
         L.dist = d;
@@ -403,33 +440,20 @@ void Project_(void* pc, const ue_wrap::FVector& eye) {
     std::snprintf(snap.status, sizeof(snap.status),
                   "obj overlay: %d shown | range: %d trk %d untrk | reg %zu+%zu | r %.0fm",
                   snap.count, g_trackedInRange, g_untrackedInRange,
-                  g_regHost, g_regLocal,
-                  g_radiusM.load(std::memory_order_relaxed));
-    Publish_(snap);
+                  g_regHost, g_regLocal, g_rows.radiusM);
+    snap.refresh = g_refreshes;
+    ++snap.serial;
 }
 
 }  // namespace
 
-void InitFromIni() {
-    if (::coop::config::MasterEnabled() &&
-        ::coop::config::ResolveFlag(::coop::config_registry::rows::object_overlay)) {
-        g_enabled.store(true, std::memory_order_release);
-        UE_LOGI("object_overlay: force-enabled via ini (names=%d net=%d phys=%d r=%.0fm)",
-                g_layerNames.load() ? 1 : 0, g_layerNet.load() ? 1 : 0,
-                g_layerPhys.load() ? 1 : 0, g_radiusM.load());
-    }
-}
-
 void Update() {
-    // The host's grant (coop/session/local_grants) decides; a revoke turns the overlay off, with the
-    // same self-clear as toggle-off.
-    if (!g_enabled.load(std::memory_order_acquire) ||
-        !coop::session::local_grants::Has(coop::permissions::grants::Projected::Overlay)) {
-        // Self-clear once so a stale snapshot does not linger after toggle-off; after that the
-        // disabled cost is this one atomic load per tick.
-        if (g_publishedAnything) PublishEmpty_(nullptr);
-        if (!g_entries.empty()) g_entries.clear();
-        g_sinceRefresh = kRefreshEveryNTicks;
+    static const bool sFollowing = Follow();
+    (void)sFollowing;
+    // The row first, so a tick with the overlay off costs a compare; then the host's grant, whose revoke turns the
+    // overlay off with the same self-clear.
+    if (!g_rows.on || !IsEnabled()) {
+        Clear_();
         return;
     }
 
@@ -455,8 +479,8 @@ void Update() {
     }
 
     ++g_tick;
-    if (++g_sinceRefresh >= kRefreshEveryNTicks ||
-        g_dirty.exchange(false, std::memory_order_acq_rel)) {
+    if (++g_sinceRefresh >= kRefreshEveryNTicks || g_dirty) {
+        g_dirty = false;
         g_sinceRefresh = 0;
         Refresh_(eye, lp);
     }
@@ -467,53 +491,11 @@ void Update() {
     Project_(pc, eye);
 }
 
-void GetSnapshot(Snapshot& out) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    out = g_snap;
-}
+const Snapshot& Current() { return g_snap; }
 
 bool IsEnabled() {
-    // The host's grant (coop/session/local_grants) decides; a revoke turns the overlay off, so every
-    // draw site and the menu checkbox die together; the latent flag survives and the overlay
-    // returns when the grant does.
-    return g_enabled.load(std::memory_order_acquire) &&
-           coop::session::local_grants::Has(coop::permissions::grants::Projected::Overlay);
-}
-
-void SetEnabled(bool on) {
-    g_enabled.store(on, std::memory_order_release);
-    g_dirty.store(true, std::memory_order_release);
-    UE_LOGI("object_overlay: %s", on ? "ON" : "OFF");
-}
-
-bool LayerNames() { return g_layerNames.load(std::memory_order_acquire); }
-void SetLayerNames(bool on) {
-    g_layerNames.store(on, std::memory_order_release);
-    g_dirty.store(true, std::memory_order_release);
-}
-
-bool LayerNet() { return g_layerNet.load(std::memory_order_acquire); }
-void SetLayerNet(bool on) {
-    g_layerNet.store(on, std::memory_order_release);
-    g_dirty.store(true, std::memory_order_release);
-}
-
-bool LayerPhys() { return g_layerPhys.load(std::memory_order_acquire); }
-void SetLayerPhys(bool on) {
-    g_layerPhys.store(on, std::memory_order_release);
-    g_dirty.store(true, std::memory_order_release);
-}
-
-bool LayerHealth() { return g_layerHealth.load(std::memory_order_acquire); }
-void SetLayerHealth(bool on) {
-    g_layerHealth.store(on, std::memory_order_release);
-    g_dirty.store(true, std::memory_order_release);
-}
-
-float RadiusM() { return g_radiusM.load(std::memory_order_acquire); }
-void SetRadiusM(float meters) {
-    g_radiusM.store(std::clamp(meters, 5.f, 100.f), std::memory_order_release);
-    g_dirty.store(true, std::memory_order_release);
+    static const bool sMaster = CF::MasterEnabled();
+    return g_rows.on && sMaster && coop::session::local_grants::Has(coop::permissions::grants::Projected::Overlay);
 }
 
 }  // namespace coop::dev::object_overlay

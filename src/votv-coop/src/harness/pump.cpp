@@ -38,6 +38,7 @@
 #include "coop/dev/world_kind_probe.h"
 #include "coop/dev/hs_drill.h"
 #include "coop/dev/mannequin_drill.h"
+#include "coop/dev/object_labels_drill.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/dev/function_lookup_parity.h"
@@ -71,6 +72,7 @@
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/nameplate_widget.h"
 #include "ui/net_stats_panel.h"
+#include "ui/object_labels.h"
 #include "ui/ping_marks.h"
 #include "ui/voice_lines.h"
 
@@ -173,6 +175,8 @@ void TickFrameTail() {
     ui::ping_marks::Tick();   // the marks this tick's ping update projected
     coop::vidcam_hint::Install();  // the watch on the video camera's overlay: a recording's start says how it stops
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
+    ui::object_labels::Tick();   // the labels on the viewport follow the snapshot just published
+    coop::dev::object_labels_drill::Tick();   // [dev] after the labels' own tick (a no-op when off)
     coop::chat_feed::Tick();
     ui::chat_bar::Tick();     // the typing bar gives way to the pause menu
     ui::chat_lines::Tick();   // the chat's lines follow the store just ticked

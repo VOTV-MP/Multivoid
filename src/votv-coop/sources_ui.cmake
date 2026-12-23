@@ -108,6 +108,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/net_stats_panel.cpp
     src/ui/voice_lines.cpp
     src/ui/ping_marks.cpp
+    src/ui/object_labels.cpp
     src/ui/ping_key.cpp
     src/ui/server_browser_pane.cpp
     src/ui/server_browser_page.cpp

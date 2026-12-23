@@ -39,6 +39,7 @@ enum class Bucket {
     Ping,           // ping::Update (harness post)
     PingDraw,       // ping_marks::Tick while a mark lives (harness post)
     Roster,         // roster::Refresh (harness post)
+    ObjectLabels,   // ui::object_labels::Tick on a new snapshot (harness post)
     OverlayPresent, // the overlay's part of a present: its frame's body, without the engine's own present (presenting thread)
     Count
 };

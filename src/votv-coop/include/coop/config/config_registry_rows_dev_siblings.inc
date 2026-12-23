@@ -210,3 +210,5 @@
 #include "coop/config/config_registry_rows_dev_menu_key.inc"
 // The hurt tint drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_hurt_tint.inc"
+// The object labels' layer rows, drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_object_labels.inc"

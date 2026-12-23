@@ -2,7 +2,6 @@
 
 #include "ui/hud.h"
 
-#include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "ui/scale.h"
 
@@ -28,82 +27,9 @@ void TextOutlined(ImDrawList* dl, ImFont* font, float size, ImVec2 pos,
     dl->AddText(font, size, pos, col, text);
 }
 
-// The dev object-overlay labels: a small anchor dot at each projected object and up to three
-// stacked text lines (names, net identity, physics layers; empty lines skipped). Line 1 is
-// tinted by tracking kind, so the problem class jumps out: cyan is a wire mirror, green a
-// tracked local, orange an untracked local-only object, the kind that cannot mirror-sync.
-void DrawObjectOverlay() {
-    namespace OO = coop::dev::object_overlay;
-    if (!OO::IsEnabled()) return;
-    OO::Snapshot os;
-    OO::GetSnapshot(os);
-
-    ImDrawList* dl = ImGui::GetBackgroundDrawList();  // under every window
-    ImFont* font = ImGui::GetFont();
-    const ImGuiIO& io = ImGui::GetIO();
-
-    // The always-on status line, top right: proves the overlay is live and shows the in-range
-    // tracked and untracked counts even when no label is on screen.
-    if (os.status[0]) {
-        const float statusPx = S(13.f);
-        const ImVec2 sz = font->CalcTextSizeA(statusPx, FLT_MAX, 0.f, os.status);
-        TextOutlined(dl, font, statusPx,
-                     ImVec2(io.DisplaySize.x - sz.x - S(10.f), S(8.f)),
-                     IM_COL32(255, 235, 130, 235), IM_COL32(0, 0, 0, 200), os.status);
-    }
-
-    for (int i = 0; i < os.count; ++i) {
-        const auto& L = os.labels[i];
-        if (L.alpha <= 0.02f) continue;
-        // Cull labels projected outside the viewport; a small margin keeps a label attached to an
-        // object sliding off the edge from popping.
-        const float cm = S(60.f);
-        if (L.x < -cm || L.y < -cm ||
-            L.x > io.DisplaySize.x + cm || L.y > io.DisplaySize.y + cm) continue;
-
-        // The same billboard shape as the nameplates: base size up close, about 1/distance shrink
-        // to a legible floor.
-        const float s = (L.dist <= 600.f) ? 1.f : std::max(600.f / L.dist, 0.45f);
-        const float a = std::clamp(L.alpha, 0.f, 1.f);
-
-        ImU32 kindCol;
-        switch (L.kind) {
-            case 0:  kindCol = IM_COL32(110, 205, 255, static_cast<int>(a * 245.f)); break;
-            case 1:  kindCol = IM_COL32(150, 255, 150, static_cast<int>(a * 245.f)); break;
-            default: kindCol = IM_COL32(255, 170, 64,  static_cast<int>(a * 255.f)); break;
-        }
-        const ImU32 grey    = IM_COL32(225, 225, 225, static_cast<int>(a * 225.f));
-        const ImU32 outline = IM_COL32(0, 0, 0, static_cast<int>(a * 210.f));
-
-        dl->AddCircleFilled(ImVec2(L.x, L.y), S(2.5f) * s, kindCol);
-
-        const float px1 = S(13.f) * s, px2 = S(11.f) * s;
-        float tx = L.x + S(7.f) * s;
-        float ty = L.y - S(6.f) * s;
-        if (L.line1[0]) { TextOutlined(dl, font, px1, ImVec2(tx, ty), kindCol, outline, L.line1); ty += px1 + S(1.f); }
-        if (L.line2[0]) { TextOutlined(dl, font, px2, ImVec2(tx, ty), grey, outline, L.line2);   ty += px2 + S(1.f); }
-        if (L.line3[0]) { TextOutlined(dl, font, px2, ImVec2(tx, ty), grey, outline, L.line3);   ty += px2 + S(1.f); }
-        if (L.line4[0]) {
-            // The health or process ramp: green when full, through yellow, red when empty; grey
-            // when no maximum is known, since a bare pool has no meaningful fraction.
-            ImU32 hcol = grey;
-            if (L.healthFrac >= 0.f) {
-                const float f = L.healthFrac;
-                const int rr = static_cast<int>(255.f * std::min(1.f, 2.f - 2.f * f));
-                const int gg = static_cast<int>(255.f * std::min(1.f, 2.f * f));
-                hcol = IM_COL32(rr, gg, 40, static_cast<int>(a * 245.f));
-            }
-            TextOutlined(dl, font, px2, ImVec2(tx, ty), hcol, outline, L.line4);
-        }
-    }
-}
-
 }  // namespace
 
-bool IsActive() {
-    return coop::dev::object_overlay::IsEnabled() ||
-           coop::dev::ragdoll_bone_overlay::IsEnabled();
-}
+bool IsActive() { return coop::dev::ragdoll_bone_overlay::IsEnabled(); }
 
 // The dev ragdoll skeleton overlay: bone-to-parent lines and joint dots for every active
 // ragdoll body. Orange is the local player's own native ragdoll; cyan a remote peer's mirror
@@ -141,9 +67,6 @@ void DrawRagdollBones() {
     }
 }
 
-void Render() {
-    DrawObjectOverlay();   // first: debug labels sit UNDER the rest
-    DrawRagdollBones();    // skeleton lines too
-}
+void Render() { DrawRagdollBones(); }
 
 }  // namespace ui::hud

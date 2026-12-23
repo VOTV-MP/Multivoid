@@ -18,6 +18,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/pause_players_drill_solo.cpp
     src/coop/dev/pause_players_drill_tabs.cpp
     src/coop/dev/netstats_drill.cpp
+    src/coop/dev/object_labels_drill.cpp
     src/coop/dev/host_tools_drill.cpp
     src/coop/dev/host_tools_drill_items.cpp
     src/coop/dev/host_tools_drill_events.cpp
