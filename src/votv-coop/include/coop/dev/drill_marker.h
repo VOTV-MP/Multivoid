@@ -46,7 +46,8 @@ enum class Tag : uint16_t {
     kRadioRule = 28,     // the radio rule drill: the legs the host announces, the clients' ready, done and failed words
     kWisps = 29,        // the wisp drill: the host's marker behind a touch or an ignite
     kBirths = 30,       // the creature births' drill: the class and count the host's game bore
-    kCount = 31,
+    kLaptopPower = 31,   // the computer's power measure: the client's reading, entries and rest words, the host's asks
+    kCount = 32,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

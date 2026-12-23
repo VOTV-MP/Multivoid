@@ -69,6 +69,10 @@ CFG_FLAG(lid_drill, "lid_drill", "dev", false, "VOTVCOOP_LID_DRILL",
     "Autonomous drill: the portable PC's lid, opened on the host and closed on the client.")
 CFG_FLAG(laptop_power_drill, "laptop_power_drill", "dev", false, "VOTVCOOP_LAPTOP_POWER_DRILL",
     "Autonomous drill: the stationary laptop's power, pressed on each peer; a replay must not come back as an edge.")
+CFG_FLAG(laptop_power_measure, "laptop_power_measure", "dev", false, "VOTVCOOP_LAPTOP_POWER_MEASURE",
+    "Measure (BOTH peers, one client): the base computer's power chain. Each peer logs every followed entry of its "
+    "graph; the host presses it on and off, reads the graph's idle call rate, and throws the light breaker in each "
+    "delay of a boot. Lines tagged laptop-power-measure:; the host's verdict line carries the readings.")
 CFG_FLAG(selftest_break_runtime_layer, "selftest_break_runtime_layer", "dev", false, "VOTVCOOP_SELFTEST_BREAK_RUNTIME_LAYER",
     "Red arm of the runtime-layer selftest: its first SetValue is skipped, so every check that reads the value it would have set must fail.")
 CFG_FLAG(selftest_break_quoting, "selftest_break_quoting", "dev", false, "VOTVCOOP_SELFTEST_BREAK_QUOTING",
