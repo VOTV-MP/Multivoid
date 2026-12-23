@@ -70,7 +70,7 @@ void OnAnchoredChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 
 // The blob assemblers' sweep, on every role, once a second: a half-finished transfer is given back. An adopted hook's
 // end needs no watch here; coop/items/hook_retrieve hears it at the engine's end of play.
-void TickHost(uint64_t nowMs);
+void SweepAssemblies(uint64_t nowMs);
 
 // A peer left: drop its half-finished blobs. Slots recycle lowest-free, so a rejoining peer's
 // chunks must never merge into the previous occupant's partial. The ADOPTED rows stay -- the host

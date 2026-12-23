@@ -67,6 +67,7 @@ coop::blob_chunks::Assembler     g_asmAnchored;
 uint32_t                         g_blobSeq   = 0;
 uint64_t                         g_lastSweep = 0;
 uint32_t                         g_keyNonce  = 0;
+uint32_t                         g_adoptions = 0;  // the hooks this process has named; never reset
 
 // What the HOST has adopted: the canonical hook, under the identity the handoff preserved. The row
 // type is the lane's, in its detail header, because the prop-claim feeder reads these rows too.
@@ -104,15 +105,15 @@ bool Parse(const std::vector<uint8_t>& b, uint16_t& seq, uint8_t& classId, uint8
     return W::DeSave(b, o, r);
 }
 
-// The minted key has to be unique against the SAVE, not just against this session. The sequence
-// restarts at zero every launch while the key it goes into persists forever, so `slot_seq` alone
-// would hand session two the names session one's hooks already hold in the loaded save -- and a
-// joiner's dedup would then resolve the OLD hook and skip the new one for good. The per-session
-// nonce is what keeps the two apart.
+// The minted key has to be unique against the SAVE, not just against this session: it persists, and the nonce drawn
+// once per process keeps two launches apart. Within a process the slot and the sequence do not tell two adoptions
+// apart -- a player who restarts his game, or another one in his slot, starts again at sequence 1 -- so the key ends
+// in a count of adoptions that is never reset. All in hex: the widest key is exactly the 31 characters of a WireKey.
+static_assert(coop::players::kMaxPeers <= 16, "MintKey gives the slot one hex digit");
 std::wstring MintKey(uint8_t ownerSlot, uint16_t seq) {
     wchar_t buf[48];
-    swprintf(buf, 48, L"mvhook_%08x_%u_%u", g_keyNonce, static_cast<unsigned>(ownerSlot),
-             static_cast<unsigned>(seq));
+    swprintf(buf, 48, L"mvhook_%08x_%x_%x_%x", g_keyNonce, static_cast<unsigned>(ownerSlot),
+             static_cast<unsigned>(seq), ++g_adoptions);
     return std::wstring(buf);
 }
 
@@ -422,7 +423,7 @@ void OnAnchoredChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     coop::hook_retrieve::PrepareAnchoredCopy(m);
 }
 
-void TickHost(uint64_t nowMs) {
+void SweepAssemblies(uint64_t nowMs) {
     // The blob facility asks every consumer for a periodic sweep; a half-assembly that never
     // completes otherwise holds its reservation for the whole session, and a sender can exhaust
     // its own allowance deliberately.

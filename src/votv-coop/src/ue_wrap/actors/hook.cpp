@@ -253,6 +253,18 @@ void WatchGroups() {
     g_codeLib = class_ready::Watch(kCodeLib, 1, &OnCodeLibReady, &OnCodeLibGone, nullptr);
 }
 
+// hook_C or any class beneath it: what a record written through AdoptRecord may name as its class.
+bool IsHookClass(void* cls) {
+    void* base = g_classes[static_cast<size_t>(Kind::Hook)];
+    return base && R::IsDescendantOfAny(cls, &base, 1);
+}
+
+const class_resolve::Family& HookFamily() {
+    static constexpr const wchar_t* kBases[] = {L"hook_C"};
+    static const class_resolve::Family family{L"hook", kBases, 1, &IsHookClass};
+    return family;
+}
+
 }  // namespace
 
 bool ResolveNames() {
@@ -452,7 +464,7 @@ bool CaptureRecord(void* hookActor, SR::SaveRecord& out) {
 
 bool AdoptRecord(void* hookActor, const SR::SaveRecord& r, SR::ClassLoad load) {
     if (!hookActor || !Resolved()) return false;
-    if (!SR::ApplyRecordVia(hookActor, g_fnLoadData, r, load)) return false;
+    if (!SR::ApplyRecordVia(hookActor, g_fnLoadData, r, load, HookFamily())) return false;
 
     // processKeys is what turns the two saved attach KEYS into this world's two actors and
     // re-attaches; without it the record is a pose and nothing else.
@@ -517,8 +529,7 @@ bool ReadBite(void* hookActor, Bite& out) {
 
 bool IsHookFamily(void* actor) {
     if (!actor || !Resolved()) return false;
-    void* base = g_classes[static_cast<size_t>(Kind::Hook)];
-    return R::IsDescendantOfAny(R::ClassOf(actor), &base, 1);
+    return IsHookClass(R::ClassOf(actor));
 }
 
 void* PhysicsConstraintOf(void* hookActor) {

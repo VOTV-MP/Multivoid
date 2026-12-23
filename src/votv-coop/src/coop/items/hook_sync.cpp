@@ -451,7 +451,7 @@ void Tick() {
 
     TickOwner(now);
     PruneMirrors();
-    coop::hook_anchor::TickHost(now);
+    coop::hook_anchor::SweepAssemblies(now);
     if (s->role() == coop::net::Role::Host) detail::TickPropClaims();
 }
 
