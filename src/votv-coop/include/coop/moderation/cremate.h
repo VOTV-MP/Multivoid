@@ -53,13 +53,14 @@ struct Order {
 };
 
 // Started: the trip is under way. The rest refuse and do nothing. NoSession: no running hosted session. Gone: the
-// token's seat changed hands. NotAlive: no puppet, or its health reads zero. Busy: the target is already on a trip.
+// token's seat changed hands. Joining: no puppet yet, the first pose has not arrived.
+// NotAlive: the puppet's health reads zero. Busy: the target is already on a trip.
 // NoCremator: none with a firebox is loaded. CrematorBusy: another trip holds the nearest cremator. NotWatched: its
 // burn volume's begin-overlap is not watched (yet), so a landing could not be seen. DoorStuck: its door's open did not
 // run. NotSent: the puppet's position, the cremator's rotation or the order itself was unavailable (the log says
 // which).
 enum class Result : uint8_t {
-    Started, NoSession, Gone, NotAlive, Busy, NoCremator, CrematorBusy, NotWatched, DoorStuck, NotSent
+    Started, NoSession, Gone, Joining, NotAlive, Busy, NoCremator, CrematorBusy, NotWatched, DoorStuck, NotSent
 };
 
 // Who holds the cremator a CrematorBusy refusal found taken, and whether that trip's target has landed in it.

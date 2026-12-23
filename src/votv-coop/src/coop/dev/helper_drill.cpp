@@ -97,6 +97,12 @@ uint32_t Generation(int slot) {
     return row.occupied() ? row.bornGeneration : 0;
 }
 
+// Guest 2's body stands on the host: it appears with the first pose, up to seconds after the seat is world-ready, and
+// the cremator takes a body.
+bool TargetStands() {
+    return coop::players::Registry::Get().LifeOf(kTarget) == coop::players::PuppetLife::Alive;
+}
+
 std::string Number(int slot) { return "#" + std::to_string(coop::roster_ledger::Get(slot).playerNo); }
 
 // Every right the drill gave and its mute go back, by id, so a seat that is empty changes nothing.
@@ -215,7 +221,7 @@ void HostTick(coop::net::Session& s) {
         Next();
         return;
     case 5:
-        if (!Replied(": clear.")) return;
+        if (!Replied(": clear.") || !TargetStands()) return;
         g.ran = false;
         Order("go burn");
         Next();
@@ -229,7 +235,7 @@ void HostTick(coop::net::Session& s) {
         Next();
         return;
     case 7:  // back, and tried again
-        if (Generation(kTarget) == 0 || Generation(kTarget) == g.g2Generation || !s.IsSlotWorldReady(kTarget)) return;
+        if (Generation(kTarget) == 0 || Generation(kTarget) == g.g2Generation || !s.IsSlotWorldReady(kTarget) || !TargetStands()) return;
         if (s.ProvedGuidForSlotWithToken(kTarget, Generation(kTarget)) != g.g2) return;
         g.g2Generation = Generation(kTarget);
         g.ran = false;

@@ -243,6 +243,7 @@ Handler CremateHandler(const Ports& p) {
                 break;
             case Result::Gone: ctx.Reply(v->nick + " already left."); break;
             case Result::NoSession: ctx.Reply(kNoSession); break;
+            case Result::Joining: ctx.Reply(v->nick + " is still joining."); break;
             case Result::NotAlive: ctx.Reply(v->nick + " is not alive."); break;
             case Result::Busy: ctx.Reply(v->nick + " is already on the way to the crematorium."); break;
             case Result::NoCremator: ctx.Reply("No crematorium is loaded."); break;

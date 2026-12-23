@@ -429,7 +429,9 @@ Result Start(const Order& order, ReplyFn reply, LogFn log, Holder* holder) {
     Trip& t = g_trips[token.slot];
     if (t.active) return Result::Busy;
     const uint8_t slot = static_cast<uint8_t>(token.slot);
-    if (coop::players::Registry::Get().LifeOf(slot) != coop::players::PuppetLife::Alive) return Result::NotAlive;
+    const coop::players::PuppetLife life = coop::players::Registry::Get().LifeOf(slot);
+    if (life == coop::players::PuppetLife::None) return Result::Joining;
+    if (life != coop::players::PuppetLife::Alive) return Result::NotAlive;
     coop::RemotePlayer* puppet = coop::players::Registry::Get().Puppet(slot);
     ue_wrap::FVector from{};
     if (!puppet || !puppet->TryGetLocation(from)) {

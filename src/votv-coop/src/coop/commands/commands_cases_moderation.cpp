@@ -431,6 +431,7 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
     const struct { Result result; const char* reply; } refusals[] = {
         {Result::Gone, "Dee already left."},
         {Result::NoSession, "There is no hosted session."},
+        {Result::Joining, "Dee is still joining."},
         {Result::NotAlive, "Dee is not alive."},
         {Result::Busy, "Dee is already on the way to the crematorium."},
         {Result::NoCremator, "No crematorium is loaded."},
