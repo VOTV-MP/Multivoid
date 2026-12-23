@@ -2535,15 +2535,14 @@ msgstr "Испуг"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Screenshot"
-msgstr ""
+msgstr "Снимок экрана"
 
 #: src/ui/screenshot_key.cpp
-#, fuzzy
 msgid "Screenshot not saved."
 msgstr "Снимок экрана не сохранён."
 
 #: src/ui/screenshot_key.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Screenshot saved: %1$s"
 msgstr "Снимок экрана сохранён: %1$s"
 
@@ -3561,10 +3560,8 @@ msgid "This machine told the host its world was ready far more often than a join
 msgstr "Этот компьютер сообщал хосту о готовности своего мира гораздо чаще, чем бывает при входе."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
-#, fuzzy
-#| msgid "Push to talk needs a key."
 msgid "This needs a key."
-msgstr "Для режима «Нажми и говори» нужна клавиша."
+msgstr "Здесь нужна клавиша."
 
 #: src/ui/host_tools/spawn_menu_strip.cpp
 msgid "This one spawns one at a time, in front of you."
@@ -3685,7 +3682,7 @@ msgstr "Инструменты"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Tools window and server list"
-msgstr ""
+msgstr "Инструменты и список серверов"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"
@@ -4467,7 +4464,7 @@ msgstr "по репутации"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "screenshots"
-msgstr ""
+msgstr "снимки экрана"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
