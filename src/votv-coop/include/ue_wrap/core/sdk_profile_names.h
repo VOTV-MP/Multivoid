@@ -597,6 +597,7 @@ inline constexpr const wchar_t* GetCenterOfMassFn                    = L"GetCent
 inline constexpr const wchar_t* GetClosestPointOnCollisionFn          = L"GetClosestPointOnCollision";
 // PutRigidBodyToSleep: UPrimitiveComponent's own call, the one the game's Blueprints make to rest a body.
 inline constexpr const wchar_t* PutRigidBodyToSleepFn                = L"PutRigidBodyToSleep";
+inline constexpr const wchar_t* SetEnableGravityFn                   = L"SetEnableGravity";
 
 // AdaynightCycle_C: the singleton weather authority (the scheduler timers, the state fields, the
 // mutator UFunctions), resolved through R::FindObjectByClass.

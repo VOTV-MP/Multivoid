@@ -40,10 +40,10 @@ public:
     // Game thread only.
     void Tick();
 
-    // Wisp mirror: the wisp_C fade-in fires at a tick-driven landing edge a CMC-parked mirror can
-    // never compute (CurrentFloor stays stale) -- the pose drive replays it
-    // (ue_wrap::wisp::DriveWispLanding) once the streamed pose reads grounded. Armed by npc_mirror
-    // at materialization for exactly class wisp_C.
+    // Wisp mirror: a swarm or coloured wisp's fade-in fires at a tick-driven landing edge a CMC-parked
+    // mirror can never compute (CurrentFloor stays stale) -- the pose drive replays it
+    // (ue_wrap::wisp::DriveWispLanding) once the streamed pose reads grounded. Armed by the mirror's
+    // install for the wisp rows of coop/creatures/npc_mirror_families.
     void MarkWispMirror() { isWispMirror_ = true; }
 
     // Floor mirror: a class whose own tick reads CharacterMovement's CurrentFloor (the deer's body lean) keeps that tick on
@@ -78,7 +78,7 @@ private:
     bool             hasKerfState_   = false; //   valid iff the host sent it (kerfur-family only)
     bool             hasPose_        = false;  // first packet snaps
     bool             dirty_          = true;   // unapplied change to push to the engine
-    bool             isWispMirror_   = false;  // wisp_C mirror: replay the landing edge (fade-in)
+    bool             isWispMirror_   = false;  // wisp mirror: replay the landing edge (fade-in)
     bool             wispLanded_     = false;  //   ... one-shot latch (drive succeeded)
     bool             refreshesFloor_ = false;  // floor mirror: CurrentFloor is asked for as the pose moves it
     bool             hasFloorAt_     = false;  //   ... a refresh has taken, at floorAt_

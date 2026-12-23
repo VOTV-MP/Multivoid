@@ -4,6 +4,7 @@
 #include "ue_wrap/core/component_calls.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -125,6 +126,16 @@ bool SetWorldScale3D(void* comp, float uniformScale) {
     ue_wrap::ParamFrame f(fn);
     return f.valid() && f.Set<ue_wrap::FVector>(L"NewScale", ue_wrap::FVector{uniformScale, uniformScale, uniformScale}) &&
            ue_wrap::Call(comp, f);
+}
+
+bool SetFloatParameter(void* comp, const wchar_t* name, float value) {
+    void* const fn = (comp && name) ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetFloatParameter") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<R::FName>(L"ParameterName", ue_wrap::fname_utils::StringToFName(name));
+    f.Set<float>(L"Param", value);
+    return ue_wrap::Call(comp, f);
 }
 
 bool CallParamless(void* obj, void* fn) {

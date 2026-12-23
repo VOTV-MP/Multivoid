@@ -19,6 +19,9 @@ bool IsPrimitiveComponent(void* component);
 // True when the call ran: a live primitive component, the UFunction resolved, the dispatch made.
 bool SetComponentSimulatePhysics(void* component, bool simulate);
 
+// UPrimitiveComponent::SetEnableGravity: whether the body falls. True when the call ran.
+bool SetComponentEnableGravity(void* component, bool enabled);
+
 // SetPhysicsLinearVelocity (cm/s) and SetPhysicsAngularVelocityInDegrees, replacing the body's own
 // (bAddToCurrent false). A kinematic body ignores both: switch its simulation on first. True when the call ran.
 bool SetComponentLinearVelocity(void* component, float vx, float vy, float vz);

@@ -15,6 +15,9 @@ namespace ue_wrap::engine {
 // live Character or its movement does not read.
 void* GetCharacterMovementComponent(void* characterPawn);
 
+// The movement component's GravityScale. False for anything but a live Character or when the field does not resolve.
+bool SetCharacterGravityScale(void* characterPawn, float scale);
+
 // The UStaticMeshComponent subobject of `actor` (a reflection child walk); nullptr if none. Game
 // thread.
 void* GetStaticMeshComponent(void* actor);

@@ -37,6 +37,9 @@ bool SetPitchMultiplier(void* comp, float mult);
 // USceneComponent::SetWorldScale3D(FVector) with the same scale on all three axes.
 bool SetWorldScale3D(void* comp, float uniformScale);
 
+// UFXSystemComponent::SetFloatParameter(ParameterName, Param), declared on the parent of every particle component.
+bool SetFloatParameter(void* comp, const wchar_t* name, float value);
+
 // Dispatch a parameterless UFunction on obj (fn already resolved by the caller).
 bool CallParamless(void* obj, void* fn);
 

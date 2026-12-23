@@ -28,11 +28,9 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/actors/kerfur.h"  // NeutralizeAiTimers
 #include "ue_wrap/actors/spawner_stamp.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
-#include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/walk_timer.h"  // [WALK-TIME] attribution of the tick's steps
 #include "ue_wrap/core/types.h"
@@ -362,19 +360,9 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
     coop::creature_event_relay::OnMirrorBound(eid, spawned);
     // The presentation its refused BeginPlay would have set up.
     coop::npc_mirror_brain::SetUpPresentation(spawned, coop::npc_mirror_brain::Origin::Spawned);
-    // Parked so the streamed pose drive is authoritative: the movement tick is always off, the actor
-    // tick off unless the class's family row keeps it (the AnimBP still ticks and reads the
-    // velocity the drive writes).
-    const coop::npc_mirror_brain::Family* const family = coop::npc_mirror_brain::FamilyOfClass(R::ClassOf(spawned));
-    if (family && family->keepActorTick) {
-        ue_wrap::puppet::DisableMovementTick(spawned);
-    } else {
-        ue_wrap::puppet::DisableCharacterTicks(spawned);
-    }
-    if (family && family->onMirror) family->onMirror(eid);
-    // Disabling the ticks does not stop timers: a kerfur arms three looping ones that keep running
-    // local AI on a parked mirror. A no-op on other classes.
-    ue_wrap::kerfur::NeutralizeAiTimers(spawned);
+    // Parked so the streamed pose drive is authoritative (the AnimBP still ticks and reads the velocity
+    // the drive writes).
+    coop::npc_mirror_brain::ParkMirror(spawned, eid);
 
     // Hidden until the reveal, after the install so it is enumerable. A fresh-spawn NPC has no
     // local twin, so it is confirmed and revealed at the curtain lift; collision Off, not PhysicsOnly:

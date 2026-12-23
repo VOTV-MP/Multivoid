@@ -45,6 +45,7 @@ Thunk g_isSimulating{P::name::IsSimulatingPhysicsFn, L"BoneName", L"ReturnValue"
 Thunk g_getCenterOfMass{P::name::GetCenterOfMassFn, L"BoneName", L"ReturnValue"};
 Thunk g_putToSleep{P::name::PutRigidBodyToSleepFn, L"BoneName", nullptr};
 Thunk g_closestPoint{P::name::GetClosestPointOnCollisionFn, L"Point", L"ReturnValue"};
+Thunk g_setGravity{P::name::SetEnableGravityFn, L"bGravityEnabled", nullptr};
 
 // The class they are found on. A native class outlives every world, but the references are checked:
 // a freed one is found again, and each thunk, holding the class it resolved on by slot and serial,
@@ -124,6 +125,13 @@ bool SetComponentSimulatePhysics(void* component, bool simulate) {
     unsigned char frame[kFrameBytes] = {};
     *reinterpret_cast<bool*>(frame + g_setSimulate.off0) = simulate;
     return R::CallFunction(component, g_setSimulate.fn, frame);
+}
+
+bool SetComponentEnableGravity(void* component, bool enabled) {
+    if (!IsPrimitiveComponent(component) || !Resolve(g_setGravity)) return false;
+    unsigned char frame[kFrameBytes] = {};
+    *reinterpret_cast<bool*>(frame + g_setGravity.off0) = enabled;
+    return R::CallFunction(component, g_setGravity.fn, frame);
 }
 
 bool SetComponentLinearVelocity(void* component, float vx, float vy, float vz) {

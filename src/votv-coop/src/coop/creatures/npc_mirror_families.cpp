@@ -11,6 +11,9 @@
 #include "coop/element/npc.h"
 
 #include "ue_wrap/actors/fossilhound.h"
+#include "ue_wrap/actors/kerfur.h"
+#include "ue_wrap/actors/puppet.h"
+#include "ue_wrap/actors/wisp.h"
 #include "ue_wrap/actors/zombie.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
@@ -43,6 +46,12 @@ UE_FACT_FN(kRowHound, "npc_mirror_brain", L"fossilhound_C", L"ExecuteUbergraph_f
 UE_FACT_FN(kRowGeomOcta, "npc_mirror_brain", L"geomOcta_C", L"ExecuteUbergraph_geomOcta", Declared);
 UE_FACT_FN(kRowWispW, "npc_mirror_brain", L"wisp_w_C", L"ExecuteUbergraph_wisp_w", Declared);
 UE_FACT_FN(kRowWispBl, "npc_mirror_brain", L"wisp_bl_C", L"ExecuteUbergraph_wisp_bl", Declared);
+UE_FACT_FN(kRowWispO, "npc_mirror_brain", L"wisp_o_C", L"ExecuteUbergraph_wisp_o", Declared);
+UE_FACT_FN(kRowWispP, "npc_mirror_brain", L"wisp_p_C", L"ExecuteUbergraph_wisp_p", Declared);
+UE_FACT_FN(kRowWispG, "npc_mirror_brain", L"wisp_g_C", L"ExecuteUbergraph_wisp_g", Declared);
+UE_FACT_FN(kRowWispBlu, "npc_mirror_brain", L"wisp_blu_C", L"ExecuteUbergraph_wisp_blu", Declared);
+UE_FACT_FN(kRowWispRed, "npc_mirror_brain", L"wisp_red_C", L"ExecuteUbergraph_wisp_red", Declared);
+UE_FACT_FN(kRowWispB, "npc_mirror_brain", L"wisp_b_C", L"ExecuteUbergraph_wisp_b", Declared);
 
 // npc_zombie_C
 constexpr int32_t kZombie[] = {
@@ -55,11 +64,31 @@ constexpr int32_t kZombie[] = {
 // of it: its entries are the landing, the destroy, the corpse's `died`, the summon timer and their resumes, and each
 // spawns actors, starts a timer or moves the zombie (skerfuro's resume 30 starts a chain that ends in `doWalk`).
 
-// wisp_w_C and wisp_bl_C, the white and black wisp, own a graph of their own and allow none of it. Its refused
-// entries: the contact of the Sphere with this machine's player (the white one disables input, saves the slot and the
-// main save and quits the game; the black one saves the gamemode, pauses the game and quits), the wander (move-to
-// proxies and their waits), the door opener, and `dir`, the fade of the material, which only the class's tick calls,
-// and a mirror's tick is off.
+// The coloured wisps each own a graph. What runs on a mirror is what a viewer sees: `dir` (the fade's play or
+// reverse) and the fade timeline's update, which the pose drive's landing replay starts. Refused everywhere: the
+// contact of the Sphere with this machine's player (it moves, turns, quits or saves), the wander and its waits, the
+// door opener, the water and the sight of a pawn, the timeline's finish (it destroys the actor, the host's to do) and
+// BeginPlay. A mirror's copy runs its own graph only for the listed entries, so one that is named stays refused.
+
+// wisp_w_C, the white wisp: the fade, its scene timeline's update (the view, the post-process and the camera turned
+// to the light; only the contact starts it) and the tick, which after the landing only turns the player's head while
+// the wisp has taken him.
+constexpr int32_t kWispW[] = {3787, 7347, 7138, 3806};
+// wisp_bl_C, the black wisp.
+constexpr int32_t kWispBl[] = {1758, 2678};
+// wisp_o_C and wisp_p_C, the orange and purple wisps, whose entries share their offsets.
+constexpr int32_t kWispOP[] = {1747, 2926};
+// wisp_g_C, the green wisp.
+constexpr int32_t kWispG[] = {1743, 2663};
+// wisp_blu_C, the blue wisp: the fade, and the contact sphere's begin and end, which lift and drop the body inside
+// its field (coop/creatures/wisp_field says who that body may be).
+constexpr int32_t kWispBlu[] = {932, 2111, 2659, 3079};
+// wisp_red_C, the red wisp.
+constexpr int32_t kWispRed[] = {1549, 2469};
+// wisp_b_C, the fire wisp: the fade, the tick (the landing, the bob, and the fade-out once the sun is up), the
+// OnLanded that shows the body, and the player's own action on it with its 0.2 s resume (his hand lets go, a pain
+// sound, a turn of his view). Refused with the rest: the scan that sets things alight, which only BeginPlay starts.
+constexpr int32_t kWispB[] = {2844, 3928, 2924, 4282, 4388, 1949};
 
 // fossilhound_C
 constexpr int32_t kFossilhound[] = {
@@ -132,7 +161,11 @@ bool SetUpFossilhound(void* actor, bool adopted) {
     return ok;
 }
 
-// The wisp's landing replay: its landing gate reads a floor the parked movement never updates, so the pose drive
+// wisp_b's BeginPlay, refused on a mirror, leaves the body dark until it lands. An adopted twin ran its own, and
+// its landing may already have lit it.
+bool SetUpWispB(void* actor, bool adopted) { return adopted || ue_wrap::wisp::DarkenUnlandedWisp(actor); }
+
+// The wisps' landing replay: their landing gate reads a floor the parked movement never updates, so the pose drive
 // replays that edge (the landing drive on the grounded edge) once the mirror is marked. A local shy despawn makes
 // the host's later EntityDestroy a no-op.
 void ArmWispLanding(coop::element::ElementId eid) {
@@ -163,8 +196,10 @@ void ArmDeerFloor(coop::element::ElementId eid) {
 }  // namespace
 
 // The install parks every spawned mirror's movement tick (an ACharacter mirror whose movement ticks falls under gravity
-// between pose packets) and its actor tick, unless the row keeps that one. The wisp keeps its actor tick: its ReceiveTick is
-// per-viewer cosmetics (fade-in, bob, the shy despawn), not AI. The Octa keeps it for its turn toward the target and
+// between pose packets) and its actor tick, unless the row keeps that one. The swarm wisp keeps its actor tick: its
+// ReceiveTick is per-viewer cosmetics (fade-in, bob, the shy despawn), not AI. Of the coloured ones only the white
+// (it turns the taken player's head) and the fire wisp (its bob and its fade at sunrise) need it; the fade timeline
+// ticks on its own component. The Octa keeps it for its turn toward the target and
 // its charge rings (its decisions are refused by its graph's list); it needs no landing replay, since the mirror spawns
 // at the host's current pose and the pose stream carries it down. The deer keeps it for its dissolve (the camera's
 // nearness, each viewer's own) and for the lean of its body on the floor; the floor the tick reads is the pose drive's
@@ -178,8 +213,14 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), &SetUpFossilhound, false,
      nullptr},
     {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), nullptr, true, nullptr},
-    {P::name::NpcClass_WispW, &kRowWispW, nullptr, 0, nullptr, false, nullptr},
-    {P::name::NpcClass_WispBl, &kRowWispBl, nullptr, 0, nullptr, false, nullptr},
+    {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), nullptr, true, &ArmWispLanding},
+    {P::name::NpcClass_WispBl, &kRowWispBl, kWispBl, std::size(kWispBl), nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispO, &kRowWispO, kWispOP, std::size(kWispOP), nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispP, &kRowWispP, kWispOP, std::size(kWispOP), nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispG, &kRowWispG, kWispG, std::size(kWispG), nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispBlu, &kRowWispBlu, kWispBlu, std::size(kWispBlu), nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispRed, &kRowWispRed, kWispRed, std::size(kWispRed), nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), &SetUpWispB, true, &ArmWispLanding},
     {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, true, &ArmWispLanding},
     {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, true, &ArmDeerFloor},
 };
@@ -260,6 +301,18 @@ const Family* FamilyOfClass(void* cls) {
     for (size_t i = 0; i < kFamilyCount; ++i)
         if (Same(name, g_names[i])) return &kFamilies[i];
     return nullptr;
+}
+
+void ParkMirror(void* actor, coop::element::ElementId eid) {
+    const Family* const family = FamilyOfClass(R::ClassOf(actor));
+    if (family && family->keepActorTick)
+        ue_wrap::puppet::DisableMovementTick(actor);
+    else
+        ue_wrap::puppet::DisableCharacterTicks(actor);
+    if (family && family->onMirror) family->onMirror(eid);
+    // Disabling the ticks does not stop timers: a kerfur arms three looping ones that keep running local AI on a parked
+    // mirror. A no-op on other classes.
+    ue_wrap::kerfur::NeutralizeAiTimers(actor);
 }
 
 uint32_t AdoptedKickSkips() { return g_adoptedKickSkips; }

@@ -21,10 +21,9 @@
 #include "coop/dev/kerfur_census.h"  // DIAGNOSTIC: re-arm the kerfur census on world-ready / session-end
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD -- the no-mutex contract tripwire
-#include "ue_wrap/actors/kerfur.h"
+#include "npc_mirror_families.h"  // src-local: ParkMirror, the install's park by the class's row
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
-#include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/reflection.h"
 
 #include <algorithm>
@@ -93,10 +92,9 @@ bool BindAsMirror(uint32_t eid, void* obj, const std::wstring& classW) {
     // entries (its BeginPlay ran as the client's own creature), and given the presentation that BeginPlay set up.
     coop::npc_mirror_brain::PrepareBirth(obj);
     coop::npc_mirror_brain::SetUpPresentation(obj, coop::npc_mirror_brain::Origin::Adopted);
-    // THOROUGH PARK: stop actor + CMC ticks AND neutralize the kerfur's looping AI timers
-    // (timer_face/timer_kerf/checkDoor survive a tick-disable). Now host-driven, zero local AI.
-    ue_wrap::puppet::DisableCharacterTicks(obj);
-    ue_wrap::kerfur::NeutralizeAiTimers(obj);
+    // Parked as a spawned mirror is, by its class's row: host-driven, no local AI (the kerfur's looping timers survive a
+    // tick-disable, so the park neutralizes them).
+    coop::npc_mirror_brain::ParkMirror(obj, static_cast<coop::element::ElementId>(eid));
     // An adopted twin is never hidden: a ride the stamp stored before this bind is applied now.
     coop::npc_ride::OnMirrorBound(static_cast<coop::element::ElementId>(eid));
     coop::kerfur_dress_sync::OnMirrorBound(static_cast<uint32_t>(eid));   // an Omega's outfit the host said before this bind

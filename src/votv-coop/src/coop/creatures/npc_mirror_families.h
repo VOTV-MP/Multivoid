@@ -25,14 +25,14 @@ struct Family {
     // Shows what the refused BeginPlay would have, false when a step did not run; null when there is nothing to show.
     // `adopted`: the mirror is a twin the client's own save loaded, whose BeginPlay ran whole (Origin::Adopted).
     bool (*setUp)(void* actor, bool adopted);
-    // The install of a mirror this client spawned parks its actor tick unless the row keeps it; the movement tick is
-    // always parked. An adopted twin has both parked and nothing armed, whatever its row says (npc_adoption).
+    // The install of a mirror, spawned or adopted, parks its actor tick unless the row keeps it; the movement tick is
+    // always parked (ParkMirror).
     bool keepActorTick;
     // Armed on that installed mirror; null when there is nothing to arm.
     void (*onMirror)(coop::element::ElementId eid);
 };
 
-inline constexpr size_t kFamilyCount = 10;
+inline constexpr size_t kFamilyCount = 16;
 extern const Family kFamilies[];  // kFamilyCount rows
 
 // Resolve every row's class name to an FName; true once they all are. Install asks for it, and the lookups below ask
@@ -54,5 +54,10 @@ const Family* ParkedFamilyOf(void* cls);
 // the class is told by its rendered name instead (said once), so a class that has a row gets it either way. Game
 // thread.
 const Family* FamilyOfClass(void* cls);
+
+// The install's park of `actor`, the mirror of element `eid`, by its class's row (a class with none has both ticks
+// parked): the movement tick, the actor tick unless the row keeps it, what the row arms, and the kerfur's timers.
+// Game thread.
+void ParkMirror(void* actor, coop::element::ElementId eid);
 
 }  // namespace coop::npc_mirror_brain

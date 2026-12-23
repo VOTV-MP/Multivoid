@@ -510,6 +510,16 @@ void* GetCharacterMovementComponent(void* characterPawn) {
     return (cmc && R::IsLive(cmc)) ? cmc : nullptr;
 }
 
+bool SetCharacterGravityScale(void* characterPawn, float scale) {
+    void* const cmc = GetCharacterMovementComponent(characterPawn);
+    if (!cmc) return false;
+    static R::InstanceOffset sOff(L"GravityScale");
+    const int32_t off = sOff.Of(cmc);
+    if (off < 0) return false;
+    *reinterpret_cast<float*>(static_cast<uint8_t*>(cmc) + off) = scale;
+    return true;
+}
+
 void* GetStaticMeshComponent(void* actor) {
     // The UStaticMeshComponent subobject of `actor` (an AStaticMeshActor's root,
     // or any actor that owns one). Reflection child-walk -- no UFunction. Used to

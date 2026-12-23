@@ -253,9 +253,9 @@ constants a class's own spawner writes between the two spawn halves are written 
 
 The wisp swarm's spawns are `EX_CallMath` from the swarm trigger's graph and are caught at the
 native seam gated by the calling class; the ambient sky wisps are host-authored, their spawner
-cancelled on clients and their colour variants allowlisted. A wisp mirror keeps its actor tick,
-since the class's tick is per-viewer cosmetic, and its landing edge is replayed from the stream;
-its self-destroy is retired by the pose walk. `[V]`
+cancelled on clients and their colour variants allowlisted. A wisp mirror's landing edge is replayed from the stream;
+the swarm, white and fire wisps' mirrors keep their actor tick, whose work is per-viewer cosmetic; its self-destroy is
+retired by the pose walk. `[V]` for the swarm wisp, `[?]` for the coloured ones.
 
 **A creature's event count.** A creature that calls `lib_C::setEvent` (the krampus, the orb, the ariral, the
 kerfur Omega among them) moves the gamemode's event count, which drives a peer's threat music, its sleep refusal and its
@@ -265,15 +265,15 @@ install are taken back, and taken back again at its end (`coop/world/creature_ev
 fossilhound, the antibreather and the egg compute their event from the local camera, render state or player 0 and keep
 their own per peer. `[RD]`
 
-**A parked creature's brain.** A mirror of the zombie family, the fossilhound, the white wisp or the black wisp runs none of
-its Blueprint's event graph; a wisp's touch would save and quit the client's own game. It is marked when it is born (between the two halves of its spawn, or at the bind of a client's own
-save-loaded twin), and the graph watches (`coop/creatures/npc_mirror_brain`) refuse every entry of a marked mirror
-but the few a table names: the footstep notify, and the fossilhound's per-viewer loop. What its BeginPlay set up
-for the eye is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's
-mesh parent, animation instance and owner. Lost on a mirror: the attack animation and sounds, the fossilhound's hit
+**A parked creature's brain.** A mirror of the zombie family, the fossilhound or a coloured wisp runs none of its
+Blueprint's event graph but what a table names, what a viewer sees: the footstep notify, the fossilhound's per-viewer
+loop, a wisp's fade and look (a wisp's touch would move, quit or save the client's own game). It is marked when it is
+born (between the two halves of its spawn, or at the bind of a client's own save-loaded twin), and the graph watches
+(`coop/creatures/npc_mirror_brain`) refuse every other entry of a marked mirror. What its BeginPlay set up for the eye
+is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's mesh parent,
+animation instance and owner, the fire wisp's dark body. Lost on a mirror: the attack animation and sounds, the fossilhound's hit
 sound and its hidden-then-dig-out. A client's own creature of these classes is never marked and runs whole. The mark
-is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror.
-`[RD]`; the refusals `[?]` until a run reads them.
+is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror. `[RD]`; the refusals `[?]`.
 
 **A client's hit on a parked creature.** A client's swing ends in the struck mirror's `addDamage` with the player as the
 damager. The call is watched (`coop/player/hit_intent`): the client plays the zombie family's hit feedback
