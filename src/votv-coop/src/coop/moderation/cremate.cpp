@@ -231,8 +231,8 @@ bool MayStill(const Trip& t) { return RightsOff() || (t.stillMay && t.stillMay(t
 // nothing the kick starts finds it. A kick that did not act is said after the cremation line; one that did is written
 // to the action log, as the /kick command's is.
 //
-// A caller who may no longer send the target gets no kick out of a burn that already ran, and no kick record. That line
-// and Withdrawn's reach the host's feed too when neither the caller nor a told seat is the host.
+// A caller who may no longer send the target gets no kick out of a burn that already ran, and no kick record. The host
+// reads these lines too: it is the caller or among the told seats.
 //
 // The door: a run that never started opens it again, so the player can walk out. A miss never shut it. When the target
 // left, died before landing, or the cremator is gone, the door is left as it is: open or shut is the game's own state
@@ -260,11 +260,6 @@ void End(Trip& t, Outcome o) {
     }
     Say(caller, reply, line);
     for (const ReplySeat& seat : told) Say(seat, reply, line);
-    if (stays || o == Outcome::Withdrawn) {
-        bool hostTold = caller.slot <= 0;
-        for (const ReplySeat& seat : told) hostTold = hostTold || seat.slot <= 0;
-        if (!hostTold) Say(ReplySeat{0, 0}, reply, line);
-    }
     if (o != Outcome::Cremated || stays) return;
     // MTA's KickPlayer names the responsible party and a reason (CStaticFunctionDefinitions.cpp:11876); ours is the
     // typed end-reason row plus the caller as the detail.
@@ -294,15 +289,19 @@ void Landed(Trip& t) {
         End(t, Outcome::DiedBeforeLanding);
         return;
     }
-    // Before the door is touched: a trip let go here leaves it open, and the target walks out.
-    if (!MayStill(t)) {
+    void* const cremator = t.cremator.Get();
+    bool wasOpen = false, active = false, anim = false;
+    if (!cremator || !C::ReadActive(cremator, active) || !C::ReadAnim(cremator, anim)) {
+        End(t, Outcome::WouldNotStart);
+        return;
+    }
+    // Before the door is touched: a trip let go here leaves it open, and the target walks out. A machine somebody else
+    // has started burns whoever is in it, so that trip goes on to its end, where the kick asks again.
+    if (!active && !anim && !MayStill(t)) {
         End(t, Outcome::Withdrawn);
         return;
     }
-    void* const cremator = t.cremator.Get();
-    bool wasOpen = false, active = false, anim = false;
-    if (!cremator || !C::ShutDoor(cremator, wasOpen) || !C::ReadActive(cremator, active) ||
-        !C::ReadAnim(cremator, anim)) {
+    if (!C::ShutDoor(cremator, wasOpen)) {
         End(t, Outcome::WouldNotStart);
         return;
     }
