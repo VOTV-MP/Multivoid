@@ -125,6 +125,16 @@ void Session::HandlePendingMessage(int pendIdx, uint32_t hConn, const void* data
         }
     }
 
+    // The host is a player too, with an identity but no connection, so the supersession below never
+    // sees it. A joiner that proved the host's own key is a second game on the host's key file, or on a copy
+    // of it. It gets no seat: everything stored by id (a permission, a ban, an inventory) would be the host's as well.
+    if (res.provedKey == peer_identity::LocalPublicKey()) {
+        UE_LOGW("net: PENDING %d refused -- it proved this host's own key [%s]",
+                pendIdx, Describe(EndReason::HostsOwnIdentity).id);
+        RetirePending(pendIdx, hConn, EndReason::HostsOwnIdentity, "the host's own identity key");
+        return;
+    }
+
     // Supersession, one identity one seat: a peer that proved the key already sitting in a slot is
     // that person, so the older connection goes and the new one is seated, here, before the seat is
     // asked for. The trigger is a dropped link, not an attack: GNS takes seconds to time out a dead

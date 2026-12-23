@@ -132,6 +132,7 @@ enum class EndReason : uint8_t {
     WorldNotSent,            // the host's own transfer refused to send the world (no worker, no type, no link), so it never went
     MalformedPicture,        // sent the host a third picture an honest sender never makes (a layout, a size or a meta that is wrong)
     MalformedJoin,           // sent the host a Join this build cannot read (a field missing, or a value it does not know)
+    HostsOwnIdentity,        // proved the very key the host runs on: a second game on the host's key file or a copy of it
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -145,7 +146,7 @@ enum class EndReason : uint8_t {
     kJoinerFirst = MasterUnreachable,
     kJoinerLast = UdpPortInUse,
     kHostFirst = WrongPassword,
-    kHostLast = MalformedJoin,
+    kHostLast = HostsOwnIdentity,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

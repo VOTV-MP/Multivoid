@@ -416,6 +416,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H38` | The host's own transfer refused to send the world (its worker did not start, the Save type was not registered, or its wire form passed the bound), so the joiner ends at once instead of waiting out the phase watchdog |
 | `MV-H39` | This client sent the host three pictures an honest sender never makes (a structure the game's encoder never writes, a size that is not the object's, a meta that is not canonical, or pictures the decoder keeps rejecting) |
 | `MV-H40` | This client sent the host a Join the host's build cannot read: a field of its chain is missing, or a player choice in it (the prefs byte, the colour flag) has a value the build does not know; the detail says which |
+| `MV-H41` | This client proved the key the host itself runs on: two games started from one folder, or a copied Multivoid folder. The second game needs a folder of its own with Multivoid freshly installed. A joiner from the server list ends with it before it dials, a direct one at the host |
 | `MV-T01` | No answer from the host, at the dial or later |
 | `MV-T02` | No route to the host through its firewall or router |
 | `MV-T03` | The signaling server could not reach the host |

@@ -4263,6 +4263,10 @@ msgid "This event can wreck a save, so only a Ctrl combination can be bound to i
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
 #: src/coop/net/end_reason.cpp
+msgid "This game has the same player identity as the host, so it cannot join as another player. Two games started from one folder share an identity, and so does a copied Multivoid folder. To join, start the second game from a folder of its own with Multivoid freshly installed."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
 msgstr "这是一个开放端口的游戏：加入它会向房主显示你的地址。要加入它，请把「你的地址」设为「尽可能直接连接」。"
