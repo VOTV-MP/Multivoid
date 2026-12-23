@@ -171,12 +171,14 @@ void HostTick(coop::net::Session* s) {
     case Step::Live:
         if (!DC::SeenRestOf(W("c1 live="), &rest)) return;
         WalkLeg("live, slot 1", rest, ck);
+        if (!g_ok) return HostEnds(RV::Outcome::Fail, g_said);   // a wrong leg is the verdict: no later one is run
         if (s->IsSlotWorldReady(2)) return HostEnds(RV::Outcome::Invalid, g_said + "slot 2 joined before slot 1's reading");
         Next(Step::Join);
         return;
     case Step::Join:
         if (!DC::SeenRestOf(W("c2 join="), &rest)) return;
         WalkLeg("join, slot 2", rest, ck);
+        if (!g_ok) return HostEnds(RV::Outcome::Fail, g_said);
         Next(Step::End);
         return;
     case Step::Gone:
