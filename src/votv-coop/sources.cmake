@@ -426,6 +426,7 @@ set(VOTVCOOP_SOURCES
     src/coop/input/game_window_proc.cpp
     src/coop/input/game_key_use.cpp
     src/coop/input/input_owner.cpp
+    src/coop/input/key_message.cpp
     src/coop/input/key_token.cpp
     src/coop/session/teleport_client.cpp
     src/coop/text/novelty_ledger.cpp
