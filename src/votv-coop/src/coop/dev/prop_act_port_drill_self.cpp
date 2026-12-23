@@ -1,5 +1,5 @@
 // coop/dev/prop_act_port_drill_self.cpp -- the Self family's arms of the ported families' drill (coop/dev/prop_act_port_drill):
-// the car keys' alarm, an eaten banana's leftover, and the forged arm (an ask naming another player). See coop/props/prop_act_self.
+// the car keys' alarm, an eaten banana's and coffee's leftover, and the forged arm (an ask naming another player). See coop/props/prop_act_self.
 
 #include "prop_act_port_drill_detail.h"
 
@@ -10,6 +10,9 @@
 #include "coop/props/prop_act_port_dev.h"
 #include "coop/props/prop_act_request.h"
 
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -93,6 +96,18 @@ int32_t HuskCount() {
     return n;
 }
 
+// The empty cups a drunk coffee leaves: plain props of the row `cup`.
+int32_t CupCount() {
+    void* const cls = ue_wrap::object_index::ClassByName(L"prop_C");
+    int32_t n = 0;
+    if (cls)
+        ue_wrap::object_index::ForEachInstance(
+            cls, [](void* ctx, void* o, int32_t) {
+                if (R::IsLive(o) && ue_wrap::prop::GetPropNameString(o) == L"cup") ++*static_cast<int32_t*>(ctx);
+            }, &n);
+    return n;
+}
+
 const Step kVerbs[] = {
     // The ritual knife's check, first: the host's altar stands beside the asker where it stands (no walk before this step).
     {"rune altar check", nullptr, kSelf, false, Press::Custom, 0, nullptr, L"ritualKnife", L"prop_ritualKnife_C", false, &CheckAltar,
@@ -110,12 +125,43 @@ const Step kVerbs[] = {
     {"bunny egg's last bite", nullptr, kSelf, false, Press::Custom, 0, nullptr, L"easteregg_1", L"prop_easteregg_bunnyOwn_C", false,
      &HandEat},
 };
+// HOST: the coffee keeps its place and its drink: its own tick, off here, spills a cup that tips over.
+void SteadyCoffee(void* coffee) {
+    if (!E::SetActorTickEnabled(coffee, false))
+        Finish(coop::rig_verdict::Outcome::Invalid, "the host could not still the coffee's tick");
+}
+// ASKER: a coffee is two drinks, the first a bite the food lane carries and the second the eat, whose leftover is asked. A full
+// player drinks nothing (the game's own addFood), so this one is made hungry first.
+bool DrinkUp(void* coffee, uint32_t) {
+    void* const me = coop::players::Registry::Get().Local();
+    namespace V = ue_wrap::vitals;
+    if (!V::Write(V::Field::Food, 40.f)) return false;
+    ue_wrap::FVector at{};
+    if (R::IsLive(coffee)) E::TryGetActorLocation(coffee, at);
+    for (int i = 0; i < 2; ++i)
+        if (!me || !R::IsLive(coffee) || !ue_wrap::prop_use::CallActionOptionIndex(coffee, me, nullptr, at, 4, nullptr)) return false;
+    return true;
+}
+// A coffee drunk from the world by the game's own eat leaves one cup, the host's.
+const Step kCoffee[] = {
+    {.what = "drunk world coffee's cup", .cls = L"prop_food_coffeeCup_C", .family = kSelf, .commit = false, .press = Press::Custom,
+     .action = 0, .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .custom = &DrinkUp, .seed = &SteadyCoffee,
+     .ownPlayer = true, .askFollows = true, .leftCount = &CupCount},
+};
+// ... and one drunk from the hand. An arm of its own: the hand keeps the cup it drank, and the director walks no full hand.
+const Step kCoffeeHand[] = {
+    {.what = "drunk held coffee's cup", .cls = nullptr, .family = kSelf, .commit = false, .press = Press::Custom, .action = 0,
+     .fn = nullptr, .hold = L"cup_c", .holdCls = L"prop_food_coffeeCup_C", .state = false, .custom = &HandEat,
+     .leftCount = &CupCount},
+};
 const Step kForged[] = {
     {"forged leftover", nullptr, kSelf, false, Press::Custom, 0, nullptr, L"banana", L"prop_food_banana_C", false, &AskForged},
 };
 
 const ArmRegistrar kArms[] = {
     ArmRegistrar(MakeArm("self", Kind::Verbs, kVerbs)),
+    ArmRegistrar(MakeArm("coffee", Kind::Verbs, kCoffee)),
+    ArmRegistrar(MakeArm("coffeehand", Kind::Verbs, kCoffeeHand)),
     ArmRegistrar(MakeArm("forged", Kind::Forged, kForged)),
 };
 

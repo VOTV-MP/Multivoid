@@ -154,7 +154,8 @@ void AskerStep(coop::net::Session& s) {
             uint8_t f = 0;
             int32_t v = 0;
             ReadState(copy, f, v);
-            const bool held = f == g_flags0[g_step] && (v & 0xFFFF) == (g_value0[g_step] & 0xFFFF);
+            // A body that replaces its prop ends the copy: one that is gone moved.
+            const bool held = ue_wrap::reflection::IsLive(copy) && f == g_flags0[g_step] && (v & 0xFFFF) == (g_value0[g_step] & 0xFFFF);
             SendWord(s, (held ? kHeld : kMoved) | static_cast<uint32_t>(g_step));
             return Go(9);
         }
