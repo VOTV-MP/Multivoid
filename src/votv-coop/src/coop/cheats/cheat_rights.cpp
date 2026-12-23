@@ -100,6 +100,12 @@ bool ReadPlayerRight(int slot, PlayerRight& out) {
 
 G::CheatRights RightsOfId(const std::string& id, bool owner) { return Decide(id, owner, true); }
 
+bool DefaultFor(std::string_view node, const std::string& id, bool declared) {
+    // Both nodes would take the other answer for some cheat right, any other keeps its own.
+    if (DefaultUnderCheats(node, false, declared) == DefaultUnderCheats(node, true, declared)) return declared;
+    return DefaultUnderCheats(node, RightsOfId(id, false).cheats, declared);
+}
+
 bool SenderMayCheat(const coop::net::Session& s, uint8_t slot) { return OfSender(s, slot).cheats; }
 
 bool SenderMayUseMenu(const coop::net::Session& s, uint8_t slot) { return OfSender(s, slot).sandboxMenu; }

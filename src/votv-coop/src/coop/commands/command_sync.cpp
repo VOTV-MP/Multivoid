@@ -10,6 +10,7 @@
 
 #include "coop/commands/command_sync.h"
 
+#include "coop/cheats/cheat_rights.h"
 #include "coop/cheats/world_cheats.h"
 #include "coop/commands/command_dispatcher.h"
 #include "coop/commands/command_line.h"
@@ -110,7 +111,10 @@ ReplyObserver g_observers[kMaxReplyObservers] = {};
 bool PermissionCheck(const Caller& caller, std::string_view node, bool defaultGranted) {
     if (!coop::moderation::HostedSessionRunning()) return caller.isOperator ? true : defaultGranted;
     if (caller.playerId.empty()) return defaultGranted;
-    return coop::permissions::host::Allows(caller.playerId, node, defaultGranted, caller.isOperator);
+    // The teleport and the camera come with a player's cheats; the host's own step needs no default.
+    const bool usual = caller.isOperator ? defaultGranted
+                                         : coop::cheats::rights::DefaultFor(node, caller.playerId, defaultGranted);
+    return coop::permissions::host::Allows(caller.playerId, node, usual, caller.isOperator);
 }
 
 // A third party's answer, for the notify qualifier: no owner step, only what the chain says.

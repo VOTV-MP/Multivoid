@@ -72,7 +72,10 @@ uint32_t ComputeBits(const std::string& id, bool owner, int64_t* earliest) {
         const bool held = n == G::Projected::Cheats        ? cheat.cheats
                           : n == G::Projected::SandboxMenu ? cheat.sandboxMenu
                           : switched && !on                ? false
-                                                           : PH::Allows(id, entry.node, DefaultOf(entry), owner);
+                                                           : PH::Allows(id, entry.node,
+                                        coop::cheats::rights::DefaultUnderCheats(entry.node, cheat.cheats,
+                                                                                 DefaultOf(entry)),
+                                        owner);
         if (held) bits |= 1u << i;
     }
     *earliest = G::MergeEarliest(*earliest, PH::NextExpiry(id));

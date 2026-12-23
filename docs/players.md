@@ -455,7 +455,9 @@ server's permission files (`Mods\Multivoid\multivoid_servers\<server>\permission
 LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players
 page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to
 you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`.
-The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in
+A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with
+`/mv group default permission set multivoid.tp true`, keep it from one player who has the cheats with the same line set
+`false` on that player, or deny itself a command in
 a file named by its own id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend.
 Nobody but the host acts on a moderator: a player whose own file, or a group other than `default`, gives kick, ban,
 mute or the crematorium, when a player the host said nothing about has none of it. A friend's kick, ban, mute, bring
@@ -524,7 +526,8 @@ server setting "Let players use cheats", `net.allow_player_cheats`, rules player
 `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in every mode, `no`
 neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or
 Settings > Multiplayer: Co-op rules changes it; every player is told. What the host set for one player on the node
-`multivoid.dev.local.cheats` wins over it either way. Each client is sent its own two answers as grant bits (Source's
+`multivoid.dev.local.cheats` wins over it either way. The cheats right also gives the teleport (`multivoid.tp`) and the
+free camera (`multivoid.dev.local.freecam`), unless an entry on that node says otherwise. Each client is sent its own two answers as grant bits (Source's
 `sv_cheats` is a switch alone, MTA's per-right check answers one player). With the cheats right, a client's Tools window gains
 the Items, Events and World tabs (and Teleport to the host, a client-local move), and each use is a
 `CheatRequest`: a prop name, a count and where (in front of the sender, or at a player), a signed amount of points, or an
