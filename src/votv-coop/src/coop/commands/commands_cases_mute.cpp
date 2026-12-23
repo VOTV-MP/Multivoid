@@ -235,6 +235,13 @@ void UnmuteCases(Checker& check, const Registry& reg, const Caller& console, con
                   Rec().calls == 0,
               "mute: part of a nick that names two lifts neither");
     }
+    {
+        // Bob is seated and not muted, Bobby is muted: the whole nick of the first lifts nothing of the second.
+        MuteRec set;
+        set.muted = {Record(Repeat("2", 32), "Bobby", 0)};
+        check(Said(Run(reg, console, "unmute Bob", set), "Bob is not muted.") && Rec().calls == 0,
+              "mute: the whole nick of a seated player who is not muted lifts nobody else");
+    }
     check(Said(Run(reg, bob, "unmute Bob", two), "You cannot unmute yourself.") && Rec().calls == 0,
           "mute: nobody unmutes themselves");
     {
@@ -257,10 +264,14 @@ void UnmuteCases(Checker& check, const Registry& reg, const Caller& console, con
                   Rec().calls == 0,
               "mute: /unmute of two matches names both and lifts neither");
         twins.muted = {Record(Repeat("1", 32), "Bob", 0), Record(bobId, "Robert", 0)};
+        check(Said(Run(reg, console, "unmute Bob", twins), "Unmuted Robert.") && Rec().id == bobId,
+              "mute: a nick means the seated player, not a record of the same nick");
+        twins.muted = {Record(Repeat("1", 32), "Bob", 0)};
         check(Said(Run(reg, console, "unmute Bob", twins),
-                   "'Bob' names several muted players, give more of an id: Bob (11111111), Robert (bbbbbbbb)") &&
-                  Rec().calls == 0,
-              "mute: a seated player and a record of the same nick are two matches");
+                   "The Bob playing here is not muted. Muted and away, by id: Bob (11111111)") &&
+                  Rec().calls == 0 &&
+                  Said(Run(reg, console, "unmute 11111111", twins), "Unmuted Bob.") && Rec().id == Repeat("1", 32),
+              "mute: a muted player whose nick somebody seated has now is lifted by id alone");
     }
     {
         // Eight names of 32 two-byte characters: the list is packed by bytes and no name is cut.

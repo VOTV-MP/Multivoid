@@ -139,7 +139,8 @@ void SayMuted(Context& ctx, const Ports& p) {
 
 // The records of the players `word` names by nick: a seated player's nick or the one on the record, whole or
 // (`part`) in part; a whole word may also be a seated player's `#<n>`. `seatedName`, when given, takes the nick of
-// a seated player so named.
+// a seated player so named, and then the word means that player alone: a record of somebody away with the same nick
+// is not named by it.
 std::vector<Entry> ByName(const Context& ctx, const std::vector<Entry>& held, const std::string& word, bool part,
                           std::string* seatedName) {
     const std::u32string needle = coop::text::FoldForMatch(word);
@@ -158,17 +159,19 @@ std::vector<Entry> ByName(const Context& ctx, const std::vector<Entry>& held, co
     std::vector<Entry> out;
     for (const Entry& e : held) {
         const bool bySeat = std::find(seated.begin(), seated.end(), std::string(e.id)) != seated.end();
-        if (bySeat || names(e.nick)) out.push_back(e);
+        const bool seatTaken = seatedName && !seatedName->empty();
+        if (bySeat || (!seatTaken && names(e.nick))) out.push_back(e);
     }
     return out;
 }
 
 // The records `word` names, by the first of these rules that names any: a whole nick (or a `#<n>`); 8 or more
-// characters of a muted id; part of a nick, as /mute finds its player.
+// characters of a muted id; part of a nick, as /mute finds its player. The whole nick (or `#<n>`) of a seated
+// player means that player, muted or not, as /mute stops there: no later rule looks for somebody else.
 std::vector<Entry> Matches(const Context& ctx, const std::vector<Entry>& held, const std::string& word,
                            std::string* seatedName) {
     std::vector<Entry> out = ByName(ctx, held, word, false, seatedName);
-    if (!out.empty()) return out;
+    if (!out.empty() || !seatedName->empty()) return out;
 
     std::string prefix = word;
     for (char& c : prefix)
@@ -188,7 +191,13 @@ Handler UnmuteHandler(const Ports& p) {
         std::string seatedName;
         const std::vector<Entry> matches = Matches(ctx, Held(p, p.now()), word, &seatedName);
         if (matches.empty()) {
-            ctx.Reply((seatedName.empty() ? word : seatedName) + " is not muted.");
+            // Somebody muted who left and whose nick another player now has is lifted by id: their ids are said.
+            std::vector<std::string> away;
+            if (!seatedName.empty())
+                for (const Entry& e : Held(p, p.now()))
+                    if (coop::text::FoldForMatch(e.nick) == coop::text::FoldForMatch(seatedName)) away.push_back(NameAndId(e));
+            if (away.empty()) ctx.Reply((seatedName.empty() ? word : seatedName) + " is not muted.");
+            else SayList(ctx, "The " + seatedName + " playing here is not muted. Muted and away, by id: ", away);
             return;
         }
         if (matches.size() > 1) {

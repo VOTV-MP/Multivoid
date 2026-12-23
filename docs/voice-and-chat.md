@@ -145,7 +145,8 @@ Two commands run it, for the host and for a friend who holds `multivoid.mute`.
 `/mute <who> [duration] [reason...]` takes a name, a number or a player id; a full 32-character id reaches a player who
 is away, which a friend may do only with `multivoid.mute.offline` and only for a player the host has seen. With no
 duration, or `forever`, the mute holds until someone lifts it. `/unmute <who>` lifts one by name or part of it, number
-or the first 8 characters of the id, whether the player is here or away; a word that names several muted players lifts
+or the first 8 characters of the id, whether the player is here or away; a name somebody here has now means that player
+alone, so one who left with the same name is lifted by id. A word that names several muted players lifts
 none, and `/unmute` alone lists who is muted. Nobody can mute or unmute themselves, the host cannot be muted, and
 `multivoid.mute.exempt` protects a player from a friend (`coop/commands/mute_commands`).
 
