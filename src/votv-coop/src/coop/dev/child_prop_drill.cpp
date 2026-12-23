@@ -1,21 +1,27 @@
 // coop/dev/child_prop_drill.cpp -- see coop/dev/child_prop_drill.h.
+//
+// The host judges and every reading comes to it over the drill chat. A break crosses on the same ordered lane as the chat
+// line the host says after it, so a client that holds the host's word has applied the break: a door still standing then is
+// a FAIL said at once. Only the loose door, a birth on its own path, is waited for, and a wait ends in INVALID. Each word
+// carries the host's count of hung and loose doors. Nothing here reads a clock to judge.
 
 #include "coop/dev/child_prop_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"
+#include "coop/dev/director/routes.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/props/child_prop_break.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
-#include "coop/session/teleport_client.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -29,6 +35,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -38,6 +46,7 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace DC = coop::dev::drill_chat;
+namespace DR = coop::director;
 namespace RV = coop::rig_verdict;
 namespace CP = coop::child_prop_break;
 using ue_wrap::FVector;
@@ -46,31 +55,55 @@ constexpr const char* kVerdict = "child_prop";
 constexpr const char* kHead    = "[CHILD-DRILL] ";
 constexpr const wchar_t* kDoor = L"prop_bunkhouseDoor_C";
 constexpr int kMaxSwings       = 40;       // a crowbar deals 10 a swing
+constexpr int kMaxBurns        = 2000;     // fireDamage calls, one a tick
+constexpr float kBurnDamage    = 10.f;     // each call's
+constexpr int kReadEvery       = 15;       // a waiting reading walks the object list every this many ticks
+constexpr float kStandReachCm  = 60.f;     // this near the swinging spot, the walker is there
+constexpr int kWalkMaxS        = 200;      // the walk's bound; past it, INVALID
 constexpr uint64_t kSwingMs    = 1500;     // the swing's own animation and recovery
-constexpr uint64_t kReadMs     = 5000;     // from a break's word, or slot 2's ready edge, to the read
-constexpr uint64_t kHandMs     = 3000;     // a crowbar into the hand, and a look, before the swing
-constexpr uint64_t kBoundMs    = 280000;   // any wait (slot 2's join is the longest); past it, INVALID
+constexpr uint64_t kBoundMs    = 280000;   // any of the host's waits (a join is the longest); past it, INVALID
 
-bool On() {
-    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::child_prop_drill) == "run";
-    return on;
+enum class Arm : uint8_t { Off, Run, Fire, Alone };
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::child_prop_drill);
+        if (v == "run") return Arm::Run;
+        if (v == "fire") return Arm::Fire;
+        if (v == "alone") return Arm::Alone;
+        return Arm::Off;
+    }();
+    return arm;
 }
 
-// HOST: Arm, Live (slot 1 reads door A), Far (the far swing), Join (slot 2 reads door A), Send, Swing, Both, Done.
-// CLIENT: Arm, Live, Far, Send, Swing, Both, Done; slot 2 goes Arm, Join, Both, Done.
-enum class Step : uint8_t { Arm, Live, Far, Join, Send, Swing, Both, Done };
+// The rejoined client is a second process of the run: the rig sets the variable for it alone.
+bool Rejoined() {
+    static const bool r = coop::config::ReadEnv("VOTVCOOP_CHILD_PROP_DRILL_REJOIN") == "1";
+    return r;
+}
+
+// HOST: Arm, (fire: Burn,) Live, then run: Far, Join, Swing, Both; alone: Leave, Rejoin.
+// CLIENT: slot 1 run: Arm, Live, Far, Walk, Swing, Both; fire: Arm, Live; alone: Arm, Live, Leave. Slot 2: Arm, Join, Both.
+// The rejoiner: Arm, Join.
+enum class Step : uint8_t { Arm, Burn, Live, Far, Join, Walk, Swing, Both, Leave, Rejoin, Done };
 Step g_step = Step::Arm;
+bool g_isHost = false;
 uint64_t g_stepMs = 0;
-uint64_t g_fromMs = 0;      // CLIENT: when the awaited word came
 uint64_t g_swingMs = 0;     // CLIENT: the next swing
 int g_swings = 0;
-bool g_ok = true;           // HOST: every leg so far held
+int g_burns = 0;            // HOST: the fire calls made
+int g_polls = 0;
+bool g_joinSaid = false;    // HOST: the word for the joiner or rejoiner is said
 bool g_got1 = false, g_got2 = false;   // HOST, Both: each client's reading taken
 uint32_t g_refused0 = 0;    // HOST: the refusals before the far swing
+int g_hung = 0;             // the host's count of hung doors, as its last word said it
+int g_loose = 0;            // and of loose ones
 std::string g_said;         // HOST: the legs' readings
 std::string g_a, g_b;       // the two doors' names, the same on every peer
+ue_wrap::CachedObjRef g_burning;       // HOST, Burn: door A
+std::shared_ptr<DR::BackgroundWalk> g_walk;   // CLIENT: the walk to the second door
 
-void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_fromMs = 0; }
+void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 uint64_t InStep() { return ::GetTickCount64() - g_stepMs; }
 std::string W(const char* s) { return std::string(kHead) + s; }
 
@@ -110,21 +143,19 @@ int Loose() {
         if (o && R::IsLive(o) && R::ClassNameOf(o) == L"prop_C" && ue_wrap::prop::GetPropNameString(o) == L"bh_door") ++n;
     return n;
 }
-std::string Reading(const std::string& door) {
-    return std::to_string(Door(door) ? 1 : 0) + " " + std::to_string(Loose());
-}
 
 bool Centre(void* door, FVector& at) {
     FVector ext{};
     return E::GetActorBounds(door, false, at, ext);
 }
 
-// A standing place 130 cm off the door whose line to the door's middle the swing's own channel finds clear.
-bool PlaceBy(void* door, FVector& feet) {
+// The spot to swing at `door` from: of 16 places 130 cm off it that stand on a floor and whose line to the door's middle the
+// swing's own channel finds clear, the one the NavMesh reaches from `body` by the shortest route. False when none.
+bool SwingSpot(void* body, void* door, FVector& spot) {
     static const uint8_t kStatic[] = {0};
-    FVector mid{};
-    void* const body = coop::players::Registry::Get().Local();
-    if (!body || !Centre(door, mid)) return false;
+    FVector mid{}, at{};
+    if (!body || !Centre(door, mid) || !E::TryGetActorLocation(body, at)) return false;
+    float best = -1.f;
     for (int i = 0; i < 16; ++i) {
         const float a = static_cast<float>(i) * 0.3926991f;
         const FVector eye{mid.X + 130.f * std::cos(a), mid.Y + 130.f * std::sin(a), mid.Z + 30.f};
@@ -133,14 +164,73 @@ bool PlaceBy(void* door, FVector& feet) {
         if (!ue_wrap::trace::LineHitForObjects(body, eye, FVector{eye.X, eye.Y, eye.Z - 300.f}, kStatic, 1, nullptr, 0, &floor) ||
             !floor.blocked)
             continue;
-        feet = floor.point;
-        return true;
+        float len = 0.f;
+        if (!DR::RouteInLegs(body, at, floor.point, kStandReachCm, &len) || (best >= 0.f && len >= best)) continue;
+        best = len;
+        spot = floor.point;
     }
-    return false;
+    return best >= 0.f;
 }
 
-// HOST: `line`'s reading "<door stands> <loose doors>" of the player `leg`.
-bool Judge(const char* line, const char* leg, int loose) {
+// HOST: a lethal hit's own entry: addDamage hands it to the door's physics impact, which runs `broken` and destroys it.
+// True when the door went and left its loose one; else the run has ended.
+bool BreakByHit(const std::string& name) {
+    void* const door = Door(name);
+    const int before = Loose();
+    ue_wrap::ParamFrame f(door ? R::FindDispatchFunctionCached(R::ClassOf(door), L"addDamage") : nullptr);
+    if (!door || !f.valid() || !f.Set<float>(L"damage", 100000.f) || !ue_wrap::Call(door, f) || Door(name)) {
+        HostEnds(RV::Outcome::Invalid, g_said + "the host could not break " + name);
+        return false;
+    }
+    UE_LOGI("%shost: broke %s, loose doors %d -> %d", kHead, name.c_str(), before, Loose());
+    if (Loose() != before + 1) {
+        HostEnds(RV::Outcome::Invalid, g_said + "the host's break made no loose door");
+        return false;
+    }
+    return true;
+}
+
+// A prop's physics impact component, or null.
+void* PhysicsImpactOf(void* prop) {
+    static int32_t off = -2;
+    if (off == -2) {
+        void* const cls = R::FindClass(L"prop_C");
+        if (!cls) return nullptr;
+        off = R::FindPropertyOffset(cls, L"physicsImpact");
+    }
+    if (off < 0) return nullptr;
+    void* const comp = *reinterpret_cast<void**>(static_cast<uint8_t*>(prop) + off);
+    return comp && R::IsLive(comp) ? comp : nullptr;
+}
+
+// HOST: says `word` with the two doors' names and the counts of hung and loose doors as they stand now.
+void SayWord(const char* word) {
+    g_hung = static_cast<int>(Doors().size());
+    g_loose = Loose();
+    DC::Say(W(word) + g_a + " " + g_b + " " + std::to_string(g_hung) + " " + std::to_string(g_loose));
+}
+
+// HOST: one fireDamage a tick on door A's physics impact, as a fire does, until it takes the door.
+void Burn() {
+    if (!g_burning.Alive()) {
+        if (!g_burns) return HostEnds(RV::Outcome::Invalid, "door " + g_a + " was not there to burn");
+        UE_LOGI("%shost: burnt %s with %d fire calls, loose doors %d -> %d", kHead, g_a.c_str(), g_burns, g_loose, Loose());
+        if (Loose() != g_loose + 1) return HostEnds(RV::Outcome::Invalid, "the burnt door made no loose door");
+        SayWord("host broke ");
+        Next(Step::Live);
+        return;
+    }
+    void* const comp = PhysicsImpactOf(g_burning.Get());
+    ue_wrap::ParamFrame f(comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"fireDamage") : nullptr);
+    if (!comp || !f.valid() || !f.Set<float>(L"damage", kBurnDamage) || !ue_wrap::Call(comp, f))
+        return HostEnds(RV::Outcome::Invalid, "fireDamage could not be called on " + g_a);
+    if (++g_burns >= kMaxBurns && g_burning.Alive())
+        return HostEnds(RV::Outcome::Invalid, g_a + " still stands after " + std::to_string(g_burns) + " fire calls");
+}
+
+// HOST: `line`'s reading "<broken doors still standing> <loose doors>" of the player `leg`. False until the line is in, and
+// once it has ended the run: a door standing, or a reading that does not parse.
+bool Judge(const char* line, const char* leg) {
     std::string rest;
     if (!DC::SeenRestOf(W(line), &rest)) return false;
     int stands = -1, n = -1;
@@ -148,10 +238,13 @@ bool Judge(const char* line, const char* leg, int loose) {
         HostEnds(RV::Outcome::Invalid, g_said + leg + " said '" + rest + "'");
         return false;
     }
-    const bool ok = stands == 0 && n == loose;
-    g_ok = g_ok && ok;
-    g_said += std::string(leg) + (stands ? " stands" : " gone") + " loose " + std::to_string(n) + "/" + std::to_string(loose) +
-              (ok ? "; " : " WRONG; ");
+    const bool ok = stands == 0 && n == g_loose;
+    g_said += std::string(leg) + ": " + std::to_string(stands) + " broken door(s) standing, loose " + std::to_string(n) + "/" +
+              std::to_string(g_loose) + (ok ? "; " : " WRONG; ");
+    if (!ok) {
+        HostEnds(RV::Outcome::Fail, g_said);
+        return false;
+    }
     return true;
 }
 
@@ -161,25 +254,34 @@ void HostTick(coop::net::Session* s) {
     switch (g_step) {
     case Step::Arm: {
         if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1) || !DC::SeenHas(W("c1 ready"))) return;
-        if (s->IsSlotWorldReady(2)) return HostEnds(RV::Outcome::Invalid, "slot 2 was in before the first break");
+        if (CurrentArm() == Arm::Run && s->IsSlotWorldReady(2))
+            return HostEnds(RV::Outcome::Invalid, "slot 2 was in before the first break");
         const std::vector<std::string> doors = Doors();
         if (doors.size() < 2) return HostEnds(RV::Outcome::Invalid, "fewer than two bunkhouse doors in this world");
         g_a = doors[0];
         g_b = doors[1];
-        void* const a = Door(g_a);
-        const int before = Loose();
-        // A lethal hit's own entry: addDamage hands it to the door's physics impact, which runs `broken` and destroys it.
-        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(a), L"addDamage"));
-        if (!f.valid() || !f.Set<float>(L"damage", 100000.f) || !ue_wrap::Call(a, f) || Door(g_a))
-            return HostEnds(RV::Outcome::Invalid, "the host could not break " + g_a);
-        UE_LOGI("%shost: broke %s, loose doors %d -> %d", kHead, g_a.c_str(), before, Loose());
-        if (Loose() != before + 1) return HostEnds(RV::Outcome::Invalid, "the host's break made no loose door");
-        DC::Say(W("host broke ") + g_a + " " + g_b);
+        if (CurrentArm() == Arm::Fire) {
+            g_loose = Loose();
+            g_burning.Set(Door(g_a));
+            Next(Step::Burn);
+            return;
+        }
+        if (!BreakByHit(g_a)) return;
+        SayWord("host broke ");
         Next(Step::Live);
         return;
     }
+    case Step::Burn:
+        Burn();
+        return;
     case Step::Live:
-        if (!Judge("c1 live=", "A slot 1", Loose())) return;
+        if (!Judge("c1 live=", "A slot 1")) return;
+        if (CurrentArm() == Arm::Fire) return HostEnds(RV::Outcome::Pass, g_said);
+        if (CurrentArm() == Arm::Alone) {
+            DC::Say(W("host leave"));
+            Next(Step::Leave);
+            return;
+        }
         g_refused0 = CP::DevRefused();
         DC::Say(W("host far"));
         Next(Step::Far);
@@ -187,72 +289,103 @@ void HostTick(coop::net::Session* s) {
     case Step::Far: {
         std::string rest;
         if (!DC::SeenRestOf(W("c1 far="), &rest)) return;
-        if (InStep() < kReadMs) return;   // the ask rides ahead of its word, and is served a tick later
-        const bool refused = CP::DevRefused() > g_refused0 && CP::DevApplied() == 0;
-        const bool ok = rest == "1" && refused && Door(g_b);
-        g_ok = g_ok && ok;
-        g_said += std::string("far swing ") + (rest != "1" ? "not asked WRONG; " : ok ? "refused; " : "taken WRONG; ");
+        if (rest != "1") return HostEnds(RV::Outcome::Fail, g_said + "far swing not asked WRONG");
+        if (CP::DevApplied() > 0 || !Door(g_b)) return HostEnds(RV::Outcome::Fail, g_said + "far swing taken WRONG");
+        if (CP::DevRefused() == g_refused0) return;   // not served yet
+        g_said += "far swing refused; ";
         Next(Step::Join);
         return;
     }
-    case Step::Join: {
-        if (!Judge("c2 join=", "A slot 2", Loose())) return;
-        void* const b = Door(g_b);
-        FVector feet{};
-        if (!b || !PlaceBy(b, feet)) return HostEnds(RV::Outcome::Invalid, g_said + "no place to swing at " + g_b + " from");
-        feet.Z += 95.f;
-        if (!coop::teleport_client::OrderToPose(*s, 1, feet, ue_wrap::FRotator{}))
-            return HostEnds(RV::Outcome::Invalid, g_said + "slot 1 could not be sent to " + g_b);
-        Next(Step::Send);
-        return;
-    }
-    case Step::Send: {
-        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
-        void* const b = Door(g_b);
-        FVector at{}, mid{};
-        if (!b || !Centre(b, mid)) return HostEnds(RV::Outcome::Invalid, g_said + g_b + " went before the swing");
-        if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), at) ||
-            std::hypot(at.X - mid.X, at.Y - mid.Y) > 250.f)
-            return;
-        DC::Say(W("host swing"));
+    case Step::Join:
+        if (!g_joinSaid) {
+            if (!s->IsSlotWorldReady(2) || !DC::SeenHas(W("c2 ready"))) return;
+            SayWord("host joined ");
+            g_joinSaid = true;
+        }
+        if (!Judge("c2 join=", "A slot 2")) return;
+        DC::Say(W("host walk"));
         Next(Step::Swing);
         return;
-    }
     case Step::Swing: {
+        if (DC::SeenHas(W("c1 walk=0"))) return HostEnds(RV::Outcome::Invalid, g_said + "slot 1 could not walk to " + g_b);
         std::string rest;
         if (!DC::SeenRestOf(W("c1 swung="), &rest)) return;
-        const bool gone = !Door(g_b);
-        g_ok = g_ok && gone;
-        g_said += "B host " + std::string(gone ? "gone" : "stands WRONG") + " after " + rest + " swings (" +
-                  std::to_string(CP::DevApplied()) + " landed); ";
-        DC::Say(W("host read"));
+        if (Door(g_b)) return HostEnds(RV::Outcome::Fail, g_said + "B host stands after " + rest + " swings WRONG");
+        if (!CP::DevApplied()) return HostEnds(RV::Outcome::Invalid, g_said + "B went with no asked swing landed");
+        g_said += "B host gone after " + rest + " swings (" + std::to_string(CP::DevApplied()) + " landed); ";
+        g_hung = static_cast<int>(Doors().size());
+        g_loose = Loose();
+        DC::Say(W("host read ") + std::to_string(g_hung) + " " + std::to_string(g_loose));
         Next(Step::Both);
         return;
     }
     case Step::Both:
-        if (!g_got1) g_got1 = Judge("c1 b=", "B slot 1", Loose());
-        if (g_step == Step::Both && !g_got2) g_got2 = Judge("c2 b=", "B slot 2", Loose());
-        if (g_step == Step::Both && g_got1 && g_got2) HostEnds(g_ok ? RV::Outcome::Pass : RV::Outcome::Fail, g_said);
+        if (!g_got1) g_got1 = Judge("c1 b=", "B slot 1");
+        if (g_step == Step::Both && !g_got2) g_got2 = Judge("c2 b=", "B slot 2");
+        if (g_step == Step::Both && g_got1 && g_got2) HostEnds(RV::Outcome::Pass, g_said);
+        return;
+    case Step::Leave:
+        if (s->connected()) return;
+        UE_LOGI("%shost: alone, breaks %s", kHead, g_b.c_str());
+        if (coop::config::ResolveFlag(::coop::config_registry::rows::child_prop_alone_wipe)) CP::DevForget();
+        if (!BreakByHit(g_b)) return;
+        Next(Step::Rejoin);
+        return;
+    case Step::Rejoin:
+        if (!g_joinSaid) {
+            if (!DC::SeenHas(W("c1r ready"))) return;
+            SayWord("host joined ");
+            g_joinSaid = true;
+        }
+        if (!Judge("c1r join=", "A and B rejoiner")) return;
+        HostEnds(RV::Outcome::Pass, g_said);
         return;
     default:
         return;
     }
 }
 
-// True once `word` was seen `ms` ago.
-bool Since(const char* word, uint64_t ms) {
-    if (!g_fromMs && DC::SeenHas(W(word))) g_fromMs = ::GetTickCount64();
-    return g_fromMs && ::GetTickCount64() - g_fromMs >= ms;
+// The doors' names and the counts off the host's last `word`. False until one is in.
+bool TakeWord(const char* word) {
+    std::string rest;
+    if (!DC::SeenRestOf(W(word), &rest)) return false;
+    const size_t a = rest.find(' ');
+    const size_t b = a == std::string::npos ? a : rest.find(' ', a + 1);
+    if (b == std::string::npos) return false;
+    g_a = rest.substr(0, a);
+    g_b = rest.substr(a + 1, b - a - 1);
+    return std::sscanf(rest.c_str() + b + 1, "%d %d", &g_hung, &g_loose) == 2;
 }
 
-// The doors' names off the host's word.
-bool TakeNames() {
-    std::string rest;
-    if (!DC::SeenRestOf(W("host broke "), &rest)) return false;
-    const size_t sp = rest.find(' ');
-    if (sp == std::string::npos) return false;
-    g_a = rest.substr(0, sp);
-    g_b = rest.substr(sp + 1);
+// CLIENT: says `line` with how many of the broken `doors` still stand here and the loose count. At once when one stands (the
+// host's word came after the break on the same ordered lane, so nothing more takes it down), else when the loose doors reach
+// the host's count. A door counts as standing by its name, or by more hung doors here than the host has. True once said.
+bool SayReading(const char* line, const std::vector<std::string>& doors) {
+    if (g_polls++ % kReadEvery) return false;
+    int stands = 0;
+    std::string named;
+    for (const std::string& d : doors)
+        if (Door(d)) {
+            ++stands;
+            named += " " + d;
+        }
+    const int hung = static_cast<int>(Doors().size());
+    stands = (std::max)(stands, hung - g_hung);   // parenthesised: windows.h has a `max` macro
+    const int n = Loose();
+    if (!stands && n != g_loose) return false;
+    UE_LOGI("%sclient: %s standing%s, hung %d/%d, loose %d/%d", kHead, line, stands ? named.c_str() : " none", hung, g_hung, n,
+            g_loose);
+    DC::Say(W(line) + std::to_string(stands) + " " + std::to_string(n));
+    return true;
+}
+
+// CLIENT: the director walks to the swinging spot by door B; false when there is none.
+bool StartWalk(void* body) {
+    void* const door = Door(g_b);
+    FVector spot{};
+    if (!door || !SwingSpot(body, door, spot)) return false;
+    UE_LOGI("%sclient: walks to (%.0f, %.0f, %.0f) by %s", kHead, spot.X, spot.Y, spot.Z, g_b.c_str());
+    g_walk = DR::StartBackgroundWalk(spot, kStandReachCm, kWalkMaxS, /*carry=*/true);
     return true;
 }
 
@@ -266,7 +399,7 @@ void Swing(void* body) {
         E::SetControlRotation(pc, ue_wrap::FRotator{std::atan2(dz, std::hypot(dx, dy)) * 57.29578f,
                                                     std::atan2(dy, dx) * 57.29578f, 0.f});
     }
-    if (InStep() < kHandMs || ::GetTickCount64() < g_swingMs) return;
+    if (::GetTickCount64() < g_swingMs) return;
     if (!door || g_swings >= kMaxSwings) {
         DC::Say(W("c1 swung=") + std::to_string(g_swings));
         Next(Step::Both);
@@ -285,45 +418,66 @@ void ClientTick(uint8_t me) {
     switch (g_step) {
     case Step::Arm:
         if (!coop::net_pump::HasAnnouncedWorldReady()) return;
-        if (me == 1) {
-            coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", L"prop_crowbar_C");
+        if (Rejoined()) {
+            DC::Say(W("c1r ready"));
+            Next(Step::Join);
+        } else if (me == 1) {
+            if (CurrentArm() == Arm::Run) coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", L"prop_crowbar_C");
             DC::Say(W("c1 ready"));
+            Next(Step::Live);
+        } else {
+            if (me == 2) DC::Say(W("c2 ready"));
+            Next(me == 2 ? Step::Join : Step::Done);
         }
-        Next(me == 1 ? Step::Live : me == 2 ? Step::Join : Step::Done);
         return;
     case Step::Live:
-        if (!Since("host broke ", kReadMs) || !TakeNames()) return;
-        DC::Say(W("c1 live=") + Reading(g_a));
-        Next(Step::Far);
+        if (!TakeWord("host broke ") || !SayReading("c1 live=", {g_a})) return;
+        Next(CurrentArm() == Arm::Run ? Step::Far : CurrentArm() == Arm::Alone ? Step::Leave : Step::Done);
+        return;
+    case Step::Leave:
+        if (!DC::SeenHas(W("host leave"))) return;
+        UE_LOGI("%sclient: LIFE1 DONE", kHead);   // the rig's --rejoin-marker
+        Next(Step::Done);
         return;
     case Step::Far: {
-        if (!Since("host far", 0)) return;
+        if (!DC::SeenHas(W("host far"))) return;
         void* const b = Door(g_b);
         FVector mid{};
         const bool asked = b && Centre(b, mid) && CP::AskHit(b, 100000.f, mid);
         DC::Say(W("c1 far=") + (asked ? "1" : "0"));
-        Next(Step::Send);
+        Next(Step::Walk);
         return;
     }
     case Step::Join: {
-        if (InStep() < 2 * kReadMs) return;
-        // The host's word was said before this join: the broken door is the one of the host's list this world lacks or keeps.
-        const std::vector<std::string> doors = Doors();
-        DC::Say(W("c2 join=") + (doors.size() == 4 ? "1 " : doors.size() == 3 ? "0 " : "? ") + std::to_string(Loose()));
-        Next(Step::Both);
+        if (!TakeWord("host joined ")) return;
+        const bool lone = Rejoined();
+        if (!SayReading(lone ? "c1r join=" : "c2 join=", lone ? std::vector<std::string>{g_a, g_b} : std::vector<std::string>{g_a}))
+            return;
+        Next(lone ? Step::Done : Step::Both);
         return;
     }
-    case Step::Send:
-        if (!Since("host swing", 0)) return;
-        Next(Step::Swing);
+    case Step::Walk: {
+        if (!g_walk) {
+            if (!DC::SeenHas(W("host walk"))) return;
+            if (StartWalk(body)) return;
+        } else if (!g_walk->state.load()) {
+            return;
+        } else if (g_walk->state.load() == 1) {
+            g_swingMs = ::GetTickCount64() + kSwingMs;   // one swing's length to look before the first
+            Next(Step::Swing);
+            return;
+        }
+        DC::Say(W("c1 walk=0"));
+        Next(Step::Done);
         return;
+    }
     case Step::Swing:
         Swing(body);
         return;
     case Step::Both: {
-        if (!Since("host read", kReadMs)) return;
-        const size_t left = Doors().size();
-        DC::Say(W(me == 1 ? "c1 b=" : "c2 b=") + (left == 2 ? "0 " : "1 ") + std::to_string(Loose()));
+        std::string rest;
+        if (!DC::SeenRestOf(W("host read "), &rest) || std::sscanf(rest.c_str(), "%d %d", &g_hung, &g_loose) != 2) return;
+        if (!SayReading(me == 1 ? "c1 b=" : "c2 b=", {g_b})) return;
         Next(Step::Done);
         return;
     }
@@ -335,20 +489,27 @@ void ClientTick(uint8_t me) {
 }  // namespace
 
 void Tick(coop::net::Session* s) {
-    if (!On() || !s || !s->running() || !s->connected() || g_step == Step::Done) return;
+    if (CurrentArm() == Arm::Off || !s || !s->running() || g_step == Step::Done) return;
+    const bool host = s->role() == coop::net::Role::Host;
+    // The alone arm's host goes on with no peer; every other wait starts with one.
+    if (!s->connected() && !(host && (g_step == Step::Leave || g_step == Step::Rejoin))) return;
+    g_isHost = host;
     if (!g_stepMs) g_stepMs = ::GetTickCount64();   // the first step's bound starts at the first connected tick
-    if (s->role() == coop::net::Role::Host) HostTick(s);
+    if (host) HostTick(s);
     else ClientTick(coop::players::Registry::Get().LocalPeerId());
 }
 
 void OnDisconnect() {
-    if (!On()) return;
+    if (CurrentArm() == Arm::Off) return;
+    if (CurrentArm() == Arm::Alone && g_isHost) return;   // its client leaving is a leg of the arm
+    if (g_walk) DR::CancelBackgroundWalk(*g_walk);
+    g_walk.reset();
+    g_burning.Reset();
     Next(Step::Arm);
     g_stepMs = 0;
     g_swingMs = 0;
-    g_swings = 0;
-    g_ok = true;
-    g_got1 = g_got2 = false;
+    g_swings = g_burns = g_polls = 0;
+    g_joinSaid = g_got1 = g_got2 = false;
     g_said.clear();
     g_a.clear();
     g_b.clear();

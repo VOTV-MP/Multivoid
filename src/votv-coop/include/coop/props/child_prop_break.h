@@ -52,4 +52,7 @@ void OnDisconnect();
 uint32_t DevRefused();
 uint32_t DevApplied();
 
+// [dev] HOST: empties the broken list, as a lane that dropped it at the last leave would: the drill's red of its alone arm.
+void DevForget();
+
 }  // namespace coop::child_prop_break

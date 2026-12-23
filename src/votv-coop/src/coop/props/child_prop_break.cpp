@@ -245,5 +245,6 @@ void OnDisconnect() {
 
 uint32_t DevRefused() { return g_refused; }
 uint32_t DevApplied() { return g_applied; }
+void DevForget() { g_broken.clear(); }
 
 }  // namespace coop::child_prop_break

@@ -126,7 +126,8 @@ the host's (`coop/props/child_prop_break`). The host watches `broken` and `comp_
 door by class and portable key in `ChildPropBreak`; each client destroys its copy, and the loose door arrives as any birth
 does. A client's swing goes as `ChildPropHitAsk`, judged as every swing is and run through the door's own `addDamage`. A
 joiner builds the door again from the level, so at its world-ready it is told of every one broken in this world. Drill
-`child_prop_drill`, red `child_prop_break_off`. A client's shot at a door is not carried, and a client hears no break `[?]`.
+`child_prop_drill` (arms `run`, `fire`, `alone`), reds `child_prop_break_off` and `child_prop_alone_wipe`. A client's shot at
+a door is not carried, and a client hears no break `[?]`.
 
 ## Who owns what
 
