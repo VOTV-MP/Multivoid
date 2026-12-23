@@ -26,7 +26,7 @@ msgstr "%1$d/%2$d"
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d full"
-msgstr "заполнено %1$d/%2$d"
+msgstr "%1$d/%2$d"
 
 #: src/coop/notice/hint_queue.cpp
 #, c-format
@@ -1179,7 +1179,7 @@ msgstr "Пользовательский контент"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Custom content from servers"
-msgstr "Пользовательский контент с серверов"
+msgstr "Контент с серверов"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Custom server list"
