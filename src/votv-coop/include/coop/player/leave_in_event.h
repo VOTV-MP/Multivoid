@@ -1,20 +1,16 @@
-// coop/player/leave_in_event.h -- the pause menu's Main Menu and Exit work during an event while someone else is
-// in the session.
+// coop/player/leave_in_event.h -- the pause menu's Main Menu and Exit work during an event while others are in the session.
 //
-// The pause menu (ui_menu_C) asks lib_C::getEvent before its Main Menu and Exit buttons act, and on true they do
-// nothing; Save is greyed out and the game does not pause either. getEvent is `activeEvents > 0` (or the camera far
-// outside the map), and a running event is anything that called lib_C::setEvent(true): a creature, a story event,
-// a video camera recording (coop/player/vidcam_hint). In single player an event ends in minutes. In a session the
-// Main Menu button is how a player leaves, and a client's count holds the host world's events too, so a client could
-// not leave until every one of them ended.
+// The menu (ui_menu_C) asks lib_C::getEvent before those two buttons act, and on true they do nothing. getEvent is
+// `activeEvents > 0` (or the camera far outside the map): a creature, a story event, a video camera recording
+// (coop/player/vidcam_hint). In single player an event ends in minutes; in a session Main Menu is how a player leaves,
+// and a client's count holds the host world's events too, so he could not leave until every one of them ended.
 //
-// While a session runs in a gameplay world, the getEvent the two buttons ask (the menu's ubergraph, the only frame of
-// the menu that asks it outside enterPause) is refused at the script-body gate with its out parameter false, so the
-// buttons act as they do with no event. The travel the Main Menu button makes is the pause menu's own quit, which
-// coop/player/run_end_travel lets through and ends the session at. Save, the blur and the pause keep the game's
-// answer. Solo, and for a host with nobody seated or knocking (coop/net/host_alone), the watch lets every call run:
-// that player's leaving strands nobody, and the mod opens nothing the game gates. Gameplay layer: the engine only
-// through the gate and reflection.
+// In a session in a gameplay world, the getEvent the two buttons ask (the menu's ubergraph, the only frame of the menu
+// that asks it outside enterPause) is refused at the script-body gate with its out parameter false. The travel the
+// button makes is the menu's own quit, which coop/player/run_end_travel lets through and ends the session at. Save,
+// the blur and the pause keep the game's answer. Solo, and for a host with nobody seated or knocking
+// (coop/net/host_alone), every call runs: that player's leaving strands nobody, and the mod opens nothing the game
+// gates. Gameplay layer: the engine only through the gate and reflection.
 
 #pragma once
 
