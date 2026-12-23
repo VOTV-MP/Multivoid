@@ -13,6 +13,7 @@
 #include "coop/permissions/permission_host.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/local_grants.h"
+#include "coop/session/player_handshake.h"
 
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -119,6 +120,7 @@ void HostTick(Session& session) {
             slot, coop::roster_ledger::Get(slot).bornGeneration);
         if (id.empty()) continue;
         const uint32_t bits = ComputeBits(id, false, &g_last.earliest);
+        coop::player_handshake::ConformPlate(session, slot);  // the plate answers to the same rights
         if (sent && *sent == bits) continue;
         PermissionGrantsPayload p{};
         p.count = static_cast<uint8_t>(G::Projected::Count);

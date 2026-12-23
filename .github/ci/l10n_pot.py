@@ -97,6 +97,7 @@ ALLOWLIST = [
     "src/coop/player/local_body.cpp",
     "src/coop/player/nameplate.cpp",
     "src/coop/player/nick_color.cpp",
+    "src/coop/player/plate_right.cpp",
     "src/coop/player/run_end_travel.cpp",
     "src/coop/player/sleep_sync.cpp",
     "src/coop/player/vidcam_hint.cpp",

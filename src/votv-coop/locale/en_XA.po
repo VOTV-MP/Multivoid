@@ -2663,6 +2663,9 @@ msgstr "[[This player is banned. Unban is on the Banned tab.]]"
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr "[[This server admits only the official Multivoid build. Install the official release (the whole zip).]]"
 
+msgid "This server does not let you hide your nameplate."
+msgstr "[[This server does not let you hide your nameplate.]]"
+
 msgid "This server has custom content"
 msgstr "[[This server has custom content]]"
 

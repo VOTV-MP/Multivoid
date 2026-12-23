@@ -297,7 +297,8 @@ Nameplates (a style: Off, Minimal, HUD stats,
 Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
 values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
-last row; an enlarged preview plate under the rows follows every change before Apply), and Multiplayer: Help (the other
+last row; an enlarged preview plate under the rows follows every change before Apply; while the server denies this player
+hiding their nameplate, the section opens with a line saying so `[?]`), and Multiplayer: Help (the other
 mods of the game with their versions, a row hidden with none, a button that opens the report window, and a button that
 shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row

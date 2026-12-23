@@ -273,7 +273,7 @@ CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "head, including players who join later (also a row in Settings > Multiplayer: Nameplates).")
 CFG_SCOPE(nameplate, Player)
 CFG_PLACE(nameplate, Settings)
-CFG_BOUND(nameplate, Pending, "not built yet: the permission multivoid.plate.hide")
+CFG_BOUND(nameplate, Node, "multivoid.plate.hide")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
     "Your nickname color as RRGGBB hex, or unset. Pick it in-game (Settings > Multiplayer: Profile).")
 CFG_SCOPE(nick_color, Player)
@@ -437,12 +437,12 @@ CFG_FLAG(voice_enabled, "voice.enabled", "voice", true, "VOTVCOOP_VOICE_ENABLED"
     "Master switch for voice chat. A change applies when you next join or host.")
 CFG_SCOPE(voice_enabled, Player)
 CFG_PLACE(voice_enabled, Settings)
-CFG_BOUND(voice_enabled, Pending, "not built yet: the permission multivoid.mute")
+CFG_BOUND(voice_enabled, Node, "multivoid.mute")
 CFG_ENUM(voice_mode, "voice.mode", "voice", "ptt", "ptt|activation", "VOTVCOOP_VOICE_MODE",
     "Voice transmit mode: ptt = push-to-talk, activation = voice-activated.")
 CFG_SCOPE(voice_mode, Player)
 CFG_PLACE(voice_mode, Settings)
-CFG_BOUND(voice_mode, Pending, "not built yet: the permission multivoid.mute")
+CFG_BOUND(voice_mode, Node, "multivoid.mute")
 CFG_STRING(voice_ptt_key, "voice.ptt_key", "voice", "G", "VOTVCOOP_VOICE_PTT_KEY", false,
     "Push-to-talk key: a single letter, or a virtual-key number.")
 CFG_SCOPE(voice_ptt_key, Machine)
@@ -472,7 +472,7 @@ CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullpt
     "Microphone gain in dB applied before sending.")
 CFG_SCOPE(voice_mic_gain_db, Player)
 CFG_PLACE(voice_mic_gain_db, Settings)
-CFG_BOUND(voice_mic_gain_db, Pending, "not built yet: the permission multivoid.mute")
+CFG_BOUND(voice_mic_gain_db, Node, "multivoid.mute")
 CFG_STRING(voice_mic_device, "voice.mic_device", "voice", "", nullptr, false,
     "Capture device name; empty = system default. Pick it in Settings > Multiplayer: Voice chat.")
 CFG_SCOPE(voice_mic_device, Machine)

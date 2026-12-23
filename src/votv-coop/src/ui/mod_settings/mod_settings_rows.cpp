@@ -8,6 +8,7 @@
 #include "mod_settings_profile.h"
 
 #include "coop/config/config.h"
+#include "coop/player/plate_right.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_capture.h"
@@ -197,6 +198,12 @@ void OptionsPlateBackdrop(std::vector<Option>& out) {
     out.push_back({"box", Wide(l10n::T("Dark box"))});
 }
 
+// The Nameplates section's head line: the msgid saying the server does not let this player hide their nameplate, else
+// null. It asks nothing of the side.
+const char* NameplatesHead(coop::config::SessionSide /*side*/) {
+    return coop::plate_right::DeniedHere() ? coop::plate_right::DeniedLine() : nullptr;
+}
+
 }  // namespace
 
 const SectionInfo* Sections(size_t& count) {
@@ -251,6 +258,7 @@ const SectionInfo* Sections(size_t& count) {
     static const bool headed = [] {
         kSections[kHosting].head = &host_rows::HostingHead;
         kSections[kCoopRules].head = &host_rows::CoopRulesHead;
+        kSections[kNameplates].head = &NameplatesHead;
         return true;
     }();
     (void)headed;

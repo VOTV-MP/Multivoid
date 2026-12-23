@@ -129,7 +129,7 @@ inline const char* NameOf(const Entry& e) { return HasValue(e) ? e.row->key : e.
 
 struct SectionInfo {
     const char* header;      // msgid
-    // The line of words at the head of the section's body, by the session's side: its msgid, null when the side shows none. Null
+    // The line of words at the head of the section's body, by the session's side: its msgid, null when none is shown now. Null
     // for a section with no head line.
     const char* (*head)(coop::config::SessionSide side);
 };
@@ -256,6 +256,7 @@ struct Section {
     bool locked[kEntryCount] = {};                // the row was not enabled
     uint8_t vis[kEntryCount] = {};                // the slot's visibility + 1
     uint8_t areaVis[kSectionCount] = {};          // the area's visibility + 1
+    uint8_t headVis[kSectionCount] = {};          // the head line's visibility + 1
     const char* headShown[kSectionCount] = {};    // the msgid the head line shows
     uint8_t enabledSet[kEntryCount] = {};         // 1 enabled, 2 disabled
     std::string shownToken[kEntryCount];          // the token the widget was last filled with by a state's `token`
@@ -373,7 +374,7 @@ void OnServerRows();
 // The game's search box changed, and its Hide all was pressed: ours follow (mod_settings_state.cpp).
 void OnSearchChanged();
 void OnHideAll();
-// Registers OnServerRows with the config, once.
+// Registers OnServerRows with the config, and the rights observer behind the head lines, once.
 void SubscribeStates();
 // The screen started again, or a section was built: the stage is dropped and every row is filled from its row.
 void OnOpen();

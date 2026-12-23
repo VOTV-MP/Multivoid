@@ -93,10 +93,15 @@ bool HandleSkinChange(coop::net::Session& session,
 void AnnounceLocalNameplate(coop::net::Session& session, bool visible);
 
 // Handle a delivered NameplateChange ([u8 slot][u8 visible]). Host: sender-checked, then as the
-// skin: a changed value stored and re-sent at the kind's pace; client: host-only sender, stored.
+// skin: a changed ask stored and conformed at the kind's pace; client: host-only sender, stored.
 // True when recognised.
 bool HandleNameplateChange(coop::net::Session& session,
                            const coop::net::Session::ReliableMessage& msg);
+
+// Host: `slot`'s plate is drawn hidden only while its player asked for that and holds multivoid.plate.hide
+// (no proved id yet: shown). A drawn value that changes is stored and sent to the others; else nothing
+// happens. Called where the ask arrives and where the player's rights are computed again. Game thread.
+void ConformPlate(coop::net::Session& session, int slot);
 
 // Announce the local nick colour mid-session, the same shape; packed 0 resets to the default.
 // The at-join state rides the [has][r][g][b] field of the Join. Game thread only.

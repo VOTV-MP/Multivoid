@@ -2,7 +2,8 @@
 // player_handshake module: SkinChange, NameplateChange and NickColorChange. One shared shape
 // per family member: AnnounceLocal* for the local player's mid-session change (client to host,
 // host to all), plus Handle* -- on the host a forgery guard, then a changed value applied (stored
-// and re-sent to the other clients) at the kind's pace, the newest kept past it and applied by
+// and re-sent to the other clients; for a plate the ask is stored and ConformPlate, here too, decides
+// what is drawn) at the kind's pace, the newest kept past it and applied by
 // TickPrefs; on a client a host-only sender and a store. The AT-JOIN state of each pref rides
 // the Join and PlayerJoined payloads built by player_handshake.cpp; this file is the
 // LIVE-CHANGE wire only.
@@ -24,6 +25,8 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/permissions/grants_core.h"
+#include "coop/permissions/permission_host.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
@@ -131,9 +134,8 @@ void ApplySkinChange(net::Session& session, uint8_t slot, const std::string& nam
 }
 
 void ApplyNameplateChange(net::Session& session, uint8_t slot, bool visible) {
-    coop::nameplate::StoreVisibleForSlot(slot, visible);
-    ResendToOthers(session, slot, net::ReliableKind::NameplateChange,
-                   BuildNameplateChangePayload(slot, visible));
+    coop::nameplate::StoreAskedForSlot(slot, visible);
+    ConformPlate(session, slot);
     ++g_prefApplies[slot][1];
 }
 
@@ -209,6 +211,24 @@ void RefuseAndAnswer(net::Session& session, Fam fam, int sender, const char* why
 
 void RefuseRosterRow(const char* why) {
     Refuse(kRow, 0, why);  // rows come from the host, slot 0
+}
+
+// Divergence: MTA's nametag is set by a server script alone (CStaticFunctionDefinitions.cpp:3527); here the
+// player asks and the host's permission decides what is drawn.
+void ConformPlate(net::Session& session, int slot) {
+    UE_ASSERT_GAME_THREAD("ConformPlate");
+    if (session.role() != net::Role::Host || slot < 1 || slot >= net::kMaxPeers) return;
+    bool visible = coop::nameplate::AskedVisibleForSlot(slot);
+    if (!visible) {
+        namespace grants = coop::permissions::grants;
+        const grants::Entry& right = grants::kProjected[static_cast<size_t>(grants::Projected::PlateHide)];
+        const std::string id = session.ProvedGuidForSlot(slot);
+        visible = id.empty() || !coop::permissions::host::Allows(id, right.node, right.defaultGranted, false);
+    }
+    if (visible == coop::nameplate::VisibleForSlot(slot)) return;
+    coop::nameplate::StoreVisibleForSlot(slot, visible);
+    ResendToOthers(session, static_cast<uint8_t>(slot), net::ReliableKind::NameplateChange,
+                   BuildNameplateChangePayload(static_cast<uint8_t>(slot), visible));
 }
 
 void TickPrefs(net::Session& session) {
@@ -374,7 +394,7 @@ bool HandleNameplateChange(net::Session& session,
             return true;
         }
         PendingPlate& pend = g_pendingPlate[describedSlot];
-        if (visible == coop::nameplate::VisibleForSlot(describedSlot)) {
+        if (visible == coop::nameplate::AskedVisibleForSlot(describedSlot)) {
             pend.pace.Withdraw();
             return true;
         }

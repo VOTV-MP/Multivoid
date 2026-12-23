@@ -423,10 +423,15 @@ bool HandleJoinMessage(net::Session& session,
     // The prefs flags follow the skin; absent, the defaults (visible) stand.
     if (skinFieldLen > 0 && nickFieldLen + skinFieldLen < nickRemaining) {
         const uint8_t prefsFlags = nickStart[nickFieldLen + skinFieldLen];
-        StorePrefsFlagsForSlot(senderSlot, prefsFlags);
-        // The player's own say over the server list showing their name, for the host's announce (announce_facts).
-        if (session.role() == net::Role::Host)
+        if (session.role() == net::Role::Host) {
+            // A client's ask: what is drawn is the host's to decide, before the roster goes out.
+            coop::nameplate::StoreAskedForSlot(senderSlot, (prefsFlags & kPrefNameplateVisible) != 0);
+            ConformPlate(session, senderSlot);
+            // The player's own say over the server list showing their name, for the host's announce (announce_facts).
             coop::roster_ledger::SetShowName(senderSlot, coop::net::announce_facts::SelfHideRed() || (prefsFlags & kPrefHideName) == 0);
+        } else {
+            StorePrefsFlagsForSlot(senderSlot, prefsFlags);
+        }
         // The nick colour follows the flags byte.
         const size_t colorOff = nickFieldLen + skinFieldLen + 1;
         if (colorOff < nickRemaining)

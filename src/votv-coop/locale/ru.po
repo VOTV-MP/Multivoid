@@ -3504,6 +3504,10 @@ msgstr "Этот игрок забанен. Разбанить можно на �
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr "Этот сервер допускает только официальную сборку Multivoid. Установите официальный выпуск (zip-архив целиком)."
 
+#: src/coop/player/plate_right.cpp
+msgid "This server does not let you hide your nameplate."
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 msgid "This server has custom content"
 msgstr "Контент этого сервера"

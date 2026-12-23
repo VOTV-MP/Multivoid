@@ -4,6 +4,7 @@
 #include "coop/comms/chat_feed.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/nick_color.h"
+#include "coop/player/plate_right.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
@@ -44,7 +45,8 @@ Snapshot          g_snap;
 // hides a plate.
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<bool>                g_localVisible{true};
-std::array<std::atomic<bool>, coop::players::kMaxPeers> g_hiddenBySlot{};
+std::array<std::atomic<bool>, coop::players::kMaxPeers> g_hiddenBySlot{};       // what is drawn
+std::array<std::atomic<bool>, coop::players::kMaxPeers> g_askedHiddenBySlot{};  // host: what each peer asked
 
 // Distance fade (MTA nametag shape): fully opaque close up, fading to nothing far away so a
 // distant peer's label does not clutter the screen. Opaque within a room and gone just beyond
@@ -200,6 +202,11 @@ void OnNameplateRowChanged() {
             visible ? "VISIBLE" : "HIDDEN");
     if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
         coop::player_handshake::AnnounceLocalNameplate(*s, visible);
+    // A client the server denies hiding is told that, never that the plate is hidden.
+    if (!visible && coop::plate_right::DeniedHere()) {
+        coop::plate_right::SayDenied();
+        return;
+    }
     // This player's own UI confirmation, not the lobby's record (Transient, in the chat).
     coop::hint_feed::Style st;
     st.keep = coop::hint_feed::Keep::Transient;
@@ -226,6 +233,16 @@ bool VisibleForSlot(int slot) {
     return !g_hiddenBySlot[slot].load(std::memory_order_relaxed);
 }
 
+void StoreAskedForSlot(int slot, bool visible) {
+    if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
+    g_askedHiddenBySlot[slot].store(!visible, std::memory_order_relaxed);
+}
+
+bool AskedVisibleForSlot(int slot) {
+    if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return true;
+    return !g_askedHiddenBySlot[slot].load(std::memory_order_relaxed);
+}
+
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
 }
@@ -237,12 +254,14 @@ void ResetSlots() {
     // arrives with its Join, before its roster row exists, so a slot that never became
     // occupied would otherwise carry the pref into the next session.
     for (auto& h : g_hiddenBySlot) h.store(false, std::memory_order_relaxed);
+    for (auto& h : g_askedHiddenBySlot) h.store(false, std::memory_order_relaxed);
 }
 
 void OnSlotDisconnected(int slot) {
     if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
     // A reused slot must not inherit the departed peer's pref.
     g_hiddenBySlot[slot].store(false, std::memory_order_relaxed);
+    g_askedHiddenBySlot[slot].store(false, std::memory_order_relaxed);
 }
 
 }  // namespace coop::nameplate

@@ -88,8 +88,10 @@ void RunGrantsCases(CheckSink& sink) {
 
     bool defaultsRight = true;
     for (size_t i = 0; i < static_cast<size_t>(G::Projected::Count); ++i)
-        if (G::kProjected[i].defaultGranted) defaultsRight = false;
-    sink.Check(defaultsRight, "grants: every projected node is denied by default");
+        if (G::kProjected[i].defaultGranted != (std::string_view(G::kProjected[i].node) == "multivoid.plate.hide"))
+            defaultsRight = false;
+    sink.Check(defaultsRight,
+               "grants: every projected node but multivoid.plate.hide is denied by default, and that one is granted");
 
     RunCheatRightsCases(sink);
 }

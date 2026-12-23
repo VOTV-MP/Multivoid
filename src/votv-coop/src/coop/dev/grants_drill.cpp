@@ -51,6 +51,7 @@ bool Expects(Arm arm, bool host, G::Projected n) {
     // menu in a Sandbox world alone.
     if (n == G::Projected::Cheats) return host;
     if (n == G::Projected::SandboxMenu) return host || ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
+    if (n == G::Projected::PlateHide) return true;  // granted by default, and no arm denies it
     if (host) return !(arm == Arm::HostDeny && n == G::Projected::Hud);
     return arm == Arm::Grant && n == G::Projected::Hud;
 }

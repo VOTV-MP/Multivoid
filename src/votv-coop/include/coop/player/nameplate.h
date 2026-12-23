@@ -85,10 +85,15 @@ bool LocalVisible();
 // Follow the `nameplate` row: once, at boot.
 void SubscribeRow();
 
-// Wire store: peer `slot` announced its pref. Update() skips hidden slots from
+// Wire store: what peer `slot`'s plate is drawn as. Update() skips hidden slots from
 // the next snapshot on. Any thread (atomic slot flags).
 void StoreVisibleForSlot(int slot, bool visible);
 bool VisibleForSlot(int slot);
+
+// Host: what the peer itself asked, apart from what is drawn, since the permission multivoid.plate.hide
+// stands between the two (coop/player_handshake::ConformPlate). Cleared with the drawn value. Any thread.
+void StoreAskedForSlot(int slot, bool visible);
+bool AskedVisibleForSlot(int slot);
 
 // Session wiring and lifecycle edges. subsystems installs; ResetSlots runs at
 // session start (bringup thread) and again at the leave-world funnel; and the

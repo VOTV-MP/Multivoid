@@ -9,6 +9,7 @@
 #include "mod_settings_part.h"
 
 #include "coop/config/config.h"
+#include "coop/session/local_grants.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/mod_settings/mod_settings_calls.h"
@@ -72,6 +73,11 @@ void SetVisibility(void* widget, uint8_t& applied, uint8_t vis) {
     applied = static_cast<uint8_t>(vis + 1);
 }
 
+// A right that moved can change what a head line says (coop/plate_right).
+void OnRightsBits(uint32_t /*serial*/, uint32_t /*bits*/) {
+    if (Sec().built) ApplyStates();
+}
+
 // What is chosen on the screen for a config row, empty for a row the table does not place. A meter's rule asks it.
 std::string ChosenOf(const CR::Row* row) {
     size_t n = 0;
@@ -108,6 +114,7 @@ void ForgetApplied() {
     Section& sec = Sec();
     std::memset(sec.vis, 0, sizeof(sec.vis));
     std::memset(sec.areaVis, 0, sizeof(sec.areaVis));
+    std::memset(sec.headVis, 0, sizeof(sec.headVis));
     std::memset(sec.enabledSet, 0, sizeof(sec.enabledSet));
     for (std::string& t : sec.shownToken) t.clear();
     for (const char*& h : sec.headShown) h = nullptr;
@@ -186,14 +193,17 @@ bool ApplyStates() {
         }
     }
     if (filterFailed) UE_LOGW("%s: the game's search test could not be called: the rows show as matching", kTag);
-    // The head line of a section that has one follows the session's side.
+    // The head line of a section that has one is shown while it has words to say, else collapsed (a client's hosting
+    // sections, a player who may hide their nameplate).
     size_t nSections = 0;
     const SectionInfo* sections = Sections(nSections);
     for (int s = 0; s < kSectionCount; ++s) {
         void* const head = sections[s].head ? sec.head[s].Get() : nullptr;
         if (!head) continue;
         const char* const msgid = sections[s].head(side);
-        if (!msgid || msgid == sec.headShown[s]) continue;   // a client sees none of a hosting section, so no line
+        SetVisibility(head, sec.headVis[s], msgid ? kSelfHitTestInvisible : kCollapsed);
+        if (!msgid) sec.headShown[s] = nullptr;
+        if (!msgid || msgid == sec.headShown[s]) continue;
         E::SetWidgetText(head, coop::text::FromUtf8Lossy(l10n::T(msgid)).c_str());
         sec.headShown[s] = msgid;
     }
@@ -244,7 +254,10 @@ void OnHideAll() {
     if (misc) SetAllAreas(AreaExpanded(misc));
 }
 
-void SubscribeStates() { coop::config::SubscribeServerRows(&OnServerRows); }
+void SubscribeStates() {
+    coop::config::SubscribeServerRows(&OnServerRows);
+    coop::session::local_grants::AddBitsObserver(&OnRightsBits);
+}
 
 }  // namespace detail
 

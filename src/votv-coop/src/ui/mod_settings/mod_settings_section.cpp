@@ -42,7 +42,7 @@ namespace NS = ui::native_screen;
 namespace P  = ue_wrap::profile;
 namespace FIO = ue_wrap::field_io;
 
-constexpr uint8_t kHitTestInvisible = 3;   // ESlateVisibility
+constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;   // ESlateVisibility
 
 // What a kind is in the slot: its variableType (the page of the slot's widget switcher), the field of the slot that holds the
 // control a player presses, and that control's class.
@@ -236,11 +236,11 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, changed, why);
 }
 
-// The line of words at the head of a section's body: made empty and wrapping; the state pass sets its text by the session's side.
+// The line of words at the head of a section's body: made empty, collapsed and wrapping; the state pass shows it with its text.
 bool MakeHead(int s, void* body, const char** why) {
     void* const text = NS::Spawn(L"TextBlock", body);
     if (!text || !U::StyleTextBlock(text, 14, NS::Text(), 0, U::FontFace::Ui) || !U::SetAutoWrapText(text, true) ||
-        !U::AddChild(body, text)) {
+        !E::SetWidgetVisibility(text, kCollapsed) || !U::AddChild(body, text)) {
         *why = "a section's head line could not be made";
         return false;
     }
