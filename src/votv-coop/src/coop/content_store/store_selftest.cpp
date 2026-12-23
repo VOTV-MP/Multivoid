@@ -7,7 +7,6 @@
 #include "store_files.h"
 
 #include "coop/atomic_file/atomic_file.h"
-#include "coop/net/sha256.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -34,6 +33,8 @@ constexpr uint64_t kWide = 1ull << 30;                // a bound nothing here fi
 constexpr unsigned long kNoProcess = 0xFFFFFFF0ul;    // no process has this id
 constexpr DWORD kHoldWaitMs = 10000;                  // a safety net: a held read that never starts is a FAIL, not a hang
 
+HashFn g_hash = nullptr;   // RunSelftest's, for the made-up files and the stores of this file
+
 struct Checker {
     int pass = 0;
     int total = 0;
@@ -56,7 +57,7 @@ struct File {
 File Make(uint8_t n, size_t size = 10) {
     File file;
     file.bytes.assign(size, n);
-    coop::net::Sha256(file.bytes.data(), file.bytes.size(), file.id.data());
+    g_hash(file.bytes.data(), file.bytes.size(), file.id.data());
     return file;
 }
 
@@ -189,7 +190,7 @@ void TestBound(Checker& check, const std::wstring& root) {
           "the files to be indexed are written");
     {
         Store s(false);
-        s.Start(dir, 3 * kRow);
+        s.Start(dir, 3 * kRow, g_hash);
         s.Settle();
         check(s.Ready() && s.Current().files == 3 && s.Has(a.id, 10) && s.Has(b.id, 10) && !s.Has(b.id, 11),
               "the scan indexes the kept files by id and size");
@@ -219,14 +220,14 @@ void TestBound(Checker& check, const std::wstring& root) {
     check(Place(dir, a.id, a.bytes, 30) && Place(dir, b.id, b.bytes, 20), "two more files are written");
     {
         Store s(false);
-        s.Start(dir, std::nullopt);
+        s.Start(dir, std::nullopt, g_hash);
         s.Keep(c.id, c.bytes);
         s.Settle();
         check(s.Current().files == 2 && s.Has(a.id, 10) && !Stands(KeptAt(dir, c.id)) && Reads(s, 3, a.id, a.Size(), Answer::Product),
               "with no bound the store reads, writes nothing and trims nothing");
     }
     Store s(false);
-    s.Start(dir, kRow);
+    s.Start(dir, kRow, g_hash);
     s.Settle();
     check(s.Current().files == 1 && s.Has(a.id, 10) && !Stands(KeptAt(dir, b.id)), "the end of the scan trims to the bound");
 }
@@ -239,7 +240,7 @@ void TestWhatDeletes(Checker& check, const std::wstring& root) {
               Place(dir, thrown.id, thrown.bytes),
           "the files to be read are written");
     Store s(false);
-    s.Start(dir, kWide);
+    s.Start(dir, kWide, g_hash);
     s.Settle();
     check(s.Has(wrong.id, 10) && Reads(s, 1, wrong.id, 10, Answer::Miss) && !Stands(KeptAt(dir, wrong.id)) && !s.Has(wrong.id, 10),
           "a wrong hash of a whole file deletes it");
@@ -271,7 +272,7 @@ void TestWhatDeletes(Checker& check, const std::wstring& root) {
 
     // A second copy of the game keeps what this one then finds standing.
     Store second(false);
-    second.Start(dir, kWide);
+    second.Start(dir, kWide, g_hash);
     second.Settle();
     const File late = Make(15);
     s.Keep(late.id, late.bytes);
@@ -296,7 +297,7 @@ void TestClear(Checker& check, const std::wstring& root) {
     check(Put(dead, a.bytes) && Put(own, a.bytes) && Put(foreign, a.bytes) && Put(shortTemp, a.bytes),
           "the leftovers and the foreign files are written");
     Store s(false);
-    s.Start(dir, kWide);
+    s.Start(dir, kWide, g_hash);
     s.Settle();
     check(!Stands(dead) && Stands(own) && Stands(foreign) && Stands(shortTemp),
           "the scan takes a gone process's leftover and no other file");
@@ -323,7 +324,7 @@ void TestLinks(Checker& check, const std::wstring& root) {
     }
     {
         Store s(false);
-        s.Start(whole, kWide);
+        s.Start(whole, kWide, g_hash);
         s.Settle();
         s.Keep(b.id, b.bytes);
         check(s.Current().state == State::Off && !s.Has(a.id, 10) && Reads(s, 1, a.id, 10, Answer::Miss) && Stands(inTarget),
@@ -334,7 +335,7 @@ void TestLinks(Checker& check, const std::wstring& root) {
           "a link is made as a two-hex folder");
     {
         Store s(false);
-        s.Start(part, kWide);
+        s.Start(part, kWide, g_hash);
         s.Settle();
         s.SetBound(0);
         s.Settle();
@@ -342,7 +343,7 @@ void TestLinks(Checker& check, const std::wstring& root) {
     }
     Store s(false);
     check(files::MakeFolder(late).ok() && files::MakeFolder(late + L"\\content").ok(), "an empty store folder is made");
-    s.Start(late, kWide);
+    s.Start(late, kWide, g_hash);
     s.Settle();
     links.push_back(late + L"\\content\\" + files::FolderOf(b.id));
     check(MakeJunction(links[2], target), "a link appears after the scan");
@@ -366,7 +367,7 @@ void TestLongPath(Checker& check, const std::wstring& root) {
     }
     const File a = Make(40);
     Store s(false);
-    s.Start(dir, kWide);
+    s.Start(dir, kWide, g_hash);
     s.Keep(a.id, a.bytes);
     s.Settle();
     check(s.KeptFile(a.id).native().size() > 300 && s.Has(a.id, 10) && Reads(s, 1, a.id, 10, Answer::Product),
@@ -379,7 +380,7 @@ void TestQueueAndTickets(Checker& check, const std::wstring& root) {
     check(Place(dir, a.id, a.bytes), "a file to hold the thread on is written");
     {
         Store s(false);
-        s.Start(dir, kWide);
+        s.Start(dir, kWide, g_hash);
         s.Settle();
         Hold hold;
         check(hold.Start(s, 10, a), "a read holds the store's thread");
@@ -401,7 +402,7 @@ void TestQueueAndTickets(Checker& check, const std::wstring& root) {
     }
     check(Place(dir, a.id, a.bytes), "the file is written again");
     Store s(false);
-    s.Start(dir, kWide);
+    s.Start(dir, kWide, g_hash);
     s.Settle();
     Hold hold;
     check(hold.Start(s, 20, a), "a read holds the thread again");
@@ -419,7 +420,7 @@ void TestQueueAndTickets(Checker& check, const std::wstring& root) {
 void TestOff(Checker& check) {
     const File a = Make(60);
     Store never(false), empty(false);
-    empty.Start(fs::path(), kWide);
+    empty.Start(fs::path(), kWide, g_hash);
     check(never.Ready() && !never.Has(a.id, 10) && Reads(never, 1, a.id, 10, Answer::Miss),
           "a store not started answers Miss");
     empty.Keep(a.id, a.bytes);
@@ -480,10 +481,13 @@ bool Body() {
 
 }  // namespace
 
-bool RunSelftest() {
+bool RunSelftest(HashFn hash) {
     static std::once_flag ran;
     static bool verdict = false;
-    std::call_once(ran, [] { verdict = Body(); });
+    std::call_once(ran, [hash] {
+        g_hash = hash;
+        verdict = Body();
+    });
     return verdict;
 }
 

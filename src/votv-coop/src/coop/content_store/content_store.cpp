@@ -10,7 +10,6 @@
 #include "store_index.h"
 
 #include "coop/atomic_file/atomic_file.h"
-#include "coop/net/sha256.h"
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
@@ -49,6 +48,7 @@ struct Store::Shared {
     explicit Shared(bool saysLines) : says(saysLines) {}
 
     const bool says;
+    HashFn     hash = nullptr;   // set by Start, before the thread
     mutable std::mutex      mu;
     std::condition_variable wake, idle;
 
@@ -305,7 +305,7 @@ Done Store::Shared::ReadKept(const Job& job) {
     }
     if (!skipHash.load()) {
         Id digest{};
-        if (!coop::net::Sha256(bytes.data(), bytes.size(), digest.data())) return miss;
+        if (!hash(bytes.data(), bytes.size(), digest.data())) return miss;
         if (digest != job.id) {
             file.Close();
             if (says) UE_LOGW("content_store: a kept file does not hash to its name -- deleted");
@@ -376,10 +376,11 @@ Store::Store(bool says) : s_(std::make_shared<Shared>(says)) {}
 
 Store::~Store() { Stop(); }
 
-void Store::Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes) {
+void Store::Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash) {
     std::lock_guard<std::mutex> lk(s_->mu);
     if (s_->started || s_->stop.load()) return;
     s_->started = true;
+    s_->hash = hash;   // before the thread that reads it
     s_->bound = bytes;
     ++s_->revision;
     if (!modData.empty()) s_->root = files::LongPath(modData / L"content");
@@ -537,7 +538,9 @@ Store& Game() {
 
 }  // namespace
 
-void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes) { Game().Start(modData, bytes); }
+void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash) {
+    Game().Start(modData, bytes, hash);
+}
 void SetBound(std::optional<uint64_t> bytes) { Game().SetBound(bytes); }
 bool Ready() { return Game().Ready(); }
 bool Has(const Id& id, uint32_t bytes) { return Game().Has(id, bytes); }

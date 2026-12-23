@@ -22,7 +22,7 @@ public:
     Store(const Store&) = delete;
     Store& operator=(const Store&) = delete;
 
-    void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes);
+    void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash);
     void SetBound(std::optional<uint64_t> bytes);
     bool Ready() const;
     bool Has(const Id& id, uint32_t bytes) const;

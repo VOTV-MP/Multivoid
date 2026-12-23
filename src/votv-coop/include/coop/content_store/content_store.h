@@ -5,7 +5,8 @@
 // The bound counts a file as at least 64 KB. The oldest by date go first; a file used since the game started is never pushed
 // out for a new one, but a smaller bound takes it too. A wrong hash is the only fault that deletes a file on its own.
 //
-// Engine-free and no network: of coop/net only the hash. Every member may be called from any thread unless it says otherwise.
+// Engine-free, and nothing of the network: the hash is handed in. Every member may be called from any thread unless it says
+// otherwise.
 // MTA keeps a downloaded resource file and asks only for what its checksum does not match (CPacketHandler.cpp:5280-5299);
 // Source keeps a custom file under its CRC across servers (c_te_playerdecal.cpp:182).
 
@@ -34,6 +35,10 @@ struct Product {
 // Runs on the store's thread, with the bytes hashed to the id already. Pure.
 using CheckFn = std::function<Product(const Id&, const uint8_t*, size_t)>;
 
+// The hash a file is named by (SHA-256), given to the store by who starts it, so it takes nothing of the net layer. False:
+// the hash did not run. Any thread.
+using HashFn = bool (*)(const void* data, size_t len, uint8_t out[32]);
+
 enum class Answer : uint8_t { Product, Miss, Refused };
 
 struct Done {
@@ -42,8 +47,8 @@ struct Done {
     Product  product;
 };
 
-// Once per process. An empty path: the store is off. `bytes` as SetBound's.
-void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes);
+// Once per process. An empty path: the store is off. `bytes` as SetBound's; `hash` is what every read is judged by.
+void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash);
 // Trims at once, the oldest first; 0 deletes every file; none: the store reads, but writes nothing and trims nothing.
 void SetBound(std::optional<uint64_t> bytes);
 // The scan is done, or the store is off.
@@ -85,6 +90,6 @@ void DevSkipHash(bool on);
 
 // The boot selftest, on a store of its own in a scratch folder of this process. Once per process; a later call returns the
 // first verdict silently.
-bool RunSelftest();
+bool RunSelftest(HashFn hash);
 
 }  // namespace coop::content_store

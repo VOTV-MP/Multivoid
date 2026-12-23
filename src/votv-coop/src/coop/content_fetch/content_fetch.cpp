@@ -20,6 +20,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/net/sha256.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -250,7 +251,7 @@ void Init() {
     Store::DevBlind(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_blind));
     Store::DevSkipHash(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_hash_off));
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
-    Store::Start(ue_wrap::paths::ModDataDir(), KeepBound());
+    Store::Start(ue_wrap::paths::ModDataDir(), KeepBound(), &coop::net::Sha256);
 }
 
 void Install(coop::net::Session* session) {

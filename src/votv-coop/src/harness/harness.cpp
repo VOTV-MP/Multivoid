@@ -71,6 +71,7 @@
 #include "coop/player/roster.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/net/session.h"
+#include "coop/net/sha256.h"      // the hash handed to the store of kept files
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/host_code.h"  // Install: the host's join code state follows the announcer's list
@@ -203,7 +204,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // the key is read (coop/net/peer_identity.h): pure, microseconds, impossible to switch off.
     coop::net::peer_identity::RunBindingSelftest();
     // The store of downloaded files, on a store of its own in a scratch folder.
-    coop::content_store::RunSelftest();
+    coop::content_store::RunSelftest(&coop::net::Sha256);
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
     // to know the bytes it is measuring (dl2: everything the mod keeps for itself is in the mod folder;
     // beside the exe stay the logs, the reports and what a player authors).
