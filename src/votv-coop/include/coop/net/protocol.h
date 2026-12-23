@@ -3799,7 +3799,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // runs on its own copy; they take no argument. It tells an obelisk's waking, its looseness to a joiner, and
                                      // the other curios' state, as state kind 16.
                                      Curio = 33,
-                                     // Critter (a duck's quack, an argm's take, coop/props/prop_act_critter) takes no argument;
+                                     // Critter (a duck's quack, an argm's take, a mining hit, coop/props/prop_act_critter) takes
+                                     // no argument but the hit's struck point, three floats in verb[1..12];
                                      // its state kind is 17.
                                      Critter = 34,
                                      // PictureName (a client's pick of a picture on a frame, held poster, held rug or flag,
