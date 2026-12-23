@@ -164,11 +164,16 @@ void TestHost(Checker& check) {
     check(h.s.InFlight(1) == 0, "nothing starts past the upload share");
     h.room = true;
     h.s.Tick(100);
-    check(h.s.InFlight(1) == 2 && h.started.size() == 2 && h.s.OnWant(1, kA, Mk(0)) == Answer::Duplicate,
-          "two are in the sender, and an ask for one on its way is dropped");
+    check(h.s.InFlight(1) == 2 && h.started.size() == 2, "two are in the sender");
+    check(h.s.OnWant(1, kA, Mk(0)) == Answer::Queued && h.s.OnWant(1, kA, Mk(0)) == Answer::Duplicate &&
+              h.s.OnWant(1, kA, Mk(1)) == Answer::Queued,
+          "an ask for one on its way is marked on its flight, a second such ask is dropped");
+    const size_t queuedBefore = h.s.Queued(1);
     h.End(h.started[0], true);
+    check(h.s.Queued(1) == queuedBefore + 1 && h.denies.size() == 2, "a delivered end queues a marked ask once more");
     h.End(h.started[1], false);
-    check(h.denies.size() == 3 && h.denies.back().second == DenyWhy::SendFailed, "a stream that is not delivered is denied");
+    check(h.denies.size() == 3 && h.denies.back().second == DenyWhy::SendFailed && h.s.Queued(1) == queuedBefore + 1,
+          "a stream that is not delivered is denied once, marked or not, and is not queued");
     h.sends = false;
     h.s.Tick(100);
     check(h.s.InFlight(1) == 0 && h.s.Queued(1) == 0, "a sender that takes nothing answers every ask with a denial");
@@ -280,6 +285,28 @@ void TestPair(Checker& check) {
             check(p.c.landed.size() == 1 && p.c.wants.size() == 1 && p.Settled() && p.h.denies.empty(),
                   "an ask switched off and on, or forgotten and wanted again, is answered once and lands once");
         }
+    }
+    {
+        // The next ask reaches the host before the End of the stream that answered the last one.
+        Pair p;
+        p.c.answer = Landed::NoRoom;
+        p.c.t.Need(kA, a, kSize);
+        p.c.Pump();
+        p.Wants();
+        p.h.s.Tick(p.c.now);
+        p.Begin();
+        const bool whole = p.begun.size() == 1 && p.c.t.Arrived(p.begun[0], Product());
+        p.c.Land();
+        p.c.answer = Landed::Kept;
+        p.c.t.RoomCame(kA);
+        p.c.Pump();
+        p.Wants();
+        if (whole) p.h.End(p.h.started[0], true);
+        p.h.started.clear();
+        p.begun.clear();
+        p.Run();
+        check(whole && p.c.landed.size() == 2 && p.c.wants.size() == 2 && p.Settled() && p.h.denies.empty(),
+              "an ask that overtakes the End of the last stream is served after it");
     }
     {
         Pair p;

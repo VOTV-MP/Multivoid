@@ -2,10 +2,12 @@
 // the sender, and a bucket for repeats. No global, no engine, no session: bytes, the upload share, the sender and the
 // denial message are calls handed in. Game thread.
 //
-// Every ask of an honest guest is answered: it has at most four out and never two for one id, so a second ask for an id
-// that is queued or on its way, one past the queue, and one of an unknown kind are dropped. A repeat, an id this slot was
-// sent before, is not denied: it waits in the queue for its token, and first asks go ahead of it. MTA bounds a peer's
-// requests by a rate too (CHTTPD.cpp:40, CConnectHistory: 20 per 10 s).
+// Every ask of an honest guest is answered. It has at most four out and never two for one id in one world, so a second ask
+// for a queued id, one past the queue and one of an unknown kind are dropped. A second ask for an id on its way can be
+// honest: the guest has the whole file and its End has not arrived here. It is marked on the flight: a delivered end
+// queues it once more as a repeat, an undelivered end is answered by its one denial. A repeat, an id this slot was sent
+// before, is not denied: it waits in the queue for its token, and first asks go ahead of it. MTA bounds a peer's requests
+// by a rate too (CHTTPD.cpp:40, CConnectHistory: 20 per 10 s); here the rate bounds repeats only.
 // Private to coop/content_fetch.
 
 #pragma once
@@ -63,9 +65,13 @@ private:
         FileKey file;
         bool    repeat = false;
     };
+    struct Flight {
+        FileKey file;
+        bool    again = false;   // asked once more while it flies
+    };
     struct Slot {
         std::deque<Waiting>                      queue;
-        std::vector<FileKey>                     flying;
+        std::vector<Flight>                      flying;
         std::unordered_set<FileKey, FileKeyHash> sent;
         uint32_t                                 tokens = kRepeatBurst;
         uint64_t                                 refillAt = 0;   // 0: the bucket is full
@@ -73,6 +79,8 @@ private:
     };
 
     static bool Valid_(int slot) { return slot >= 1 && slot < coop::players::kMaxPeers; }
+    // The slot's stream of `file` in the sender, null when there is none.
+    static const Flight* FlightOf_(const Slot& s, const FileKey& file);
     void Deny_(int slot, const FileKey& file, DenyWhy why);
     void Refill_(Slot& s, uint64_t nowMs);
     void Remember_(Slot& s, const FileKey& file);

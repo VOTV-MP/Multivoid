@@ -1799,9 +1799,9 @@ enum class ReliableKind : uint16_t {
     // rows are the answer. PictureIdPayload.
     PictureId = 442,
     // CLIENT->HOST: a file of custom content the client lacks and asks for, by its kind and its SHA-256; the host answers with
-    // its bytes on the File bulk type, to that slot alone, or denies it. A second ask for a file queued or on its way to the
-    // slot, one past the slot's 32 waiting and one of an unknown kind are dropped (coop/content_fetch). A client has at most 4
-    // outstanding. Never relayed; not pre-world. FileWantPayload.
+    // its bytes on the File bulk type, to that slot alone, or denies it. A second ask for a file queued for the slot, one past
+    // the slot's 32 waiting and one of an unknown kind are dropped; one for a file on its way is served after that stream
+    // (coop/content_fetch). A client has at most 4 outstanding. Never relayed; not pre-world. FileWantPayload.
     FileWant = 443,
     // HOST->ONE CLIENT: the host will not answer that client's FileWant (never announced, no longer kept, or the sender could
     // not send it), with the file and why (FileDenyWhy). Source's INetChannel::DenyFile (inetchannel.h:48), delivered as

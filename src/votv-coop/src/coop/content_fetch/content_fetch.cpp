@@ -239,7 +239,7 @@ Counts CountsOf(uint8_t kind) { return g_table.CountsOf(kind); }
 
 void OnWant(int slot, uint8_t kind, const Id& id) {
     switch (g_serve.OnWant(slot, kind, id)) {
-    case FetchServe::Answer::Duplicate:   Note(slot, "a second ask for a file already queued or on its way to this peer"); break;
+    case FetchServe::Answer::Duplicate:   Note(slot, "a second ask for a file already queued, or asked again, for this peer"); break;
     case FetchServe::Answer::QueueFull:   Note(slot, "an ask past the peer's queue"); break;
     case FetchServe::Answer::UnknownKind: Note(slot, "an ask for a file of a kind nobody registered"); break;
     case FetchServe::Answer::Denied:      Note(slot, "an ask for a file the host does not give out"); break;

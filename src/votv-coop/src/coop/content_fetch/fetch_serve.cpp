@@ -12,13 +12,25 @@ void FetchServe::Deny_(int slot, const FileKey& file, DenyWhy why) {
     if (!mute_ && calls_.deny) calls_.deny(slot, file.kind, file.id, why);
 }
 
+const FetchServe::Flight* FetchServe::FlightOf_(const Slot& s, const FileKey& file) {
+    for (const Flight& f : s.flying)
+        if (f.file == file) return &f;
+    return nullptr;
+}
+
 FetchServe::Answer FetchServe::OnWant(int slot, uint8_t kind, const Id& id) {
     if (!Valid_(slot)) return Answer::NotAPeer;
     if (!calls_.known || !calls_.known(kind)) return Answer::UnknownKind;
     Slot& s = slots_[slot];
     const FileKey file{kind, id};
+    for (Flight& f : s.flying) {
+        if (!(f.file == file)) continue;
+        if (f.again) return Answer::Duplicate;
+        f.again = true;
+        return Answer::Queued;
+    }
     const bool queued = std::any_of(s.queue.begin(), s.queue.end(), [&file](const Waiting& w) { return w.file == file; });
-    if (queued || std::find(s.flying.begin(), s.flying.end(), file) != s.flying.end()) return Answer::Duplicate;
+    if (queued) return Answer::Duplicate;
     if (s.queue.size() >= kQueuePerSlot) return Answer::QueueFull;
     const Given given = calls_.bytesOf(kind, id);
     if (!given.bytes) {
@@ -63,7 +75,7 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
         }
         if (!calls_.allows(nowMs, slot, next.file.kind, next.file.id, given.bytes->size())) return;
         s.queue.erase(pick);
-        s.flying.push_back(next.file);
+        s.flying.push_back(Flight{next.file});
         if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, given.bytes)) {
             s.flying.pop_back();
             Deny_(slot, next.file, DenyWhy::SendFailed);
@@ -89,16 +101,21 @@ void FetchServe::StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& i
     if (!Valid_(slot) || slots_[slot].epoch != epoch) return;   // the occupant left: nobody is owed an end
     Slot& s = slots_[slot];
     const FileKey file{kind, id};
-    const auto it = std::find(s.flying.begin(), s.flying.end(), file);
-    if (it == s.flying.end()) return;
-    s.flying.erase(it);
-    if (!delivered) Deny_(slot, file, DenyWhy::SendFailed);   // no other end of the ask is on the wire
+    const Flight* const flight = FlightOf_(s, file);
+    if (!flight) return;
+    const bool again = flight->again;
+    s.flying.erase(s.flying.begin() + (flight - s.flying.data()));
+    if (!delivered) {
+        Deny_(slot, file, DenyWhy::SendFailed);   // no other end of the ask is on the wire
+        return;
+    }
+    if (again) s.queue.push_back(Waiting{file, true});   // the ask that crossed this end, under the repeats' bucket
 }
 
 bool FetchServe::IsServing(uint8_t kind, const Id& id) const {
     const FileKey file{kind, id};
     for (const Slot& s : slots_) {
-        if (std::find(s.flying.begin(), s.flying.end(), file) != s.flying.end()) return true;
+        if (FlightOf_(s, file)) return true;
         if (std::any_of(s.queue.begin(), s.queue.end(), [&file](const Waiting& w) { return w.file == file; })) return true;
     }
     return false;
