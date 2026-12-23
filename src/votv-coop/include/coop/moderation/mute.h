@@ -6,6 +6,9 @@
 // player is told is a MuteNotice; both are conformed at the events (a verb, a Join, a world coming up and the
 // store's earliest end), never on a pulse.
 //
+// A verb takes its maker: the guest's proved id, or "" for the host. A guest changes nothing on a mute the host
+// made (HostsRecord), a mute of an ended record apart (coop/moderation/record_maker).
+//
 // Everything runs on the GAME THREAD but VoiceMuted. A verb acts only inside a running hosted session and, as
 // the other moderation verbs do, never asks the permission system.
 
@@ -24,14 +27,14 @@ namespace coop::moderation::mute {
 // Mute the captured player until `untilUnix` (0: until someone lifts it), or replace their mute. `reason` (may
 // be null) is stored cut to the record's size and is what they are told. NoSession, Gone for a token whose seat
 // changed hands, NoId for a player with no proved id, else Done.
-ModResult Mute(const PlayerToken& token, long long untilUnix, const char* reason);
+ModResult Mute(const PlayerToken& token, long long untilUnix, const char* reason, const char* by);
 
 // Mute a player id nobody need hold; `id` is 32 lower-case hex, NoId for anything else. `nick` (may be null) is
 // kept for the admin's reference. A player seated under that id is muted at once.
-ModResult MuteOffline(const char* id, const char* nick, long long untilUnix, const char* reason);
+ModResult MuteOffline(const char* id, const char* nick, long long untilUnix, const char* reason, const char* by);
 
 // Lift a mute. NotMuted for an id the store does not hold.
-ModResult Unmute(const char* id);
+ModResult Unmute(const char* id, const char* by);
 
 // The host's view of one seated slot: its roster flag follows the store, and once its world is up its player is
 // told what they were not told yet (muted, with the end and the reason, or lifted). A call that changes nothing

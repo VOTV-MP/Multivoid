@@ -18,6 +18,13 @@ namespace coop::commands::moderation {
 using NotifyFn = void (*)(const Caller& to, std::string_view line);
 using RecordFn = void (*)(const coop::permissions::Action& action);
 
+// The reply to a guest who would change a mute or a ban the host made.
+inline constexpr const char* kHostsRecord = "The host did this: only the host can change it.";
+
+// The maker a mute or a ban keeps: "" for the console (the host), else the caller's proved id. False, with the
+// refusal replied, for a guest whose identity is not proved: it must never write a record that reads as the host's.
+bool MakerOf(Context& ctx, std::string* by);
+
 // The first eight characters of a player id.
 std::string ShortId(const std::string& id);
 

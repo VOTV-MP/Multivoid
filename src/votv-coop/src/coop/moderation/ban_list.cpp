@@ -20,6 +20,10 @@
 namespace fs = std::filesystem;
 
 namespace coop::ban_list {
+
+using coop::moderation::MayChange;
+using coop::moderation::RecordWrite;
+
 namespace {
 
 // The WRITE mutex (outer): the disk write, the folder and the read-only mark. The SET mutex
@@ -134,6 +138,7 @@ bool ParseBans(std::string_view json, std::vector<Entry>* out, std::vector<std::
         SetField(e.address, address);
         SetField(e.reason, reason);
         e.bannedUnix = since;
+        coop::record_file::ReadMaker(rec, e.by);
         if (Entry* prior = FindById(*out, id)) {
             problems->push_back("record " + std::to_string(n) + " repeats an id");
             *prior = e;
@@ -142,6 +147,24 @@ bool ParseBans(std::string_view json, std::vector<Entry>* out, std::vector<std::
         }
     }
     return true;
+}
+
+RecordWrite PutBan(std::vector<Entry>& set, const Entry& e) {
+    if (Entry* prior = FindById(set, e.id)) {
+        if (!MayChange(prior->by, e.by)) return RecordWrite::HostsRecord;
+        *prior = e;
+    } else {
+        set.push_back(e);
+    }
+    return RecordWrite::Done;
+}
+
+RecordWrite LiftBan(std::vector<Entry>& set, std::string_view id, std::string_view by) {
+    const auto it = std::find_if(set.begin(), set.end(), [&](const Entry& e) { return id == e.id; });
+    if (it == set.end()) return RecordWrite::Nothing;
+    if (!MayChange(it->by, by)) return RecordWrite::HostsRecord;
+    set.erase(it);
+    return RecordWrite::Done;
 }
 
 std::string SerializeBans(const std::vector<Entry>& in) {
@@ -154,6 +177,7 @@ std::string SerializeBans(const std::vector<Entry>& in) {
         rec["address"] = std::string(e.address);
         rec["reason"] = std::string(e.reason);
         rec["since"] = e.bannedUnix;
+        rec["by"] = std::string(e.by);
         arr.push_back(std::move(rec));
     }
     Json root = Json::object();
@@ -234,10 +258,11 @@ bool IsBanned(std::string_view playerId, std::string_view address, char* reasonO
     return true;
 }
 
-bool Add(const char* playerId, const char* nick, const char* address, const char* reason) {
+RecordWrite Add(const char* playerId, const char* nick, const char* address, const char* reason,
+                const char* by) {
     if (!playerId || !IsLowerHex32(playerId)) {
         UE_LOGW("ban_list: refused a ban for a malformed id");
-        return false;
+        return RecordWrite::Nothing;
     }
     Entry e;
     SetField(e.id, playerId);
@@ -245,48 +270,41 @@ bool Add(const char* playerId, const char* nick, const char* address, const char
     if (address && IsBannableAddress(address)) SetField(e.address, address);
     SetField(e.reason, reason ? reason : "");
     e.bannedUnix = static_cast<long long>(::time(nullptr));
+    SetField(e.by, by ? by : "");
 
     {
         std::lock_guard<std::mutex> w(g_writeMutex);
         std::vector<Entry> copy;
         {
             std::lock_guard<std::mutex> s(g_setMutex);
-            if (Entry* prior = FindById(g_set, playerId)) *prior = e;
-            else g_set.push_back(e);
+            const RecordWrite put = PutBan(g_set, e);
+            if (put != RecordWrite::Done) return put;
             g_index = BuildAddressIndex(g_set);
             copy = g_set;
         }
         WriteFile(copy);
     }
     g_observer.Tell();
-    return true;
+    return RecordWrite::Done;
 }
 
-bool Remove(const char* playerId) {
-    if (!playerId || !playerId[0]) return false;
+RecordWrite Remove(const char* playerId, const char* by) {
+    if (!playerId || !playerId[0]) return RecordWrite::Nothing;
     {
         std::lock_guard<std::mutex> w(g_writeMutex);
         std::vector<Entry> copy;
-        bool removed = false;
-        size_t remaining = 0;
         {
             std::lock_guard<std::mutex> s(g_setMutex);
-            const auto it = std::find_if(g_set.begin(), g_set.end(),
-                                         [&](const Entry& e) { return std::string_view(playerId) == e.id; });
-            if (it != g_set.end()) {
-                g_set.erase(it);
-                g_index = BuildAddressIndex(g_set);
-                copy = g_set;
-                removed = true;
-                remaining = g_set.size();
-            }
+            const RecordWrite lifted = LiftBan(g_set, playerId, by ? by : "");
+            if (lifted != RecordWrite::Done) return lifted;
+            g_index = BuildAddressIndex(g_set);
+            copy = g_set;
         }
-        if (!removed) return false;
-        UE_LOGI("ban_list: unbanned %.8s... -- %zu remain", playerId, remaining);
+        UE_LOGI("ban_list: unbanned %.8s... -- %zu remain", playerId, copy.size());
         WriteFile(copy);
     }
     g_observer.Tell();
-    return true;
+    return RecordWrite::Done;
 }
 
 std::vector<std::string> IdsWithPrefix(std::string_view hexPrefix) {

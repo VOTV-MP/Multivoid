@@ -27,9 +27,12 @@ namespace coop::commands::mute {
 namespace mod = coop::moderation;
 
 struct Ports {
-    mod::ModResult (*mute)(const mod::PlayerToken& token, long long untilUnix, const char* reason) = nullptr;
-    mod::ModResult (*muteOffline)(const char* id, const char* nick, long long untilUnix, const char* reason) = nullptr;
-    mod::ModResult (*unmute)(const char* playerId) = nullptr;
+    // `by` is the maker the record keeps: "" for the host, else the guest's proved id.
+    mod::ModResult (*mute)(const mod::PlayerToken& token, long long untilUnix, const char* reason,
+                           const char* by) = nullptr;
+    mod::ModResult (*muteOffline)(const char* id, const char* nick, long long untilUnix, const char* reason,
+                                  const char* by) = nullptr;
+    mod::ModResult (*unmute)(const char* playerId, const char* by) = nullptr;
     // Every mute record, the newest first (coop::mute_list::List): an ended one may still be in it.
     std::vector<coop::mute_list::Entry> (*muted)() = nullptr;
     // Whether a mute or a lift will be there after a restart; asked after the verb (coop::mute_list::Persisted).

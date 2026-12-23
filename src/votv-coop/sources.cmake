@@ -499,6 +499,7 @@ set(VOTVCOOP_SOURCES
     src/coop/commands/commands_cases_grammar.cpp
     src/coop/commands/commands_cases_mv.cpp
     src/coop/commands/commands_cases_mute.cpp
+    src/coop/commands/commands_cases_makers.cpp
     src/coop/commands/moderation_command_parts.cpp
     src/coop/commands/moderation_commands.cpp
     src/coop/commands/mute_commands.cpp

@@ -74,7 +74,7 @@ void RunSuccessorChecks(int slot, const Capture& stale,
     // the stale token is Gone at the generation check, before any side effect.
     const coop::moderation::ModResult real = coop::moderation::BanPlayer(
         coop::moderation::TokenFor(slot, stale.playerNo, stale.generation),
-        "roster_token_selftest (must ABORT)", true);
+        "roster_token_selftest (must ABORT)", true, "");
     if (real == coop::moderation::ModResult::Gone)
         UE_LOGI("roster_token_selftest: REAL PATH refused the stale token (Gone)");
     else

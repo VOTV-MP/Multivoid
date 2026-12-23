@@ -14,6 +14,10 @@
 namespace fs = std::filesystem;
 
 namespace coop::mute_list {
+
+using coop::moderation::MayChange;
+using coop::moderation::RecordWrite;
+
 namespace {
 
 using coop::record_file::IsHex32;
@@ -88,6 +92,7 @@ bool ParseMutes(std::string_view json, std::vector<Entry>* out, std::vector<std:
         SetField(e.reason, reason);
         e.mutedUnix = muted;
         e.untilUnix = until;
+        coop::record_file::ReadMaker(rec, e.by);
         if (Entry* prior = FindById(*out, id)) {
             problems->push_back("record " + std::to_string(n) + " repeats an id");
             *prior = e;
@@ -108,6 +113,7 @@ std::string SerializeMutes(const std::vector<Entry>& in) {
         rec["reason"] = std::string(e.reason);
         rec["muted"] = e.mutedUnix;
         rec["until"] = e.untilUnix;
+        rec["by"] = std::string(e.by);
         arr.push_back(std::move(rec));
     }
     Json root = Json::object();
@@ -195,11 +201,11 @@ bool Store::Find(std::string_view playerId, long long nowUnix, Entry* out) const
     return false;
 }
 
-bool Store::Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix,
-                long long untilUnix) {
+RecordWrite Store::Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix,
+                       long long untilUnix, const char* by) {
     if (!playerId || !IsLowerHex32(playerId)) {
         UE_LOGW("mute_list: refused a mute for a malformed id");
-        return false;
+        return RecordWrite::Nothing;
     }
     Entry e;
     SetField(e.id, playerId);
@@ -207,36 +213,42 @@ bool Store::Add(const char* playerId, const char* nick, const char* reason, long
     SetField(e.reason, reason ? reason : "");
     e.mutedUnix = mutedUnix;
     e.untilUnix = untilUnix;
+    SetField(e.by, by ? by : "");
 
     std::lock_guard<std::mutex> w(writeMutex_);
     std::vector<Entry> copy;
     {
         std::lock_guard<std::mutex> s(setMutex_);
-        if (Entry* prior = FindById(set_, playerId)) *prior = e;
-        else set_.push_back(e);
+        if (Entry* prior = FindById(set_, playerId)) {
+            if (!Ended(*prior, mutedUnix) && !MayChange(prior->by, e.by)) return RecordWrite::HostsRecord;
+            *prior = e;
+        } else {
+            set_.push_back(e);
+        }
         PublishLocked();
         copy = set_;
     }
     WriteFile(copy);
-    return true;
+    return RecordWrite::Done;
 }
 
-bool Store::Remove(const char* playerId) {
-    if (!playerId || !playerId[0]) return false;
+RecordWrite Store::Remove(const char* playerId, long long nowUnix, const char* by) {
+    if (!playerId || !playerId[0]) return RecordWrite::Nothing;
     std::lock_guard<std::mutex> w(writeMutex_);
     std::vector<Entry> copy;
     {
         std::lock_guard<std::mutex> s(setMutex_);
         const auto it = std::find_if(set_.begin(), set_.end(),
                                      [&](const Entry& e) { return std::string_view(playerId) == e.id; });
-        if (it == set_.end()) return false;
+        if (it == set_.end()) return RecordWrite::Nothing;
+        if (!Ended(*it, nowUnix) && !MayChange(it->by, by ? by : "")) return RecordWrite::HostsRecord;
         set_.erase(it);
         PublishLocked();
         copy = set_;
     }
     UE_LOGI("mute_list: unmuted %.8s... -- %zu remain", playerId, copy.size());
     WriteFile(copy);
-    return true;
+    return RecordWrite::Done;
 }
 
 std::vector<Entry> Store::List() const {
@@ -264,10 +276,13 @@ void Load(const std::wstring& serverDir) { Session().Load(serverDir); }
 bool Persisted() { return Session().Persisted(); }
 bool AnyMuted() { return Session().AnyMuted(); }
 bool Find(std::string_view playerId, long long nowUnix, Entry* out) { return Session().Find(playerId, nowUnix, out); }
-bool Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix, long long untilUnix) {
-    return Session().Add(playerId, nick, reason, mutedUnix, untilUnix);
+RecordWrite Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix, long long untilUnix,
+                const char* by) {
+    return Session().Add(playerId, nick, reason, mutedUnix, untilUnix, by);
 }
-bool Remove(const char* playerId) { return Session().Remove(playerId); }
+RecordWrite Remove(const char* playerId, long long nowUnix, const char* by) {
+    return Session().Remove(playerId, nowUnix, by);
+}
 std::vector<Entry> List() { return Session().List(); }
 long long EarliestEnd() { return Session().EarliestEnd(); }
 size_t DropEnded(long long nowUnix) { return Session().DropEnded(nowUnix); }

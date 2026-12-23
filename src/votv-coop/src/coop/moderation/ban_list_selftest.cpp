@@ -20,9 +20,15 @@ constexpr const char* kIdA = "0123456789abcdef0123456789abcdef";
 constexpr const char* kIdB = "fedcba9876543210fedcba9876543210";
 constexpr const char* kIdC = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr const char* kIdD = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+// The makers: two guests. The host's mark is the empty maker.
+constexpr const char* kGuestA = "1111111111111111111111111111111a";
+constexpr const char* kGuestB = "2222222222222222222222222222222b";
+using coop::moderation::RecordWrite;
 
-Entry Make(const char* id, const char* nick, const char* address, const char* reason, long long when) {
+Entry Make(const char* id, const char* nick, const char* address, const char* reason, long long when,
+           const char* by = "") {
     Entry e;
+    std::snprintf(e.by, sizeof(e.by), "%s", by);
     std::snprintf(e.id, sizeof(e.id), "%s", id);
     std::snprintf(e.nick, sizeof(e.nick), "%s", nick);
     std::snprintf(e.address, sizeof(e.address), "%s", address);
@@ -34,7 +40,7 @@ Entry Make(const char* id, const char* nick, const char* address, const char* re
 bool Same(const Entry& a, const Entry& b) {
     return std::strcmp(a.id, b.id) == 0 && std::strcmp(a.nick, b.nick) == 0 &&
            std::strcmp(a.address, b.address) == 0 && std::strcmp(a.reason, b.reason) == 0 &&
-           a.bannedUnix == b.bannedUnix;
+           a.bannedUnix == b.bannedUnix && std::strcmp(a.by, b.by) == 0;
 }
 
 std::string Rec(const char* id, const std::string& fields) {
@@ -61,7 +67,7 @@ bool RunSelftest() {
     {
         const std::vector<Entry> in = {
             Make(kIdA, "Alice", "10.0.0.5", "spam", 1700000001),
-            Make(kIdB, "Bob", "", "", 1700000002),
+            Make(kIdB, "Bob", "", "", 1700000002, kGuestA),
             Make(kIdC, "Cy", "2001:db8::7", "griefing", 1700000003),
         };
         std::vector<Entry> out;
@@ -192,6 +198,47 @@ bool RunSelftest() {
         check(CutReason(std::string(120, 'a')).size() == kReasonMaxBytes && CutReason("short") == "short",
               "an ASCII reason is cut to the cap and a short one is left alone");
     }
+
+    // 12. The makers: a guest neither lifts, replaces nor shortens the host's ban; it does another guest's; the
+    // host does all.
+    {
+        std::vector<Entry> set = {Make(kIdA, "a", "10.0.0.5", "host", 1)};
+        check(LiftBan(set, kIdA, kGuestA) == RecordWrite::HostsRecord && set.size() == 1,
+              "a guest does not lift the host's ban");
+        check(PutBan(set, Make(kIdA, "a", "", "guest", 2, kGuestA)) == RecordWrite::HostsRecord &&
+                  set.size() == 1 && std::strcmp(set[0].reason, "host") == 0 &&
+                  std::strcmp(set[0].address, "10.0.0.5") == 0 && set[0].by[0] == '\0',
+              "a guest does not replace it, and its address stays");
+        check(LiftBan(set, kIdB, kGuestA) == RecordWrite::Nothing && LiftBan(set, kIdA, "") == RecordWrite::Done &&
+                  set.empty(),
+              "an id with no record is nothing to lift, and the host lifts its own");
+        check(PutBan(set, Make(kIdB, "b", "", "a", 3, kGuestA)) == RecordWrite::Done &&
+                  PutBan(set, Make(kIdB, "b", "", "b", 4, kGuestB)) == RecordWrite::Done && set.size() == 1 &&
+                  LiftBan(set, kIdB, kGuestA) == RecordWrite::Done,
+              "a guest replaces and lifts another guest's ban");
+        PutBan(set, Make(kIdC, "c", "", "guest", 5, kGuestA));
+        check(PutBan(set, Make(kIdC, "c", "", "host", 6)) == RecordWrite::Done &&
+                  LiftBan(set, kIdC, kGuestA) == RecordWrite::HostsRecord && LiftBan(set, kIdC, "") == RecordWrite::Done,
+              "the host replaces a guest's ban, which is then the host's");
+    }
+
+    // 13. The maker field: whatever it lacks or holds wrong reads as the host's and keeps its record.
+    {
+        std::vector<Entry> out;
+        std::vector<std::string> problems;
+        int skipped = -1;
+        const bool ok = ParseBans(
+            Doc({Rec(kIdA, ""), Rec(kIdB, ", \"by\": [1]"), Rec(kIdC, ", \"by\": \"x\""),
+                 Rec(kIdD, ", \"by\": \"1111111111111111111111111111111A\"")}),
+            &out, &problems, &skipped);
+        check(ok && skipped == 0 && out.size() == 4 && out[0].by[0] == '\0' && out[1].by[0] == '\0' &&
+                  out[2].by[0] == '\0' && std::strcmp(out[3].by, kGuestA) == 0,
+              "a maker that is absent, of a wrong type or no id is the host's; an upper-case id is lowered");
+    }
+
+    // 14. A guest's ban holds the id alone.
+    check(coop::moderation::KeepsAddress("") && !coop::moderation::KeepsAddress(kGuestA),
+          "the host's ban holds the address and a guest's does not");
 
     if (pass == total) {
         UE_LOGI("ban_list selftest: ALL PASS (%d checks)", total);

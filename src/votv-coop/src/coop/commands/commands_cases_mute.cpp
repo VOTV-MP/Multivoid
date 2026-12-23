@@ -41,7 +41,7 @@ struct MuteRec {
     std::vector<Entry> muted;
     std::string recordNick;  // what recordNick answers
     int calls = 0;           // the verbs, not the reads
-    std::string verb, id, nick, reason;
+    std::string verb, id, nick, reason, by;
     long long until = -1;
     PlayerToken token;
     std::vector<Told> told;
@@ -53,17 +53,17 @@ MuteRec& Rec() {
     return rec;
 }
 
-ModResult FakeMute(const PlayerToken& t, long long until, const char* reason) {
-    Rec().calls++; Rec().verb = "mute"; Rec().token = t; Rec().until = until; Rec().reason = reason;
+ModResult FakeMute(const PlayerToken& t, long long until, const char* reason, const char* by) {
+    Rec().calls++; Rec().verb = "mute"; Rec().token = t; Rec().until = until; Rec().reason = reason; Rec().by = by;
     return Rec().result;
 }
-ModResult FakeMuteOffline(const char* id, const char* nick, long long until, const char* reason) {
+ModResult FakeMuteOffline(const char* id, const char* nick, long long until, const char* reason, const char* by) {
     Rec().calls++; Rec().verb = "muteOffline"; Rec().id = id; Rec().nick = nick; Rec().until = until;
-    Rec().reason = reason;
+    Rec().reason = reason; Rec().by = by;
     return Rec().result;
 }
-ModResult FakeUnmute(const char* id) {
-    Rec().calls++; Rec().verb = "unmute"; Rec().id = id;
+ModResult FakeUnmute(const char* id, const char* by) {
+    Rec().calls++; Rec().verb = "unmute"; Rec().id = id; Rec().by = by;
     return Rec().result;
 }
 

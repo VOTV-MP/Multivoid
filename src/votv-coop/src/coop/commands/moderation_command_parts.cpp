@@ -24,6 +24,7 @@ const char* ResultName(ModResult r) {
         case ModResult::NoPosition: return "NoPosition";
         case ModResult::Seated: return "Seated";
         case ModResult::NotMuted: return "NotMuted";
+        case ModResult::HostsRecord: return "HostsRecord";
     }
     return "?";
 }
@@ -31,6 +32,17 @@ const char* ResultName(ModResult r) {
 }  // namespace
 
 std::string ShortId(const std::string& id) { return id.substr(0, 8); }
+
+bool MakerOf(Context& ctx, std::string* by) {
+    by->clear();
+    if (ctx.caller.isOperator) return true;
+    if (ctx.caller.playerId.empty()) {
+        ctx.Reply("Your identity is not proved yet.");
+        return false;
+    }
+    *by = ctx.caller.playerId;
+    return true;
+}
 
 bool IsHexPrefix(const std::string& s) {
     if (s.size() < 8 || s.size() > 32) return false;

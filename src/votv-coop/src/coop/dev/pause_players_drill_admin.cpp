@@ -572,7 +572,7 @@ void ClearLeftBans() {
     for (const coop::ban_list::Entry& b : bans)
         if (std::strcmp(b.reason, kTabsReason) == 0 || std::strcmp(b.reason, kBanReason) == 0) {
             UE_LOGI("pause_players_drill: a ban an earlier run left is removed");
-            coop::ban_list::Remove(b.id);
+            coop::ban_list::Remove(b.id, "");
         }
 }
 
@@ -580,8 +580,8 @@ void AdminCleanup() {
     BW::DevDropReason(false);
     NK::DevStopTakingClosingTails(false);
     if (!g_host || (g_arm != "tabs" && g_arm != "admin")) return;
-    coop::ban_list::Remove(kMadeUpId);
-    if (!g_guestId.empty()) coop::ban_list::Remove(g_guestId.c_str());
+    coop::ban_list::Remove(kMadeUpId, "");
+    if (!g_guestId.empty()) coop::ban_list::Remove(g_guestId.c_str(), "");
     if (g_signal) Signal::Mark(kSigCleaned);
 }
 

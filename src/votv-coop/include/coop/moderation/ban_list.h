@@ -8,6 +8,8 @@
 // established; our IP is the connection's own address, stored only on a direct path
 // (IsBannableAddress, moderation::EnforceableAddress).
 //
+// Each record keeps its maker (coop/moderation/record_maker): a guest replaces or lifts only what a guest made.
+//
 // HOST-ONLY, permanent, in the hosted server's folder as bans.json: the host's start hands that
 // folder to Load, and the store keeps it for its writes. A file the load could not read whole is
 // never rewritten that session. Locks: a WRITE mutex (outer) guards the disk write, the folder and
@@ -16,6 +18,7 @@
 
 #pragma once
 
+#include "coop/moderation/record_maker.h"
 #include "coop/text/utf8_codec.h"  // kNickBufBytes
 
 #include <string>
@@ -43,13 +46,15 @@ inline std::string CutReason(std::string reason) { return coop::text::CapUtf8Byt
 
 // Plain-data record for UI consumption (the Players page's Banned tab reads
 // copies). `id` is the proved player id (32 lower-case hex); `nick` the last
-// name seen, for the admin only; `address` the enforced address, empty when none was enforceable.
+// name seen, for the admin only; `address` the enforced address, empty when none was enforceable; `by` the
+// maker's proved id, empty for the host.
 struct Entry {
     char      id[33]     = {};
     char      nick[coop::text::kNickBufBytes] = {};
     char      address[64] = {};
     char      reason[kReasonMaxBytes + 1] = {};
     long long bannedUnix = 0;
+    char      by[33]     = {};
 };
 
 // An address that can name one player's machine: never an unspecified one, never loopback (every
@@ -69,6 +74,12 @@ const std::string* LookupAddress(const AddressIndex& index, std::string_view add
 bool ParseBans(std::string_view json, std::vector<Entry>* out, std::vector<std::string>* problems,
                int* skipped);
 std::string SerializeBans(const std::vector<Entry>& in);
+
+// The two writes of the set, pure (no file, no lock): the store's own Add and Remove are these under its locks.
+// PutBan adds `e`, or replaces the record of its id when `e.by` may change it; LiftBan removes the record of `id`
+// when `by` may.
+coop::moderation::RecordWrite PutBan(std::vector<Entry>& set, const Entry& e);
+coop::moderation::RecordWrite LiftBan(std::vector<Entry>& set, std::string_view id, std::string_view by);
 
 // Host: load `<serverDir>\bans.json` into memory, replacing the set. Runs once at host session
 // start, before the net thread spawns. An empty `serverDir` (the folder could not be made) leaves
@@ -91,15 +102,18 @@ bool IsReadOnly();
 bool IsBanned(std::string_view playerId, std::string_view address, char* reasonOut, int reasonLen);
 
 // Game thread: ban a player id (adds to the in-memory set AND rewrites the file). `address` is
-// stored only when IsBannableAddress, else as "". `nick` and `reason` are the admin's reference.
-// Adding an id already banned refreshes its record. False, changing nothing, for an id that is
-// not 32 lower-case hex; true otherwise (a read-only store or a failed write still bans in
-// memory).
-bool Add(const char* playerId, const char* nick, const char* address, const char* reason);
+// stored only when IsBannableAddress, else as "". `nick` and `reason` are the admin's reference;
+// `by` is the maker's proved id, "" for the host. Adding an id already banned refreshes its record,
+// unless the record is the host's and the maker a guest (HostsRecord, nothing changed). Nothing,
+// changing nothing, for an id that is not 32 lower-case hex; Done otherwise (a read-only store or a
+// failed write still bans in memory).
+coop::moderation::RecordWrite Add(const char* playerId, const char* nick, const char* address,
+                                  const char* reason, const char* by);
 
-// Unban a player id (removes from the set AND rewrites the file). True when it removed one; false
-// for an id that was not banned, changing nothing. Any thread (internal mutexes).
-bool Remove(const char* playerId);
+// Unban a player id (removes from the set AND rewrites the file). Done when it removed one; Nothing
+// for an id that was not banned; HostsRecord, changing nothing, for a guest's `by` against the host's
+// record. Any thread (internal mutexes).
+coop::moderation::RecordWrite Remove(const char* playerId, const char* by);
 
 // The ids that start with `hexPrefix` (compared lower-case), in no particular order; an empty
 // prefix matches every id. Any thread (the set mutex).

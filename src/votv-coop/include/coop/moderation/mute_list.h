@@ -4,6 +4,9 @@
 // player object (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayer.h:103), gone with the connection;
 // EssentialsX keeps it on the user's stored data with its end (UserData.java), and that is followed here.
 //
+// Each record keeps its maker (coop/moderation/record_maker): a guest replaces or lifts only what a guest made.
+// A mute past its end is no record, so it stands in nobody's way.
+//
 // HOST-ONLY, in the hosted server's folder as mutes.json: the host's start hands that folder to Load, and the
 // store keeps it for its writes. A file the load could not read whole is never rewritten that session.
 // The locks are ban_list's: a WRITE mutex (outer) guards the disk write, the folder and the read-only mark; a
@@ -12,6 +15,7 @@
 
 #pragma once
 
+#include "coop/moderation/record_maker.h"
 #include "coop/text/utf8_codec.h"  // kNickBufBytes
 
 #include <atomic>
@@ -27,13 +31,15 @@ namespace coop::mute_list {
 inline constexpr size_t kReasonMaxBytes = 95;
 
 // `id` is the proved player id (32 lower-case hex); `nick` the last name seen, for the admin only. The mute
-// holds while the time is before `untilUnix`; 0 means it has no end.
+// holds while the time is before `untilUnix`; 0 means it has no end. `by` is the maker's proved id, empty for
+// the host.
 struct Entry {
     char      id[33] = {};
     char      nick[coop::text::kNickBufBytes] = {};
     char      reason[kReasonMaxBytes + 1] = {};
     long long mutedUnix = 0;
     long long untilUnix = 0;
+    char      by[33] = {};
 };
 
 // The file codec, pure (no file, no lock). ParseMutes reads a mutes.json text into `out`: false when the text
@@ -52,8 +58,9 @@ public:
     bool Persisted() const { return !IsReadOnly() && !unwritten_.load(std::memory_order_acquire); }
     bool AnyMuted() const { return count_.load(std::memory_order_relaxed) != 0; }
     bool Find(std::string_view playerId, long long nowUnix, Entry* out) const;
-    bool Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix, long long untilUnix);
-    bool Remove(const char* playerId);
+    coop::moderation::RecordWrite Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix,
+                                      long long untilUnix, const char* by);
+    coop::moderation::RecordWrite Remove(const char* playerId, long long nowUnix, const char* by);
     std::vector<Entry> List() const;
     long long EarliestEnd() const { return earliestEnd_.load(std::memory_order_acquire); }
     size_t DropEnded(long long nowUnix);
@@ -90,12 +97,17 @@ bool AnyMuted();
 bool Find(std::string_view playerId, long long nowUnix, Entry* out);
 
 // Any thread: mute a player id (adds to the set AND rewrites the file). `nick` and `reason` are the admin's
-// reference. Adding an id already muted replaces its record. False, changing nothing, for an id that is not 32
-// lower-case hex; true otherwise (a read-only store or a failed write still mutes in memory).
-bool Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix, long long untilUnix);
+// reference; `by` is the maker's proved id, "" for the host. Adding an id already muted replaces its record,
+// unless a mute of the host's that has not ended at `mutedUnix` stands and the maker is a guest (HostsRecord,
+// nothing changed). Nothing, changing nothing, for an id that is not 32 lower-case hex; Done otherwise (a
+// read-only store or a failed write still mutes in memory).
+coop::moderation::RecordWrite Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix,
+                                  long long untilUnix, const char* by);
 
-// Any thread: lift a mute (removes from the set AND rewrites the file). True when it removed one.
-bool Remove(const char* playerId);
+// Any thread: lift a mute (removes from the set AND rewrites the file). Done when it removed one; Nothing for an
+// id it does not hold; HostsRecord, changing nothing, for a guest's `by` against a mute of the host's that has not
+// ended at `nowUnix`.
+coop::moderation::RecordWrite Remove(const char* playerId, long long nowUnix, const char* by);
 
 // Any thread: a copy of every record, the newest mute first. A record past its end is listed until DropEnded.
 std::vector<Entry> List();

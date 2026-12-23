@@ -82,6 +82,8 @@ void SayList(Context& ctx, std::string head, const std::vector<std::string>& ite
 Handler MuteHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        std::string by;
+        if (!moderation::MakerOf(ctx, &by)) return;
         const TargetResult& t = ctx.targets[0];
         const PlayerView* v = nullptr;
         std::string id, recorded, who;
@@ -100,8 +102,9 @@ Handler MuteHandler(const Ports& p) {
 
         const long long until = ctx.given[1] ? ctx.integers[1] : 0;  // none given, like `forever`: no end
         const std::string reason = moderation::ReasonText(ctx, 2);
-        const ModResult r = v == nullptr ? p.muteOffline(id.c_str(), recorded.c_str(), until, reason.c_str())
-                                         : p.mute(moderation::TokenOf(*v), until, reason.c_str());
+        const ModResult r =
+            v == nullptr ? p.muteOffline(id.c_str(), recorded.c_str(), until, reason.c_str(), by.c_str())
+                         : p.mute(moderation::TokenOf(*v), until, reason.c_str(), by.c_str());
         switch (r) {
             case ModResult::Done: {
                 const std::string line = "Muted " + who +
@@ -118,6 +121,7 @@ Handler MuteHandler(const Ports& p) {
             }
             case ModResult::NoId: ctx.Reply(who + "'s identity is not proved yet."); break;
             case ModResult::Gone: ctx.Reply(who + " already left."); break;
+            case ModResult::HostsRecord: ctx.Reply(moderation::kHostsRecord); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
             default: ctx.Reply(moderation::Unmapped("mute", who, r)); break;
         }
@@ -187,6 +191,8 @@ Handler UnmuteHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
         if (!ctx.given[0]) { SayMuted(ctx, p); return; }
+        std::string by;
+        if (!moderation::MakerOf(ctx, &by)) return;
         const std::string word = ctx.texts[0];
         std::string seatedName;
         const std::vector<Entry> matches = Matches(ctx, Held(p, p.now()), word, &seatedName);
@@ -210,13 +216,14 @@ Handler UnmuteHandler(const Ports& p) {
         const std::string id = e.id;
         if (id == ctx.caller.playerId) { ctx.Reply("You cannot unmute yourself."); return; }
         const std::string who = NameOf(e);
-        const ModResult r = p.unmute(id.c_str());
+        const ModResult r = p.unmute(id.c_str(), by.c_str());
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Unmuted " + who + SessionOnly(p) + ".");
                 moderation::Record(p.log, ctx, id, e.nick, "/unmute " + id);
                 break;
             case ModResult::NotMuted: ctx.Reply(who + " is not muted."); break;
+            case ModResult::HostsRecord: ctx.Reply(moderation::kHostsRecord); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
             default: ctx.Reply(moderation::Unmapped("unmute", who, r)); break;
         }

@@ -83,7 +83,7 @@ void Tick(coop::net::Session* s) {
     UE_LOGI("[BAN-DRILL] host banning slot %d (id %.8s..., gen %u)", kSlot, id.c_str(),
             static_cast<unsigned>(gen));
     const coop::moderation::ModResult res = coop::moderation::BanPlayer(
-        coop::moderation::TokenFor(kSlot, row.playerNo, s_stale ? gen + 1 : gen), "ban drill", true);
+        coop::moderation::TokenFor(kSlot, row.playerNo, s_stale ? gen + 1 : gen), "ban drill", true, "");
     if (res != coop::moderation::ModResult::Done) {
         // Gone (the red arm's stale token) and the other refusals: the ban acted on nobody, so
         // there is no seat to wait for, and the verdict is read at once.

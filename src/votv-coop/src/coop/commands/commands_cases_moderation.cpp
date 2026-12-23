@@ -45,6 +45,7 @@ struct Rec {
     TeleportEnd subject, dest;  // what the teleport port received
     std::string id;
     std::string reason;
+    std::string by;  // the maker the verb received
     bool byAddress = false;
     std::vector<std::string> prefixIds;
     std::string prefixAsked;
@@ -69,16 +70,17 @@ struct Fakes {
         R().calls++; R().verb = "kick"; R().token = t; R().reason = reason;
         return R().result;
     }
-    static ModResult Ban(const PlayerToken& t, const char* reason, bool byAddress) {
-        R().calls++; R().verb = "ban"; R().token = t; R().reason = reason; R().byAddress = byAddress;
+    static ModResult Ban(const PlayerToken& t, const char* reason, bool byAddress, const char* by) {
+        R().calls++; R().verb = "ban"; R().token = t; R().reason = reason; R().byAddress = byAddress; R().by = by;
         return R().result;
     }
-    static ModResult BanOffline(const char* id, const char* reason, bool byAddress) {
+    static ModResult BanOffline(const char* id, const char* reason, bool byAddress, const char* by) {
         R().calls++; R().verb = "banOffline"; R().id = id; R().reason = reason; R().byAddress = byAddress;
+        R().by = by;
         return R().result;
     }
-    static ModResult Unban(const char* id) {
-        R().calls++; R().verb = "unban"; R().id = id;
+    static ModResult Unban(const char* id, const char* by) {
+        R().calls++; R().verb = "unban"; R().id = id; R().by = by;
         return R().result;
     }
     static ModResult Teleport(const TeleportEnd& subject, const TeleportEnd& dest) {

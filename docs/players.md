@@ -458,6 +458,11 @@ you; neither works on a player still joining or sitting in a seat, and each trus
 The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in
 a file named by its own id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend.
 
+Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor
+shorten it ("The host did this: only the host can change it."); a friend can do all of that to what a friend made, and
+the host to everything. A mute that has ended stands in nobody's way. A friend's ban holds the player's id only, never
+an address, so it cannot lock out somebody else who plays behind the same one.
+
 `/cremate <who>` sends a player to the crematorium; the Players page has it as **Send to the crematorium...** (it asks
 again before it acts). The host opens the nearest cremator's door and orders the player to its firebox, the way `/tphere`
 moves a player. The cremator's burn volume taking the player in is the landing: the host then shuts the door and pulls

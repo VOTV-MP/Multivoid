@@ -48,6 +48,17 @@ bool IsLowerHex32(std::string_view s) {
     return true;
 }
 
+void ReadMaker(const nlohmann::json& rec, char (&by)[33]) {
+    by[0] = '\0';
+    const auto it = rec.find("by");
+    if (it == rec.end() || !it->is_string()) return;
+    std::string id = it->get<std::string>();
+    if (!IsHex32(id)) return;
+    for (char& c : id)
+        if (c >= 'A' && c <= 'F') c = static_cast<char>(c - 'A' + 'a');
+    SetField(by, id);
+}
+
 bool ReadString(const nlohmann::json& rec, const char* key, std::string* out) {
     const auto it = rec.find(key);
     if (it == rec.end()) return true;

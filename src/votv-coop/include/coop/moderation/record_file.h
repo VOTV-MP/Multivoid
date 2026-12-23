@@ -49,6 +49,10 @@ struct ShortId {
     }
 };
 
+// A record's maker, field `by`, into a field of 33: the lower-cased 32 hex of a guest's id. Absent, empty, of
+// another JSON type or not 32 hex reads as the host's (empty): a maker never skips its record.
+void ReadMaker(const nlohmann::json& rec, char (&by)[33]);
+
 // A record's text field. False when the field is present and of the wrong type; an absent field leaves `out`
 // as it was.
 bool ReadString(const nlohmann::json& rec, const char* key, std::string* out);

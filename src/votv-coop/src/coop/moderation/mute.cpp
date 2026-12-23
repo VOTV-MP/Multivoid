@@ -78,9 +78,13 @@ void ConformSeated() {
 }
 
 // The store's write and what follows from it; the callers have checked the session.
-ModResult Store(const std::string& id, const char* nick, long long untilUnix, const char* reason) {
-    if (!coop::mute_list::Add(id.c_str(), nick ? nick : "", reason ? reason : "", Now(), untilUnix))
-        return ModResult::NoId;
+ModResult Store(const std::string& id, const char* nick, long long untilUnix, const char* reason,
+                const char* by) {
+    switch (coop::mute_list::Add(id.c_str(), nick ? nick : "", reason ? reason : "", Now(), untilUnix, by)) {
+        case RecordWrite::Done: break;
+        case RecordWrite::HostsRecord: return ModResult::HostsRecord;
+        case RecordWrite::Nothing: return ModResult::NoId;
+    }
     UE_LOGI("mute: muted '%s' (id %.8s..., until %lld)", ue_wrap::log::Name(nick ? nick : "").c_str(), id.c_str(),
             untilUnix);
     ConformSeated();
@@ -89,7 +93,7 @@ ModResult Store(const std::string& id, const char* nick, long long untilUnix, co
 
 }  // namespace
 
-ModResult Mute(const PlayerToken& token, long long untilUnix, const char* reason) {
+ModResult Mute(const PlayerToken& token, long long untilUnix, const char* reason, const char* by) {
     UE_ASSERT_GAME_THREAD("moderation::mute::Mute");
     coop::net::Session* s = HostedSession();
     if (!s) return ModResult::NoSession;
@@ -105,20 +109,24 @@ ModResult Mute(const PlayerToken& token, long long untilUnix, const char* reason
     if (id.empty()) return ModResult::NoId;
     char nick[coop::text::kNickBufBytes] = {};
     coop::text::CopyUtf8ToBuffer(nick, coop::roster_ledger::Get(token.slot).nick);
-    return Store(id, nick, untilUnix, reason);
+    return Store(id, nick, untilUnix, reason, by);
 }
 
-ModResult MuteOffline(const char* id, const char* nick, long long untilUnix, const char* reason) {
+ModResult MuteOffline(const char* id, const char* nick, long long untilUnix, const char* reason, const char* by) {
     UE_ASSERT_GAME_THREAD("moderation::mute::MuteOffline");
     if (!HostedSession()) return ModResult::NoSession;
     if (!id) return ModResult::NoId;
-    return Store(id, nick, untilUnix, reason);
+    return Store(id, nick, untilUnix, reason, by);
 }
 
-ModResult Unmute(const char* id) {
+ModResult Unmute(const char* id, const char* by) {
     UE_ASSERT_GAME_THREAD("moderation::mute::Unmute");
     if (!HostedSession()) return ModResult::NoSession;
-    if (!coop::mute_list::Remove(id)) return ModResult::NotMuted;
+    switch (coop::mute_list::Remove(id, Now(), by)) {
+        case RecordWrite::Done: break;
+        case RecordWrite::HostsRecord: return ModResult::HostsRecord;
+        case RecordWrite::Nothing: return ModResult::NotMuted;
+    }
     ConformSeated();
     return ModResult::Done;
 }

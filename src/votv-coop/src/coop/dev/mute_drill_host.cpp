@@ -151,7 +151,7 @@ bool LateJoin() {
         if (!g.ready[static_cast<int>(Role::B)] || !s.IsSlotWorldReady(kSlotB)) return false;
         h.guidB = s.ProvedGuidForSlot(kSlotB);
         if (h.guidB.empty()) return false;
-        MU::Unmute(h.guidB.c_str());
+        MU::Unmute(h.guidB.c_str(), "");
         Permission(h.guidB, G::Projected::Mute, nullptr);
         Announce(L2);
         g.sub = 1;
@@ -413,11 +413,11 @@ constexpr Step kPictures[] = {
 
 void HostRestore() {
     if (!h.guidA.empty()) {
-        MU::Unmute(h.guidA.c_str());
+        MU::Unmute(h.guidA.c_str(), "");
         Permission(h.guidA, G::Projected::PlateHide, nullptr);
     }
     if (!h.guidB.empty()) {
-        MU::Unmute(h.guidB.c_str());
+        MU::Unmute(h.guidB.c_str(), "");
         Permission(h.guidB, G::Projected::Mute, nullptr);
     }
 }

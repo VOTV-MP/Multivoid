@@ -54,12 +54,14 @@ Handler KickHandler(const Ports& p) {
 Handler BanHandler(const Ports& p, bool byAddress) {
     return [p, byAddress](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        std::string by;
+        if (!MakerOf(ctx, &by)) return;
         const TargetResult& t = ctx.targets[0];
         const std::string reason = ReasonText(ctx, 1);
         if (t.offline) {
             const std::string recorded = p.recordNick(t.offlineId);
             const std::string who = recorded.empty() ? ShortId(t.offlineId) : recorded;
-            const ModResult r = p.banOffline(t.offlineId.c_str(), reason.c_str(), byAddress);
+            const ModResult r = p.banOffline(t.offlineId.c_str(), reason.c_str(), byAddress, by.c_str());
             switch (r) {
                 case ModResult::Done:
                     ctx.Reply("Banned " + who + " (offline).");
@@ -68,6 +70,7 @@ Handler BanHandler(const Ports& p, bool byAddress) {
                            std::string(byAddress ? "/ban " : "/banid ") + t.offlineId + " " +
                                ReasonOrDefault(reason, coop::moderation::kBanDefaultReason));
                     break;
+                case ModResult::HostsRecord: ctx.Reply(kHostsRecord); break;
                 case ModResult::NoSession: ctx.Reply(kNoSession); break;
                 default: ctx.Reply(Unmapped("ban", who, r)); break;
             }
@@ -75,7 +78,7 @@ Handler BanHandler(const Ports& p, bool byAddress) {
         }
         const PlayerView* v = TargetView(ctx, 0);
         if (v == nullptr) { ctx.Reply("Could not find that player."); return; }
-        const ModResult r = p.ban(TokenOf(*v), reason.c_str(), byAddress);
+        const ModResult r = p.ban(TokenOf(*v), reason.c_str(), byAddress, by.c_str());
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Banned " + v->nick + " (" + ShortId(v->playerId) + ").");
@@ -86,6 +89,7 @@ Handler BanHandler(const Ports& p, bool byAddress) {
                 break;
             case ModResult::NoId: ctx.Reply(v->nick + "'s identity is not proved yet."); break;
             case ModResult::Gone: ctx.Reply(v->nick + " already left."); break;
+            case ModResult::HostsRecord: ctx.Reply(kHostsRecord); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
             default: ctx.Reply(Unmapped("ban", v->nick, r)); break;
         }
@@ -95,6 +99,8 @@ Handler BanHandler(const Ports& p, bool byAddress) {
 Handler UnbanHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        std::string by;
+        if (!MakerOf(ctx, &by)) return;
         std::string word = ctx.texts[0];
         for (char& c : word)
             if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
@@ -106,13 +112,14 @@ Handler UnbanHandler(const Ports& p) {
             return;
         }
         const std::string id8 = ShortId(ids[0]);
-        const ModResult r = p.unban(ids[0].c_str());
+        const ModResult r = p.unban(ids[0].c_str(), by.c_str());
         switch (r) {
             case ModResult::Done:
                 ctx.Reply("Unbanned " + id8 + ".");
                 Record(p.log, ctx, ids[0], std::string(), "/unban " + ids[0]);
                 break;
             case ModResult::NotBanned: ctx.Reply(id8 + " is not banned."); break;
+            case ModResult::HostsRecord: ctx.Reply(kHostsRecord); break;
             case ModResult::NoSession: ctx.Reply(kNoSession); break;
             default: ctx.Reply(Unmapped("unban", id8, r)); break;
         }

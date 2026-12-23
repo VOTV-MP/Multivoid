@@ -32,6 +32,10 @@ void ModerationCases(Checker& check);
 // (commands_cases_mute.cpp), called by RunSelftest.
 void MuteCases(Checker& check);
 
+// The maker each mute and ban command hands its verb, and the reply for a record the host made
+// (commands_cases_makers.cpp), called by RunSelftest.
+void MakerCases(Checker& check);
+
 // The settings commands over fake ports (commands_cases_settings.cpp), called by RunSelftest.
 void SettingsCases(Checker& check);
 

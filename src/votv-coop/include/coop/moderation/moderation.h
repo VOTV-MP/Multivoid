@@ -12,6 +12,9 @@
 // Ban keys: the PROVED player id and an enforceable address (when one was stored: a direct path,
 // never loopback or a relay), both checked at the identity proof through the injected
 // NetHooks::banCheck. Principle 7: policy over a policy-free net layer, which never calls us.
+//
+// A ban and an unban take their maker: the guest's proved id, or "" for the host. A guest changes nothing on a
+// record the host made, and a guest's ban holds the id alone, never an address (coop/moderation/record_maker).
 
 #pragma once
 
@@ -64,9 +67,9 @@ inline PlayerToken TokenFor(int slot, uint16_t playerNo, uint32_t generation) {
 // teleport the host's own body could not take). Same: a teleport whose two ends are one player.
 // NoPosition: a teleport whose destination has no readable position. Seated: a teleport whose subject occupies a
 // seat in the host's own table (a seat is left by the player, never by a move). NotMuted: an unmute
-// of an id that was not muted.
+// of an id that was not muted. HostsRecord: a guest's mute, ban or lift against a record the host made.
 enum class ModResult : uint8_t {
-    Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated, NotMuted
+    Done, NoSession, Gone, NoId, NotBanned, Failed, Same, NoPosition, Seated, NotMuted, HostsRecord
 };
 
 // The reason a kick or a ban carries when none was typed: it rides the close and a ban's record
@@ -133,7 +136,7 @@ ModResult KickPlayerWithReason(const PlayerToken& token, const char* why, coop::
 // NoId if it does but their identity proof has not landed. This is the whole point of the token:
 // a permanent ban is the least reversible thing the host can do, so it must never land on
 // whoever happens to hold the seat now.
-ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress);
+ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress, const char* by);
 
 // Permanently ban a player id nobody seated holds (an offline player, or one never seen here:
 // MTA bans a serial it has not seen). `id` is 32 hex digits, lowered here; NoId for anything
@@ -142,10 +145,10 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
 // seated is kicked (by id only; see the BanPlayer note on MTA's wider IP kick). Who may ban an
 // id with no record is the dispatcher's rule (its GateOffline step: the console only), not this
 // verb's.
-ModResult BanOffline(const char* id, const char* reason, bool byAddress);
+ModResult BanOffline(const char* id, const char* reason, bool byAddress, const char* by);
 
 // Remove a ban. NotBanned for an id that was not banned.
-ModResult Unban(const char* playerId);
+ModResult Unban(const char* playerId, const char* by);
 
 // One end of a teleport: slot 0 is the host (playerNo and generation unused); a slot from 1 is a
 // client, captured the way a PlayerToken is, from one ledger row.

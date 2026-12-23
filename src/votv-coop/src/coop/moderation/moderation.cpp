@@ -132,7 +132,7 @@ ModResult KickPlayerWithReason(const PlayerToken& token, const char* reason, coo
     return ModResult::Done;
 }
 
-ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress) {
+ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress, const char* by) {
     UE_ASSERT_GAME_THREAD("moderation::BanPlayer");
     auto* s = HostSession("ban");
     if (!s) return ModResult::NoSession;
@@ -165,12 +165,17 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
         return ModResult::Gone;
     }
 
-    const std::string address =
-        byAddress ? EnforceableAddress(*s, token.slot, token.generation) : std::string();
+    const std::string address = byAddress && KeepsAddress(by ? by : "")
+                                    ? EnforceableAddress(*s, token.slot, token.generation)
+                                    : std::string();
     // The typed reason rides the close as its text, so the banned player reads it under the code;
     // the constant stands in when none was typed, and is what the record stores.
     const std::string why = ReasonOr(reason, kBanDefaultReason);
-    if (!coop::ban_list::Add(id.c_str(), nick, address.c_str(), why.c_str())) return ModResult::NoId;
+    switch (coop::ban_list::Add(id.c_str(), nick, address.c_str(), why.c_str(), by)) {
+        case RecordWrite::Done: break;
+        case RecordWrite::HostsRecord: return ModResult::HostsRecord;
+        case RecordWrite::Nothing: return ModResult::NoId;
+    }
     // Accepted window: the banned player's re-proof over a second connection, whose ban check
     // ran on the net thread just before the Add above, is seated for this session. MTA has
     // none: its join packets are queued by the sync thread and handled on the main thread
@@ -187,7 +192,7 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
     return ModResult::Done;
 }
 
-ModResult BanOffline(const char* id, const char* reason, bool byAddress) {
+ModResult BanOffline(const char* id, const char* reason, bool byAddress, const char* by) {
     UE_ASSERT_GAME_THREAD("moderation::BanOffline");
     auto* s = HostSession("offline ban");
     if (!s) return ModResult::NoSession;
@@ -196,12 +201,16 @@ ModResult BanOffline(const char* id, const char* reason, bool byAddress) {
     const bool known = coop::seen_players::FindByGuid(guid.c_str(), e);
     // The record's last address, only when it can name one machine: an old record's "::" or
     // loopback is dropped. An id with no record is banned by id alone.
-    const std::string address =
-        (known && byAddress && coop::ban_list::IsBannableAddress(e.ip)) ? std::string(e.ip)
-                                                                        : std::string();
+    const std::string address = (known && byAddress && KeepsAddress(by ? by : "") &&
+                                 coop::ban_list::IsBannableAddress(e.ip))
+                                    ? std::string(e.ip)
+                                    : std::string();
     const std::string why = ReasonOr(reason, kBanDefaultReason);
-    if (!coop::ban_list::Add(guid.c_str(), known ? e.nick : "", address.c_str(), why.c_str()))
-        return ModResult::NoId;
+    switch (coop::ban_list::Add(guid.c_str(), known ? e.nick : "", address.c_str(), why.c_str(), by)) {
+        case RecordWrite::Done: break;
+        case RecordWrite::HostsRecord: return ModResult::HostsRecord;
+        case RecordWrite::Nothing: return ModResult::NoId;
+    }
     UE_LOGI("moderation: offline-banned '%s' (id %.8s..., address %s)",
             ue_wrap::log::Name(known ? e.nick : "").c_str(), guid.c_str(), address.empty() ? "not enforced" : ue_wrap::log::Addr(address).c_str());
     // A matching player still seated goes too. MTA's AddBan also kicks every seated player
@@ -221,10 +230,15 @@ ModResult BanOffline(const char* id, const char* reason, bool byAddress) {
     return ModResult::Done;
 }
 
-ModResult Unban(const char* playerId) {
+ModResult Unban(const char* playerId, const char* by) {
     UE_ASSERT_GAME_THREAD("moderation::Unban");
     if (!HostSession("unban")) return ModResult::NoSession;
-    return coop::ban_list::Remove(playerId) ? ModResult::Done : ModResult::NotBanned;
+    switch (coop::ban_list::Remove(playerId, by)) {
+        case RecordWrite::Done: return ModResult::Done;
+        case RecordWrite::HostsRecord: return ModResult::HostsRecord;
+        case RecordWrite::Nothing: break;
+    }
+    return ModResult::NotBanned;
 }
 
 ModResult TeleportPlayerTo(const TeleportEnd& subject, const TeleportEnd& dest) {
