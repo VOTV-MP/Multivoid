@@ -535,9 +535,21 @@ msgstr ""
 msgid "(your server)"
 msgstr ""
 
+#: src/ui/moderation_window.cpp
+msgid "1 day"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "1 hour"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_items.cpp
 #, c-format
 msgid "1 to %d"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "10 minutes"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -733,11 +745,11 @@ msgstr ""
 msgid "Already starting..."
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Also refuse their address"
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr ""
 
@@ -825,7 +837,7 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -837,16 +849,16 @@ msgstr ""
 msgid "Bad food is thrown to you; do not eat it."
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Ban"
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, c-format
 msgid "Ban %s?"
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Ban this player?"
 msgstr ""
 
@@ -1325,6 +1337,10 @@ msgstr ""
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr ""
 
+#: src/ui/moderation_window.cpp
+msgid "For how long"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr ""
@@ -1764,6 +1780,15 @@ msgstr ""
 msgid "Multivoid: the multiplayer screen could not be built."
 msgstr ""
 
+#: src/ui/moderation_window.cpp
+#, c-format
+msgid "Mute %s?"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Mute for everyone"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
 msgstr ""
@@ -1774,6 +1799,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "Mute this player?"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1935,6 +1964,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Nobody has been here before."
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "Nobody hears them or reads their chat."
 msgstr ""
 
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
@@ -2258,7 +2291,7 @@ msgstr ""
 msgid "Reason"
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Reason (optional)"
 msgstr ""
 
@@ -2559,8 +2592,12 @@ msgstr ""
 msgid "Showing the %s server list."
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Shown to them and in the Banned list."
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "Shown to them."
 msgstr ""
 
 #: src/ui/server_browser_filter.cpp
@@ -3341,7 +3378,7 @@ msgstr ""
 msgid "The world clock is not available yet"
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
 msgstr ""
 
@@ -3362,7 +3399,7 @@ msgstr ""
 msgid "They are not tested in co-op."
 msgstr ""
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "They are refused whenever they come back, until you unban them."
 msgstr ""
 
@@ -3587,6 +3624,10 @@ msgstr ""
 
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "Until someone lifts it"
 msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
@@ -3856,6 +3897,10 @@ msgstr ""
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "You are muted until someone lifts it: %s"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You are muted: nobody hears you"
 msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp
@@ -4184,6 +4229,10 @@ msgstr ""
 msgid "muted for you"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "muted on this server"
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 msgid "muting the microphone"
 msgstr ""
@@ -4349,6 +4398,11 @@ msgstr ""
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"
 msgid "Join by code"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgctxt "button"
+msgid "Mute"
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp

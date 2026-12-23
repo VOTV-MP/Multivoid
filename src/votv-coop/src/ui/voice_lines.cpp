@@ -6,7 +6,9 @@
 
 #include "coop/config/config.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
+#include "coop/player/roster_ledger.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/game_icons.h"
@@ -49,7 +51,7 @@ constexpr int kMaxRows = coop::players::kMaxPeers;         // every other player
 static_assert(kMaxRows <= 32, "Key::radio holds a bit per slot");
 
 // The player's own line, none while there is nothing to say about his voice.
-enum class Own : uint8_t { None, Muted, NoMic, Whisper, Radio, Talk };
+enum class Own : uint8_t { None, Muted, NoMic, ServerMuted, Whisper, Radio, Talk };
 
 // What a look reduces the voice to. The screen is written only when it changes.
 struct Key {
@@ -176,6 +178,7 @@ const char* OwnText(Own own) {
     switch (own) {
         case Own::Muted:   return l10n::T("Your microphone is muted");
         case Own::NoMic:   return l10n::T("No microphone");
+        case Own::ServerMuted: return l10n::T("You are muted: nobody hears you");
         case Own::Whisper: return l10n::T("You (whisper)");
         case Own::Radio:   return l10n::T("You (radio)");
         case Own::Talk:    return l10n::T("You");
@@ -206,9 +209,8 @@ bool Write(const Key& key) {
             if (!Put(n++, line, GI::Icon::Speaking)) return false;
         }
     }
-    if (key.own != Own::None &&
-        !Put(n++, OwnText(key.own), key.own == Own::Muted || key.own == Own::NoMic ? GI::Icon::Muted : GI::Icon::Speaking))
-        return false;
+    const bool silent = key.own == Own::Muted || key.own == Own::NoMic || key.own == Own::ServerMuted;
+    if (key.own != Own::None && !Put(n++, OwnText(key.own), silent ? GI::Icon::Muted : GI::Icon::Speaking)) return false;
     for (int i = n; i < g_built; ++i) {
         if (!g_rows[i].up) continue;
         E::SetWidgetVisibility(g_rows[i].box, kCollapsed);
@@ -218,21 +220,30 @@ bool Write(const Key& key) {
     return true;
 }
 
+// Whether the host muted this player on this server: the roster's flag for the local slot.
+bool OwnRowMuted() {
+    return coop::roster_ledger::Get(coop::players::Registry::Get().LocalPeerId()).mutedOnServer;
+}
+
 Own OwnNow() {
     if (VC::Muted()) return Own::Muted;
     if (VC::TalkKeyHeldWithoutMicrophone()) return Own::NoMic;
+    Own talking = Own::None;
     switch (VC::LocalHudIcon()) {
-        case VC::VoiceIcon::Whispering: return Own::Whisper;
-        case VC::VoiceIcon::Radio:      return Own::Radio;
-        case VC::VoiceIcon::Talking:    return Own::Talk;
+        case VC::VoiceIcon::Whispering: talking = Own::Whisper; break;
+        case VC::VoiceIcon::Radio:      talking = Own::Radio; break;
+        case VC::VoiceIcon::Talking:    talking = Own::Talk; break;
         default:                        return Own::None;
     }
+    // A muted player's client still captures and sends; the host drops the frames, so the line says nobody hears.
+    return OwnRowMuted() ? Own::ServerMuted : talking;
 }
 
 // [dev] The red arm of coop/dev/voice_lines_drill: a line a voice raised stays after the voice stops. Read once.
 Own RedKept(Own now, Own before) {
     static const bool red = CF::ResolveEnum(::coop::config_registry::rows::voice_lines_drill) == "red";
-    const bool voice = before == Own::Talk || before == Own::Whisper || before == Own::Radio;
+    const bool voice =
+        before == Own::Talk || before == Own::Whisper || before == Own::Radio || before == Own::ServerMuted;
     return red && now == Own::None && voice ? before : now;
 }
 

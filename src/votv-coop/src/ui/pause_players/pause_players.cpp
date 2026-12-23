@@ -17,7 +17,7 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "l10n/l10n.h"
-#include "ui/ban_window.h"
+#include "ui/moderation_window.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_footer.h"
@@ -205,7 +205,7 @@ void OnSkin(int slot, const std::string& skin) {
 // The model side of the close work, safe when the widgets are gone: the ban window down, the per-open observers off and the
 // pick dropped.
 void CloseModelWork() {
-    ui::ban_window::Close("the page closed");
+    ui::moderation_window::Close("the page closed");
     ui::skin_thumbs::Hidden();
     coop::roster::SetRowObserver(nullptr);
     coop::voice_chat::SetMicObserver(nullptr);
@@ -504,7 +504,7 @@ static void CaptureEnd() {
 void OnSessionEnd() {
     Validate();
     ui::world_rules_window::Close("session end");
-    ui::ban_window::Close("session end");
+    ui::moderation_window::Close("session end");
     detail::ShowButton(false);
     if (!dev::Red("sessionend")) ClosePage("session end");   // the drill's red: the switcher is not handed back
     M::Clear();

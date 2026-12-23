@@ -449,7 +449,7 @@ connections one address may open in a window (sixteen per thirty seconds by defa
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
 The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` --
-which the Players page runs for the host -- and `/mute` and `/unmute` ([voice-and-chat.md](voice-and-chat.md#the-mute)).
+which the Players page runs for the host, as it does `/mute` and `/unmute` ([voice-and-chat.md](voice-and-chat.md#the-mute)).
 A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the
 server's permission files (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`,
 LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players

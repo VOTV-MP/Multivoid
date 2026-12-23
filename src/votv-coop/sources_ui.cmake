@@ -15,7 +15,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/overlay_backend_dx12_capture.cpp
     src/ui/overlay_backend_vk.cpp
     src/ui/overlay_backend_vk_frame.cpp
-    src/ui/ban_window.cpp
+    src/ui/moderation_window.cpp
     src/ui/bug_report_window.cpp
     src/ui/world_rules_window.cpp
     src/ui/link_format.cpp

@@ -220,8 +220,9 @@ where it is and says when new messages are below. The text size is the player's 
 
 The voice lines stand in the lower left corner, above the vitals: each other player heard over the radio (`Vesna (radio)`,
 in slot order), then the player's own, only while it is true: `You`, `You (whisper)`, `You (radio)`, `Your microphone is
-muted`, or `No microphone` while a talk key is held and no microphone opened. One of the game's icons stands before each
-line. Nothing shows with nobody connected, under the pause menu or while nothing is said.
+muted`, `No microphone` while a talk key is held and no microphone opened, or `You are muted: nobody hears you` while a
+player the host has muted talks. One of the game's icons stands before each line. Nothing shows with nobody connected,
+under the pause menu or while nothing is said.
 
 With Show network stats on (Settings > Multiplayer: Interface, off by default), three lines stand in the lower right corner
 while another player is connected and the pause menu is closed: the ping and the share of packets lost (on the host, the
@@ -239,11 +240,17 @@ A card per player (nickname in its colour, skin picture, link and ping) lists th
 number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow
 (teleport to, bring here, kick, ban, and for the host restore vitals and cremate); a button never acts on the viewer's own
 row. Ban opens a window that asks before it acts: a reason, and whether the player's address is refused too
-(`ui/ban_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would
-(`tp #<n>`, `tphere #<n>`, `kick #<n>`, `ban` or `banid`, `cremate #<n>`), and the host's reply shows under the buttons. Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
+(`ui/moderation_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would
+(`tp #<n>`, `tphere #<n>`, `kick #<n>`, `ban` or `banid`, `cremate #<n>`), and the host's reply shows under the buttons.
+Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
 Show, Copy and New code, and a switch for whether the game is listed `[?]`. While the game listens on a port (Open port,
 or Automatic fallen back to hosting by address) the host also reads the port to open, with a Copy that puts the number
 alone on the clipboard and, unlike the code's, leaves it there `[?]`.
+
+Under **Mute for me**, a viewer who holds `multivoid.mute` has **Mute for everyone** for another player who is not the
+host. Ticking it opens the same window with a reason and "For how long" (10 minutes, the default, then 1 hour, 1 day or
+until someone lifts it) and sends `mute` with that length; unticking it sends `unmute`. The check follows the roster's
+flag alone, never the press, and the card of a muted player reads `muted on this server` for everyone `[?]`.
 
 Under the picked player's buttons the host also has **Bring everyone here** and **Restore everyone's vitals**, disabled while
 nobody else plays `[?]`.

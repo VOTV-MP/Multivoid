@@ -33,6 +33,7 @@ struct Entry {
     bool micMuted = false;
     bool micMissing = false;    // the own row only: voice is on and no microphone opened
     bool voiceDisabled = false;
+    bool muted = false;         // the host muted this player on this server (the roster row's flag)
 };
 
 // What a change did. Row: one entry's fields moved, `rank` is its place. Rank: a row appeared, went or was replaced, so the

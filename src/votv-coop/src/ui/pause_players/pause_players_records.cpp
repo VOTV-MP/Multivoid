@@ -7,7 +7,7 @@
 #include "coop/moderation/seen_players.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/ban_window.h"
+#include "ui/moderation_window.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_row_list.h"
 #include "ui/native_screen.h"
@@ -343,7 +343,7 @@ void OnActionClicked(void* widget, void*) {
     const Record* const r = Picked();
     if (!r) return;
     if (widget == g_w.ban && g_tab == Tab::Seen && !r->banned) {
-        ui::ban_window::Target t;
+        ui::moderation_window::Target t;
         t.who = r->id;
         t.nick = r->nick;
         t.address = coop::moderation::AddressStateOfRecord(r->id.c_str());

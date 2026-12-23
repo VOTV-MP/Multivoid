@@ -434,9 +434,18 @@ msgstr "[[(you)]]"
 msgid "(your server)"
 msgstr "[[(your server)]]"
 
+msgid "1 day"
+msgstr "[[1 day]]"
+
+msgid "1 hour"
+msgstr "[[1 hour]]"
+
 #, c-format
 msgid "1 to %d"
 msgstr "[[1 to %d]]"
+
+msgid "10 minutes"
+msgstr "[[10 minutes]]"
 
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
 msgstr "[[A UFO drops a body at another spot; a kerfur may lose a part while it is there.]]"
@@ -1033,6 +1042,9 @@ msgstr "[[For Open port games: the host's address, or address:port.]]"
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "[[For everyone in the games you host. Reset all does not change these.]]"
 
+msgid "For how long"
+msgstr "[[For how long]]"
+
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr "[[For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these.]]"
 
@@ -1365,6 +1377,13 @@ msgstr "[[Multivoid replaces other players' names, addresses and written text in
 msgid "Multivoid: the multiplayer screen could not be built."
 msgstr "[[Multivoid: the multiplayer screen could not be built.]]"
 
+#, c-format
+msgid "Mute %s?"
+msgstr "[[Mute %s?]]"
+
+msgid "Mute for everyone"
+msgstr "[[Mute for everyone]]"
+
 msgid "Mute for me"
 msgstr "[[Mute for me]]"
 
@@ -1373,6 +1392,9 @@ msgstr "[[Mute microphone]]"
 
 msgid "Mute my microphone"
 msgstr "[[Mute my microphone]]"
+
+msgid "Mute this player?"
+msgstr "[[Mute this player?]]"
 
 msgid "My microphone boost"
 msgstr "[[My microphone boost]]"
@@ -1494,6 +1516,9 @@ msgstr "[[No sound output found: you can't hear other players' voices.]]"
 
 msgid "Nobody has been here before."
 msgstr "[[Nobody has been here before.]]"
+
+msgid "Nobody hears them or reads their chat."
+msgstr "[[Nobody hears them or reads their chat.]]"
 
 msgid "None"
 msgstr "[[None]]"
@@ -1973,6 +1998,9 @@ msgstr "[[Showing the %s server list.]]"
 
 msgid "Shown to them and in the Banned list."
 msgstr "[[Shown to them and in the Banned list.]]"
+
+msgid "Shown to them."
+msgstr "[[Shown to them.]]"
 
 msgid "Shows servers that ask for a password."
 msgstr "[[Shows servers that ask for a password.]]"
@@ -2749,6 +2777,9 @@ msgstr "[[Unstuck]]"
 msgid "Untested game version"
 msgstr "[[Untested game version]]"
 
+msgid "Until someone lifts it"
+msgstr "[[Until someone lifts it]]"
+
 msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
 msgstr "[[Update check off (Settings > Multiplayer: Connection > Online services)]]"
 
@@ -2955,6 +2986,9 @@ msgstr "[[You are muted until someone lifts it.]]"
 #, c-format
 msgid "You are muted until someone lifts it: %s"
 msgstr "[[You are muted until someone lifts it: %s]]"
+
+msgid "You are muted: nobody hears you"
+msgstr "[[You are muted: nobody hears you]]"
 
 msgid "You are not holding a toolgun"
 msgstr "[[You are not holding a toolgun]]"
@@ -3205,6 +3239,9 @@ msgstr "[[multivoid.ini was not changed: writing it failed.]]"
 msgid "muted for you"
 msgstr "[[muted for you]]"
 
+msgid "muted on this server"
+msgstr "[[muted on this server]]"
+
 msgid "muting the microphone"
 msgstr "[[muting the microphone]]"
 
@@ -3331,6 +3368,10 @@ msgstr "[[Join by IP]]"
 msgctxt "button"
 msgid "Join by code"
 msgstr "[[Join by code]]"
+
+msgctxt "button"
+msgid "Mute"
+msgstr "[[Mute]]"
 
 msgctxt "button"
 msgid "Open Settings"

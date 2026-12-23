@@ -533,10 +533,22 @@ msgstr "（你）"
 msgid "(your server)"
 msgstr "（你的服务器）"
 
+#: src/ui/moderation_window.cpp
+msgid "1 day"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "1 hour"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_items.cpp
 #, fuzzy, c-format
 msgid "1 to %d"
 msgstr "1 到 %d"
+
+#: src/ui/moderation_window.cpp
+msgid "10 minutes"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -781,12 +793,12 @@ msgstr "已在其中"
 msgid "Already starting..."
 msgstr "正在启动..."
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "同时拒绝其地址"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "同时拒绝从同一地址连接的任何人——共用路由器或网络提供商地址的人也会被拒绝。这只对未经中继的玩家有效；经中继的玩家只按身份拒绝。"
@@ -896,7 +908,7 @@ msgstr "请将它附到你在 GitHub 上的问题中。"
 msgid "Automatic"
 msgstr "自动"
 
-#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -911,17 +923,17 @@ msgstr "底框"
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "有坏食物扔给你；别吃。"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Ban"
 msgstr "封禁"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy, c-format
 msgid "Ban %s?"
 msgstr "封禁 %s？"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Ban this player?"
 msgstr "封禁这名玩家？"
@@ -1515,6 +1527,10 @@ msgstr "用于开放端口的游戏：房主的地址，或 地址:端口。"
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "对你创建的游戏中的所有人生效。「全部重置」不会更改这些设置。"
 
+#: src/ui/moderation_window.cpp
+msgid "For how long"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 #, fuzzy
 #| msgid "You decide these for your game. A change applies at once unless its description says otherwise. Reset all does not change these."
@@ -2064,6 +2080,15 @@ msgstr "Multivoid 会在自己的日志中替换其他玩家的名字、地址�
 msgid "Multivoid: the multiplayer screen could not be built."
 msgstr "Multivoid:无法构建多人游戏界面。"
 
+#: src/ui/moderation_window.cpp
+#, c-format
+msgid "Mute %s?"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Mute for everyone"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
 msgstr "为我静音"
@@ -2076,6 +2101,10 @@ msgstr "静音麦克风"
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
 msgstr "静音我的麦克风"
+
+#: src/ui/moderation_window.cpp
+msgid "Mute this player?"
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2276,6 +2305,10 @@ msgstr "未找到音频输出设备：你听不到其他玩家的声音。"
 #, fuzzy
 msgid "Nobody has been here before."
 msgstr "还没有人来过。"
+
+#: src/ui/moderation_window.cpp
+msgid "Nobody hears them or reads their chat."
+msgstr ""
 
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -2679,7 +2712,7 @@ msgstr "电台按键说话"
 msgid "Reason"
 msgstr "原因"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Reason (optional)"
 msgstr "原因（可选）"
@@ -3047,10 +3080,14 @@ msgstr "显示 %2$d 个中的 %1$d 个；请缩小搜索范围"
 msgid "Showing the %s server list."
 msgstr "正在显示 %s 服务器列表。"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Shown to them and in the Banned list."
 msgstr "会显示给该玩家，也会显示在封禁列表中。"
+
+#: src/ui/moderation_window.cpp
+msgid "Shown to them."
+msgstr ""
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
@@ -4025,7 +4062,7 @@ msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。
 msgid "The world clock is not available yet"
 msgstr "世界时钟暂不可用"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "这里不知道该玩家的地址，因此只拒绝其玩家 ID。"
@@ -4050,7 +4087,7 @@ msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张�
 msgid "They are not tested in co-op."
 msgstr "它们未在联机中测试过。"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, fuzzy
 msgid "They are refused whenever they come back, until you unban them."
 msgstr "在你解除封禁之前，该玩家每次回来都会被拒绝。"
@@ -4328,6 +4365,10 @@ msgstr "脱困"
 #, fuzzy
 msgid "Untested game version"
 msgstr "未测试的游戏版本"
+
+#: src/ui/moderation_window.cpp
+msgid "Until someone lifts it"
+msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
 #, fuzzy
@@ -4666,6 +4707,10 @@ msgstr ""
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "You are muted until someone lifts it: %s"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You are muted: nobody hears you"
 msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp
@@ -5054,6 +5099,10 @@ msgstr "multivoid.ini 未被修改：写入失败。"
 msgid "muted for you"
 msgstr "已为你静音"
 
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "muted on this server"
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "muting the microphone"
@@ -5256,6 +5305,11 @@ msgstr "通过 IP 加入"
 msgctxt "button"
 msgid "Join by code"
 msgstr "通过加入码加入"
+
+#: src/ui/moderation_window.cpp
+msgctxt "button"
+msgid "Mute"
+msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 #, fuzzy

@@ -92,8 +92,8 @@ frame of theirs decoded within the last quarter second; mute, disabled and whisp
 states relayed on change. A developer flag replaces the microphone with a test tone.
 
 The player's own voice shows as a line in the lower left corner, above the vitals (`ui/voice_lines`): `You`, `You
-(whisper)`, `You (radio)`, `Your microphone is muted`, or `No microphone` while a talk key is held and no microphone
-opened. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
+(whisper)`, `You (radio)`, `Your microphone is muted`, `No microphone` while a talk key is held and no microphone
+opened, or `You are muted: nobody hears you` while a player the host has muted talks. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
 with no microphone has no capture thread to read the key, so the game thread reads it (`coop/voice/voice_chat`).
 A player whose microphone did not open, or whose sound output did not (only the own-device path, with
 `voice.through_game` off, can fail so), is told in the feed, each once per run of the game `[?]`.
@@ -135,7 +135,11 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 A mute silences one player for everyone. From that moment their chat lines and their voice reach nobody, the host
 included; voice already on its way, some tens of milliseconds, still plays. The muted player is told, in their own
 language, for how long and why. A line they still type is answered that it was not sent, and when the time runs out
-or the mute is lifted they are told at once. Everyone's roster says the player is muted on this server.
+or the mute is lifted they are told at once. Everyone's roster says the player is muted on this server, and their card
+on the Players page reads so.
+
+A host, or a friend who holds `multivoid.mute`, can also mute from the Players page: the check **Mute for everyone** under
+**Mute for me** opens a window for the reason and the length, and unticking it lifts the mute ([ui.md](ui.md)).
 
 Two commands run it, for the host and for a friend who holds `multivoid.mute`.
 `/mute <who> [duration] [reason...]` takes a name, a number or a player id; a full 32-character id reaches a player who

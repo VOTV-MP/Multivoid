@@ -5,7 +5,7 @@
 // picked the buttons this viewer could be offered show greyed (disabled). A press sends a command line through
 // command_sync::Submit (the vitals refill is a direct call), aimed at the picked player's number read at the press from the
 // model's current row. The UI judges nothing: the host's own check decides and its reply comes back to the reply line.
-// Ban... opens the ban window (ui/ban_window), which asks before it sends. The crematorium needs two presses: the first
+// Ban... opens the ban window (ui/moderation_window), which asks before it sends. The crematorium needs two presses: the first
 // arms the picked player's number; any other press, a pick change, the close, or the picked player's row going or being
 // taken by another player drops the arm. A change of the row's ping or mic does not.
 // The host's Ban and Unban, from this band or from the record lists, say what became of them in words on the reply line.
@@ -23,7 +23,7 @@
 #include "coop/session/teleport_client.h"
 #include "l10n/l10n.h"
 #include "coop/text/utf8_codec.h"
-#include "ui/ban_window.h"
+#include "ui/moderation_window.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/pause_players/pause_players_cache.h"
@@ -170,18 +170,13 @@ void OnUnbanAnswer(std::string_view line) {
     ShowReply(n < 0 ? std::wstring() : Wide(said));
 }
 
-// The ban's question for the picked row. A host names the player by the proved id and knows whether an address can be
-// refused; a guest knows neither, so it names the row's number and leaves the address to the host.
-void AskBanOfRow(const M::Entry& e, const std::string& number) {
-    ui::ban_window::Target t;
+// The ban's question for the picked row. A host knows whether an address can be refused; a guest does not, so it leaves
+// the address to the host.
+void AskBanOfRow(const M::Entry& e) {
+    ui::moderation_window::Target t;
     t.nick = e.nick;
-    if (M::ViewerIsHost()) {
-        t.who = coop::moderation::ProvedIdOf(e.slot, e.playerNo);
-        t.address = coop::moderation::AddressStateOf(e.slot);
-    } else {
-        t.address = coop::moderation::AddressState::HostDecides;
-    }
-    if (t.who.empty()) t.who = number;   // the command judges what the number names
+    t.who = CommandWordOf(e.slot, e.playerNo);
+    t.address = M::ViewerIsHost() ? coop::moderation::AddressStateOf(e.slot) : coop::moderation::AddressState::HostDecides;
     AskBan(std::move(t));
 }
 
@@ -204,7 +199,7 @@ void OnBandClicked(void* widget, void*) {
     case kRestore:
         if (!e->synthetic) coop::dev::restore_vitals::RestoreFor(e->slot);
         break;
-    case kBan:    AskBanOfRow(*e, target); break;
+    case kBan:    AskBanOfRow(*e); break;
     case kCremate:
         if (wasCremate || dev::Red("armtwice_crem")) coop::command_sync::Submit("cremate " + target);
         else g_armCremate = e->playerNo;
@@ -277,13 +272,18 @@ bool BuildBand(void* column, void* donorBtn, bool host) {
     return true;
 }
 
-void AskBan(ui::ban_window::Target target) {
+std::string CommandWordOf(int slot, unsigned short playerNo) {
+    const std::string id = M::ViewerIsHost() ? coop::moderation::ProvedIdOf(slot, playerNo) : std::string();
+    return id.empty() ? "#" + std::to_string(playerNo) : id;   // the command judges what the number names
+}
+
+void AskBan(ui::moderation_window::Target target) {
     // A guest's command is answered by the host later, on the reply's usual way.
     if (M::ViewerIsHost()) {
         g_asked = Asked{target.who, target.nick};
         target.answer = &OnBanAnswer;
     }
-    ui::ban_window::Open(target);
+    ui::moderation_window::Open(target);
 }
 
 void SubmitUnban(const std::string& id, const std::string& nick) {

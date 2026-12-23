@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <string>
 
-namespace ui::ban_window { struct Target; }   // ui/ban_window.h
+namespace ui::moderation_window { struct Target; }   // ui/moderation_window.h
 
 namespace ui::pause_players {
 
@@ -59,8 +59,11 @@ void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four col
 // the page's ban and unban with their answers.
 bool BuildBand(void* column, void* donorBtn, bool host);   // the host's has the buttons for everyone under it
 bool BuildReplyLine(void* column);
-// The ban's question (ui/ban_window) for `target`. A host's answer is said on the reply line in words that name its nick.
-void AskBan(ui::ban_window::Target target);
+// The ban's question (ui/moderation_window) for `target`. A host's answer is said on the reply line in words that name its nick.
+void AskBan(ui::moderation_window::Target target);
+// The command's word for the player in `slot` numbered `playerNo`: for a host their proved id, else (and for a guest, who
+// knows no ids) "#<n>". Either names one player, however many share a nick.
+std::string CommandWordOf(int slot, unsigned short playerNo);
 // The host unbans `id`; the reply line says so, naming `nick`, or reads the command's own line.
 void SubmitUnban(const std::string& id, const std::string& nick);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role

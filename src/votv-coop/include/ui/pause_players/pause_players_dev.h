@@ -108,6 +108,7 @@ struct VolumeView {
     void* voiceHead = nullptr;   // the sub-head above the volume row
     void* volumeBox = nullptr;   // the horizontal box holding the game's row and the percent text
     void* muteBox = nullptr;
+    void* everyone = nullptr;    // the "Mute for everyone" check, null while its row is not shown
     void* row = nullptr;         // the game's uicomp_settingsSlot_C
     void* slider = nullptr;      // its slider_v_flo, a USlider
     void* valueBox = nullptr;    // its textbox_value, which the page keeps collapsed

@@ -1,19 +1,25 @@
 // ui/pause_players/pause_players_details.cpp -- the Players page's details column. See ui/pause_players/pause_players.h.
 //
 // Shown while a player is picked: their name, the connection, ping and skin, and "Their voice, for you": a volume and a mute
-// that are the viewer's alone (voice_chat::SetSlotVolume, no host, no wire). On the viewer's own row it is "Your voice", with one
-// check that mutes the microphone for everyone (voice_chat::SetMuted). The volume is the game's own settings row
+// that are the viewer's alone (voice_chat::SetSlotVolume, no host, no wire), and under them "Mute for everyone", the host's
+// mute of chat and voice, for a viewer who holds that right. That check shows the roster row's flag and nothing else: a press
+// opens the mute window or sends `unmute`, and the row repaints it when the host has changed it. On the viewer's own row it
+// is "Your voice", with one check that mutes the microphone for everyone (voice_chat::SetMuted). The volume is the game's own settings row
 // (uicomp_settingsSlot_C, its float-slider kind) made the way ui/mod_settings makes its rows, so it looks and sounds like the
 // game's; its value box is collapsed, since a typed value moves the slider by SetValue, which broadcasts nothing, and the
 // volume would never reach the voice. The page shows the percent in its own text.
 
 #include "ui/pause_players/pause_players.h"
 
+#include "coop/commands/command_sync.h"
+#include "coop/permissions/grants_core.h"
+#include "coop/session/local_grants.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "l10n/l10n.h"
 #include "ui/link_format.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/moderation_window.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/pause_players/pause_players_cache.h"
@@ -74,6 +80,9 @@ struct Widgets {
     void* muteLabel = nullptr;
     void* mute      = nullptr;   // the check button (the kit's)
     void* muteImage = nullptr;   // what SetCheck paints
+    void* everyoneBox = nullptr;     // "Mute for everyone": its row, check button and picture
+    void* everyone = nullptr;
+    void* everyoneImage = nullptr;
     void* desc = nullptr;
 };
 Widgets g_w;
@@ -86,6 +95,8 @@ struct Held {
     int                         voiceVis = -1;    // the sub-head and the mute row
     int                         volumeVis = -1;
     int                         checked = -1;
+    int                         everyoneVis = -1;
+    int                         everyoneChecked = -1;
     int                         slot = -1;
     float                       volume = -1.f;
     std::optional<std::wstring> title, connection, ping, skin, percent, voiceHead, muteLabel, desc;
@@ -115,10 +126,22 @@ const M::Entry* OwnVoice() {
     return (e && e->isLocal && !e->voiceDisabled && !e->micMissing) ? e : nullptr;
 }
 
+// The picked row the viewer may mute for everyone: another real player, not the host, and the viewer holds the right.
+const M::Entry* MuteTarget() {
+    const M::Entry* e = VoiceTarget();
+    return e && !e->isHost && coop::session::local_grants::Has(coop::permissions::grants::Projected::Mute) ? e : nullptr;
+}
+
 void ShowChecked(bool on) {
     if (g_held.checked == (on ? 1 : 0)) return;
     NR::SetCheck(g_w.muteImage, on);
     g_held.checked = on ? 1 : 0;
+}
+
+void ShowEveryoneChecked(bool on) {
+    if (g_held.everyoneChecked == (on ? 1 : 0)) return;
+    NR::SetCheck(g_w.everyoneImage, on);
+    g_held.everyoneChecked = on ? 1 : 0;
 }
 
 void ShowVolume(float v) {
@@ -172,7 +195,27 @@ void OnMuteClicked(void*, void*) {
     pool::RowList().RebindRank(M::PickedRank());
 }
 
-// The row's value box takes a typed number, and its commit moves the slider with SetValue, which does not broadcast: a typed volume
+// A press asks and paints nothing: the row's flag is the host's and repaints the check when it has changed.
+void OnEveryoneClicked(void*, void*) {
+    if (!page_state::PageShown()) return;
+    const M::Entry* e = MuteTarget();
+    if (!e) return;
+    ShowReply(L"");
+    BandClearArms();   // another press
+    const std::string who = CommandWordOf(e->slot, e->playerNo);
+    if (e->muted) {
+        coop::command_sync::Submit("unmute " + who);
+    } else {
+        ui::moderation_window::Target t;
+        t.kind = ui::moderation_window::Kind::Mute;
+        t.who = who;
+        t.nick = e->nick;
+        ui::moderation_window::Open(t);
+    }
+    BandRefresh();
+}
+
+// The row's value box takes a typed number,and its commit moves the slider with SetValue, which does not broadcast: a typed volume
 // would never reach the voice, so the box stays collapsed. The row shows it from beginCalc only (uicomp_settingsSlot.cpp:2246, the
 // one SetVisibility in the class: visible for variableType 0 or 2), and beginCalc is also the row's Construct, which runs when the
 // page's Slate tree is first built, after our build-time collapse. upd and the hover and commit handlers never touch the
@@ -266,6 +309,19 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn) {
     }
     g_w.muteBox = muteFrame;
 
+    void* everyoneFrame = nullptr;
+    void* const everyoneHb = kit::FramedRow(col, NS::RowBg(), &everyoneFrame);
+    if (!everyoneHb || !NS::AddText(everyoneHb, Wide(l10n::T("Mute for everyone")).c_str(), 12, NS::Text(), NS::kJustLeft, 1.f))
+        return false;
+    NR::Row everyoneRow;
+    everyoneRow.controls = everyoneHb;
+    g_w.everyone = NR::BuildCheckButton(everyoneRow, &g_w.everyoneImage);
+    if (!g_w.everyone || !WC::BindClicked(g_w.everyone, &OnEveryoneClicked)) {
+        UE_LOGE("pause_players: the mute for everyone check did not build or bind");
+        return false;
+    }
+    g_w.everyoneBox = everyoneFrame;
+
     // The description pane sits at the bottom: a spacer takes the rest of the column above it.
     void* const spacer = NS::Spawn(L"SizeBox", col);
     if (spacer) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
@@ -304,6 +360,9 @@ void DetailsRefresh() {
     cache::PutText(g_w.voiceHeadText, g_held.voiceHead, Wide(own ? l10n::T("Your voice") : l10n::T("Their voice, for you")));
     cache::PutText(g_w.muteLabel, g_held.muteLabel, Wide(own ? l10n::T("Mute my microphone") : l10n::T("Mute for me")));
     if (own) ShowChecked(own->micMuted);
+    const M::Entry* everyone = MuteTarget();
+    cache::PutVisible(g_w.everyoneBox, g_held.everyoneVis, everyone ? 0 : 1);
+    if (everyone) ShowEveryoneChecked(everyone->muted);
     if (voice) {
         const float v = coop::voice_chat::SlotVolume(voice->slot);
         // The slider moves when the picked slot or its volume did: SetValue and the game's `upd` are not free, and a ping
@@ -347,6 +406,7 @@ void VolumeStateNow(dev::VolumeView& out) {
     out.voiceHead = g_w.voiceHead;
     out.volumeBox = g_w.volumeBox;
     out.muteBox = g_w.muteBox;
+    out.everyone = g_held.everyoneVis == 0 ? g_w.everyone : nullptr;
     out.row = g_w.volumeRow;
     out.slider = g_w.slider;
     out.valueBox = g_w.valueBox;
@@ -359,7 +419,7 @@ void VolumeStateNow(dev::VolumeView& out) {
 }
 
 void ForgetDetails() {
-    for (void* b : {g_w.mute, g_w.slider})
+    for (void* b : {g_w.mute, g_w.everyone, g_w.slider})
         if (b) WC::Unbind(b);
     ForgetRightRow();
     g_w = Widgets{};

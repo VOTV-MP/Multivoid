@@ -15,7 +15,7 @@
 #include "coop/session/teleport_client.h"
 #include "harness/autotest/peer_signal.h"
 #include "l10n/l10n.h"
-#include "ui/ban_window.h"
+#include "ui/moderation_window.h"
 #include "ui/native_dialog.h"
 #include "ui/native_keys.h"
 #include "ui/native_pointer.h"
@@ -36,7 +36,7 @@
 namespace coop::dev::pause_players_drill::detail {
 namespace {
 
-namespace BW     = ui::ban_window;
+namespace BW     = ui::moderation_window;
 namespace Dev    = ui::pause_players::dev;
 namespace GT     = ue_wrap::game_thread;
 namespace GW     = coop::dev::game_window;
@@ -259,7 +259,7 @@ Res SecondPress() {
         g_shownMs = p.shownMs;
         g_ignored0 = BW::DevIgnoredClicks();
     }
-    if (PressKept(p.banButton, "the window's Ban button, second press") == Res::Wait) return Res::Wait;
+    if (PressKept(p.confirmButton, "the window's Ban button, second press") == Res::Wait) return Res::Wait;
     g_pressEndMs = static_cast<uint32_t>(::GetTickCount());
     return Res::Done;
 }
@@ -434,7 +434,7 @@ Res TypeReason() {
 Res PressWindowBan() {
     BW::DevParts p;
     BW::DevRead(p);
-    if (PressKept(p.banButton, "the window's Ban button") == Res::Wait) return Res::Wait;
+    if (PressKept(p.confirmButton, "the window's Ban button") == Res::Wait) return Res::Wait;
     if (BW::DevRead(p)) {
         Fail("the window's Ban button did not answer after the double-click time");
         return Res::Wait;

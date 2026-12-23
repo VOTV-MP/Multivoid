@@ -549,10 +549,22 @@ msgstr "(вы)"
 msgid "(your server)"
 msgstr "(ваш сервер)"
 
+#: src/ui/moderation_window.cpp
+msgid "1 day"
+msgstr ""
+
+#: src/ui/moderation_window.cpp
+msgid "1 hour"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_items.cpp
 #, c-format
 msgid "1 to %d"
 msgstr "от 1 до %d"
+
+#: src/ui/moderation_window.cpp
+msgid "10 minutes"
+msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
@@ -747,11 +759,11 @@ msgstr "Уже в игре"
 msgid "Already starting..."
 msgstr "Уже запускается..."
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Also refuse their address"
 msgstr "Не пускать и с этого адреса"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "Также не пускает никого с того же адреса, включая тех, у кого общий роутер или адрес провайдера. Работает, только если игрок подключён не через ретранслятор; игрока через ретранслятор не пускают только по его ключу игрока."
 
@@ -839,7 +851,7 @@ msgstr "Приложите его к своему сообщению об оши
 msgid "Automatic"
 msgstr "Автоматически"
 
-#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "Назад"
 
@@ -851,16 +863,16 @@ msgstr "Подложка"
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "Вам бросают испорченную еду — не ешьте её."
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Ban"
 msgstr "Забанить"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 #, c-format
 msgid "Ban %s?"
 msgstr "Забанить %s?"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Ban this player?"
 msgstr "Забанить этого игрока?"
 
@@ -1342,6 +1354,10 @@ msgstr "Для игр в режиме «Открытый порт»: адрес 
 msgid "For everyone in the games you host. Reset all does not change these."
 msgstr "Для всех в играх, которые вы открываете. Кнопка «Сбросить» эти настройки не меняет."
 
+#: src/ui/moderation_window.cpp
+msgid "For how long"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
 msgstr "Для игр, которые вы открываете. Изменение действует сразу, если в описании не сказано иное. Кнопка «Сбросить» эти настройки не меняет."
@@ -1784,6 +1800,15 @@ msgstr "Multivoid заменяет имена других игроков, ад�
 msgid "Multivoid: the multiplayer screen could not be built."
 msgstr "Multivoid: не удалось построить экран мультиплеера."
 
+#: src/ui/moderation_window.cpp
+#, c-format
+msgid "Mute %s?"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Mute for everyone"
+msgstr ""
+
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute for me"
 msgstr "Заглушить для меня"
@@ -1795,6 +1820,10 @@ msgstr "Выключить микрофон"
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Mute my microphone"
 msgstr "Выключить мой микрофон"
+
+#: src/ui/moderation_window.cpp
+msgid "Mute this player?"
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "My microphone boost"
@@ -1956,6 +1985,10 @@ msgstr "Звуковое устройство не найдено: вы не с�
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Nobody has been here before."
 msgstr "Здесь ещё никого не было."
+
+#: src/ui/moderation_window.cpp
+msgid "Nobody hears them or reads their chat."
+msgstr ""
 
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "None"
@@ -2283,7 +2316,7 @@ msgstr "Рация (нажми и говори)"
 msgid "Reason"
 msgstr "Причина"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Reason (optional)"
 msgstr "Причина (необязательно)"
 
@@ -2585,9 +2618,13 @@ msgstr "Показано %1$d из %2$d; уточните поиск"
 msgid "Showing the %s server list."
 msgstr "Показан список серверов: %s."
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Shown to them and in the Banned list."
 msgstr "Показывается этому игроку и в списке забаненных."
+
+#: src/ui/moderation_window.cpp
+msgid "Shown to them."
+msgstr ""
 
 #: src/ui/server_browser_filter.cpp
 msgid "Shows servers that ask for a password."
@@ -3367,7 +3404,7 @@ msgstr "Громкость и заглушение меняют только т�
 msgid "The world clock is not available yet"
 msgstr "Мировые часы пока недоступны"
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "Адрес этого игрока здесь неизвестен, поэтому блокируется только его ID."
 
@@ -3388,7 +3425,7 @@ msgstr "Это собственные файлы хоста. Принимает�
 msgid "They are not tested in co-op."
 msgstr "Они не проверялись в кооперативе."
 
-#: src/ui/ban_window.cpp
+#: src/ui/moderation_window.cpp
 msgid "They are refused whenever they come back, until you unban them."
 msgstr "Этого игрока не пустят, когда бы он ни вернулся, пока вы его не разбаните."
 
@@ -3616,6 +3653,10 @@ msgstr "Освободиться"
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
 msgstr "Непроверенная версия игры"
+
+#: src/ui/moderation_window.cpp
+msgid "Until someone lifts it"
+msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
 msgid "Update check off (Settings > Multiplayer: Connection > Online services)"
@@ -3887,6 +3928,10 @@ msgstr ""
 #: src/coop/comms/mute_notice.cpp
 #, c-format
 msgid "You are muted until someone lifts it: %s"
+msgstr ""
+
+#: src/ui/voice_lines.cpp
+msgid "You are muted: nobody hears you"
 msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp
@@ -4216,6 +4261,10 @@ msgstr "Файл multivoid.ini не изменён: записать его не
 msgid "muted for you"
 msgstr "заглушён для вас"
 
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "muted on this server"
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 msgid "muting the microphone"
 msgstr "выключение микрофона"
@@ -4382,6 +4431,11 @@ msgstr "По IP"
 msgctxt "button"
 msgid "Join by code"
 msgstr "По коду"
+
+#: src/ui/moderation_window.cpp
+msgctxt "button"
+msgid "Mute"
+msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 msgctxt "button"

@@ -120,7 +120,7 @@ ALLOWLIST = [
     "src/coop/world/bury/bury_dig_client.cpp",
     "src/coop/world/cover_sync.cpp",
     "src/harness/world_boot.cpp",
-    "src/ui/ban_window.cpp",
+    "src/ui/moderation_window.cpp",
     "src/ui/browser_code_window.cpp",
     "src/ui/browser_input_screens.cpp",
     "src/ui/password_catcher.cpp",
