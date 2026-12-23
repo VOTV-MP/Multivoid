@@ -4,6 +4,8 @@
 // is restarted once, at the host's line `helper-drill: REJOIN G2`). The host conducts and alone says
 // `rig: VERDICT helper-drill PASS|FAIL|INVALID`; the first client judges the answers its own commands get and says
 // them in chat. Red: helper_guard_off=1, the host treats nobody as a helper, and the run FAILs at the kick.
+// A run cut before its verdict leaves guest 2's mute and the `rights run` entries in the host's files; step 0 of the
+// next run removes them.
 
 #pragma once
 

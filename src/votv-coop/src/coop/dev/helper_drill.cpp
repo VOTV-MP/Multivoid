@@ -17,7 +17,9 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/text/utf8_codec.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/devices/cremator.h"
 
 #include <windows.h>
 
@@ -29,6 +31,7 @@
 namespace coop::dev::helper_drill {
 namespace {
 
+namespace C = ue_wrap::cremator;
 namespace CS = coop::command_sync;
 namespace DC = coop::dev::drill_chat;
 namespace RV = coop::rig_verdict;
@@ -49,8 +52,6 @@ bool Armed() {
 // What this process's own commands were answered since the last one sent.
 std::vector<std::string> g_replies;
 
-void OnReply(std::string_view line) { g_replies.emplace_back(line); }
-
 void Submit(const std::string& line) {
     UE_LOGI("%s: /%s", kTag, line.c_str());
     CS::Submit(line);
@@ -69,8 +70,10 @@ struct State {
     std::string g1, g2;        // the two clients' ids (host)
     uint32_t g2Generation = 0;
     bool ran = false;          // the cremator's run came on since it was last cleared
-    bool ranAtGrant = false;   // it had come on before the host gave the right back
+    ue_wrap::CachedObjRef cremator;  // the machine whose run was last seen
+    bool granting = false;     // the right is on its way back: its reply is not yet seen
     // The helper.
+    bool ready = false;        // it has said so, once a session
     std::string job;           // which of its commands the replies belong to
     int stage = 0;             // the last of the host's words obeyed
     size_t read = 0;           // replies judged
@@ -78,7 +81,8 @@ struct State {
 };
 State g;
 
-void OnHostRun(void* /*cremator*/, bool active) {
+void OnHostRun(void* cremator, bool active) {
+    g.cremator.Set(cremator);
     if (active) g.ran = true;
 }
 
@@ -111,6 +115,34 @@ void End(RV::Outcome how, const std::string& why) {
 
 void Fail(const std::string& why) { End(RV::Outcome::Fail, why); }
 void Invalid(const std::string& why) { End(RV::Outcome::Invalid, why); }
+
+// A trip that ended other than its step wants. FAIL when the rule gave that end; an end the machine or the game gave
+// judges nothing. The helper cuts a reply short, so each word sought stands early in its line.
+void WrongEnd(const std::string& what, const std::string& end) {
+    bool rule = false;
+    for (const char* word : {"was cremated", "may no longer do that", "helps the host run this game"})
+        rule = rule || end.find(word) != std::string::npos;
+    End(rule ? RV::Outcome::Fail : RV::Outcome::Invalid, what + end);
+}
+
+// Whether the trip had already taken its landing when the right came back: the flags the landing reads, or a run
+// since the order. A right that late asks nothing of the rule.
+void JudgeGrant() {
+    void* const cremator = g.cremator.Get();
+    bool active = false, anim = false;
+    if (!cremator || !C::ReadActive(cremator, active) || !C::ReadAnim(cremator, anim))
+        Invalid("the cremator did not read as the right was given");
+    else if (g.ran || active || anim)
+        Invalid("the right came after the landing");
+}
+
+// The answer to the grant arrives in the game-thread task that applied it, so the trip has not moved in between.
+void OnReply(std::string_view line) {
+    g_replies.emplace_back(line);
+    if (!g.granting || line.find(": kick yes.") == std::string_view::npos) return;
+    g.granting = false;
+    JudgeGrant();
+}
 
 bool Muted(const std::string& id) {
     for (const coop::mute_list::Entry& e : coop::mute_list::List())
@@ -190,7 +222,7 @@ void HostTick(coop::net::Session& s) {
         return;
     case 6:  // a player who is no helper goes, the whole way to the kick
         if (!Said("burn-end ", &rest)) return;
-        if (rest.find("was cremated.") == std::string::npos) { Fail("the helper's trip ended: " + rest); return; }
+        if (rest.find("was cremated.") == std::string::npos) { WrongEnd("the helper's trip ended: ", rest); return; }
         if (Generation(kTarget) == g.g2Generation) return;  // the kick is on its way
         if (!g.ran) { Fail("the trip ended with the cremator never run"); return; }
         UE_LOGI("%s: REJOIN G2", kTag);
@@ -206,25 +238,22 @@ void HostTick(coop::net::Session& s) {
         return;
     case 8:  // the trip is under way: the right comes back
         if (!Said("burn2-sent")) return;
-        g.ranAtGrant = g.ran;
+        g.granting = true;
         Submit("mv user " + Number(kTarget) + " rights kick yes");
         Next();
         return;
     case 9:
-        if (!Said("burn2-end ", &rest)) return;
-        if (g.ranAtGrant) { Invalid("the fire had started before the right was given"); return; }
+        if (g.granting || !Said("burn2-end ", &rest)) return;
         if (g.ran) { Fail("the fire started after the right was given"); return; }
         if (rest.find("now helps the host run this game, and stays.") == std::string::npos) {
-            Fail("the helper's second trip ended: " + rest);
+            WrongEnd("the helper's second trip ended: ", rest);
             return;
         }
         if (Generation(kTarget) != g.g2Generation) { Fail("guest 2 was removed by a helper"); return; }
-        g_replies.clear();
-        Submit("tphere " + Number(kTarget));  // out of the firebox, so the host's own trip can land him again
         Next();
         return;
-    case 10:
-        if (!Replied("Teleported ")) return;
+    case 10:  // the host's own order, with guest 2 still in the firebox
+        g.ran = false;
         g_replies.clear();
         Submit("cremate " + Number(kTarget));
         Next();
@@ -232,6 +261,11 @@ void HostTick(coop::net::Session& s) {
     case 11:  // the host's own trip of a helper goes to the end
         if (Replied("now helps the host run this game")) { Fail("the host's own trip stopped for a helper"); return; }
         if (Generation(kTarget) != 0) return;
+        // The line is said before the kick it announces, and the run is seen long before the death.
+        if (!Replied(" was cremated.") || !g.ran) {
+            Invalid("guest 2's seat emptied without the host's cremation");
+            return;
+        }
         End(RV::Outcome::Pass, "a helper could not kick, unmute or cremate a helper, could act on a player who is none, "
                                "and the host's own trip took the helper");
         return;
@@ -276,10 +310,9 @@ void Judge(const std::string& reply) {
 }
 
 void HelperTick(coop::net::Session& s) {
-    static bool ready = false;
-    if (!ready) {
+    if (!g.ready) {
         if (!coop::dev::command_drill::ClientReady(&s)) return;
-        ready = true;
+        g.ready = true;
         DC::SeenHas(kHost);  // the history starts here
         Report("ready");
     }
