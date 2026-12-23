@@ -1826,6 +1826,9 @@ msgstr "[[Player]]"
 msgid "Player id"
 msgstr "[[Player id]]"
 
+msgid "Player key"
+msgstr "[[Player key]]"
+
 msgid "Player limit"
 msgstr "[[Player limit]]"
 
@@ -3335,8 +3338,17 @@ msgstr "[[Your name]]"
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
 
-msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, the file multivoid_identity.key in the game's SaveGames\\multivoid folder cannot be opened by this Windows account."
-msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, the file multivoid_identity.key in the game's SaveGames\\multivoid folder cannot be opened by this Windows account.]]"
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in SaveGames\\multivoid. Keep that file: it is your player."
+msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in SaveGames\\multivoid. Keep that file: it is your player.]]"
+
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
+msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player.]]"
+
+msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that SaveGames\\multivoid can be written."
+msgstr "[[Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that SaveGames\\multivoid can be written.]]"
+
+msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written."
+msgstr "[[Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written.]]"
 
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"

@@ -28,4 +28,13 @@ void Publish(const std::string& named, const std::wstring& saveGamesDir);
 // Any thread. `out` is written only on Ready: the folder, without a trailing separator.
 State Root(std::wstring& out);
 
+// Held by the task that publishes: when it ends with nothing published, a fault or an exception
+// included, the folder is published as Unusable, so nothing waits forever.
+struct PublishOnExit {
+    PublishOnExit() = default;
+    ~PublishOnExit();
+    PublishOnExit(const PublishOnExit&) = delete;
+    PublishOnExit& operator=(const PublishOnExit&) = delete;
+};
+
 }  // namespace coop::player_data

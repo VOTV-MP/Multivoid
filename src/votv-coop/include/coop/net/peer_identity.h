@@ -39,9 +39,15 @@ using Sig    = std::array<uint8_t, kSigBytes>;
 // identity-less peer cannot be admitted anywhere.
 bool Load(bool (*stopping)());
 
-// After Load: the key is this session's only because a file that may hold the player's could not be
-// read, which the player is told (ui/identity_notice).
-bool LocalKeyUnread();
+// What the player is told after Load (ui/identity_notice): the key is this session's only because a
+// file that may hold the player's could not be read, or because a new one could not be saved; and
+// whether the folder that failed is the mod's own rather than the one beside the saves.
+enum class KeyTrouble : uint8_t { None, Unread, Unsaved };
+struct KeyHealth {
+    KeyTrouble trouble = KeyTrouble::None;
+    bool inModFolder = false;
+};
+KeyHealth LocalKeyHealth();
 
 // Our own public key, and the 32-char lowercase-hex guid derived from it. Zero before a successful
 // load: a zero key is nobody's, and is compared with no peer's. Any thread.

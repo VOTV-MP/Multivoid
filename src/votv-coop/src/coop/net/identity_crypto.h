@@ -48,6 +48,10 @@ const PrivateAcl& KeyFileAcl();
 // The access list of `path` as read back: protected, and its entry count. False when unreadable.
 bool ReadKeyDacl(const std::wstring& path, bool& isProtected, unsigned long& aceCount);
 
+// The SID bytes of the file's owner; empty when they cannot be read. Windows gives them to the owner
+// and to whoever the file's list grants READ_CONTROL.
+std::vector<uint8_t> ReadOwnerSid(const std::wstring& path);
+
 // The selftest's scratch keys: `<kScratchKeyPrefix><pid>.key` in the mod's data folder. A run killed
 // inside the selftest leaves its file (and a temporary of it); the sweep removes every one whose
 // process is gone.

@@ -17,12 +17,13 @@ std::mutex g_mu;
 State g_state = State::Unknown;  // under g_mu
 std::wstring g_root;             // under g_mu
 
-// The first answer stands: a reader that has acted on it never sees another.
-void Set(State state, const std::wstring& root) {
+// The first answer stands: a reader that has acted on it never sees another. True when this was it.
+bool Set(State state, const std::wstring& root) {
     std::lock_guard<std::mutex> hold(g_mu);
-    if (g_state != State::Unknown) return;
+    if (g_state != State::Unknown) return false;
     g_state = state;
     g_root = root;
+    return true;
 }
 
 }  // namespace
@@ -55,6 +56,11 @@ State Root(std::wstring& out) {
     std::lock_guard<std::mutex> hold(g_mu);
     if (g_state == State::Ready) out = g_root;
     return g_state;
+}
+
+PublishOnExit::~PublishOnExit() {
+    if (Set(State::Unusable, {}))
+        UE_LOGW("player_data: the folder was never published -- nothing of the player's is written there");
 }
 
 }  // namespace coop::player_data

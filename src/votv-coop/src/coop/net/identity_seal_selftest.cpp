@@ -1,6 +1,7 @@
-// coop/net/identity_seal_selftest.cpp -- the boot checks of the key file's seal and of what its text is
-// worth on a machine (identity_seal.h, identity_key_file.h). Made-up bytes and a made-up machine id:
-// no file is read or written, and no real key or id is touched.
+// coop/net/identity_seal_selftest.cpp -- the boot checks of the key file's seal, of what its text is
+// worth on a machine and of what a refused open of it is worth (identity_seal.h, identity_key_file.h).
+// Made-up bytes, accounts and machine id: no file is read or written, and no real key or id is
+// touched.
 
 #include "identity_seal.h"
 
@@ -8,8 +9,12 @@
 #include "identity_key_file.h"
 #include "ue_wrap/core/log.h"
 
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <cstring>
 #include <mutex>
+#include <vector>
 
 namespace coop::net::identity_seal {
 
@@ -102,6 +107,48 @@ bool RunSelftestBody() {
         check(!KF::ParseKeyText("", none), "an empty file holds a key");
         check(!KF::ParseKeyText("sealed=00ff\nbound=" + bound + "\n", none), "a cut sealed line holds a key");
     }
+    // At the player data folder a plain key counts only when it is bound to this machine.
+    {
+        const std::string line = "key=" + identity_crypto::ToHex(seed, kSeedBytes) + "\n";
+        uint8_t priv[kSeedBytes]{};
+        auto strict = [&](const std::string& boundLine, const std::string& machine) {
+            KF::KeyText text;
+            return KF::ParseKeyText(line + boundLine, text) ? KF::Judge(text, machine, priv, true)
+                                                            : KF::ReadResult::Missing;
+        };
+        check(strict("bound=" + bound + "\n", id) == KF::ReadResult::Loaded,
+              "a plain key bound to this machine does not load at the new place");
+        check(strict("bound=none\n", id) == KF::ReadResult::Foreign, "a bound of none is used at the new place");
+        check(strict("", id) == KF::ReadResult::Foreign, "a plain key with no bound line is used at the new place");
+        check(strict("bound=" + elsewhere + "\n", id) == KF::ReadResult::Foreign,
+              "another machine's plain key is used at the new place");
+        check(strict("bound=none\n", std::string()) == KF::ReadResult::Foreign &&
+                  strict("bound=" + bound + "\n", std::string()) == KF::ReadResult::Unjudged,
+              "with no machine id a plain key is used at the new place");
+    }
+    // What a refused open is worth, on made-up accounts: well-known service SIDs stand in.
+    {
+        auto wellKnown = [](WELL_KNOWN_SID_TYPE type) {
+            std::vector<uint8_t> sid(SECURITY_MAX_SID_SIZE);
+            DWORD size = static_cast<DWORD>(sid.size());
+            if (!::CreateWellKnownSid(type, nullptr, sid.data(), &size)) size = 0;
+            sid.resize(size);
+            return sid;
+        };
+        const std::vector<uint8_t> us = wellKnown(WinLocalServiceSid);
+        const std::vector<uint8_t> them = wellKnown(WinNetworkServiceSid);
+        check(!us.empty() && !them.empty() && KF::DeniedResult(us, us) == KF::ReadResult::Denied,
+              "a refused file of our own is another account's");
+        check(KF::DeniedResult({}, us) == KF::ReadResult::Denied,
+              "a refused file whose owner cannot be read is another account's");
+        check(KF::DeniedResult(wellKnown(WinBuiltinAdministratorsSid), us) == KF::ReadResult::Denied,
+              "a refused file an elevated process made is another account's");
+        check(KF::DeniedResult(them, us) == KF::ReadResult::Others,
+              "a refused file of another account is counted as ours");
+    }
+    check(!KF::LockName(L"C:\\a\\B").empty() && KF::LockName(L"C:\\a\\B") == KF::LockName(L"c:/A/b\\") &&
+              KF::LockName(L"C:\\a\\B") != KF::LockName(L"C:\\a\\C"),
+          "one folder does not give one lock name");
 
     if (pass == total) {
         UE_LOGI("identity seal selftest: ALL PASS (%d checks)", total);

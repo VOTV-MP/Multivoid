@@ -230,8 +230,9 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     if (!coop::net::peer_identity::Load(&coop::shutdown::IsShuttingDown)) {
         UE_LOGE("harness: no durable identity could be established -- coop sessions "
                 "will refuse to start (see the peer_identity log line above)");
-    } else if (coop::net::peer_identity::LocalKeyUnread()) {
-        ui::identity_notice::Tell();
+    } else if (const auto key = coop::net::peer_identity::LocalKeyHealth();
+               key.trouble != coop::net::peer_identity::KeyTrouble::None) {
+        ui::identity_notice::Tell(key.trouble == coop::net::peer_identity::KeyTrouble::Unsaved, key.inModFolder);
     }
     // The persisted body skin; local_body owns it and the Join reads it from there.
     coop::local_body::SetInitialSkin(cfg::ReadPlayerSkin());
@@ -608,6 +609,7 @@ void Start() {
     // The player data folder is published from that answer, and the identity's load waits for it. The pass over the
     // players' files starts on its own worker behind it, and a host start waits for its end.
     ue_wrap::game_thread::Post([] {
+        const coop::player_data::PublishOnExit answered;  // the load's wait ends however this task does
         coop::player_data::Publish(cfg::ResolveString(coop::config_registry::rows::player_data_dir),
                                    ue_wrap::save_browser::SaveGamesDir());
         coop::player_data::PassInput pass;

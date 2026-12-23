@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/net/peer_identity.h"
@@ -23,14 +24,16 @@ namespace coop::net::identity_key_file {
 // `multivoid` in the game's SaveGames), which a mod manager's update and a reinstall leave alone. The
 // OLD one is the mod's own folder (ue_wrap::paths::ModDataDir), where builds before wrote it: that
 // file, or, when it is missing or another account's, the account's own key beside it
-// (`multivoid_identity_<account>.key`). A key at the old place is moved to the new one; the account
-// file is only read. Both places keep the file under a private access list (this account and the
-// system, nothing inherited), re-applied at every load. Never in the ini: inis get pasted into bug
-// reports.
+// (`multivoid_identity_<account>.key`). A key at the old place is moved to the new one, and a copy
+// of the same key left at the old place is removed at every later load. Both places keep the file
+// under a private access list (this account and the system, nothing inherited), re-applied at every
+// load. Never in the ini: inis get pasted into bug reports.
 //
 // The file holds the seed sealed to this Windows install (`sealed=`, identity_seal.h), or plain
 // (`key=`) where the machine id could not be read when it was written and in every file of an older
-// build; both forms are read at both places.
+// build. The old place reads both. The new place, when it is not the mod's folder, reads a plain key
+// only when it is bound to this PC: no build writes another one there, so it came with somebody's
+// saves.
 using peer_identity::kPrivKeyBytes;
 
 // What a key file's text holds. The key bytes are wiped when it goes.
@@ -42,13 +45,23 @@ struct KeyText {
     ~KeyText();
 };
 
-// What a file is worth. Denied is the case the account fallback exists for: the file is there and
-// this account may not read it. Unreadable is any other failure to open or read a file that may well
-// be there (a sharing violation from a scanner holding it, a device error). Foreign is another
-// machine's key, Damaged a file that holds no key (empty, cut short, edited) or a seal of this machine
-// that does not verify, Unjudged a sealed file while the seal cannot be judged (no machine id, a
-// refused crypto call).
-enum class ReadResult { Loaded, Missing, Denied, Unreadable, Foreign, Damaged, Unjudged };
+// What a file is worth. Denied is a file that is there, that the open refused, and that is not shown
+// to be another account's: it counts as ours and blocked. Others is a refused file whose owner reads
+// and is another account, which the account fallback exists for. Unreadable is any other failure to
+// open or read a file that may well be there (a sharing violation from a scanner holding it, a device
+// error). Foreign is a key that is not this machine's, Damaged a file that holds no key (empty, cut
+// short, edited) or a seal of this machine that does not verify, Unjudged a file that cannot be
+// judged (a sealed one with no machine id or a refused crypto call).
+enum class ReadResult { Loaded, Missing, Denied, Others, Unreadable, Foreign, Damaged, Unjudged };
+
+// What a refused open is worth, from the owner's SID as read ("" = it could not be read) and this
+// account's. Others only for an owner that reads and is another account: Windows' Administrators,
+// the owner of a file an elevated process made, counts as ours. Pure.
+ReadResult DeniedResult(const std::vector<uint8_t>& owner, const std::vector<uint8_t>& user);
+
+// The name of the mutex one load at a time holds over a player data folder; one folder, one name,
+// however it is spelled. Empty when it cannot be made. Pure.
+std::wstring LockName(const std::wstring& dataDir);
 
 // The file carries `bound=`: a fingerprint of the machine it was made on (identity_crypto
 // BindingValue over MachineGuid). A key whose `bound=` is another machine's, malformed or absent is
@@ -82,8 +95,11 @@ bool ParseKeyText(const std::string& text, KeyText& out);
 Binding JudgeBinding(const std::string& fileBound, const std::string& want);
 
 // What a parsed file is worth on the machine whose id is `machineGuid` ("" = unreadable): Loaded
-// (`priv` filled), Foreign, Damaged or Unjudged. Pure.
-ReadResult Judge(const KeyText& text, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes]);
+// (`priv` filled), Foreign, Damaged or Unjudged. With `boundPlainOnly` a plain key loads only when it
+// is bound to this machine: `none` or no bound line is Foreign, and another bound value with no
+// machine id to compare it with is Unjudged. Pure.
+ReadResult Judge(const KeyText& text, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes],
+                 bool boundPlainOnly = false);
 
 // One read of a key file.
 struct KeyRead {
@@ -93,8 +109,9 @@ struct KeyRead {
     unsigned long error = 0;   // the OS error of a failed open or read
 };
 
-// Reads `path`, parses it and judges it; `priv` is filled on Loaded.
-KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes]);
+// Reads `path`, parses it and judges it (`boundPlainOnly` as Judge's); `priv` is filled on Loaded.
+KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes],
+                    bool boundPlainOnly = false);
 
 // Writes the key under the private list, which rides the create of the temporary and stays with the
 // file through the move, so the file never exists with a wider one, not even for the instant between
@@ -117,19 +134,22 @@ enum class Outcome {
 struct Resolved {
     bool keyed = true;        // false: no randomness for a new key, so there is nothing to run on
     Outcome outcome = Outcome::Temporary;
-    std::wstring at;          // the file read, written, or that refused the write
+    std::wstring at;          // the file read, written, or that failed
     unsigned long error = 0;  // the OS error of a refused write
+    bool inModFolder = false; // Temporary, Unsaved: the folder that failed is the mod's own, not the new place
 };
 
 // Finds or makes this session's seed and does what the answer asks on disk, in this order. The new
 // place opens: it is used (a plain file there is sealed in place). It cannot be read or judged:
-// temporary. It is another machine's or damaged: set aside by name, then as if absent. Absent: the old
-// place's key is written to the new one, read back, compared and only then deleted; an old place that
-// cannot be read ends temporary; an old file that is not this machine's is left where it is; otherwise a
-// key is made at the new place. Any create-only write that lost to another writer reads again from the
-// top. `dataDir` is the player data folder, "" when there is none to use: then the old place is read and
-// nothing is written or deleted. When `dataDir` is the mod's own folder, the two places are one file.
-// Logs why whenever the answer is not the plain case; names a key left beside the executable.
+// temporary. It is not this machine's or damaged: set aside by name, then as if absent. Absent: the old
+// place's key is written to the new one, read back and compared; an old place that cannot be read ends
+// temporary; an old file that is not this machine's is left where it is; otherwise a key is made at the
+// new place. Any create-only write that lost to another writer reads again from the top. Once the new
+// place gave the key, every old file holding the same one is removed, with the temporaries of dead
+// games at both places. `dataDir` is the player data folder, "" when there is none to use: then the old
+// place is read and nothing is written or deleted. One load at a time over one `dataDir` (LockName);
+// a lock not got in 10 s ends temporary. When `dataDir` is the mod's own folder, the two places are one
+// file. Logs why whenever the answer is not the plain case; names a key left beside the executable.
 Resolved Resolve(uint8_t priv[kPrivKeyBytes], const std::wstring& dataDir);
 
 // The line that ends a load, once the caller has the key's id and dial string.

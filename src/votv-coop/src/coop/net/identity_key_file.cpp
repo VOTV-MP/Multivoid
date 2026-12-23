@@ -16,6 +16,7 @@
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
+#include <optional>
 #include <system_error>
 #include <vector>
 
@@ -30,6 +31,31 @@ using identity_crypto::Sha256;
 using identity_crypto::ToHex;
 
 const char* kKeyFileName = "multivoid_identity.key";
+
+// How long a load waits for another game's load over the same player data folder.
+constexpr DWORD kLockWaitMs = 10000;
+
+// The named mutex of one load, held for its scope. A holder that died counts as got.
+class LoadLock {
+public:
+    explicit LoadLock(const std::wstring& name) {
+        if (!name.empty()) mutex_ = ::CreateMutexW(nullptr, FALSE, name.c_str());
+        if (!mutex_) return;
+        const DWORD got = ::WaitForSingleObject(mutex_, kLockWaitMs);
+        held_ = got == WAIT_OBJECT_0 || got == WAIT_ABANDONED;
+    }
+    ~LoadLock() {
+        if (held_) ::ReleaseMutex(mutex_);
+        if (mutex_) ::CloseHandle(mutex_);
+    }
+    LoadLock(const LoadLock&) = delete;
+    LoadLock& operator=(const LoadLock&) = delete;
+    bool held() const { return held_; }
+
+private:
+    HANDLE mutex_ = nullptr;
+    bool held_ = false;
+};
 
 // A buffer that held key or machine-id bytes, at the end of its use.
 void Wipe(std::string& s) {
@@ -199,7 +225,7 @@ struct OldKey {
 // The mod folder's file; the account's own only when that one is missing or another account's.
 OldKey ReadOld(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes]) {
     OldKey k{ReadKeyFile(p.oldFile, machine, priv), p.oldFile};
-    const bool others = k.read.result == ReadResult::Denied;
+    const bool others = k.read.result == ReadResult::Others;
     if (!others && k.read.result != ReadResult::Missing) return k;
     if (p.account.empty()) {
         if (others)
@@ -220,9 +246,10 @@ OldKey ReadOld(const Places& p, const std::string& machine, uint8_t priv[kPrivKe
 const char* Why(ReadResult r) {
     switch (r) {
     case ReadResult::Denied:     return "this account may not open it";
+    case ReadResult::Others:     return "it is another account's";
     case ReadResult::Unreadable: return "it could not be read";
-    case ReadResult::Unjudged:   return "its seal cannot be judged";
-    case ReadResult::Foreign:    return "a key from another machine";
+    case ReadResult::Unjudged:   return "it cannot be judged without this machine's id or a crypto call";
+    case ReadResult::Foreign:    return "a key that is not bound to this machine";
     case ReadResult::Damaged:    return "no readable key";
     case ReadResult::Loaded:
     case ReadResult::Missing:    break;
@@ -230,17 +257,19 @@ const char* Why(ReadResult r) {
     return "";
 }
 
-// A key for this session only: nothing is written.
-void SessionOnly(uint8_t priv[kPrivKeyBytes], Resolved& r) {
+// A key for this session only: nothing is written. `inModFolder` names the folder that failed.
+void SessionOnly(uint8_t priv[kPrivKeyBytes], Resolved& r, bool inModFolder) {
     r.outcome = Outcome::Temporary;
+    r.inModFolder = inModFolder;
     r.keyed = peer_identity::RandomBytes(priv, kPrivKeyBytes);
 }
 
-void Locked(const std::wstring& path, const KeyRead& read, uint8_t priv[kPrivKeyBytes], Resolved& r) {
+void Locked(const Places& p, const std::wstring& path, const KeyRead& read, uint8_t priv[kPrivKeyBytes],
+            Resolved& r) {
     UE_LOGW("peer_identity: the key file %ls: %s (error %lu) -- a TEMPORARY identity for this session, "
             "the file left untouched: your stored inventory will be found again once it reads",
             path.c_str(), Why(read.result), read.error);
-    SessionOnly(priv, r);
+    SessionOnly(priv, r, p.same || path != p.newFile);
 }
 
 // A new key, sealed at the new place; plain at the old one when the seal cannot be made, which lasts
@@ -263,13 +292,14 @@ bool Mint(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:758-762); a client of a
     // single-player game still plays, on a key that does not outlast the session.
     r.outcome = Outcome::Unsaved;
+    r.inModFolder = p.same || r.at == p.oldFile;
     r.error = err;
     return err != ERROR_ALREADY_EXISTS && err != ERROR_FILE_EXISTS;
 }
 
-// The old place's key to the new one: written, read back and compared, and only then the old file is
-// deleted. Anything short of that leaves the old file and uses its key. False: another writer's file is
-// already at the new place.
+// The old place's key to the new one: written, read back and compared, and the new place then holds it
+// (ClearOldCopies removes the old file). Anything short of that leaves the old file and uses its key.
+// False: another writer's file is already at the new place.
 bool Move(const Places& p, const OldKey& old, const std::string& machine, const uint8_t priv[kPrivKeyBytes],
           Resolved& r) {
     unsigned long err = ERROR_ENCRYPTION_FAILED;
@@ -277,17 +307,13 @@ bool Move(const Places& p, const OldKey& old, const std::string& machine, const 
     if (identity_crypto::BindingValue(machine) != "none" &&
         WriteKeyFile(p.newFile, priv, machine, &err, coop::atomic_file::Mode::CreateOnly)) {
         uint8_t back[kPrivKeyBytes]{};
-        const bool same = ReadKeyFile(p.newFile, machine, back).result == ReadResult::Loaded &&
+        const bool same = ReadKeyFile(p.newFile, machine, back, true).result == ReadResult::Loaded &&
                           std::memcmp(back, priv, kPrivKeyBytes) == 0;
         ::SecureZeroMemory(back, sizeof(back));
         if (same) {
             r.at = p.newFile;
-            if (::DeleteFileW(old.path.c_str()))
-                UE_LOGI("identity: moved the key from %ls to %ls", FolderOf(old.path).c_str(),
-                        FolderOf(p.newFile).c_str());
-            else
-                UE_LOGW("identity: the key is now in %ls, but its old file %ls could not be removed (error "
-                        "%lu)", FolderOf(p.newFile).c_str(), old.path.c_str(), ::GetLastError());
+            UE_LOGI("identity: moved the key from %ls to %ls", FolderOf(old.path).c_str(),
+                    FolderOf(p.newFile).c_str());
             return true;
         }
     } else if (err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS) {
@@ -297,6 +323,39 @@ bool Move(const Places& p, const OldKey& old, const std::string& machine, const 
             "nothing deleted", old.path.c_str(), p.newFile.c_str(), err);
     r.at = old.path;
     return true;
+}
+
+// The new place holds the key: every old file holding the same one is removed, and the temporaries a
+// dead game left at both places. A different, locked or unreadable old file stays, said once.
+void ClearOldCopies(const Places& p, const std::string& machine, const uint8_t priv[kPrivKeyBytes]) {
+    namespace fs = std::filesystem;
+    bool left = false;
+    for (const std::wstring* path : {&p.oldFile, &p.account}) {
+        if (path->empty()) continue;
+        uint8_t other[kPrivKeyBytes]{};
+        const KeyRead read = ReadKeyFile(*path, machine, other);
+        const bool same = read.result == ReadResult::Loaded && std::memcmp(other, priv, kPrivKeyBytes) == 0;
+        ::SecureZeroMemory(other, sizeof(other));
+        if (read.result == ReadResult::Missing) continue;
+        // The file the key came from is never removed, however its path is spelled.
+        std::error_code ec;
+        if (!same || fs::equivalent(*path, p.newFile, ec) || ec) {
+            left = true;
+            continue;
+        }
+        if (::DeleteFileW(path->c_str()))
+            UE_LOGI("identity: removed the old copy of the key from %ls, it is in %ls",
+                    FolderOf(*path).c_str(), FolderOf(p.newFile).c_str());
+        else
+            UE_LOGW("identity: the key is in %ls, but its old copy in %ls could not be removed (error %lu)",
+                    FolderOf(p.newFile).c_str(), FolderOf(*path).c_str(), ::GetLastError());
+    }
+    if (left)
+        UE_LOGW("identity: %ls holds a key file that is not the key in use or cannot be read -- left as it is",
+                FolderOf(p.oldFile).c_str());
+    coop::atomic_file::RemoveLeftovers(FolderOf(p.newFile), KeyFileName());
+    if (!p.oldFile.empty()) coop::atomic_file::RemoveLeftovers(FolderOf(p.oldFile), KeyFileName());
+    if (!p.account.empty()) coop::atomic_file::RemoveLeftovers(FolderOf(p.account), LeafOf(p.account));
 }
 
 // One pass over the two places (identity_key_file.h Resolve has the order). False: a create-only write
@@ -310,12 +369,12 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
         } else {
             UE_LOGW("peer_identity: there is no player data folder to use and no key to read in the mod's "
                     "folder -- a TEMPORARY identity for this session, nothing written");
-            SessionOnly(priv, r);
+            SessionOnly(priv, r, old.read.result != ReadResult::Missing);
         }
         return true;
     }
     const std::string bound = identity_crypto::BindingValue(machine);
-    const KeyRead now = ReadKeyFile(p.newFile, machine, priv);
+    const KeyRead now = ReadKeyFile(p.newFile, machine, priv, !p.same);
     switch (now.result) {
     case ReadResult::Loaded:
         r.outcome = Outcome::Loaded;
@@ -330,9 +389,10 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
         }
         return true;
     case ReadResult::Denied:
+    case ReadResult::Others:
     case ReadResult::Unreadable:
     case ReadResult::Unjudged:
-        Locked(p.newFile, now, priv, r);
+        Locked(p, p.newFile, now, priv, r);
         return true;
     case ReadResult::Foreign:
     case ReadResult::Damaged: {
@@ -343,7 +403,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
         if (aside.empty()) {
             UE_LOGW("identity: %ls holds %s and could not be set aside (error %lu) -- a TEMPORARY identity "
                     "for this session, the file left untouched", p.newFile.c_str(), Why(now.result), err);
-            SessionOnly(priv, r);
+            SessionOnly(priv, r, p.same);
             return true;
         }
         UE_LOGW("identity: %ls held %s -- set aside as %ls", p.newFile.c_str(), Why(now.result),
@@ -357,7 +417,7 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
     if (p.oldFile.empty()) {
         UE_LOGW("peer_identity: the mod has no folder this session (see the paths line above), so a key "
                 "there cannot be ruled out -- a TEMPORARY identity, nothing is written");
-        SessionOnly(priv, r);
+        SessionOnly(priv, r, true);
         return true;
     }
     const OldKey old = ReadOld(p, machine, priv);
@@ -365,11 +425,12 @@ bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyByte
     case ReadResult::Loaded:
         return Move(p, old, machine, priv, r);
     case ReadResult::Denied:
+    case ReadResult::Others:
     case ReadResult::Unreadable:
     case ReadResult::Unjudged:
         // [dev] the drill's red arm: a key that cannot be read counted as none.
         if (coop::config::ResolveFlag(::coop::config_registry::rows::keepid_mint_on_locked)) break;
-        Locked(old.path, old.read, priv, r);
+        Locked(p, old.path, old.read, priv, r);
         return true;
     case ReadResult::Foreign:
     case ReadResult::Damaged:
@@ -408,6 +469,29 @@ std::wstring AccountKeyFilePath() {
     const std::wstring name = AccountKeyFileName(sid.data(), sid.size());
     if (name.empty()) return {};
     return dir + L"\\" + name;
+}
+
+ReadResult DeniedResult(const std::vector<uint8_t>& owner, const std::vector<uint8_t>& user) {
+    if (owner.empty() || user.empty()) return ReadResult::Denied;
+    const PSID ownerSid = const_cast<uint8_t*>(owner.data());
+    const PSID userSid = const_cast<uint8_t*>(user.data());
+    if (::EqualSid(ownerSid, userSid) || ::IsWellKnownSid(ownerSid, WinBuiltinAdministratorsSid))
+        return ReadResult::Denied;
+    return ReadResult::Others;
+}
+
+std::wstring LockName(const std::wstring& dataDir) {
+    wchar_t full[1024];
+    const DWORD n = ::GetFullPathNameW(dataDir.c_str(), 1024, full, nullptr);
+    if (n == 0 || n >= 1024) return {};
+    std::wstring folded(full, n);
+    while (!folded.empty() && folded.back() == L'\\') folded.pop_back();
+    ::CharLowerBuffW(folded.data(), static_cast<DWORD>(folded.size()));
+    uint8_t digest[32];
+    if (!Sha256(folded.data(), folded.size() * sizeof(wchar_t), digest)) return {};
+    std::wstring name = L"Local\\multivoid-identity-";
+    for (char c : ToHex(digest, 16)) name.push_back(static_cast<wchar_t>(c));
+    return name;
 }
 
 bool ParseKeyText(const std::string& text, KeyText& out) {
@@ -450,9 +534,14 @@ Binding JudgeBinding(const std::string& fileBound, const std::string& want) {
     return Binding::Foreign;
 }
 
-ReadResult Judge(const KeyText& text, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes]) {
+ReadResult Judge(const KeyText& text, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes],
+                 bool boundPlainOnly) {
     const std::string want = identity_crypto::BindingValue(machineGuid);
     if (text.sealed && want == "none") return ReadResult::Unjudged;
+    if (!text.sealed && boundPlainOnly) {
+        if (text.bound.empty() || text.bound == "none") return ReadResult::Foreign;
+        if (want == "none") return ReadResult::Unjudged;
+    }
     if (JudgeBinding(text.bound, want) == Binding::Foreign) return ReadResult::Foreign;
     if (!text.sealed) {
         std::memcpy(priv, text.priv, kPrivKeyBytes);
@@ -466,7 +555,8 @@ ReadResult Judge(const KeyText& text, const std::string& machineGuid, uint8_t pr
     return ReadResult::Unjudged;
 }
 
-KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes]) {
+KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, uint8_t priv[kPrivKeyBytes],
+                    bool boundPlainOnly) {
     KeyRead r;
     if (path.empty()) return r;
     HANDLE h = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
@@ -474,7 +564,8 @@ KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, ui
     if (h == INVALID_HANDLE_VALUE) {
         r.error = ::GetLastError();
         if (r.error == ERROR_FILE_NOT_FOUND || r.error == ERROR_PATH_NOT_FOUND) r.result = ReadResult::Missing;
-        else if (r.error == ERROR_ACCESS_DENIED) r.result = ReadResult::Denied;
+        else if (r.error == ERROR_ACCESS_DENIED)
+            r.result = DeniedResult(identity_crypto::ReadOwnerSid(path), KeyFileAcl().userSid);
         else r.result = ReadResult::Unreadable;
         return r;
     }
@@ -491,7 +582,7 @@ KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, ui
         if (ParseKeyText(text, parsed)) {
             r.sealed = parsed.sealed;
             r.bound = parsed.bound;
-            r.result = Judge(parsed, machineGuid, priv);
+            r.result = Judge(parsed, machineGuid, priv, boundPlainOnly);
         } else {
             r.result = ReadResult::Damaged;
         }
@@ -541,14 +632,24 @@ Resolved Resolve(uint8_t priv[kPrivKeyBytes], const std::wstring& dataDir) {
     std::error_code ec;
     p.same = !dataDir.empty() && !modDir.empty() && std::filesystem::equivalent(dataDir, modDir, ec);
     Resolved r;
-    // A create-only write that lost reads again from the top, once: what the other writer left is used.
-    if (!Once(p, machine, priv, r)) {
-        r = Resolved{};
-        Once(p, machine, priv, r);
+    std::optional<LoadLock> lock;  // with no player data folder nothing is written, and none is taken
+    if (!p.newFile.empty()) lock.emplace(LockName(dataDir));
+    if (lock && !lock->held()) {
+        UE_LOGW("identity: another game holds the lock of the key in %ls -- a TEMPORARY identity for this "
+                "session, nothing written", dataDir.c_str());
+        SessionOnly(priv, r, p.same);
+    } else {
+        // A create-only write that lost reads again from the top, once: what the other writer left is used.
+        if (!Once(p, machine, priv, r)) {
+            r = Resolved{};
+            Once(p, machine, priv, r);
+        }
+        // Re-applied at every load, so a file an older build wrote, or one copied here from another PC, is
+        // tightened at the next boot.
+        if (r.outcome == Outcome::Loaded || r.outcome == Outcome::Minted) ApplyKeyFileAcl(r.at);
+        if (!p.same && !p.newFile.empty() && r.outcome == Outcome::Loaded && r.at == p.newFile)
+            ClearOldCopies(p, machine, priv);
     }
-    // Re-applied at every load, so a file an older build wrote, or one copied here from another PC, is
-    // tightened at the next boot.
-    if (r.outcome == Outcome::Loaded || r.outcome == Outcome::Minted) ApplyKeyFileAcl(r.at);
     Wipe(machine);
     return r;
 }

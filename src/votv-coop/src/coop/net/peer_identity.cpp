@@ -56,7 +56,7 @@ uint8_t     g_priv[kPrivKeyBytes]{};
 std::string g_guid;
 std::mutex  g_guidMu;  // takes Load()'s write and LocalGuid()'s read
 std::string g_identityString;
-bool        g_keyUnread = false;          // written before g_loaded is set
+KeyHealth   g_health;                     // written before g_loaded is set
 std::atomic<bool> g_loaded{false};
 
 using identity_crypto::FromHex;
@@ -116,12 +116,16 @@ bool Load(bool (*stopping)()) {
     // round-trips it at `:335-357`.
     g_identityString = FingerprintOf(g_pub);
     identity_key_file::Report(found, g_guid, g_identityString);
-    g_keyUnread = found.outcome == identity_key_file::Outcome::Temporary;
+    if (found.outcome == identity_key_file::Outcome::Temporary) g_health.trouble = KeyTrouble::Unread;
+    if (found.outcome == identity_key_file::Outcome::Unsaved) g_health.trouble = KeyTrouble::Unsaved;
+    g_health.inModFolder = found.inModFolder;
     g_loaded.store(true, std::memory_order_release);  // publishes g_pub and g_identityString
     return true;
 }
 
-bool LocalKeyUnread() { return g_loaded.load(std::memory_order_acquire) && g_keyUnread; }
+KeyHealth LocalKeyHealth() {
+    return g_loaded.load(std::memory_order_acquire) ? g_health : KeyHealth{};
+}
 
 const PubKey& LocalPublicKey() {
     static const PubKey kNone{};

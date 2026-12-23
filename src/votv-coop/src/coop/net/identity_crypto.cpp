@@ -64,10 +64,17 @@ std::string LowerMachineId(const std::string& machineGuid) {
 
 std::string BindingValue(const std::string& machineGuid) {
     if (machineGuid.empty()) return "none";
-    const std::string bytes = "multivoid-identity-binding-v1\n" + LowerMachineId(machineGuid);
+    static constexpr char kTag[] = "multivoid-identity-binding-v1\n";
+    std::string lowered = LowerMachineId(machineGuid);
+    std::string bytes;
+    bytes.reserve(sizeof(kTag) - 1 + lowered.size());  // no reallocation leaves a copy of the id behind
+    bytes = kTag;
+    bytes += lowered;
     uint8_t digest[32];
-    if (!Sha256(bytes.data(), bytes.size(), digest)) return "none";
-    return ToHex(digest, sizeof(digest));
+    const bool hashed = Sha256(bytes.data(), bytes.size(), digest);
+    ::SecureZeroMemory(&bytes[0], bytes.size());
+    ::SecureZeroMemory(&lowered[0], lowered.size());
+    return hashed ? ToHex(digest, sizeof(digest)) : std::string("none");
 }
 
 // A key file under a restrictive access list is on the list of edge protections Relay, Moddy's
@@ -128,6 +135,21 @@ bool ReadKeyDacl(const std::wstring& path, bool& isProtected, unsigned long& ace
     }
     ::LocalFree(psd);
     return ok;
+}
+
+std::vector<uint8_t> ReadOwnerSid(const std::wstring& path) {
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR psd = nullptr;
+    if (::GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
+                                nullptr, nullptr, nullptr, &psd) != ERROR_SUCCESS)
+        return {};
+    std::vector<uint8_t> sid;
+    if (owner != nullptr && ::IsValidSid(owner)) {
+        const auto* bytes = static_cast<const uint8_t*>(owner);
+        sid.assign(bytes, bytes + ::GetLengthSid(owner));
+    }
+    ::LocalFree(psd);
+    return sid;
 }
 
 void SweepDeadScratchKeys(const std::wstring& exeDir) {

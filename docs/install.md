@@ -195,17 +195,27 @@ proven through a mod manager's update in a running game.)
 
 - The file is sealed to the Windows install that made it. A copy sent or carried to another PC gives
   nobody your identity: it is set aside there (renamed `multivoid_identity.key.foreign-<time>`) and
-  that PC makes a new one. Reinstalling Windows, a new PC or a new Wine prefix does the same. The
-  seal does not stop a program already running on this PC as you.
-- One Windows account is one player: two installs on one account share the key, and the first one
-  started brings its own along. A second account is a second player.
+  that PC makes a new one. Reinstalling Windows, a new PC or a new Wine prefix does the same. Proton
+  9.0 gives each new prefix its own machine id, so this holds between Proton installs too (a prefix
+  made by an older Proton was not checked) `[?]`. The seal does not stop a program already running on
+  this PC as you.
+- A key file that is not sealed (an earlier build's, or one made while the PC's id could not be read)
+  is taken from the saves folder only when it names this PC; any other one there is set aside the same
+  way.
+- One Windows account is one player: two installs on one account use the one key beside the saves,
+  which the first one started brought along; a different key in the other install's mod folder stays
+  there unused. A second account is a second player. Where two accounts share one mod folder, a key an
+  earlier build left there gives the second account a temporary identity at every start until the
+  first account has started this build once `[?]`.
 - The first start moves a key an earlier build left in `Mods\Multivoid` there and removes the old
-  file. It moves the stored inventories of each save that exists the same way; see
-  [players.md](players.md) for what happens when both places hold some.
+  file, and every later start removes a copy of the same key found there again. It moves the stored
+  inventories of each save that exists the same way; see [players.md](players.md) for what happens
+  when both places hold some.
 - Deleting the saves folder, or pasting another one over it, loses the key and the inventories with it.
 - A file that is not a readable key is set aside the same way and a new one made. If the file cannot
   be opened when the game starts (another program holds it), that run uses a temporary identity, the
-  menu says so, and nothing is written over the file.
+  menu says so, and nothing is written over the file. The menu also says when a new key could not be
+  saved.
 - A `multivoid_identity.key` left beside the executable by an early build is read no more (the log
   names it once); you can delete it.
 
