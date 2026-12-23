@@ -18,7 +18,6 @@
 #include "coop/element/mirror_defer.h"  // hide a fresh host mirror until the reveal
 #include "coop/element/quiescence_drain.h"  // ArmHostVacateTwin: a row whose twin at the key has the other form
 #include "coop/net/protocol.h"
-#include "coop/creatures/npc_sync.h"  // IsAllowlistedClass, the NPC half of the quiescence probe
 #include "coop/player/hand_item.h"    // CollectHandAxisActors: the hand axis is not adoptable
 #include "coop/player/players_registry.h"  // kMaxPeers (the hand-axis buffer)
 #include "coop/props/pile_look.h"

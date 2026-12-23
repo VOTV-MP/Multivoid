@@ -105,9 +105,9 @@ inline constexpr const wchar_t* NpcClass_GeomOcta     = L"geomOcta_C";
 inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
 
-// The allowlist array: resolved once at install through R::FindClass and cached. The classes load
-// on the first gameplay-level transition, not at the menu, so the install retries until every
-// entry resolves. sizeof-derived, so a new entry binds everywhere.
+// The allowlist array: a class is a creature when it or an ancestor carries one of these names,
+// compared as engine FNames (coop/creatures/creature_class), so no class has to be loaded. sizeof-derived,
+// so a new entry binds everywhere.
 inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_Zombie,
     NpcClass_KerfurOmega,

@@ -9,7 +9,7 @@
 #include "coop/net/session.h"
 #include "coop/session/save_replay_watch.h"
 
-#include "coop/creatures/npc_sync.h"          // IsAllowlistedClass (the NPC load tail)
+#include "coop/creatures/creature_class.h"    // IsCreature (the NPC load tail)
 #include "coop/props/prop_element_tracker.h"  // HasSeededOnce / InPurgeEpisode (purge-aware progress)
 #include "coop/props/prop_lifecycle.h"        // IsPerPlayerPropClass
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -171,7 +171,7 @@ int CountLoadTailUnsettled_() {
         ue_wrap::object_index::ForEachClass([](void* ctx, void* cls, void* /*anyInstance*/) {
             TailWalk_* w = static_cast<TailWalk_*>(ctx);
             // (a) before (b), as the array walk tests them: an unresolved allowlist degrades to prop-only.
-            if (coop::npc_sync::IsAllowlistedClass(cls)) w->kind = TailKind::Npc;
+            if (coop::creature_class::IsCreature(cls)) w->kind = TailKind::Npc;
             else if (ue_wrap::prop::IsClassKeyedInteractable(cls)) w->kind = TailKind::Keyed;
             else if (ue_wrap::prop::IsClassBuildPiece(cls)) w->kind = TailKind::Piece;
             else return;
@@ -193,7 +193,7 @@ int CountLoadTailUnsettled_() {
         void* cls = R::ClassOf(obj);
         // (a) The allowlisted-NPC load tail, then (b) the keyless-prop load tail, then (c) the building pieces.
         // Lineage tests first, so the name and liveness reads run only for the few that pass.
-        if (coop::npc_sync::IsAllowlistedClass(cls)) unsettled += TailTerm_(obj, TailKind::Npc);
+        if (coop::creature_class::IsCreature(cls)) unsettled += TailTerm_(obj, TailKind::Npc);
         else if (ue_wrap::prop::IsClassKeyedInteractable(cls)) unsettled += TailTerm_(obj, TailKind::Keyed);
         else if (ue_wrap::prop::IsClassBuildPiece(cls)) {
             const int term = TailTerm_(obj, TailKind::Piece);

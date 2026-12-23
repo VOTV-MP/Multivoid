@@ -3,11 +3,12 @@
 // classes and, on a client, suppresses NPC spawns (the allowlist matched by a SuperStruct
 // walk) so only host-streamed NPCs exist there; a wire-received spawn bypasses the suppressor
 // through the incoming-spawn slot. The install is idempotent and called every pump tick: the
-// first call caches the session pointer and resolves the NPC classes and the function, and
-// once all are resolved the interceptor is set. The client-side receivers live in npc_mirror.h
-// and consume the resolved function references through SetClientRefs, plus the allowlist, the
-// session pointer and the bypass slot through the accessors here; this file owns the host-side
-// observers, the interceptor, resolution and the lifecycle.
+// first call caches the session pointer, resolves the function and sets the interceptor. The
+// allowlist is matched by class name (coop/creatures/creature_class), so no class has to be loaded for it.
+// The client-side receivers live in npc_mirror.h and consume the resolved function references
+// through SetClientRefs, plus the allowlist, the session pointer and the bypass slot through the
+// accessors here; this file owns the host-side observers, the interceptor, resolution and the
+// lifecycle.
 
 #pragma once
 
@@ -29,20 +30,15 @@ void SetSession(coop::net::Session* session);
 // The cached session pointer, for the client receivers, so they do not mirror a second atomic.
 coop::net::Session* GetSession();
 
-// Try to install the NPC spawn interceptor: resolves the gameplay-statics class, the
-// deferred-spawn function and the allowlisted NPC classes; logs and permanently disables if
-// the engine function is missing. `session` must outlive the install; it lives for the
-// process.
+// Try to install the NPC spawn interceptor: resolves the gameplay-statics class and the
+// deferred-spawn function; logs and permanently disables if the engine function is missing.
+// `session` must outlive the install; it lives for the process.
 void Install(coop::net::Session* session);
 
-// True once the install's attempt has completed and stopped retrying. On the happy path the
-// subclass-aware allowlist is fully resolved (a partial resolve early-returns without
-// latching), while the host lifecycle may still be disabled separately. On a broken build (the
-// deferred-spawn function or its params unresolvable) it latches true with a null allowlist to
-// stop retrying, which is safe for its one caller, the client reconcile sweep: the allowlist
-// test returns false for unresolved slots, so the sweep classifies nothing and destroys
-// nothing. Broader world-ready logic must never gate on the interceptor being live; NPC class
-// load timing must not block prop or door replay. Game thread.
+// True once the install's attempt has completed and stopped retrying, while the host lifecycle may
+// still be disabled separately. On a broken build (the deferred-spawn function or its params
+// unresolvable) it latches true with nothing hooked. The creature test (creature_class) does not depend on it.
+// Broader world-ready logic must never gate on the interceptor being live. Game thread.
 bool IsInstalled();
 
 // True iff the install permanently disabled the host NPC lifecycle this process (the observer
@@ -103,12 +99,8 @@ coop::element::ElementId RegisterHostNpcSilent(void* actor, const std::wstring& 
 // send. Game thread.
 void ReleaseNpcElementSilent(coop::element::ElementId eid);
 
-// The trust-boundary check both sides use: true iff `cls` derives from one of the allowlisted
-// NPC bases, by a SuperStruct walk. False while the allowlist is not fully resolved.
-bool IsAllowlistedClass(void* cls);
-
 // The family a resolver caller names for an NPC: a class class_resolve loads on a wire name is accepted only
-// when IsAllowlistedClass holds for it.
+// when creature_class::IsCreature holds for it.
 const ue_wrap::class_resolve::Family& NpcFamily();
 
 // Clear the per-session state: the tracked-NPC map, the counter, the bypass slot. The

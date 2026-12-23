@@ -14,6 +14,7 @@
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
 #include "coop/element/identity_destroy.h"   // RetireMirror, the single destroy funnel
 #include "coop/element/npc.h"
+#include "coop/creatures/creature_class.h"  // IsCreature, the family's test
 #include "coop/element/registry.h"
 #include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
 #include "coop/creatures/kerfur_entity.h"   // AllocKerfurId and ReleaseKerfurForEid, the id's two ends
@@ -40,7 +41,6 @@
 namespace coop::npc_sync {
 namespace {
 
-namespace P = ue_wrap::profile;
 namespace R = ue_wrap::reflection;
 
 // The session pointer the interceptor reads role() and Send*() through; an atomic, since the
@@ -95,13 +95,6 @@ struct PendingNpcSpawn {
     const void* paramsPtr;
 };
 thread_local PendingNpcSpawn t_pendingNpc{coop::element::kInvalidId, nullptr};
-
-// A subclass-aware allowlist match (kerfurOmega alone has 20 subclasses), through
-// ue_wrap::reflection::IsDescendantOfAny so the SuperStruct offset stays in the wrapper; one
-// chain walk checking every base per hop.
-bool IsClassOrDerivedFromAnyAllowlisted(void* cls) {
-    return R::IsDescendantOfAny(cls, g_npcAllowlist, P::name::kNpcAllowlistSize);
-}
 
 }  // namespace; the callbacks below are named, registered by npc_sync_install.cpp
 
@@ -233,7 +226,7 @@ bool NpcSuppress_Interceptor(void* self, void* params) {
 
         void* actorClass = *reinterpret_cast<void**>(
             reinterpret_cast<uint8_t*>(params) + g_npcSpawnActorClassParamOff);
-        if (!actorClass || !IsClassOrDerivedFromAnyAllowlisted(actorClass)) {
+        if (!actorClass || !coop::creature_class::IsCreature(actorClass)) {
             // The roll census, host half: a BP deferred spawn we do not track.
             coop::dev::rng_roll_census::NotePassThrough(actorClass, /*isHostRole=*/true);
             return false;  // not an NPC; let it run, no broadcast
@@ -350,7 +343,7 @@ bool NpcSuppress_Interceptor(void* self, void* params) {
     }
 
     // The subclass-aware allowlist match.
-    if (IsClassOrDerivedFromAnyAllowlisted(actorClass)) {
+    if (coop::creature_class::IsCreature(actorClass)) {
         UE_LOGI("npc-suppress[client]: skipping BeginDeferredActorSpawnFromClass for class=%p (matches NPC allowlist by hierarchy walk)",
                 actorClass);
         // Zero the AActor* return so the BP graph receives nullptr and bails;
@@ -402,7 +395,7 @@ void OnDisconnect() {
     coop::npc_world_enum::ClearPendingExSpawns();
 }
 
-// The install-owned state (the param offsets, the allowlist, the disabled flag) is defined in
+// The install-owned state (the param offsets, the disabled flag) is defined in
 // npc_sync_install.cpp and declared in npc_sync_internal.h.
 
 // The accessors npc_mirror reads through, each wrapping one internal global, so there is no
@@ -412,16 +405,10 @@ coop::net::Session* GetSession() {
     return g_session_ptr.load(std::memory_order_acquire);
 }
 
-bool IsAllowlistedClass(void* cls) {
-    // The interceptor's walk. The allowlist may not be fully resolved yet (a fast-handshake peer's
-    // receiver can fire while the host is still resolving); unresolved slots are null and skipped,
-    // so the check is "any resolved base", strictly tighter until the list completes.
-    return IsClassOrDerivedFromAnyAllowlisted(cls);
-}
-
 const ue_wrap::class_resolve::Family& NpcFamily() {
     static const ue_wrap::class_resolve::Family family{L"NPC", ue_wrap::profile::name::kNpcAllowlist,
-                                                       ue_wrap::profile::name::kNpcAllowlistSize, &IsAllowlistedClass};
+                                                       ue_wrap::profile::name::kNpcAllowlistSize,
+                                                       &coop::creature_class::IsCreature};
     return family;
 }
 

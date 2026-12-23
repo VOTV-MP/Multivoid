@@ -10,6 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -285,7 +286,7 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     if (!cls) return;
     // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.
     if (source->outputs && !NamesOneOf(cls, source->outputs)) return;
-    if (!coop::npc_sync::IsAllowlistedClass(cls) && !IsWaAllowlistedClass(cls)) return;
+    if (!coop::creature_class::IsCreature(cls) && !IsWaAllowlistedClass(cls)) return;
     const int32_t idx = R::InternalIndexOf(spawned);
     std::lock_guard<std::mutex> lk(g_pendingMx);
     if (g_pendingExSpawns.size() >= kMaxPendingExSpawns) {
@@ -341,7 +342,7 @@ void DrainPendingExSpawns() {
         if (!obj || !R::IsLiveByIndex(obj, e.internalIdx)) continue;  // died before Finish / recycled
         void* cls = R::ClassOf(obj);
         if (!cls) continue;
-        if (!coop::npc_sync::IsAllowlistedClass(cls)) {
+        if (!coop::creature_class::IsCreature(cls)) {
             // World-actor-lane output (the pyramid): hand it to the world-actor sync's own enrol,
             // which re-gates on its allowlist and lifecycle, dedups through its reverse map and
             // broadcasts.
@@ -409,7 +410,7 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         // check is a few pointer compares over the super chain, and almost all of the object array
         // is not an NPC and never pays for the string allocations below.
         void* cls = R::ClassOf(obj);
-        if (!cls || !coop::npc_sync::IsAllowlistedClass(cls)) continue;
+        if (!cls || !coop::creature_class::IsCreature(cls)) continue;
         // The liveness guard before the string allocations: skip a purged but not yet reaped slot
         // without paying for a name render; also required before the index read touches the
         // object's memory.

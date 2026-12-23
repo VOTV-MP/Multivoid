@@ -5,6 +5,7 @@
 #include "coop/dev/prop_act_drill.h"
 
 #include "coop/creatures/kerfur_entity.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/creatures/npc_sync.h"
 #include "coop/creatures/npc_world_enum.h"
 #include "coop/dev/drill_props.h"
@@ -592,7 +593,7 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
         // A conversion's NPC births (the notepad's Ariral) are no prop content: each must stand as an Npc element the NPC lane
         // mirrors. The spawn catch enrolls at its drain, so an NPC with no element waits while the queue holds entries and was
         // never caught once it reads empty (the host's own read; the client's mirror is judged on the eid said below).
-        if (row.ends == Ends::Converted && coop::npc_sync::IsAllowlistedClass(R::ClassOf(actor))) {
+        if (row.ends == Ends::Converted && coop::creature_class::IsCreature(R::ClassOf(actor))) {
             const EL::ElementId npc = coop::npc_sync::GetNpcIdForActor(actor);
             if (npc == EL::kInvalidId) {
                 if (coop::npc_world_enum::PendingExSpawnCount() != 0) {

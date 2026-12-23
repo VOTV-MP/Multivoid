@@ -9,6 +9,7 @@
 #include "coop/element/identity_create.h"   // the single NPC mirror create funnel (Inc A)
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound: an Omega's outfit the host said before the bind
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/npc_mirror_brain.h"  // PrepareBirth / SetUpPresentation: a parked family's twin has its brain off
@@ -172,7 +173,7 @@ void ResolvePending() {
         void* obj = R::ObjectAt(i);
         if (!obj) continue;
         void* cls = R::ClassOf(obj);
-        if (!cls || !coop::npc_sync::IsAllowlistedClass(cls)) continue;  // fast lineage prefilter
+        if (!cls || !coop::creature_class::IsCreature(cls)) continue;  // fast lineage prefilter
         if (tracked.count(obj) > 0) continue;                            // already a mirror
         if (!R::IsLive(obj)) continue;
         if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;    // CDO (alloc-free prefix test)

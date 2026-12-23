@@ -5,7 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/npc_adoption.h"
-#include "coop/creatures/npc_sync.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -116,7 +116,7 @@ void OnSpawnPost(void*, void* source, void* result) {
     if (!result || !source || source == g_gsCdo) return;  // a ProcessEvent-dispatched spawn: the interceptor's or ours
     void* const cls = R::ClassOf(result);
     void* const srcCls = R::ClassOf(source);
-    if (!cls || !srcCls || !coop::npc_sync::IsAllowlistedClass(cls)) return;
+    if (!cls || !srcCls || !coop::creature_class::IsCreature(cls)) return;
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
     const R::FName fn = frame.function ? R::NameOf(frame.function) : R::FName{0, 0};
     const bool sweep = !IsHost() && coop::npc_adoption::GhostSweepDone();

@@ -14,6 +14,7 @@
 #include "coop/element/mirror_defer.h"  // a fresh mirror stays hidden until the reveal
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound / OnMirrorEnded: an Omega's outfit the host said before the bind
 #include "coop/creatures/npc_ride.h"  // a stored ride is applied to the new mirror
@@ -154,7 +155,7 @@ void OnEntitySpawn(const coop::net::EntitySpawnPayload& payload) {
     }
     // The allowlist gate: a peer could send any className, so only subclasses of the NPC bases
     // materialise. A class already loaded here is judged by it as well.
-    if (!coop::npc_sync::IsAllowlistedClass(actorClass)) {
+    if (!coop::creature_class::IsCreature(actorClass)) {
         UE_LOGW("npc-sync[client OnSpawn]: class '%ls' is NOT on NPC allowlist -- "
                 "rejecting (eid=%u; peer is broadcasting non-NPC EntitySpawn?)",
                 classW.c_str(), payload.elementId);
@@ -539,7 +540,7 @@ int DestroyUntrackedClientNpcs() {
         // The class filter first: a few pointer compares, and almost nothing in GUObjectArray is an
         // NPC.
         void* cls = R::ClassOf(obj);
-        if (!cls || !coop::npc_sync::IsAllowlistedClass(cls)) continue;
+        if (!cls || !coop::creature_class::IsCreature(cls)) continue;
         if (tracked.count(obj) > 0) continue;  // a legitimate host mirror -- KEEP
         // The liveness guard before any deref.
         if (!R::IsLive(obj)) continue;

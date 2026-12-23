@@ -228,6 +228,7 @@
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/npc_ride.h"  // the ATV rides it holds end with the session
 #include "coop/creatures/npc_sync.h"
+#include "coop/creatures/creature_class.h"
 #include "coop/world/world_actor_sync.h"  // non-Character event-actor transform mirror (sibling of npc_sync)
 #include "coop/creatures/piramid_sync.h"  // piramid event choreography lane (mirror brain refused at the gate + PyramidGather)
 #include "coop/creatures/geom_octa_sync.h"  // the Geom Octa's lane: its host decisions and each peer's look, observed
@@ -272,6 +273,7 @@
 namespace coop::subsystems {
 
 void InstallLoadWatchers(coop::net::Session& session) {
+    coop::creature_class::MakeNames();  // a creature is told by its class's name from the load window on
     coop::comp_sync::Install(&session);  // the refiner's decode: the host's machine alone, a joiner's restore refused
     coop::bury_sync::Install(&session);  // a client's game mints no mound once its world is announced: the choke's watches, from the load window on
     coop::player_hit::Install(&session);  // the session the host's hit deliveries send through
