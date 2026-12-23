@@ -123,6 +123,9 @@ void AskerStep(coop::net::Session& s) {
         if (st.state && (!ReadState(copy, f, v) || f != g_flags0[g_step] || (v & 0xFFFF) != (g_value0[g_step] & 0xFFFF)))
             return void(Late("a step's copy never took the host's state before its press"));
         if (kind == Kind::Gate || !st.cls) return Go(2);
+        // The item of the step before is put away first: the walk clears the hand by the game's drop, which leaves a pickaxe in it.
+        if (st.hold && g_step > 0 && !coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr))
+            return Finish(RV::Outcome::Invalid, "the hand was not emptied for the walk to step %zu", g_step);
         if (!Walk(copy)) return Finish(RV::Outcome::Invalid, "the walk to step %zu did not start", g_step);
         return Go(1);
     }
