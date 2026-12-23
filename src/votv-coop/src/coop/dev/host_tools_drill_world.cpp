@@ -4,7 +4,6 @@
 #include "host_tools_drill_shared.h"
 
 #include "coop/dev/drill_chat.h"
-#include "coop/dev/force_weather.h"
 #include "coop/dev/set_clock.h"
 #include "ui/host_tools/host_tools_world.h"
 #include "ue_wrap/core/log.h"
@@ -17,7 +16,6 @@ namespace coop::dev::host_tools_drill {
 namespace {
 
 namespace DC = coop::dev::drill_chat;
-namespace FW = coop::dev::force_weather;
 namespace RV = coop::rig_verdict;
 namespace SC = coop::dev::set_clock;
 namespace WD = ui::host_tools::world;
@@ -213,21 +211,19 @@ void SnowSteps(Step step) {
     switch (step) {
     case Step::SnowPress:
         if (g.sub == 0) {
-            if (!read) return;
-            if (snow != FW::IsSnowOn()) {
-                Finish(RV::Outcome::Invalid, "the square says %d and the game's snow is %d", FW::IsSnowOn() ? 1 : 0,
-                       snow ? 1 : 0);
+            // Whatever the world's own weather is, the square says it.
+            if (!Await(read && WD::DevShownSnow() == (snow ? 1 : 0), "the square says %d and the game's snow is %d",
+                       WD::DevShownSnow(), snow ? 1 : 0))
                 return;
-            }
             g.saved.snow = snow;
             g.sub = 1;
         }
         if (Press(WD::DevSnowButton(), "the Snow square")) Next();
         return;
     case Step::SnowOn:
-        if (!AwaitSlow(read && g.saved.snow && snow != *g.saved.snow && FW::IsSnowOn() == snow,
+        if (!AwaitSlow(read && g.saved.snow && snow != *g.saved.snow && WD::DevShownSnow() == (snow ? 1 : 0),
                        "the Snow square was clicked: the game's snow is %d and the square %d", snow ? 1 : 0,
-                       FW::IsSnowOn() ? 1 : 0))
+                       WD::DevShownSnow()))
             return;
         Next();
         return;
@@ -235,9 +231,9 @@ void SnowSteps(Step step) {
         if (Press(WD::DevSnowButton(), "the Snow square")) Next();
         return;
     case Step::SnowOff:
-        if (!AwaitSlow(read && g.saved.snow && snow == *g.saved.snow && FW::IsSnowOn() == snow,
+        if (!AwaitSlow(read && g.saved.snow && snow == *g.saved.snow && WD::DevShownSnow() == (snow ? 1 : 0),
                        "the Snow square was clicked back: the game's snow is %d and the square %d", snow ? 1 : 0,
-                       FW::IsSnowOn() ? 1 : 0))
+                       WD::DevShownSnow()))
             return;
         g.saved.snow.reset();
         UE_LOGI("host_tools_drill: host: the Snow square turned the snow and put it back");

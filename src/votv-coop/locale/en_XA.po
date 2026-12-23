@@ -444,9 +444,6 @@ msgstr "[[(its beam and blast run on the host)]]"
 msgid "(no nick)"
 msgstr "[[(no nick)]]"
 
-msgid "(the clients follow)"
-msgstr "[[(the clients follow)]]"
-
 msgid "(unnamed)"
 msgstr "[[(unnamed)]]"
 
@@ -1879,9 +1876,6 @@ msgstr "[[Push to talk: players near you hear you while you hold the key. The ra
 
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
-
-msgid "Rain, fog and the rest of the weather are under Events > Weather."
-msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
 
 msgid "Reason"
 msgstr "[[Reason]]"

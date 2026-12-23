@@ -546,10 +546,6 @@ msgstr ""
 msgid "(no nick)"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-msgid "(the clients follow)"
-msgstr ""
-
 #: src/ui/server_browser_pane.cpp
 msgid "(unnamed)"
 msgstr ""
@@ -2437,10 +2433,6 @@ msgstr ""
 msgid "Radio push to talk"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-msgid "Rain, fog and the rest of the weather are under Events > Weather."
-msgstr ""
-
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Reason"
 msgstr ""
@@ -2820,7 +2812,7 @@ msgstr ""
 msgid "Slower hunger in larger groups"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 msgid "Snow"
 msgstr ""
 
@@ -3987,7 +3979,7 @@ msgstr ""
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr ""
 

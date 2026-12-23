@@ -398,6 +398,7 @@ bool DevShownPoints(int& points) {
 }
 
 bool DevClockShown() { return g_shown.clockStands; }
+int  DevShownSnow() { return g_shown.snow; }
 
 }  // namespace world
 }  // namespace ui::host_tools

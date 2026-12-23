@@ -565,11 +565,6 @@ msgstr "(его луч и взрыв обрабатываются на хост�
 msgid "(no nick)"
 msgstr "(без ника)"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "(the clients follow)"
-msgstr "(клиенты подхватывают)"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "(unnamed)"
@@ -2924,11 +2919,6 @@ msgstr "«Нажми и говори»: игроки рядом слышат в�
 msgid "Radio push to talk"
 msgstr "Радио (нажми и говори)"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Rain, fog and the rest of the weather are under Events > Weather."
-msgstr "Дождь, туман и остальная погода находятся в разделе События > Погода."
-
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Reason"
@@ -3395,7 +3385,7 @@ msgstr "Сообщения о смене скина"
 msgid "Slower hunger in larger groups"
 msgstr "Голод медленнее в больших группах"
 
-#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Snow"
 msgstr "Снег"
@@ -4843,7 +4833,7 @@ msgstr "Дойдите до определённого места: стук в �
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "Подойдите к месту наверху: крышка вентиляции срывается и с грохотом падает."
 
-#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Weather"
 msgstr "Погода"

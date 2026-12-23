@@ -18,6 +18,7 @@ namespace world {
 void* DevStepButton(int amount);
 bool DevShownPoints(int& points);
 bool DevClockShown();
+int  DevShownSnow();   // what the snow's square shows: 1 ticked, 0 not, -1 never painted
 // The number boxes and what each holds, the buttons beside them, and the snow's square.
 enum class DevField { Amount, Day, Hour, Minute };
 void* DevBox(DevField field);

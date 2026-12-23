@@ -550,11 +550,6 @@ msgstr "（它的光束和爆炸在房主那边运行）"
 msgid "(no nick)"
 msgstr "（无昵称）"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "(the clients follow)"
-msgstr "（客户端会跟随）"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "(unnamed)"
@@ -2901,11 +2896,6 @@ msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键
 msgid "Radio push to talk"
 msgstr "电台按键说话"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Rain, fog and the rest of the weather are under Events > Weather."
-msgstr "雨、雾和其他天气在 事件 > 天气 里。"
-
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Reason"
@@ -3368,7 +3358,7 @@ msgstr "皮肤更换消息"
 msgid "Slower hunger in larger groups"
 msgstr "人多时饥饿变慢"
 
-#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Snow"
 msgstr "雪"
@@ -4816,7 +4806,7 @@ msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 
-#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Weather"
 msgstr "天气"

@@ -1,14 +1,13 @@
-// ui/cheat_world_pane.cpp -- F1 > Host tools > Time and weather: the weather and the clock.
+// ui/cheat_world_pane.cpp -- F1 > Host tools > Time and weather: the clock. The snow is in the Tools window.
 //
-// The host's own controls over the shared world, each a call into the module that owns it: the snow switch
-// (coop/dev/force_weather) and the world clock (coop/dev/set_clock). The host writes the world and every client
+// The host's own controls over the shared world, each a call into the module that owns it: the world clock
+// (coop/dev/set_clock). The host writes the world and every client
 // follows through the existing lanes; nothing here is sent by the pane. What acts on other players is on the pause
 // menu's Players page (ui/pause_players), and what acts on the host's own body is in Myself (ui/player_tools_pane).
 
 #include "ui/cheat_panes.h"
 
 #include "coop/dev/dev_gate.h"
-#include "coop/dev/force_weather.h"
 #include "coop/dev/set_clock.h"
 #include "l10n/l10n.h"
 #include "ui/f1_search.h"
@@ -22,10 +21,6 @@ namespace {
 using ui::scale::S;
 
 const ui::f1_search::Entry kSearch[] = {
-    {"Host tools", "Time and weather", "snow", L10N_MARK("Snow"), nullptr,
-     "weather snowflakes white flakes winter sky falling blizzard cold everybody"},
-    {"Host tools", "Time and weather", "weather", L10N_MARK("Weather"),
-     L10N_MARK("Rain, fog and the rest of the weather are under Events > Weather."), "rain fog storm sky clouds"},
     {"Host tools", "Time and weather", "set_clock", L10N_MARK("Set clock"),
      L10N_MARK("Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."),
      "time hour minute day night midnight morning evening change clock date"},
@@ -34,17 +29,6 @@ const ui::f1_search::Entry kSearch[] = {
      "sun light angle dark bright day night ambient look sky"},
 };
 const ui::f1_search::Registrar kSearchReg(kSearch);
-
-void Weather() {
-    ImGui::SeparatorText(l10n::Label(l10n::T("Weather"), "weather"));
-    ui::f1_search::Anchor("weather");
-    bool on = coop::dev::force_weather::IsSnowOn();
-    if (ImGui::Checkbox(l10n::Label(l10n::T("Snow"), "snow"), &on)) coop::dev::force_weather::SetSnow(on);
-    ui::f1_search::Anchor("snow");
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", l10n::T("(the clients follow)"));
-    ImGui::TextDisabled("%s", l10n::T("Rain, fog and the rest of the weather are under Events > Weather."));
-}
 
 void Clock() {
     namespace SC = coop::dev::set_clock;
@@ -94,7 +78,6 @@ void RenderWorld() {
         ImGui::TextDisabled("%s", l10n::T("Only the host can do this."));
         return;
     }
-    Weather();
     Clock();
 }
 
