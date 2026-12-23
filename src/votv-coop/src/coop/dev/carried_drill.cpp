@@ -7,8 +7,11 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/container_fixture.h"
+#include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_hand.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/rig_verdict.h"
@@ -37,6 +40,8 @@ namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
 namespace CF = coop::dev::container_fixture;
+namespace DC = coop::dev::drill_chat;
+namespace HD = coop::dev::drill_hand;
 
 constexpr float    kAheadCm = 100.f;   // the containers before the puppet
 constexpr float    kSideCm  = 60.f;    // each to its own side of that point
@@ -45,7 +50,7 @@ constexpr size_t   kMaxStanding = 512;
 constexpr size_t   kMaxRecords  = 512;
 constexpr size_t   kListChars   = 60;
 
-enum class Step : uint8_t { Arm, Fill, Watch, Done };
+enum class Step : uint8_t { Arm, HandTake, HandShown, HandGone, Stand, Fill, Watch, Done };
 Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
@@ -83,7 +88,43 @@ void* SpawnContainer(const wchar_t* path, const ue_wrap::FVector& at) {
     return pack;
 }
 
-void StepArm(coop::net::Session* s) {
+// drift: once the client has logged its array's length, the host's hand takes a gem box, as a player's hand item.
+void StepHandTake() {
+    if (!DC::SeenHas(kClientBefore)) {
+        if (::GetTickCount64() - g_stepMs > kSettleBoundMs) Invalid("the client never said its world had settled");
+        return;
+    }
+    LogStackLength("host", "before the hand step");
+    if (!HD::TakeIntoHandNow(L"gembox", kBoxClass)) { Invalid("the gem box could not be taken into the hand"); return; }
+    void* held = coop::hand_item::LocalHandActor();
+    if (!held || R::ClassNameOf(held) != kBoxClass) { Invalid("the hand does not hold the gem box"); return; }
+    int32_t index = -1;
+    if (void* inv = ci::InventoryOf(held)) ci::StackIndexOf(inv, index);
+    UE_LOGI("[CARRIED-DRILL] host: a gem box is in the host's hand, its index %d", index);
+    Next(Step::HandShown);
+}
+
+void StepHandShown() {
+    if (!DC::SeenHas(kClientShown)) {
+        if (::GetTickCount64() - g_stepMs > kStepBoundMs)
+            Invalid("the client never said its display of the hand's gem box had run its inventory's init");
+        return;
+    }
+    if (!HD::TakeIntoHandNow(L"None", nullptr)) { Invalid("the hand could not be emptied"); return; }
+    Next(Step::HandGone);
+}
+
+void StepHandGone() {
+    if (!DC::SeenHas(kClientGone)) {
+        if (::GetTickCount64() - g_stepMs > kStepBoundMs)
+            Invalid("the client never said its display of the hand's gem box was gone");
+        return;
+    }
+    LogStackLength("host", "after the hand step");
+    Next(Step::Stand);
+}
+
+void StepStand(coop::net::Session* s) {
     if (!s->IsSlotWorldReady(1)) return;
     void* puppet = coop::puppet_drive::Puppet(1).GetActor();   // spawned once the peer's pose arrives
     ue_wrap::FVector at{};
@@ -127,10 +168,23 @@ void StepFill() {
     UE_LOGI("[CARRIED-DRILL] host: a backpack with %d x %ls and a gem box with %d x %ls stand before the client's puppet", kWornFill.count,
             kWornFill.cls, kPocketFill.count, kPocketFill.cls);
     Census("the fixture filled");
+    LogStackLength("host", "the two containers filled");
     Next(Step::Watch);
 }
 
 }  // namespace
+
+bool Drift() {
+    static const bool drift = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "drift";
+    return drift;
+}
+
+void LogStackLength(const char* peer, const char* when) {
+    std::vector<ue_wrap::save_record::SaveRecord> none;
+    int32_t length = -1;
+    ci::ReadStack(-1, none, 0, length);   // no slot is asked for: the length is read either way
+    UE_LOGI("[CARRIED-DRILL] %s (%s): GObjStack holds %d", peer, when, length);
+}
 
 bool Holds(const std::vector<ue_wrap::save_record::SaveRecord>& recs, const Fill& fill) {
     if (recs.size() != static_cast<size_t>(fill.count)) return false;
@@ -182,8 +236,16 @@ void HostTick(coop::net::Session* s) {
     if (now < g_nextMs) return;
     g_nextMs = now + kCheckEveryMs;
     switch (g_step) {
-    case Step::Arm:   StepArm(s); return;
-    case Step::Fill:  StepFill(); return;
+    case Step::Arm:
+        if (!Drift()) { StepStand(s); return; }
+        DC::SeenHas(kClientBefore);   // the history records from the first read on: before the client's first line
+        if (s->IsSlotWorldReady(1)) Next(Step::HandTake);
+        return;
+    case Step::HandTake:  StepHandTake(); return;
+    case Step::HandShown: StepHandShown(); return;
+    case Step::HandGone:  StepHandGone(); return;
+    case Step::Stand:     StepStand(s); return;
+    case Step::Fill:      StepFill(); return;
     case Step::Watch:   // the rejoin: the world the client is handed is this one
         if (s->IsSlotWorldReady(1) && s->peerGenerationForSlot(1) != g_firstGen) {
             Census("the client is back");
@@ -207,7 +269,7 @@ void HostReset() {
 namespace {
 
 bool Enabled() {
-    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) == "run";
+    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::carried_drill) != "off";
     return on;
 }
 

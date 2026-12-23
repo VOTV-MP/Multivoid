@@ -5,8 +5,10 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_chat.h"
 #include "coop/items/player_inventory_sync.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/join_membership_sweep.h"
 #include "coop/props/prop_act_request.h"
@@ -38,10 +40,11 @@ namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
 namespace SR = ue_wrap::save_record;
 namespace RV = coop::rig_verdict;
+namespace DC = coop::dev::drill_chat;
 
 constexpr size_t kMaxRecords = 512;
 
-enum class Step : uint8_t { Settle, Find, Wear, Pocket, PocketWait, Read, Send, Flush, Back, Done };
+enum class Step : uint8_t { Settle, HandShown, HandGone, Find, Wear, Pocket, PocketWait, Read, Send, Flush, Back, Done };
 Step     g_step = Step::Settle;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
@@ -184,6 +187,43 @@ void LogMirror(const char* name, void* pack) {
     UE_LOGI("[CARRIED-DRILL] client: the mirror of %s: index %d, holds %s", name, index, ClassList(recs).c_str());
 }
 
+// drift: the display of the gem box the host holds is a container actor of this peer, whose BeginPlay runs its
+// inventory's init with no index, so it appends a slot here. The wait is for the init, not for a bound index: the held
+// item's record, written into the display after it, sets the index back to -1.
+void StartHandStep() {
+    LogStackLength("client", "before the hand step");
+    DC::Say(kClientBefore);
+    Next(Step::HandShown);
+}
+
+constexpr uint8_t kHostSlot = 0;
+
+void StepHandShown() {
+    void* shown = coop::hand_item::MirrorActorForSlot(kHostSlot);
+    const bool box = shown && R::ClassNameOf(shown) == kBoxClass;
+    if (!box || !ci::InventoryInitialized(shown)) {
+        if (Expired(kStepBoundMs))
+            End(RV::Outcome::Invalid, "the display of the host's hand gem box never ran its inventory's init (%s)",
+                box ? "the display is there" : "no display of a gem box");
+        return;
+    }
+    int32_t index = -1;
+    if (void* inv = ci::InventoryOf(shown)) ci::StackIndexOf(inv, index);
+    UE_LOGI("[CARRIED-DRILL] client: the display of the host's hand gem box ran its inventory's init, its index now %d", index);
+    DC::Say(kClientShown);
+    Next(Step::HandGone);
+}
+
+void StepHandGone() {
+    if (coop::hand_item::MirrorActorForSlot(kHostSlot)) {
+        if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the display of the host's hand gem box never went away");
+        return;
+    }
+    LogStackLength("client", "after the hand step");
+    DC::Say(kClientGone);
+    Next(Step::Find);
+}
+
 void StepFind() {
     ue_wrap::inventory::PlayerInventory mine;
     if (!ue_wrap::inventory::ReadAll(mine)) {
@@ -201,6 +241,7 @@ void StepFind() {
         g_pocket.Set(found.pocket);
         LogMirror("the backpack", found.worn);
         LogMirror("the gem box", found.pocket);
+        LogStackLength("client", "the two containers filled");
         Next(Step::Wear);
         return;
     }
@@ -316,9 +357,18 @@ void ClientTick(coop::net::Session* s) {
     switch (g_step) {
     case Step::Settle:
         if (!g_stepMs) g_stepMs = ::GetTickCount64();
-        if (Settled()) Next(SecondLife() ? Step::Back : Step::Find);
-        else if (Expired(kSettleBoundMs)) End(RV::Outcome::Invalid, "this peer's world never settled");
+        if (!Settled()) {
+            if (Expired(kSettleBoundMs)) End(RV::Outcome::Invalid, "this peer's world never settled");
+        } else if (SecondLife()) {
+            Next(Step::Back);
+        } else if (Drift()) {
+            StartHandStep();
+        } else {
+            Next(Step::Find);
+        }
         return;
+    case Step::HandShown:  StepHandShown(); return;
+    case Step::HandGone:   StepHandGone(); return;
     case Step::Find:       StepFind(); return;
     case Step::Wear:       StepWear(); return;
     case Step::Pocket:     StepPocket(); return;

@@ -1,5 +1,5 @@
-// coop/dev/carried_drill_detail.h -- what the carried drill's two halves share: the two fills, the bounds and the read of the
-// containers standing on a peer. A private header of coop/dev/carried_drill*.cpp (src tree, not include/).
+// coop/dev/carried_drill_detail.h -- what the carried drill's two halves share: the two fills, the bounds, the chat lines of
+// the hand step, the read of GObjStack's length and of the containers standing on a peer. A private header of coop/dev/carried_drill*.cpp (src tree, not include/).
 
 #pragma once
 
@@ -33,6 +33,16 @@ inline constexpr Fill kPocketFill{L"prop_floppyDisc_R_C", 3};     // the gem box
 inline constexpr uint64_t kStepBoundMs  = 60000;    // each step of the drill: past it, INVALID
 inline constexpr uint64_t kSettleBoundMs = 300000;  // a client's world settling: past it, INVALID
 inline constexpr uint64_t kCheckEveryMs = 250;
+
+// carried_drill=drift: the client's lines the host waits for around the gem box it holds in its hand.
+inline constexpr const char* kClientBefore = "CARRIED c1 before";   // settled, its array's length logged
+inline constexpr const char* kClientShown  = "CARRIED c1 shown";    // its display of the box ran its inventory's init
+inline constexpr const char* kClientGone   = "CARRIED c1 gone";     // the display is gone
+
+bool Drift();
+
+// One drill line with the length of this peer's GObjStack at `when`; -1 when the array does not resolve.
+void LogStackLength(const char* peer, const char* when);
 
 // Whether the records are exactly the fill.
 bool Holds(const std::vector<ue_wrap::save_record::SaveRecord>& recs, const Fill& fill);
