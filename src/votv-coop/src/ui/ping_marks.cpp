@@ -55,7 +55,8 @@ constexpr float kRippleGapSec = 0.55f;   // between two ripples' starts
 constexpr float kRippleLifeSec = 1.6f;   // a ripple spreads and fades this long
 constexpr float kFadeSec = 0.5f;         // the whole mark fades over its last half second
 
-// Slate units, times the size pref (the ui.scale row); the viewport's DPI scale turns them into pixels.
+// Slate units, times kMarkScale; the viewport's DPI scale turns them into pixels.
+constexpr float kMarkScale = 1.25f;
 constexpr float kRingUnits = 46.f;       // a ripple's last radius at full size
 constexpr float kRingFloorUnits = 3.f;
 constexpr float kDotUnits = 5.f, kDotFloorUnits = 2.5f;
@@ -177,26 +178,23 @@ struct View {
 
 View g_views[kMaxSlots];
 uint32_t g_shown = 0;           // one bit per slot whose widget is visible
-float g_sizePref = 0.f;         // the ui.scale row as the widgets were built; 0 = not read yet
 bool g_worldChanged = false;    // set on the game thread by the world identity's listener
-bool g_resize = false;          // the ui.scale row changed
 
 void OnWorldChange() noexcept { g_worldChanged = true; }
-void OnSizeChanged() { g_resize = true; }
 
 bool Alive(const View& v) { return v.root && R::IsLiveByIndex(v.root, v.idx); }
 
 // A widget gone with its world, or taken off the viewport: forgotten, with no call on it.
 void Forget(View& v) { v = View{}; }
 
-// A picture of `units` (at the size pref) in a size box added to `overlay`, centred. The image, or null.
-void* AddPicture(void* tree, void* overlay, Pic which, float units, float pref) {
+// A picture of `units` (at kMarkScale) in a size box added to `overlay`, centred. The image, or null.
+void* AddPicture(void* tree, void* overlay, Pic which, float units) {
     void* const box = NS::Spawn(L"SizeBox", tree);
     void* const image = box ? NS::Spawn(L"Image", tree) : nullptr;
     void* const tex = image ? Texture(which) : nullptr;
     if (!tex) return nullptr;
-    U::SetSizeBoxWidth(box, units * pref);
-    U::SetSizeBoxHeight(box, units * pref);
+    U::SetSizeBoxWidth(box, units * kMarkScale);
+    U::SetSizeBoxHeight(box, units * kMarkScale);
     U::SetImageTexture(image, tex);
     void* const slot = U::SetContent(box, image) ? U::AddChild(overlay, box) : nullptr;
     if (!slot) return nullptr;
@@ -205,22 +203,22 @@ void* AddPicture(void* tree, void* overlay, Pic which, float units, float pref) 
     return image;
 }
 
-bool Build(View& v, float pref) {
+bool Build(View& v) {
     void* const outer = E::GetWorldContext();  // the GameInstance: the widget is no world's child
     void* const root = outer ? NS::Spawn(P::name::UserWidgetClass, outer) : nullptr;
     void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
     void* const box = tree ? NS::Spawn(L"SizeBox", tree) : nullptr;
     void* const overlay = box ? NS::Spawn(L"Overlay", tree) : nullptr;
     if (!overlay || !U::SetContent(box, overlay)) return false;
-    U::SetSizeBoxWidth(box, kBoxUnits * pref);
-    U::SetSizeBoxHeight(box, kBoxUnits * pref);
+    U::SetSizeBoxWidth(box, kBoxUnits * kMarkScale);
+    U::SetSizeBoxHeight(box, kBoxUnits * kMarkScale);
     for (void*& r : v.ripple)
-        if (!(r = AddPicture(tree, overlay, Ring, kRingBox, pref))) return false;
-    if (!(v.dot = AddPicture(tree, overlay, Dot, kDotBox, pref))) return false;
-    if (!(v.arrow = AddPicture(tree, overlay, Arrow, kArrowBox, pref))) return false;
+        if (!(r = AddPicture(tree, overlay, Ring, kRingBox))) return false;
+    if (!(v.dot = AddPicture(tree, overlay, Dot, kDotBox))) return false;
+    if (!(v.arrow = AddPicture(tree, overlay, Arrow, kArrowBox))) return false;
     v.label = NS::Spawn(P::name::TextBlockClass, tree);
     if (!v.label) return false;
-    const int size = std::max(1, static_cast<int>(std::lround(kFontUnits * pref)));
+    const int size = std::max(1, static_cast<int>(std::lround(kFontUnits * kMarkScale)));
     U::StyleTextBlock(v.label, size, NS::Text(), 1, U::FontFace::Ui);
     // The outline is under a pixel in a window lower than 1080 and is not drawn there; the HUD's shadow is.
     U::SetTextOutline(v.label, 1, FLinearColor{0.f, 0.f, 0.f, 1.f});
@@ -296,7 +294,7 @@ void Label(View& v, float distM) {
 }
 
 // The mark on screen: ripples spreading from the spot, a dot, the distance under the widest of them.
-void DrawSpot(View& v, const coop::ping::Mark& m, float life, float pref) {
+void DrawSpot(View& v, const coop::ping::Mark& m, float life) {
     for (int i = 0; i < kRipples; ++i) {
         const float t = (m.ageSec - i * kRippleGapSec) / kRippleLifeSec;
         float opacity = 0.f;
@@ -311,11 +309,11 @@ void DrawSpot(View& v, const coop::ping::Mark& m, float life, float pref) {
     Scale(v.dot, v.dots, dot / kDotUnits);
     Opacity(v.dot, v.dots, life);
     Opacity(v.arrow, v.arrows, 0.f);
-    Move(v.label, v.labels, 0.f, (kBoxUnits * 0.5f + kRingUnits * m.scale + kLabelGap) * pref);
+    Move(v.label, v.labels, 0.f, (kBoxUnits * 0.5f + kRingUnits * m.scale + kLabelGap) * kMarkScale);
 }
 
 // The mark out of view: an arrow at the screen's edge, pointing the way, the distance behind it.
-void DrawArrow(View& v, const coop::ping::Mark& m, float life, float pref) {
+void DrawArrow(View& v, const coop::ping::Mark& m, float life) {
     for (int i = 0; i < kRipples; ++i) Opacity(v.ripple[i], v.ripples[i], 0.f);
     Opacity(v.dot, v.dots, 0.f);
     Opacity(v.arrow, v.arrows, life * (0.75f + 0.25f * std::sin(m.ageSec * 8.f)));
@@ -324,12 +322,12 @@ void DrawArrow(View& v, const coop::ping::Mark& m, float life, float pref) {
         v.angle = angle;
         U::SetRenderTransformAngle(v.arrow, angle);
     }
-    Move(v.arrow, v.arrows, -m.dirX * kArrowToTip * pref, -m.dirY * kArrowToTip * pref);
+    Move(v.arrow, v.arrows, -m.dirX * kArrowToTip * kMarkScale, -m.dirY * kArrowToTip * kMarkScale);
     // The label's own half is added along the way back, so a wide distance beside a sideways arrow does not cover it.
     FVector2D size{};
     if (!U::WidgetDesiredSize(v.label, size)) size = FVector2D{};
-    const float back = kArrowToLabel * pref + (std::fabs(m.dirX) * size.X + std::fabs(m.dirY) * size.Y) * 0.5f;
-    Move(v.label, v.labels, -m.dirX * back, kBoxUnits * 0.5f * pref - m.dirY * back - size.Y * 0.5f);
+    const float back = kArrowToLabel * kMarkScale + (std::fabs(m.dirX) * size.X + std::fabs(m.dirY) * size.Y) * 0.5f;
+    Move(v.label, v.labels, -m.dirX * back, kBoxUnits * 0.5f * kMarkScale - m.dirY * back - size.Y * 0.5f);
 }
 
 // Where the ray from the screen's centre along the mark's direction meets the inset rectangle.
@@ -347,9 +345,7 @@ FVector2D EdgePoint(const coop::ping::Mark& m, const FVector2D& screen, float in
 
 void Tick() {
     static const bool sListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
-    static const bool sSized = (coop::config::Subscribe(coop::config_registry::rows::ui_scale, &OnSizeChanged), true);
     (void)sListening;
-    (void)sSized;
     // A world's widgets do not outlive it: forgotten without a call on them.
     if (std::exchange(g_worldChanged, false)) {
         for (View& v : g_views) Forget(v);
@@ -362,18 +358,6 @@ void Tick() {
     if (s_off) return;
 
     coop::dev::perf_probe::Scope perf(coop::dev::perf_probe::Bucket::PingDraw);
-    if (std::exchange(g_resize, false) || g_sizePref <= 0.f) {
-        const float size = coop::config::ResolveFloat(coop::config_registry::rows::ui_scale);
-        if (size != g_sizePref) {
-            g_sizePref = size;
-            for (View& v : g_views) {
-                if (Alive(v)) E::RemoveWidgetFromViewport(v.root);
-                Forget(v);
-            }
-            g_shown = 0;
-        }
-    }
-
     const coop::ping::Mark* bySlot[kMaxSlots] = {};
     for (int i = 0; i < marks.count; ++i)
         if (marks.marks[i].slot < kMaxSlots) bySlot[marks.marks[i].slot] = &marks.marks[i];
@@ -395,7 +379,7 @@ void Tick() {
         }
         if (!v.root) {
             if (v.failed) continue;
-            if (!Build(v, g_sizePref)) {
+            if (!Build(v)) {
                 v.failed = true;
                 UE_LOGW("ping_marks: slot %d's mark did not build", slot);
                 continue;
@@ -407,15 +391,15 @@ void Tick() {
             haveScreen = true;
         }
         const bool onScreen = m->inFront && m->x >= 0.f && m->y >= 0.f && m->x <= screen.X && m->y <= screen.Y;
-        const FVector2D at = onScreen ? FVector2D{m->x, m->y} : EdgePoint(*m, screen, kEdgeUnits * g_sizePref * dpi);
+        const FVector2D at = onScreen ? FVector2D{m->x, m->y} : EdgePoint(*m, screen, kEdgeUnits * kMarkScale * dpi);
         const float life = std::clamp((coop::ping::kLifeSec - m->ageSec) / kFadeSec, 0.f, 1.f);
 
         Colour(v, m->colorRGB);
         Label(v, m->distM);
         Opacity(v.label, v.labels, life);
         v.arrowShown = !onScreen;
-        if (onScreen) DrawSpot(v, *m, life, g_sizePref);
-        else DrawArrow(v, *m, life, g_sizePref);
+        if (onScreen) DrawSpot(v, *m, life);
+        else DrawArrow(v, *m, life);
         if (std::fabs(at.X - v.rootX) >= kMovePx || std::fabs(at.Y - v.rootY) >= kMovePx) {
             U::SetPositionInViewport(v.root, at.X, at.Y);
             v.rootX = at.X;
