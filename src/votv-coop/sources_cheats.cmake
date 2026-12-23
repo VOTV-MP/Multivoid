@@ -37,5 +37,6 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/ui/host_tools/host_tools_list_entry.cpp
     src/ui/host_tools/host_tools_myself.cpp
     src/ui/host_tools/host_tools_rows.cpp
+    src/ui/host_tools/host_tools_world.cpp
     src/ui/cheat_world_pane.cpp
 )

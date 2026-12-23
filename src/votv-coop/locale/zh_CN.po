@@ -776,10 +776,14 @@ msgstr "名字上方"
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr "在名字上方或下方、在饥饿和睡眠下方，或与它们同一行（仅限数字）。"
 
-#: src/ui/cheat_economy_pane.cpp
+#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Add"
 msgstr "添加"
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Add or remove"
+msgstr ""
 
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy
@@ -886,6 +890,10 @@ msgstr "一个 Ariral 带着工具箱来摆弄你的 ATV。"
 #, fuzzy
 msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
 msgstr "带有关卡触发区的事件只会进入待命状态：走进去，或按「立即完成」。标为「危险」的事件可能毁掉存档：按住 Ctrl 点击。"
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Another amount"
+msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -1170,7 +1178,7 @@ msgstr "点「绑定」，然后按下要用的键（或 Ctrl、Shift、Alt 加�
 msgid "Click to assign a keybind to this event."
 msgstr "点击为这个事件指定按键绑定。"
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Clock"
 msgstr "时钟"
@@ -1462,6 +1470,10 @@ msgstr "有数据存储盘扔给你，而且会爆炸。"
 #, fuzzy, c-format
 msgid "Day %d"
 msgstr "第 %d 天"
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Day, hour, minute"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -1963,6 +1975,10 @@ msgstr "通过加入码加入需要使用服务器列表，但在线服务已关
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Jumping the day forward runs every event scheduled in between at once."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
 msgid "Keep them"
@@ -2125,6 +2141,10 @@ msgstr "模式：%s。房主在世界加载前于 Start game 中更改这些规�
 #, fuzzy, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "模式：%s。你在世界加载前于 Start game 中更改这些规则。"
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Money"
+msgstr ""
 
 #: src/coop/content_policy/offer.cpp
 #, fuzzy
@@ -2415,7 +2435,7 @@ msgstr "未生效：这个按键还没有与游戏自身的按键核对过。"
 msgid "Not allowed"
 msgstr "不允许"
 
-#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Not available right now: the host is not ready for another request"
 msgstr ""
 
@@ -2483,6 +2503,10 @@ msgstr "没有匹配的内容。"
 #, fuzzy
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "不会立刻发生什么；之后睡觉时会做一个特殊的梦。"
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Now"
+msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy, c-format
@@ -2754,6 +2778,10 @@ msgstr "请描述发生了什么（至少 20 个字符）。"
 msgid "Point at a rule to read what it does."
 msgstr "将鼠标指向某条规则可查看其作用。"
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Points"
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy, c-format
 msgid "Points: %d"
@@ -2918,7 +2946,7 @@ msgstr "已记住的服务器"
 msgid "Remote player"
 msgstr "远程玩家"
 
-#: src/ui/cheat_economy_pane.cpp
+#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Remove"
 msgstr "移除"
@@ -3140,6 +3168,10 @@ msgstr "服务器："
 msgid "Session name"
 msgstr "会话设置"
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Set"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "Set clock"
@@ -3302,7 +3334,7 @@ msgstr "皮肤更换消息"
 msgid "Slower hunger in larger groups"
 msgstr "人多时饥饿变慢"
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Snow"
 msgstr "雪"
@@ -4264,6 +4296,10 @@ msgstr "远处森林里的树屋直接进到建造阶段 6（共 6 个）。"
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。"
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "The world clock is not available yet"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 #, fuzzy
 msgid "The world clock is not available yet -- enter a world."
@@ -4737,7 +4773,7 @@ msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 
-#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Weather"
 msgstr "天气"
@@ -4856,7 +4892,7 @@ msgstr "开启 Funny rule 规则后，走到某个地点：楼上会出现一个
 msgid "With the game's own icons."
 msgstr "使用游戏自带的图标。"
 
-#: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "World"
 msgstr "世界"
@@ -5171,7 +5207,7 @@ msgstr "无法读取"
 msgid "day"
 msgstr "天"
 
-#: src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, c-format
 msgid "day %1$d, %2$s"
 msgstr ""
@@ -5327,6 +5363,10 @@ msgstr "下方有新消息"
 msgid "no microphone"
 msgstr "没有麦克风"
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "not available yet"
+msgstr ""
+
 #: src/coop/bug_report/report_files.cpp
 #, fuzzy
 msgid "not present"
@@ -5375,6 +5415,10 @@ msgstr "标记"
 #, fuzzy
 msgid "push-to-talk"
 msgstr "按键说话"
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "rain and fog are in Events, Weather"
+msgstr ""
 
 #: src/coop/commands/command_complete.cpp
 #, fuzzy

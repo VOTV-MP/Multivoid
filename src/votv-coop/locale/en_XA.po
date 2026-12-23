@@ -584,6 +584,9 @@ msgstr "[[Above or below the name, below hunger and sleep, or in one row with th
 msgid "Add"
 msgstr "[[Add]]"
 
+msgid "Add or remove"
+msgstr "[[Add or remove]]"
+
 msgid "Add points"
 msgstr "[[Add points]]"
 
@@ -646,6 +649,9 @@ msgstr "[[An ariral comes with a toolbox to work on your ATV.]]"
 
 msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
 msgstr "[[An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click.]]"
+
+msgid "Another amount"
+msgstr "[[Another amount]]"
 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
@@ -1008,6 +1014,9 @@ msgstr "[[Data drives are thrown to you, and they explode.]]"
 msgid "Day %d"
 msgstr "[[Day %d]]"
 
+msgid "Day, hour, minute"
+msgstr "[[Day, hour, minute]]"
+
 msgid "Default"
 msgstr "[[Default]]"
 
@@ -1309,6 +1318,9 @@ msgstr "[[Joining by code uses the server list, and Online services are off. Tur
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "[[Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat.]]"
 
+msgid "Jumping the day forward runs every event scheduled in between at once."
+msgstr "[[Jumping the day forward runs every event scheduled in between at once.]]"
+
 msgid "Keep them"
 msgstr "[[Keep them]]"
 
@@ -1407,6 +1419,9 @@ msgstr "[[Mode: %s. The host changes these in Start game, before the world is lo
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "[[Mode: %s. You change these in Start game, before the world is loaded.]]"
+
+msgid "Money"
+msgstr "[[Money]]"
 
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "[[More custom content is offered: pause menu > Players > Custom content]]"
@@ -1628,6 +1643,9 @@ msgstr "[[Nothing matches that.]]"
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "[[Nothing right away; a special dream is queued for a later sleep.]]"
 
+msgid "Now"
+msgstr "[[Now]]"
+
 #, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
@@ -1797,6 +1815,9 @@ msgstr "[[Please describe what happened (at least 20 characters).]]"
 
 msgid "Point at a rule to read what it does."
 msgstr "[[Point at a rule to read what it does.]]"
+
+msgid "Points"
+msgstr "[[Points]]"
 
 #, c-format
 msgid "Points: %d"
@@ -2043,6 +2064,9 @@ msgstr "[[Server:]]"
 
 msgid "Session name"
 msgstr "[[Session name]]"
+
+msgid "Set"
+msgstr "[[Set]]"
 
 msgid "Set clock"
 msgstr "[[Set clock]]"
@@ -2727,6 +2751,9 @@ msgstr "[[The treehouse in the far forest jumps to building stage 6 of 6.]]"
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "[[The volume and the mute are yours alone: %s and the others hear no change.]]"
 
+msgid "The world clock is not available yet"
+msgstr "[[The world clock is not available yet]]"
+
 msgid "The world clock is not available yet -- enter a world."
 msgstr "[[The world clock is not available yet -- enter a world.]]"
 
@@ -3390,6 +3417,9 @@ msgstr "[[new messages below]]"
 msgid "no microphone"
 msgstr "[[no microphone]]"
 
+msgid "not available yet"
+msgstr "[[not available yet]]"
+
 msgid "not present"
 msgstr "[[not present]]"
 
@@ -3421,6 +3451,9 @@ msgstr "[[pinging]]"
 
 msgid "push-to-talk"
 msgstr "[[push-to-talk]]"
+
+msgid "rain and fog are in Events, Weather"
+msgstr "[[rain and fog are in Events, Weather]]"
 
 msgid "random player"
 msgstr "[[random player]]"

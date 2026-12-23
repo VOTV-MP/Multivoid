@@ -13,6 +13,7 @@
 #include "ui/host_tools/host_tools_items.h"
 #include "ui/host_tools/host_tools_myself.h"
 #include "ui/host_tools/host_tools_tab.h"
+#include "ui/host_tools/host_tools_world.h"
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
 #include "ui/native_tabs.h"
@@ -56,7 +57,7 @@ struct Slot {
 };
 
 // The tabs in the strip's order; Myself, the last, is every player's.
-Slot g_slots[] = {{&ItemsTab}, {&EventsTab}, {&CreaturesTab}, {&MyselfTab}};
+Slot g_slots[] = {{&ItemsTab}, {&EventsTab}, {&CreaturesTab}, {&WorldTab}, {&MyselfTab}};
 constexpr int kSlots = static_cast<int>(sizeof(g_slots) / sizeof(g_slots[0]));
 constexpr int kMyself = kSlots - 1;
 

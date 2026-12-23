@@ -728,8 +728,12 @@ msgstr ""
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr ""
 
-#: src/ui/cheat_economy_pane.cpp
+#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Add"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Add or remove"
 msgstr ""
 
 #: src/ui/cheat_economy_pane.cpp
@@ -814,6 +818,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Another amount"
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -1047,7 +1055,7 @@ msgstr ""
 msgid "Click to assign a keybind to this event."
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Clock"
 msgstr ""
 
@@ -1287,6 +1295,10 @@ msgstr ""
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "Day %d"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Day, hour, minute"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/pause_players/pause_players_details.cpp
@@ -1688,6 +1700,10 @@ msgstr ""
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr ""
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Jumping the day forward runs every event scheduled in between at once."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Keep them"
 msgstr ""
@@ -1817,6 +1833,10 @@ msgstr ""
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Money"
 msgstr ""
 
 #: src/coop/content_policy/offer.cpp
@@ -2054,7 +2074,7 @@ msgstr ""
 msgid "Not allowed"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Not available right now: the host is not ready for another request"
 msgstr ""
 
@@ -2109,6 +2129,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Nothing right away; a special dream is queued for a later sleep."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Now"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2328,6 +2352,10 @@ msgstr ""
 msgid "Point at a rule to read what it does."
 msgstr ""
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Points"
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 #, c-format
 msgid "Points: %d"
@@ -2462,7 +2490,7 @@ msgstr ""
 msgid "Remote player"
 msgstr ""
 
-#: src/ui/cheat_economy_pane.cpp
+#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Remove"
 msgstr ""
 
@@ -2653,6 +2681,10 @@ msgstr ""
 msgid "Session name"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "Set"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 msgid "Set clock"
 msgstr ""
@@ -2784,7 +2816,7 @@ msgstr ""
 msgid "Slower hunger in larger groups"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Snow"
 msgstr ""
 
@@ -3560,6 +3592,10 @@ msgstr ""
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr ""
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "The world clock is not available yet"
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 msgid "The world clock is not available yet -- enter a world."
 msgstr ""
@@ -3947,7 +3983,7 @@ msgstr ""
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr ""
 
@@ -4034,7 +4070,7 @@ msgstr ""
 msgid "With the game's own icons."
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp src/ui/server_browser_pane.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp src/ui/server_browser_pane.cpp
 msgid "World"
 msgstr ""
 
@@ -4295,7 +4331,7 @@ msgstr ""
 msgid "day"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, c-format
 msgid "day %1$d, %2$s"
 msgstr ""
@@ -4427,6 +4463,10 @@ msgstr ""
 msgid "no microphone"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "not available yet"
+msgstr ""
+
 #: src/coop/bug_report/report_files.cpp
 msgid "not present"
 msgstr ""
@@ -4467,6 +4507,10 @@ msgstr ""
 
 #: src/ui/cheat_event_words.cpp
 msgid "push-to-talk"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_world.cpp
+msgid "rain and fog are in Events, Weather"
 msgstr ""
 
 #: src/coop/commands/command_complete.cpp

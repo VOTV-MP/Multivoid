@@ -175,6 +175,7 @@ ALLOWLIST = [
     "src/ui/host_tools/host_tools_items.cpp",
     "src/ui/host_tools/host_tools_myself.cpp",
     "src/ui/host_tools/host_tools_window.cpp",
+    "src/ui/host_tools/host_tools_world.cpp",
     "src/ui/player_tools_pane.cpp",
     "src/ui/server_browser_actions.cpp",
     "src/ui/server_browser_filter.cpp",
