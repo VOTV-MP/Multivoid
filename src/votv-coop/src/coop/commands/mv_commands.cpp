@@ -13,6 +13,7 @@
 
 #include "coop/commands/action_source.h"
 #include "coop/commands/command_dispatcher.h"
+#include "mv_edit.h"
 #include "coop/permissions/model.h"
 #include "coop/permissions/node.h"
 #include "coop/permissions/action_log.h"
@@ -29,8 +30,6 @@ namespace coop::commands::mv {
 namespace {
 
 namespace perm = coop::permissions;
-
-using ChangeFn = std::function<bool(perm::Model&, std::string*)>;
 
 std::string Lowered(std::string s) {
     for (char& c : s) {
@@ -70,17 +69,8 @@ bool HoldsOtherGroup(const perm::Holder* user) {
     return false;
 }
 
-// The edit one changing leaf asks the host for: the holder, the closure over the copy, the canonical
-// line (after `/mv `) and what the action says it acted on.
-struct Edit {
-    perm::HolderKey key{perm::HolderKind::User, std::string()};
-    ChangeFn change;
-    std::string canonical;
-    std::string targetType, targetId, targetName;
-};
+}  // namespace
 
-// "<nick>: <canonical>" to every notify slot the dispatcher listed and, when a client acted, to the
-// host's own feed when it holds the log node (the host's reply is its own).
 void NotifyChange(const Ports& p, const Context& ctx, const std::string& line) {
     for (const PlayerView& v : ctx.players) {
         if (std::find(ctx.notifySlots.begin(), ctx.notifySlots.end(), v.slot) == ctx.notifySlots.end())
@@ -98,7 +88,6 @@ void NotifyChange(const Ports& p, const Context& ctx, const std::string& line) {
     }
 }
 
-// Hands the host the edit, sends every line it composed, and tells the others of a change.
 void RunEdit(const Ports& p, Context& ctx, Edit edit) {
     perm::Action action;
     FillSource(ctx, action);
@@ -121,10 +110,6 @@ void RunEdit(const Ports& p, Context& ctx, Edit edit) {
         NotifyChange(p, ctx, "[mv] " + action.sourceName + ": " + edit.canonical);
 }
 
-enum class Op : uint8_t { Set, Unset, SetTemp, UnsetTemp, ParentAdd, ParentRemove, SetWeight };
-
-// The holder a `user <who>` or `group <name>` leaf acts on. False with `*refusal` for a group word
-// that is no group name. `key.name` is the proved id (or the offline id), or the word lower-cased.
 bool HolderOf(const Ports& p, const Context& ctx, bool isUser, Edit* edit, std::string* refusal) {
     if (isUser) {
         const TargetResult& t = ctx.targets[0];
@@ -146,6 +131,10 @@ bool HolderOf(const Ports& p, const Context& ctx, bool isUser, Edit* edit, std::
     edit->targetName = name;
     return true;
 }
+
+namespace {
+
+enum class Op : uint8_t { Set, Unset, SetTemp, UnsetTemp, ParentAdd, ParentRemove, SetWeight };
 
 // `<kind> <holder> ` of the canonical line: `user <id> ` or `group <name> `.
 std::string HolderWords(bool isUser, const Edit& edit) {
