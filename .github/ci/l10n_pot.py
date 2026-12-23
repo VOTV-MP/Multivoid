@@ -128,6 +128,7 @@ ALLOWLIST = [
     "src/ui/cheat_access_pane.cpp",
     "src/ui/cheat_economy_pane.cpp",
     "src/ui/cheat_entities_pane.cpp",
+    "src/ui/cheat_event_words.cpp",
     "src/ui/cheat_events_pane.cpp",
     "src/ui/cheat_items_pane.cpp",
     "src/ui/cheat_player_picker.cpp",

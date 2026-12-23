@@ -203,7 +203,7 @@ msgstr "Игрок %1$s не смог это продать: магазин хо
 msgid "%1$s deleted an email: %2$s"
 msgstr "Игрок %1$s удалил письмо: %2$s"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy, c-format
 msgid "%1$s is Multivoid's own key for %2$s."
 msgstr "%1$s -- собственная клавиша Multivoid для: %2$s."
@@ -243,7 +243,7 @@ msgstr "У %1$s задано «%2$s», а это значение не прин�
 msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
 msgstr "У %1$s задано «%2$s», а это значение не принимается. То, чем управляет настройка, выключено, пока вы его не исправите."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
 msgstr "%1$s -- клавиша игры для \"%2$s\"."
@@ -339,7 +339,7 @@ msgstr "Игрок %1$s отклонён: официальная сборка %2
 msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
 msgstr "Игрок %1$s отклонён: неофициальная сборка %2$s [%3$s]"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy, c-format
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
 msgstr "Назначение %1$s перехватит клавишу игры %2$s (\"%3$s\"), пока вы удерживаете %4$s (\"%5$s\")."
@@ -853,7 +853,7 @@ msgstr "Также отклонять их адрес"
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "Также не пускает любого, кто подключается с того же адреса -- люди, которые делят один роутер или адрес провайдера, тоже будут отклонены. Работает только для игрока, который не идёт через ретранслятор; игрока через ретранслятор не пускают только по его личности."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "Alt+F4 закрывает окно игры, поэтому не может быть клавишей события."
@@ -2417,7 +2417,7 @@ msgstr ""
 msgid "Not available right now: the host is not ready for another request."
 msgstr "Сейчас недоступно: хост не готов принять ещё один запрос."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
 msgstr "Не назначено на %1$s: %2$s Выберите другую клавишу."
@@ -2986,7 +2986,7 @@ msgstr "Сохраните файл в кодировке UTF-8 и запуст�
 msgid "Save: %s. Friends join with Join a game in the main menu."
 msgstr "Сохранение: %s. Друзья подключаются через «Присоединиться к игре» в главном меню."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr "Сохранённое назначение клавиши для %1$s удалено: %2$s"
@@ -3715,7 +3715,7 @@ msgstr ""
 msgid "The game's menu font or its terminal font."
 msgstr "Шрифт меню игры или шрифт её терминала."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "The game's own key list could not be read."
 msgstr "Не удалось прочитать список клавиш самой игры."
@@ -4270,7 +4270,7 @@ msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. �
 msgid "This board is still being saved."
 msgstr "Эта доска ещё сохраняется."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "Это событие может испортить сохранение, поэтому к нему можно привязать только сочетание с Ctrl."
@@ -5079,7 +5079,7 @@ msgstr "Сохранение вашего мира слишком велико, 
 msgid "all players"
 msgstr "все игроки"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "ambient"
 msgstr "эмбиент"
@@ -5102,7 +5102,7 @@ msgstr "другая копия игры"
 msgid "another program"
 msgstr "другая программа"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "chat"
 msgstr "чат"
@@ -5238,7 +5238,7 @@ msgstr "Файл multivoid.ini не изменён: записать его не
 msgid "muted for you"
 msgstr "заглушён для вас"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "muting the microphone"
 msgstr "выключение микрофона"
@@ -5278,7 +5278,7 @@ msgstr "отсутствует"
 msgid "not refused"
 msgstr "не запрещён"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "opening this menu"
 msgstr "открытие этого меню"
@@ -5303,12 +5303,12 @@ msgstr "пинг %1$d мс  потери %2$d%%"
 msgid "ping %d ms"
 msgstr "пинг %d мс"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "pinging"
 msgstr "пинг"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "push-to-talk"
 msgstr "нажми и говори"
@@ -5323,7 +5323,7 @@ msgstr "случайный игрок"
 msgid "refused too"
 msgstr "тоже запрещён"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "rep-gated"
 msgstr "по репутации"
@@ -5337,7 +5337,7 @@ msgstr "говорит"
 msgid "the host has not allowed this"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "the radio"
 msgstr "радио"
@@ -5351,7 +5351,7 @@ msgstr "это устройство"
 msgid "to the nearest safe floor"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "trigger"
 msgstr "срабатывание"
@@ -5391,7 +5391,7 @@ msgstr "проверен"
 msgid "voice off"
 msgstr "голос выключен"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "whispering"
 msgstr "шёпот"
