@@ -304,6 +304,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"growingplant_stolasherb_c", L"grown", L"growingplant_stolasherb_c.grown", 0x6a2d5d90ab51fa2dull, 0xec080ba49797ea3eull},
     {L"growtharea_c", L"receivetick", L"growtharea_c.receivetick", 0x6082ffdfa2cda429ull, 0x4c6d998248e0bdf4ull},
     {L"halloweenmaster_c", L"executeubergraph_halloweenmaster", L"halloweenmaster_c.executeubergraph_halloweenmaster", 0xd3c93c9d2749b427ull, 0x57e383588992b77dull},
+    {L"hillrollerspawner_c", L"spawn", L"hillrollerspawner_c.spawn", 0x6a2d5d90ab51fa2dull, 0xe129200daf22bc9bull},
     {L"hook_c", L"makeattachments", L"hook_c.makeattachments", 0x6a2d5d90ab51fa2dull, 0x5be19ef06c296e15ull},
     {L"hook_c", L"receivetick", L"hook_c.receivetick", 0x6082ffdfa2cda429ull, 0x008782d5eff6e7e7ull},
     {L"impostorpropsmaster_c", L"gen", L"impostorpropsmaster_c.gen", 0x6a2d5d90ab51fa2dull, 0xaa5e5a6e30ce7d75ull},

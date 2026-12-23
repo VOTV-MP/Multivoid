@@ -258,6 +258,7 @@
 #include "coop/items/hotbar_icon_edge.h"
 #include "coop/world/fridge_knock_sync.h"  // the basement fridge's knocks are the host's
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
+#include "coop/world/hill_roller_sync.h"   // the hill roller's rumble
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
@@ -453,6 +454,7 @@ void Install(coop::net::Session& session) {
     coop::save_notice::Install(&session);  // the host's world saves: a chat line on every peer, the save animation on a client
     coop::fridge_knock_sync::Install(&session);  // the basement fridge's knocks are the host's
     coop::skele_chair_sync::Install(&session);  // the skeleton in the centre chair for every player
+    coop::hill_roller_sync::Install(&session);  // the hill roller's rumble
     coop::woodchipper_chip_sync::Install(&session);  // a woodchipper's chipping on every peer
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer
     coop::door_dent_sync::Install(&session);  // a hit door's leaves stand where the host's do
