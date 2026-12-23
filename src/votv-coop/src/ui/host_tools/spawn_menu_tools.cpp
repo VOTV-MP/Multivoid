@@ -3,6 +3,7 @@
 #include "ui/host_tools/spawn_menu_tools.h"
 
 #include "coop/cheats/sandbox_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/session_ended.h"
@@ -53,7 +54,7 @@ std::mutex g_keyMutex;
 std::string g_key;                       // guarded by g_keyMutex
 
 void* Local() { return coop::players::Registry::Get().Local(); }
-bool Right() { return LG::Has(G::Projected::SandboxMenu); }
+bool Right() { return coop::cheats::world_cheats::On() && LG::Has(G::Projected::SandboxMenu); }
 
 // The game gives no menu of its own only where its cheat gate was read and is shut.
 bool ModeOffers() {
@@ -129,6 +130,9 @@ void OnSessionEnd() {
     spawn_menu_strip::ResetChoices();
 }
 
+// net.cheats went off: the switch is let go and a menu of ours closes.
+void OnCheatsOff() { Apply(false); }
+
 // The pause menu's own tick: it owns the input, so a menu of ours under it only goes.
 void OnPauseFrame(void*) {
     if (!SM::IsOpen()) return;
@@ -165,6 +169,7 @@ void Install() {
     sInstalled = true;
     coop::session_ended::surfaces.Add(&OnSessionEnd);
     coop::cheats::sandbox_gate::menuRightGone.Add(&OnRightGone);
+    coop::cheats::world_cheats::AddOffListener(&OnCheatsOff);
     coop::multiplayer_menu::pauseFrame.Add(&OnPauseFrame);
     spawn_menu_strip::Install();
 }

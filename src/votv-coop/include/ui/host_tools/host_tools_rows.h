@@ -29,6 +29,9 @@ void* Text(void* hbox, const std::string& utf8, bool dim);
 void SetText(void* textBlock, const std::string& utf8);
 void SetShown(void* widget, bool shown);
 
+// A row's note for a tool the host grants: empty while `allowed`, else the line saying the host has not allowed it.
+void SetAllowed(void* note, bool allowed);
+
 // The game's button in a HorizontalBox, at least 96 wide and 30 high, `gapPx` from what stands before it, taking no keyboard
 // focus. Null when it did not spawn.
 void* AddButton(void* hbox, void* buttonDonor, const std::string& label, float gapPx = 0.f);

@@ -173,8 +173,10 @@ void FillCoop() {
     if (g_parts.waiting) E::SetWidgetVisibility(g_parts.waiting, waiting ? kSelfHitTestInvisible : kCollapsed);
     if (g_parts.coopBox) E::SetWidgetVisibility(g_parts.coopBox, waiting ? kCollapsed : kSelfHitTestInvisible);
     if (waiting) return;
+    const bool cheatsOn = CF::ResolveFlag(CR::rows::net_cheats);
     for (const CoopLine& c : g_coop) {
-        E::SetWidgetVisibility(c.box, held(c) ? kSelfHitTestInvisible : kCollapsed);
+        const bool shown = held(c) && ui::mod_settings::CheatRowShown(c.row, cheatsOn);
+        E::SetWidgetVisibility(c.box, shown ? kSelfHitTestInvisible : kCollapsed);
         SetText(c.value, CF::setting_words::Words(c.row, CF::ResolvedText(*c.row, CF::EffectiveText(*c.row))));
     }
 }

@@ -1022,6 +1022,18 @@ msgstr "Облачко чата"
 msgid "Chat text size"
 msgstr "Размер текста чата"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Cheats"
+msgstr "Читы"
+
+#: include/coop/commands/command_dispatcher.h
+msgid "Cheats are off in this game."
+msgstr "Читы в этой игре выключены."
+
+#: src/coop/cheats/world_cheats.cpp
+msgid "Cheats are on in this game."
+msgstr "В этой игре включены читы."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"
 msgstr "Читы игроков"
@@ -1646,6 +1658,10 @@ msgstr "Как вы выглядите для других игроков. Ме�
 msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "Как для вас выглядят таблички над игроками. «Выкл.»: скрывает их все на вашем экране. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, сытость и бодрость. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; в готовых стилях они серые."
 
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "I am stuck"
+msgstr "Я застрял"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "В режиме «Открытый микрофон» — насколько громко нужно говорить, чтобы вас слышали. Поставьте чуть выше шума в вашей комнате."
@@ -1665,6 +1681,10 @@ msgstr "Начинается дождь."
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
 msgstr "Предметы"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgstr "Предметы, деньги, существа, события и свободная камера в одном меню на F1. Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам."
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -1843,10 +1863,6 @@ msgstr "Деньги"
 #: src/coop/content_policy/offer.cpp
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "Есть ещё пользовательский контент: меню паузы > Игроки > Пользовательский контент"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-msgid "Move me"
-msgstr "Переместить"
 
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
@@ -2044,7 +2060,7 @@ msgstr "Игроков в списке нет"
 msgid "No route to the host through its firewall or router."
 msgstr "Не удаётся пробиться к хосту через его брандмауэр или роутер."
 
-#: src/coop/cheats/self_teleport.cpp
+#: src/coop/cheats/self_teleport.cpp src/ui/pause_players/pause_players_band.cpp
 msgid "No safe place to land there."
 msgstr "Там негде безопасно приземлиться."
 
@@ -2393,10 +2409,6 @@ msgstr "Какой порт открыть"
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Port to open:"
 msgstr "Откройте порт:"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-msgid "Position readout"
-msgstr "Мои координаты"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Press a key, Esc cancels"
@@ -3469,6 +3481,10 @@ msgstr "Инструмент удаления не может удалить э�
 msgid "The report could not be made."
 msgstr "Не удалось создать отчёт."
 
+#: src/ui/bug_report_window.cpp
+msgid "The report holds your position in the world."
+msgstr "В отчёте есть ваше положение в мире."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "Тот же цвет в виде кода, например #FF8900. Пустое поле — цвет по умолчанию."
@@ -3797,10 +3813,6 @@ msgstr "После разбана этот игрок снова сможет з
 #: src/coop/config/setting_words.cpp
 msgid "Unlimited"
 msgstr "Без ограничений"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-msgid "Unstuck"
-msgstr "Освободиться"
 
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
@@ -4187,6 +4199,10 @@ msgstr "Отсюда нельзя рисовать на этой доске."
 msgid "You change these in Start game, before the world is loaded."
 msgstr "Вы меняете эти правила в меню «Начать игру», до загрузки мира."
 
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "You could not be moved."
+msgstr "Не удалось вас переместить."
+
 #: src/ui/pause_players/pause_players_right.cpp
 #, c-format
 msgid "You do not let %s use the Sandbox menu and cheats."
@@ -4201,10 +4217,23 @@ msgstr "Вы уже выкопали слишком много ям."
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "Вы разрешили игроку %s меню песочницы и читы."
 
+#: src/coop/cheats/world_cheats.cpp
+msgid "You may no longer use cheats in this game."
+msgstr "В этой игре вам больше нельзя пользоваться читами."
+
+#: src/coop/cheats/world_cheats.cpp
+#, c-format
+msgid "You may use cheats in this game. Press %s."
+msgstr "В этой игре вам можно пользоваться читами. Нажмите %s."
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format
 msgid "You unbanned %s."
 msgstr "Вы разбанили игрока %s."
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "You were moved to the nearest safe floor."
+msgstr "Вас перенесли на ближайший безопасный пол."
 
 #: src/coop/net/end_reason.cpp
 msgid "You were sent to the crematorium."
@@ -4555,7 +4584,7 @@ msgstr "говорит"
 msgid "the Tools window"
 msgstr "окно «Инструменты»"
 
-#: src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_rows.cpp
 msgid "the host has not allowed this"
 msgstr "хост этого не разрешил"
 
@@ -4566,10 +4595,6 @@ msgstr "радио"
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
 msgstr "это устройство"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-msgid "to the nearest safe floor"
-msgstr "на ближайший безопасный пол"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "trigger"

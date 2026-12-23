@@ -454,7 +454,7 @@ A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or t
 server's permission files (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`,
 LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players
 page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to
-you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports.
+you; neither works on a player still joining or sitting in a seat, and each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`.
 The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in
 a file named by its own id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend.
 
@@ -496,12 +496,12 @@ backrooms" above) -- change with
 `/set <setting> <value>` and go back to their default with `/reset <setting>`; every peer follows
 at once. When a server setting such as the voice range changes, every player's chat says so. The game's Settings
 show each of them, in "Multiplayer: Voice chat", "Multiplayer: Hosting" and "Multiplayer: Co-op rules", and write them the same way. A
-friend given `multivoid.set` in the permission files can change them too: their line runs on the
-host. A setting that holds a password is never set or shown by command.
+friend given `multivoid.set` changes the co-op rules only, for this game, never the host's file, cheat switches or
+host settings. A setting that holds a password is never set or shown by command.
 
 ### Cheats
 
-The host's Tools window (F1 unless rebound; Items, Events, Creatures, World, Myself; [ui.md](ui.md)) is the host's in full. `[?]` The
+With "Cheats" on ([rules.md](rules.md)), the host's Tools window (F1 unless rebound; Items, Events, Creatures, World, Myself, Developer; [ui.md](ui.md)) is the host's in full. `[?]` The
 server setting "Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about:
 `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in every mode, `no`
 neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or

@@ -279,7 +279,8 @@ void* Build() {
               l10n::T("Multivoid replaces other players' names, addresses and written text in its own log. "
                       "UE4SS.log comes from other mods too: look through the file before you post it. "
                       "What you type here is kept."),
-              NS::Dim(), 0.f))
+              NS::Dim(), 0.f) ||
+        !Line(column, l10n::T("The report holds your position in the world."), NS::Dim(), 0.f))
         return nullptr;
     g_happened = Named(column, l10n::T("What happened"), kFieldCap, kHappenedH);
     g_expected = Named(column, l10n::T("What you expected"), kFieldCap, kExpectedH);

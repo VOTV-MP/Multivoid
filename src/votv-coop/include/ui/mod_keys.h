@@ -29,6 +29,9 @@ enum class Function : uint8_t { None, Menu, Chat, PushToTalk, Whisper, MicMute, 
 // Reads the rows, so game thread or any thread that may read config.
 Function FunctionOnKey(uint16_t vk, uint8_t mods);
 
+// The menu key's name as a sentence to the player says it ("F1").
+std::string MenuKeyName();
+
 // The function's plain English name, for logs and the drill ("chat", "radio").
 const char* Name(Function f);
 

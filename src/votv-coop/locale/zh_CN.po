@@ -1107,6 +1107,21 @@ msgstr "聊天气泡"
 msgid "Chat text size"
 msgstr "聊天文字大小"
 
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Cheats"
+msgstr "作弊"
+
+#: include/coop/commands/command_dispatcher.h
+#, fuzzy
+msgid "Cheats are off in this game."
+msgstr "本局游戏已关闭作弊。"
+
+#: src/coop/cheats/world_cheats.cpp
+#, fuzzy
+msgid "Cheats are on in this game."
+msgstr "本局游戏已启用作弊。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Cheats players use"
 msgstr ""
@@ -1875,6 +1890,11 @@ msgstr "其他玩家看到的你的样子。按下“应用”后更改。"
 msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "你看到的其他玩家头顶名牌的样子。“关闭”：在你的屏幕上隐藏所有名牌。“极简”：名字，仅受伤时显示生命值。“状态数值”：生命值数字、饥饿和睡眠。“终端”：深色底框上的终端字体，带延迟和十根生命短条。“经典条”：名字在上，血条在下。“自定义”：在下面逐项选择；现成样式下这些选项为灰色。"
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
+msgid "I am stuck"
+msgstr "我卡住了"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
@@ -1900,6 +1920,11 @@ msgstr "开始下雨。"
 #, fuzzy
 msgid "Items"
 msgstr "物品"
+
+#: include/coop/config/config_registry_rows.inc
+#, fuzzy
+msgid "Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgstr "物品、金钱、生物、事件和自由视角，都在 F1 的一个菜单里。任何模式、任何存档都可用，单人游戏时也一样。联机游戏中会通知所有玩家。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 #, fuzzy
@@ -2118,11 +2143,6 @@ msgstr "金钱"
 #| msgid "More custom content is offered -- F1 > Custom content > From servers"
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "有更多自定义内容可供下载：暂停菜单 > 玩家 > 自定义内容"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-#, fuzzy
-msgid "Move me"
-msgstr "移动我"
 
 #: src/coop/session/host_state.cpp
 #, fuzzy
@@ -2363,7 +2383,7 @@ msgstr "没有列出玩家"
 msgid "No route to the host through its firewall or router."
 msgstr "无法穿过房主的防火墙或路由器连到房主。"
 
-#: src/coop/cheats/self_teleport.cpp
+#: src/coop/cheats/self_teleport.cpp src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "No safe place to land there."
 msgstr "那里没有安全的落脚点。"
@@ -2790,11 +2810,6 @@ msgstr "需开放的端口"
 #, fuzzy
 msgid "Port to open:"
 msgstr "需开放的端口："
-
-#: src/ui/host_tools/host_tools_myself.cpp
-#, fuzzy
-msgid "Position readout"
-msgstr "位置读数"
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
@@ -4118,6 +4133,11 @@ msgstr "多人游戏中移除工具不能移除那个"
 msgid "The report could not be made."
 msgstr "无法生成报告。"
 
+#: src/ui/bug_report_window.cpp
+#, fuzzy
+msgid "The report holds your position in the world."
+msgstr "报告中包含你在世界中的位置。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
@@ -4516,11 +4536,6 @@ msgstr "解除封禁后，该玩家可以再次加入。"
 #, fuzzy
 msgid "Unlimited"
 msgstr "不限"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-#, fuzzy
-msgid "Unstuck"
-msgstr "脱困"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
@@ -4995,6 +5010,11 @@ msgstr "你在这里不能在这块板子上画画。"
 msgid "You change these in Start game, before the world is loaded."
 msgstr "你在世界加载前于 Start game 中更改这些规则。"
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
+msgid "You could not be moved."
+msgstr "无法移动你。"
+
 #: src/ui/pause_players/pause_players_right.cpp
 #, fuzzy, c-format
 msgid "You do not let %s use the Sandbox menu and cheats."
@@ -5010,10 +5030,26 @@ msgstr "你已经挖了太多坑了。"
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "你已允许 %s 使用沙盒菜单和作弊。"
 
+#: src/coop/cheats/world_cheats.cpp
+#, fuzzy
+msgid "You may no longer use cheats in this game."
+msgstr "你在此游戏中不能再使用作弊了。"
+
+#: src/coop/cheats/world_cheats.cpp
+#, fuzzy, c-format
+msgid "You may use cheats in this game. Press %s."
+msgstr "你可以在此游戏中使用作弊。按 %s。"
+
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy, c-format
 msgid "You unbanned %s."
 msgstr "你解除了对 %s 的封禁。"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
+#| msgid "to the nearest safe floor"
+msgid "You were moved to the nearest safe floor."
+msgstr "到最近的安全地面"
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -5432,7 +5468,7 @@ msgstr "正在说话"
 msgid "the Tools window"
 msgstr "“工具”窗口"
 
-#: src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_rows.cpp
 #, fuzzy
 msgid "the host has not allowed this"
 msgstr "房主没有允许"
@@ -5446,11 +5482,6 @@ msgstr "收音机"
 #, fuzzy
 msgid "this device"
 msgstr "这台设备"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-#, fuzzy
-msgid "to the nearest safe floor"
-msgstr "到最近的安全地面"
 
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy

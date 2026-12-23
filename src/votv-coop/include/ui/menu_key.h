@@ -1,6 +1,7 @@
 // ui/menu_key.h -- Multivoid's menu key (F1 unless the player gave another, ui/mod_keys): in a world it opens and
 // closes the Tools window (ui/host_tools), in the bare main menu it opens and closes the server browser. The window
-// procedure asks what a press would do, takes it only when it would act, and posts the act to the game thread.
+// procedure asks what a press would do, takes it only when it would act, and posts the act to the game thread. The Tools
+// window is the cheat menu, so in a gameplay world with net.cheats off a press is the game's.
 
 #pragma once
 
@@ -11,10 +12,11 @@ namespace ui::menu_key {
 // Two of a press's answers, the ones a drill judges.
 inline constexpr const char* kAnswerDialog = "nothing: a dialog or window of the mod, or a join's cover, is up";
 inline constexpr const char* kAnswerPause = "nothing: the pause menu is open";
+inline constexpr const char* kAnswerCheatsOff = "nothing: cheats are off, so the key is the game's in a world";
 
 // A fresh press of the menu key, `vk`, on the window procedure's thread (ui/window_filter). It is taken only when it will act:
 // not while the key is being typed, and not where a press would do nothing (a dialog, the pause menu, a menu page other than
-// the bare main menu), where it goes on to the game, so the game's Binds screen can be given the key. `ignoreForeground`: a
+// the bare main menu, a world with net.cheats off), where it goes on to the game, so the game's Binds screen can be given the key. `ignoreForeground`: a
 // drill's posted key reaches an unfocused window. True: the press is taken.
 bool OnPress(unsigned vk, bool ignoreForeground);
 

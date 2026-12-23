@@ -138,7 +138,8 @@ transport ends after the join shows a "disconnected" one over the menu: one sent
 site's own words, and a stable code to paste into a report, listed in
 [join.md](join.md); a cancel is silent (`ui/end_reason_dialog`). Its Report a bug button opens the report window with
 the code and its sentence written in `[?]`. That window (`ui/bug_report_window`, also Settings > Multiplayer: Help >
-Report a bug) saves a report file with your logs on this PC; nothing is sent `[?]`. A boot-time install problem
+Report a bug) saves a report file with your logs and your position in the world (whole metres) on this PC; nothing is
+sent `[?]`. A boot-time install problem
 (the game updated and the mod needs a new release) shows its own modal
 (`ui/boot_warning_dialog`).
 
@@ -164,7 +165,8 @@ named in one place (`ui/mod_keys`). A keystroke typed into a text field of ours 
 (`coop/input/input_owner`). `[?]`
 
 F1 is the mod's one menu key (`ui/menu_key`), and like the chat's (T) and the screenshot's (F12) it can be changed in
-the game's Binds screen. In a world it opens and closes the Tools window. In the bare main menu it opens the server browser,
+the game's Binds screen. In a world it opens and closes the Tools window, which is the cheat menu: while the setting
+"Cheats" (`net.cheats`) is off, the key is the game's there. In the bare main menu it opens the server browser,
 and the same key or Escape closes it, also when the Multiplayer line is hidden. Anywhere else a press is left to the game:
 with the pause menu up, under a dialog or window of the mod, during a join. `[?]`
 
@@ -179,14 +181,19 @@ As popups, a burst of joins is one row and at most three stand at once; a row th
 and so does every popup while the game's own popups setting is off. Chat itself stays in the chat. `[?]`
 
 The Tools window is drawn with the game's widgets (`ui/host_tools`) and shows the tabs this player has by the rights as
-they stand, following a change while it is open. The host, and a solo player, have Items (every prop the game lists, from
+they stand, following a change while it is open. It stands only while `net.cheats` is on (`coop/cheats/world_cheats`):
+turning that off closes it, lets the spawn menu switch and the free camera go, hides the developer's readouts, and gives
+the event keys back to the game. `[?]` The host, and a solo player, have Items (every prop the game lists, from
 its own prop renderer's name table, searchable, with a count, spawned in front of the host or at any player in the
 session), Events (the game's events by kind, searchable; the picked one's pane runs it, completes it, and puts it on a
 key; a Dangerous event, one that advances the story or moves players, asks in the pane first), Creatures (the game's
 creatures), World (the balance, preset steps and a custom amount, added or removed; the clock and the snow) and Myself
-(unstuck onto the nearest safe floor, restore vitals, the free camera and position readout the host grants itself). What
-acts on another player is on the pause menu's Players page. `[?]`
-A client sees Myself alone (unstuck, the free camera and position readout when the host grants them) and, only while the
+(restore vitals and the free camera the host grants itself). While the developer switch is on, a Developer tab follows:
+the position readout, and "Object labels", labels over nearby objects with their class, net identity, physics and health
+(`coop/dev/object_overlay`, `ui/object_labels`), each when the host grants it. What acts on another player is on the pause
+menu's Players page. `[?]`
+A client sees Myself alone (the free camera when the host grants it), the Developer tab with it while its own developer
+switch is on, and, only while the
 host gives that player the cheats right (the server setting "Let players use cheats", `net.allow_player_cheats`:
 `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's answer for that player), Teleport to
 the host and the Items, Events and World tabs, World holding the points alone. `[?]` The tabs call `coop/cheats/cheat_request`: the host's call runs at once; a client's
@@ -196,11 +203,10 @@ right its key (where the game itself would open the menu), its click and the too
 and Properties tools excepted, which the host judges by their own permissions), an open menu closes, and a hint says the
 host turned it off, or for the toolgun that the host has not given it; the game's cheat menu (NumPad0) stays shut for
 every client. These are refusals in the player's own game, so a changed client is not covered. `[?]`
-The host answers for one player on the pause menu's Players page: the picked player's row "Sandbox menu and cheats"
+The host answers for one player on the pause menu's Players page: the picked player's row "Sandbox menu and cheats",
+which stands while cheats are on and in a Sandbox game,
 cycles As in Settings, Allowed and Not allowed, written as that player's own `multivoid.dev.local.cheats` entry, and
 adds "(now: allowed)" or "(now: not allowed)" when what the player holds differs from what that entry gives. `[?]`
-With the dev keys on, Myself also has the row "Object labels": labels over nearby objects with their class, net
-identity, physics and health, when the host grants them (`coop/dev/object_overlay`, `ui/object_labels`). `[?]`
 
 ### In the game
 
@@ -238,8 +244,9 @@ the asked-for pictures have arrived, how many failed if any did, and the bytes (
 The Players page is where the roster is read and acted on: the pause menu's own **Players** button opens it (`ui/pause_players/`).
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
 number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow
-(teleport to, bring here, kick, ban, and for the host restore vitals and cremate); a button never acts on the viewer's own
-row. Ban opens a window that asks before it acts: a reason, and whether the player's address is refused too
+(teleport to, bring here, kick, ban, and for the host restore vitals and cremate); none of those acts on the viewer's own
+row, which has one button instead, **I am stuck**, for host and client, with cheats on or off: it puts the player's own body
+on the nearest safe floor, and the line under the buttons says whether it did `[?]`. Ban opens a window that asks before it acts: a reason, and whether the player's address is refused too
 (`ui/moderation_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would
 (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `ban` or `banid`, `cremate #<n>`), and the host's reply shows under the buttons.
 Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
@@ -253,7 +260,8 @@ until someone lifts it) and sends `mute` with that length; unticking it sends `u
 flag alone, never the press, and the card of a muted player reads `muted on this server` for everyone `[?]`.
 
 Under the picked player's buttons the host also has **Bring everyone here** and **Restore everyone's vitals**, disabled while
-nobody else plays `[?]`.
+nobody else plays `[?]`. While cheats are off the page shows nothing of them: **Teleport to them**, **Restore vitals**, those
+two and the line over them are gone, not greyed, and they come back on the standing page when the host turns cheats on `[?]`.
 
 The host's page is taller and has tabs over its list: **Playing** (the page a guest has), **Seen before** and **Banned**, and it
 opens on Playing. Seen before lists everyone who has joined this server and is not playing now, with when they were last seen

@@ -22,6 +22,7 @@
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/rehost_rejoin.h"
 #include "coop/dev/solo_tilde_drill.h"
+#include "coop/dev/world_cheats_drill.h"
 #include "coop/input/clipboard.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/dispatch/event_feed.h"
@@ -622,6 +623,7 @@ void RunPlayLoop(bool bootedIntoGameplay) {
             if (inGameplayWorld) StartCompatChecksOnce();
             // [dev] The solo tilde drill, in a world with or without a session; a latched flag read when off.
             coop::dev::solo_tilde_drill::Tick(running ? &g_session : nullptr);
+            coop::dev::world_cheats_drill::Tick(running ? &g_session : nullptr);  // [dev] the cheats switch drill, alone too
             if (running) {
                 coop::net_pump::Tick(g_session);
             } else {

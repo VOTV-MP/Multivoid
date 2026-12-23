@@ -3,12 +3,14 @@
 #include "ui/host_tools/host_tools_window.h"
 
 #include "coop/cheats/cheat_request.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/session_ended.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/event_binds.h"
 #include "ui/host_tools/host_tools_creatures.h"
+#include "ui/host_tools/host_tools_developer.h"
 #include "ui/host_tools/host_tools_events.h"
 #include "ui/host_tools/host_tools_items.h"
 #include "ui/host_tools/host_tools_myself.h"
@@ -59,10 +61,10 @@ struct Slot {
     void* detail = nullptr;
 };
 
-// The tabs in the strip's order; Myself, the last, is every player's.
-Slot g_slots[] = {{&ItemsTab}, {&EventsTab}, {&CreaturesTab}, {&WorldTab}, {&MyselfTab}};
+// The tabs in the strip's order; Myself is every player's.
+Slot g_slots[] = {{&ItemsTab}, {&EventsTab}, {&CreaturesTab}, {&WorldTab}, {&MyselfTab}, {&DeveloperTab}};
 constexpr int kSlots = static_cast<int>(sizeof(g_slots) / sizeof(g_slots[0]));
-constexpr int kMyself = kSlots - 1;
+constexpr int kMyself = 4;
 
 // ---- state (game thread) ----
 
@@ -274,12 +276,16 @@ void* Build() {
     return g_frame.root;
 }
 
+// net.cheats went off: the window is the cheat menu, so it goes.
+void OnCheatsOff() { Close("cheats are off"); }
+
 }  // namespace
 
 void Install() {
     static bool installed = false;
     if (installed) return;
     installed = true;
+    coop::cheats::world_cheats::AddOffListener(&OnCheatsOff);
     LG::AddBitsObserver(&OnRights);
     coop::cheats::statusChanged.Add(&OnStatusChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);

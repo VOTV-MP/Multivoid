@@ -66,6 +66,7 @@
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/plate_right.h"
+#include "coop/cheats/world_cheats.h"  // Install: whether cheats are on, followed from boot
 #include "coop/comms/ping.h"
 #include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/policy.h"
@@ -701,6 +702,8 @@ void Start() {
     coop::dev::radio_rule_drill::Install();   // [dev] radio_rule_drill: its row, and the marker door
     // A client the server denies hiding its plate is told: its rights arrive at the menu, before its world.
     coop::plate_right::Install(&session_runtime::Session());
+    // Whether cheats are on: before any session, and with none, as a lone player's game asks it too.
+    coop::cheats::world_cheats::Install(&ui::mod_keys::MenuKeyName);
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

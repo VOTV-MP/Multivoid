@@ -3,6 +3,7 @@
 #include "ui/host_tools/host_tools_rows.h"
 
 #include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/native_screen.h"
 #include "ui/native_window_frame.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -40,6 +41,10 @@ void SetText(void* textBlock, const std::string& utf8) {
 
 void SetShown(void* widget, bool shown) {
     if (widget) E::SetWidgetVisibility(widget, shown ? kSelfHitTestInvisible : kCollapsed);
+}
+
+void SetAllowed(void* note, bool allowed) {
+    SetText(note, allowed ? std::string() : std::string(l10n::T("the host has not allowed this")));
 }
 
 void* Text(void* hbox, const std::string& utf8, bool dim) {

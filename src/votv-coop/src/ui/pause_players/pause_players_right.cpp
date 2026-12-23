@@ -1,7 +1,8 @@
 // ui/pause_players/pause_players_right.cpp -- the Players page's row for the host's answer about one player: may that
 // player use the Sandbox menu and the cheats. See ui/pause_players/pause_players.h.
 //
-// Shown to the host alone, for another player whose id is proved. The button shows the host's own entry on the player
+// Shown to the host alone, for another player whose id is proved, while cheats are on or the game is a Sandbox one (the
+// Settings page's own rule, ui::mod_settings::CheatRowShown). The button shows the host's own entry on the player
 // -- "As in Settings" with none, "Allowed", "Not allowed" -- and, when what the player holds differs from what that
 // entry would give (a group, a wildcard, a bound or temporary entry, an unreadable permission file), what is in force:
 // "(now: allowed)" or "(now: not allowed)". A press writes the next entry through the permission command a person types
@@ -11,11 +12,14 @@
 #include "ui/pause_players/pause_players.h"
 
 #include "coop/cheats/cheat_rights.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/commands/command_sync.h"
+#include "coop/config/config_registry.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
@@ -179,7 +183,10 @@ void RightRefresh() {
     g_paintedRevision = coop::permissions::host::Revision();
     g_paintedMoves = CR::Moves();
     CR::PlayerRight right;
-    const bool shown = Target(right) != nullptr;
+    // With cheats off the row stands only where the Settings page keeps it: in a Sandbox game, for the Sandbox menu.
+    const bool shown = Target(right) != nullptr &&
+                       ui::mod_settings::CheatRowShown(coop::config_registry::rows::net_allow_player_cheats.row,
+                                                       coop::cheats::world_cheats::On());
     cache::PutVisible(g_w.box, g_heldVis, shown ? 0 : 1);
     if (!shown || g_heldText == TextKey(right)) return;
     NR::SetValueText(g_w.button, ButtonText(right).c_str());

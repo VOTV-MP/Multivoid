@@ -77,7 +77,7 @@ void BandClose();             // the close work: the arm off, the reply line emp
 void ShowReply(const std::wstring& text);   // the reply line reads `text`
 std::wstring ReplyNow();      // [dev] the reply line as the widget holds it
 void ForgetBand();
-void* BandButtonOf(int which);        // [dev] 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban
+void* BandButtonOf(int which);        // [dev] 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban, 6 stuck
 std::wstring BandLabelNow(int which);  // [dev] a band button's label as the widget holds it (the numbers of BandButtonOf)
 void ReplyOpen();             // registers the reply observer (per open)
 void ReplyClose();

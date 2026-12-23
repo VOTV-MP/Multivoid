@@ -86,6 +86,8 @@ Function FunctionOnKey(uint16_t vk, uint8_t mods) {
     return Function::None;
 }
 
+std::string MenuKeyName() { return KeyShortName(static_cast<uint16_t>(MenuVk())); }
+
 const char* Name(Function f) {
     switch (f) {
         case Function::Menu: return "tools";

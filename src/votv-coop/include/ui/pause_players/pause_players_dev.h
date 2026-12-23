@@ -31,7 +31,12 @@ int  PageIndex();            // the page's index in the menu's switcher, -1 befo
 
 void* PlayersButton();       // the injected button, null before the first enterPause in a session
 void* CardButton(int rank);  // the card showing `rank` in the window, null outside it
-void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban
+void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban, 6 stuck
+// Whether that button stands on the page: its cell and its row, as the widgets hold their visibility. And the two
+// buttons for everyone's row, and the divider over it.
+bool BandShown(int which);
+bool EveryoneRowShown();
+bool EveryoneDividerShown();
 void* ListedButton();
 void* CopyButton();
 void* WorldRulesButton();    // the page's World rules button, null before the page is built
@@ -61,7 +66,7 @@ struct HighlightView {
 using BlinkObserver = void (*)(const HighlightView&);
 void SetBlinkObserver(BlinkObserver observer);
 
-// The count line's text and a band button's label (0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban), read back from the widgets.
+// The count line's text and a band button's label (BandButton's numbers), read back from the widgets.
 std::wstring CountLine();
 std::wstring BandLabel(int which);
 // The reply line under the buttons, read back from its widget.

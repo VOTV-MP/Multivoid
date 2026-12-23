@@ -792,6 +792,15 @@ msgstr "[[Chat bubble]]"
 msgid "Chat text size"
 msgstr "[[Chat text size]]"
 
+msgid "Cheats"
+msgstr "[[Cheats]]"
+
+msgid "Cheats are off in this game."
+msgstr "[[Cheats are off in this game.]]"
+
+msgid "Cheats are on in this game."
+msgstr "[[Cheats are on in this game.]]"
+
 msgid "Cheats players use"
 msgstr "[[Cheats players use]]"
 
@@ -1261,6 +1270,9 @@ msgstr "[[How other players see you. It changes when you press Apply.]]"
 msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "[[How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
 
+msgid "I am stuck"
+msgstr "[[I am stuck]]"
+
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the noise in your room.]]"
 
@@ -1275,6 +1287,9 @@ msgstr "[[It starts raining.]]"
 
 msgid "Items"
 msgstr "[[Items]]"
+
+msgid "Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told."
+msgstr "[[Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.]]"
 
 msgid "Its beam and blast run on the host."
 msgstr "[[Its beam and blast run on the host.]]"
@@ -1409,9 +1424,6 @@ msgstr "[[Money]]"
 
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "[[More custom content is offered: pause menu > Players > Custom content]]"
-
-msgid "Move me"
-msgstr "[[Move me]]"
 
 msgid "Multiplayer cancelled: you left the world."
 msgstr "[[Multiplayer cancelled: you left the world.]]"
@@ -1826,9 +1838,6 @@ msgstr "[[Port to open]]"
 
 msgid "Port to open:"
 msgstr "[[Port to open:]]"
-
-msgid "Position readout"
-msgstr "[[Position readout]]"
 
 msgid "Press a key, Esc cancels"
 msgstr "[[Press a key, Esc cancels]]"
@@ -2636,6 +2645,9 @@ msgstr "[[The remover cannot remove that in multiplayer]]"
 msgid "The report could not be made."
 msgstr "[[The report could not be made.]]"
 
+msgid "The report holds your position in the world."
+msgstr "[[The report holds your position in the world.]]"
+
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
 
@@ -2885,9 +2897,6 @@ msgstr "[[Unban lets this player join again.]]"
 
 msgid "Unlimited"
 msgstr "[[Unlimited]]"
-
-msgid "Unstuck"
-msgstr "[[Unstuck]]"
 
 msgid "Untested game version"
 msgstr "[[Untested game version]]"
@@ -3181,6 +3190,9 @@ msgstr "[[You cannot draw on this board from here.]]"
 msgid "You change these in Start game, before the world is loaded."
 msgstr "[[You change these in Start game, before the world is loaded.]]"
 
+msgid "You could not be moved."
+msgstr "[[You could not be moved.]]"
+
 #, c-format
 msgid "You do not let %s use the Sandbox menu and cheats."
 msgstr "[[You do not let %s use the Sandbox menu and cheats.]]"
@@ -3192,9 +3204,19 @@ msgstr "[[You have dug too many holes already.]]"
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "[[You let %s use the Sandbox menu and cheats.]]"
 
+msgid "You may no longer use cheats in this game."
+msgstr "[[You may no longer use cheats in this game.]]"
+
+#, c-format
+msgid "You may use cheats in this game. Press %s."
+msgstr "[[You may use cheats in this game. Press %s.]]"
+
 #, c-format
 msgid "You unbanned %s."
 msgstr "[[You unbanned %s.]]"
+
+msgid "You were moved to the nearest safe floor."
+msgstr "[[You were moved to the nearest safe floor.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
@@ -3469,9 +3491,6 @@ msgstr "[[the radio]]"
 
 msgid "this device"
 msgstr "[[this device]]"
-
-msgid "to the nearest safe floor"
-msgstr "[[to the nearest safe floor]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"

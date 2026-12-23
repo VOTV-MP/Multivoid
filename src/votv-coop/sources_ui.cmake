@@ -35,6 +35,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_settings/mod_settings_binds_keys.cpp
     src/ui/mod_settings/mod_settings_binds_rows.cpp
     src/ui/mod_settings/mod_settings_calls.cpp
+    src/ui/mod_settings/mod_settings_cheats.cpp
     src/ui/mod_settings/mod_settings_combo_width.cpp
     src/ui/mod_settings/mod_settings_objects.cpp
     src/ui/mod_settings/mod_settings_profile.cpp

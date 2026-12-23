@@ -36,7 +36,17 @@ player.
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
 | Fallen players look like the plush Kel | `world.ragdoll_plush` | Off, a fallen player falls in their own body. On, as the plush Kel of single player. |
+| Cheats | `net.cheats` | Items, money, creatures, events and the free camera, in one menu on F1. Off by default, for a player alone too. Off, F1 in a world is the game's and no cheat works for anyone; the Sandbox game's own menu stays. `[?]` |
 | Let players use cheats | `net.allow_player_cheats` | Whether players may open the Sandbox menu and use the cheat tools (items, points, safe events). `by_mode`, the default: the Sandbox menu in Sandbox games, nothing elsewhere. `yes`: both, in every mode. `no`: neither. The host's answer for one player wins. The host runs and logs each use of the cheat tools. `[?]` |
+
+"Cheats" is asked before anyone's right (`coop/cheats/world_cheats`), for the host and for a player alone as for a
+session. Off, F1 in a world stays the game's, the host's own tools refuse, `/tp` answers "Cheats are off in this
+game.", the spawn menu switch, event keys and developer readouts let go, and a player's requests are refused but for the
+one item the Sandbox menu gives in a Sandbox game. A guest takes the host's value alone, never his own file, and reads
+"Cheats are on in this game." once when his join is over. A guest who may use them reads "You may use cheats in this
+game. Press F1." after that line, or when the host gives him the right later, and "You may no longer use cheats in this
+game." when the host takes it while cheats stay on. **I am stuck** (one's own row on the pause menu's Players
+page), `/tphere` and `/cremate` are not cheats and stay. `[?]`
 
 ## Host setting
 
@@ -111,8 +121,9 @@ rows are not listed one by one here.
   - Connection: Online services, Your address, Custom server list.
   - Hosting (the host's): Player limit, Server description, Port (UDP), Show the players of my game in the
     list, Allow other mod versions.
-  - Co-op rules (the host's): Let players use cheats, Time speeds up while sleeping, Slower hunger in
-    larger groups, Holidays, Allow the backrooms, Fallen players look like the plush Kel.
+  - Co-op rules (the host's): Cheats, Let players use cheats (shown while Cheats is on, and in a loaded Sandbox
+    game `[?]`), Time speeds up while sleeping, Slower hunger in larger groups, Holidays, Allow the backrooms, Fallen
+    players look like the plush Kel.
   - Custom content: what you take of a host's pictures and printed models.
   - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
     boost, the speakers, Voice range and Radio reaches everyone (the host's), and voices through the game's sound.
@@ -126,9 +137,11 @@ rows are not listed one by one here.
 - **The host's rows** (Hosting, Co-op rules, Voice range and Radio reaches everyone) are for the host: a change is Applied
   with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
   Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a
-  label can be typed in chat as `/set <key> <value>` and `/reset <key>`. Most changes apply to the
-  session at once (a few, such as Allow other mod versions, from the next join) and are kept as your own
-  value for the games you host next. `[?]`
+  label can be typed in chat as `/set <key> <value>` and `/reset <key>`; a friend given `multivoid.set`
+  may change the co-op rules that way for the running game, never the host's file, the cheat switches or
+  the host's own settings. Most changes apply
+  to the session at once (a few, such as Allow other mod versions, from the next join) and are kept as
+  your own value for the games you host next. `[?]`
 - **The Host this game window**, from the Host this game bar on the game's Start game screen with a save
   picked: Session name, Who may join with the password, Show in the server browser and Hosted with, chosen
   before the game's own Play runs.

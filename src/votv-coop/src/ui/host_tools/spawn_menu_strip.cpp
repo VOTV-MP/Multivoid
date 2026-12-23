@@ -4,6 +4,7 @@
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/menu_click.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/dev/dev_gate.h"
 #include "coop/net/protocol.h"
 #include "coop/notice/hint_feed.h"
@@ -137,7 +138,9 @@ void SayFailure(coop::net::CheatReason reason, const std::string& who) {
 
 // The host's pre on the menu's spawn: one prop in front of the player is the game's own; anything else is asked.
 sg::Verdict OnSpawnPre(const sg::Call& call) {
-    if (!MC::FromMenu(call) || !coop::dev_gate::Allowed() || call.callerObject != g_menu.Get()) return sg::Verdict::Run;
+    if (!MC::FromMenu(call) || !coop::cheats::world_cheats::On() || !coop::dev_gate::Allowed() ||
+        call.callerObject != g_menu.Get())
+        return sg::Verdict::Run;
     const int slot = SlotHolding(g_targetNo);   // a player who left is "in front of me": OnSlotReplaced
     if (Chosen() == 1 && slot == coop::net::kCheatInFront) return sg::Verdict::Run;
     R::FName row{};
@@ -176,6 +179,16 @@ void Drop() {
     g_countButton.Reset();
     g_targetButton.Reset();
 }
+
+// The strip leaves a menu that stays.
+void TakeOut() {
+    void* const row = g_row.Get();
+    if (void* const parent = row ? U::WidgetParent(row) : nullptr) U::RemoveChild(parent, row);
+    Drop();
+}
+
+// net.cheats went off: a Sandbox game's menu is the game's own and stays.
+void OnCheatsOff() { TakeOut(); }
 
 // A new world starts from the defaults.
 void OnWorldChange() noexcept {
@@ -264,6 +277,7 @@ void OnPlayerClassGone(void*) {
 }  // namespace
 
 void Install() {
+    coop::cheats::world_cheats::AddOffListener(&OnCheatsOff);
     GT::Post([] {
         static bool sInstalled = false;
         if (sInstalled) return;
@@ -277,7 +291,8 @@ void Install() {
 }
 
 void OnMenuShown() {
-    if (!coop::dev_gate::Allowed()) return;   // a guest's menu gets none
+    // A guest's menu gets none, and with net.cheats off nobody's does.
+    if (!coop::cheats::world_cheats::On() || !coop::dev_gate::Allowed()) return;
     void* const menu = SM::Widget();
     if (!menu) return;
     if (g_menu.Get() == menu) {
@@ -292,12 +307,7 @@ void OnMenuShown() {
     }
 }
 
-void OnLanguageChanged() {
-    void* const row = g_row.Get();
-    if (!row) return;   // no strip stands: the next one is built in the words of its day
-    if (void* const parent = U::WidgetParent(row)) U::RemoveChild(parent, row);
-    Drop();
-}
+void OnLanguageChanged() { TakeOut(); }   // the next one is built in the words of its day
 
 void ResetChoices() {
     g_countAt = 0;

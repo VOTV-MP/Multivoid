@@ -1,7 +1,8 @@
 // ui/host_tools/host_tools_window.h -- the window of the player tools ("Tools"): the kit's two-pane frame with a tab strip,
 // a status line and Close, a modal that gives way to a waiting dialog. It shows the tabs this player has by the rights as
 // they are, follows a change of right while it is up (the open tab kept, else Myself), and closes on Escape, on Close, at a
-// session's end and when its surface is released. A tab is a ui/host_tools/host_tools_tab. Game thread only.
+// session's end, when net.cheats goes off and when its surface is released. A tab is a ui/host_tools/host_tools_tab. Game
+// thread only.
 
 #pragma once
 

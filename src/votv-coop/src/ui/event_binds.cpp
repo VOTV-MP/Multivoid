@@ -8,6 +8,7 @@
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/cheat_run.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/dev_gate.h"
@@ -434,8 +435,9 @@ void FireBoundEvent(const std::string& eventName) {
 
 // Whether a press of `pressed` is an event bind's on this peer, `eventName` then its event: a live bind of an event this
 // player may fire. A player is offered only the events OpenToPlayers allows (the host judges the request again); the dev
-// row (red arm) skips this client-side question.
+// row (red arm) skips this client-side question. With net.cheats off no key is a bind's: it is the game's.
 bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
+    if (!coop::cheats::world_cheats::On()) return false;
     if (pressed.vk == 0 || IsBareModifierVk(pressed.vk)) return false;
     if (!EventBindsLive()) return false;
 

@@ -58,6 +58,7 @@ MS_SERVER_CHECK(net_list_names, kHosting)
 MS_SERVER_CHECK(net_allow_other_builds, kHosting)
 
 MS_SECTION(kCoopRules, L10N_MARK_C("settings section", "Multiplayer: Co-op rules"))
+MS_SERVER_CHECK(net_cheats, kCoopRules)
 MS_SERVER_ENUM(net_allow_player_cheats, kCoopRules, OptionsCheats)
 MS_SERVER_ENUM(world_sleep_speedup, kCoopRules, OptionsSleep)
 MS_SERVER_CHECK(net_hunger_shared, kCoopRules)

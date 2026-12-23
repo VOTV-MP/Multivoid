@@ -2,6 +2,7 @@
 
 #include "ui/menu_key.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/input/input_owner.h"
 #include "coop/session/join_progress.h"
 #include "ue_wrap/core/game_thread.h"
@@ -67,8 +68,8 @@ Plan PlanNow() {
         return Nothing(kAnswerDialog);
     if (ui::pause_menu_state::IsPauseMenuOpen()) return Nothing(kAnswerPause);
     switch (WI::CurrentWorldKind()) {
-    case WI::WorldKind::Gameplay:
-        return {Act::OpenTools};
+    case WI::WorldKind::Gameplay:   // the Tools window is the cheat menu
+        return coop::cheats::world_cheats::On() ? Plan{Act::OpenTools} : Nothing(kAnswerCheatsOff);
     case WI::WorldKind::Other:
         return PlanMainMenu();
     default:

@@ -4,6 +4,7 @@
 // plate is shown). See mod_settings_nameplates.h.
 
 #include "mod_settings_nameplates.h"
+#include "mod_settings_cheats.h"
 #include "mod_settings_part.h"
 
 #include "ui/mod_settings/mod_settings.h"
@@ -293,7 +294,9 @@ bool EndSection(int section, void* settings, void* body, const char** why) {
     return true;
 }
 
+// The table's one state hook, so it asks the cheats row's rule first (mod_settings_cheats.h).
 bool ElementState(const Entry& e, RowState& out) {
+    if (cheats_row::State(e, out)) return true;
     const Places& w = Where();
     if (!w.found) return false;
     size_t n = 0;
@@ -312,6 +315,7 @@ bool ElementState(const Entry& e, RowState& out) {
 }
 
 void OnStaged(size_t index) {
+    cheats_row::OnStaged(index);
     const Places& w = Where();
     if (!w.found || (index != w.preset && index != w.size && !IsElement(index))) return;
     EnableCopy();
