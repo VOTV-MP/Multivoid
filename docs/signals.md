@@ -234,7 +234,9 @@ DELETE, the deck's drive button and send, the refiner's upload, start and stop -
 machine and sent to the host, which replays it with the presser's puppet when what the button acts
 on matches its own desk; the profile stat it makes goes back to the presser, and its hints, glossary entry
 and sounds go back as `RequesterFeedback`
-(`coop/interactables/desk_verb_intent`, `coop/requester_feedback`). The refiner has one
+(`coop/interactables/desk_verb_intent`, `coop/requester_feedback`). Two signals' saves mint a visitor on the host, the TARDIS
+outside and a Duende on the base toilet; both are shown to every player, joiners included, and the TARDIS leaves everywhere
+once anyone enters it (`coop/world/screen_visit_sync`, `EventCue` 166-168). `[V]` (`screen_visit_drill`). The refiner has one
 simulator, the host's machine: a client's own `comp_start`, its join's restore of a saved decode
 included, is refused, and a decode a client's start began is that client's, its completion gloss and
 processed signal sent to it. The host streams the refiner's state while decoding, on its edges and on

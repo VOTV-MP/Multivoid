@@ -120,6 +120,8 @@ UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"Receive
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
+UE_FACT_FN(kRowTardisSphere, "spawn_authority", L"tardis_C",
+           L"BndEvt__tardis_Sphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -256,6 +258,9 @@ constexpr Row kRows[] = {
     {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
     {&kRowDisappearWendussy,              "wendussy.disappear"},
+    // The TARDIS leaves 10 s after anything enters its sphere: a client's copy leaves at the host's word
+    // (coop/world/screen_visit_sync).
+    {&kRowTardisSphere,                   "tardis.sphere"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.
