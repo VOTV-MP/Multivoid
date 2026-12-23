@@ -69,8 +69,8 @@ server_memory::Answer AnswerInForce(Kind kind);
 
 // The window's answer (game thread): `choices` holds Yes or No for each kind the window offered and Unasked for the
 // rest, `remember` also writes them to server_memory under the host's key (and makes a yes cover every file the host
-// names, whether or not the file could be written), and `upTo` is the window's mark: a yes lets what it listed be
-// downloaded, a no lets nothing of the kind. False, and nothing changed, when `hostKey` is not the host connected now
+// names, whether or not the file could be written), without it a remembered yes of those kinds is taken back, and `upTo`
+// is the window's mark: a yes lets what it listed be downloaded, a no lets nothing of the kind. False, and nothing changed, when `hostKey` is not the host connected now
 // (a reconnect between the window and the click).
 bool ApplyAnswer(const std::string& hostKey, const std::string& nick,
                  const server_memory::Answer (&choices)[kKindCount], bool remember, uint32_t upTo);

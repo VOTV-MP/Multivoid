@@ -46,7 +46,8 @@ struct Machine {
     Step Evaluate(bool asking, bool scanned, bool open, uint32_t fresh, uint32_t pending) {
         if (!asking) return {};
         if (!chanceSpent) {
-            if (!worldReady || !joined || !listEnd || !scanned) return {};
+            // A click on its way is applied first: a window armed now would discard it as one of a replaced window.
+            if (!worldReady || !joined || !listEnd || !scanned || answering) return {};
             chanceSpent = true;
             if (fresh && !open) return {Act::Arm, fresh};
         }
@@ -326,6 +327,14 @@ bool RunSelftest() {
             m.answering = false;
             check(m.Evaluate(true, true, false, 0, 0).act == Act::None, "nothing waiting, nothing said");
             check(m.Evaluate(true, true, false, 0, k0).act == Act::Line, "then the row");
+        }
+        // A click on its way holds the window back and keeps the chance.
+        {
+            Machine m = ready();
+            m.answering = true;
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::None && !m.chanceSpent, "no window over an unapplied click");
+            m.answering = false;
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::Arm, "the window once the click is applied");
         }
         // A policy that does not ask leaves the chance unused: switching to `ask` later shows the window.
         {

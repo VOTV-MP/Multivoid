@@ -223,6 +223,23 @@ void ApplyRemember(std::vector<Row>& rows, const std::string& key, const std::st
     }
 }
 
+// Each kind `answered` holds an answer for loses its remembered yes; the server's line goes with its last answer. True
+// when a row changed.
+bool ApplyForgetYes(std::vector<Row>& rows, const std::string& key, const Answer (&answered)[kKindCount]) {
+    for (size_t at = 0; at < rows.size(); ++at) {
+        if (rows[at].key != key) continue;
+        bool changed = false;
+        for (size_t i = 0; i < kKindCount; ++i) {
+            if (answered[i] == Answer::Unasked || rows[at].answers[i] != Answer::Yes) continue;
+            rows[at].answers[i] = Answer::Unasked;
+            changed = true;
+        }
+        if (changed && !AnyAnswered(rows[at].answers)) rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(at));
+        return changed;
+    }
+    return false;
+}
+
 const Row* Find(const std::vector<Row>& rows, const std::string& key) {
     for (const Row& r : rows)
         if (r.key == key) return &r;
@@ -313,6 +330,11 @@ bool Remember(const std::string& hostKey, const std::string& nick, const Answer 
     if (!AnyAnswered(answers)) return true;   // nothing was answered: nothing to write, and no line of the file is touched
     ApplyRemember(g_rows, hostKey, CleanNick(nick), answers, Today());
     return WriteFile();
+}
+
+bool ForgetYes(const std::string& hostKey, const Answer (&answered)[kKindCount]) {
+    UE_ASSERT_GAME_THREAD("server_memory::ForgetYes");
+    return !ApplyForgetYes(g_rows, hostKey, answered) || WriteFile();
 }
 
 bool ForgetAll() {
@@ -459,6 +481,22 @@ bool RunSelftest() {
             check(rows[0].answers[0] == Answer::No && rows[0].nick == "Renamed",
                   "an answer left Unasked keeps what the line held");
             check(Find(rows, b) == nullptr && Find(rows, a) != nullptr, "a server not in the table is not found");
+        }
+
+        // An answer without Remember takes back the kept yes of the kinds it answers, and nothing else.
+        {
+            const Answer yes[kKindCount] = {Answer::Yes}, no[kKindCount] = {Answer::No}, none[kKindCount] = {};
+            std::vector<Row> rows;
+            ApplyRemember(rows, a, "", yes, d1);
+            ApplyRemember(rows, b, "", yes, d1);
+            check(!ApplyForgetYes(rows, a, none) && rows.size() == 2, "a kind that was not answered keeps its yes");
+            check(!ApplyForgetYes(rows, Key('c'), yes) && rows.size() == 2, "a server not in the table loses nothing");
+            check(ApplyForgetYes(rows, a, yes) && rows.size() == 1 && Find(rows, a) == nullptr && Find(rows, b) != nullptr,
+                  "a yes given without Remember takes back that server's kept yes alone, and its empty line");
+            check(ApplyForgetYes(rows, b, no) && rows.empty(), "a no given without Remember takes back the kept yes too");
+            ApplyRemember(rows, a, "", no, d1);
+            check(!ApplyForgetYes(rows, a, yes) && rows.size() == 1 && rows[0].answers[0] == Answer::No,
+                  "a kept no stays");
         }
 
         // The oldest date goes past the cap, and never the row just written.

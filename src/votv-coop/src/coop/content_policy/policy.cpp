@@ -98,9 +98,14 @@ Answer KeyedAnswer(const std::string& answeredFor, const std::string& host, Answ
 }
 Answer SessionAnswer(size_t kind) { return KeyedAnswer(g_sessionKey, g_hostKey, g_session[kind]); }
 
+// Forget's step on this session's answers: none of them covers a file the host names later.
+constexpr void ClearLasting(bool (&lasting)[kKindCount]) {
+    for (bool& l : lasting) l = false;
+}
+
 void ForgetSessionAnswers() {
     for (Answer& a : g_session) a = Answer::Unasked;
-    for (bool& lasting : g_lasting) lasting = false;
+    ClearLasting(g_lasting);
     g_sessionKey.clear();
 }
 
@@ -166,7 +171,7 @@ bool Asking() { return g_client && g_mode == Mode::Ask; }
 
 void ForgetRemembered() {
     if (!server_memory::ForgetAll()) UE_LOGW("content_policy: the remembered servers are forgotten for this run only");
-    for (bool& lasting : g_lasting) lasting = false;
+    ClearLasting(g_lasting);
     Publish();
     offer::Recheck();   // a kind this host was remembered for is unasked again: the window may open for it (E7)
 }
@@ -195,9 +200,10 @@ bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answ
         g_session[i] = choices[i];
         g_lasting[i] = remember;
     }
-    // An empty key is no memory: Remember refuses it, and the answer still holds for this session.
-    if (remember && !server_memory::Remember(hostKey, nick, choices))
-        UE_LOGW("content_policy: the answer is kept for this session only");
+    // An answer is what is kept: with Remember it is written, without it the kept yes of the kinds it answers goes. An
+    // empty key is no memory, and the answer still holds for this session.
+    const bool stored = remember ? server_memory::Remember(hostKey, nick, choices) : server_memory::ForgetYes(hostKey, choices);
+    if (!stored) UE_LOGW("content_policy: the remembered servers were not updated; the answer holds for this run only");
     Publish();
     for (size_t i = 0; i < kKindCount; ++i)
         if (choices[i] != Answer::Unasked) offer::Answered(static_cast<Kind>(i), choices[i] == Answer::Yes, upTo);
@@ -231,7 +237,7 @@ bool RunSelftest() {
               "the gates are open before the row was resolved");
 
         // `ask`: this session's answer wins, else the remembered one, and an unasked host is a no. A session yes covers what
-        // the window listed, unless it came with Remember ticked. The last rows are a lasting yes after a Forget.
+        // the window listed, unless it came with Remember ticked.
         struct AskCase { Answer remembered, session; bool lasting, shows; Downloads downloads; };
         const AskCase ask[] = {
             {Answer::Unasked, Answer::Unasked, false, false, Downloads::None},
@@ -245,12 +251,19 @@ bool RunSelftest() {
             {Answer::No, Answer::Unasked, false, false, Downloads::None},
             {Answer::No, Answer::Yes, true, true, Downloads::All},
             {Answer::No, Answer::No, true, false, Downloads::None},
-            {Answer::Unasked, Answer::Yes, false, true, Downloads::Listed},
         };
         for (const AskCase& c : ask) {
             const Gates g = Compute(Mode::Ask, true, c.remembered, c.session, c.lasting);
             check(g.show == c.shows && g.downloads == c.downloads, "ask: the answers decide what shows and what is downloaded");
         }
+        // Forget's step: a session yes that came with Remember covers from then on what its window listed alone.
+        bool lasting[kKindCount];
+        for (bool& l : lasting) l = true;
+        ClearLasting(lasting);
+        for (const bool l : lasting)
+            check(!l && Compute(Mode::Ask, true, Answer::Unasked, Answer::Yes, l).downloads == Downloads::Listed,
+                  "after a Forget a lasting yes covers the listed files alone");
+
         // The other values do not look at an answer at all.
         for (const Answer r : kAnswers) {
             for (const Answer s : kAnswers) {

@@ -44,6 +44,11 @@ Answer Remembered(const std::string& hostKey, Kind kind);
 // written) or the file could not be written (the table in memory holds the answer for this run).
 bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]);
 
+// Takes back this server's remembered yes of each kind `answered` holds an answer for, for an answer given without
+// Remember; a remembered no stays, and a server left with no answer loses its line. False when the file could not be
+// written.
+bool ForgetYes(const std::string& hostKey, const Answer (&answered)[kKindCount]);
+
 // Drops every remembered server and rewrites the file empty. False when the file could not be written.
 bool ForgetAll();
 
