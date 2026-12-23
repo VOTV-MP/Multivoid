@@ -183,6 +183,7 @@ bool FetchTable::Refused(uint8_t kind, const Id& id) const {
 
 void FetchTable::Pump(uint64_t nowMs, Gates gates, const SendWant& send) {
     std::unique_lock<std::mutex> lk(mu_);
+    fetch_ = gates.fetch;
     if (waiting_ == 0 || (gates.show & gates.fetch) == 0 || nowMs < sendRetryAtMs_) return;
     Settle_();
     while (held_ < kSlotsMax) {
@@ -202,6 +203,7 @@ void FetchTable::Pump(uint64_t nowMs, Gates gates, const SendWant& send) {
         // The ask is recorded before it leaves: an answer on the net thread finds it.
         it->second.asked = bytes;
         it->second.streaming = false;
+        it->second.switchedOff = false;
         SetState_(it->second, State::Asked);
         Counts* const c = CountsFor_(key.kind);
         ++c->asked;
@@ -235,8 +237,19 @@ bool FetchTable::Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs)
         if (ownEnd) ++ownEndDenials_;
         return ownEnd;
     }
-    ++denialsTaken_;
     const bool fault = why == DenyWhy::SendFailed;
+    if (fault && it->second.switchedOff) {
+        // The host's word on the stream this peer refused with downloads off: the ask is over, and nothing failed.
+        ++ownEndDenials_;
+        Counts* const off = CountsFor_(kind);
+        --off->asked;
+        off->bytesAsked -= it->second.asked;
+        Event_(key, Told::Denied, rule::kSwitchedOff);
+        if (it->second.wish) SetState_(it->second, State::Waiting);
+        else Erase_(it);
+        return true;
+    }
+    ++denialsTaken_;
     // A denied ask is not a download: it is counted nowhere, unless it is the fault that refuses the id.
     const bool last = fault && *FaultsOf_(key) + 1 >= kFaultsMax;
     Counts* const c = CountsFor_(kind);

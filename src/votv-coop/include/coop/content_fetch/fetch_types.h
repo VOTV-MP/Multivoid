@@ -44,7 +44,8 @@ struct Checked {
 // What Land did with a product: it holds it, it has no room for it now (RoomCame), or it will never take it.
 enum class Landed : uint8_t { Kept, NoRoom, Refuse };
 
-// How an ask ended without landing, or a stream nobody asked for.
+// How an ask ended without landing, or a stream nobody asked for. Denied: over with nothing failed, the host denied it or
+// downloads were switched off before its stream began.
 enum class Told : uint8_t { Retried, Denied, Refused, Unasked };
 
 // What a kind registers.

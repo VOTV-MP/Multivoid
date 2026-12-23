@@ -25,6 +25,13 @@ bool FetchTable::Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t tot
                     ownEnds_.Note(key);
                     return false;
                 }
+                if (((fetch_ >> kind) & 1u) == 0) {
+                    e.streaming = false;   // nothing runs: the host's denial of this stream ends the ask
+                    e.switchedOff = true;
+                    ownEnds_.Note(key);
+                    return false;
+                }
+                e.switchedOff = false;
                 e.stream = stream;
                 charged_ += RestOf(e.asked);
                 records_[stream] = Rec{key, generation_, nullptr, false};

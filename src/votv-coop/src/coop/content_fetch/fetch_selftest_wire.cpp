@@ -350,6 +350,31 @@ void TestPair(Checker& check) {
         check(p.c.landed.size() == 1 && p.c.wants.size() == 2 && p.Settled(), "a whole answer whose turn came while off is asked again");
     }
     {
+        // Downloads switched off between the ask and its stream's Begin, three times: as often as a fault refuses an id.
+        Pair p;
+        p.c.t.Need(kA, a, kSize);
+        bool stopped = true;
+        for (size_t n = 1; n <= FetchTable::kFaultsMax; ++n) {
+            p.c.Pump();
+            p.Wants();
+            p.c.Pump(kShowOnly);
+            p.h.s.Tick(p.c.now);
+            p.Begin();
+            p.c.Pump();   // on again before the host's denial is here: the ask is still out
+            stopped = stopped && p.c.wants.size() == n && p.c.t.Outstanding() == 1 && p.c.t.Records() == 0;
+            p.c.Pump(kShowOnly);
+            p.Denies();
+            p.c.Pump(kShowOnly);
+            stopped = stopped && p.c.wants.size() == n && p.c.t.Waiting() == 1 && p.c.t.Outstanding() == 0 &&
+                      p.c.Said(Told::Denied, rule::kSwitchedOff) == 1;
+        }
+        check(stopped && !p.c.t.Refused(kA, a) && p.c.t.CountsOf(kA).asked == 0 && p.c.t.CountsOf(kA).failed == 0,
+              "a stream that begins with downloads off is refused: no fault, no second ask while they are off");
+        p.Run();
+        check(p.c.landed.size() == 1 && p.c.wants.size() == FetchTable::kFaultsMax + 1u && p.Settled(),
+              "and with downloads on again it is asked for at once, and lands");
+    }
+    {
         Pair p;
         p.c.t.Need(kA, a, kSize);
         p.c.Pump();

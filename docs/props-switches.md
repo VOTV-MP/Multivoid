@@ -176,7 +176,8 @@ does not hold that id asks for it by its hash through `coop/content_fetch` (`Fil
 all kinds), when the player's custom content choice lets it download. The host answers from memory with a `File` bulk stream or a
 denial (`FileDeny`: never announced, no longer kept, could not send). In one world no ask is sent twice while it has no answer; an
 ask that reaches the host before the last stream's end is served after it, and a repeat of a file already sent waits for a token
-(eight at once, then one per 5 s). Nothing goes from a client to the host. On the client the bytes pass the hash,
+(eight at once, then one per 5 s). A stream that begins after downloads were switched off is refused, and the file is asked for
+again when they are on. Nothing goes from a client to the host. On the client the bytes pass the hash,
 the strict PNG walk, a side of 1 to 1024 and a bounded decode on the bulk worker. Bytes that fail are
 refused for the connection; a transfer that breaks is asked again after 30 s and refused the third time; 256 MB is the most asked
 of one host on one connection.

@@ -38,6 +38,7 @@ struct Gates {
 namespace rule {
 inline constexpr const char* kUnasked = "a stream no ask of this peer's answers";
 inline constexpr const char* kSecond = "a second stream for an ask whose stream was admitted already";
+inline constexpr const char* kSwitchedOff = "a stream that begins while downloads are switched off";
 inline constexpr const char* kSize = "a stream that is not the size the host announced for its ask";
 inline constexpr const char* kBroken = "a stream ended with no verdict of the format";
 inline constexpr const char* kThird = "the third transfer of one file ended before it landed";
@@ -84,14 +85,15 @@ public:
     bool Refused(uint8_t kind, const Id& id) const;
 
     // ---- the asks (game thread) ----
-    // Sends the oldest waiting ids that may go, while a slot is free.
+    // Sends the oldest waiting ids that may go, while a slot is free. What may be downloaded is kept for Admit.
     void Pump(uint64_t nowMs, Gates gates, const SendWant& send);
     // False: no ask of that id was out (its stream had begun, or a world change) and this peer ended no stream of it. The
     // host answers a stream this peer refused or broke with "could not send": that one is expected, and only counted.
     bool Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs);
 
     // ---- a stream, named by (connection, id) ----
-    // Net thread. True: the stream answers an ask, and has a record until Arrived or Aborted.
+    // Net thread. True: the stream answers an ask, and has a record until Arrived or Aborted. A stream whose kind may not
+    // download by now is refused, and the host's denial of it sends the ask back to Waiting, with no fault and no wait.
     bool Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t totalBytes);
     void NoteMalformed();   // net thread: a meta that is not canonical
     // Worker.
@@ -132,6 +134,7 @@ private:
         bool                  wish = true;       // the kind still wants it
         bool                  streaming = false; // its stream began: a denial finds no ask out
         bool                  misSized = false;  // refused at the next Collect
+        bool                  switchedOff = false; // its stream was refused with downloads off: the denial to come is no fault
         bool                  landing = false;   // inside the kind's Land
         uint64_t              stream = 0;
         uint64_t              order = 0;         // when it entered its state's line
@@ -183,6 +186,7 @@ private:
     uint8_t  stopped_ = 0;
     uint8_t  newlyStopped_ = 0;
     bool     wantcheckOff_ = false;
+    uint8_t  fetch_ = 0;   // the gates' download bits as of the last Pump
     bool     anyMisSized_ = false;
     bool     boundHit_ = false;
     bool     boundSaid_ = false;
