@@ -30,7 +30,8 @@
 //   ownmic     the own row's check mutes and unmutes the microphone; with none open the check goes, and the card and one hint say so
 //   port       the port line names the listening port, set off the default; its Copy puts the number alone on the clipboard
 //   cheats     net.cheats off: nothing of them stands, I am stuck moves the player; on under the page brings them back
-// The two-peer arms are told in pause_players_drill_peers.cpp. A `<arm>_red` switches off the path its arm tests: FAIL.
+// The two-peer arms are told in pause_players_drill_peers.cpp, the three-peer `rights` and its host-alone form
+// `rightsalone` in pause_players_drill_rights.cpp. A `<arm>_red` switches off the path its arm tests: FAIL.
 
 namespace coop::dev::pause_players_drill {
 

@@ -73,6 +73,9 @@ std::wstring BandLabel(int which);
 std::wstring ReplyLine();
 // The details column's text, read back from its widget.
 std::wstring DescLine();
+// The guest's own row ("The host lets you: ..."), and the mark beside the name on the card showing `rank`.
+std::wstring OwnRightsLine();
+std::wstring CardMark(int rank);
 
 // The host's rights block (ui/pause_players/pause_players_rights.h): `records` names the one under Seen before, else the
 // seated player's. Every button is null, and the head empty, while the block or the part is not shown. A check is named

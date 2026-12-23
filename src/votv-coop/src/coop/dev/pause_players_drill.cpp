@@ -1,6 +1,6 @@
 // coop/dev/pause_players_drill.cpp -- the Players page drill's runner, its verdict, the posted press and the steps every arm
 // starts with. The arms are in pause_players_drill_solo.cpp, pause_players_drill_peers.cpp, pause_players_drill_tabs.cpp,
-// pause_players_drill_admin.cpp and pause_players_drill_cheats.cpp. See coop/dev/pause_players_drill.h.
+// pause_players_drill_admin.cpp, pause_players_drill_cheats.cpp and the two pause_players_drill_rights files. See coop/dev/pause_players_drill.h.
 
 #include "coop/dev/pause_players_drill.h"
 
@@ -267,7 +267,7 @@ int Rows() {
     if (!g_host) return 0;   // a peer arm judges on the real rows
     if (g_arm == "perf") return 100;
     if (g_arm == "joinleave") return 3;
-    if (g_arm == "tabs") return 0;   // the host alone: its own card
+    if (g_arm == "tabs" || g_arm == "rightsalone") return 0;   // the host alone: its own card
     if (SoloScript(g_arm).steps) return 16;
     return 0;
 }

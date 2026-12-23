@@ -2,7 +2,7 @@
 // (coop/dev/pause_players_drill.h). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red|cheats|cheats_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
+CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red|cheats|cheats_red|rights|rights_told_off_red|rights_block_stale_red|rightsaid_red|rightsalone", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
     "Drill of the pause menu's Players page, in a session, with drill_cursor on and "
     "menu_autoload into a fresh world: it opens the pause menu as the player does, presses the Players button and the page's "
     "buttons with posted mouse messages and judges each arm on the event it names. Verdict lines `rig: VERDICT "
@@ -40,4 +40,7 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "the resume hook is skipped, a join does not re-rank, Copy writes nothing, the toggle writes nothing, the tint is "
     "not copied, the own card leaves the missing microphone out, the client's receiver skips the refill, a ping change drops an armed button, the crematorium's first press acts, the volume row's value box is left as the game's row shows it, a rebind writes the volume, the page's bits observer is skipped, the "
     "session end skips the hand-back, the menu drops are skipped, the port line is never drawn, the store observers are not set, the ban window leaves the typed reason out, Restore vitals stands with cheats off. Writes nothing, but that 'cheats' turns "
-    "net.cheats on by command and off again at its end.")
+    "net.cheats on by command and off again at its end. 'rights' takes three games "
+    "(the host and two guests): the host gives and takes rights on a guest's row and on Seen before, and the guests act by "
+    "them; its reds are rights_told_off_red, rights_block_stale_red and rightsaid_red. 'rightsalone' is the host with nobody "
+    "connected. Both write permission entries and take them back at their end.")

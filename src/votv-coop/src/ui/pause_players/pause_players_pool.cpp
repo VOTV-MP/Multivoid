@@ -294,4 +294,12 @@ std::wstring MicTextOfRank(int rank) {
     return out;
 }
 
+std::wstring CardMarkNow(int rank) {
+    std::wstring out;
+    void* const btn = g_list.ButtonOfRank(rank);
+    for (const Card& c : g_cards)
+        if (btn && c.btn == btn) ui::mod_settings::calls::GetText(c.host, L"TextBlock", L"GetText", out);
+    return out;
+}
+
 }  // namespace ui::pause_players::pool

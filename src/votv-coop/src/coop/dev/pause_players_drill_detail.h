@@ -1,4 +1,4 @@
-// coop/dev/pause_players_drill_detail.h -- what the Players page drill's six files share: the step runner's state, the
+// coop/dev/pause_players_drill_detail.h -- what the Players page drill's files share: the step runner's state, the
 // verdict, the posted press, the steps every arm starts with, and the scripts of the arms. See coop/dev/pause_players_drill.h.
 // Game thread only.
 
@@ -86,11 +86,13 @@ Script PeerScript(const std::string& arm, bool host); // the arms two peers run 
 Script AdminScript(const std::string& arm, bool host); // the two-player arm of the host's tools, admin
 Script TabsScript();                                   // the host's arm of the record lists, tabs
 Script CheatsScript();                                 // the host's arm of the cheats switch and I am stuck, cheats
+Script RightsScript(const std::string& arm, bool host); // the rights arms: three peers, or the host alone
 
 // Every end of a run, a verdict or a quiet end: the host takes back any grant it made.
 void PeersCleanup();
 void AdminCleanup();   // and any ban a tools arm made
 void CheatsCleanup();  // and the cheats the cheats arm turned on
+void RightsCleanup();  // and every right a rights arm gave
 // At the host's `hosting`, before a guest can join: the bans a run that died left, told by the drill's own reasons.
 void ClearLeftBans();
 

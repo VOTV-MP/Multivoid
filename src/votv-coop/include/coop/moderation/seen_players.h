@@ -62,4 +62,7 @@ void GetSnapshot(std::vector<Entry>& out);
 // Returns false if unknown.
 bool FindByGuid(const char* guid, Entry& out);
 
+// [dev] A drill's fixture: writes the record of a player who was never here, or with an empty nick takes it out.
+void DevSetRecord(const char* guid, const char* nick);
+
 }  // namespace coop::seen_players

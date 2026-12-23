@@ -492,6 +492,12 @@ void VolumeStateNow(dev::VolumeView& out) {
     out.voiceTarget = VoiceTarget() != nullptr;
 }
 
+std::wstring OwnRightsNow() {
+    std::wstring out;
+    if (g_w.ownText) ui::mod_settings::calls::GetText(g_w.ownText, L"TextBlock", L"GetText", out);
+    return out;
+}
+
 std::wstring DescNow() {
     std::wstring out;
     if (g_w.desc) ui::mod_settings::calls::GetText(g_w.desc, L"TextBlock", L"GetText", out);

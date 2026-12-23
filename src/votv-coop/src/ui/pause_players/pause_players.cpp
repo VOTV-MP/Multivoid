@@ -598,6 +598,8 @@ void* ContentButton() { return g_pageBuilt ? g_page.contentButton : nullptr; }
 bool JoinCodeIs(const std::string& code) { return detail::JoinCodeIsNow(code); }
 std::wstring CountLine() { return detail::CountTextNow(); }
 std::wstring DescLine() { return detail::DescNow(); }
+std::wstring OwnRightsLine() { return detail::OwnRightsNow(); }
+std::wstring CardMark(int rank) { return pool::CardMarkNow(rank); }
 uint16_t OpenPort() { return detail::OpenPortNow(); }
 std::wstring PortLine() { return detail::PortTextNow(); }
 void* PortCopyButton() { return detail::PortCopyButtonNow(); }

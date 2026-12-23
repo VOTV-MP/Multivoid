@@ -20,6 +20,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/pause_players_drill_admin.cpp
     src/coop/dev/pause_players_drill_cheats.cpp
     src/coop/dev/pause_players_drill_peers.cpp
+    src/coop/dev/pause_players_drill_rights.cpp
+    src/coop/dev/pause_players_drill_rights_guests.cpp
     src/coop/dev/pause_players_drill_solo.cpp
     src/coop/dev/pause_players_drill_tabs.cpp
     src/coop/dev/netstats_drill.cpp

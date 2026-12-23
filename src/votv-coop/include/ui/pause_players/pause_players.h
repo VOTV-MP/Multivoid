@@ -95,6 +95,7 @@ unsigned VolumeWritesNow();           // [dev] every volume write the page made
 bool SliderValueNow(float& out);      // [dev] the slider's own value
 void VolumeStateNow(dev::VolumeView& out);   // [dev] the volume row's widgets and the pick's answer
 std::wstring DescNow();               // [dev] the details column's text as the widget holds it
+std::wstring OwnRightsNow();          // [dev] the guest's own row as the widget holds it
 int JoinCodeStateNow();               // [dev] the stored code state, a CodeState
 bool JoinCodeIsNow(const std::string& code);   // [dev] the page holds this code as its Code state
 uint16_t OpenPortNow();               // [dev] the stored open port, 0 with none

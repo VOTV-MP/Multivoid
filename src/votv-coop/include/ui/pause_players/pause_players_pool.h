@@ -33,4 +33,8 @@ void RebindSkinsReady();
 // [dev] The mic word of the card showing `rank`, as its text block holds it; empty when no card shows that rank.
 std::wstring MicTextOfRank(int rank);
 
+// [dev] The text of the mark beside the name on the card showing `rank` ("Host", "Moderator" or empty), read back from
+// its widget; empty outside the window.
+std::wstring CardMarkNow(int rank);
+
 }  // namespace ui::pause_players::pool

@@ -237,4 +237,15 @@ bool FindByGuid(const char* guid, Entry& out) {
     return true;
 }
 
+void DevSetRecord(const char* guid, const char* nick) {
+    if (!guid || !guid[0]) return;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        if (nick && nick[0]) g_records[guid] = Record{CleanField(nick), {}, static_cast<long long>(::time(nullptr))};
+        else g_records.erase(guid);
+        WriteFileLocked();
+    }
+    g_observer.Tell();
+}
+
 }  // namespace coop::seen_players
