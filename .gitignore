@@ -193,7 +193,6 @@ kerfur skins icons/
 # reading a list that claims coverage.
 *.lnk
 ref_*vps*
-imgui.ini
 # Same list, the "prose only, NOT enforced" half -- enforced now for the same reason.
 docs/QUESTION_FORM_*
 # The agent-spawning playbook, same class as the working notes above.

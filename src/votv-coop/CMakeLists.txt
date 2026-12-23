@@ -61,85 +61,6 @@ add_library(minhook STATIC
 )
 target_include_directories(minhook PUBLIC ${MINHOOK_DIR}/include)
 
-# Dear ImGui (MIT, vendored as git submodule, pinned v1.92.9 since 2026-07-30 --
-# 1.92's ImFont/ImFontBaked split IS the dynamic atlas; see
-# research/findings/tooling/votv-imgui-192-upgrade-DESIGN-2026-07-30.md) -- OUR OWN copy for
-# the overlay over the game's swap chain. NEVER UE4SS's ImGui
-# (RULE 3, no UE4SS at runtime). Compiled into our own static target so it picks up
-# the same static-CRT as the mod (like minhook). Backends: DX11 + DX12 (we
-# auto-detect the RHI at the swapchain) + Win32 (input). Source in third_party/imgui.
-# Overridable so an upgrade can be PRICED by the compiler rather than by grep:
-# point it at a worktree of another tag and build (the arc-D gate did exactly this
-# for 1.92.8 -- see research/findings/join-identity/votv-arc-d-gate-measurements-2026-07-28.md).
-# Unset = the pinned submodule, which is what ships.
-if(NOT IMGUI_DIR)
-    set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
-endif()
-
-# FreeType (FTL license, vendored 2.13.3) -- the imgui_freetype atlas rasterizer
-# (proper hinting; visibly sharper than stb_truetype at 16-18 px UI sizes, user
-# 2026-07-04). All optional deps OFF/internal so the build stays self-contained
-# (RULE 3: zero loose runtime files, zero system dev packages).
-# FreeType's own cmake_minimum_required(3.0...3.5) resets the policy scope, so
-# CMP0091 (MSVC_RUNTIME_LIBRARY) would record as OLD on its targets and the
-# static-CRT property below would be silently ignored (audit WARN-1: Release
-# was /MT only by cl's no-flag default; Debug would mix /MT into /MTd). Force
-# NEW for subdirectories so the property is honored deterministically.
-set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
-set(FT_DISABLE_ZLIB     ON  CACHE BOOL "" FORCE)  # internal zlib copy
-set(FT_DISABLE_BZIP2    ON  CACHE BOOL "" FORCE)
-set(FT_DISABLE_PNG      ON  CACHE BOOL "" FORCE)
-set(FT_DISABLE_HARFBUZZ ON  CACHE BOOL "" FORCE)
-set(FT_DISABLE_BROTLI   ON  CACHE BOOL "" FORCE)
-set(SKIP_INSTALL_ALL    ON  CACHE BOOL "" FORCE)
-add_subdirectory(third_party/freetype EXCLUDE_FROM_ALL)
-
-add_library(imgui STATIC
-    ${IMGUI_DIR}/imgui.cpp
-    ${IMGUI_DIR}/imgui_draw.cpp
-    ${IMGUI_DIR}/imgui_tables.cpp
-    ${IMGUI_DIR}/imgui_widgets.cpp
-    ${IMGUI_DIR}/imgui_demo.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_dx12.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_win32.cpp
-    ${IMGUI_DIR}/misc/freetype/imgui_freetype.cpp
-)
-target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-# The Vulkan backend and the overlay's Vulkan half see the Khronos headers (Apache-2.0 OR MIT, a git submodule
-# pinned to a release tag) for TYPES only: VK_NO_PROTOTYPES and IMGUI_IMPL_VULKAN_NO_PROTOTYPES leave every Vulkan
-# function undeclared, so nothing links against vulkan-1.lib and the DLL imports no Vulkan symbol (RULE 3). The
-# functions come at run time from the loader the game already mapped (ImGui_ImplVulkan_LoadFunctions, and the
-# game's own device through vkGetDeviceProcAddr). Both macros must reach imgui_impl_vulkan.cpp, which is why they
-# ride the target rather than a .cpp.
-set(VULKAN_HEADERS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Vulkan-Headers)
-target_include_directories(imgui SYSTEM PUBLIC ${VULKAN_HEADERS_DIR}/include)
-target_compile_definitions(imgui PUBLIC VK_NO_PROTOTYPES IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
-# IMGUI_ENABLE_FREETYPE makes FreeType the DEFAULT atlas builder (since 1.81) --
-# every font in the atlas (chat, panels, nameplates) rasterizes through it.
-# IMGUI_USE_WCHAR32 widens ImWchar to 32 bits (imgui.h:273) and raises
-# IM_UNICODE_CODEPOINT_MAX from 0xFFFF to 0x10FFFF (imgui.h:2515). REQUIRED, not
-# a preference: 1,232 of the emoji donor's 1,418 codepoints are above the BMP, so
-# on the default 16-bit build a glyph RANGE cannot even express U+1F600 and
-# imgui.cpp:1512 discards the codepoint AddInputCharacterUTF16 reassembles from a
-# surrogate pair -- an emoji could be neither baked nor typed.
-#
-# IMGUI_DISABLE_DEFAULT_FONT_VECTOR drops the SECOND default font 1.92 embeds
-# beside ProggyClean -- 14,562 bytes of compressed font data
-# (imgui_draw.cpp:6560). Safe because ui/fonts.cpp's last-resort path names
-# AddFontDefaultBitmap() explicitly rather than letting AddFontDefault's
-# size heuristic (imgui_draw.cpp:3180-3186) choose the vector one.
-#
-# They ride HERE and not in imconfig.h because third_party/imgui is a git
-# submodule (the superproject gitlink pins it; v1.92.9 as of 2026-07-30):
-# editing the header is a dirty submodule no fresh clone reproduces.
-# IMGUI_ENABLE_FREETYPE below is the same
-# pattern, and ODR is safe because votv-coop is this target's only consumer.
-target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_FREETYPE IMGUI_USE_WCHAR32
-    IMGUI_DISABLE_DEFAULT_FONT_VECTOR)
-target_link_libraries(imgui PUBLIC freetype)
-
 # --- GameNetworkingSockets (BSD-3, vendored as git submodule, pinned v1.5.1) ---
 #
 # Wire-layer substrate for the 4-PR GNS migration plan in
@@ -194,6 +115,10 @@ set(USE_STEAMWEBRTC          ON  CACHE BOOL   "" FORCE)
 # property, not part of the flag string. We set the global property here
 # BEFORE add_subdirectory so every GNS target inherits MultiThreaded /MT.
 # (Our own targets ALSO set this property explicitly below for clarity.)
+# GNS's cmake_minimum_required (3.10) predates CMP0091 and leaves it unset in
+# its own scope, where the property would be ignored: the default below makes
+# the policy NEW in every subdirectory.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_subdirectory(third_party/GameNetworkingSockets EXCLUDE_FROM_ALL)
@@ -319,10 +244,7 @@ target_link_libraries(votv-coop PRIVATE
     coop-net   # the session, its config core and what they stand on (sources.cmake: VOTVCOOP_NET_SOURCES)
     version
     minhook
-    imgui
     nlohmann_json::nlohmann_json   # header-only; master-server JSON (coop/net/lobby_*)
-    d3d11    # dummy-swapchain creation to read the IDXGISwapChain vtable (ImGui present hook)
-    dxgi
     gdiplus
     ws2_32
     winhttp  # master-server HTTP client (coop/net/http_client)
@@ -402,11 +324,6 @@ if (MSVC)
     # MinHook must match the mod's static CRT or the link fails.
     set_property(TARGET minhook PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-    # Dear ImGui likewise (created before the global CMAKE_MSVC_RUNTIME_LIBRARY).
-    set_property(TARGET imgui PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-
-    # FreeType (the imgui_freetype rasterizer) must match the static CRT too.
-    set_property(TARGET freetype PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
 
