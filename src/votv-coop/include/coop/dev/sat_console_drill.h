@@ -12,7 +12,7 @@
 // goes on alone, and the second life (--rejoin-env VOTVCOOP_SAT_CONSOLE_DRILL_LIFE=2) must be told "The terminal is
 // busy" and get the run's lines. Red, sat_console_last_leave_off=1 on the host: its line starts a new run, FAIL.
 // "[SAT-DRILL] FAIL" is a failed step (--fail-marker), "[SAT-DRILL] ABANDONED" a drill that could not do its part
-// (--dead-marker). Run with sat_console_drill=run|rejoin|holds|conflict|conflict_red.
+// (--dead-marker). Run with sat_console_drill=run|rejoin|holds|conflict|conflict_red|solo.
 
 #pragma once
 
@@ -25,6 +25,8 @@ namespace coop::dev::sat_console_drill {
 // at the first once the client's run is live: the host must refuse it, naming the console that runs it, and run nothing
 // ("[SAT-DRILL] host DONE" ends it). conflict_red: the client types "time" instead, which ends at once, so the host's line
 // has nothing to clash with and runs: the drill must FAIL.
+// solo: the host with no one joined enters a console and types "tw.check", which the lane must run and show on that
+// console. Red: sat_console_solo_off=1, the lane never runs it and the drill must FAIL.
 //
 // Game thread, once per pump tick; two short string compares when off.
 void Tick(coop::net::Session* session);

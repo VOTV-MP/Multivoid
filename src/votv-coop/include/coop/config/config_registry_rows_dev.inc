@@ -549,7 +549,7 @@ CFG_STRING(sat_console_drill, "sat_console_drill", "dev", "", "VOTVCOOP_SAT_CONS
     "the host zeroes five dishes, the client types sd.calall at its console, and the host's own sd.calall at another "
     "console must be refused with the running console's name; conflict_red -- the client types a line that ends at "
     "once, so the host's must run and the drill must FAIL. solo (the host alone, no client) -- the host enters a console "
-    "and types tw.check, which must show on that console. Lines tagged [SAT-DRILL].")
+    "and types tw.check, which the lane must run and show on that console. Lines tagged [SAT-DRILL].")
 CFG_FLAG(sat_console_one_key, "sat_console_one_key", "dev", false, "VOTVCOOP_SAT_CONSOLE_ONE_KEY",
     "Developer red arm: never set (BOTH peers). 1 makes every SAT console claim the one key \"sat\", as before each "
     "had its own, so the SAT console drill's holds arm must FAIL: the second console is refused.")
