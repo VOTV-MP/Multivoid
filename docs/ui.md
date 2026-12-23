@@ -296,7 +296,9 @@ shows `multivoid.ini` in its folder) `[?]`. A setting says where a player change
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row
 says so and that the rows placed in Settings are the rows of this screen `[?]`. Every header starts with "Multiplayer: ", which
 `.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it
-looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
+looks and hovers like the game's, and its description is the help line the screen shows at the bottom. One thing differs on
+these rows: a drop-down is as wide as its widest choice, at least the game's own width and at most half the row
+(`mod_settings_combo_width`), so no choice is cut in any language `[?]`. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a
 `ui_menu_C` with a screen of its own), and filled from the config at every press; the presses of the rows and of Apply, Back and
 Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]` (the Binds screen

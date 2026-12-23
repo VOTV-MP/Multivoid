@@ -3,6 +3,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
+#include "mod_settings_combo_width.h"
 #include "mod_settings_part.h"
 #include "mod_settings_profile.h"
 
@@ -216,6 +217,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"new settings row", why)) return false;
     void* ctl = NS::DonorField(row, sp.control);
     if (!ExpectClass(ctl, sp.controlClass, sp.control, why)) return false;
+    if (e.kind == Kind::Combo && !combo_width::Reshape(ctl, why)) return false;
     bool ok = Configure(e, row, settings);
     if (sp.type == SpecOf(Kind::FloatSlider).type)
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
@@ -293,6 +295,7 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
     e.options(opts);
     const bool known = std::any_of(opts.begin(), opts.end(), [&](const Option& o) { return o.token == token; });
     if (!known && !token.empty()) opts.push_back({token, Wide(token.c_str())});
+    combo_width::Fit(ctl, opts);
     calls::Void(ctl, L"ComboBoxString", L"ClearOptions");
     std::wstring current;
     for (const Option& o : opts) {
