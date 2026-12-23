@@ -86,7 +86,8 @@ void OnDisconnect();
 // CLIENT: send this client's profile now, on the stream's path, past the stream's hash and cadence
 // checks; a send restarts the stream's 30 s cadence. False when the stream is shut (not connected,
 // or this world was not built from a host profile, so the host keeps the one it holds), when the
-// items do not read, or when the transport refused or the profile is too large. Game thread.
+// items do not read, when a container holds more than the profile carries, or when the transport refused or the
+// profile is too large. Game thread.
 bool SendProfileNow(coop::net::Session* s);
 
 // HOST: how many client profile blobs have been assembled and handed to the store so far: one per complete stream

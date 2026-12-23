@@ -27,26 +27,51 @@ constexpr float Snapshot::* kVitalScalars[] = {
 };
 constexpr uint32_t kMaxFoods = 4096;  // distinct foods a tolerance list may name
 
+using ue_wrap::save_record::SaveRecord;
+
+void SerRecord(std::vector<uint8_t>& b, const SaveRecord& r) {
+    W::SerSave(b, r);
+    W::SerNested(b, r);
+}
+// Only the current version is followed by contents; `left` is what the blob may still carry inside containers.
+bool DeRecord(const std::vector<uint8_t>& b, size_t& o, SaveRecord& r, uint8_t ver, uint32_t& left) {
+    return W::DeSave(b, o, r) && (ver != kVersion || W::DeNested(b, o, r, &left));
+}
+
 void SerEquip(std::vector<uint8_t>& b, const EquipRecord& r) {
     W::AppWStr(b, r.propName);
     W::AppWStr(b, r.propKey);
-    W::SerSave(b, r.data);
+    SerRecord(b, r.data);
     W::AppWStr(b, r.tag);
 }
-bool DeEquip(const std::vector<uint8_t>& b, size_t& o, EquipRecord& r) {
+bool DeEquip(const std::vector<uint8_t>& b, size_t& o, EquipRecord& r, uint8_t ver, uint32_t& left) {
     if (!W::RdWStr(b, o, r.propName)) return false;
     if (!W::RdWStr(b, o, r.propKey)) return false;
-    if (!W::DeSave(b, o, r.data)) return false;
+    if (!DeRecord(b, o, r.data, ver, left)) return false;
     return W::RdWStr(b, o, r.tag);
 }
 
+size_t NestedIn(const SaveRecord& r) {
+    size_t n = r.nested.size();
+    for (const SaveRecord& child : r.nested) n += NestedIn(child);
+    return n;
+}
+
 }  // namespace
+
+size_t NestedCount(const ue_wrap::inventory::PlayerInventory& inv) {
+    size_t n = 0;
+    for (const auto& r : inv.inventory) n += NestedIn(r);
+    for (const auto& r : inv.equipment) n += NestedIn(r.data);
+    for (const auto& r : inv.hold) n += NestedIn(r.data);
+    return n;
+}
 
 std::vector<uint8_t> SerializeItems(const ue_wrap::inventory::PlayerInventory& inv) {
     std::vector<uint8_t> b;
     b.push_back(kVersion);
     W::AppU32(b, static_cast<uint32_t>(inv.inventory.size()));
-    for (const auto& r : inv.inventory) W::SerSave(b, r);
+    for (const auto& r : inv.inventory) SerRecord(b, r);
     W::AppU32(b, static_cast<uint32_t>(inv.equipment.size()));
     for (const auto& r : inv.equipment) SerEquip(b, r);
     W::AppU32(b, static_cast<uint32_t>(inv.hold.size()));
@@ -83,18 +108,20 @@ bool Deserialize(const std::vector<uint8_t>& b, Profile& p, uint8_t* outVersion)
     auto& out = p.items;
     size_t o = 0;
     uint8_t ver; if (!W::RdU8(b, o, ver)) return false;
-    if (ver != kVersion && !(outVersion && ver == kVersionProjection)) return false;
+    const bool old = ver == kVersionIndexed || ver == kVersionProjection;
+    if (ver != kVersion && !(outVersion && old)) return false;
     if (outVersion) *outVersion = ver;
+    uint32_t left = static_cast<uint32_t>(kMaxNestedRecords);
     uint32_t n;
     if (!W::RdU32(b, o, n) || n > W::kMaxRecords || !W::Feasible(n, b, o)) return false;
     out.inventory.resize(n);
-    for (auto& r : out.inventory) if (!W::DeSave(b, o, r)) return false;
+    for (auto& r : out.inventory) if (!DeRecord(b, o, r, ver, left)) return false;
     if (!W::RdU32(b, o, n) || n > W::kMaxRecords || !W::Feasible(n, b, o)) return false;
     out.equipment.resize(n);
-    for (auto& r : out.equipment) if (!DeEquip(b, o, r)) return false;
+    for (auto& r : out.equipment) if (!DeEquip(b, o, r, ver, left)) return false;
     if (!W::RdU32(b, o, n) || n > W::kMaxRecords || !W::Feasible(n, b, o)) return false;
     out.hold.resize(n);
-    for (auto& r : out.hold) if (!DeEquip(b, o, r)) return false;
+    for (auto& r : out.hold) if (!DeEquip(b, o, r, ver, left)) return false;
     if (ver == kVersionProjection) return true;  // three arrays and nothing after them
 
     uint8_t hasVitals = 0;

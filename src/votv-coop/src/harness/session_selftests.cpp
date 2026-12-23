@@ -19,6 +19,7 @@
 #include "coop/element/intent_authority.h"
 #include "coop/element/portable_identity.h"
 #include "coop/element/quiescence_drain.h"
+#include "coop/items/inventory_wire.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/net/apply_pause.h"
@@ -193,6 +194,9 @@ void RunAll() {
     harness::hint_feed_wiring::RunSelftest();
     // And a guest's cheats gathered into one line a run: its bounds are met only by a hitch or a hostile rate.
     coop::cheats::cheat_told::RunSelftest();
+    // And the player profile's codec: its depth and record bounds meet only a crafted blob, and its old versions only
+    // a file an older build wrote.
+    coop::inventory_wire::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

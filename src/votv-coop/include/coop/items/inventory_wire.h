@@ -6,8 +6,13 @@
 // with the exact case preserved. The FTransform packs as 10 floats, and the 0x70 signal
 // sub-element reuses the coop/signal_wire serializer rather than a second one.
 //
-// The blob is what coop/blob_chunks carries in chunks (client->host), what persists to
-// <mod data dir>/coop_players/<hostSlot>/<guid>.json, and what the join apply reads back.
+// Each record is followed by what its container holds (save_record_wire SerNested): a GObjStack index names a slot
+// of one machine's array and never crosses.
+//
+// The blob is what crosses between a guest and the host, what persists to
+// <mod data dir>/coop_players/<hostSlot>/<guid>.json, and what the join apply reads back. An older build of the
+// mod that meets a version 4 file refuses it and quarantines it: the guest plays that session with the starter kit
+// and nothing is written over the file.
 
 #pragma once
 
@@ -25,11 +30,22 @@ namespace coop::inventory_wire {
 //        can lift a stored profile out of it; see Deserialize's `outVersion`.
 //   2 -- the inventory third became what the player carries (saveSlot.GObjStack[0]); three
 //        arrays and nothing else. Never released, and not parsed.
-//   3 -- the vitals (behind a present byte) and the pose follow the three arrays.
-inline constexpr uint8_t kVersion = 3;
+//   3 -- the vitals (behind a present byte) and the pose follow the three arrays. A container's record
+//        holds the index of its contents on the machine that wrote it. Still parsed with `outVersion`.
+//   4 -- each record is followed by its carried contents.
+inline constexpr uint8_t kVersion = 4;
+inline constexpr uint8_t kVersionIndexed = 3;
 inline constexpr uint8_t kVersionProjection = 1;
 
-// Serialize `p` into a fresh blob (always succeeds; bounded by the inventory size).
+// The bounds a sender and a receiver hold a profile to: the records carried inside containers, all depths together,
+// and the bytes of the blob.
+inline constexpr size_t kMaxNestedRecords = 4096;
+inline constexpr size_t kMaxProfileBytes = 1u << 20;
+
+// The records `items` carries inside containers, all depths together.
+size_t NestedCount(const ue_wrap::inventory::PlayerInventory& items);
+
+// Serialize `p` into a fresh blob (always succeeds; the caller holds it to the bounds above).
 std::vector<uint8_t> Serialize(const coop::player_profile::Profile& p);
 
 // The same blob in its two halves, for a caller that polls: the items change when the player
@@ -40,11 +56,15 @@ void AppendState(std::vector<uint8_t>& blob, const ue_wrap::vitals::Snapshot* vi
                  const coop::player_profile::Pose& pose);  // null vitals = none were read
 
 // Parse `blob` back into `out` (cleared first). False on a truncated / malformed / unknown-
-// version blob (a corrupt or hostile blob must never over-read or over-allocate). With
-// `outVersion` null only kVersion parses; with it set, a kVersionProjection blob parses too and
-// the caller is told which it got -- its inventory third is then NOT what the player carried,
-// and it has no vitals and no pose (`out` keeps default ones).
+// version blob, or one past the depth or record bound (a corrupt or hostile blob must never over-read or
+// over-allocate; its bytes are held by what carried it). With `outVersion` null only kVersion parses; with it set, the versions 3 and 1 parse too and the caller is told
+// which it got. A 3 holds indices and no contents. A 1's inventory third is NOT what the player carried, and it
+// has no vitals and no pose (`out` keeps default ones).
 bool Deserialize(const std::vector<uint8_t>& blob, coop::player_profile::Profile& out,
                  uint8_t* outVersion = nullptr);
+
+// The codec's rows, on stated blobs: a round trip three deep, the depth and count bounds, the old versions, the walk
+// over every record. Once per process.
+void RunSelftest();
 
 }  // namespace coop::inventory_wire

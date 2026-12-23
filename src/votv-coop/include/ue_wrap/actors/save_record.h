@@ -52,8 +52,9 @@ struct SaveRecord {
     std::vector<std::vector<uint8_t>>               bytes;
     std::vector<std::vector<std::wstring>>          names;    // FName
     // A container record's contents, carried with it where its GObjStack index cannot travel (the index names a slot of
-    // the sender's array): container_inventory::AttachNested fills them at a send site and clears the index, and
-    // WriteSaveRecord gives them a slot of this machine's array (container_inventory::PlaceNested). Unset elsewhere.
+    // the sender's array): container_inventory::AttachNested fills them at a send site and clears the index, a wire
+    // codec fills them where it parses, and WriteSaveRecord gives them a slot of this machine's array
+    // (container_inventory::PlaceNested). Unset elsewhere.
     std::vector<SaveRecord>                         nested;
     bool                                            nestedCarried = false;
 };

@@ -23,6 +23,7 @@ set(VOTVCOOP_ITEMS_SOURCES
     src/coop/items/item_contents_classes.cpp
     src/coop/items/item_contents_seams.cpp
     src/coop/items/inventory_wire.cpp
+    src/coop/items/inventory_wire_selftest.cpp
     src/coop/items/save_record_wire.cpp
     src/coop/items/hotbar_icon_edge.cpp
 )

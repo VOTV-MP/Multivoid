@@ -6,6 +6,7 @@
 
 #include "ue_wrap/actors/inventory.h"
 
+#include "ue_wrap/actors/container_inventory.h"  // PlaceNested: a carried container's contents
 #include "ue_wrap/actors/prop.h"            // PropFamily
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/log.h"
@@ -120,15 +121,15 @@ bool ReadGameBlank(void* save, int32_t& offSlot, const wchar_t* name, EquipRecor
     return true;
 }
 
-// A record as the player inventory writes it: without carried container contents, whatever its sender put there.
-// They are only ever a container slice's, and this apply writes into a save object before the world stands, where
-// placing them (container_inventory::PlaceNested) would address the wrong save object and move the array under it.
-SR::SaveRecord Flat(const SR::SaveRecord& r) {
-    if (!r.nestedCarried && r.nested.empty()) return r;
-    SR::SaveRecord c = r;
-    c.nested.clear();
-    c.nestedCarried = false;
-    return c;
+// A carried container's contents given a slot of `save`'s GObjStack, and the record naming it. One that cannot be
+// placed keeps the index -1 it came with: the game's own init gives it a slot. The record leaves uncarried either way,
+// or the record writer would place it again, into the live save. 1 for a record placed.
+int PlaceCarried(void* save, SR::SaveRecord& r) {
+    if (!r.nestedCarried) return 0;
+    const bool placed = container_inventory::PlaceNested(save, r, SR::ClassLoad::Immediate);
+    r.nestedCarried = false;
+    r.nested.clear();
+    return placed ? 1 : 0;
 }
 
 void WriteEquipRecord(uint8_t* base, const EquipRecord& r, const EquipRecord& gameBlank) {
@@ -136,7 +137,7 @@ void WriteEquipRecord(uint8_t* base, const EquipRecord& r, const EquipRecord& ga
     SR::WriteFNameField(base + kEquip_propName, w.propName);
     SR::WriteFNameField(base + kEquip_propKey, w.propKey);
     // Immediate: this peer's own inventory, written from its own save data in place; no peer names the classes.
-    SR::WriteSaveRecord(base + kEquip_data, Flat(w.data), SR::ClassLoad::Immediate);  // embedded Fstruct_save (0x100 slot)
+    SR::WriteSaveRecord(base + kEquip_data, w.data, SR::ClassLoad::Immediate);  // embedded Fstruct_save (0x100 slot)
     SR::WriteFNameField(base + kEquip_tag, w.tag);
 }
 
@@ -360,8 +361,7 @@ bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv) {
                 "refusing to write empty inventory over saveSlot %p", saveSlot);
         return false;
     }
-    uint8_t* carried = PersonalSlotOf(saveSlot);
-    if (!carried) {
+    if (!PersonalSlotOf(saveSlot)) {
         UE_LOGE("inventory: ApplyToSaveObject -- save object %p has no GObjStack[%d]; refusing to "
                 "write a partial inventory", saveSlot, kPersonalSlot);
         return false;
@@ -373,9 +373,18 @@ bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv) {
                 "from; refusing, since a zeroed blank is a slot the game never sees as free", saveSlot);
         return false;
     }
+    // The containers' contents first: each placement can move GObjStack, so no array of the save object is taken
+    // until all are placed.
+    PlayerInventory placed = inv;
+    int bags = 0;
+    for (auto& r : placed.inventory) bags += PlaceCarried(saveSlot, r);
+    for (auto& e : placed.equipment) bags += PlaceCarried(saveSlot, e.data);
+    for (auto& e : placed.hold) bags += PlaceCarried(saveSlot, e.data);
+    uint8_t* const carried = PersonalSlotOf(saveSlot);
+    if (!carried) return false;
     // Immediate: the player's own inventory, written from its own save data in place; no peer names the classes.
-    BuildAndSwapArray(carried, 0, SR::kSaveStride, inv.inventory,
-                      [](uint8_t* e, const SR::SaveRecord& r) { SR::WriteSaveRecord(e, Flat(r), SR::ClassLoad::Immediate); });
+    BuildAndSwapArray(carried, 0, SR::kSaveStride, placed.inventory,
+                      [](uint8_t* e, const SR::SaveRecord& r) { SR::WriteSaveRecord(e, r, SR::ClassLoad::Immediate); });
     // equipment and hold are FIXED-SHAPE slot arrays: the game finds an empty slot to equip into
     // (AddEquipment: Array_Find, "Not enough space" on -1) and writes hold[0] in place, and
     // nothing in it ever grows them. A profile with fewer slots than the save object -- an empty
@@ -386,12 +395,12 @@ bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv) {
         if (out.size() < shape) out.resize(shape);
         return out;
     };
-    BuildAndSwapArray(saveSlot, kOff_equipment, kEquipStride, slotsOf(kOff_equipment, inv.equipment),
+    BuildAndSwapArray(saveSlot, kOff_equipment, kEquipStride, slotsOf(kOff_equipment, placed.equipment),
                       [&equipBlank](uint8_t* e, const EquipRecord& r) { WriteEquipRecord(e, r, equipBlank); });
-    BuildAndSwapArray(saveSlot, kOff_hold, kEquipStride, slotsOf(kOff_hold, inv.hold),
+    BuildAndSwapArray(saveSlot, kOff_hold, kEquipStride, slotsOf(kOff_hold, placed.hold),
                       [&holdBlank](uint8_t* e, const EquipRecord& r) { WriteEquipRecord(e, r, holdBlank); });
-    UE_LOGI("inventory: ApplyToSaveObject(%p) wrote carried=%zu equipment=%zu hold=%zu",
-            saveSlot, inv.inventory.size(), inv.equipment.size(), inv.hold.size());
+    UE_LOGI("inventory: ApplyToSaveObject(%p) wrote carried=%zu equipment=%zu hold=%zu, containers' contents placed=%d",
+            saveSlot, inv.inventory.size(), inv.equipment.size(), inv.hold.size(), bags);
     return true;
 }
 

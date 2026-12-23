@@ -8,6 +8,7 @@
 #include "coop/items/inventory_wire.h"
 #include "coop/items/item_contents.h"
 #include "coop/items/player_profile.h"
+#include "coop/items/save_record_wire.h"  // AppI32, a poll's record counts
 #include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
 #include "coop/net/protocol.h"
@@ -15,6 +16,7 @@
 #include "coop/props/prop_synth_key.h"  // RandomKeyString, the fresh key of a copied record
 #include "coop/session/player_handshake.h"
 #include "ue_wrap/actors/begin_equipment.h"  // GiveFromClass, the starter-kit probe
+#include "ue_wrap/actors/container_inventory.h"  // the deep read of a carried container
 #include "ue_wrap/actors/effects.h"  // ResetOnSaveObject, the host's effects out of the joiner's save
 #include "ue_wrap/engine/engine.h"      // SetSaveObjectReadyHook, the pre-materialise apply point
 #include "ue_wrap/actors/inventory.h"
@@ -38,6 +40,8 @@
 
 namespace coop::player_inventory_sync {
 namespace {
+
+namespace CI = ue_wrap::container_inventory;
 
 using Clock = std::chrono::steady_clock;
 
@@ -136,11 +140,64 @@ void SampleStandingPose() {
     g_standingPose = {at.X, at.Y, at.Z, rot.Yaw, true};
 }
 
-// Client: send one built profile -- the items blob plus the vitals and the pose -- to the host.
-// True when the transport took it. The caller owns the poll and the dedup; this owns the vitals
-// read, the size ceiling, the send and the dedup state a send leaves behind.
-static bool SendProfile(coop::net::Session* s, std::vector<uint8_t> blob, uint64_t itemsHash,
-                        size_t carried, Clock::time_point now) {
+// The first bound a deep read met.
+void Meet(CI::NestRead& met, CI::NestRead got) {
+    if (met == CI::NestRead::Whole) met = got;
+}
+
+// Client: one poll's read. The hands' containers are read whole, since a bag in the hand opens; for every other
+// container the record count of its slot stands for its contents (a nail taken out of a pocketed one changes it).
+// `hash` is the identity of what was read, `met` what the hands' bags met.
+bool ReadPoll(ue_wrap::inventory::PlayerInventory& items, uint64_t& hash, CI::NestRead& met) {
+    if (!ue_wrap::inventory::ReadAll(items)) return false;
+    met = CI::NestRead::Whole;
+    std::vector<uint8_t> counts;
+    const auto count = [&counts](const ue_wrap::save_record::SaveRecord& r) {
+        int32_t index = -1, n = 0;
+        if (CI::ContainerStackIndex(r, index) && index >= CI::kPersonalSlots && CI::ReadStackCount(index, n))
+            coop::save_record_wire::AppI32(counts, n);
+    };
+    for (const auto& r : items.inventory) count(r);
+    for (const auto& e : items.equipment) count(e.data);
+    for (auto& e : items.hold) Meet(met, CI::AttachNested(e.data));
+    std::vector<uint8_t> state = coop::inventory_wire::SerializeItems(items);
+    state.insert(state.end(), counts.begin(), counts.end());
+    hash = coop::blob_chunks::Fnv64(state);
+    return true;
+}
+
+// Client: the other containers of a poll's read, read whole for a send.
+void ReadWhole(ue_wrap::inventory::PlayerInventory& items, CI::NestRead& met) {
+    const Clock::time_point t0 = Clock::now();
+    for (auto& r : items.inventory) Meet(met, CI::AttachNested(r));
+    for (auto& e : items.equipment) Meet(met, CI::AttachNested(e.data));
+    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count();
+    if (us > 2000)
+        UE_LOGI("player_inventory[client]: reading the containers for a send took %lld us", static_cast<long long>(us));
+}
+
+// Client: a state of the items the profile cannot carry whole. Nothing is sent and the host keeps the last whole one;
+// said once per state, and not read again while the items stand as they are.
+bool Refuse(uint64_t itemsHash, const char* why) {
+    if (itemsHash != g_oversizeHash) {
+        g_oversizeHash = itemsHash;
+        UE_LOGE("player_inventory[client]: the profile is NOT sent: %s; the host keeps the last one that fitted", why);
+    }
+    return false;
+}
+
+// Client: send one poll's read -- its containers read whole, then the vitals and the pose -- to the host. True when
+// the transport took it. The caller owns the poll and the dedup; this owns the bounds, the send and the dedup state a
+// send leaves behind.
+static bool SendProfile(coop::net::Session* s, ue_wrap::inventory::PlayerInventory& items, uint64_t itemsHash,
+                        CI::NestRead met, Clock::time_point now) {
+    ReadWhole(items, met);
+    if (met == CI::NestRead::TooMany) return Refuse(itemsHash, "a container holds more records than a profile carries");
+    if (met == CI::NestRead::TooDeep) return Refuse(itemsHash, "containers lie inside one another too deep");
+    if (coop::inventory_wire::NestedCount(items) > coop::inventory_wire::kMaxNestedRecords)
+        return Refuse(itemsHash, "its containers hold more records together than a profile carries");
+    std::vector<uint8_t> blob = coop::inventory_wire::SerializeItems(items);
+    const size_t carried = items.inventory.size();
     // The vitals not reading (a field the game renamed) must not stop the ITEMS from being stored:
     // the profile then goes without them and is applied with the game's defaults.
     ue_wrap::vitals::Snapshot vitals;
@@ -154,17 +211,8 @@ static bool SendProfile(coop::net::Session* s, std::vector<uint8_t> blob, uint64
         }
     }
     coop::inventory_wire::AppendState(blob, haveVitals ? &vitals : nullptr, g_standingPose);
-    if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
-        // The transport cannot carry it, and a profile is not a list whose tail may be dropped.
-        // Said once per state of the items: the host keeps the last profile that fitted.
-        if (itemsHash != g_oversizeHash) {
-            g_oversizeHash = itemsHash;
-            UE_LOGE("player_inventory[client]: the profile is %zu bytes (%zu carried), past the "
-                    "%zu-byte transport ceiling -- NOT sent; the host keeps the last one that fitted",
-                    blob.size(), carried, coop::blob_chunks::MaxBlobBytes());
-        }
-        return false;
-    }
+    // The transport cannot carry it, and a profile is not a list whose tail may be dropped.
+    if (blob.size() > coop::blob_chunks::MaxBlobBytes()) return Refuse(itemsHash, "it is past the transport's ceiling");
     if (coop::blob_chunks::SendBlob(s, coop::net::ReliableKind::PlayerInventoryBlob, ++g_sendSeq, blob)) {
         // Logged for a change of the items only: the vitals cadence is steady state, not an event.
         if (itemsHash != g_lastItemsHash)
@@ -186,12 +234,13 @@ void ClientStreamTick(coop::net::Session* s) {
     g_lastPoll = now;
     if (!g_profileApplied) return;  // this world holds no profile of ours to report
     ue_wrap::inventory::PlayerInventory items;
-    if (!ue_wrap::inventory::ReadAll(items)) return;  // world not up yet
+    uint64_t itemsHash = 0;
+    CI::NestRead met{};
+    if (!ReadPoll(items, itemsHash, met)) return;  // world not up yet
     SampleStandingPose();
-    std::vector<uint8_t> blob = coop::inventory_wire::SerializeItems(items);
-    const uint64_t itemsHash = coop::blob_chunks::Fnv64(blob);
+    if (itemsHash == g_oversizeHash) return;  // refused as it stands
     if (itemsHash == g_lastItemsHash && now - g_lastSend < kVitalsCadence) return;
-    SendProfile(s, std::move(blob), itemsHash, items.inventory.size(), now);
+    SendProfile(s, items, itemsHash, met, now);
 }
 
 // Host: sweep stale half-assemblies and push each newly connected joiner its per-player apply
@@ -459,12 +508,12 @@ void Tick() {
 bool SendProfileNow(coop::net::Session* s) {
     if (!s || !s->connected() || !g_profileApplied) return false;
     ue_wrap::inventory::PlayerInventory items;
-    if (!ue_wrap::inventory::ReadAll(items)) return false;
+    uint64_t itemsHash = 0;
+    CI::NestRead met{};
+    if (!ReadPoll(items, itemsHash, met)) return false;
     SampleStandingPose();
-    std::vector<uint8_t> blob = coop::inventory_wire::SerializeItems(items);
-    const uint64_t itemsHash = coop::blob_chunks::Fnv64(blob);
     // No hash or cadence check: the caller has just changed the vitals the profile carries.
-    return SendProfile(s, std::move(blob), itemsHash, items.inventory.size(), Clock::now());
+    return SendProfile(s, items, itemsHash, met, Clock::now());
 }
 
 void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderPeerSlot) {
@@ -588,6 +637,10 @@ bool LiftProjectionProfile(std::vector<uint8_t>& blob) {
     uint8_t ver = 0;
     if (!coop::inventory_wire::Deserialize(blob, p, &ver)) return false;
     if (ver == coop::inventory_wire::kVersion) return true;
+    if (ver == coop::inventory_wire::kVersionIndexed) {
+        blob = coop::inventory_wire::Serialize(p);
+        return true;
+    }
     auto& inv = p.items;
     inv.inventory.clear();
     p.hasVitals = ue_wrap::vitals::ReadDefaults(p.vitals);  // those files held none, and no pose

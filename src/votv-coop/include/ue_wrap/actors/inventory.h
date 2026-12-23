@@ -110,6 +110,9 @@ bool WriteIntByKey(const std::wstring& key, size_t outer, size_t first, int32_t 
 // follow from the names through the game's own updateVolumesAndMass. equipment and hold are
 // fixed-shape slot arrays the game never grows, so they keep the save object's slot count.
 //
+// A record whose container's contents are carried (SaveRecord::nestedCarried) gets a slot of `saveSlot`'s own
+// GObjStack first (container_inventory::PlaceNested), and is written naming it.
+//
 // The PREVIOUS buffers are orphaned on purpose, a bounded few kilobytes once per join: freeing
 // the old nested sub-arrays and FString buffers recursively is far more crash-prone than leaking
 // them, and the engine never double-frees a buffer it has lost. Ours are GMalloc-owned, so a

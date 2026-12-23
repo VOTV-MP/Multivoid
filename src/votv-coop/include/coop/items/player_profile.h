@@ -32,4 +32,17 @@ struct Profile {
     Pose                                pose;
 };
 
+// `r` and every record carried inside it.
+template <class Record, class Fn> void VisitRecord(Record& r, Fn& fn) {
+    fn(r);
+    for (auto& child : r.nested) VisitRecord(child, fn);
+}
+
+// Every record a profile holds: the inventory's, the worn and the held ones, and what their containers carry.
+template <class P, class Fn> void ForEachRecord(P& p, Fn&& fn) {
+    for (auto& r : p.items.inventory) VisitRecord(r, fn);
+    for (auto& e : p.items.equipment) VisitRecord(e.data, fn);
+    for (auto& e : p.items.hold) VisitRecord(e.data, fn);
+}
+
 }  // namespace coop::player_profile

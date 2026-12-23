@@ -150,13 +150,11 @@ void SeedClaim(const std::string& guid, const SR::SaveRecord& rec, uint8_t slot,
     SendSet(slot, rec.key, e->value);
 }
 
-// Whether a record of the profile is a counted class.
+// Whether a record of the profile, carried ones included, is a counted class.
 bool AnyTableRecord(const coop::player_profile::Profile& p) {
-    for (const SR::SaveRecord& r : p.items.inventory)
-        if (RowOfClass(r.className)) return true;
-    for (const auto& h : p.items.hold)
-        if (RowOfClass(h.data.className)) return true;
-    return false;
+    bool any = false;
+    coop::player_profile::ForEachRecord(p, [&any](const SR::SaveRecord& r) { any = any || RowOfClass(r.className) != nullptr; });
+    return any;
 }
 
 // Every counted record of `p` seeds as `source` says. The key index is caught up once for the profile, and each key is read
@@ -164,8 +162,7 @@ bool AnyTableRecord(const coop::player_profile::Profile& p) {
 bool SeedRecords(const std::string& guid, uint8_t slot, const coop::player_profile::Profile& p, Source source) {
     coop::prop_key_index::CatchUp();
     bool added = false;
-    for (const SR::SaveRecord& r : p.items.inventory) SeedClaim(guid, r, slot, source, added);
-    for (const auto& h : p.items.hold) SeedClaim(guid, h.data, slot, source, added);
+    coop::player_profile::ForEachRecord(p, [&](const SR::SaveRecord& r) { SeedClaim(guid, r, slot, source, added); });
     return added;
 }
 
@@ -181,11 +178,9 @@ void OnProfileArrived(uint8_t slot, const std::string& guid, PS::PutOutcome outc
     const bool any = AnyTableRecord(p);
     if (!any && !HasEntries(guid)) return;
     std::unordered_set<std::wstring> present;
-    const auto note = [&](const SR::SaveRecord& r) {
+    coop::player_profile::ForEachRecord(p, [&](const SR::SaveRecord& r) {
         if (RowOfClass(r.className) && !r.key.empty() && r.key != L"None") present.insert(r.key);
-    };
-    for (const SR::SaveRecord& r : p.items.inventory) note(r);
-    for (const auto& h : p.items.hold) note(h.data);
+    });
     // An entry whose key is no longer in the profile is a tombstone (the held item's key is the hand's, so it stays).
     TombstoneAbsent(guid, present, coop::hand_record_sync::HeldKey(slot));
     if (any && SeedRecords(guid, slot, p, Source::Claimed)) DrainPour(slot);
@@ -280,17 +275,14 @@ bool Amend(const std::string& guid, std::vector<uint8_t>& blob) {
     if (!coop::inventory_wire::Deserialize(blob, p)) return false;
     bool changed = false;
     // A counted record whose key has an entry takes the host's number.
-    auto& inv = p.items.inventory;
-    const auto amendRecord = [&](SR::SaveRecord& rec) {
+    coop::player_profile::ForEachRecord(p, [&](SR::SaveRecord& rec) {
         const ClassRow* const row = RowOfClass(rec.className);
         const Entry* const e = row ? Lookup(guid, rec.key) : nullptr;
         float have = 0.f;
         if (!e || !ReadRecord(rec, *row, have) || have == e->value) return;
         WriteRecord(rec, *row, e->value);
         changed = true;
-    };
-    for (SR::SaveRecord& r : inv) amendRecord(r);
-    for (auto& h : p.items.hold) amendRecord(h.data);
+    });
     if (!changed) return false;
     blob = coop::inventory_wire::Serialize(p);
     ++MutableCounts().amended;

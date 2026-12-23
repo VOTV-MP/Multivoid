@@ -96,8 +96,8 @@ void ClearInventoryIndex(save_record::SaveRecord& r);
 // when it has none. Appending moves every slot of the array, so a caller that writes a carried record takes any slot
 // pointer after the write. False when nothing is carried or the save object or its array do not resolve. `r` is
 // consumed: its nested records move into the slot's records, so a caller writes a copy it does not need again. `load`
-// is the load mode of its writes (ClassLoad, save_record.h). The player inventory's records never carry: its apply
-// writes into a save object before the world stands. Game thread.
+// is the load mode of its writes (ClassLoad, save_record.h). The join's apply places a profile's carried contents
+// into the save object its world is built from (inventory::ApplyToSaveObject). Game thread.
 inline constexpr int kMaxNestDepth = 3;
 inline constexpr int32_t kPersonalSlots = 3;   // GObjStack[0..2] are the players' own; no container's contents live there
 enum class NestRead { Whole, TooMany, TooDeep };
