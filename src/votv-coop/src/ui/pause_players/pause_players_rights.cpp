@@ -270,7 +270,10 @@ void Finish() {
     if (!page_state::PageShown()) return;
     std::wstring own;
     if (ReadsAsAsked(g_asked, own)) {
-        detail::ShowReply(own);
+        // A take-back removes the permanent entries alone: what something else still gives is said in the command's own
+        // lines, and then the page does not say "Taken back".
+        const std::string left = g_asked.what == What::Clear ? V::OtherReplies(g_replies) : std::string();
+        detail::ShowReply(left.empty() ? own : Wide(left.c_str()));
         return;
     }
     const std::string_view other = V::OtherReply(g_replies);
@@ -454,8 +457,9 @@ bool BuildButtons(Block& b, void* body, void* donorBtn) {
                     : nullptr;
     if (!b.clear || !WC::BindClicked(b.run, &OnRun) || !WC::BindClicked(b.clear, &OnClear)) return false;
     // The tooltip's FText is kept on purpose (ue_wrap/core/ftext_utils.cpp), one per built block.
-    if (!E::SetWidgetToolTip(b.clear, Wide(l10n::T("Takes back every yes you gave this player here, cheats too. A no "
-                                                   "stays.")).c_str()))
+    if (!E::SetWidgetToolTip(b.clear, Wide(l10n::T("Takes back what you gave this player for good, here, cheats too. "
+                                                   "Timed, context and wildcard entries stay, and so does a no."))
+                                          .c_str()))
         UE_LOGW("pause_players: the take-back button's tooltip did not set");
     return true;
 }

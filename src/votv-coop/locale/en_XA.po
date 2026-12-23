@@ -2325,8 +2325,8 @@ msgstr "[[Take back what I gave]]"
 msgid "Taken back what you gave %s."
 msgstr "[[Taken back what you gave %s.]]"
 
-msgid "Takes back every yes you gave this player here, cheats too. A no stays."
-msgstr "[[Takes back every yes you gave this player here, cheats too. A no stays.]]"
+msgid "Takes back what you gave this player for good, here, cheats too. Timed, context and wildcard entries stay, and so does a no."
+msgstr "[[Takes back what you gave this player for good, here, cheats too. Timed, context and wildcard entries stay, and so does a no.]]"
 
 msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
 msgstr "[[Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays.]]"

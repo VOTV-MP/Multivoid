@@ -35,8 +35,10 @@ Lines Read(const Model& model, std::string_view id, const ContextSet& subject, i
 // player's own entry is already the wanted one, so a yes or a no is written only when the press needs it.
 const char* PressWord(bool inForce, bool without);
 
-// Of a rights command's reply lines, the last that is neither "Done:", "No change." nor the "Rights of" summary; empty
-// when there is none.
+// Of a rights command's reply lines, those that are neither "Done:", "No change." nor the "Rights of" summary: a
+// refusal, or what still decides otherwise. OtherReply is the last of them, OtherReplies all of them, one a line; both
+// empty when there is none.
 std::string_view OtherReply(const std::vector<std::string>& replies);
+std::string OtherReplies(const std::vector<std::string>& replies);
 
 }  // namespace coop::permissions::rights_view

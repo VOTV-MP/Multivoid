@@ -3584,8 +3584,8 @@ msgstr "已收回你给 %s 的权限。"
 
 #: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy
-msgid "Takes back every yes you gave this player here, cheats too. A no stays."
-msgstr "收回你在这里给这位玩家的每一项许可，作弊也包括在内。禁止项保留。"
+msgid "Takes back what you gave this player for good, here, cheats too. Timed, context and wildcard entries stay, and so does a no."
+msgstr "收回你在这里永久给这位玩家的许可，作弊也包括在内。限时、条件和通配符条目保留，禁止项也保留。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

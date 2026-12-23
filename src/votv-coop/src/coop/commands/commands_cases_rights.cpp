@@ -271,6 +271,10 @@ void PressCases(Checker& check) {
               V::OtherReply({"No change.", "Rights of Cy: kick yes."}).empty() &&
               V::OtherReply({"Only the host gives and takes rights."}) == "Only the host gives and takes rights.",
           "rights: the reply line is the last that says something else than done and the summary");
+    check(V::OtherReplies({"Done: x", "Rights of Cy: clear.", "Cy still may ban.", "Cy still may mute."}) ==
+                  "Cy still may ban.\nCy still may mute." &&
+              V::OtherReplies({"Done: x", "Rights of Cy: clear."}).empty(),
+          "rights: what a take-back leaves is every such line, and none when the take-back is whole");
 }
 
 void WriteCases(Checker& check, const Registry& reg) {

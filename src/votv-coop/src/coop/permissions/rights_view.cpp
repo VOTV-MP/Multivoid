@@ -21,6 +21,11 @@ bool Answer(Checker& checker, std::string_view id, const ContextSet& subject, in
     return d.value == Tristate::Undefined ? line.usual == rights::Usual::Yes : d.value == Tristate::True;
 }
 
+// A reply line that is neither the edit's "Done:" or "No change." nor the "Rights of" summary.
+bool IsOtherReply(std::string_view line) {
+    return !line.starts_with("Done:") && line != "No change." && !line.starts_with("Rights of");
+}
+
 }  // namespace
 
 Lines Read(const Model& model, std::string_view id, const ContextSet& subject, int64_t now) {
@@ -53,11 +58,19 @@ const char* PressWord(bool inForce, bool without) {
 }
 
 std::string_view OtherReply(const std::vector<std::string>& replies) {
-    for (auto it = replies.rbegin(); it != replies.rend(); ++it) {
-        const std::string_view line = *it;
-        if (!line.starts_with("Done:") && line != "No change." && !line.starts_with("Rights of")) return line;
-    }
+    for (auto it = replies.rbegin(); it != replies.rend(); ++it)
+        if (IsOtherReply(*it)) return *it;
     return {};
+}
+
+std::string OtherReplies(const std::vector<std::string>& replies) {
+    std::string out;
+    for (const std::string& line : replies) {
+        if (!IsOtherReply(line)) continue;
+        if (!out.empty()) out += '\n';
+        out += line;
+    }
+    return out;
 }
 
 }  // namespace coop::permissions::rights_view

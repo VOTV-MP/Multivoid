@@ -107,10 +107,12 @@ For a guest the host has picked, under the voice part, and under "Player id" on 
 world (the 3D printer, removing and changing with the tool gun), the cheats row, and two buttons. A check shows what is
 in force for that player, read by their id; a press asks for the other answer through `mv user <who> rights`, writing
 `default` when the answer without the player's own entry is already the wanted one (`coop/permissions/rights_view`).
-"Let them run the game" is pressed twice and gives the first five; "Take back what I gave" removes every yes the host
-gave that player there, cheats included, and leaves a no. The reply line under the page says the outcome, or the
-command's own line where a group, a wildcard or a timed entry still decides. The block follows the permission model's
-count, so a change made by command repaints it, and with a rights file that cannot be read it says so and gives
+"Let them run the game" is pressed twice and gives the first five; "Take back what I gave" removes what the host gave
+that player for good, the permanent yes entries, cheats included, and leaves a no and the timed, context and wildcard
+entries. The reply line under the page says the outcome, or the command's own lines where a group, a context, a
+wildcard or a timed entry still decides; after a take-back those lines stand in place of "Taken back" and name the
+rights that help run the game. The block follows the permission model's count and the end of a timed entry, so it
+repaints at a change made by command or at a lapse, and with a rights file that cannot be read it says so and gives
 nothing. On the host's list a moderator's card reads "Moderator". `[?]`
 
 A guest is told in their chat what they hold, at the join and at each change, in words of the same table

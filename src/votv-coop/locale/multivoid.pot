@@ -3026,7 +3026,7 @@ msgid "Taken back what you gave %s."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp
-msgid "Takes back every yes you gave this player here, cheats too. A no stays."
+msgid "Takes back what you gave this player for good, here, cheats too. Timed, context and wildcard entries stay, and so does a no."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

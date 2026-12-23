@@ -3054,8 +3054,8 @@ msgid "Taken back what you gave %s."
 msgstr "Выданное вами игроку %s забрано."
 
 #: src/ui/pause_players/pause_players_rights.cpp
-msgid "Takes back every yes you gave this player here, cheats too. A no stays."
-msgstr "Забирает всё, что вы разрешили этому игроку здесь, читы тоже. Запреты остаются."
+msgid "Takes back what you gave this player for good, here, cheats too. Timed, context and wildcard entries stay, and so does a no."
+msgstr "Забирает то, что вы разрешили этому игроку здесь бессрочно, читы тоже. Записи на срок, с условием и с подстановочным знаком остаются, запреты тоже."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
