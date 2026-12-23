@@ -13,6 +13,7 @@
 #include "coop/net/session.h"
 #include "coop/world/world_actor_sync.h"
 
+#include "ue_wrap/actors/puppet.h"  // DisableMovementTick
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -49,11 +50,11 @@ void* Mesh(void* cookier) {
     return m && R::IsLive(m) ? m : nullptr;
 }
 
-// HOST, alone or not: after a run or a move's end the Cookier is on the lane while it shows, and off it once hidden. Both
+// HOST, alone or not: after a run or a move's end the Cookier is on the lane while its mesh is on, and off it after. Both
 // calls answer a repeat with nothing done.
 void OnWalkPost(const sg::Call& c) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    static const bool s_off = coop::config::ResolveFlag(::coop::config_registry::rows::cookier_walk_off);
+    static const bool s_off = coop::config::ResolveEnum(::coop::config_registry::rows::cookier_red) == "walk";
     if (s_off || c.tag != kTagWalk || !s || !s->running() || s->role() != N::Role::Host || !IsCookier(c.object)) return;
     if (Shown(c.object)) {
         const unsigned eid = coop::world_actor_sync::HostEnrollExSpawn(c.object);
@@ -88,6 +89,7 @@ void Install(N::Session* session) {
 
 void OnMirrorMaterialized(void* actor) {
     if (!IsCookier(actor)) return;
+    ue_wrap::puppet::DisableMovementTick(actor);  // a Character, moved by the host's poses alone
     void* const m = Mesh(actor);
     const bool shown = m && E::SetComponentVisible(m, true, false);
     // Its tick plays the steps and drops the cookies; the drop is the host's.

@@ -292,11 +292,11 @@ host has none (116: the host's saucers, sent to a joiner at its world-ready, the
 with the lane off, its mothership stood at alpha 0 and its saucers never showed; after, its mothership tracked the host's
 alpha, its UFO showed and flew, its saucers showed and blinked its lights, and the host's car reached it.
 
-The Cookier (`cookier_C`, the eventer's `cookier` row) stands placed in the map, hidden, and walks a path once, dropping
-cookies. The eventer runs on the host alone, so a client saw only the cookies. The host's Cookier is on the world-actor
-lane while it walks (`coop/world/cookier_sync`): a client's copy, a joiner's too, is shown on the host's path with its
-steps heard, and ends with the walk. The save keeps a walk in progress and its load runs it on, so a mid-walk joiner's own
-Cookier walked too, its cookies its own; a client's own run is refused. `[V]` (`coop/dev/cookier_drill`; red `cookier_walk_off`: no Cookier on a client).
+The Cookier (`cookier_C`, the eventer's `cookier` row) stands placed in the map and walks a path once, dropping
+cookies. The game hides the whole actor and never shows it, so nobody sees it walk, in single player either. The eventer runs
+on the host alone, so a client had the cookies without the steps. The host's Cookier is on the world-actor lane while it
+walks (`coop/world/cookier_sync`): a client's copy, a joiner's too, goes the host's path with its steps, and ends with the walk. The save keeps a walk in progress and its load runs it on, so a mid-walk joiner's own
+Cookier walked too, its cookies its own; a client's own run is refused. `[V]` (`coop/dev/cookier_drill`; red `cookier_red=walk`: no Cookier on a client).
 
 ### The basement fridge and the skeleton chair
 
