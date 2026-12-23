@@ -6,7 +6,7 @@
 // Covers:
 //   - APawn: GetController, MakePawnInert
 //   - AController: GetControlRotation, SetControlRotation (direct field write)
-//   - APlayerController: SetViewTargetWithBlend
+//   - APlayerController: AddYawInput, SetViewTargetWithBlend
 //   - APlayerCameraManager: GetCameraLocation, GetCameraRotation
 //
 // The actor/component/widget functions live in their respective TUs.
@@ -45,6 +45,7 @@ void* g_getControlRotFn = nullptr;
 void* g_setControlRotFn = nullptr;
 void* g_pcClass = nullptr;
 void* g_setViewTargetFn = nullptr;
+void* g_addYawInputFn = nullptr;
 void* g_camMgrClass = nullptr;
 void* g_getCamLocFn = nullptr;
 void* g_getCamRotFn = nullptr;
@@ -109,6 +110,14 @@ FRotator GetControlRotation(void* controller) {
     if (!Call(controller, f)) return rot;
     f.GetRaw(L"ReturnValue", &rot, sizeof(rot));
     return rot;
+}
+
+bool AddYawInput(void* playerController, float val) {
+    if (!g_pcClass) g_pcClass = R::FindClass(P::name::PlayerControllerClassName);
+    if (g_pcClass && !g_addYawInputFn) g_addYawInputFn = R::FindFunction(g_pcClass, P::name::AddYawInputFn);
+    if (!playerController || !g_addYawInputFn) return false;
+    ParamFrame f(g_addYawInputFn);
+    return f.Set<float>(L"Val", val) && Call(playerController, f);
 }
 
 bool SetViewTargetWithBlend(void* playerController, void* newViewTarget, float blendTime) {

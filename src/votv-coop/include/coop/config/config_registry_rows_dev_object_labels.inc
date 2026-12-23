@@ -16,5 +16,5 @@ CFG_INT(object_overlay_radius, "object_overlay_radius", "dev", 25, 5, 100, nullp
 CFG_ENUM(object_labels_drill, "object_labels_drill", "dev", "off", "off|on|red", "VOTVCOOP_OBJECT_LABELS_DRILL",
     "Drill (a host alone with devkeys and drill_cursor, 'rig: VERDICT object_labels PASS|FAIL|INVALID'): the object labels "
     "are turned on and read back from the screen: the nearest one stands at its actor and says its class, the net line "
-    "leaves and returns with its row, and the Tools window's On check takes the labels off and back. red: every label "
-    "stays at the screen's corner, so the first place check must FAIL.")
+    "leaves and returns with its row, the Tools window's On check takes the labels off and back, and closing the window "
+    "gives the cursor and the look back. red: every label stays at the screen's corner, so the first place check must FAIL.")

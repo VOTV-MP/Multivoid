@@ -19,6 +19,10 @@ FRotator GetControlRotation(void* controller);
 // next tick, and
 void SetControlRotation(void* controller, const FRotator& rot);
 
+// APlayerController::AddYawInput: adds to the frame's look input, which the engine drops while look input is ignored.
+// False when it does not resolve or the dispatch failed. Game thread.
+bool AddYawInput(void* playerController, float val);
+
 // APlayerController::SetViewTargetWithBlend: repoint the view to `newViewTarget` over `blendTime`
 // seconds. Game thread.
 bool SetViewTargetWithBlend(void* playerController, void* newViewTarget, float blendTime);

@@ -329,6 +329,7 @@ inline constexpr const wchar_t* GetControlRotationFn = L"GetControlRotation";
 // resolved, and every caller took the direct field write.
 inline constexpr const wchar_t* SetControlRotationFn = L"SetControlRotation";
 inline constexpr const wchar_t* PlayerControllerClassName = L"PlayerController";
+inline constexpr const wchar_t* AddYawInputFn = L"AddYawInput";  // APlayerController, (float Val)
 // APlayerController::ProjectWorldLocationToScreen(FVector, FVector2D&, bool
 // bPlayerViewportRelative) -> bool: the world-to-viewport projection of the screen-space nameplates
 // (false behind the camera).

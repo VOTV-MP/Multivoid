@@ -23,6 +23,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/input_mode.h"
 #include "ue_wrap/engine/widget_pixels.h"
 #include "ue_wrap/engine/widget_state.h"
 
@@ -48,6 +49,7 @@ namespace Hands = coop::dev::host_tools_drill::input;
 namespace FG = coop::dev::frame_gaps;
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace IM = ue_wrap::input_mode;
 namespace U  = ue_wrap::umg;
 namespace RV = coop::rig_verdict;
 
@@ -58,9 +60,12 @@ constexpr uint64_t kPaintFrames = 4;
 constexpr float kPlacePx = 24.f;          // the box from its object's projection
 constexpr float kCornerPx = 96.f;         // an object projected nearer the corner than this cannot tell the red from green
 constexpr uint32_t kCostUpdates = 120;    // drawn snapshots the steady cost is taken over
+constexpr float kLookInput = 10.f;        // the look input given once the window is closed
+constexpr float kLookDegrees = 0.5f;      // the yaw it has to move
+constexpr uint64_t kLookFrames = 10;      // presented frames it has to move it in
 
 enum class Step {
-    Start, Stands, NetOff, NetOn, Cost, OpenTools, PressMyself, PressOff, ReadOff, PressOn, ReadOn, Picture, Done
+    Start, Stands, NetOff, NetOn, Cost, OpenTools, PressMyself, PressOff, ReadOff, PressOn, ReadOn, Look, Picture, Done
 };
 
 std::atomic<bool> g_hosting{false};
@@ -69,6 +74,9 @@ uint64_t g_stepMs = 0;
 uint64_t g_paintFrom = 0;     // the presented frame the step's change reached the widgets at; 0 = not yet
 uint32_t g_refreshBase = 0;   // the candidate rebuild standing when the step made its change
 void*    g_actor = nullptr;   // the object step 1's label stood for
+bool     g_cursorWas = false; // the cursor bit before the Tools window opened
+uint64_t g_turnFrom = 0;      // the presented frame the look input counts from; 0 = not given yet
+ue_wrap::FRotator g_lookWas{};  // the control rotation the look input was given at
 bool     g_rowsTaken = false;
 bool     g_wasOn = false, g_wasNames = true, g_wasNet = true;
 long     g_wasRadius = 25;
@@ -327,6 +335,11 @@ void CostStanding() {
 }
 
 void OpenTools() {
+    void* const pc = IM::LocalPlayerController();
+    if (!pc || !IM::CursorShown(pc, g_cursorWas)) {
+        Finish(RV::Outcome::Invalid, "the cursor bit was not read before the Tools window opened");
+        return;
+    }
     W::Open();
     if (!W::IsOpen()) {
         Finish(RV::Outcome::Invalid, "the Tools window did not open");
@@ -382,6 +395,49 @@ void ReadOn() {
     }
     UE_LOGI("[OBJECT-LABELS-DRILL] step 3: the On check turned the row on and %d labels stand", v.labels);
     W::Close("object labels drill");
+    Go(Step::Look);
+}
+
+// Step 4: with the window closed the cursor bit is as it stood before it and the view turns on the controller's own
+// look input, which the engine drops while look input is ignored.
+void Look() {
+    void* const pc = IM::LocalPlayerController();
+    if (!g_turnFrom) {
+        if (!Painted(!W::IsOpen(), "no frame was presented after the window closed")) return;
+        bool shown = false;
+        if (!pc || !IM::CursorShown(pc, shown)) {
+            Finish(RV::Outcome::Invalid, "the cursor bit was not read after the Tools window closed");
+            return;
+        }
+        if (shown != g_cursorWas) {
+            Finish(RV::Outcome::Fail, "the Tools window closed and the cursor stayed");
+            return;
+        }
+        g_lookWas = E::GetControlRotation(pc);
+        if (!E::AddYawInput(pc, kLookInput)) {
+            Finish(RV::Outcome::Invalid, "the controller's AddYawInput did not run");
+            return;
+        }
+        g_turnFrom = FG::Serial() + 1;
+        return;
+    }
+    if (!pc || ui::pause_menu_state::IsPauseMenuOpen() || coop::input::input_owner::CoverUp()) {
+        Finish(RV::Outcome::Invalid, "the world left play while the view was turning");
+        return;
+    }
+    const float yaw = E::GetControlRotation(pc).Yaw;
+    const bool turned = std::fabs(std::remainder(yaw - g_lookWas.Yaw, 360.f)) > kLookDegrees;
+    if (!turned && FG::Serial() < g_turnFrom + kLookFrames) {
+        Within("no frames were presented after the look input");
+        return;
+    }
+    UE_LOGI("[OBJECT-LABELS-DRILL] step 4: the window closed and the cursor is as before; yaw %.2f -> %.2f", g_lookWas.Yaw,
+            yaw);
+    if (!turned) {
+        Finish(RV::Outcome::Fail, "the view did not turn after the Tools window closed");
+        return;
+    }
+    E::SetControlRotation(pc, g_lookWas);  // the picture is of the view the labels were read in
     Go(Step::Picture);
 }
 
@@ -390,7 +446,8 @@ void PictureAndPass() {
     const bool shot = harness::screenshot::CaptureNamed(L"object-labels.png");
     UE_LOGW("rig: SHOT-READY object-labels -> coop-screenshots/object-labels.png saved=%d", shot ? 1 : 0);
     Finish(RV::Outcome::Pass, "the totals line and the nearest label stood with its class at its object, the net line left "
-                              "and returned with its row, and the Tools window's On check took the labels off and back");
+                              "and returned with its row, the Tools window's On check took the labels off and back, and closing it gave the "
+                              "cursor and the look back");
 }
 
 // Any thread.
@@ -419,6 +476,7 @@ void Tick() {
     case Step::ReadOff: ReadOff(); return;
     case Step::PressOn: PressOn(); return;
     case Step::ReadOn: ReadOn(); return;
+    case Step::Look: Look(); return;
     case Step::Picture: PictureAndPass(); return;
     case Step::Done: return;
     }
