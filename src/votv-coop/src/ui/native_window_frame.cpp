@@ -28,6 +28,7 @@ namespace P  = ue_wrap::profile;
 
 constexpr float kTitleBandPx = 60.f;   // Attention: the title band's height
 constexpr float kTitleMarginPx = 10.f; // the title's margin
+constexpr float kStatusSidePx = 10.f;  // the status line's padding left and right
 constexpr float kButtonW = 200.f;      // Attention: the button is 200 x 100 ...
 constexpr float kButtonH = 100.f;
 constexpr float kOverhangPx = 50.f;    // ... its top 50 above the window's bottom edge, so it hangs 50 below
@@ -54,6 +55,70 @@ const ue_wrap::FLinearColor kCheckLabelTone{1.f, 0.5f, 0.f, 1.f};
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
 
 void* Spawn(const wchar_t* cls, void* outer) { return NS::Spawn(cls, outer); }
+
+// One pane of the two-pane body into `parent`: an overlay with the inner frame, and inside the frame's ring a VerticalBox
+// for the owner's content. The window's own fill shows through. `pane` is the overlay the caller places; the content box
+// is returned, null when a widget did not spawn.
+void* BuildPane(void* parent, const Frame& frame, void*& pane) {
+    pane = Spawn(L"Overlay", parent);
+    void* box = pane ? Spawn(L"VerticalBox", pane) : nullptr;
+    if (!box) return nullptr;
+    Passive(pane);
+    if (frame.haveArt) FillImage(pane, frame.art.border, NS::Border());
+    U::AddChild(pane, box);
+    Passive(box);
+    CenterSlot(box, NS::kFill, NS::kFill);
+    NS::SetSlotPadding(NS::SlotOf(box), P::off::UOverlaySlot_Padding, kFrameInsetPx, kFrameInsetPx, kFrameInsetPx,
+                       kFrameInsetPx);
+    return box;
+}
+
+// The head, the two panes and the status line into `col`, under the title band.
+bool BuildTwoPaneBody(void* col, float listWidth, Frame& out) {
+    void* head = Spawn(L"VerticalBox", col);
+    void* body = head ? Spawn(L"HorizontalBox", col) : nullptr;
+    void* listBox = body ? Spawn(L"SizeBox", body) : nullptr;
+    if (!listBox) return false;
+    void* slot = NS::AddVFill(col, head, 0.f, NS::kFill, NS::kTop);
+    NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kFrameInsetPx, 0.f, kFrameInsetPx, 0.f);
+    Passive(head);
+    slot = NS::AddVFill(col, body, 1.f, NS::kFill, NS::kFill);
+    NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kFrameInsetPx, 0.f, kFrameInsetPx, 0.f);
+    Passive(body);
+
+    void* listOverlay = nullptr;
+    void* list = BuildPane(listBox, out, listOverlay);
+    if (!list) return false;
+    U::SetSizeBoxWidth(listBox, listWidth);
+    U::SetContent(listBox, listOverlay);
+    slot = NS::AddHFill(body, listBox, 0.f, NS::kFill, NS::kFill);
+    NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kPaneGapPx, 0.f);
+    Passive(listBox);
+
+    void* detailOverlay = nullptr;
+    void* detail = BuildPane(body, out, detailOverlay);
+    if (!detail) return false;
+    NS::AddHFill(body, detailOverlay, 1.f, NS::kFill, NS::kFill);
+
+    void* statusBox = Spawn(L"SizeBox", col);
+    void* status = statusBox ? Spawn(P::name::TextBlockClass, statusBox) : nullptr;
+    if (!status) return false;
+    U::SetSizeBoxHeight(statusBox, kStatusPx);
+    U::StyleTextBlock(status, kBodyPx, NS::Text(), NS::kJustLeft);
+    Face(status);
+    Inert(status);
+    U::SetContent(statusBox, status);
+    slot = NS::AddVFill(col, statusBox, 0.f, NS::kFill, NS::kTop);
+    NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, kStatusSidePx, kFrameInsetPx, kStatusSidePx, kEndPx);
+    Passive(statusBox);
+
+    out.head = head;
+    out.listPane = list;
+    out.detailPane = detail;
+    out.listBox = listBox;
+    out.status = status;
+    return true;
+}
 
 }  // namespace
 
@@ -235,6 +300,8 @@ bool Build(const Spec& spec, Frame& out) {
     void* win = stack ? Spawn(L"Overlay", stack) : nullptr;
     if (!winBox || !stack || !row || !win) return false;
     U::SetSizeBoxWidth(winBox, static_cast<float>(spec.width));
+    // The box holds the window with the overhang's room above and below it, so a set height is the window's plus both.
+    if (spec.height > 0) U::SetSizeBoxHeight(winBox, static_cast<float>(spec.height) + 2.f * kOverhangPx);
     U::SetContent(winBox, stack);
     U::AddChild(ovl, winBox);
     CenterSlot(winBox, NS::kCenter, NS::kCenter);
@@ -292,6 +359,7 @@ bool Build(const Spec& spec, Frame& out) {
     }
     NS::AddVFill(col, band, 0.f, NS::kFill, NS::kTop);
     Passive(band);
+    if (spec.twoPaneListWidth > 0 && !BuildTwoPaneBody(col, static_cast<float>(spec.twoPaneListWidth), out)) return false;
 
     out.root = root;
     out.column = col;

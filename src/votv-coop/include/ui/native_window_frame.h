@@ -6,8 +6,9 @@
 // The window and the button row are two slots of one overlay: the row is the first slot, bottom-aligned, so the window paints
 // over its upper half. The window's fill image is Visible, so it takes the pointer everywhere inside the window and the hidden
 // half of a button is never hovered or pressed; the lower half, outside the window's rect, takes it. The owner fills `column`
-// and adds its buttons into `buttonRow`, then gives `root` to ui/native_surface. The window's own lines are here too: a line of
-// text, a check line and the framed band a check row stands in at the window's bottom. Game thread only.
+// and adds its buttons into `buttonRow`, then gives `root` to ui/native_surface. A window of two panes has its body built
+// here (Spec::twoPaneListWidth), and its owner fills the head and the panes instead of the column. The window's own lines are
+// here too: a line of text, a check line and the framed band a check row stands in at the window's bottom. Game thread only.
 
 #pragma once
 
@@ -27,10 +28,16 @@ constexpr float kEndPx = 10.f;          // under the last line of a window's con
 constexpr int32_t kBodyPx = 16;         // the window's text size, and the (?) mark's
 constexpr float kBodyMarginPx = 6.f;    // a message line's margin past the frame's inset, and a check line's right one
 constexpr float kCheckGapPx = 8.f;      // above each check line, and between a check's parts
+constexpr float kPaneGapPx = 6.f;       // between the two panes of a two-pane body
+constexpr float kStatusPx = 24.f;       // the status line's height under a two-pane body
 
 struct Spec {
     std::string title;                  // UTF-8
-    int width = 800;                    // the window's width in Slate units (the Attention window's); its height follows the content
+    int width = 800;                    // the window's width in Slate units (the Attention window's)
+    int height = 0;                     // the window's height, the hanging buttons apart; 0: it follows the content
+    // Above 0 the body is two framed panes, the list this wide and the details filling the rest, with a status line under
+    // them. With a height the panes take what the title, the head and the status line leave.
+    int twoPaneListWidth = 0;
     const char* tag = "";               // names the window in the frame's log lines
     // False builds the fill Inert, which a drill does to show that a click on the window then reaches the button under it.
     bool fillTakesPointer = true;
@@ -47,6 +54,12 @@ struct Frame {
     void* window = nullptr;             // the SizeBox around the window and its buttons: collapsed, only the scrim stays
     void* title = nullptr;              // the title's TextBlock, null when it did not spawn
     void* titleBand = nullptr;          // the band around it, as wide as the window: what a long title is cut by
+    // The two-pane body's parts, all null without Spec::twoPaneListWidth.
+    void* head = nullptr;               // the VerticalBox above the panes, for the owner's tabs and search
+    void* listPane = nullptr;           // the VerticalBox inside the left pane's frame
+    void* detailPane = nullptr;         // the VerticalBox inside the right pane's frame
+    void* listBox = nullptr;            // the left pane whole: collapsed, the details take the body's width
+    void* status = nullptr;             // the status line's TextBlock, empty until the owner writes it
 };
 
 // Builds the scrim, the stack, the fill and border, the content column and the title band. False when a widget did not spawn
