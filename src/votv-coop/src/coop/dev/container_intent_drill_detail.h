@@ -27,7 +27,7 @@ struct ItemKey {
 
 enum class Arm : uint8_t { Off, Take, Settle, Abort, Deadline, Double, Ghost, Held, Race, Two, Sale, Depart, Room,
                            Forge, Unasked, PutRecord, PutHand, PutFood, PutHidden, PutNested, PutEmpty, PutHover, PutReserved, PutFull,
-                           PutFullHand, PutDepart, PutDeadline, PutOwed, PutJoin, PutShift, PutZip, ThrowHand, ThrowGrab, ThrowHostGrab, ThrowClamp,
+                           PutFullHand, PutDepart, PutDeadline, PutOwed, PutJoin, PutShift, PutZip, Takes, ThrowHand, ThrowGrab, ThrowHostGrab, ThrowClamp,
                            ThrowPlace, ThrowJoin, ThrowDepart, ThrowTouch, ThrowInto };
 Arm ArmOf();
 const char* ArmName();
@@ -116,6 +116,12 @@ void HostReset();
 void PutHostTick(const coop::net::Session& session);
 void PutClientTick();
 void PutReset();
+
+// The takes arm's two halves, and their state back to the start (container_intent_drill_takes.cpp): a client takes many
+// records out of one shared backpack, each ask sent when the one before is answered.
+void TakesHostTick(const coop::net::Session& session);
+void TakesClientTick();
+void TakesReset();
 
 // The throw arms' two halves, and their state back to the start (container_intent_drill_throw.cpp, _throw_host.cpp).
 void ThrowHostTick(const coop::net::Session& session);

@@ -39,6 +39,8 @@ bool RunIntentQueueSelftest() {
         check(q.size() == 1, "a served Done leaves the queue");
         q.Serve(oneThenNone, at1000, done);
         check(q.size() == 1, "with no token a serve does nothing");
+        q.Serve(oneThenNone, at1000, done);
+        check(q.Held() == 1, "a head left waiting for a token is counted once");
     }
     {
         IntentQueue<Entry> q;

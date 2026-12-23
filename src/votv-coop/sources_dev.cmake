@@ -242,6 +242,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/container_intent_drill_put2.cpp
     src/coop/dev/container_intent_drill_put_join.cpp
     src/coop/dev/container_intent_drill_put_zip.cpp
+    src/coop/dev/container_intent_drill_takes.cpp
     src/coop/dev/container_intent_drill_throw.cpp
     src/coop/dev/container_intent_drill_throw_act.cpp
     src/coop/dev/container_intent_drill_throw_arms.cpp

@@ -3,6 +3,8 @@
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_act_host_internal.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/items/item_contents.h"
 #include "coop/net/blob_chunks.h"
@@ -54,6 +56,7 @@ constexpr size_t kCap = 2;
 // one held act per player and the client's one pending act still bound what a sender costs. 12 a second is a very fast
 // click, kept up.
 constexpr coop::net::IntentBudget kBudget{16.0f, 12.0f};
+constexpr coop::net::IntentBudget kOldBudget{4.0f, 2.0f};   // the red container_act_old_pace: the pace before that
 constexpr uint64_t kSecondMs = 1000;
 constexpr uint64_t kOwedErrorEveryMs = 60000;
 constexpr std::chrono::seconds kAssemblyTtl{10};
@@ -542,8 +545,9 @@ void Tick() {
     if (!IsHost()) return;
     UE_ASSERT_GAME_THREAD("container_act_host::Tick");
     overlap::Tick();
+    static const bool s_oldPace = coop::config::ResolveFlag(coop::config_registry::rows::container_act_old_pace);
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
-        g_slots[slot].queue.Serve(kBudget, coop::net::NowMs,
+        g_slots[slot].queue.Serve(s_oldPace ? kOldBudget : kBudget, coop::net::NowMs,
                                   [&](const Queued& q) { return ServeHead(slot, q); });
     }
     g_refusals.Flush(Now());
@@ -765,6 +769,7 @@ void ReleaseReplies() {
 
 void NoEscrow(bool on) { g_noEscrow = on; }
 void InsertNotReady(int mode) { g_insertNotReady = mode; }
+uint32_t BudgetHeld(uint8_t slot) { return slot < coop::net::kMaxPeers ? g_slots[slot].queue.Held() : 0; }
 
 bool FirstEscrow(uint32_t eid, uint64_t& hash) {
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {

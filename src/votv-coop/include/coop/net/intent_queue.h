@@ -52,9 +52,14 @@ public:
     template <class NowFn, class Fn>
     void Serve(IntentBucket& bucket, const IntentBudget& b, NowFn&& now, Fn&& fn) {
         if (q_.empty()) return;
-        if (!bucket.Take(b, now())) return;
+        if (!bucket.Take(b, now())) {
+            if (!headHeld_) ++held_;
+            headHeld_ = true;
+            return;
+        }
         if (fn(q_.front()) == Served::Done) {
             q_.pop_front();
+            headHeld_ = false;
         } else {
             bucket.Refund(b);
         }
@@ -66,9 +71,14 @@ public:
     size_t size() const { return q_.size(); }
     bool   empty() const { return q_.empty(); }
 
+    // The heads that have had to wait for a token, each counted once.
+    uint32_t Held() const { return held_; }
+
 private:
     std::deque<T> q_;
     IntentBucket  bucket_;
+    uint32_t      held_ = 0;
+    bool          headHeld_ = false;   // the present head is already counted
 };
 
 // The queue's arithmetic: the cap's refusal, no token serving nothing, Done and Wait, and a value-initialised

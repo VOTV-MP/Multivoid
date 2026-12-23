@@ -74,7 +74,7 @@ constexpr ArmRow kArms[] = {{"take", Arm::Take},     {"settle", Arm::Settle}, {"
                             {"puthover", Arm::PutHover}, {"putreserved", Arm::PutReserved}, {"putfull", Arm::PutFull},
                             {"putfullhand", Arm::PutFullHand}, {"putdepart", Arm::PutDepart},
                             {"putdeadline", Arm::PutDeadline}, {"putowed", Arm::PutOwed}, {"putjoin", Arm::PutJoin}, {"putshift", Arm::PutShift},
-                            {"putzip", Arm::PutZip},
+                            {"putzip", Arm::PutZip}, {"takes", Arm::Takes},
                             {"throwhand", Arm::ThrowHand}, {"throwgrab", Arm::ThrowGrab}, {"throwhostgrab", Arm::ThrowHostGrab},
                             {"throwclamp", Arm::ThrowClamp}, {"throwplace", Arm::ThrowPlace}, {"throwjoin", Arm::ThrowJoin},
                             {"throwdepart", Arm::ThrowDepart}, {"throwtouch", Arm::ThrowTouch}, {"throwinto", Arm::ThrowInto}};
@@ -620,6 +620,11 @@ void Tick(coop::net::Session* session) {
         else PutClientTick();
         return;
     }
+    if (ArmOf() == Arm::Takes) {
+        if (coop::roster::LocalIsHost()) TakesHostTick(*session);
+        else TakesClientTick();
+        return;
+    }
     if (IsThrowArm(ArmOf())) {
         if (coop::roster::LocalIsHost()) ThrowHostTick(*session);
         else ThrowClientTick(*session);
@@ -641,6 +646,7 @@ void OnDisconnect() {
     }
     RoomRestore();
     PutReset();
+    TakesReset();
     ThrowReset();
     g_phase = Phase::Picking;
     g_pickStartMs = g_nextPickMs = 0;

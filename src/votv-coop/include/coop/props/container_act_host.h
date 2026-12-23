@@ -217,6 +217,9 @@ bool FirstEscrow(uint32_t eid, uint64_t& hash);
 
 // The verdicts this session answered for `eid`, takes and puts together: grants sent (or queued) and Gone replies.
 void Verdicts(uint32_t eid, uint32_t& grants, uint32_t& gones);
+
+// The requests of `slot` that its budget has made wait at the head of its queue, each counted once.
+uint32_t BudgetHeld(uint8_t slot);
 }  // namespace dev
 
 }  // namespace coop::props::container_act_host

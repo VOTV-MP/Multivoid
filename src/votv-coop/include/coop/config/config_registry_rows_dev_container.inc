@@ -67,7 +67,7 @@ CFG_FLAG(bracket_position_wait_off, "bracket_position_wait_off", "dev", false, "
     "Developer red arm: never set (CLIENT). Inside the snapshot bracket a host spawn that matches a neighbour by "
     "position binds it on arrival, as it did before the bracket's end was awaited, so the bracket's eid order decides "
     "whose actor each key gets and the join prop loss drill's rekey arm must fail.")
-CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|take|settle|abort|deadline|double|ghost|held|race|two|sale|depart|room|forge|unasked|putrecord|puthand|putfood|puthidden|putnested|putempty|puthover|putreserved|putfull|putfullhand|putdepart|putdeadline|putowed|putjoin|putshift|putzip|throwhand|throwgrab|throwhostgrab|throwclamp|throwplace|throwjoin|throwdepart|throwtouch|throwinto",
+CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|take|settle|abort|deadline|double|ghost|held|race|two|sale|depart|room|forge|unasked|putrecord|puthand|putfood|puthidden|putnested|putempty|puthover|putreserved|putfull|putfullhand|putdepart|putdeadline|putowed|putjoin|putshift|putzip|takes|throwhand|throwgrab|throwhostgrab|throwclamp|throwplace|throwjoin|throwdepart|throwtouch|throwinto",
     "VOTVCOOP_CONTAINER_INTENT_DRILL",
     "Drill (BOTH peers): both pick the same shared container (the smallest element id, within 5000 cm of the player, "
     "that holds two records or more and that a nav route reaches; race, two, sale and room take one whose first record "
@@ -106,7 +106,9 @@ CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|ta
     "selection moves to the other drive and the replay is released: the put must land, the asked drive selected again "
     "by its record (red: container_act_no_reselect). putzip -- putrecord with a zip drive as born, whose read-writes are above "
     "a plain floppy's: the host's stored record must hold them (red: disc_bound_base). putjoin -- two clients (--observer): the first client's put is granted while the "
-    "second joins, the second asks the same target and waits at the head, then both commit. throwhand and throwgrab "
+    "second joins, the second asks the same target and waits at the head, then both commit. takes -- the host fills a backpack with twelve drives and the client takes them one after another "
+    "by the screen's first slot, each ask sent when the one before is answered: all twelve must be granted and none may wait "
+    "for the host's budget (red: container_act_old_pace). throwhand and throwgrab "
     "(run with container_route_census=1 on both peers) MEASURE a client throwing a drive at a shared backpack from about "
     "350 cm, from the hotbar hand or from a physics grab (throwhostgrab: the host grabs and throws, the client only traces): "
     "both peers trace the flight, the first blocking hit, the overlap and the final poses, "
@@ -133,7 +135,10 @@ CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|ta
 CFG_FLAG(container_act_no_escrow, "container_act_no_escrow", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_ESCROW",
     "Red arm for the container intent drill (HOST): a grant opens its escrow with the record found but does not "
     "remove it from the container, so a second taker finds it still there and the item is taken twice.")
-CFG_FLAG(container_slice_accept_red, "container_slice_accept_red", "dev", false, "VOTVCOOP_CONTAINER_SLICE_ACCEPT_RED",
+CFG_FLAG(container_act_old_pace, "container_act_old_pace", "dev", false, "VOTVCOOP_CONTAINER_ACT_OLD_PACE",
+    "Red arm for the container intent drill's takes arm (HOST): a sender's container acts are served at 4 at once and 2 a "
+    "second, as before Ghezra/Multivoid issue 45, so a client taking item after item waits for the budget.")
+CFG_FLAG(container_slice_accept_red,"container_slice_accept_red", "dev", false, "VOTVCOOP_CONTAINER_SLICE_ACCEPT_RED",
     "Red arm for the container intent drill's forge arm (HOST): a client's container slice that is not a thrown "
     "container's birth is not refused at the receive edge, so the host applies the forged record and relays it.")
 CFG_FLAG(container_act_no_hover_guard, "container_act_no_hover_guard", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_HOVER_GUARD",
