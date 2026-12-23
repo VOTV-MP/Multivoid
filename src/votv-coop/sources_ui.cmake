@@ -47,6 +47,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/pause_players/pause_players_status.cpp
     src/ui/pause_players/pause_players_model.cpp
     src/ui/pause_players/pause_players_pool.cpp
+    src/ui/pause_players/pause_players_records.cpp
     src/ui/pause_players/pause_players_state.cpp
     src/ui/native_surface.cpp
     src/ui/native_dialog.cpp

@@ -323,6 +323,12 @@ msgid "%1$u of %2$u objects"
 msgstr "[[%1$u of %2$u objects]]"
 
 #, c-format
+msgid "%d banned player"
+msgid_plural "%d banned players"
+msgstr[0] "[[%d banned player]]"
+msgstr[1] "[[%d banned players]]"
+
+#, c-format
 msgid "%d direct"
 msgstr "[[%d direct]]"
 
@@ -347,6 +353,12 @@ msgstr "[[%d on the host's network]]"
 #, c-format
 msgid "%d player"
 msgstr "[[%d player]]"
+
+#, c-format
+msgid "%d player seen before, not here now"
+msgid_plural "%d players seen before, not here now"
+msgstr[0] "[[%d player seen before, not here now]]"
+msgstr[1] "[[%d players seen before, not here now]]"
 
 #, c-format
 msgid "%d players"
@@ -574,6 +586,9 @@ msgstr "[[Add]]"
 msgid "Add points"
 msgstr "[[Add points]]"
 
+msgid "Address"
+msgstr "[[Address]]"
+
 msgid "Administration"
 msgstr "[[Administration]]"
 
@@ -691,6 +706,9 @@ msgstr "[[Ban %s?]]"
 
 msgid "Ban player"
 msgstr "[[Ban player]]"
+
+msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
+msgstr "[[Ban refuses this player whenever they come back. The question asks for a reason first.]]"
 
 msgid "Ban this player?"
 msgstr "[[Ban this player?]]"
@@ -1296,6 +1314,10 @@ msgstr "[[Kick]]"
 msgid "Last seen"
 msgstr "[[Last seen]]"
 
+#, c-format
+msgid "Last seen %s"
+msgstr "[[Last seen %s]]"
+
 msgid "Leaving the world..."
 msgstr "[[Leaving the world...]]"
 
@@ -1535,6 +1557,9 @@ msgstr "[[No servers right now]]"
 msgid "No sound output found: you can't hear other players' voices."
 msgstr "[[No sound output found: you can't hear other players' voices.]]"
 
+msgid "Nobody has been here before."
+msgstr "[[Nobody has been here before.]]"
+
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 
@@ -1730,6 +1755,9 @@ msgstr "[[Play voices through the game's sound]]"
 msgid "Player"
 msgstr "[[Player]]"
 
+msgid "Player id"
+msgstr "[[Player id]]"
+
 #, c-format
 msgid ""
 "Player id %1$s\n"
@@ -1757,6 +1785,9 @@ msgstr "[[Players]]"
 #, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "[[Players (%1$d/%2$d)]]"
+
+msgid "Playing"
+msgstr "[[Playing]]"
 
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "[[Please describe what happened (at least 20 characters).]]"
@@ -1938,6 +1969,9 @@ msgstr "[[Search settings...]]"
 
 msgid "Searching players..."
 msgstr "[[Searching players...]]"
+
+msgid "Seen before"
+msgstr "[[Seen before]]"
 
 msgid "Select a category on the left."
 msgstr "[[Select a category on the left.]]"
@@ -2569,6 +2603,12 @@ msgstr "[[The next signal you catch shows two ariral ships and alien writing.]]"
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "[[The picnic is removed, along with every item lying within 30 m of it.]]"
 
+msgid "The player is banned."
+msgstr "[[The player is banned.]]"
+
+msgid "The player is unbanned."
+msgstr "[[The player is unbanned.]]"
+
 msgid "The player's ping after the name."
 msgstr "[[The player's ping after the name.]]"
 
@@ -2707,6 +2747,9 @@ msgstr "[[This one spawns one at a time, in front of you.]]"
 msgid "This paper is still being saved."
 msgstr "[[This paper is still being saved.]]"
 
+msgid "This player is banned. Unban is on the Banned tab."
+msgstr "[[This player is banned. Unban is on the Banned tab.]]"
+
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr "[[This server admits only the official Multivoid build. Install the official release (the whole zip).]]"
 
@@ -2817,6 +2860,12 @@ msgid ""
 msgstr ""
 "[[UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting.]]"
+
+msgid "Unban"
+msgstr "[[Unban]]"
+
+msgid "Unban lets this player join again."
+msgstr "[[Unban lets this player join again.]]"
 
 msgid "Unlimited"
 msgstr "[[Unlimited]]"
@@ -3037,6 +3086,10 @@ msgstr "[[You are too far from that.]]"
 msgid "You are too far from the printer."
 msgstr "[[You are too far from the printer.]]"
 
+#, c-format
+msgid "You banned %s."
+msgstr "[[You banned %s.]]"
+
 msgid "You can change these in Settings at any time."
 msgstr "[[You can change these in Settings at any time.]]"
 
@@ -3068,6 +3121,10 @@ msgstr "[[You have dug too many holes already.]]"
 #, c-format
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "[[You let %s use the Sandbox menu and cheats.]]"
+
+#, c-format
+msgid "You unbanned %s."
+msgstr "[[You unbanned %s.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
@@ -3279,6 +3336,9 @@ msgstr "[[not blocked]]"
 msgid "not present"
 msgstr "[[not present]]"
 
+msgid "not refused"
+msgstr "[[not refused]]"
+
 msgid "opening this menu"
 msgstr "[[opening this menu]]"
 
@@ -3307,6 +3367,9 @@ msgstr "[[random player]]"
 
 msgid "reason (shown in the Banned list)"
 msgstr "[[reason (shown in the Banned list)]]"
+
+msgid "refused too"
+msgstr "[[refused too]]"
 
 msgid "rep-gated"
 msgstr "[[rep-gated]]"
@@ -3413,6 +3476,10 @@ msgstr "[[Custom]]"
 msgctxt "master tab"
 msgid "Public"
 msgstr "[[Public]]"
+
+msgctxt "one player"
+msgid "Banned"
+msgstr "[[Banned]]"
 
 msgctxt "server_browser"
 msgid "Back"

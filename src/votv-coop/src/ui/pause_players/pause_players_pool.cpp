@@ -12,6 +12,7 @@
 #include "ui/pause_players/pause_players_cache.h"
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_model.h"
+#include "ui/pause_players/pause_players_sizes.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -33,8 +34,7 @@ namespace M  = ui::pause_players::model;
 
 using ue_wrap::FLinearColor;
 
-constexpr float kBorderPx = 2.f;
-constexpr float kPicturePx = 60.f;   // the 64 px card less its ring
+constexpr float kPicturePx = sizes::kCardH - 2.f * sizes::kRingPx;
 
 // What a card's widgets hold now, kept beside them: a bind writes a field only when its value moved, so a ping tick costs the
 // ping text and no more. Unset until the first write.
@@ -108,7 +108,7 @@ void* Line(void* hbox, int32_t size, const FLinearColor& col, uint8_t justify, f
 }
 
 bool MakeCard(Card& c, void* btn) {
-    void* const ovl = NS::AddFramedBox(btn, NS::RowBg(), kBorderPx);
+    void* const ovl = NS::AddFramedBox(btn, NS::RowBg(), sizes::kRingPx);
     void* const hb = ovl ? NS::Spawn(L"HorizontalBox", ovl) : nullptr;
     void* const picBox = hb ? NS::Spawn(L"SizeBox", hb) : nullptr;
     void* const image = picBox ? NS::Spawn(L"Image", picBox) : nullptr;
@@ -254,11 +254,11 @@ Cards g_owner;
 
 }  // namespace
 
-bool Build(void* column, void* barDonor, ClickHandler onClick) {
+bool Build(void* column, void* barDonor, ClickHandler onClick, int cards) {
     g_onClick = onClick;
     ui::native_row_list::Spec spec;
-    spec.rowH = kCardH;
-    spec.listH = kListH;
+    spec.rowH = sizes::kCardH;
+    spec.listH = cards * sizes::kCardH;
     spec.owner = &g_owner;
     spec.unpooled = dev::Red("perf");   // the drill's red: a card per row
     return g_list.Build(column, barDonor, spec);

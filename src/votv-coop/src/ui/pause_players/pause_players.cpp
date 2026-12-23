@@ -6,6 +6,8 @@
 
 #include "coop/content_policy/offer.h"
 #include "coop/dev/content_button_drill.h"   // the drill's red-arm seam
+#include "coop/moderation/ban_list.h"
+#include "coop/moderation/seen_players.h"
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/host_code.h"
@@ -23,6 +25,7 @@
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_page.h"
 #include "ui/pause_players/pause_players_pool.h"
+#include "ui/pause_players/pause_players_records.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ui/skin_thumbs.h"
 #include "ui/world_rules_window.h"
@@ -110,6 +113,20 @@ void ShowContentButton(bool can) {
     if (g_pageBuilt) NS::SetFooterButtonShown(g_page.contentButton, can || coop::dev::content_button_drill::IgnoresCanReopen());
 }
 
+// The host's page: tab `tab` is chosen. The Playing tab's two boxes show on it alone; the record lists show themselves.
+void ChooseTab(records::Tab tab) {
+    const uint8_t vis = tab == records::Tab::Playing ? 4 : 1;   // ESlateVisibility SelfHitTestInvisible / Collapsed
+    ue_wrap::engine::SetWidgetVisibility(g_page.playing, vis);
+    ue_wrap::engine::SetWidgetVisibility(g_page.playingSide, vis);
+    records::Show(tab);
+}
+
+// The seen registry or the ban list changed while the page is shown.
+void OnStores() {
+    Validate();
+    if (g_owner.Shown() && g_pageBuilt) records::Redraw();
+}
+
 // What the page shows beyond the list, which follows the pick, the rows and the viewer's bits. The band first: the details'
 // description asks whether a button is on screen.
 void RefreshWidgets() {
@@ -192,8 +209,11 @@ void CloseModelWork() {
     ui::skin_thumbs::Hidden();
     coop::roster::SetRowObserver(nullptr);
     coop::voice_chat::SetMicObserver(nullptr);
+    coop::ban_list::SetObserver(nullptr);
+    coop::seen_players::SetObserver(nullptr);
     detail::ReplyClose();
     M::SetPick(0);
+    records::Reset();
 }
 
 // One function for every way the page goes down while its widgets live: the model side, then the arms off, the details
@@ -221,6 +241,13 @@ void OpenWork() {
     coop::roster::SetRowObserver(&OnRow);
     coop::voice_chat::SetMicObserver(&OnMic);
     detail::ReplyOpen();
+    // A host's page opens on Playing, its record lists read now and then on the stores' word.
+    if (g_page.host) {
+        coop::ban_list::SetObserver(&OnStores);
+        coop::seen_players::SetObserver(&OnStores);
+        records::Redraw();
+        ChooseTab(records::Tab::Playing);
+    }
 }
 
 // The owner is cleared the way a new menu clears it, and the page's own index is kept: the page is still built.
@@ -302,6 +329,16 @@ void OnContentClicked(void*, void*) {
     if (g_owner.Shown()) coop::content_policy::offer::Reopen();
 }
 
+// A tab's press is another press: the reply line empties and an armed crematorium is dropped.
+void OnTabChosen(records::Tab tab) {
+    Validate();
+    if (!g_owner.Shown() || !g_page.host) return;
+    detail::ShowReply(L"");
+    detail::BandClearArms();
+    ChooseTab(tab);
+    RefreshWidgets();
+}
+
 void OnCardClicked(int rank) {
     Validate();
     if (!g_owner.Shown()) return;
@@ -311,6 +348,14 @@ void OnCardClicked(int rank) {
     detail::BandClearArms();
     pool::RowList().RepaintAll();
     RefreshWidgets();
+}
+
+// Whether the viewer hosts the running session, from a fresh roster snapshot.
+bool HostsSession() {
+    coop::roster::Refresh();
+    coop::roster::Snapshot snap;
+    coop::roster::GetSnapshot(snap);
+    return snap.inSession && snap.localIsHost;
 }
 
 bool BuildAndAttach(void* menu) {
@@ -324,8 +369,9 @@ bool BuildAndAttach(void* menu) {
     h.rules = &OnRulesClicked;
     h.content = &OnContentClicked;
     h.cardClicked = &OnCardClicked;
+    h.tabChosen = &OnTabChosen;
     detail::Page page;
-    if (!detail::BuildPage(menu, sw, h, page)) return false;
+    if (!detail::BuildPage(menu, sw, HostsSession(), h, page)) return false;
     U::AddChild(sw, page.root);
     const int32_t idx = U::IndexOfChild(sw, page.root);
     if (idx < 0) {

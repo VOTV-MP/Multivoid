@@ -402,6 +402,14 @@ msgstr "%1$s: %2$s"
 msgid "%1$u of %2$u objects"
 msgstr "%1$u из %2$u объектов"
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy, c-format
+msgid "%d banned player"
+msgid_plural "%d banned players"
+msgstr[0] "%d забаненный игрок"
+msgstr[1] "%d забаненных игрока"
+msgstr[2] "%d забаненных игроков"
+
 #: src/ui/server_browser_pane.cpp
 #, fuzzy, c-format
 msgid "%d direct"
@@ -434,6 +442,14 @@ msgstr "%d в сети хоста"
 #, fuzzy, c-format
 msgid "%d player"
 msgstr "Игроков: %d"
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy, c-format
+msgid "%d player seen before, not here now"
+msgid_plural "%d players seen before, not here now"
+msgstr[0] "%d игрок был здесь раньше, сейчас не в игре"
+msgstr[1] "%d игрока были здесь раньше, сейчас не в игре"
+msgstr[2] "%d игроков были здесь раньше, сейчас не в игре"
 
 # draft before the English changed: "No players." -> "Игроков нет."
 #: src/ui/pause_players/pause_players_status.cpp
@@ -544,7 +560,7 @@ msgstr "(оно преследует вас; другие игроки видя�
 msgid "(its beam and blast run on the host)"
 msgstr "(его луч и взрыв обрабатываются на хосте)"
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "(no nick)"
 msgstr "(без ника)"
@@ -786,6 +802,11 @@ msgstr "Добавить"
 msgid "Add points"
 msgstr "Добавить очки"
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Address"
+msgstr "Адрес"
+
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "Administration"
@@ -982,17 +1003,22 @@ msgstr "Забанить %s?"
 msgid "Ban player"
 msgstr "Забанить игрока"
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
+msgstr "Бан не пустит этого игрока, когда бы он ни вернулся. Сначала спросят причину."
+
 #: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Ban this player?"
 msgstr "Забанить этого игрока?"
 
-#: src/ui/pause_players/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Ban..."
 msgstr "Забанить..."
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Banned"
 msgstr "Забаненные"
@@ -1969,10 +1995,15 @@ msgstr "Команды керфуру сейчас недоступны."
 msgid "Kick"
 msgstr "Выгнать"
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Last seen"
 msgstr "Последний раз в сети"
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy, c-format
+msgid "Last seen %s"
+msgstr "Был в сети: %s"
 
 #: src/ui/join_cover.cpp
 #, fuzzy
@@ -2259,7 +2290,7 @@ msgstr "Нет"
 msgid "No answer from the host."
 msgstr "Хост не отвечает."
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "No banned players."
 msgstr "Забаненных игроков нет."
@@ -2368,6 +2399,11 @@ msgstr "Сейчас серверов нет"
 #, fuzzy
 msgid "No sound output found: you can't hear other players' voices."
 msgstr "Звуковое устройство не найдено: вы не слышите голоса других игроков."
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Nobody has been here before."
+msgstr "Здесь ещё никого не было."
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2683,6 +2719,11 @@ msgstr "Воспроизводить голоса через звук игры"
 msgid "Player"
 msgstr "Игрок"
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Player id"
+msgstr "ID игрока"
+
 #: src/ui/admin_panel.cpp
 #, fuzzy, c-format
 msgid ""
@@ -2721,6 +2762,11 @@ msgstr "Игроки"
 #, fuzzy, c-format
 msgid "Players (%1$d/%2$d)"
 msgstr "Игроки (%1$d/%2$d)"
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Playing"
+msgstr "В игре"
 
 #: src/coop/bug_report/report_form.cpp
 #, fuzzy
@@ -2822,7 +2868,7 @@ msgstr "Радио (нажми и говори)"
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "Дождь, туман и остальная погода находятся в разделе События > Погода."
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Reason"
 msgstr "Причина"
@@ -3018,6 +3064,11 @@ msgstr "Поиск настроек..."
 #, fuzzy
 msgid "Searching players..."
 msgstr "Поиск игроков..."
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Seen before"
+msgstr "Были раньше"
 
 #: src/ui/dev_menu.cpp
 #, fuzzy
@@ -3579,7 +3630,7 @@ msgstr "Сервер спутниковой тарелки Victor выходит
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr "Адрес другого списка серверов, например вашего клуба. Затем выберите вкладку «Свой» в «Присоединиться к игре». Применяется после перезапуска игры."
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "В файле банов есть записи, которые эта версия не может прочитать, поэтому новые баны действуют только до остановки сервера. Подробности в журнале."
@@ -4059,6 +4110,16 @@ msgstr "В следующем пойманном сигнале — два ко�
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "Пикник исчезает вместе со всеми предметами в радиусе 30 м от него."
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
+msgid "The player is banned."
+msgstr "Игрок забанен."
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy
+msgid "The player is unbanned."
+msgstr "Игрок разбанен."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "Shows the player's ping after the name. Open while the style is Custom."
@@ -4281,6 +4342,11 @@ msgstr "Этот предмет появляется по одному, пере
 msgid "This paper is still being saved."
 msgstr "Эта бумага ещё сохраняется."
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "This player is banned. Unban is on the Banned tab."
+msgstr "Этот игрок забанен. Разбанить можно на вкладке «Забаненные»."
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
@@ -4459,6 +4525,16 @@ msgid ""
 msgstr ""
 "UDP-порт %1$u уже занят (%2$s).\n"
 "Закройте эту программу или смените порт: Настройки > Мультиплеер: Хостинг."
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Unban"
+msgstr "Разбанить"
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "Unban lets this player join again."
+msgstr "После разбана этот игрок снова сможет зайти."
 
 #: src/coop/config/setting_words.cpp
 #, fuzzy
@@ -4825,6 +4901,11 @@ msgstr "Вы слишком далеко от этого."
 msgid "You are too far from the printer."
 msgstr "Вы слишком далеко от принтера."
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy, c-format
+msgid "You banned %s."
+msgstr "Вы забанили игрока %s."
+
 #: src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "You can change these in Settings at any time."
@@ -4874,6 +4955,11 @@ msgstr "Вы уже выкопали слишком много ям."
 #, fuzzy, c-format
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "Вы разрешили игроку %s меню песочницы и читы."
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, fuzzy, c-format
+msgid "You unbanned %s."
+msgstr "Вы разбанили игрока %s."
 
 #: src/coop/net/end_reason.cpp
 #, fuzzy
@@ -5211,6 +5297,11 @@ msgstr "не забанен"
 msgid "not present"
 msgstr "отсутствует"
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "not refused"
+msgstr "не запрещён"
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "opening this menu"
@@ -5255,6 +5346,11 @@ msgstr "случайный игрок"
 #, fuzzy
 msgid "reason (shown in the Banned list)"
 msgstr "причина (будет показана в списке «Забаненные»)"
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgid "refused too"
+msgstr "тоже запрещён"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5419,6 +5515,12 @@ msgstr "Пользовательские"
 msgctxt "master tab"
 msgid "Public"
 msgstr "Публичные"
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, fuzzy
+msgctxt "one player"
+msgid "Banned"
+msgstr "Забанен"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp
 #, fuzzy

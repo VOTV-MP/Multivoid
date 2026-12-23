@@ -253,6 +253,13 @@ Show, Copy and New code, and a switch for whether the game is listed `[?]`. Whil
 or Automatic fallen back to hosting by address) the host also reads the port to open, with a Copy that puts the number
 alone on the clipboard and, unlike the code's, leaves it there `[?]`.
 
+The host's page is taller and has tabs over its list: **Playing** (the page a guest has), **Seen before** and **Banned**, and it
+opens on Playing. Seen before lists everyone who has joined this server and is not playing now, with when they were last seen
+and "Banned" on a banned one; Banned lists each ban with its date and reason. Picking a row tells about it on the right: the
+player id, and for a ban the reason and whether their address is refused too. Seen before has **Ban...** (the same window),
+Banned has **Unban**, and the line under the list says what became of it. The lists follow the stores as they change, with no
+timer (`ui/pause_players/pause_players_records`, `coop/moderation/seen_players`, `ban_list`) `[?]`.
+
 Its **World rules** button, beside Back, opens "Rules of this world" for every player (`ui/world_rules_window`). On the left
 are the co-op rules: the host's replicated server settings, in the Settings section's order and words, following the host's
 changes while the window is open; a guest reads that the window waits until every one of them has arrived. On the right are
@@ -423,6 +430,6 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
 | the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
 | the video camera's hint row | `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
-| the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details and status lines), `coop/input/clipboard` |
+| the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details, status lines and the host's record tabs), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |
 | tests | the browser screenshot run, scripted on the rig, the Players page drill (`pause_players_drill`), the network stats drill (`netstats_drill`, two players) and the voice lines drill (`voice_lines_drill`, two players) |

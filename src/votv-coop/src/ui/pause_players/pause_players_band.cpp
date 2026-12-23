@@ -8,11 +8,13 @@
 // Ban... opens the ban window (ui/ban_window), which asks before it sends. The crematorium needs two presses: the first
 // arms the picked player's number; any other press, a pick change, the close, or the picked player's row going or being
 // taken by another player drops the arm. A change of the row's ping or mic does not.
+// The host's Ban and Unban, from this band or from the record lists, say what became of them in words on the reply line.
 
 #include "ui/pause_players/pause_players.h"
 
 #include "coop/commands/command_sync.h"
 #include "coop/dev/restore_vitals.h"
+#include "coop/moderation/ban_list.h"
 #include "coop/moderation/moderation.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
@@ -22,6 +24,7 @@
 #include "ui/native_screen.h"
 #include "ui/pause_players/pause_players_cache.h"
 #include "ui/pause_players/pause_players_dev.h"
+#include "ui/pause_players/pause_players_kit.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_pool.h"
 #include "ui/pause_players/pause_players_state.h"
@@ -34,6 +37,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace ui::pause_players::detail {
 namespace {
@@ -50,7 +54,6 @@ using coop::permissions::grants::Projected;
 
 enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kBtnCount };
 constexpr int kRows = 3;
-constexpr float kBandBtnH = 36.f;
 
 struct Cell {
     void* box = nullptr;   // the SizeBox that holds the button: collapsing it empties the cell
@@ -103,18 +106,9 @@ void SetLabel(Btn b, bool armed) {
 }
 
 bool MakeCell(void* row, void* donorBtn, Btn b, bool danger, bool second) {
-    void* const cellBox = NS::Spawn(L"HorizontalBox", row);
-    if (!cellBox) return false;
-    void* const slot = NS::AddHFill(row, cellBox, 1.f, NS::kFill, NS::kCenter);
-    if (slot && second) NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, 6.f, 0.f, 0.f, 0.f);
-    void* box = nullptr;
-    void* const btn = NS::BuildSizedButton(cellBox, donorBtn, Wide(LabelOf(b, false)).c_str(), NS::kFooterBtnPx, 0.f,
-                                           kBandBtnH, &box);
-    if (!btn || !box) return false;
-    NS::SetHSlot(NS::SlotOf(box), 1.f, NS::kFill, NS::kCenter);
-    if (danger) NS::TintDanger(btn);
-    g_cell[b].box = box;
-    g_cell[b].btn = btn;
+    g_cell[b].btn = kit::HalfButton(row, donorBtn, Wide(LabelOf(b, false)).c_str(), second, &g_cell[b].box);
+    if (!g_cell[b].btn) return false;
+    if (danger) NS::TintDanger(g_cell[b].btn);
     return true;
 }
 
@@ -128,9 +122,47 @@ void OnReply(std::string_view line) {
     ShowReply(Wide(std::string(line).c_str()));
 }
 
+// The host's ban or unban on its way: the id its answer looks up in the ban list, and the nick it names.
+struct Asked {
+    std::string id;
+    std::string nick;
+};
+Asked g_asked;
+
+bool InBanList(const std::string& id) { return !coop::ban_list::IdsWithPrefix(id).empty(); }
+
+// The command's answer to a ban: the list is read, not the line, which says why not when the id is not in it.
+void OnBanAnswer(std::string_view line) {
+    if (!InBanList(g_asked.id)) {
+        OnReply(line);
+        return;
+    }
+    if (g_asked.nick.empty()) {
+        ShowReply(Wide(l10n::T("The player is banned.")));
+        return;
+    }
+    char said[256];
+    const int n = l10n::Fmt(said, sizeof(said), l10n::T("You banned %s."), g_asked.nick.c_str());
+    ShowReply(n < 0 ? std::wstring() : Wide(said));
+}
+
+void OnUnbanAnswer(std::string_view line) {
+    if (InBanList(g_asked.id)) {
+        OnReply(line);
+        return;
+    }
+    if (g_asked.nick.empty()) {
+        ShowReply(Wide(l10n::T("The player is unbanned.")));
+        return;
+    }
+    char said[256];
+    const int n = l10n::Fmt(said, sizeof(said), l10n::T("You unbanned %s."), g_asked.nick.c_str());
+    ShowReply(n < 0 ? std::wstring() : Wide(said));
+}
+
 // The ban's question for the picked row. A host names the player by the proved id and knows whether an address can be
 // refused; a guest knows neither, so it names the row's number and leaves the address to the host.
-void AskBan(const M::Entry& e, const std::string& number) {
+void AskBanOfRow(const M::Entry& e, const std::string& number) {
     ui::ban_window::Target t;
     t.nick = e.nick;
     if (M::ViewerIsHost()) {
@@ -140,7 +172,7 @@ void AskBan(const M::Entry& e, const std::string& number) {
         t.address = coop::moderation::AddressState::HostDecides;
     }
     if (t.who.empty()) t.who = number;   // the command judges what the number names
-    ui::ban_window::Open(t);
+    AskBan(std::move(t));
 }
 
 void OnBandClicked(void* widget, void*) {
@@ -161,7 +193,7 @@ void OnBandClicked(void* widget, void*) {
     case kRestore:
         if (!e->synthetic) coop::dev::restore_vitals::RestoreFor(e->slot);
         break;
-    case kBan:    AskBan(*e, target); break;
+    case kBan:    AskBanOfRow(*e, target); break;
     case kCremate:
         if (wasCremate || dev::Red("armtwice_crem")) coop::command_sync::Submit("cremate " + target);
         else g_armCremate = e->playerNo;
@@ -197,6 +229,21 @@ bool BuildBand(void* column, void* donorBtn) {
     }
     BandRefresh();
     return true;
+}
+
+void AskBan(ui::ban_window::Target target) {
+    // A guest's command is answered by the host later, on the reply's usual way.
+    if (M::ViewerIsHost()) {
+        g_asked = Asked{target.who, target.nick};
+        target.answer = &OnBanAnswer;
+    }
+    ui::ban_window::Open(target);
+}
+
+void SubmitUnban(const std::string& id, const std::string& nick) {
+    g_asked = Asked{id, nick};
+    ShowReply(L"");
+    coop::command_sync::Submit("unban " + id, &OnUnbanAnswer);
 }
 
 bool BuildReplyLine(void* column) {

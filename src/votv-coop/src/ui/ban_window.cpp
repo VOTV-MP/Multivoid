@@ -51,6 +51,7 @@ void*                 g_ban = nullptr;
 WF::CheckLine         g_check;
 TF::Field*            g_reason = nullptr;
 std::string           g_who;
+coop::command_sync::AnswerSink g_answer = nullptr;   // the opener's, for the ban's line
 bool                  g_refuseAddress = false;   // the check's state
 uint32_t              g_shownMs = 0;             // GetTickCount() right after the surface showed the window
 bool                  g_warnedEarly = false;     // the early-click line was said for this opening
@@ -68,8 +69,9 @@ void Ban() {
     std::string line = (g_refuseAddress ? "ban " : "banid ") + g_who;
     const std::string reason = coop::ban_list::CutReason(TF::Text(g_reason));
     if (!reason.empty()) line += " " + reason;
+    const coop::command_sync::AnswerSink answer = g_answer;   // the close forgets it
     Close("ban");
-    coop::command_sync::Submit(std::move(line));
+    coop::command_sync::Submit(std::move(line), answer);
 }
 
 void OnClicked(void* widget, void*) {
@@ -113,6 +115,7 @@ void Forget() {
     g_check = WF::CheckLine{};
     g_root.Reset();
     g_who.clear();
+    g_answer = nullptr;
     g_open = false;
 }
 
@@ -211,6 +214,7 @@ void Open(const Target& target) {
     g_warnedEarly = false;
     g_open = true;
     g_who = target.who;
+    g_answer = target.answer;
     TF::SetOnChange(g_reason, &OnReasonChange, nullptr);
     UE_LOGI("%s: open", kTag);
 }

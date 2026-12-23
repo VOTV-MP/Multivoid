@@ -9,9 +9,8 @@
 // every entry point (the watches, the presses, the observers, the pause tick, the session end) first checks that the menu and
 // the page root are still the ones it built in, dropping the widget side when they are not. The page's widgets are the root's
 // descendants, so a live root means live widgets. The rows and the pick live in ui/pause_players/pause_players_model, which
-// the roster, voice and skin observers keep current while the page is shown.
-//
-// Game thread only.
+// the roster, voice and skin observers keep current while the page is shown. A host's page holds tabs: Playing, and Seen
+// before and Banned (ui/pause_players/pause_players_records), kept current by the two stores' observers. Game thread only.
 
 #pragma once
 
@@ -21,6 +20,8 @@
 
 #include <cstdint>
 #include <string>
+
+namespace ui::ban_window { struct Target; }   // ui/ban_window.h
 
 namespace ui::pause_players {
 
@@ -54,9 +55,14 @@ void* ButtonNow();                   // [dev] the injected button, null before t
 void FollowHelpBlink(void* menu);    // the pause ticker's tick has run: the label takes Help & Info's colour if it moved
 void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four colours as the widgets hold them
 
-// ui/pause_players/pause_players_band.cpp: the action buttons under the list, the crematorium's arm, the reply line.
+// ui/pause_players/pause_players_band.cpp: the action buttons under the list, the crematorium's arm, the reply line, and
+// the page's ban and unban with their answers.
 bool BuildBand(void* column, void* donorBtn);
 bool BuildReplyLine(void* column);
+// The ban's question (ui/ban_window) for `target`. A host's answer is said on the reply line in words that name its nick.
+void AskBan(ui::ban_window::Target target);
+// The host unbans `id`; the reply line says so, naming `nick`, or reads the command's own line.
+void SubmitUnban(const std::string& id, const std::string& nick);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
 void BandClearArms();         // the crematorium's arm is dropped (another press, or the pick changed)
 void BandClose();             // the close work: the arm off, the reply line empty

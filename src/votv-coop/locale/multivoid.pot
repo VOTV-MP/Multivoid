@@ -394,6 +394,13 @@ msgstr ""
 msgid "%1$u of %2$u objects"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_records.cpp
+#, c-format
+msgid "%d banned player"
+msgid_plural "%d banned players"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "%d direct"
@@ -425,6 +432,13 @@ msgstr ""
 #, c-format
 msgid "%d player"
 msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, c-format
+msgid "%d player seen before, not here now"
+msgid_plural "%d players seen before, not here now"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, c-format
@@ -528,7 +542,7 @@ msgstr ""
 msgid "(its beam and blast run on the host)"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
 msgstr ""
 
@@ -721,6 +735,10 @@ msgstr ""
 msgid "Add points"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Address"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Administration"
 msgstr ""
@@ -878,15 +896,19 @@ msgstr ""
 msgid "Ban player"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
+msgstr ""
+
 #: src/ui/ban_window.cpp
 msgid "Ban this player?"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "Ban..."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "Banned"
 msgstr ""
 
@@ -1669,8 +1691,13 @@ msgstr ""
 msgid "Kick"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+#, c-format
+msgid "Last seen %s"
 msgstr ""
 
 #: src/ui/join_cover.cpp
@@ -1901,7 +1928,7 @@ msgstr ""
 msgid "No answer from the host."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "No banned players."
 msgstr ""
 
@@ -1988,6 +2015,10 @@ msgstr ""
 
 #: src/coop/voice/voice_chat.cpp
 msgid "No sound output found: you can't hear other players' voices."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Nobody has been here before."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2240,6 +2271,10 @@ msgstr ""
 msgid "Player"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Player id"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 #, c-format
 msgid ""
@@ -2271,6 +2306,10 @@ msgstr ""
 #: src/ui/server_browser_pane.cpp
 #, c-format
 msgid "Players (%1$d/%2$d)"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Playing"
 msgstr ""
 
 #: src/coop/bug_report/report_form.cpp
@@ -2354,7 +2393,7 @@ msgstr ""
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "Reason"
 msgstr ""
 
@@ -2511,6 +2550,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "Searching players..."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Seen before"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -2967,7 +3010,7 @@ msgstr ""
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr ""
 
@@ -3349,6 +3392,14 @@ msgstr ""
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "The player is banned."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "The player is unbanned."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The player's ping after the name."
 msgstr ""
@@ -3531,6 +3582,10 @@ msgstr ""
 msgid "This paper is still being saved."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "This player is banned. Unban is on the Banned tab."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr ""
@@ -3673,6 +3728,14 @@ msgstr ""
 msgid ""
 "UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Unban"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "Unban lets this player join again."
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
@@ -3961,6 +4024,11 @@ msgstr ""
 msgid "You are too far from the printer."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "You banned %s."
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 msgid "You can change these in Settings at any time."
 msgstr ""
@@ -4001,6 +4069,11 @@ msgstr ""
 #: src/ui/pause_players/pause_players_right.cpp
 #, c-format
 msgid "You let %s use the Sandbox menu and cheats."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "You unbanned %s."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -4279,6 +4352,10 @@ msgstr ""
 msgid "not present"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "not refused"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "opening this menu"
 msgstr ""
@@ -4315,6 +4392,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "reason (shown in the Banned list)"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgid "refused too"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -4451,6 +4532,11 @@ msgstr ""
 #: include/coop/net/master_slots.h
 msgctxt "master tab"
 msgid "Public"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_records.cpp
+msgctxt "one player"
+msgid "Banned"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp

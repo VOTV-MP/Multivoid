@@ -17,6 +17,7 @@
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_kit.h"
 #include "ui/pause_players/pause_players_pool.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ui/pause_players/pause_players_dev.h"
@@ -48,10 +49,8 @@ namespace NR  = ui::native_screen_rows;
 namespace WC  = ue_wrap::widget_click;
 namespace M   = ui::pause_players::model;
 
-using ue_wrap::FLinearColor;
 namespace C   = ui::mod_settings::calls;
 
-constexpr float kRingPx = 2.f;
 constexpr float kVolMax = 2.f;
 // The same two values every row of ui/mod_settings carries: an FName no branch of the game's settings switches names, and an
 // index no member of its settings has, so the game's own handler never writes its settings copy for this row.
@@ -95,29 +94,7 @@ Held g_held;
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
-// A framed row of the column, its content a horizontal box with 8 px beside and 4 above and below. Returns the box.
-void* FramedRow(void* col, const FLinearColor& fill, void** outBox) {
-    void* const frame = NS::AddFramedBox(col, fill, kRingPx);
-    void* const hb = frame ? NS::Spawn(L"HorizontalBox", frame) : nullptr;
-    if (!hb) return nullptr;
-    if (void* s = U::AddChild(frame, hb)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 8.f, 4.f, 8.f, 4.f);
-    }
-    if (void* s = U::AddChild(col, frame)) NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 2.f);
-    *outBox = frame;
-    return hb;
-}
-
-// A row whose left text is the label and whose right text is the value.
-void* ValueRow(void* col, const char* label, void** outBox) {
-    void* const hb = FramedRow(col, NS::RowBg(), outBox);
-    if (!hb) return nullptr;
-    NS::AddText(hb, Wide(label).c_str(), 12, NS::Text(), NS::kJustLeft, 1.f);
-    return NS::AddText(hb, L"", 12, NS::Value(), NS::kJustLeft, 1.f);
-}
-
-unsigned g_volumeWrites = 0;   // the drill reads it: a rebind must never add to it
+unsigned g_volumeWrites = 0;  // the drill reads it: a rebind must never add to it
 
 void WriteVolume(int slot, float v) {
     ++g_volumeWrites;
@@ -258,15 +235,15 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn) {
     }
     void* const col = detailsColumn;
     void* titleFrame = nullptr;
-    void* const titleHb = FramedRow(col, NS::Black(), &titleFrame);
+    void* const titleHb = kit::FramedRow(col, NS::Black(), &titleFrame);
     g_w.title = titleHb ? NS::AddText(titleHb, L"", 16, NS::Text(), NS::kJustLeft, 1.f) : nullptr;
     void *b1, *b2, *b3;
-    g_w.connection = ValueRow(col, l10n::T("Connection"), &b1);
-    g_w.ping = ValueRow(col, l10n::T("Ping"), &b2);
-    g_w.skin = ValueRow(col, l10n::T("Skin"), &b3);
+    g_w.connection = kit::ValueRow(col, Wide(l10n::T("Connection")).c_str(), &b1);
+    g_w.ping = kit::ValueRow(col, Wide(l10n::T("Ping")).c_str(), &b2);
+    g_w.skin = kit::ValueRow(col, Wide(l10n::T("Skin")).c_str(), &b3);
     if (!BuildRightRow(col)) return false;
     void* headFrame = nullptr;
-    void* const headHb = FramedRow(col, NS::RowBg(), &headFrame);
+    void* const headHb = kit::FramedRow(col, NS::RowBg(), &headFrame);
     g_w.voiceHeadText = headHb ? NS::AddText(headHb, L"", 12, NS::Accent(), NS::kJustLeft, 1.f) : nullptr;
     if (!g_w.title || !g_w.connection || !g_w.ping || !g_w.skin || !g_w.voiceHeadText) {
         UE_LOGE("pause_players: the details column did not build");
@@ -276,7 +253,7 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn) {
     if (!MakeVolumeRow(settings, col)) return false;
 
     void* muteFrame = nullptr;
-    void* const muteHb = FramedRow(col, NS::RowBg(), &muteFrame);
+    void* const muteHb = kit::FramedRow(col, NS::RowBg(), &muteFrame);
     if (!muteHb) return false;
     NR::Row muteRow;
     muteRow.controls = muteHb;
@@ -292,7 +269,7 @@ bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn) {
     // The description pane sits at the bottom: a spacer takes the rest of the column above it.
     void* const spacer = NS::Spawn(L"SizeBox", col);
     if (spacer) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
-    void* const pane = NS::AddFramedBox(col, NS::Black(), kRingPx);
+    void* const pane = NS::AddFramedBox(col, NS::Black(), sizes::kRingPx);
     g_w.desc = pane ? NS::AddText(pane, L"", 12, NS::Value(), NS::kJustLeft, 0.f) : nullptr;
     if (!g_w.desc) return false;
     U::SetAutoWrapText(g_w.desc, true);
