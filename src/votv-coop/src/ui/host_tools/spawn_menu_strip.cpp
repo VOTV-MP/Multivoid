@@ -19,6 +19,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/spawn_menu.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
@@ -56,7 +57,8 @@ constexpr const char* kHold = "the spawn menu's strip";
 constexpr int kCounts[] = {1, 5, 10, 25, 50};
 constexpr int kFontPx = 15;                  // the tabs' label size
 constexpr int kLabelPx = 16;                 // "Show spoilers"
-constexpr float kButtonH = 28.f, kCountW = 64.f, kTargetW = 220.f;
+constexpr float kButtonH = 28.f;
+constexpr float kCountW = 64.f, kTargetW = 220.f;   // the least widths: a longer label (a player's name) widens its button
 constexpr float kGapPx = 12.f;               // between the check box and the strip
 
 size_t g_countAt = 0;                        // into kCounts
@@ -191,9 +193,12 @@ bool Label(void* row, const char* text, float left) {
 }
 
 // A dark button with orange text, the look of the game's tabs, cloned from one. It takes no keyboard focus.
-void* Button(void* row, void* tabButton, const std::wstring& text, float width) {
-    void* const b = NS::BuildSizedButton(row, tabButton, text.c_str(), kFontPx, width, kButtonH);
+void* Button(void* row, void* tabButton, const std::wstring& text, float minWidth) {
+    void* box = nullptr;
+    void* const b = NS::BuildSizedButton(row, tabButton, text.c_str(), kFontPx, 0.f, kButtonH, &box);
     if (!b) return nullptr;
+    if (!U::SetSizeBoxMinWidth(box, minWidth))
+        UE_LOGW("spawn_menu_strip: a button's least width did not set -- it is only as wide as its label");
     int32_t off = -1;
     uint8_t mask = 0;
     if (R::FindBoolProperty(R::ClassOf(b), L"IsFocusable", off, mask) && off >= 0)

@@ -171,9 +171,10 @@ sentence and two secondary buttons, Join by IP and Open Settings (the game's Set
 
 **Footer** (the one footer of our windows; the server browser's is the standard):
 - a band 64 high, its buttons 44 high, 8 between neighbours;
-- Back at the bottom left, 150 wide, label 12, `#FF8900`;
-- any secondary action after Back at the same height, 150 wide, label 12;
-- the primary action (Join, Connect, the confirm) at the bottom right, 200 wide, label 16;
+- Back at the bottom left, at least 150 wide, label 12, `#FF8900`;
+- any secondary action after Back at the same height, at least 150 wide, label 12;
+- the primary action (Join, Connect, the confirm) at the bottom right, at least 200 wide, label 16; a label longer than
+  its button's least width widens the button, in every language `[?]`;
 - between the secondary and the primary, the status slot: it takes the rest of the row, left-aligned text centred
   vertically, wrapped inside the slot and clipped at its edge, so a status line never shares space with a button.
   It carries the action state only: why Join is off, progress, a refusal or an error (one line, two for an error;

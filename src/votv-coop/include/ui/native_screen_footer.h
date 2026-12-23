@@ -1,7 +1,7 @@
 // ui/native_screen_footer.h -- the one footer of our native windows (docs/votv-ui-style.md, Footer). A band 64 high whose
 // buttons are 44 high: Back at the bottom left, a secondary action after it if the window has one, and the primary action at
-// the bottom right, 200 wide with its label at 16. Back and a secondary are 150 wide with the label at 12, and 8 px lies
-// between neighbours. Between the secondary and the primary sits the status slot, which takes the rest of the row. The server
+// the bottom right, at least 200 wide with its label at 16. Back and a secondary are at least 150 wide with the label at 12,
+// a longer label widening its button, and 8 px lies between neighbours. Between the secondary and the primary sits the status slot, which takes the rest of the row. The server
 // browser's footer and every window of `ui/browser_input_screens` are built from these four calls, in that order, into a
 // HorizontalBox. Game thread only.
 

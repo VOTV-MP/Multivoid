@@ -6,6 +6,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"
 
@@ -15,10 +16,13 @@ namespace {
 namespace P = ue_wrap::profile;
 namespace U = ue_wrap::umg;
 
-// A sized button of the footer with the gap after it. Null, logged, when it did not build.
-void* Button(void* footer, void* donorBtn, const wchar_t* label, int32_t px, float w, void** outBox) {
-    void* btn = BuildSizedButton(footer, donorBtn, label, px, w, kFooterBtnH, outBox);
+// A button of the footer, at least `minW` wide, so short words give equal buttons and a long one widens its own. Null,
+// logged, when it did not build.
+void* Button(void* footer, void* donorBtn, const wchar_t* label, int32_t px, float minW, void** outBox) {
+    void* btn = BuildSizedButton(footer, donorBtn, label, px, 0.f, kFooterBtnH, outBox);
     if (!btn) UE_LOGE("native_screen_footer: could not build a footer button -- the footer would ship with a hole");
+    else if (!U::SetSizeBoxMinWidth(*outBox, minW))
+        UE_LOGW("native_screen_footer: a footer button's least width did not set -- it is only as wide as its label");
     return btn;
 }
 

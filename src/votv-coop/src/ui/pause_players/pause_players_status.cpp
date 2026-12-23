@@ -143,9 +143,10 @@ void OnRetryClicked(void*, void*) {
     g_view.retry();
 }
 
-void* SmallButton(void* hbox, void* donor, const char* label, float w, void** outBox, void (*onClick)(void*, void*)) {
+// As wide as its label, so a word of any language stays inside it; Show and Hide share one button, which follows the word it says.
+void* SmallButton(void* hbox, void* donor, const char* label, void** outBox, void (*onClick)(void*, void*)) {
     void* box = nullptr;
-    void* const btn = NS::BuildSizedButton(hbox, donor, Wide(label).c_str(), NS::kFooterBtnPx, w, kSmallBtnH, &box);
+    void* const btn = NS::BuildSizedButton(hbox, donor, Wide(label).c_str(), NS::kFooterBtnPx, 0.f, kSmallBtnH, &box);
     if (!btn || !box) return nullptr;
     NS::SetSlotPadding(NS::SlotOf(box), P::off::UHorizontalBoxSlot_Padding, 6.f, 0.f, 0.f, 0.f);
     if (!WC::BindClicked(btn, onClick)) return nullptr;
@@ -210,14 +211,14 @@ bool BuildStatus(void* column, void* donorBtn) {
     g_w.codeText = NS::AddText(g_w.codeRow, L"", 12, NS::Value(), NS::kJustLeft, 0.f);
     if (!g_w.codeText) return false;
     NS::SetSlotPadding(NS::SlotOf(g_w.codeText), P::off::UHorizontalBoxSlot_Padding, 6.f, 0.f, 0.f, 0.f);
-    g_w.showBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("Show"), 60.f, &g_w.showBox, &OnShowClicked);
-    g_w.copyBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("Copy"), 70.f, &g_w.copyBox, &OnCopyClicked);
-    g_w.newBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("New code"), 90.f, &g_w.newBox, &OnNewCodeClicked);
+    g_w.showBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("Show"), &g_w.showBox, &OnShowClicked);
+    g_w.copyBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("Copy"), &g_w.copyBox, &OnCopyClicked);
+    g_w.newBtn = SmallButton(g_w.codeRow, donorBtn, l10n::T("New code"), &g_w.newBox, &OnNewCodeClicked);
     g_w.msgRow = NS::Spawn(L"HorizontalBox", g_w.codeBox);
     if (!g_w.msgRow) return false;
     NS::AddVFill(g_w.codeBox, g_w.msgRow, 0.f, NS::kFill, NS::kCenter);
     g_w.message = NS::AddText(g_w.msgRow, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
-    g_w.retryBtn = SmallButton(g_w.msgRow, donorBtn, l10n::T("Retry"), 70.f, &g_w.retryBox, &OnRetryClicked);
+    g_w.retryBtn = SmallButton(g_w.msgRow, donorBtn, l10n::T("Retry"), &g_w.retryBox, &OnRetryClicked);
     g_w.until = NS::AddText(g_w.codeBox, L"", 12, NS::Dim(), NS::kJustLeft, 0.f);
     if (!g_w.showBtn || !g_w.copyBtn || !g_w.newBtn || !g_w.message || !g_w.retryBtn || !g_w.until) {
         UE_LOGE("pause_players: the join code line did not build or bind");
@@ -238,7 +239,7 @@ bool BuildStatus(void* column, void* donorBtn) {
     g_w.portText = NS::AddText(g_w.portRow, L"", 12, NS::Value(), NS::kJustLeft, 0.f);
     if (!g_w.portText) return false;
     NS::SetSlotPadding(NS::SlotOf(g_w.portText), P::off::UHorizontalBoxSlot_Padding, 6.f, 0.f, 0.f, 0.f);
-    g_w.portCopyBtn = SmallButton(g_w.portRow, donorBtn, l10n::T("Copy"), 70.f, &g_w.portCopyBox, &OnPortCopyClicked);
+    g_w.portCopyBtn = SmallButton(g_w.portRow, donorBtn, l10n::T("Copy"), &g_w.portCopyBox, &OnPortCopyClicked);
     if (!g_w.portCopyBtn) {
         UE_LOGE("pause_players: the port line did not build or bind");
         ForgetStatus();
