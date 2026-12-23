@@ -132,7 +132,7 @@ numbers, and the seconds spent in the step where there are none; Cancel and Esca
 once, and our other hotkeys do nothing. The cover fades out when the host's snapshot has landed.
 A join that ends early keeps it up until the main menu is on screen, or for a minute when the travel never arrives
 (`coop/session/join_curtain_state`) [?]. When the host sends its world again to a player already in the game, the cover's
-Cancel and Escape show the world and keep the player in the session [?]. A join that cannot be established shows a
+Cancel and Escape show the world and keep the player in the session `[V]` (two players, by Escape; Cancel runs the same code). A join that cannot be established shows a
 "could not connect" modal over the reopened browser, and a session the host or the
 transport ends after the join shows a "disconnected" one over the menu: one sentence, the
 site's own words, and a stable code to paste into a report, listed in
