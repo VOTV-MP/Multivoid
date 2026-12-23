@@ -83,6 +83,7 @@ ALLOWLIST = [
     "src/coop/creatures/kerfur_command_answer.cpp",
     "src/coop/dev/event_trigger.cpp",
     "src/coop/dispatch/event_feed.cpp",
+    "src/coop/interactables/atv_passenger.cpp",
     "src/coop/interactables/atv_spawn_ask.cpp",
     "src/coop/interactables/claim_deny_gate.cpp",
     "src/coop/mod_environment/mods_notice.cpp",

@@ -967,6 +967,10 @@ msgstr "Отменено. Выход после загрузки мира."
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "Не удаётся связаться со списком серверов %s. Попробуйте другой список выше или проверьте подключение."
 
+#: src/coop/interactables/atv_passenger.cpp
+msgid "Cannot sit"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "Осторожно"

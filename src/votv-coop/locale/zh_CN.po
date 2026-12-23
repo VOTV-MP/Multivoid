@@ -1051,6 +1051,10 @@ msgstr "已取消。世界加载完成后离开。"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或检查你的网络连接。"
 
+#: src/coop/interactables/atv_passenger.cpp
+msgid "Cannot sit"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Careful"

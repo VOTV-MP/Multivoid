@@ -29,7 +29,7 @@ bool IsRiderPress();
 // for a free seat; the caller consumes the press. A client sends it to the host; the host's own player has the same tests and
 // the same table write judged in-process, with its slot, and the answer is read inside the call. A press the game's own sit
 // is certain to refuse on this copy (the ATV past 200 cm/s or tipped), and a press by a player whose pawn sits or hangs on
-// something already, is consumed too, with the game's "Cannot sit" hint and no request. False when the deny stands: the vehicle
+// something already, is consumed too, with a "Cannot sit" refusal line and no request. False when the deny stands: the vehicle
 // has no passenger seats (the witch broom), this machine has no session, the ATV is not indexed, this player already holds a
 // passenger row on any ATV, or the copy shows no free seat. The seat asked is the free one on this copy nearest the player's pawn.
 bool TryBoard(void* atv);

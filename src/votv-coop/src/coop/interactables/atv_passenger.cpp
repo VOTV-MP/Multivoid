@@ -15,9 +15,11 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/player/local_death_edge.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
+#include "l10n/l10n.h"
 
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -32,7 +34,6 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <atomic>
 #include <cmath>
@@ -329,7 +330,6 @@ void OnHeldReleased() {
 // the game is certain to make costs the host and every peer nothing: no row, no box, no leave, no body jumping on and off.
 constexpr float kSitMaxSpeedCmS = 200.f;
 constexpr float kSitMinUpDot = 0.5f;
-constexpr uint8_t kHintTypeRefusal = 1;   // enum_notifyType of the hint the game's own refusal shows
 
 // Whether the game's sit would refuse `atv` on speed or tilt. An unread vector is no refusal: the host judges, and a sit that
 // still fails is given back with a leave.
@@ -459,11 +459,11 @@ bool TryBoard(void* atv) {
     const uint8_t pinned = g_askedForDrill.load();
     const uint8_t seat = pinned != 0 ? pinned : NearestFree(atv, rows);
     if (seat == 0) return false;
-    // The pawn is held already, or the game would refuse the sit: the press is consumed, the game's own hint shown, and no
-    // request goes out.
+    // The pawn is held already, or the game would refuse the sit: the press is consumed, the refusal said through the
+    // message settings, and no request goes out.
     void* const me = coop::players::Registry::Get().Local();
     if ((me && PawnHeld(me)) || SitWouldRefuse(atv)) {
-        if (me) ue_wrap::votv_lib::AddHint(L"Cannot sit", kHintTypeRefusal, me);
+        coop::hint_feed::Say(l10n::T("Cannot sit"), coop::hint_feed::Kind::Refusal);
         return true;
     }
     // The seat drill's red `board_off`: the request names no passenger seat, so the host takes it for a driver's. It is a red

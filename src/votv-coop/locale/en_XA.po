@@ -750,6 +750,9 @@ msgstr "[[Cancelled. Leaving when the world has loaded.]]"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
 
+msgid "Cannot sit"
+msgstr "[[Cannot sit]]"
+
 msgid "Careful"
 msgstr "[[Careful]]"
 
