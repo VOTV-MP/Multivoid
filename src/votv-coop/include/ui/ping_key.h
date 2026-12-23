@@ -8,14 +8,22 @@
 
 namespace ui::ping_key {
 
-// The key the ping.key row names now, as a Windows key code; 0 = no key. Any thread.
-int KeyVk();
-
 // A message of the game's window that no earlier step took: a press of the ping's key asks coop::ping for a ping, unless a
-// gate refuses it, which the log says once for the press. Never swallows.
-void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
+// gate refuses it, which the log says once for the press. `chatGate` is the gate the chat key asks, handed in by the filter
+// that owns it. Never swallows.
+using ChatGate = const char* (*)(unsigned vk, bool ignoreForeground);
+void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, ChatGate chatGate);
 
 // A message an earlier step of the filter took for `holder`: a press of the ping's key that went there is said refused.
 void OnKeyTaken(unsigned msg, uintptr_t wParam, intptr_t lParam, const char* holder);
+
+// For drills: the presses of the key in a running session since the process began -- those that asked for a ping, those
+// refused, and the last refusal's words. Game thread.
+struct Presses {
+    uint32_t    asked = 0;
+    uint32_t    refused = 0;
+    const char* why = nullptr;
+};
+Presses Seen();
 
 }  // namespace ui::ping_key

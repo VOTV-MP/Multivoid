@@ -62,5 +62,10 @@ const Marks& Current();
 // For drills: the asks refused for `why` this session, and the point of `slot`'s live mark (false when it has none).
 uint32_t Refused(Refusal why);
 bool LiveAt(int slot, float out[3]);
+// For drills: how `slot`'s last ended mark ended and its age then; false when none has ended since the process began.
+bool LastEnd(int slot, const char*& cause, float& ageSec);
+
+// The key the ping.key row names now, as a Windows key code; 0 = no key. Any thread.
+int KeyVk();
 
 }  // namespace coop::ping

@@ -28,6 +28,8 @@
 #include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/netstats_drill.h"
 #include "coop/dev/voice_lines_drill.h"
+#include "coop/dev/ping_drill.h"
+#include "coop/dev/ping_perf.h"
 #include "coop/dev/world_rules_drill.h"
 #include "coop/dev/offline_drill.h"
 #include "coop/dev/pause_players_drill.h"
@@ -43,8 +45,8 @@ namespace coop::rig_ready {
 // body drill, the connection words drill (peer-world-ready), the solo tilde drill (solo-world), the offline drill (joined), the
 // Players page drill (hosting, joined), the mod settings drill's server arm (hosting, joined), the F1 tour (hosting, joined), the
 // F1 search drill (hosting, joined, solo-world), the hint feed drill (solo-world, hosting, joined), the network stats drill
-// (hosting, joined), the voice lines drill (hosting, joined), the rules window drill (hosting, joined, peer-world-ready) and the
-// join cover drill (joined), called directly (test code), and then the milestone list.
+// (hosting, joined), the voice lines drill (hosting, joined), the rules window drill (hosting, joined, peer-world-ready), the ping
+// drill and its measure (hosting, joined) and the join cover drill (joined), called directly (test code), then the list.
 //
 // The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
 // world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.
@@ -76,6 +78,8 @@ inline void Say(const char* milestone) {
     coop::dev::world_rules_drill::OnMilestone(milestone);
     coop::dev::join_cover_drill::OnMilestone(milestone);
     coop::dev::join_resend_drill::OnMilestone(milestone);
+    coop::dev::ping_drill::OnMilestone(milestone);
+    coop::dev::ping_perf::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -98,6 +102,8 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::world_rules_drill::OnMilestone(milestone);
     coop::dev::join_cover_drill::OnMilestone(milestone);
     coop::dev::join_resend_drill::OnMilestone(milestone);
+    coop::dev::ping_drill::OnMilestone(milestone);
+    coop::dev::ping_perf::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

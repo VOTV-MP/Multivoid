@@ -2,6 +2,10 @@
 // ping, so the drill's check of that piece must FAIL. Included by config_registry_rows_dev_siblings.inc, so it keeps its place
 // in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
+CFG_FLAG(ping_drill, "ping_drill", "dev", false, "VOTVCOOP_PING_DRILL",
+    "[dev] Two players: a ping both ways, the host's refusals, the mark on screen, the key and its gates, the mark's ends.")
+CFG_FLAG(ping_perf, "ping_perf", "dev", false, "VOTVCOOP_PING_PERF",
+    "[dev] Two players: idle, then a ping a cooldown from each, to read the perf probe's ping buckets (needs perf_probe).")
 CFG_FLAG(ping_broadcast_off, "ping_broadcast_off", "dev", false, "VOTVCOOP_PING_BROADCAST_OFF",
     "[dev] The ping drill's red: the host applies a ping and sends no Ping to the clients, so the client's wait for its own mark "
     "must FAIL.")

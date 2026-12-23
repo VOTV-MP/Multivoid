@@ -1,7 +1,8 @@
 // coop/dev/mod_settings_drill_binds.cpp -- the mod-settings drill's binds arm: in the main menu, the drill presses Settings and the
-// settings screen's Binds button with posted mouse messages, gives the push-to-talk row of the mod's voice keys a key, presses its
-// reset, the game's own Reset and the Binds screen's Back, and says whether the game's input mappings stayed as they were and the
-// script-gate hold of the screen was given back. The pause flavour (mod_settings_drill=binds_pause) runs the same legs from the
+// settings screen's Binds button with posted mouse messages, gives the push-to-talk row of the mod's keys a key and presses its
+// reset, gives the ping's row push to talk's key (refused) and a free one (taken) and resets it, then presses the game's own
+// Reset and the Binds screen's Back, and says whether the game's input mappings stayed as they were and the script-gate hold
+// of the screen was given back. The pause flavour (mod_settings_drill=binds_pause) runs the same legs from the
 // pause menu of a gameplay world, which the player's Escape event opens, and ends on Back, Binds again and a posted Escape: the
 // game's Back leaves the menu's widgetEnter null, so that Escape reaches the menu's own resume and closes the pause menu with the
 // switcher still on the Binds page. Run lines (mp.py), config keys as the ini's: the main flavour is `menudrill --config
@@ -16,6 +17,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
+#include "coop/input/key_token.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/mod_settings/mod_settings.h"
@@ -73,7 +75,7 @@ constexpr const wchar_t* kGameResetHandler =
     L"BndEvt__ui_keybinds_button_reset_K2Node_ComponentBoundEvent_1_OnButtonClickedEvent__DelegateSignature";
 
 // What the drill presses, in this order.
-enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back, SettingsBack };
+enum class Press { Settings, Binds, Ptt, PttReset, PingOwned, Ping, PingReset, GameReset, Back, SettingsBack };
 
 enum class Step { WaitReady, WaitMenu, Aim, Hold, Down, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
 
@@ -92,6 +94,9 @@ const char* PressName(Press p) {
     case Press::Binds:     return "the settings screen's Binds button";
     case Press::Ptt:       return "the push-to-talk row's key button";
     case Press::PttReset:  return "the push-to-talk row's reset button";
+    case Press::PingOwned:
+    case Press::Ping:      return "the ping row's key button";
+    case Press::PingReset: return "the ping row's reset button";
     case Press::GameReset: return "the game's own Reset button";
     case Press::Back:      return "the Binds screen's Back button";
     case Press::SettingsBack: return "the settings screen's Back button";
@@ -116,9 +121,12 @@ const char* StepWaits(Step s, Press p) {
     case Step::Effect:
         switch (p) {
         case Press::Settings:  return "the settings screen to be shown and given the sections";
-        case Press::Binds:     return "the Binds screen to open, take the hold and list the voice rows";
+        case Press::Binds:     return "the Binds screen to open, take the hold and list the key rows";
         case Press::Ptt:       return "the row to be armed";
         case Press::PttReset:  return "the row's reset to be taken by the mod";
+        case Press::PingOwned:
+        case Press::Ping:      return "the ping row to be armed";
+        case Press::PingReset: return "the ping row's reset to be taken by the mod";
         case Press::GameReset: return "the game's gen() to rebuild the list";
         case Press::Back:      return "the Binds screen's Back handler to fire";
         case Press::SettingsBack: return "the menu's switcher to show the main menu page";
@@ -127,13 +135,13 @@ const char* StepWaits(Step s, Press p) {
     return "?";
 }
 
-// The four voice keys, as the config held them: written back before the verdict, so the install is as the drill found it.
+// The mod's keys, as the config held them: written back before the verdict, so the install is as the drill found it.
 struct KeyRow {
     const CR::StringRow* row;
     std::string          token;
 };
 KeyRow g_keys[] = {{&CR::rows::voice_ptt_key, {}}, {&CR::rows::voice_radio_ptt_key, {}}, {&CR::rows::voice_whisper_key, {}},
-                   {&CR::rows::voice_mute_key, {}}};
+                   {&CR::rows::voice_mute_key, {}}, {&CR::rows::ping_key, {}}};
 
 // Game thread only: OnFrameTail is the pump's.
 Step      g_step = Step::WaitReady;
@@ -148,6 +156,9 @@ bool      g_escapeLeg = false;     // the last leg: Binds opened again and left 
 int       g_settleTicks = 0;
 unsigned  g_vk = 'K';              // the key given to the push-to-talk row
 std::string g_want = "K";          // its token
+unsigned  g_pingVk = 'J';          // the free key given to the ping's row
+std::string g_pingWant = "J";      // its token
+std::string g_pingBefore;          // what the ping's row held before the key it must refuse
 MS::BindsCounts g_before;          // the events seen when the press was posted
 uint32_t  g_fillBefore = 0;        // the settings screen's fills when the press was posted: Settings opened again is a new one
 std::vector<IS::KeyUse> g_maps;    // the game's input mappings before the first capture
@@ -214,6 +225,9 @@ void* TargetOf(Press p) {
     case Press::Binds:     return NS::DonorField(MS::Screen(), kBindsButton);
     case Press::Ptt:       return MS::BindsButton(CR::rows::voice_ptt_key.row);
     case Press::PttReset:  return MS::BindsResetButton(CR::rows::voice_ptt_key.row);
+    case Press::PingOwned:
+    case Press::Ping:      return MS::BindsButton(CR::rows::ping_key.row);
+    case Press::PingReset: return MS::BindsResetButton(CR::rows::ping_key.row);
     case Press::GameReset: return NS::DonorField(MS::BindsScreen(), kResetButton);
     case Press::Back:      return NS::DonorField(MS::BindsScreen(), kBackButton);
     case Press::SettingsBack: return NS::DonorField(MS::Screen(), kBackButton);
@@ -247,57 +261,52 @@ void SayPlace(void* button, const RECT& client) {
     UE_LOGI("rig: SHOT binds-reset");
 }
 
-// The key event, judged at once, the game's mappings first: a body of the game's own that ran on our row is the failure the refusal
-// exists to prevent, whatever else the row shows.
-void JudgeKey() {
+// What a key or a reset has left on `row`, judged at once, the game's mappings first: a body of the game's own that ran on our
+// row is the failure the refusal exists to prevent, whatever else the row shows. Then the config holds `want` and the row shows
+// it, and the drill goes on to `next`.
+void JudgeRow(const CR::StringRow& row, const std::string& want, const char* after, Press next) {
     std::vector<IS::KeyUse> now;
     if (!IS::ReadMappings(now)) {
-        Finish(RV::Outcome::Invalid, "the game's input mappings could not be read after the key");
+        FinishF(RV::Outcome::Invalid, "the game's input mappings could not be read after %s", after);
         return;
     }
     if (!SameMappings(g_maps, now)) {
-        FinishF(RV::Outcome::Fail, "the game's input mappings changed after the key %s was given to the voice row (%zu rows before, %zu after)",
-                g_want.c_str(), g_maps.size(), now.size());
+        FinishF(RV::Outcome::Fail, "the game's input mappings changed after %s (%zu rows before, %zu after)", after, g_maps.size(),
+                now.size());
         return;
     }
-    const std::string held = CF::ResolveString(CR::rows::voice_ptt_key);
-    if (held != g_want) {
-        FinishF(RV::Outcome::Fail, "the config holds '%s' for voice.ptt_key after the key %s", held.c_str(), g_want.c_str());
+    const std::string held = CF::ResolveString(row);
+    if (held != want) {
+        FinishF(RV::Outcome::Fail, "the config holds '%s' for %s after %s, wanted '%s'", held.c_str(), row.row->key, after,
+                want.c_str());
         return;
     }
     std::wstring shown;
-    if (!MS::BindsShownKey(CR::rows::voice_ptt_key.row, shown) || shown != Wide(g_want)) {
-        FinishF(RV::Outcome::Fail, "the push-to-talk row shows '%ls' after the key %s", shown.c_str(), g_want.c_str());
+    if (!MS::BindsShownKey(row.row, shown) || shown != Wide(want)) {
+        FinishF(RV::Outcome::Fail, "the row of %s shows '%ls' after %s, wanted '%s'", row.row->key, shown.c_str(), after,
+                want.c_str());
         return;
     }
-    UE_LOGI("%s: binds: the key %s was taken: config '%s', row '%ls', the game's %zu mappings unchanged", kTag, g_want.c_str(),
-            held.c_str(), shown.c_str(), now.size());
-    Next(Press::PttReset);
+    UE_LOGI("%s: binds: after %s: config '%s', row '%ls', the game's %zu mappings unchanged", kTag, after, held.c_str(),
+            shown.c_str(), now.size());
+    Next(next);
 }
 
-void JudgeReset() {
-    std::vector<IS::KeyUse> now;
-    if (!IS::ReadMappings(now)) {
-        Finish(RV::Outcome::Invalid, "the game's input mappings could not be read after the row's reset");
+std::string DefaultOf(const CR::StringRow& row) { return row.row->defS ? row.row->defS : ""; }
+
+// The key event of an armed row, by the press that armed it.
+void JudgeKey() {
+    switch (g_press) {
+    case Press::PingOwned:
+        JudgeRow(CR::rows::ping_key, g_pingBefore, "push to talk's key was given to the ping's row", Press::Ping);
+        return;
+    case Press::Ping:
+        JudgeRow(CR::rows::ping_key, g_pingWant, "a free key was given to the ping's row", Press::PingReset);
+        return;
+    default:
+        JudgeRow(CR::rows::voice_ptt_key, g_want, "a key was given to the push-to-talk row", Press::PttReset);
         return;
     }
-    if (!SameMappings(g_maps, now)) {
-        Finish(RV::Outcome::Fail, "the game's input mappings changed after the row's reset");
-        return;
-    }
-    const std::string want = CR::rows::voice_ptt_key.row->defS ? CR::rows::voice_ptt_key.row->defS : "";
-    const std::string held = CF::ResolveString(CR::rows::voice_ptt_key);
-    std::wstring shown;
-    if (held != want) {
-        FinishF(RV::Outcome::Fail, "after the row's reset the config holds '%s' for voice.ptt_key, wanted '%s'", held.c_str(), want.c_str());
-        return;
-    }
-    if (!MS::BindsShownKey(CR::rows::voice_ptt_key.row, shown) || shown != Wide(want)) {
-        FinishF(RV::Outcome::Fail, "after the row's reset the push-to-talk row shows '%ls', wanted '%s'", shown.c_str(), want.c_str());
-        return;
-    }
-    UE_LOGI("%s: binds: the row's reset took it back to '%s'", kTag, held.c_str());
-    Next(Press::GameReset);
 }
 
 // What a press has led to, read each tick; Wait until it has.
@@ -315,19 +324,19 @@ void Effect() {
 
     case Press::Binds:
         if (const char* failure = MS::BindsFailure()) {
-            FinishF(RV::Outcome::Fail, "the Binds screen was opened and the voice rows were not built: %s", failure);
+            FinishF(RV::Outcome::Fail, "the Binds screen was opened and the key rows were not built: %s", failure);
             return;
         }
         if (seen.opened <= g_before.opened || !MS::BindsListed()) return;
         if (seen.holds <= g_before.holds || !MS::BindsHeld()) {
-            Finish(RV::Outcome::Fail, "the Binds screen listed the voice rows and the script-gate hold was not taken");
+            Finish(RV::Outcome::Fail, "the Binds screen listed the key rows and the script-gate hold was not taken");
             return;
         }
         if (!IS::ReadMappings(g_maps)) {
             Finish(RV::Outcome::Invalid, "the game's input mappings could not be read before the key");
             return;
         }
-        UE_LOGI("%s: binds: the Binds screen %p lists the voice rows, the hold is taken; the game holds %zu input mappings", kTag,
+        UE_LOGI("%s: binds: the Binds screen %p lists the key rows, the hold is taken; the game holds %zu input mappings", kTag,
                 MS::BindsScreen(), g_maps.size());
         if (!g_escapeLeg) {
             Next(Press::Ptt);
@@ -365,21 +374,28 @@ void Effect() {
         return;
 
     case Press::Ptt:
+    case Press::PingOwned:
+    case Press::Ping:
         Go(Step::WaitArmed);
         return;
 
     case Press::PttReset:
         if (seen.resets <= g_before.resets) return;
-        JudgeReset();
+        g_pingBefore = CF::ResolveString(CR::rows::ping_key);
+        JudgeRow(CR::rows::voice_ptt_key, DefaultOf(CR::rows::voice_ptt_key), "the push-to-talk row's reset", Press::PingOwned);
         return;
 
+    case Press::PingReset:
+        if (seen.resets <= g_before.resets) return;
+        JudgeRow(CR::rows::ping_key, DefaultOf(CR::rows::ping_key), "the ping row's reset", Press::GameReset);
+        return;
     case Press::GameReset:
         if (seen.gens <= g_before.gens) return;
         if (!MS::BindsListed()) {
-            Finish(RV::Outcome::Fail, "the game's own Reset rebuilt its list and the voice rows are not in it");
+            Finish(RV::Outcome::Fail, "the game's own Reset rebuilt its list and the key rows are not in it");
             return;
         }
-        UE_LOGI("%s: binds: the game's own Reset rebuilt the list and the voice rows are listed again", kTag);
+        UE_LOGI("%s: binds: the game's own Reset rebuilt the list and the key rows are listed again", kTag);
         Next(Press::Back);
         return;
 
@@ -426,9 +442,10 @@ void JudgeEscape() {
     }
     if (g_pause) UE_LOGI("%s: binds: the pause menu closed and the hold was given back by the menu's resume", kTag);
     Finish(RV::Outcome::Pass,
-           "the voice rows were listed in the game's Binds screen under the script-gate hold; a key given to the push-to-talk "
+           "the key rows were listed in the game's Binds screen under the script-gate hold; a key given to the push-to-talk "
            "row reached the config and the row and left the game's input mappings as they were; the row's reset took it back to "
-           "its default; the game's own Reset left the rows listed; Back and Escape each gave the hold back");
+           "its default; the ping's row refused push to talk's key, took a free one and was reset; the game's own Reset left the "
+           "rows listed; Back and Escape each gave the hold back");
 }
 
 void Tick() {
@@ -471,6 +488,10 @@ void Tick() {
         if (g_keys[0].token == "K") {
             g_vk = 'L';
             g_want = "L";
+        }
+        if (g_keys[4].token == g_pingWant) {
+            g_pingVk = 'N';
+            g_pingWant = "N";
         }
         std::vector<IS::KeyUse> probe;
         if (!IS::ReadMappings(probe)) {
@@ -516,7 +537,7 @@ void Tick() {
             }
             g_classChecked = true;
         }
-        if (g_press == Press::Ptt || g_press == Press::PttReset) {
+        if (g_press >= Press::Ptt && g_press <= Press::PingReset) {   // the rows of ours
             const char* why = "";
             const Pace pace = scroll::ToTop(MS::BindsScroll(), w, g_scrolled, PressName(g_press), why);
             if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
@@ -596,11 +617,15 @@ void Tick() {
         // The game's own handler of the row's button names the row the screen waits on: the key goes to it.
         void* active = NS::DonorField(MS::BindsScreen(), L"activeBind");
         if (!active || NS::DonorField(active, L"button_bind") != g_target) return;
-        if (!GW::PostKeyPress(g_vk)) {
+        const unsigned vk = g_press == Press::PingOwned ? static_cast<unsigned>(coop::input::key_token::KeyOfToken(
+                                                          CF::ResolveString(CR::rows::voice_ptt_key), 'G'))
+                            : g_press == Press::Ping ? g_pingVk
+                                                     : g_vk;
+        if (!GW::PostKeyPress(vk)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post the key to");
             return;
         }
-        UE_LOGI("%s: binds: the push-to-talk row is armed; the key %s was posted", kTag, g_want.c_str());
+        UE_LOGI("%s: binds: %s armed its row; the key 0x%02X was posted", kTag, PressName(g_press), vk);
         g_before = MS::BindsSeen();
         Go(Step::WaitKey);
         return;

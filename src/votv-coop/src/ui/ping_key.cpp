@@ -7,9 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/input/input_owner.h"
-#include "coop/input/key_token.h"
 #include "ui/overlay_hotkeys.h"
-#include "ui/window_filter.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -45,43 +43,46 @@ int PressedVk(unsigned msg, uintptr_t wParam, intptr_t lParam) {
 // The ping's key when this message is its press and a session runs (no line is said without one), else 0.
 int OwnPress(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     const int vk = PressedVk(msg, wParam, lParam);
-    if (vk == 0 || vk != KeyVk() || !coop::chat_sync::SessionActive()) return 0;
+    if (vk == 0 || vk != coop::ping::KeyVk() || !coop::chat_sync::SessionActive()) return 0;
     return vk;
+}
+
+Presses g_seen;
+
+// Counted and said; `how` stands before the words in the line alone.
+void Refuse(const char* why, const char* how = "") {
+    ++g_seen.refused;
+    g_seen.why = why;
+    UE_LOGI("ping: key refused: %s%s", how, why);
 }
 
 // What keeps a press from pinging, or null. A surface of the game's holds modifiers and F keys too, so it is asked whole;
 // the rest are the chat key's gates.
-const char* Gate(int vk) {
+const char* Gate(int vk, ChatGate chatGate) {
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::ping_gate_off);  // [dev] red
     if (s_off) return nullptr;
     if (coop::input::input_owner::InterfaceOwnsInput()) return "a game interface holds input";
-    return ui::window_filter::OpenGate(static_cast<unsigned>(vk), false);
+    return chatGate(static_cast<unsigned>(vk), false);
 }
 
 }  // namespace
 
-int KeyVk() {
-    return coop::input::key_token::KeyOfToken(coop::config::ResolveString(coop::config_registry::rows::ping_key));
-}
 
-void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, ChatGate chatGate) {
     const int vk = OwnPress(msg, wParam, lParam);
     if (vk == 0) return;
     // A key two things hold is the other one's: the voice keys are asked before the ping.
     const auto held = ui::overlay_hotkeys::FunctionOnKey(static_cast<uint16_t>(vk), 0);
-    if (held != ui::overlay_hotkeys::Function::Ping) {
-        UE_LOGI("ping: key refused: held by %s", ui::overlay_hotkeys::Name(held));
-        return;
-    }
-    if (const char* why = Gate(vk)) {
-        UE_LOGI("ping: key refused: %s", why);
-        return;
-    }
+    if (held != ui::overlay_hotkeys::Function::Ping) return Refuse(ui::overlay_hotkeys::Name(held), "held by ");
+    if (const char* why = Gate(vk, chatGate)) return Refuse(why);
+    ++g_seen.asked;
     coop::ping::Ask();
 }
 
 void OnKeyTaken(unsigned msg, uintptr_t wParam, intptr_t lParam, const char* holder) {
-    if (OwnPress(msg, wParam, lParam) != 0) UE_LOGI("ping: key refused: held by %s", holder);
+    if (OwnPress(msg, wParam, lParam) != 0) Refuse(holder, "held by ");
 }
+
+Presses Seen() { return g_seen; }
 
 }  // namespace ui::ping_key

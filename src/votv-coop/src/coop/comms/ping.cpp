@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/perf_probe.h"
+#include "coop/input/key_token.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
@@ -64,6 +65,12 @@ struct Live {
 Live  g_live[coop::players::kMaxPeers];
 Marks g_marks;
 
+struct Ended {
+    const char* cause = nullptr;
+    float       ageSec = 0.f;
+};
+Ended g_ended[coop::players::kMaxPeers];  // each slot's last mark's end, for the drills
+
 uint64_t Now() { return ::GetTickCount64(); }
 float AgeSec(const Live& l, uint64_t now) { return static_cast<float>(now - l.startMs) / 1000.f; }
 
@@ -77,7 +84,8 @@ bool PointOk(const float at[3]) {
 void End(int slot, const char* cause) {
     Live& l = g_live[slot];
     if (!l.on) return;
-    UE_LOGI("ping: mark of slot %d ended: %s at %.2f s", slot, cause, AgeSec(l, Now()));
+    g_ended[slot] = Ended{cause, AgeSec(l, Now())};
+    UE_LOGI("ping: mark of slot %d ended: %s at %.2f s", slot, cause, g_ended[slot].ageSec);
     l = Live{};
 }
 
@@ -278,6 +286,17 @@ bool LiveAt(int slot, float out[3]) {
     out[0] = g_live[slot].at.X;
     out[1] = g_live[slot].at.Y;
     out[2] = g_live[slot].at.Z;
+    return true;
+}
+
+int KeyVk() {
+    return coop::input::key_token::KeyOfToken(coop::config::ResolveString(coop::config_registry::rows::ping_key));
+}
+
+bool LastEnd(int slot, const char*& cause, float& ageSec) {
+    if (slot < 0 || slot >= coop::players::kMaxPeers || !g_ended[slot].cause) return false;
+    cause = g_ended[slot].cause;
+    ageSec = g_ended[slot].ageSec;
     return true;
 }
 
