@@ -1,0 +1,139 @@
+// coop/content_fetch/fetch_serve.cpp -- see fetch_serve.h.
+
+#include "fetch_serve.h"
+
+#include <algorithm>
+#include <iterator>
+
+namespace coop::content_fetch {
+
+void FetchServe::Deny_(int slot, const FileKey& file, DenyWhy why) {
+    ++denied_[static_cast<size_t>(why)];
+    if (!mute_ && calls_.deny) calls_.deny(slot, file.kind, file.id, why);
+}
+
+FetchServe::Answer FetchServe::OnWant(int slot, uint8_t kind, const Id& id) {
+    if (!Valid_(slot)) return Answer::NotAPeer;
+    if (!calls_.known || !calls_.known(kind)) return Answer::UnknownKind;
+    Slot& s = slots_[slot];
+    const FileKey file{kind, id};
+    const bool queued = std::any_of(s.queue.begin(), s.queue.end(), [&file](const Waiting& w) { return w.file == file; });
+    if (queued || std::find(s.flying.begin(), s.flying.end(), file) != s.flying.end()) return Answer::Duplicate;
+    if (s.queue.size() >= kQueuePerSlot) return Answer::QueueFull;
+    const Given given = calls_.bytesOf(kind, id);
+    if (!given.bytes) {
+        Deny_(slot, file, given.source == Source::NoLongerKept ? DenyWhy::NoLongerKept : DenyWhy::NeverAnnounced);
+        return Answer::Denied;
+    }
+    s.queue.push_back(Waiting{file, s.sent.count(file) != 0});
+    return Answer::Queued;
+}
+
+// A token back for each kRepeatRefillMs since the last one, up to the burst.
+void FetchServe::Refill_(Slot& s, uint64_t nowMs) {
+    if (s.refillAt == 0 || nowMs <= s.refillAt) return;
+    const uint64_t back = (nowMs - s.refillAt) / kRepeatRefillMs;
+    if (back == 0) return;
+    s.tokens = static_cast<uint32_t>(std::min<uint64_t>(kRepeatBurst, s.tokens + back));
+    s.refillAt = s.tokens >= kRepeatBurst ? 0 : s.refillAt + back * kRepeatRefillMs;
+}
+
+void FetchServe::Remember_(Slot& s, const FileKey& file) {
+    if (s.sent.size() >= kSentMax) {
+        for (auto it = s.sent.begin(); it != s.sent.end();)
+            it = calls_.bytesOf(it->kind, it->id).bytes ? std::next(it) : s.sent.erase(it);
+    }
+    s.sent.insert(file);
+}
+
+void FetchServe::Serve_(int slot, uint64_t nowMs) {
+    Slot& s = slots_[slot];
+    while (!s.queue.empty() && s.flying.size() < static_cast<size_t>(kStreamsPerSlot)) {
+        auto pick = std::find_if(s.queue.begin(), s.queue.end(), [](const Waiting& w) { return !w.repeat; });
+        if (pick == s.queue.end()) {
+            if (s.tokens == 0) return;
+            pick = s.queue.begin();
+        }
+        const Waiting next = *pick;
+        const Given given = calls_.bytesOf(next.file.kind, next.file.id);
+        if (!given.bytes) {
+            s.queue.erase(pick);
+            Deny_(slot, next.file, given.source == Source::NeverAnnounced ? DenyWhy::NeverAnnounced : DenyWhy::NoLongerKept);
+            continue;
+        }
+        if (!calls_.allows(nowMs, slot, next.file.kind, next.file.id, given.bytes->size())) return;
+        s.queue.erase(pick);
+        s.flying.push_back(next.file);
+        if (!calls_.start(slot, s.epoch, next.file.kind, next.file.id, given.bytes)) {
+            s.flying.pop_back();
+            Deny_(slot, next.file, DenyWhy::SendFailed);
+            continue;
+        }
+        calls_.spend(nowMs, slot, next.file.kind, next.file.id, given.bytes->size());
+        Remember_(s, next.file);
+        if (next.repeat) {
+            --s.tokens;
+            if (s.refillAt == 0) s.refillAt = nowMs;
+        }
+    }
+}
+
+void FetchServe::Tick(uint64_t nowMs) {
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+        Refill_(slots_[slot], nowMs);
+        Serve_(slot, nowMs);
+    }
+}
+
+void FetchServe::StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& id, bool delivered) {
+    if (!Valid_(slot) || slots_[slot].epoch != epoch) return;   // the occupant left: nobody is owed an end
+    Slot& s = slots_[slot];
+    const FileKey file{kind, id};
+    const auto it = std::find(s.flying.begin(), s.flying.end(), file);
+    if (it == s.flying.end()) return;
+    s.flying.erase(it);
+    if (!delivered) Deny_(slot, file, DenyWhy::SendFailed);   // no other end of the ask is on the wire
+}
+
+bool FetchServe::IsServing(uint8_t kind, const Id& id) const {
+    const FileKey file{kind, id};
+    for (const Slot& s : slots_) {
+        if (std::find(s.flying.begin(), s.flying.end(), file) != s.flying.end()) return true;
+        if (std::any_of(s.queue.begin(), s.queue.end(), [&file](const Waiting& w) { return w.file == file; })) return true;
+    }
+    return false;
+}
+
+void FetchServe::PeerLeft(int slot) {
+    if (!Valid_(slot)) return;
+    Slot& s = slots_[slot];
+    const uint32_t epoch = s.epoch + 1;
+    s = Slot{};
+    s.epoch = epoch;
+}
+
+void FetchServe::WorldChange() {
+    for (Slot& s : slots_) {
+        s.sent.clear();
+        s.tokens = kRepeatBurst;
+        s.refillAt = 0;
+    }
+}
+
+void FetchServe::Disconnect() {
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) PeerLeft(slot);
+}
+
+size_t FetchServe::Queued(int slot) const { return Valid_(slot) ? slots_[slot].queue.size() : 0; }
+
+int FetchServe::InFlight(int slot) const { return Valid_(slot) ? static_cast<int>(slots_[slot].flying.size()) : 0; }
+
+uint32_t FetchServe::Denials(DenyWhy why) const { return denied_[static_cast<size_t>(why)]; }
+
+uint32_t FetchServe::DenialsOwed() const {
+    uint32_t n = 0;
+    for (const uint32_t d : denied_) n += d;
+    return n;
+}
+
+}  // namespace coop::content_fetch

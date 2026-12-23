@@ -1,0 +1,227 @@
+// coop/content_fetch/content_fetch.cpp -- the one instance of the module (see coop/content_fetch/content_fetch.h): the
+// session, what the content policy lets this client do, the host's sender and upload share, and the transfer line.
+
+#include "coop/content_fetch/content_fetch.h"
+
+#include "fetch_serve.h"
+#include "fetch_sink.h"
+#include "fetch_table.h"
+
+#include "coop/content_budget/content_budget.h"
+#include "coop/content_policy/policy.h"
+#include "coop/content_policy/transfer_hud.h"
+#include "coop/net/bulk/bulk_send.h"
+#include "coop/net/bulk/file_type.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/refusal_tally.h"
+#include "coop/net/session.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/world_identity.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstring>
+#include <vector>
+
+namespace coop::content_fetch {
+namespace {
+
+namespace B = coop::net::bulk;
+namespace CP = coop::content_policy;
+namespace Budget = coop::content_budget;
+
+std::atomic<coop::net::Session*> g_session{nullptr};
+KindRows   g_kinds;
+FetchTable g_table;
+FetchServe g_serve;
+FileSink   g_sink{g_table, g_kinds};
+Wire       g_wire;                        // game thread
+coop::net::RefusalTally g_tally{"content_fetch"};   // game thread
+uint32_t   g_published = 0;               // the counts' revision the transfer line was last told
+bool       g_worldListening = false;
+
+void Note(int slot, const char* why) {
+    g_tally.Note(static_cast<uint8_t>(slot < 0 ? 0 : slot), why, coop::net::RefusalTally::Clock::now());
+}
+
+Gates GatesNow() {
+    Gates gates;
+    for (uint8_t k = 0; k < std::min<size_t>(CP::kKindCount, kMaxKinds); ++k) {
+        const CP::Kind kind = static_cast<CP::Kind>(k);
+        if (CP::MayShow(kind)) gates.show |= static_cast<uint8_t>(1u << k);
+        if (CP::MayFetch(kind)) gates.fetch |= static_cast<uint8_t>(1u << k);
+    }
+    return gates;
+}
+
+// The transfer line follows the counts of the kinds the policy knows.
+void Publish() {
+    const uint32_t revision = g_table.CountsRevision();
+    if (revision == g_published) return;
+    g_published = revision;
+    for (uint8_t k = 0; k < std::min<size_t>(CP::kKindCount, kMaxKinds); ++k) {
+        if (!g_kinds.Find(k)) continue;
+        const Counts c = g_table.CountsOf(k);
+        CP::transfer_hud::Progress p;
+        p.total = c.asked;
+        p.done = c.landed;
+        p.failed = c.failed;
+        p.bytesTotal = c.bytesAsked;
+        p.bytesDone = c.bytesLanded;
+        CP::transfer_hud::Update(static_cast<CP::Kind>(k), p);
+    }
+}
+
+bool SendWant(uint8_t kind, const Id& id) {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    return s && g_wire.want && g_wire.want(*s, kind, id);
+}
+
+Landed LandProduct(uint8_t kind, const Id& id, void* product) {
+    const KindRow* const row = g_kinds.Find(kind);
+    return row ? row->land(id, product) : Landed::Refuse;
+}
+
+// ---- the host's side ----
+
+Budget::ItemKey ItemOf(uint8_t kind, const Id& id) {
+    Budget::ItemKey item{static_cast<uint16_t>(Budget::kFileFamily + kind), 0};
+    std::memcpy(&item.key, id.data(), sizeof(item.key));
+    return item;
+}
+
+bool StartStream(int slot, uint32_t epoch, uint8_t kind, const Id& id, const B::BytesPtr& bytes) {
+    B::FileMeta meta;
+    meta.kind = kind;
+    std::memcpy(meta.id, id.data(), id.size());
+    uint8_t wire[B::kMetaBytes];
+    B::EncodeFileMeta(meta, wire);
+    B::SendOptions opts;
+    opts.onEnd = [slot, epoch, kind, id](B::Handle, const B::SendStatus& status) {
+        g_serve.StreamEnded(slot, epoch, kind, id, status.state == B::SendState::Done);
+    };
+    return B::Send(slot, B::kTypeFile, wire, bytes, opts).Valid();
+}
+
+FetchServe::Calls HostCalls() {
+    FetchServe::Calls calls;
+    calls.known = [](uint8_t kind) { return g_kinds.Find(kind) != nullptr; };
+    calls.bytesOf = [](uint8_t kind, const Id& id) {
+        const KindRow* const row = g_kinds.Find(kind);
+        return row ? row->bytesOf(id) : Given{};
+    };
+    calls.deny = [](int slot, uint8_t kind, const Id& id, DenyWhy why) {
+        coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+        if (s && s->connected() && g_wire.deny) g_wire.deny(*s, slot, kind, id, why);
+    };
+    calls.allows = [](uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes) {
+        return Budget::Allows(nowMs, ItemOf(kind, id), slot, bytes);
+    };
+    calls.spend = [](uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes) {
+        Budget::Spend(nowMs, ItemOf(kind, id), slot, bytes, false);   // one peer's: the file is not busy for the others
+    };
+    calls.start = &StartStream;
+    return calls;
+}
+
+// ---- each tick ----
+
+void TellEnds() {
+    static std::vector<Event> events;   // game thread; kept so the steady state allocates nothing
+    events.clear();
+    g_table.Collect(events);
+    for (const Event& e : events) {
+        if (e.what == Told::Unasked) Note(0, e.rule);
+        const KindRow* const row = g_kinds.Find(e.kind);
+        if (row && row->told) row->told(e.what, e.id, e.rule);
+    }
+    uint8_t stopped = 0;
+    while (g_table.TakeStopped(stopped))
+        UE_LOGW("content_fetch: %u files of kind %u were refused -- the kind asks for nothing more on this connection",
+                static_cast<unsigned>(FetchTable::kRefusedPerKind), static_cast<unsigned>(stopped));
+    if (g_table.TakeBoundReached())
+        UE_LOGW("content_fetch: custom content from this host reached %llu MB -- the rest is not downloaded",
+                static_cast<unsigned long long>(FetchTable::kChargeBound >> 20));
+}
+
+void OnWorldChange() noexcept {
+    g_table.WorldChange();
+    g_serve.WorldChange();
+    Publish();
+}
+
+}  // namespace
+
+void Register(const KindRow& row) {
+    if (!g_kinds.Set(row)) {
+        UE_LOGE("content_fetch: kind %u did not register (taken, out of range or incomplete)", static_cast<unsigned>(row.number));
+        return;
+    }
+    g_table.SetKind(row.number, row.largest);
+}
+
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (!B::RegisterType(B::FileSpec(&g_sink))) UE_LOGE("content_fetch: the File type did not register -- no file can cross");
+    g_serve.SetCalls(HostCalls());
+    RunSelftest();
+}
+
+void SetWire(const Wire& wire) { g_wire = wire; }
+
+void Tick() {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s) return;
+    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    const uint64_t now = coop::net::NowMs();
+    TellEnds();
+    if (s->role() == coop::net::Role::Host) g_serve.Tick(now);
+    else if (s->connected()) g_table.Pump(now, GatesNow(), &SendWant);
+    g_table.Land(GatesNow(), &LandProduct);
+    Publish();
+    g_tally.Flush(coop::net::RefusalTally::Clock::now());
+}
+
+void OnPeerLeft(int slot) { g_serve.PeerLeft(slot); }
+
+void OnDisconnect() {
+    g_table.Disconnect();
+    g_serve.Disconnect();
+    Publish();
+}
+
+void Need(uint8_t kind, const Id& id, uint32_t bytes) {
+    const FetchTable::Needed needed = g_table.Need(kind, id, bytes);
+    if (needed == FetchTable::Needed::Full) Note(0, "a file wanted past the table's size");
+    if (needed == FetchTable::Needed::Oversize) Note(0, "a file announced empty or past its kind's largest");
+}
+
+void Announced(uint8_t kind, const Id& id, uint32_t bytes) {
+    const FetchTable::Needed needed = g_table.Announced(kind, id, bytes);
+    if (needed == FetchTable::Needed::Full) Note(0, "a file wanted past the table's size");
+    if (needed == FetchTable::Needed::Oversize) Note(0, "a file announced empty or past its kind's largest");
+}
+
+void Forget(uint8_t kind, const Id& id) { g_table.Forget(kind, id); }
+void RoomCame(uint8_t kind) { g_table.RoomCame(kind); }
+bool Refused(uint8_t kind, const Id& id) { return g_table.Refused(kind, id); }
+Counts CountsOf(uint8_t kind) { return g_table.CountsOf(kind); }
+
+void OnWant(int slot, uint8_t kind, const Id& id) {
+    switch (g_serve.OnWant(slot, kind, id)) {
+    case FetchServe::Answer::Duplicate:   Note(slot, "a second ask for a file already queued or on its way to this peer"); break;
+    case FetchServe::Answer::QueueFull:   Note(slot, "an ask past the peer's queue"); break;
+    case FetchServe::Answer::UnknownKind: Note(slot, "an ask for a file of a kind nobody registered"); break;
+    case FetchServe::Answer::Denied:      Note(slot, "an ask for a file the host does not give out"); break;
+    case FetchServe::Answer::Queued:
+    case FetchServe::Answer::NotAPeer:    break;
+    }
+}
+
+void OnDeny(uint8_t kind, const Id& id, DenyWhy why) {
+    if (!g_table.Denied(kind, id, why, coop::net::NowMs())) Note(0, "a denial that finds no ask out");
+}
+
+bool IsServing(uint8_t kind, const Id& id) { return g_serve.IsServing(kind, id); }
+
+}  // namespace coop::content_fetch

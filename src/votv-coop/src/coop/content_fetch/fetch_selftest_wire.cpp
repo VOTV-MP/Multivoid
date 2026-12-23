@@ -1,0 +1,345 @@
+// coop/content_fetch/fetch_selftest_wire.cpp -- the selftest's cases of the sink, of the host's serve object, and of a
+// client's table and a host's serve object wired to each other, message by message, for the rule the module rests on:
+// one ask gets exactly one answer.
+
+#include "fetch_selftest.h"
+#include "fetch_serve.h"
+#include "fetch_sink.h"
+
+#include "coop/net/bulk/file_type.h"
+#include "coop/net/sha256.h"
+
+namespace coop::content_fetch::selftest {
+namespace {
+
+namespace B = coop::net::bulk;
+
+// ---- the sink, over a table of its own ----
+
+Checked CheckMade(const Id&, const uint8_t* bytes, size_t len) {
+    if (len != 0 && bytes[0] == 'x') return Checked{nullptr, "the made-up kind's rule"};
+    return Checked{Product(), nullptr};
+}
+Landed LandMade(const Id&, void*) { return Landed::Kept; }
+Given BytesOfMade(const Id&) { return Given{}; }
+
+B::StreamRef RefOf(uint32_t stream, const Id& id, const B::Bytes& raw) {
+    B::StreamRef ref;
+    ref.connection = 7;
+    ref.id = stream;
+    ref.type = B::kTypeFile;
+    ref.totalBytes = ref.rawBytes = static_cast<uint32_t>(raw.size());
+    B::FileMeta meta;
+    meta.kind = kA;
+    std::memcpy(meta.id, id.data(), id.size());
+    B::EncodeFileMeta(meta, ref.meta);
+    return ref;
+}
+
+}  // namespace
+
+void TestSink(Checker& check) {
+    Client c;
+    KindRows kinds;
+    KindRow row{kA, 1u << 20, &CheckMade, &LandMade, nullptr, &BytesOfMade};
+    check(kinds.Set(row) && !kinds.Set(row) && kinds.Find(kA) && !kinds.Find(kB), "a kind registers once");
+    FileSink sink(c.t, kinds);
+    const B::Bytes good(kSize, 'g'), bad(kSize, 'x');
+    Id goodId{}, badId{};
+    check(coop::net::Sha256(good.data(), good.size(), goodId.data()) && coop::net::Sha256(bad.data(), bad.size(), badId.data()),
+          "the made-up files hash");
+    uint32_t stream = 0;
+    // Asks for `id`, begins a stream of `raw` under it and judges it; a failed judge ends it as the receiver does.
+    const auto run = [&](const Id& id, const B::Bytes& raw) {
+        c.t.Disconnect();
+        const B::StreamRef ref = RefOf(++stream, id, raw);
+        if (!c.Ask(id) || sink.AdmitBegin(ref) != B::kAdmitted) return false;
+        B::Result result = sink.Validate(ref, raw);
+        if (result.ok) return sink.Apply(ref, result) && !result.heavyApply;
+        sink.Aborted(ref, B::Reason::SinkRefused, nullptr);
+        return false;
+    };
+    check(run(goodId, good) && c.t.Outstanding() == 1, "a stream that passes is handed to the table");
+    c.Land();
+    check(c.landed.size() == 1, "and lands there");
+    check(!run(goodId, bad) && c.t.Refused(kA, goodId) && c.Said(Told::Refused, "the bytes do not hash to the id asked for") == 1,
+          "bytes that do not hash to the id asked for refuse it");
+    check(!run(badId, bad) && c.t.Refused(kA, badId) && c.Said(Told::Refused, "the made-up kind's rule") == 1,
+          "the kind's refusal is told with its rule");
+
+    for (uint8_t r = 1; r <= B::kReasonMax; ++r) {
+        c.t.Disconnect();
+        c.Said(Told::Retried, rule::kBroken);
+        const B::Reason why = static_cast<B::Reason>(r);
+        const B::StreamRef ref = RefOf(++stream, goodId, good);
+        const bool begun = c.Ask(goodId) && sink.AdmitBegin(ref) == B::kAdmitted;
+        sink.Aborted(ref, why, nullptr);
+        const bool gone = why == B::Reason::World || why == B::Reason::Leaving;
+        check(begun && c.t.Records() == 0 && c.Said(Told::Retried, rule::kBroken) == (gone ? 0 : 1) &&
+                  c.t.Outstanding() == (gone ? 1u : 0u),
+              "an ended stream is a fault of the file's unless the world or the peer went");
+    }
+    c.t.Disconnect();
+    sink.Aborted(RefOf(++stream, goodId, good), B::Reason::Crc, nullptr);
+    check(c.Said(Told::Retried, rule::kBroken) == 0, "an end with no record changes nothing");
+
+    B::StreamRef ref = RefOf(++stream, goodId, good);
+    bool everyByte = c.Ask(goodId);
+    for (unsigned i = 33; i < B::kMetaBytes; ++i) {
+        ref.meta[i] = 1;
+        B::FileMeta out;
+        everyByte = everyByte && !B::DecodeFileMeta(ref.meta, out) && sink.AdmitBegin(ref) == B::Reason::SinkRefused;
+        ref.meta[i] = 0;
+    }
+    check(everyByte && sink.AdmitBegin(ref) == B::kAdmitted, "a meta with any pad byte set is refused and leaves the ask");
+    const B::TypeSpec spec = B::FileSpec(&sink);
+    check(spec.type == B::kTypeFile && spec.directions == B::kHostToClient && !spec.allowDeflate && !spec.emptyAllowed &&
+              !spec.preWorld && spec.priority == 1 && spec.maxBytes == (16u << 20),
+          "the File type is the host's, whole and bounded");
+}
+
+// ---- the host ----
+
+namespace {
+
+struct Host {
+    struct Stream {
+        int      slot = 0;
+        uint32_t epoch = 0;
+        FileKey  file;
+    };
+    FetchServe          s;
+    std::vector<Stream> started;
+    std::vector<std::pair<FileKey, DenyWhy>> denies;
+    bool has = true, sends = true, room = true;
+
+    Host() {
+        FetchServe::Calls calls;
+        calls.known = [](uint8_t kind) { return kind == kA || kind == kB; };
+        calls.bytesOf = [this](uint8_t, const Id&) {
+            if (!has) return Given{Source::NeverAnnounced, nullptr};
+            return Given{Source::Bytes, std::make_shared<const B::Bytes>(kSize, 'g')};
+        };
+        calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
+        calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room; };
+        calls.spend = [](uint64_t, int, uint8_t, const Id&, size_t) {};
+        calls.start = [this](int slot, uint32_t epoch, uint8_t kind, const Id& id, const B::BytesPtr&) {
+            if (sends) started.push_back(Stream{slot, epoch, FileKey{kind, id}});
+            return sends;
+        };
+        s.SetCalls(std::move(calls));
+    }
+    void End(const Stream& st, bool delivered) { s.StreamEnded(st.slot, st.epoch, st.file.kind, st.file.id, delivered); }
+    // One first answer of `id`, over and delivered.
+    void Answer(const Id& id, uint64_t now) {
+        s.OnWant(1, kA, id);
+        s.Tick(now);
+        for (const Stream& st : started) End(st, true);
+        started.clear();
+    }
+};
+
+}  // namespace
+
+void TestHost(Checker& check) {
+    using Answer = FetchServe::Answer;
+    Host h;
+    check(h.s.OnWant(1, 5, Mk(1)) == Answer::UnknownKind && h.s.OnWant(0, kA, Mk(1)) == Answer::NotAPeer && h.denies.empty(),
+          "an unknown kind and no peer are dropped with no answer");
+    h.has = false;
+    check(h.s.OnWant(1, kA, Mk(1)) == Answer::Denied && h.denies.size() == 1 && h.denies[0].second == DenyWhy::NeverAnnounced,
+          "an id never announced is denied");
+    h.has = true;
+    check(h.s.OnWant(1, kA, Mk(1)) == Answer::Queued && h.s.OnWant(1, kA, Mk(1)) == Answer::Duplicate && h.s.IsServing(kA, Mk(1)) &&
+              !h.s.IsServing(kB, Mk(1)),
+          "a second ask for a queued id is dropped");
+    h.has = false;
+    h.s.Tick(100);
+    check(h.denies.size() == 2 && h.s.Queued(1) == 0, "an id gone while queued is denied when its turn comes");
+    h.has = true;
+    for (uint16_t n = 0; n < FetchServe::kQueuePerSlot; ++n) h.s.OnWant(1, kA, Mk(n));
+    check(h.s.OnWant(1, kA, Mk(500)) == Answer::QueueFull && h.denies.size() == 2, "an ask past the queue is dropped");
+    h.room = false;
+    h.s.Tick(100);
+    check(h.s.InFlight(1) == 0, "nothing starts past the upload share");
+    h.room = true;
+    h.s.Tick(100);
+    check(h.s.InFlight(1) == 2 && h.started.size() == 2 && h.s.OnWant(1, kA, Mk(0)) == Answer::Duplicate,
+          "two are in the sender, and an ask for one on its way is dropped");
+    h.End(h.started[0], true);
+    h.End(h.started[1], false);
+    check(h.denies.size() == 3 && h.denies.back().second == DenyWhy::SendFailed, "a stream that is not delivered is denied");
+    h.sends = false;
+    h.s.Tick(100);
+    check(h.s.InFlight(1) == 0 && h.s.Queued(1) == 0, "a sender that takes nothing answers every ask with a denial");
+    h.sends = true;
+    h.s.OnWant(1, kA, Mk(600));
+    h.s.Tick(100);
+    const Host::Stream late = h.started.back();
+    const size_t denied = h.denies.size();
+    h.s.PeerLeft(1);
+    h.End(late, false);
+    check(h.denies.size() == denied && h.s.InFlight(1) == 0, "nothing is owed to a slot that left");
+
+    h.started.clear();
+    uint64_t now = 1000;
+    const Id r = Mk(700);
+    h.Answer(r, now);
+    for (uint32_t n = 0; n < FetchServe::kRepeatBurst; ++n) h.Answer(r, now);
+    h.s.OnWant(1, kA, r);
+    h.s.OnWant(1, kA, Mk(701));
+    h.s.Tick(now);
+    check(h.started.size() == 1 && h.started[0].file.id == Mk(701) && h.s.Queued(1) == 1,
+          "a repeat past the burst waits, and a first ask goes ahead of it");
+    h.s.Tick(now + FetchServe::kRepeatRefillMs - 1);
+    check(h.started.size() == 1, "no token before 5 s");
+    h.s.Tick(now + FetchServe::kRepeatRefillMs);
+    check(h.started.size() == 2 && h.started[1].file.id == r, "one repeat per 5 s");
+    h.s.OnWant(1, kA, Mk(702));
+    h.s.WorldChange();
+    check(h.s.Queued(1) == 1 && h.s.InFlight(1) == 2, "a world change keeps what is asked, to be answered");
+}
+
+// ---- both sides wired to each other ----
+
+namespace {
+
+struct Pair {
+    Client c;
+    Host   h;
+    std::vector<uint64_t> begun;   // the client's stream of h.started[i]
+    size_t sentWants = 0, sentDenies = 0;
+
+    void Wants() {
+        for (; sentWants < c.wants.size(); ++sentWants) h.s.OnWant(1, c.wants[sentWants].kind, c.wants[sentWants].id);
+    }
+    void Begin() {
+        while (begun.size() < h.started.size()) {
+            const Host::Stream st = h.started[begun.size()];
+            if (c.Admit(st.file.id, kSize, st.file.kind)) {
+                begun.push_back(c.stream);
+                continue;
+            }
+            h.started.erase(h.started.begin() + static_cast<std::ptrdiff_t>(begun.size()));
+            h.End(st, false);
+        }
+    }
+    void Finish() {
+        for (size_t i = 0; i < begun.size(); ++i) h.End(h.started[i], c.t.Arrived(begun[i], Product()));
+        h.started.erase(h.started.begin(), h.started.begin() + static_cast<std::ptrdiff_t>(begun.size()));
+        begun.clear();
+    }
+    void Denies() {
+        for (; sentDenies < h.denies.size(); ++sentDenies)
+            c.t.Denied(h.denies[sentDenies].first.kind, h.denies[sentDenies].first.id, h.denies[sentDenies].second, c.now);
+    }
+    // Ticks of both sides at the clock's time until nothing more can happen.
+    void Run() {
+        for (int i = 0; i < 64; ++i) {
+            c.Pump();
+            Wants();
+            h.s.Tick(c.now);
+            Begin();
+            Finish();
+            Denies();
+            c.Land();
+        }
+    }
+    bool Settled() const {
+        return c.t.Entries() == 0 && c.t.Records() == 0 && h.s.Queued(1) == 0 && h.s.InFlight(1) == 0;
+    }
+};
+
+enum class At { Queued, Begun, Whole };
+
+}  // namespace
+
+void TestPair(Checker& check) {
+    const Id a = Mk(1);
+    for (const At at : {At::Queued, At::Begun, At::Whole}) {
+        for (const bool off : {false, true}) {
+            Pair p;
+            p.c.t.Need(kA, a, kSize);
+            p.c.Pump();
+            p.Wants();
+            if (at != At::Queued) {
+                p.h.s.Tick(p.c.now);
+                p.Begin();
+            }
+            if (at == At::Whole) p.Finish();
+            if (off) {
+                p.c.Pump(kShut);
+                if (at != At::Whole) p.c.Land(kShut);   // a whole answer's turn to land has not come
+                p.c.Pump();
+            } else {
+                p.c.t.Forget(kA, a);
+                p.c.t.Need(kA, a, kSize);
+                p.c.Pump();
+            }
+            p.Run();
+            check(p.c.landed.size() == 1 && p.c.wants.size() == 1 && p.Settled() && p.h.denies.empty(),
+                  "an ask switched off and on, or forgotten and wanted again, is answered once and lands once");
+        }
+    }
+    {
+        Pair p;
+        p.c.t.Need(kA, a, kSize);
+        p.c.Pump();
+        p.Wants();
+        p.h.s.Tick(p.c.now);
+        p.Begin();
+        p.Finish();
+        p.c.Land(kShut);
+        p.Run();
+        check(p.c.landed.size() == 1 && p.c.wants.size() == 2 && p.Settled(), "a whole answer whose turn came while off is asked again");
+    }
+    {
+        Pair p;
+        p.c.t.Need(kA, a, kSize);
+        p.c.Pump();
+        p.Wants();
+        p.c.t.WorldChange();
+        p.c.t.Need(kA, a, kSize);
+        p.Run();
+        check(p.c.landed.size() == 1 && p.c.wants.size() == 2 && p.Settled() && p.h.denies.empty(),
+              "a queued answer meets the ask made after a world change");
+    }
+    {
+        Pair p;
+        p.c.t.Need(kA, a, kSize);
+        p.c.Pump();
+        p.Wants();
+        p.h.s.Tick(p.c.now);
+        p.Begin();
+        p.c.t.WorldChange();
+        p.c.t.Need(kA, a, kSize);
+        p.c.Pump();
+        p.Wants();
+        p.Finish();
+        p.Denies();
+        check(p.c.landed.empty() && p.c.t.Waiting() == 1 && p.c.t.Outstanding() == 0,
+              "a stream of the world gone ends refused, and the new ask is denied, not left out");
+        p.c.now += FetchTable::kRetryMs;
+        p.Run();
+        check(p.c.landed.size() == 1 && p.Settled(), "and is answered after its wait");
+    }
+    {
+        Pair p;
+        for (uint16_t n = 0; n < 30; ++n) p.c.t.Need(kA, Mk(n), kSize);
+        p.Run();
+        check(p.c.landed.size() == 30, "thirty first asks land");
+        p.c.landed.clear();
+        for (uint16_t n = 0; n < 30; ++n) p.c.t.Need(kA, Mk(n), kSize);
+        p.Run();
+        check(p.c.landed.size() == FetchServe::kRepeatBurst, "eight repeats at once");
+        bool onePerFive = true;
+        for (size_t got = FetchServe::kRepeatBurst + 1; got <= 30; ++got) {
+            p.c.now += FetchServe::kRepeatRefillMs;
+            p.Run();
+            onePerFive = onePerFive && p.c.landed.size() == got;
+        }
+        check(onePerFive && p.Settled() && p.h.denies.empty(), "then one per 5 s until all thirty land, none denied");
+    }
+}
+
+}  // namespace coop::content_fetch::selftest

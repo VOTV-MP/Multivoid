@@ -43,6 +43,7 @@
 #include "coop/props/remote_prop.h"
 #include "coop/props/save_identity_bind.h"  // BindUnboundReCreates: re-bind on re-seed
 #include "coop/save/save_transfer.h"
+#include "coop/content_fetch/content_fetch.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/session/subsystems.h"
 
@@ -420,6 +421,7 @@ void Tick(coop::net::Session& session) {
     if (session.role() == coop::net::Role::Host) coop::save_transfer::TickHost();
     session.TickBulk();  // the bulk transfer: closed connections, the receiver's streams, the sender's pump
     coop::object_content::Tick();  // the picture lane: strikes, armed writes, the host's fan-out and send sets, a client's held copies
+    coop::content_fetch::Tick();  // the files asked for by hash: the asks, the host's streams, one product landing
     coop::net::fake_link_steps::Tick();  // the fake-link steps that came due
 
 

@@ -1,0 +1,192 @@
+// coop/content_fetch/fetch_table.h -- the client's side of every ask: a state per (kind, id), the refused ids, the charge
+// and the record of each admitted stream. No global, no engine, no session, no clock of its own: times and the gates come
+// in as arguments, and what is sent or landed goes out through a callback. One mutex guards it; the net thread's Admit is
+// all that thread does here, and it logs nothing and calls nothing out. A worker reads a record and writes its verdict.
+//
+// The states. Waiting: wanted, no ask out. Asked: the ask is out, or its stream is arriving; only a whole stream that
+// passed the check, a denial, a break or a refusal ends it. Ready: checked, waiting its turn to land. NoRoom and Denied:
+// held until the kind, or the host, opens them. Refused ids are a list beside the entries and last for the connection.
+// Private to coop/content_fetch.
+
+#pragma once
+
+#include "coop/content_fetch/content_fetch.h"
+
+#include <functional>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace coop::content_fetch {
+
+// Kind numbers are below this.
+inline constexpr uint8_t kMaxKinds = 8;
+
+// What a kind may do now, one bit per kind number.
+struct Gates {
+    uint8_t show = 0;    // may show
+    uint8_t fetch = 0;   // may download
+    bool Shows(uint8_t kind) const { return (show >> kind) & 1u; }
+    bool Fetches(uint8_t kind) const { return (fetch >> kind) & 1u; }
+};
+
+// The rules an ask ends on, told to the kind (its drill reads them).
+namespace rule {
+inline constexpr const char* kUnasked = "a stream no ask of this peer's answers";
+inline constexpr const char* kSecond = "a second stream for an ask whose stream was admitted already";
+inline constexpr const char* kSize = "a stream that is not the size the host announced for its ask";
+inline constexpr const char* kBroken = "a stream ended with no verdict of the format";
+inline constexpr const char* kThird = "the third transfer of one file ended before it landed";
+inline constexpr const char* kNeverAnnounced = "the host denied a Want: it never announced the file";
+inline constexpr const char* kNoLongerKept = "the host denied a Want: it no longer keeps the file";
+inline constexpr const char* kSendFailed = "the host denied a Want: it could not send the stream";
+inline constexpr const char* kKindRefused = "the kind refused to take the file";
+}  // namespace rule
+
+struct Event {
+    uint8_t     kind = 0;   // of an unasked stream, possibly one nobody registered
+    Told        what = Told::Refused;
+    Id          id{};
+    const char* rule = "";
+};
+
+class FetchTable {
+public:
+    static constexpr size_t   kEntriesMax = 512;       // over all kinds
+    static constexpr size_t   kSlotsMax = 4;           // Asked and Ready, over all kinds
+    static constexpr uint16_t kRefusedPerKind = 256;   // at this many the kind asks for nothing more
+    static constexpr uint64_t kRetryMs = 30'000;
+    static constexpr uint8_t  kFaultsMax = 3;
+    static constexpr size_t   kFaultIdsMax = 512;
+    static constexpr uint64_t kChargeBound = 256ull << 20;
+    static constexpr uint32_t kChargeLeast = 64u << 10;
+    static constexpr uint64_t kSendRetryMs = 250;
+    static constexpr uint32_t kNotesPerTick = 64;
+
+    using SendWant = std::function<bool(uint8_t kind, const Id& id)>;
+    using LandFn = std::function<Landed(uint8_t kind, const Id& id, void* product)>;
+
+    void SetKind(uint8_t kind, uint32_t largest);
+    // The content drill's red (never set in play): a stream no ask names is admitted.
+    void SetWantcheckOff(bool off);
+
+    // ---- the kind's wishes (game thread) ----
+    enum class Needed : uint8_t { Taken, Known, Refused, Stopped, Oversize, Full };
+    Needed Need(uint8_t kind, const Id& id, uint32_t bytes);
+    Needed Announced(uint8_t kind, const Id& id, uint32_t bytes);
+    void Forget(uint8_t kind, const Id& id);
+    void RoomCame(uint8_t kind);
+    bool Refused(uint8_t kind, const Id& id) const;
+
+    // ---- the asks (game thread) ----
+    // Sends the oldest waiting ids that may go, while a slot is free.
+    void Pump(uint64_t nowMs, Gates gates, const SendWant& send);
+    // False: no ask of that id was out (its stream had begun, or a world change).
+    bool Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs);
+
+    // ---- a stream, named by (connection, id) ----
+    // Net thread. True: the stream answers an ask, and has a record until Arrived or Aborted.
+    bool Admit(uint64_t stream, uint8_t kind, const Id& id, uint32_t totalBytes);
+    void NoteMalformed();   // net thread: a meta that is not canonical
+    // Worker.
+    bool Record(uint64_t stream, FileKey& out) const;
+    void Verdict(uint64_t stream, const char* refusal);
+    // Game thread. False: the stream was admitted in a world that has gone, and is to end refused, so that the host
+    // denies it and an ask made since gets its answer.
+    bool Arrived(uint64_t stream, std::shared_ptr<void> product);
+    // Game thread. `gone`: the stream ended for a world change or a departure, which is no fault of the file's.
+    void Aborted(uint64_t stream, bool gone, uint64_t nowMs);
+
+    // ---- what the game thread does each tick ----
+    void Collect(std::vector<Event>& into);   // the ends and the unasked streams to tell, appended
+    void Land(Gates gates, const LandFn& land);   // one product
+    bool TakeStopped(uint8_t& kind);   // a kind whose refused list filled, once
+    bool TakeBoundReached();           // the charge's bound, once a connection
+
+    void WorldChange();   // every entry but the refused ids, and the generation moves on
+    void Disconnect();    // everything
+
+    Counts CountsOf(uint8_t kind) const;
+    uint32_t CountsRevision() const;
+    size_t Entries() const;
+    size_t Outstanding() const;   // the slots taken
+    size_t Waiting() const;
+    size_t Records() const;
+    uint64_t Charged() const;
+    uint32_t WantsSent() const;
+    uint32_t DenialsTaken() const;
+
+private:
+    enum class State : uint8_t { Waiting, Asked, Ready, NoRoom, Denied };
+    struct Entry {
+        State                 state = State::Waiting;
+        uint32_t              bytes = 0;         // announced last
+        uint32_t              asked = 0;         // announced when the ask went out: the stream's exact size
+        bool                  wish = true;       // the kind still wants it
+        bool                  streaming = false; // its stream began: a denial finds no ask out
+        bool                  misSized = false;  // refused at the next Collect
+        bool                  landing = false;   // inside the kind's Land
+        uint64_t              stream = 0;
+        uint64_t              order = 0;         // when it entered its state's line
+        uint64_t              notBeforeMs = 0;
+        std::shared_ptr<void> product;
+    };
+    struct Rec {
+        FileKey     file;
+        uint32_t    generation = 0;
+        const char* refusal = nullptr;
+        bool        unasked = false;
+    };
+    struct Unasked {
+        uint32_t    count = 0;
+        uint8_t     kind = 0;
+        Id          id{};
+        const char* rule = "";
+    };
+    using Entries_ = std::unordered_map<FileKey, Entry, FileKeyHash>;
+
+    Needed Need_(const FileKey& key, uint32_t bytes);
+    void SetState_(Entry& e, State state);
+    void Erase_(Entries_::iterator it);
+    void Refuse_(Entries_::iterator it);
+    void Fault_(Entries_::iterator it, uint64_t nowMs, const char* why, bool countFailed);
+    uint8_t* FaultsOf_(const FileKey& key);
+    void Event_(const FileKey& key, Told what, const char* why);
+    void NoteUnasked_(uint8_t kind, const Id& id, const char* why);
+    void Settle_();
+    void ClearWorld_();
+    Entries_::iterator Oldest_(State state, const std::function<bool(const FileKey&, const Entry&)>& fits);
+    Counts* CountsFor_(uint8_t kind);
+    bool Known_(uint8_t kind) const { return kind < kMaxKinds && largest_[kind] != 0; }
+
+    mutable std::mutex mu_;
+    Entries_                                      entries_;
+    std::unordered_map<uint64_t, Rec>             records_;
+    std::unordered_set<FileKey, FileKeyHash>      refused_;
+    std::vector<std::pair<FileKey, uint8_t>>      faults_;   // oldest first
+    std::vector<Event>                            events_;
+    Unasked                                       unasked_[kMaxKinds + 1];   // the last: a kind nobody registered
+    Counts                                        counts_[kMaxKinds];
+    uint32_t largest_[kMaxKinds] = {};
+    uint16_t refusedCount_[kMaxKinds] = {};
+    uint8_t  stopped_ = 0;
+    uint8_t  newlyStopped_ = 0;
+    bool     wantcheckOff_ = false;
+    bool     anyMisSized_ = false;
+    bool     boundHit_ = false;
+    bool     boundSaid_ = false;
+    uint32_t generation_ = 1;
+    uint32_t countsRevision_ = 0;
+    uint32_t wantsSent_ = 0;
+    uint32_t denialsTaken_ = 0;
+    size_t   waiting_ = 0;
+    size_t   held_ = 0;    // Asked and Ready
+    size_t   ready_ = 0;
+    uint64_t order_ = 0;
+    uint64_t charged_ = 0;
+    uint64_t sendRetryAtMs_ = 0;
+};
+
+}  // namespace coop::content_fetch

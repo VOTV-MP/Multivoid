@@ -294,6 +294,12 @@ set(VOTVCOOP_SOURCES
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
     src/coop/content_budget/content_budget.cpp
+    src/coop/content_fetch/content_fetch.cpp
+    src/coop/content_fetch/fetch_selftest.cpp
+    src/coop/content_fetch/fetch_selftest_wire.cpp
+    src/coop/content_fetch/fetch_serve.cpp
+    src/coop/content_fetch/fetch_sink.cpp
+    src/coop/content_fetch/fetch_table.cpp
     src/coop/content_policy/host_offer.cpp
     src/coop/content_policy/offer.cpp
     src/coop/content_policy/offer_prompt.cpp
@@ -733,6 +739,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/sha256.cpp
     src/coop/net/bulk/bulk_types.cpp
     src/coop/net/bulk/picture_type.cpp
+    src/coop/net/bulk/file_type.cpp
     src/coop/net/bulk/bulk_receive.cpp
     src/coop/net/bulk/bulk_receive_drain.cpp
     src/coop/net/bulk/bulk_send.cpp
