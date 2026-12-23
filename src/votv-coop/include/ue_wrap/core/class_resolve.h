@@ -44,6 +44,8 @@ struct Resolved {
 // A host never loads for a CLIENT's class name: that site asks with LookupOnly and gets Found or Absent from the
 // object index alone. A client loads for a name the host sent, and a host loads only for a class named in its own fixed
 // table (the items a refund or a hand-over makes, ue_wrap/actors/item_spawn's callers, and the hook's variants).
+// One exception: a container record out of a guest's stored profile, which the container family bounds
+// (container_inventory::ResolveContainerRecord).
 enum class Load {
     Budgeted,    // load on demand inside the per-tick budget
     Immediate,   // load on demand outside the budget: a caller that must return its result in place (it says why)

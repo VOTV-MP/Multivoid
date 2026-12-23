@@ -2,6 +2,7 @@
 
 #include "coop/items/inventory_wire.h"
 
+#include "player_profile_convert.h"  // FitBytes
 #include "coop/items/item_contents.h"  // AmendRoundTrips, the parse the profile store's amender stands on
 #include "coop/items/save_record_wire.h"
 
@@ -42,6 +43,30 @@ size_t Walked(const Profile& p) {
     size_t n = 0;
     coop::player_profile::ForEachRecord(p, [&n](const SaveRecord&) { ++n; });
     return n;
+}
+
+// A bag holding one record of `bytes` bytes.
+SaveRecord HeavyBag(size_t bytes) {
+    SaveRecord inside;
+    inside.bytes = {std::vector<uint8_t>(bytes)};
+    return Bag({inside});
+}
+
+// A profile past its bound loses its largest bag, whose slot is given back, and nothing else.
+void FitRow() {
+    namespace PC = coop::player_profile_convert;
+    Profile p;
+    p.items.inventory.push_back(HeavyBag(700 * 1024));
+    p.items.inventory.push_back(HeavyBag(500 * 1024));
+    p.items.inventory.push_back(SaveRecord{});
+    PC::Taken taken{{&p.items.inventory[0], 7}, {&p.items.inventory[1], 8}};
+    int emptied = 0;
+    Check(PC::FitBytes(p, 1000 * 1000, taken, emptied) && emptied == 1 && p.items.inventory.size() == 3 &&
+              p.items.inventory[0].nested.empty() && p.items.inventory[0].nestedCarried &&
+              p.items.inventory[1].nested.size() == 1 && taken.size() == 1 && taken.count(&p.items.inventory[1]) == 1,
+          "the largest bag alone comes back empty past the bound");
+    Check(!PC::FitBytes(p, 16, taken, emptied) && emptied == 2 && taken.empty(),
+          "a profile past the bound with every bag empty was said to fit");
 }
 
 // A version 4 blob of one inventory record whose bags go `levels` deep, written byte by byte: the writer itself never
@@ -106,6 +131,7 @@ void Run() {
     for (int i = 0; i < 3; ++i) W::AppU32(projection, 0);
     Check(!Deserialize(projection, back), "a version 1 was read unasked");
     Check(Deserialize(projection, back, &ver) && ver == kVersionProjection, "a version 1 asked for");
+    FitRow();
 }
 
 }  // namespace

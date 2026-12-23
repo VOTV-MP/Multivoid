@@ -241,8 +241,9 @@ void SayBagsEmptied() {
     g_bagsEmptied = 0;
     char line[256];
     if (l10n::Fmt(line, sizeof(line),
-                  l10n::Tn("The mod was updated: %u of your bags came back empty.",
-                           "The mod was updated: %u of your bags came back empty.", n), n) < 0)
+                  l10n::Tn("The mod was updated: %u of your bags came back empty. The host keeps your old profile.",
+                           "The mod was updated: %u of your bags came back empty. The host keeps your old profile.", n),
+                  n) < 0)
         return;
     coop::hint_feed::Style st;
     st.delayMs = 5000;  // behind the join's cover, as the own-join line is
@@ -677,14 +678,20 @@ bool SendInventoryToSlot(int peerSlot) {
         case PC::Stored::Current:
             usable = true;
             break;
-        case PC::Stored::Converted:
+        case PC::Stored::Converted: {
             // Stored, then read back, so the amender rewrites the version it can read.
-            PS::Put(guid, std::move(blob),
-                    PS::NickForJson(coop::player_handshake::NicknameForSlot(peerSlot)));
+            const PS::PutOutcome put = PS::Put(
+                guid, std::move(blob), PS::NickForJson(coop::player_handshake::NicknameForSlot(peerSlot)));
+            if (put != PS::PutOutcome::Stored && put != PS::PutOutcome::Same) {
+                UE_LOGW("player_inventory: slot %d guid=%s -- the store did not take its converted profile (%s)",
+                        peerSlot, guid.c_str(), put == PS::PutOutcome::Quarantined ? "Quarantined" : "InvalidGuid");
+                break;
+            }
             usable = PS::Get(guid, blob) == PS::Found::Yes;
             UE_LOGI("player_inventory: slot %d guid=%s -- its stored profile converted, %d container(s) empty",
                     peerSlot, guid.c_str(), emptied);
             break;
+        }
         case PC::Stored::Unreadable:
             break;
         }

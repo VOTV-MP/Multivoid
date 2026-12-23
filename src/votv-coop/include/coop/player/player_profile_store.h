@@ -71,6 +71,11 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 // they are for recovery: a starter kit streamed back must not overwrite them.
 void Quarantine(const std::string& guid);
 
+// Keeps the stored profile of `guid`, as it stands, beside the one about to replace it, as <guid>.v3.json: never
+// overwritten, never read back, removed only by ForgetSlot, and taken along when the set moves to another slot. A world
+// with no file has none to keep: true. False when the copy failed (said once per guid): nothing may replace the profile.
+bool KeepOriginal(const std::string& guid);
+
 // At a host session start: notes once (coop/mod_data/legacy_note) that a `coop_players` folder an
 // older build left beside the exe is read by nothing now. The store's own first path comes only at
 // a new-game ForgetSlot, a world save or a join, so the notice cannot wait for it. Any thread.

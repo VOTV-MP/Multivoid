@@ -3373,8 +3373,8 @@ msgstr ""
 
 #: src/coop/items/player_inventory_sync.cpp
 #, c-format
-msgid "The mod was updated: %u of your bags came back empty."
-msgid_plural "The mod was updated: %u of your bags came back empty."
+msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
+msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] ""
 msgstr[1] ""
 

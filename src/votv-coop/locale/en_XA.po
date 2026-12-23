@@ -2584,10 +2584,10 @@ msgid "The language of the mod's texts. Automatic follows the game's language. A
 msgstr "[[The language of the mod's texts. Automatic follows the game's language. A change applies at once.]]"
 
 #, c-format
-msgid "The mod was updated: %u of your bags came back empty."
-msgid_plural "The mod was updated: %u of your bags came back empty."
-msgstr[0] "[[The mod was updated: %u of your bags came back empty.]]"
-msgstr[1] "[[The mod was updated: %u of your bags came back empty.]]"
+msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
+msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
+msgstr[0] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
+msgstr[1] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
 
 msgid "The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four."
 msgstr "[[The more players, the slower everyone gets hungry: about three quarters of the usual speed with two, just over half with four.]]"

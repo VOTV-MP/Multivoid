@@ -4029,8 +4029,8 @@ msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生
 
 #: src/coop/items/player_inventory_sync.cpp
 #, c-format
-msgid "The mod was updated: %u of your bags came back empty."
-msgid_plural "The mod was updated: %u of your bags came back empty."
+msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
+msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] ""
 
 #: include/coop/config/config_registry_rows.inc

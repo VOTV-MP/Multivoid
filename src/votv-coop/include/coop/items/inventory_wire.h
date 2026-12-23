@@ -40,7 +40,8 @@ inline constexpr uint8_t kVersionProjection = 1;
 // The bounds a sender and a receiver hold a profile to: the records carried inside containers, all depths together,
 // and the bytes of the blob.
 inline constexpr size_t kMaxNestedRecords = 4096;
-inline constexpr size_t kMaxProfileBytes = 1u << 20;
+// A few KB is ordinary and a drive with a signal's photo up to 23 KB: this guards the host against a hostile guest.
+inline constexpr size_t kMaxProfileBytes = 4u << 20;
 
 // The records `items` carries inside containers, all depths together.
 size_t NestedCount(const ue_wrap::inventory::PlayerInventory& items);

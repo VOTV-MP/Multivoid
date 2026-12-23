@@ -3,6 +3,8 @@
 #include "player_profile_convert.h"
 
 #include "coop/items/inventory_wire.h"
+#include "coop/items/save_record_wire.h"  // SerNested, the measure of what a container holds
+#include "coop/player/player_profile_store.h"  // KeepOriginal
 #include "coop/props/prop_synth_key.h"  // RandomKeyString, the fresh key of a re-keyed record
 #include "coop/session/host_world_settle.h"
 
@@ -23,6 +25,7 @@ namespace {
 namespace CI = ue_wrap::container_inventory;
 namespace SR = ue_wrap::save_record;
 namespace W  = coop::inventory_wire;
+namespace PS = coop::player_profile_store;
 
 constexpr size_t kSlotReadCap = 16384;   // records of one claimed slot read for the slots they name
 constexpr size_t kSlotCarried = 512;     // records of one slot a container carries
@@ -34,7 +37,7 @@ std::unordered_map<std::string, int> g_untold;
 
 // The GObjStack index a container's record names, or -1.
 int32_t NamedBy(const SR::SaveRecord& r) {
-    return CI::IsContainerRecord(r) && CI::CarriesInventoryIndex(r) ? r.ints[0][0] : -1;
+    return CI::CarriesInventoryIndex(r) && CI::ResolveContainerRecord(r) ? r.ints[0][0] : -1;
 }
 
 // Every slot the hosted world already has an owner for: a standing container's, one named by the host's own records, one
@@ -73,25 +76,32 @@ bool Claimed(std::unordered_set<int32_t>& out) {
 
 // One record of a version 3 profile. A container that names a slot nothing claims gets that slot's records; else it is
 // carried with none, so its own init does not fill it anew. One that names none was never set up and stays as it is.
-void Convert(SR::SaveRecord& r, int depth, std::unordered_set<int32_t>& claimed, size_t& taken, int& emptied) {
-    if (!CI::IsContainerRecord(r) || !CI::CarriesInventoryIndex(r)) return;
+void Convert(SR::SaveRecord& r, int depth, std::unordered_set<int32_t>& claimed, Taken& taken, size_t& records,
+             int& emptied) {
+    if (!CI::CarriesInventoryIndex(r) || !CI::ResolveContainerRecord(r)) return;
     const int32_t index = r.ints[0][0];
     CI::ClearInventoryIndex(r);
     r.nestedCarried = true;
     std::vector<SR::SaveRecord> inside;
     int32_t length = 0;
     if (index < CI::kPersonalSlots || depth >= CI::kMaxNestDepth || claimed.count(index) != 0 ||
-        !CI::ReadStack(index, inside, kSlotCarried, length) || taken + inside.size() > W::kMaxNestedRecords) {
+        !CI::ReadStack(index, inside, kSlotCarried, length) || records + inside.size() > W::kMaxNestedRecords) {
         ++emptied;
         UE_LOGW("player_inventory: a stored '%ls' comes back empty: its slot %d is not this player's to take",
                 r.className.c_str(), index);
         return;
     }
     claimed.insert(index);
-    g_converted.insert(index);
-    taken += inside.size();
+    taken[&r] = index;
+    records += inside.size();
     r.nested = std::move(inside);
-    for (auto& child : r.nested) Convert(child, depth + 1, claimed, taken, emptied);
+    for (auto& child : r.nested) Convert(child, depth + 1, claimed, taken, records, emptied);
+}
+
+// The slots of `r` and of everything inside it.
+void GiveBack(const SR::SaveRecord& r, Taken& taken) {
+    taken.erase(&r);
+    for (const auto& child : r.nested) GiveBack(child, taken);
 }
 
 // A profile from before the lane moved onto the carried store. Its equipment and hold are the player's own; its
@@ -105,11 +115,34 @@ void LiftProjection(coop::player_profile::Profile& p) {
             if (e.data.className.empty()) continue;
             e.propKey = coop::prop_synth_key::RandomKeyString();
             e.data.key = e.propKey;
-            if (CI::IsContainerRecord(e.data)) CI::ClearInventoryIndex(e.data);
+            if (CI::ResolveContainerRecord(e.data)) CI::ClearInventoryIndex(e.data);
         }
 }
 
 }  // namespace
+
+bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, int& emptied) {
+    std::vector<uint8_t> bytes;
+    while (W::Serialize(p).size() > bound) {
+        SR::SaveRecord* largest = nullptr;
+        size_t most = 0;
+        coop::player_profile::ForEachRecord(p, [&](SR::SaveRecord& r) {
+            if (r.nested.empty()) return;
+            bytes.clear();
+            coop::save_record_wire::SerNested(bytes, r);
+            if (bytes.size() > most) {
+                most = bytes.size();
+                largest = &r;
+            }
+        });
+        if (!largest) return false;
+        ++emptied;
+        UE_LOGW("player_inventory: a stored '%ls' comes back empty: it did not fit", largest->className.c_str());
+        GiveBack(*largest, taken);
+        largest->nested.clear();
+    }
+    return true;
+}
 
 Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied) {
     emptied = 0;
@@ -117,20 +150,24 @@ Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied
     uint8_t version = 0;
     if (!W::Deserialize(blob, p, &version)) return Stored::Unreadable;
     if (version == W::kVersion) return Stored::Current;
+    Taken taken;
     if (version == W::kVersionProjection) {
         LiftProjection(p);
     } else {
         // A half-loaded world has not listed its containers, and a slot one of them owns would read as free.
         std::unordered_set<int32_t> claimed;
         if (!coop::host_world_settle::Settled() || !Claimed(claimed)) return Stored::NotYet;
-        size_t taken = 0;
-        for (auto& r : p.items.inventory) Convert(r, 0, claimed, taken, emptied);
-        for (auto& e : p.items.equipment) Convert(e.data, 0, claimed, taken, emptied);
-        for (auto& e : p.items.hold) Convert(e.data, 0, claimed, taken, emptied);
+        size_t records = 0;
+        for (auto& r : p.items.inventory) Convert(r, 0, claimed, taken, records, emptied);
+        for (auto& e : p.items.equipment) Convert(e.data, 0, claimed, taken, records, emptied);
+        for (auto& e : p.items.hold) Convert(e.data, 0, claimed, taken, records, emptied);
     }
-    std::vector<uint8_t> out = W::Serialize(p);
-    if (out.size() > W::kMaxProfileBytes) return Stored::Unreadable;
-    blob = std::move(out);
+    if (!FitBytes(p, W::kMaxProfileBytes, taken, emptied)) return Stored::Unreadable;
+    // Nothing of the player's is thrown away: the old profile is kept whole before one with an empty container can
+    // replace it.
+    if (emptied > 0 && !PS::KeepOriginal(guid)) return Stored::NotYet;
+    for (const auto& t : taken) g_converted.insert(t.second);
+    blob = W::Serialize(p);
     if (emptied > 0) g_untold[guid] = emptied;
     return Stored::Converted;
 }

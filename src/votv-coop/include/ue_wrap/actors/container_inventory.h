@@ -79,6 +79,10 @@ bool FilterHolds(void* inventory, void* cls, bool& holds);
 // which prop_container::loadData reads unguarded and propInventory::init binds when it is >= 0; -1 is
 // the class default's "none", the value the init guard is written against.
 bool IsContainerRecord(const save_record::SaveRecord& r);
+// IsContainerRecord, after the record's class is loaded when this process has not loaded it: only a Blueprint of the
+// container family under the game's objects loads (class_resolve::Family). For a record out of a stored file, whose
+// class may be one the hosted world has not touched. Game thread.
+bool ResolveContainerRecord(const save_record::SaveRecord& r);
 bool CarriesInventoryIndex(const save_record::SaveRecord& r);
 // Set ints[0][0] to -1, keeping every other entry. Never by clearing ints: an empty array reads as
 // index 0, which the guard passes, and the container would bind GObjStack[0].
