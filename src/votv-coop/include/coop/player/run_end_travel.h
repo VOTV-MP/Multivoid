@@ -42,6 +42,10 @@ void Tick();
 // Reset the per-session latches and counters.
 void OnSessionStart();
 
+// The one line a host alone is owed after his trip, said once the next world's player stands; a flag read when
+// nothing is owed. From the frame's tail, which runs with no session. Game thread.
+void SayOwedLine();
+
 // The cancelled travel is handed to `death_revive` by a push, not a poll: this lane knows the
 // author and the instant, the revive owns the pending state it already had, and one direction of
 // include keeps the two modules acyclic. `death_revive` never names this header.
@@ -70,5 +74,8 @@ bool WatchInstalled();
 unsigned long long TravelsSeen();
 unsigned long long MenuTravelsSeen();
 unsigned long long TravelsCancelled();
+
+// How many times this process said the closed-server line. Game thread.
+unsigned ClosedServerLinesSaid();
 
 }  // namespace coop::player::run_end_travel

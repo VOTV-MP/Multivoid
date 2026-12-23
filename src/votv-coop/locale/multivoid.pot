@@ -4582,6 +4582,10 @@ msgstr ""
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr ""
 
+#: src/coop/player/run_end_travel.cpp
+msgid "Your server closed when you left the world. Host again from the menu."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."

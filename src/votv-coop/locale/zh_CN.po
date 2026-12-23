@@ -5486,6 +5486,11 @@ msgstr ""
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列表。"
 
+#: src/coop/player/run_end_travel.cpp
+#, fuzzy
+msgid "Your server closed when you left the world. Host again from the menu."
+msgstr "你离开了这个世界，你的服务器已关闭。请在菜单中重新开房。"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
 msgid "Your setting for players' cheats now decides for %s."

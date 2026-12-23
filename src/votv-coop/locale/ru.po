@@ -4616,6 +4616,10 @@ msgstr "Не удалось сохранить ваш ключ игрока, п�
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "Ваши сохранённые назначения клавиш отключены: не удалось прочитать список клавиш самой игры."
 
+#: src/coop/player/run_end_travel.cpp
+msgid "Your server closed when you left the world. Host again from the menu."
+msgstr "Ваш сервер закрылся, когда вы покинули мир. Откройте его снова из меню."
+
 #: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."

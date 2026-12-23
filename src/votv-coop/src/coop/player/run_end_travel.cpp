@@ -113,6 +113,36 @@ int32_t SlotNameOffset(void* gameInstance) {
 bool g_saidNoRevive = false;
 bool g_saidNoParams = false;
 
+// The line a host alone is owed after his trip: latched at the decision, since the teardown empties the hint feed
+// and the screen is black by then, and said in the next world whose player stands. The world's arrival is
+// world_identity's word; nothing announces the player standing in it, so the frame asks from the arrival to the
+// line. Game thread.
+bool     g_lineOwed = false;
+bool     g_lineArrived = false;
+unsigned g_linesSaid = 0;
+
+// The next world stands, whatever its kind: a map a site blanked the slot name for reads as no gameplay world. The
+// menu ends the debt: the player left the game before any line could reach him.
+void OnNextWorld() noexcept {
+    if (!g_lineOwed) return;
+    if (ue_wrap::world_identity::CurrentWorldName() != kMenuLevel) {
+        g_lineArrived = true;
+        return;
+    }
+    g_lineOwed = false;
+    g_lineArrived = false;
+    UE_LOGI("run_end_travel: the menu came first -- no line about the closed server");
+}
+
+// Listening starts at the first debt; a second registration is no second entry, and the world the trip leaves has
+// already been told.
+void OweClosedServerLine() {
+    g_lineOwed = true;
+    g_lineArrived = false;
+    ue_wrap::world_identity::AddGameplayListener(&OnNextWorld);
+    ue_wrap::world_identity::AddOtherListener(&OnNextWorld);
+}
+
 // Does `obj`'s class chain reach a class of this NAME? The quit menu is one exact class today;
 // the walk costs nothing on a travel and survives a recook that subclasses it. By name because
 // the alternative is holding the class, and this seam holds nothing (see the note above the
@@ -253,6 +283,7 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
             if (coop::net::HostAlone(*s)) {
                 UE_LOGI("run_end_travel: lib_C::loadLevel(\"%ls\") authored by %ls with the host alone -- the trip "
                         "runs", R::ToString(level).c_str(), R::ClassNameOf(author).c_str());
+                OweClosedServerLine();
                 EndSessionAtDecision("a host alone leaves for another map");
                 return sg::Verdict::Run;
             }
@@ -379,7 +410,20 @@ void Tick() {
     if (!name.empty()) g_slotName = std::move(name);
 }
 
+void SayOwedLine() {
+    if (!g_lineArrived || !coop::players::Registry::Get().Local()) return;
+    g_lineOwed = false;
+    g_lineArrived = false;
+    ++g_linesSaid;
+    UE_LOGI("run_end_travel: the player stands in '%ls' after the trip -- his closed server is said",
+            ue_wrap::world_identity::CurrentWorldName().c_str());
+    const char* text = l10n::T("Your server closed when you left the world. Host again from the menu.");
+    coop::hint_feed::Say(std::string(text), coop::hint_feed::Kind::HostNotice);
+}
+
 void OnSessionStart() {
+    g_lineOwed = false;  // he hosts again: nothing is owed about the server before
+    g_lineArrived = false;
     g_slotName.clear();
     g_slotNameNextMs = 0;
     g_toldAtMs = 0;
@@ -398,5 +442,6 @@ bool WatchInstalled() { return g_watchInstalled.load(std::memory_order_acquire);
 unsigned long long TravelsSeen() { return g_seen.load(std::memory_order_relaxed); }
 unsigned long long MenuTravelsSeen() { return g_menuSeen.load(std::memory_order_relaxed); }
 unsigned long long TravelsCancelled() { return g_cancelled.load(std::memory_order_relaxed); }
+unsigned ClosedServerLinesSaid() { return g_linesSaid; }
 
 }  // namespace coop::player::run_end_travel

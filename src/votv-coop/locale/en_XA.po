@@ -3509,6 +3509,9 @@ msgstr "[[Your player key could not be saved, so you will be a new player at the
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"
 
+msgid "Your server closed when you left the world. Host again from the menu."
+msgstr "[[Your server closed when you left the world. Host again from the menu.]]"
+
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."
 msgstr "[[Your setting for players' cheats now decides for %s.]]"

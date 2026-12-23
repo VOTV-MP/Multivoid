@@ -443,7 +443,7 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | damage from contact | the victim's machine | other bodies' impact entries are cancelled |
 | damage from enemies | the host detects, the victim applies | a reliable relay to the hit peer |
 | death and revive | that peer | the native chain; the run-ending travel refused by its author |
-| a trip to another level | that peer, refused; a host alone takes it | a session holds one world: `coop/player/run_end_travel` refuses the six sites' travel from it, tells the player and clears the site's black screen, pause and blanked slot name; a host with no peer seated or knocking (`coop/net/host_alone`) takes the game's own trip, his session ending first; a clip's maps are visited in place |
+| a trip to another level | that peer, refused; a host alone takes it | a session holds one world: `coop/player/run_end_travel` refuses the six sites' travel from it, tells the player and clears the site's black screen, pause and blanked slot name; a host with no peer seated or knocking (`coop/net/host_alone`) takes the game's own trip, his session ending first, and one line after the arrival tells him his server closed; a clip's maps are visited in place |
 | sleep | each peer sleeps natively; each peer reports its rest state, the host relays it and its own sleeping flag; a client's nightmare roll is the mod's, at the host's pace | |
 | inventory | that peer; the host stores it | never on the wire as gameplay |
 
