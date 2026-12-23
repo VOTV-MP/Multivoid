@@ -136,11 +136,11 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
   sleep the host's copy, while a menu prop must fall on the host as it falls here. `[V]`
 - **A fun gun's fired prop.** A third kind of verb is the fun gun's own bullet function
   (`fireBulletPrimary` or `fireBulletSecondary` of `prop_funGun_C` and the guns that override
-  them): the prop it spawns (the flare gun's flare, the nerf dart, the prop gun's prop) is a
-  player's birth and crosses as the same drop intent, so the host's copy flies on every peer.
-  A shot actor of the shots lane (the rocket, the sticky bomb, the crossbow's bolt) is excluded:
-  its flight stays the shooter's, watchers see a show copy, and its blast is the host's on
-  request. Its mid-join answer is that a fired prop is a prop element like any other, so the
+  them): the prop it spawns (the flare gun's flare, the nerf dart, the prop gun's prop) is a player's
+  birth and crosses as the same drop intent. What the game makes round one player alone, a forest drop
+  (`pineconeSpawner_C`) or a crushed roach's husk, is read by the same frame and crosses with its lifespan.
+  A shot actor of the shots lane (the rocket, the sticky bomb, the crossbow's bolt) is excluded: its
+  flight stays the shooter's, and its blast is the host's on request. Its mid-join answer is that a fired prop is a prop element like any other, so the
   join snapshot carries it; a shot actor is a seconds-long show copy that is never replayed.
   `[?]`
 - **The prop's own save record, beside its birth.** A class that keeps save state of its own --

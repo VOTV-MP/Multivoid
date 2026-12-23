@@ -59,6 +59,22 @@ R::FName g_toolUberName{0, 0};    // "ExecuteUbergraph_tool_spawn"
 R::FName g_sawUberName{0, 0};     // "ExecuteUbergraph_prop_hacksaw"
 R::FName g_pryEndName{0, 0};      // "End"
 
+// The functions that spawn what the game makes round this machine's player alone (BirthIsOwnEffect). `fn` is latched at the
+// first sight and asked by name again when a world reload has made the class anew.
+struct EffectVerb {
+    const wchar_t* name;
+    const wchar_t* cls;
+    R::FName       fname{0, 0};
+    const void*    fn = nullptr;
+};
+EffectVerb g_effectVerbs[] = {
+    {L"ExecuteUbergraph_pineconeSpawner", L"pineconeSpawner_C"},
+    {L"dedt", L"cockroachMaster_C"},
+    {L"tryCrush", L"cockroachMaster_C"},
+};
+unsigned g_ownEffects = 0;              // [dev] the own-birth drill's reads
+ue_wrap::CachedObjRef g_lastOwnEffect;
+
 // Is `fn` a function named `name` whose owner (a UFunction's Outer is its declaring class) is
 // called `className`? Both compares are allocation-free: the FName pair is two ints, and the
 // owner's name goes through the scratch-buffer compare rather than a std::wstring, which matters
@@ -256,6 +272,26 @@ bool BirthIsPlayerAuthored(void* born) {
     return false;
 }
 
+bool BirthIsOwnEffect(void* born) {
+    const void* const caller = ue_wrap::ufunction_hook::CurrentCallerFrame().function;
+    if (!caller) return false;
+    for (EffectVerb& v : g_effectVerbs) {
+        if (caller != v.fn) {
+            if (v.fname.ComparisonIndex == 0) v.fname = ue_wrap::fname_utils::StringToFName(v.name);
+            if (!FunctionIs(const_cast<void*>(caller), v.fname, v.cls)) continue;
+            v.fn = caller;
+            UE_LOGI("prop_spawn_authoring: %ls of %ls is the calling frame -- its births are this machine's alone, and cross",
+                    v.name, v.cls);
+        }
+        ++g_ownEffects;
+        g_lastOwnEffect.Set(born);
+        // The own-birth drill's red arm (a developer knob, off): the birth stays this client's own.
+        static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::own_birth_off);
+        return !s_off;
+    }
+    return false;
+}
+
 // The record an unscrew's POST never took (a fault or a cancel skips one): its battery prop is this client's ghost, so it is
 // destroyed here as the POST would, with no destroy sent, and never just forgotten.
 static void DestroyHeldRecord(const char* when) {
@@ -299,5 +335,10 @@ void Reset() {
     // There is no bracket left to clear: the window is the gate's own scope now, and it unwound
     // with the body.
 }
+
+namespace dev {
+unsigned OwnEffects() { return g_ownEffects; }
+void* LastOwnEffect() { return g_lastOwnEffect.Get(); }
+}  // namespace dev
 
 }  // namespace coop::prop_spawn_authoring

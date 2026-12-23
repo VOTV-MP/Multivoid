@@ -39,6 +39,12 @@ void Install(bool isClient);
 // spawns is recorded and still reported as no player's birth. Game thread.
 bool BirthIsPlayerAuthored(void* born);
 
+// Is it a birth the game makes round this machine's player alone? The forest's drops (pineconeSpawner_C rolls a point round the
+// local camera: a pinecone, a stick, a crystal, forage) and a crushed roach's husk (cockroachMaster_C's dedt and tryCrush). No
+// other peer's game makes it, so it crosses to the host as a player's does; unlike a player's it stays under the load gates,
+// since a drop lost in a join is one of many. Same call site and thread as BirthIsPlayerAuthored.
+bool BirthIsOwnEffect(void* born);
+
 // An ATV's unscrewPanel is starting on this client (`unscrewFn`, the watched body), and whether it is the battery's
 // branch (no tire looked at, a battery fitted). That branch spawns a battery prop on this client's game alone, which the
 // host's own spawn replaces, so it is recorded as it is born (BirthIsPlayerAuthored) and never crosses. A tire's branch
@@ -54,5 +60,11 @@ void* TakeAtvUnscrewBattery();
 // the menu's calls, which crossed as intents, and every other caller's, which stayed local -- and zero it. The watch and the
 // resolved UFunctions stay: they name the game's own classes, not this session's world. Game thread.
 void Reset();
+
+namespace dev {   // called only from src/coop/dev/
+// CLIENT: how many births BirthIsOwnEffect has recognised (its red counts too), and the latest one's actor, null once gone.
+unsigned OwnEffects();
+void* LastOwnEffect();
+}  // namespace dev
 
 }  // namespace coop::prop_spawn_authoring

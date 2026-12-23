@@ -104,9 +104,8 @@ performs (`coop/props/prop_drop_intent`):
 - **Place.** The client's fresh spawn is caught at the finish-spawning seam and sent as a drop
   intent naming the parked key, the class and the transform; the host spawns it as the sole
   author and the mirror comes back down the ordinary birth broadcast.
-- **Births the client cannot avoid.** A reel ejected from a caddy, a module or a drive taken from
-  a rack, an item extracted from a container all materialise on the client first; they go
-  through the same door, class-checked at the host, born asleep where the class needs it.
+- **Births the client cannot avoid.** A reel ejected from a caddy, a module or a drive taken from a rack, an item
+  extracted from a container: they go through the same door, class-checked at the host, asleep where the class needs it.
 - **Births a player asked for.** The spawn menu, the toolgun, the scrap a hacksaw cuts (the saw runs only where it
   is held), and the crowbar a pry hands back (its begin destroys the held one and its end spawns a new one on the
   prying player's game only). Not by class -- the menu is the whole catalog, and the world mints those same classes
@@ -115,8 +114,9 @@ performs (`coop/props/prop_drop_intent`):
   the calling Blueprint frame there (`coop/props/prop_spawn_authoring`). Such a birth crosses as an ordinary drop
   intent and is NOT slept on the host -- it was dropped at the player's aim and must fall there as it falls here.
 
-Any other keyed prop a client creates is dropped at that door and never reaches the host: that is
-the world's own churn, which every peer produces for itself.
+- **Births only one machine makes.** A forest drop (rolled round the local camera) and a crushed roach's husk cross the same way, by the calling frame, with the rest of their lifespan.
+
+Any other keyed prop a client creates is dropped at that door: the world's own churn, which every peer produces for itself.
 
 ### The data row a prop carries
 

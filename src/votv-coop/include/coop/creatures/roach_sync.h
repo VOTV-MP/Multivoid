@@ -54,9 +54,8 @@ void OnState(const coop::net::RoachStatePayload& payload);
 // HOST receive: a client consumed a roach locally, by eating or stomping it -- delete the nearest
 // live roach within the adjudication radius. The next snapshot converges everyone. Game thread.
 //
-// The dead-roach husk the acting peer spawns locally is NOT mirrored: its BeginDeferred runs inside
-// the script function tryCrush, which ProcessEvent cannot see, and the husk is a 300 s cosmetic. A
-// known gap, not a correctness hole.
+// The husk a crush leaves is the crusher's: its own game spawns it (dedt, tryCrush) and it crosses as a birth
+// (coop/props/prop_spawn_authoring's BirthIsOwnEffect), so the delete here runs with crush=false and makes none.
 void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int senderPeerSlot);
 
 // HOST: unconditional current-population snapshot to a world-ready joiner
@@ -86,6 +85,10 @@ bool DevSetMaxAmount(int value);
 // [dev], HOST: the game's own addRoach at a point, with the distance check bypassed (the floor trace stays). True when the
 // master's array gained a roach.
 bool DevAddRoach(float x, float y, float z);
+
+// [dev], CLIENT: the game's own tryCrush on this peer's first roach, with the roach's own mesh as what met it. False when
+// there is no roach or the function did not run.
+bool DevCrushFirst();
 
 // Session teardown: clear assembly buffers, baselines, and the tracked set.
 void OnDisconnect();
