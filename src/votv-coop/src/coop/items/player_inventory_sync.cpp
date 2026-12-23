@@ -253,7 +253,7 @@ static bool SendProfile(ue_wrap::inventory::PlayerInventory& items, uint64_t ite
 // Client: poll the carried, worn and held items at 1 Hz and stream the profile to the host. A
 // change of the items goes at once; the vitals and the pose alone go at VitalsCadence, and are
 // not even read on a poll that will not send.
-void ClientStreamTick(coop::net::Session* s) {
+void ClientStreamTick() {
     const Clock::time_point now = Clock::now();
     if (now - g_lastPoll < kClientPoll) return;
     g_lastPoll = now;
@@ -511,7 +511,7 @@ void Tick() {
         }
     }
     if (s && s->connected()) {
-        if (s->role() == coop::net::Role::Client) ClientStreamTick(s);
+        if (s->role() == coop::net::Role::Client) ClientStreamTick();
         else                                      HostPersistTick(s);
     }
 

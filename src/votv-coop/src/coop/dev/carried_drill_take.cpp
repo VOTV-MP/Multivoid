@@ -5,7 +5,7 @@
 #include "carried_drill_detail.h"
 #include "drive_drill_verbs.h"  // Hold: the player's own verb (co-located private header)
 
-#include "coop/dev/container_poke.h"
+#include "coop/dev/container_fixture.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/items/inventory_wire.h"
 #include "coop/items/player_inventory_sync.h"
@@ -139,9 +139,9 @@ void TakeClientTick() {
         const PI::StreamState now = PI::StreamReadout();
         g_polls = now.polls;
         g_sends = now.sends;
-        int32_t before = 0, after = 0;
-        if (!coop::dev::container_poke::Extract(held, before, after, 0)) {
-            End(RV::Outcome::Invalid, "the box's own extract did not resolve");
+        // Not the box's `extract`: that puts the item into the pocket, and the pocket's change alone sends the profile.
+        if (!coop::dev::container_fixture::TakeRecord(held)) {
+            End(RV::Outcome::Invalid, "the box's own takeObj took nothing");
             return;
         }
         Next(Step::Taken);
@@ -150,7 +150,7 @@ void TakeClientTick() {
     case Step::Taken: {
         std::vector<SR::SaveRecord> recs;
         if (HeldBox(recs) && static_cast<int>(recs.size()) == kPocketFill.count - 1) Next(Step::Poll);
-        else if (Expired()) End(RV::Outcome::Invalid, "the extract took no record out of the box in the hand");
+        else if (Expired()) End(RV::Outcome::Invalid, "the take left the count of the box in the hand");
         return;
     }
     case Step::Poll: {

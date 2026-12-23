@@ -23,6 +23,10 @@ bool SlotBound(void* container);
 // The inventory's own put-in, as the player's hand puts an item in. True when it took the item.
 bool AddObject(void* container, void* item);
 
+// Runs the container's own takeObj on its first record with no actor asked for: the record leaves and lands nowhere, as when
+// the player's pockets are full. The container's `extract` puts it into the pocket, so there two things change at once.
+bool TakeRecord(void* container);
+
 // Spawns `count` actors of `itemCls` above the container and puts each in, destroying each one that was taken, as every BP
 // caller does; the route census counts none of them. Returns how many the container took, or -1 when `itemCls` is null or
 // the container's place does not read.

@@ -47,6 +47,15 @@ bool AddObject(void* container, void* item) {
     return f.Get<bool>(L"return");
 }
 
+bool TakeRecord(void* container) {
+    void* inv = ci::InventoryOf(container);
+    void* fn = inv ? R::FindDispatchFunctionCached(R::ClassOf(inv), L"takeObj") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.Set<int32_t>(L"index", 0) || !f.Set<bool>(L"removeVol", false) || !ue_wrap::Call(inv, f))
+        return false;
+    return f.Get<bool>(L"return");
+}
+
 int Fill(void* container, void* itemCls, int count) {
     ue_wrap::FVector put{};
     if (!itemCls || !E::TryGetActorLocation(container, put)) return -1;
