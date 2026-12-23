@@ -368,14 +368,26 @@ msgstr "%1$s，另有 %2$d 项"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
-msgid "%1$s: %2$llu file, %3$s"
-msgid_plural "%1$s: %2$llu files, %3$s"
-msgstr[0] "%1$s：%2$llu 个文件，%3$s"
+#| msgid "%1$s: %2$llu file, %3$s"
+#| msgid_plural "%1$s: %2$llu files, %3$s"
+msgid "%1$s: %2$llu file to download, %3$s"
+msgid_plural "%1$s: %2$llu files to download, %3$s"
+msgstr[0] "%1$s：%2$llu 个文件待下载，%3$s"
+
+#: src/ui/content_offer_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s: %2$llu to download, %3$s (%4$llu more on this PC)"
+msgstr "%1$s：待下载 %2$llu 个，%3$s（另有 %4$llu 个已在本机）"
 
 #: src/ui/world_rules_window.cpp
 #, fuzzy, c-format
 msgid "%1$s: %2$s"
 msgstr "%1$s：%2$s"
+
+#: src/ui/content_offer_dialog.cpp
+#, fuzzy, c-format
+msgid "%1$s: all %2$llu on this PC, nothing to download"
+msgstr "%1$s：全部 %2$llu 个已在本机，无需下载"
 
 #: src/ui/join_cover.cpp
 #, fuzzy, c-format
@@ -1422,7 +1434,7 @@ msgstr "生物"
 msgid "Custom"
 msgstr "自定义"
 
-#: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Custom content"
 msgstr "自定义内容"
@@ -2738,9 +2750,9 @@ msgstr "来自服务器的图片和模型会保留在这台电脑上，无需再
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
-msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
-msgstr "房主制作的图片和打印模型。“加入服务器时询问我”：到时由你选择。模组为某个服务器记住的回答会直接采用，不再询问。“下载并显示”：下载所有内容。“只显示我已有的”：只显示这台电脑上已有的内容。“不显示自定义内容”：什么都不显示。"
+#| msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgstr "房主制作的图片和打印模型。“加入服务器时询问我”：到时由你选择（针对列出的文件）。模组为某个服务器记住的回答也适用于之后添加的文件，直接采用，不再询问。“下载并显示”：下载所有内容。“只显示我已有的”：只显示这台电脑上已有的内容。“不显示自定义内容”：什么都不显示。"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
@@ -2922,8 +2934,8 @@ msgstr "经中继"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
-msgid "Remember for this server"
-msgstr "为这个服务器记住"
+msgid "Remember, also for what the host adds later"
+msgstr "记住，也包括房主以后添加的内容"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
@@ -3176,7 +3188,7 @@ msgstr "设置 > 多人游戏：连接 > 自定义服务器列表"
 msgid "Settings file"
 msgstr "设置文件"
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/content_offer_dialog.cpp src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
 msgid "Show"
 msgstr "显示"
@@ -4277,8 +4289,9 @@ msgstr "对方的音量（仅对你）"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
-msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
-msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s；之后收到的更多内容按你的选择处理。"
+#| msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
+msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
+msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张最大 %2$s。之后添加的图片只有勾选“记住”才会自动下载。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -5687,6 +5700,18 @@ msgstr "公开"
 msgctxt "one player"
 msgid "Banned"
 msgstr "已封禁"
+
+#: src/ui/pause_players/pause_players.cpp src/ui/pause_players/pause_players_page.cpp
+#, fuzzy
+msgctxt "players page button"
+msgid "Custom content"
+msgstr "自定义内容"
+
+#: src/ui/pause_players/pause_players.cpp
+#, fuzzy, c-format
+msgctxt "players page button"
+msgid "Custom content (%llu)"
+msgstr "自定义内容（%llu）"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp
 msgctxt "server_browser"

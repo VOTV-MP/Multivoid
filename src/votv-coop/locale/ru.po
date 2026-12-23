@@ -375,16 +375,26 @@ msgstr "%1$s и ещё %2$d"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
-msgid "%1$s: %2$llu file, %3$s"
-msgid_plural "%1$s: %2$llu files, %3$s"
-msgstr[0] "%1$s: %2$llu файл, %3$s"
-msgstr[1] "%1$s: %2$llu файла, %3$s"
-msgstr[2] "%1$s: %2$llu файлов, %3$s"
+msgid "%1$s: %2$llu file to download, %3$s"
+msgid_plural "%1$s: %2$llu files to download, %3$s"
+msgstr[0] "%1$s: скачать %2$llu файл, %3$s"
+msgstr[1] "%1$s: скачать %2$llu файла, %3$s"
+msgstr[2] "%1$s: скачать %2$llu файлов, %3$s"
+
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "%1$s: %2$llu to download, %3$s (%4$llu more on this PC)"
+msgstr "%1$s: скачать %2$llu, %3$s (ещё %4$llu уже на этом ПК)"
 
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
+
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "%1$s: all %2$llu on this PC, nothing to download"
+msgstr "%1$s: все %2$llu уже на этом ПК, скачивать нечего"
 
 #: src/ui/join_cover.cpp
 #, c-format
@@ -1281,7 +1291,7 @@ msgstr "Существа"
 msgid "Custom"
 msgstr "Свой"
 
-#: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/server_browser_pane.cpp
 msgid "Custom content"
 msgstr "Пользовательский контент"
 
@@ -1872,7 +1882,7 @@ msgstr "Деньги"
 
 #: src/coop/content_policy/offer.cpp
 msgid "More custom content is offered: pause menu > Players > Custom content"
-msgstr "Есть ещё пользовательский контент: меню паузы > Игроки > Пользовательский контент"
+msgstr "Есть ещё пользовательский контент: меню паузы > Игроки > Контент"
 
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
@@ -2352,8 +2362,8 @@ msgid "Pictures and models from servers stay on this PC, so they are not downloa
 msgstr "Картинки и модели с серверов остаются на этом ПК, и их не приходится скачивать заново. Сверх лимита первыми удаляются самые старые. «Ничего»: всё удаляется, и при каждом подключении всё скачивается заново."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
-msgstr "Картинки и напечатанные модели, сделанные хостом. «Спрашивать при подключении к серверу»: вы выбираете тогда. Ответ, который мод запомнил для сервера, применяется без вопроса. «Загружать и показывать»: скачивается всё. «Показывать только то, что у меня уже есть»: показывается то, что уже на этом ПК. «Не показывать пользовательский контент»: ничего."
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgstr "Картинки и напечатанные модели, сделанные хостом. «Спрашивать при подключении к серверу»: вы выбираете тогда, для файлов из списка. Ответ, который мод запомнил для сервера, касается и более поздних файлов и применяется без вопроса. «Загружать и показывать»: скачивается всё. «Показывать только то, что у меня уже есть»: показывается то, что уже на этом ПК. «Не показывать пользовательский контент»: ничего."
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Ping"
@@ -2502,8 +2512,8 @@ msgid "Relayed"
 msgstr "Через ретранслятор"
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Remember for this server"
-msgstr "Запомнить для этого сервера"
+msgid "Remember, also for what the host adds later"
+msgstr "Запомнить, и для новых файлов хоста"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 msgid "Remembered servers"
@@ -2713,7 +2723,7 @@ msgstr "Настройки > Мультиплеер: Подключение > С
 msgid "Settings file"
 msgstr "Файл настроек"
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/content_offer_dialog.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr "Показать"
 
@@ -3606,8 +3616,8 @@ msgstr "Громкость игрока — только у вас"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
-msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
-msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s; на те, что придут позже, распространяется ваш выбор."
+msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
+msgstr "Это собственные файлы хоста. Принимается не более %1$llu картинок, каждая не больше %2$s. Добавленная позже скачается сама только с «Запомнить»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "They are not tested in co-op."
@@ -4773,6 +4783,17 @@ msgstr "Публичные"
 msgctxt "one player"
 msgid "Banned"
 msgstr "Забанен"
+
+#: src/ui/pause_players/pause_players.cpp src/ui/pause_players/pause_players_page.cpp
+msgctxt "players page button"
+msgid "Custom content"
+msgstr "Контент"
+
+#: src/ui/pause_players/pause_players.cpp
+#, c-format
+msgctxt "players page button"
+msgid "Custom content (%llu)"
+msgstr "Контент (%llu)"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp
 msgctxt "server_browser"

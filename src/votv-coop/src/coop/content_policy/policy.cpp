@@ -180,6 +180,12 @@ server_memory::Answer AnswerInForce(Kind kind) {
 
 bool Unasked(Kind kind) { return AnswerInForce(kind) == Answer::Unasked; }
 
+bool LastingYes(Kind kind) {
+    const size_t i = static_cast<size_t>(kind);
+    if (SessionAnswer(i) != Answer::Unasked) return SessionAnswer(i) == Answer::Yes && g_lasting[i];
+    return server_memory::Remembered(g_hostKey, kind) == Answer::Yes;
+}
+
 bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount], bool remember,
                  uint32_t upTo) {
     if (!g_client || hostKey != g_hostKey) return false;

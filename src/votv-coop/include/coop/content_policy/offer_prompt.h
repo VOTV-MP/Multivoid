@@ -3,7 +3,7 @@
 // through the change listener, reads it, shows it and posts the click back through PostAnswer, so the policy never names a UI
 // header.
 //
-// Threading: everything runs on the game thread: Arm and Merge from the policy, Clear at the
+// Threading: everything runs on the game thread: Arm from the policy, Clear at the
 // session's end, Read and PostAnswer from the dialog; IsOpen is an atomic read, any thread. One mutex holds the snapshot and is
 // taken for a copy only. The change listener is told after the mutex is released, on the game thread: at once when the caller
 // is on it, posted to it otherwise.
@@ -36,9 +36,6 @@ struct Snapshot {
 void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const offer::Entry* entries, size_t count,
          bool reopened = false, uint32_t upTo = 0);
 
-// A kind that first showed up while the window is open: added, the others kept, a reopened window still a reopened one.
-void Merge(const offer::Entry* entries, size_t count, uint32_t upTo = 0);
-
 bool IsOpen();
 
 // False while the window is closed; else a copy of the model, taken under the mutex.
@@ -47,7 +44,7 @@ bool Read(Snapshot& out);
 // Drops the window without an answer: the session ended. Lock-free.
 void Clear();
 
-// One listener, told after Arm, Merge and Clear that the model changed: the window shown follows it (IsOpen and Read say how).
+// One listener, told after Arm and Clear that the model changed: the window shown follows it (IsOpen and Read say how).
 // Null removes it.
 using ChangeListener = void (*)();
 void SetChangeListener(ChangeListener listener);

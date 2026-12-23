@@ -299,14 +299,22 @@ msgid "%1$s, and %2$d more"
 msgstr "[[%1$s, and %2$d more]]"
 
 #, c-format
-msgid "%1$s: %2$llu file, %3$s"
-msgid_plural "%1$s: %2$llu files, %3$s"
-msgstr[0] "[[%1$s: %2$llu file, %3$s]]"
-msgstr[1] "[[%1$s: %2$llu files, %3$s]]"
+msgid "%1$s: %2$llu file to download, %3$s"
+msgid_plural "%1$s: %2$llu files to download, %3$s"
+msgstr[0] "[[%1$s: %2$llu file to download, %3$s]]"
+msgstr[1] "[[%1$s: %2$llu files to download, %3$s]]"
+
+#, c-format
+msgid "%1$s: %2$llu to download, %3$s (%4$llu more on this PC)"
+msgstr "[[%1$s: %2$llu to download, %3$s (%4$llu more on this PC)]]"
 
 #, c-format
 msgid "%1$s: %2$s"
 msgstr "[[%1$s: %2$s]]"
+
+#, c-format
+msgid "%1$s: all %2$llu on this PC, nothing to download"
+msgstr "[[%1$s: all %2$llu on this PC, nothing to download]]"
 
 #, c-format
 msgid "%1$u of %2$u objects"
@@ -1794,8 +1802,8 @@ msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 msgid "Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
 msgstr "[[Pictures and models from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again.]]"
 
-msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
-msgstr "[[Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing.]]"
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgstr "[[Pictures and printed models a host made. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing.]]"
 
 msgid "Ping"
 msgstr "[[Ping]]"
@@ -1907,8 +1915,8 @@ msgstr "[[Refreshing the server list...]]"
 msgid "Relayed"
 msgstr "[[Relayed]]"
 
-msgid "Remember for this server"
-msgstr "[[Remember for this server]]"
+msgid "Remember, also for what the host adds later"
+msgstr "[[Remember, also for what the host adds later]]"
 
 msgid "Remembered servers"
 msgstr "[[Remembered servers]]"
@@ -2739,8 +2747,8 @@ msgid "Their volume, for you alone"
 msgstr "[[Their volume, for you alone]]"
 
 #, c-format
-msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
-msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice.]]"
+msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
+msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember.]]"
 
 msgid "They are not tested in co-op."
 msgstr "[[They are not tested in co-op.]]"
@@ -3629,6 +3637,15 @@ msgstr "[[Public]]"
 msgctxt "one player"
 msgid "Banned"
 msgstr "[[Banned]]"
+
+msgctxt "players page button"
+msgid "Custom content"
+msgstr "[[Custom content]]"
+
+#, c-format
+msgctxt "players page button"
+msgid "Custom content (%llu)"
+msgstr "[[Custom content (%llu)]]"
 
 msgctxt "server_browser"
 msgid "Back"

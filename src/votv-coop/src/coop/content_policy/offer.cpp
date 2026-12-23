@@ -22,65 +22,75 @@ namespace {
 
 using server_memory::Answer;
 
-// When the window opens, as a pure machine over the three arming events, so the order they come in cannot matter and
-// a selftest can walk it. Kinds are bits of a mask.
+// When the window opens by itself and when the hint row is said, as a pure machine, so the order the facts come in cannot
+// matter and a selftest can walk it. Kinds are bits of a mask.
 struct Machine {
-    enum class Act : uint8_t { None, Arm, Merge, Passive };
+    enum class Act : uint8_t { None, Arm, Line };
     struct Step {
         Act      act = Act::None;
         uint32_t kinds = 0;
     };
 
-    bool     worldReady = false;
-    bool     joined = false;
-    bool     listEnd = false;   // the host has announced every file it offers, in this world
-    bool     answered = false;  // this session's window was answered: no second window
-    bool     open = false;
-    uint32_t offered = 0;       // a provider said the host offers this kind
-    uint32_t listed = 0;        // the window or the hint row has named this kind once
+    bool worldReady = false;
+    bool joined = false;
+    bool listEnd = false;       // the host has announced every file it offers, in this world
+    bool chanceSpent = false;   // this connection's automatic window has had its moment
+    bool answering = false;     // a click is posted and not applied yet
+    bool lineSaid = false;      // since the last yes
 
-    // `asking`: the policy is `ask` for a client. `unasked`: the kinds this host has no answer for. `shown`: the window is on
-    // screen: a kind that first shows up after the player clicked (the answer not applied yet) is not merged into a window that
-    // is gone, it arms a NEW window with every kind still unasked, and the click, now of a past window, is discarded.
-    Step Evaluate(bool asking, uint32_t unasked, bool shown = true) {
-        if (!worldReady || !joined || !asking) return {};
-        const uint32_t fresh = offered & unasked & ~listed;
-        if (!fresh) return {};
-        listed |= fresh;
-        if (open && !shown) {
-            listed |= offered & unasked;
-            return {Act::Arm, offered & unasked};
+    // `asking`: the policy is `ask` for a client. `scanned`: the kept files are known. `open`: a window stands. `fresh`:
+    // the kinds this host has no answer for that have a file named. `pending`: the kinds, unanswered or answered yes to the
+    // listed, with a file not downloaded for want of a yes.
+    Step Evaluate(bool asking, bool scanned, bool open, uint32_t fresh, uint32_t pending) {
+        if (!asking) return {};
+        if (!chanceSpent) {
+            if (!worldReady || !joined || !listEnd || !scanned) return {};
+            chanceSpent = true;
+            if (fresh && !open) return {Act::Arm, fresh};
         }
-        if (open) return {Act::Merge, fresh};
-        if (!answered) {
-            open = true;
-            return {Act::Arm, fresh};
-        }
-        return {Act::Passive, fresh};
+        if (open || answering || lineSaid || !pending) return {};
+        lineSaid = true;
+        return {Act::Line, pending};
     }
-    void Closed() {
-        open = false;
-        answered = true;
-    }
-    // The button's window: shown whatever was answered before, and leaving it is not an answer.
-    void Reopened() { open = true; }
-    void Left() { open = false; }
 };
 
-// Reopen()'s one condition, pure so that the selftest can walk it.
-constexpr bool Reopens(bool asking, uint32_t offered) { return asking && offered != 0; }
+// Reopen()'s one condition and what counts as waiting for a yes, pure so that the selftest can walk them.
+constexpr bool Reopens(bool asking, uint32_t named) { return asking && named != 0; }
+constexpr bool Waits(bool unasked, Downloads downloads) { return unasked || downloads == Downloads::Listed; }
 
 Machine           g_machine;
-std::vector<CanReopenFn> g_canListeners;
-bool              g_canTold = false;   // the value the listeners were told last
-TallyFn           g_provider[kKindCount] = {};
-Book              g_book;   // the file module's, registered at boot
-uint64_t          g_token = 0;   // bumped at each Arm: a click carries the one of the window it was made in
+std::vector<ReopenableFn> g_listeners;
+Reopenable        g_told;            // the value the listeners were told last
+Book              g_book;            // the file module's, registered at boot
+uint64_t          g_seenRevision = 0;
+bool              g_moved = false;   // the policy or a window moved since the last Tick
+uint64_t          g_token = 0;       // bumped at each Arm: a click carries the one of the window it was made in
 
 uint32_t UnaskedMask() {
     uint32_t mask = 0;
     for (size_t i = 0; i < kKindCount; ++i)
         if (Unasked(static_cast<Kind>(i))) mask |= 1u << i;
+    return mask;
+}
+
+uint32_t NamedMask() {
+    uint32_t mask = 0;
+    for (size_t i = 0; i < kKindCount; ++i)
+        if (g_book.named && g_book.named(static_cast<Kind>(i)) != 0) mask |= 1u << i;
+    return mask;
+}
+
+// The kinds with a file waiting for a yes, and in `files` how many files those are.
+uint32_t WaitingMask(uint32_t& files) {
+    uint32_t mask = 0;
+    files = 0;
+    for (size_t i = 0; i < kKindCount; ++i) {
+        const Kind kind = static_cast<Kind>(i);
+        if (!g_book.pending || !Waits(Unasked(kind), DownloadsOf(kind))) continue;
+        const uint32_t n = g_book.pending(kind);
+        if (n != 0) mask |= 1u << i;
+        files += n;
+    }
     return mask;
 }
 
@@ -90,9 +100,9 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
         if (!(mask & (1u << i))) continue;
         Entry e;
         e.kind = static_cast<Kind>(i);
-        if (g_provider[i]) e.tally = g_provider[i]();
-        List(e.kind);   // marks what this window covers: a yes to it lets those files alone be downloaded
+        e.listing = List(e.kind);   // marks what this window covers: a yes to it lets those files alone be downloaded
         e.inForce = AnswerInForce(e.kind);
+        e.lasting = LastingYes(e.kind);
         entries.push_back(e);
     }
     return entries;
@@ -100,18 +110,21 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
 
 std::string HostNick() { return coop::text::ToUtf8(coop::roster_ledger::DisplayName(0)); }
 
+void Arm(uint32_t mask, bool reopened) {
+    const std::vector<Entry> entries = EntriesOf(mask);
+    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), reopened, Mark());
+}
+
 void Run() {
-    const Machine::Step step = g_machine.Evaluate(Asking(), UnaskedMask(), offer_prompt::IsOpen());
-    if (step.act == Machine::Act::None) return;
-    const std::vector<Entry> entries = EntriesOf(step.kinds);
+    uint32_t files = 0;
+    const uint32_t waiting = WaitingMask(files);
+    const Machine::Step step = g_machine.Evaluate(Asking(), g_book.scanned && g_book.scanned(), offer_prompt::IsOpen(),
+                                                  NamedMask() & UnaskedMask(), waiting);
     switch (step.act) {
         case Machine::Act::Arm:
-            offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), /*reopened=*/false, Mark());
+            Arm(step.kinds, /*reopened=*/false);
             break;
-        case Machine::Act::Merge:
-            offer_prompt::Merge(entries.data(), entries.size(), Mark());
-            break;
-        case Machine::Act::Passive: {
+        case Machine::Act::Line: {
             // No second window: one hint row that names the way back.
             coop::hint_feed::Style style;
             style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
@@ -123,13 +136,18 @@ void Run() {
     }
 }
 
-// Reads CanReopen() again and tells the listeners when it is not what they were told last.
-void TellCanReopen() {
-    const bool can = CanReopen();
-    if (can == g_canTold) return;
-    g_canTold = can;
+// Reads the button again and tells the listeners when it is not what they were told last.
+void TellButton() {
+    const Reopenable now = Button();
+    if (now.shown == g_told.shown && now.pending == g_told.pending) return;
+    g_told = now;
     // By index: a listener that registers another one must not invalidate this walk.
-    for (size_t i = 0; i < g_canListeners.size(); ++i) g_canListeners[i](can);
+    for (size_t i = 0; i < g_listeners.size(); ++i) g_listeners[i](now);
+}
+
+void Look() {
+    Run();
+    TellButton();
 }
 
 }  // namespace
@@ -143,78 +161,91 @@ std::string BytesText(uint64_t bytes) {
     return buf;
 }
 
-void RegisterProvider(Kind kind, TallyFn tally) { g_provider[static_cast<size_t>(kind)] = tally; }
-
 void RegisterBook(const Book& book) { g_book = book; }
 Listing List(Kind kind) { return g_book.list ? g_book.list(kind) : Listing{}; }
 uint32_t Mark() { return g_book.mark ? g_book.mark() : 0; }
 void Answered(Kind kind, bool yes, uint32_t upTo) {
     if (g_book.answered) g_book.answered(kind, yes, upTo);
+    if (yes) g_machine.lineSaid = false;
+    g_moved = true;
 }
 
-void NoteOffered(Kind kind) {
-    g_machine.offered |= 1u << static_cast<size_t>(kind);
-    Run();
-    TellCanReopen();
+void OnWorldReady() {
+    g_machine.worldReady = true;
+    Look();
+}
+
+void OnJoined() {
+    g_machine.joined = true;
+    Look();
 }
 
 void OnListEnd() {
     UE_LOGI("content_policy: the host has announced every file it offers");
     g_machine.listEnd = true;
-    Run();
+    Look();
 }
 
 void OnWorldChange() { g_machine.listEnd = false; }
 
-void OnWorldReady() {
-    g_machine.worldReady = true;
-    Run();
-}
-
-void OnJoined() {
-    g_machine.joined = true;
-    Run();
+void Tick() {
+    if (!g_book.revision) return;
+    const uint64_t revision = g_book.revision();
+    if (revision == g_seenRevision && !g_moved) return;
+    g_seenRevision = revision;
+    g_moved = false;
+    Look();
 }
 
 void Recheck() {
-    // The player asked to be asked again (Forget, or `ask` chosen while connected): a window answered or listed before does
-    // not hold the kinds still unasked back.
-    g_machine.answered = false;
-    g_machine.listed &= ~UnaskedMask();
-    Run();
+    // The player asked to be asked again (Forget, or `ask` chosen while connected): the window has its chance again.
+    g_machine.chanceSpent = false;
+    Look();
 }
 
 void OnDisconnect() {
     g_machine = Machine{};
+    g_moved = false;
+    g_seenRevision = 0;
     offer_prompt::Clear();
-    TellCanReopen();
+    TellButton();
 }
 
-bool CanReopen() { return Reopens(Asking(), g_machine.offered); }
+Reopenable Button() {
+    Reopenable b;
+    b.shown = Reopens(Asking(), NamedMask());
+    if (b.shown) WaitingMask(b.pending);
+    return b;
+}
 
-void OnCanReopen(CanReopenFn fn) { g_canListeners.push_back(fn); }
+bool CanReopen() { return Button().shown; }
 
-void PolicyMoved() { TellCanReopen(); }
+void OnCanReopen(ReopenableFn fn) { g_listeners.push_back(fn); }
+
+void PolicyMoved() {
+    g_moved = true;
+    TellButton();
+}
 
 bool Reopen() {
     if (!CanReopen()) return false;
-    const std::vector<Entry> entries = EntriesOf(g_machine.offered);
-    g_machine.Reopened();
-    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size(), /*reopened=*/true, Mark());
+    Arm(NamedMask(), /*reopened=*/true);
     return true;
 }
 
 void LeaveReopened(uint64_t token) {
-    if (token == g_token) g_machine.Left();
+    if (token == g_token) g_moved = true;
 }
 
 void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
                   bool remember, uint32_t upTo) {
     std::array<Answer, kKindCount> copy{};
     for (size_t i = 0; i < kKindCount; ++i) copy[i] = choices[i];
+    g_machine.answering = true;
     ue_wrap::game_thread::Post([token, hostKey, nick, copy, remember, upTo] {
-        // A click of a window that is gone (a newer one was armed since): its answers were for the kinds that window listed,
-        // and the newer window lists every kind still unasked.
+        g_machine.answering = false;
+        // A click of a window that is gone (a newer one was armed since): its answers were for the files that window listed,
+        // and the newer window lists what is named now.
         if (token != g_token) {
             UE_LOGI("content_policy: a click of a window that was replaced since was discarded");
             return;
@@ -227,7 +258,7 @@ void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string&
             UE_LOGW("content_policy: an answer for a host that is no longer connected was dropped");
             return;
         }
-        g_machine.Closed();
+        Look();
     });
 }
 
@@ -242,97 +273,79 @@ bool RunSelftest() {
             ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "offer selftest FAIL: %s", what);
         };
         using Act = Machine::Act;
-        constexpr uint32_t k0 = 1u << 0, k1 = 1u << 1, k2 = 1u << 2;
+        constexpr uint32_t k0 = 1u << 0, k1 = 1u << 1;
+        const auto ready = [] {
+            Machine m;
+            m.worldReady = m.joined = m.listEnd = true;
+            return m;
+        };
 
-        // The three arming events in any order: only the last of them opens the window.
-        {
-            Machine m;
-            m.offered |= k0;
-            check(m.Evaluate(true, k0).act == Act::None, "an offer alone opens nothing");
-            m.worldReady = true;
-            check(m.Evaluate(true, k0).act == Act::None, "an offer and the world, with no join yet, opens nothing");
-            m.joined = true;
-            const Machine::Step s = m.Evaluate(true, k0);
-            check(s.act == Act::Arm && s.kinds == k0, "the last of the three events opens the window with the kind");
-            check(m.Evaluate(true, k0).act == Act::None, "a kind named once is not named again");
+        // The window's chance waits for all four facts, in whatever order they come.
+        for (int missing = 0; missing < 4; ++missing) {
+            Machine m = ready();
+            if (missing == 0) m.worldReady = false;
+            if (missing == 1) m.joined = false;
+            if (missing == 2) m.listEnd = false;
+            check(m.Evaluate(true, missing != 3, false, k0, k0).act == Act::None && !m.chanceSpent,
+                  "with one of the world, the join, the list's end and the kept files missing, no window yet");
+            m.worldReady = m.joined = m.listEnd = true;
+            const Machine::Step s = m.Evaluate(true, true, false, k0 | k1, k0);
+            check(s.act == Act::Arm && s.kinds == (k0 | k1) && m.chanceSpent, "the last of them opens it with every fresh kind");
+            check(m.Evaluate(true, true, true, k0, k0).act == Act::None, "a standing window is not opened again, nor hinted");
         }
+        // Nothing named, or every kind answered: the chance passes with nothing shown, and later files get one hint row.
         {
-            Machine m;
-            m.joined = true;
-            m.worldReady = true;
-            check(m.Evaluate(true, k0).act == Act::None, "no offer, no window");
-            m.offered |= k0;
-            check(m.Evaluate(true, k0).act == Act::Arm, "the first offer is the last event: the window opens");
+            Machine m = ready();
+            check(m.Evaluate(true, true, false, 0, 0).act == Act::None && m.chanceSpent, "nothing to ask: no window");
+            const Machine::Step line = m.Evaluate(true, true, false, k0, k0);
+            check(line.act == Act::Line && line.kinds == k0, "a file named later is one hint row, not a window");
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::None, "said once");
+            m.lineSaid = false;   // a yes
+            check(m.Evaluate(true, true, false, 0, k0).act == Act::Line, "and once more after a yes, when files wait again");
         }
-        // A kind that first shows up after the click, before its answer is applied, arms a new window of every kind unasked.
+        // No row while a window stands, or while its click is on the way; none with nothing waiting.
         {
-            Machine m;
-            m.worldReady = m.joined = true;
-            m.offered = k0;
-            m.Evaluate(true, k0 | k1);   // the window opens for k0
-            m.offered |= k1;
-            const Machine::Step later = m.Evaluate(true, k0 | k1, false);   // the player clicked: the window is not on screen
-            check(later.act == Act::Arm && later.kinds == (k0 | k1), "a kind offered after the click arms a new window of every unasked kind");
+            Machine m = ready();
+            m.chanceSpent = true;
+            check(m.Evaluate(true, true, true, 0, k0).act == Act::None, "no row under a window");
+            m.answering = true;
+            check(m.Evaluate(true, true, false, 0, k0).act == Act::None, "no row while the click is on its way");
+            m.answering = false;
+            check(m.Evaluate(true, true, false, 0, 0).act == Act::None, "nothing waiting, nothing said");
+            check(m.Evaluate(true, true, false, 0, k0).act == Act::Line, "then the row");
         }
-        // The policy and the answers gate it.
+        // A policy that does not ask leaves the chance unused: switching to `ask` later shows the window.
         {
-            Machine m;
-            m.worldReady = m.joined = true;
-            m.offered = k0;
-            check(m.Evaluate(false, k0).act == Act::None, "a policy that is not ask opens nothing");
-            check(m.Evaluate(true, 0).act == Act::None, "a kind this host has an answer for opens nothing");
-            check(m.Evaluate(true, k0).act == Act::Arm, "the same kind, unasked, opens it once the gate lets it");
+            Machine m = ready();
+            check(m.Evaluate(false, true, false, k0, k0).act == Act::None && !m.chanceSpent, "not asking: nothing, nothing spent");
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::Arm, "asking again, the chance is there");
         }
-        // A kind offered while the window is open is merged; one offered after the answer is a hint row, once.
+        // The chance given again (a Forget, `ask` chosen while connected).
         {
-            Machine m;
-            m.worldReady = m.joined = true;
-            m.offered = k0;
-            m.Evaluate(true, k0 | k1 | k2);
-            m.offered |= k1;
-            const Machine::Step merge = m.Evaluate(true, k0 | k1 | k2);
-            check(merge.act == Act::Merge && merge.kinds == k1, "a kind offered while the window is open is merged");
-            m.Closed();
-            m.offered |= k2;
-            const Machine::Step passive = m.Evaluate(true, k2);
-            check(passive.act == Act::Passive && passive.kinds == k2,
-                  "a kind offered after the answer is a hint row, not a second window");
-            check(m.Evaluate(true, k2).act == Act::None, "and it is said once");
+            Machine m = ready();
+            m.Evaluate(true, true, false, 0, 0);
+            m.chanceSpent = false;
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::Arm, "a chance given again opens for a kind now unasked");
         }
-        // "Not now" ends this session's window and nothing opens it again.
+        // A window already standing (the button's) takes the chance.
         {
-            Machine m;
-            m.worldReady = m.joined = true;
-            m.offered = k0;
-            m.Evaluate(true, k0);
-            m.Closed();
-            check(m.Evaluate(true, k0).act == Act::None && !m.open, "after the answer the same kind opens nothing");
+            Machine m = ready();
+            check(m.Evaluate(true, true, true, k0, k0).act == Act::None && m.chanceSpent, "the button's window stands: spent");
         }
-        // A reopened window left with Back answers nothing: what was answered stays answered, and what was not stays open.
+        // A world change before the chance: the end of the list is waited for again.
         {
-            Machine m;
-            m.worldReady = m.joined = true;
-            m.offered = k0;
-            m.Evaluate(true, k0);
-            m.Closed();
-            m.Reopened();
-            m.Left();
-            check(!m.open && m.answered, "reopened and left over an answered window leaves it answered");
+            Machine m = ready();
+            m.listEnd = false;   // OnWorldChange
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::None, "the rows went with the world: not yet");
+            m.listEnd = true;
+            check(m.Evaluate(true, true, false, k0, k0).act == Act::Arm, "the host's word again: the window");
         }
-        {
-            Machine m;
-            m.worldReady = m.joined = true;
-            m.offered = k0;   // this host's answer is remembered: nothing to ask
-            m.Evaluate(true, 0);
-            m.Reopened();
-            m.Left();
-            check(!m.open && !m.answered, "reopened and left with nothing answered leaves the session unanswered");
-            m.offered |= k1;
-            check(m.Evaluate(true, k1).act == Act::Arm, "and a kind offered later still gets its window");
-        }
-        // The window can be reopened only by a process that asks and has been offered a kind.
-        check(Reopens(true, k0), "a client under ask with a kind offered can reopen the window");
-        check(!Reopens(true, 0), "with nothing offered there is no window to reopen");
+        // A file waits for a yes of an unanswered kind or one answered to the listed, never of a No or a yes to all.
+        check(Waits(true, Downloads::None) && Waits(false, Downloads::Listed), "unasked and listed kinds wait");
+        check(!Waits(false, Downloads::None) && !Waits(false, Downloads::All), "a No and a yes to every file wait for nothing");
+        // The window can be reopened only by a process that asks and has a file named.
+        check(Reopens(true, k0), "a client under ask with a file named can reopen the window");
+        check(!Reopens(true, 0), "with nothing named there is no window to reopen");
         check(!Reopens(false, k0), "a process that does not ask cannot reopen it");
         if (pass == total)
             UE_LOGI("offer selftest: ALL PASS (%d checks)", total);

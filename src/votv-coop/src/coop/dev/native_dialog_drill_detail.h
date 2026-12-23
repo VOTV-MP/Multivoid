@@ -54,7 +54,7 @@ bool KeyAnswer(How how);
 // picture OfferLeg takes, null for none.
 bool OfferLeg(int base, const wchar_t* shot);
 bool HiddenHalfLeg(int base);
-bool MergeLeg(int base);
+bool RebuildLeg(int base);
 bool AppearanceLeg(int base);
 // The offer opened again (native_dialog_drill_reopen.cpp).
 bool ReopenLeg(int base);

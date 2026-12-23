@@ -41,6 +41,7 @@
 #include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <cstdio>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -107,10 +108,21 @@ bool WatchesLive() {
 
 void Validate();   // identity, below: every entry starts with it
 
-// The Custom content button is on screen only while there is a window to reopen (coop/content_policy/offer.h).
-void ShowContentButton(bool can) {
+// The Custom content button is on screen only while there is a window to reopen (coop/content_policy/offer.h), and says how
+// many of the host's files wait for a yes.
+void ShowContentButton(coop::content_policy::offer::Reopenable can) {
+    if (!g_pageBuilt) return;
     // The content_button_drill's red arm shows it whether or not there is a window to reopen.
-    if (g_pageBuilt) NS::SetFooterButtonShown(g_page.contentButton, can || coop::dev::content_button_drill::IgnoresCanReopen());
+    NS::SetFooterButtonShown(g_page.contentButton, can.shown || coop::dev::content_button_drill::IgnoresCanReopen());
+    void* const text = U::ChildAt(g_page.contentButton, 0);
+    if (!text) return;
+    char label[96];
+    if (can.pending != 0)
+        l10n::Fmt(label, sizeof(label), l10n::Tc("players page button", "Custom content (%llu)"),
+                  static_cast<unsigned long long>(can.pending));
+    else
+        std::snprintf(label, sizeof(label), "%s", l10n::Tc("players page button", "Custom content"));
+    ue_wrap::engine::SetWidgetText(text, Wide(label).c_str());
 }
 
 // The host's page: tab `tab` is chosen. The Playing tab's two boxes show on it alone; the record lists show themselves.
@@ -167,7 +179,7 @@ void OnBits(uint32_t, uint32_t) {
 }
 
 // Always registered: that answer changed, whether or not the page is shown.
-void OnCanReopenChanged(bool can) {
+void OnCanReopenChanged(coop::content_policy::offer::Reopenable can) {
     Validate();
     ShowContentButton(can);
 }
@@ -237,7 +249,7 @@ void OpenWork() {
     pool::RowList().Refresh();
     pool::RowList().RepaintAll();
     RefreshWidgets();
-    ShowContentButton(coop::content_policy::offer::CanReopen());
+    ShowContentButton(coop::content_policy::offer::Button());
     coop::roster::SetRowObserver(&OnRow);
     coop::voice_chat::SetMicObserver(&OnMic);
     detail::ReplyOpen();
@@ -386,7 +398,7 @@ bool BuildAndAttach(void* menu) {
     g_pageIndex = idx;
     g_pageRoot.Set(page.root);
     g_owner.SetOurIndex(idx);
-    ShowContentButton(coop::content_policy::offer::CanReopen());
+    ShowContentButton(coop::content_policy::offer::Button());
     ++g_seen.built;
     UE_LOGI("%s: page built (switcher index %d)", kTag, idx);
     return true;

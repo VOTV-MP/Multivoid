@@ -3,6 +3,7 @@
 // out for that id in that world, whatever the player switches. A file this PC kept (coop/content_store) is read instead of
 // asked for, and judged by the same check. A kind registers what only it knows (KindRow) and says which ids it wants; the
 // states, the four slots over all kinds, the retries, the refused ids and the charge are this module's.
+// What of the named files may be downloaded is the book's too: a yes to a window covers the files that window listed.
 //
 // The precedents. MTA names a resource file with its checksum and size and the client asks only for what it lacks
 // (CPacketHandler.cpp:5280-5299, CDownloadableResource.cpp:48,63). A file that will not come makes MTA disconnect

@@ -286,8 +286,9 @@ which rules differ from the game's defaults. Hovering a line of either side says
 Back and Escape close it `[?]`.
 
 After World rules, a guest of a host that offers pictures or models also has a **Custom content** button while Custom
-content from servers is "Ask me"; it opens the choice window again (`coop/content_policy/offer`) `[?]`. A kind
-the host first offers after the answer opens no window: one row of the game's hint feed names that way back `[?]`.
+content from servers is "Ask me"; it opens the choice window again (`coop/content_policy/offer`) and its label counts
+the files waiting for a yes `[?]`. A yes without Remember covers the files the window listed; files the host adds later
+open no window: one row of the game's hint feed names that way back `[?]`.
 
 The video camera's hint: a dropped camera keeps recording, and a recording counts as a running event, so the pause
 menu's Save stays off until it stops. A player stops it with the record button of the camera's own screen (right click

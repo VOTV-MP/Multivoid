@@ -449,7 +449,7 @@ DWORD WINAPI Thread(LPVOID) {
     InstallOfferObserver();
     if (!OfferLeg(base, nullptr)) return 0;
     if (!HiddenHalfLeg(base)) return 0;
-    if (!MergeLeg(base)) return 0;
+    if (!RebuildLeg(base)) return 0;
     if (!AppearanceLeg(base)) return 0;
     if (!ReopenLeg(base)) return 0;
     if (!WorldLeg(base)) return 0;

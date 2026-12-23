@@ -45,15 +45,21 @@ void OnOfferAnswer(const OP::Snapshot&, const SM::Answer (&choices)[coop::conten
 }
 
 // The offer, armed with a token that is not the live one: offer::SubmitAnswer discards a click of a window that was replaced, so
-// nothing the drill answers is applied or remembered. Each arming has a token of its own, so the dialog starts from its defaults
-// (the Pictures check ticked, Remember off) as a new window does.
-void OpenOffer() {
-    static uint64_t token = 0xD0C0FFEE00ull;   // game thread; far above any live arming counter
+// nothing the drill answers is applied or remembered. Each new arming has a token of its own, so the dialog starts from its
+// defaults (the Pictures check ticked, Remember off) as a new window does; arming the same token again rebuilds it.
+uint64_t g_offerToken = 0xD0C0FFEE00ull;   // game thread; far above any live arming counter
+
+void ArmOffer(uint32_t count, uint64_t bytes) {
     coop::content_policy::offer::Entry entry;
     entry.kind = coop::content_policy::Kind::Pictures;
-    entry.tally.count = 12;
-    entry.tally.bytes = 3400000;
-    OP::Arm(++token, "drl:0123456789abcdef", "Drill server", &entry, 1);
+    entry.listing.count = count;
+    entry.listing.bytes = bytes;
+    OP::Arm(g_offerToken, "drl:0123456789abcdef", "Drill server", &entry, 1);
+}
+
+void OpenOffer() {
+    ++g_offerToken;
+    ArmOffer(12, 3400000);
 }
 
 }  // namespace
@@ -354,18 +360,18 @@ bool WaitDownloadRect(const std::function<void*()>& download, const char* what, 
     });
 }
 
-// What a Merge step saw of the rebuilt dialog: the tick it was rebuilt at and the ignored count before the click in place.
-struct MergeProbe {
-    uint32_t mergedAt = 0;
+// What a rebuild step saw of the rebuilt dialog: the tick it was rebuilt at and the ignored count before the click in place.
+struct RebuildProbe {
+    uint32_t rebuiltAt = 0;
     uint32_t ignoredBefore = 0;
 };
 
-// A fresh offer, its Pictures check unticked when `untick`, the pointer walked onto Download and left there, a Merge that
-// rebuilds the dialog under it, and then a press and release in place with no move before them, with the appearance window
-// `windowMs` from the Merge to the click's end. True once that click was handled to its end; else the verdict is said. The
+// A fresh offer, its Pictures check unticked when `untick`, the pointer walked onto Download and left there, a rebuild of the
+// dialog under it, and then a press and release in place with no move before them, with the appearance window
+// `windowMs` from the rebuild to the click's end. True once that click was handled to its end; else the verdict is said. The
 // caller judges what the click did and releases the pointer. Once the press is sent the offer may close (in the control it
 // must), so ClickInPlace's guards on a vanished widget stop at the press.
-bool MergePressInPlace(bool untick, int32_t windowMs, MergeProbe& probe) {
+bool RebuildPressInPlace(bool untick, int32_t windowMs, RebuildProbe& probe) {
     g_offerPosts.store(0);
     Q([] { OpenOffer(); return true; });
     if (!WaitUntil("the content offer to show", [] { return ND::IsShown(); })) return false;
@@ -374,7 +380,7 @@ bool MergePressInPlace(bool untick, int32_t windowMs, MergeProbe& probe) {
         if (!ClickOn([] { return ND::CheckWidget(0); }, false)) return false;
         if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
         if (Q([] { return !ND::IsOpen() || g_offerPosts.load() != 0; }))
-            return Say(RV::Outcome::Fail, "content_offer merge: a click on the Pictures check answered the offer");
+            return Say(RV::Outcome::Fail, "content_offer rebuild: a click on the Pictures check answered the offer");
     }
     // The pointer onto Download and left there: the rebuild below puts a new Download under it.
     const auto download = [] { return ND::ButtonWidget(ND::Role::Confirm); };
@@ -382,12 +388,8 @@ bool MergePressInPlace(bool untick, int32_t windowMs, MergeProbe& probe) {
     if (!WalkOnto(aim, download)) return false;
     ClickWindow window(windowMs);
     Q([&] {
-        coop::content_policy::offer::Entry entry;
-        entry.kind = coop::content_policy::Kind::Pictures;
-        entry.tally.count = 40;
-        entry.tally.bytes = 9100000;
-        OP::Merge(&entry, 1);
-        probe.mergedAt = ::GetTickCount();
+        ArmOffer(40, 9100000);   // the same window listed anew
+        probe.rebuiltAt = ::GetTickCount();
         return true;
     });
     ue_wrap::FVector2D tl{}, sz{};
@@ -455,49 +457,48 @@ bool HiddenHalfLeg(int base) {
     return true;
 }
 
-// A replace rebuilds the dialog (a Merge opens the same tag again), and a click made for what stood under a still pointer must
-// not land on the new button there. There is one content kind (kKindCount is 1), so no second kind can arrive: the Merge is the
-// same kind with a new tally. The CONTROL runs the press in place with the appearance window 0 from the rebuild: it MUST answer
+// A replace rebuilds the dialog (the same window armed again opens the same tag), and a click made for what stood under a still
+// pointer must not land on the new button there. The rebuild here is the same kind with new numbers. The CONTROL runs the press in place with the appearance window 0 from the rebuild: it MUST answer
 // the offer, else the leg is INVALID and the check proves nothing. The CHECK, with the window 5000 ms, shows that the player's
 // untick survives the rebuild and that a click in place on the rebuilt Download, a moment after the build, is ignored whatever
 // Slate reads hovered (the kit says it ignored it); then, with the system's window and the dialog taking clicks, a walked click
 // answers Pictures=No.
-bool MergeLeg(int base) {
+bool RebuildLeg(int base) {
     constexpr int32_t kCheckWindowMs = 5000;
     const int no = static_cast<int>(SM::Answer::No);
     // The pointer is held through the leg and given back at every exit.
     struct PointerGuard {
         ~PointerGuard() { Q([] { ui::native_pointer::Release(); return true; }); }
     } guard;
-    MergeProbe probe;
-    UE_LOGI("native_dialog_drill: content_offer merge, control: the press in place with the appearance window 0");
-    if (!MergePressInPlace(false, 0, probe)) return false;
+    RebuildProbe probe;
+    UE_LOGI("native_dialog_drill: content_offer rebuild, control: the press in place with the appearance window 0");
+    if (!RebuildPressInPlace(false, 0, probe)) return false;
     if (!Q([] { return !ND::IsOpen() && g_offerPosts.load() != 0; }))
         return Say(RV::Outcome::Invalid, "the press in place did not answer with the appearance window 0, so the check proves "
                    "nothing");
-    UE_LOGI("native_dialog_drill: content_offer merge, control: the press in place answered the offer, so it reaches the "
+    UE_LOGI("native_dialog_drill: content_offer rebuild, control: the press in place answered the offer, so it reaches the "
             "rebuilt Download");
-    UE_LOGI("native_dialog_drill: content_offer merge, check: the press in place with the appearance window %d ms", kCheckWindowMs);
-    if (!MergePressInPlace(true, kCheckWindowMs, probe)) return false;
+    UE_LOGI("native_dialog_drill: content_offer rebuild, check: the press in place with the appearance window %d ms", kCheckWindowMs);
+    if (!RebuildPressInPlace(true, kCheckWindowMs, probe)) return false;
     bool answered = false;
     uint32_t ignored = 0, elapsed = 0;
     Q([&] {
         answered = !ND::IsOpen() || g_offerPosts.load() != 0;
         ignored = ND::ClicksIgnored() - probe.ignoredBefore;
-        elapsed = ::GetTickCount() - probe.mergedAt;
+        elapsed = ::GetTickCount() - probe.rebuiltAt;
         return true;
     });
     if (answered) {
         if (elapsed >= static_cast<uint32_t>(kCheckWindowMs))
-            return Say(RV::Outcome::Invalid, "the click in place came more than %d ms after the Merge, so it was not early and the "
+            return Say(RV::Outcome::Invalid, "the click in place came more than %d ms after the rebuild, so it was not early and the "
                        "check proves nothing", kCheckWindowMs);
-        return Say(RV::Outcome::Fail, "content_offer merge: a click on the rebuilt Download a moment after the build answered the "
+        return Say(RV::Outcome::Fail, "content_offer rebuild: a click on the rebuilt Download a moment after the build answered the "
                    "offer");
     }
     if (ignored == 0)
         return Say(RV::Outcome::Invalid, "the click in place never reached a button of the rebuilt offer's handler, so the check "
                    "proves nothing");
-    UE_LOGI("native_dialog_drill: content_offer merge: the click in place on the rebuilt Download was ignored");
+    UE_LOGI("native_dialog_drill: content_offer rebuild: the click in place on the rebuilt Download was ignored");
     if (!ClickAnswer(ND::Role::Confirm)) return false;   // waits until the dialog takes clicks, then walks onto it
     if (WorldMoved()) return Say(RV::Outcome::Invalid, "%s", kMovedText);
     int posts = 0, pictures = -1, held = 0;
@@ -510,13 +511,13 @@ bool MergeLeg(int base) {
         return true;
     });
     if (posts != 1)
-        return Say(RV::Outcome::Fail, "content_offer merge: the walked click on Download posted %d answers, expected 1", posts);
+        return Say(RV::Outcome::Fail, "content_offer rebuild: the walked click on Download posted %d answers, expected 1", posts);
     if (pictures != no || remember)
-        return Say(RV::Outcome::Fail, "content_offer merge: Download posted Pictures=%d remember=%d, expected Pictures=No (%d) "
-                   "remember=0: the untick did not survive the Merge", pictures, remember ? 1 : 0, no);
+        return Say(RV::Outcome::Fail, "content_offer rebuild: Download posted Pictures=%d remember=%d, expected Pictures=No (%d) "
+                   "remember=0: the untick did not survive the rebuild", pictures, remember ? 1 : 0, no);
     if (held != base)
-        return Say(RV::Outcome::Fail, "content_offer merge: %d surfaces still held after Download, expected %d", held, base);
-    UE_LOGI("native_dialog_drill: content_offer merge answered by Download -- the untick was kept, Pictures=No, closed");
+        return Say(RV::Outcome::Fail, "content_offer rebuild: %d surfaces still held after Download, expected %d", held, base);
+    UE_LOGI("native_dialog_drill: content_offer rebuild answered by Download -- the untick was kept, Pictures=No, closed");
     return true;
 }
 

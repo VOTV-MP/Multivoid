@@ -1,10 +1,11 @@
 // coop/dev/native_dialog_drill_reopen.cpp -- the native dialog drill's leg of the content offer opened again (see
 // coop/dev/native_dialog_drill.h). At the menu the process is made a client of a host with no key by the policy's own connect
-// edge, and offered a kind, so that offer::Reopen() shows the real window; both are taken back at the leg's end. Nothing is
-// remembered.
+// edge, and a picture is named to the book, so that offer::Reopen() shows the real window; both are taken back at the
+// leg's end. Nothing is remembered.
 
 #include "native_dialog_drill_detail.h"
 
+#include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/offer.h"
 #include "coop/content_policy/policy.h"
 #include "coop/session/rig_verdict.h"
@@ -37,9 +38,12 @@ const char* Word(SM::Answer a) { return a == SM::Answer::Yes ? "Yes" : a == SM::
 // A Yes, then a No, each given to the policy as the window's answer is. Each time the window opened again has a left button
 // that reads Back and a Pictures tick that says the answer, and Escape leaves the answer in force as it was.
 bool ReopenLeg(int base) {
+    // One named picture of no host: the book's record that lets the button's window open.
+    static const coop::content_fetch::Id kNamed{};
     struct TakeBack {
         ~TakeBack() {
             Q([] {
+                coop::content_fetch::Forget(static_cast<uint8_t>(CP::Kind::Pictures), kNamed);
                 OF::OnDisconnect();
                 CP::OnDisconnect();
                 return true;
@@ -49,7 +53,7 @@ bool ReopenLeg(int base) {
     bool offered = false;
     Q([&] {
         CP::OnClientConnected();
-        OF::NoteOffered(CP::Kind::Pictures);
+        coop::content_fetch::Named(static_cast<uint8_t>(CP::Kind::Pictures), kNamed, 1024);
         offered = OF::CanReopen();
         return true;
     });

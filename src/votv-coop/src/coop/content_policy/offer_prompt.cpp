@@ -49,15 +49,6 @@ void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, co
     TellChanged();
 }
 
-void Merge(const offer::Entry* entries, size_t count, uint32_t upTo) {
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        g_shared.upTo = upTo;
-        for (size_t i = 0; i < count; ++i) Put(entries[i]);
-    }
-    TellChanged();
-}
-
 bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
 
 bool Read(Snapshot& out) {

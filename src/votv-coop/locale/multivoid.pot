@@ -369,14 +369,24 @@ msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
-msgid "%1$s: %2$llu file, %3$s"
-msgid_plural "%1$s: %2$llu files, %3$s"
+msgid "%1$s: %2$llu file to download, %3$s"
+msgid_plural "%1$s: %2$llu files to download, %3$s"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "%1$s: %2$llu to download, %3$s (%4$llu more on this PC)"
+msgstr ""
 
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "%1$s: %2$s"
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "%1$s: all %2$llu on this PC, nothing to download"
 msgstr ""
 
 #: src/ui/join_cover.cpp
@@ -1262,7 +1272,7 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/server_browser_pane.cpp
 msgid "Custom content"
 msgstr ""
 
@@ -2325,7 +2335,7 @@ msgid "Pictures and models from servers stay on this PC, so they are not downloa
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then. An answer the mod remembers for a server is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
+msgid "Pictures and printed models a host made. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -2475,7 +2485,7 @@ msgid "Relayed"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Remember for this server"
+msgid "Remember, also for what the host adds later"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
@@ -2685,7 +2695,7 @@ msgstr ""
 msgid "Settings file"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_status.cpp
+#: src/ui/content_offer_dialog.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr ""
 
@@ -3577,7 +3587,7 @@ msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
-msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
+msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4737,6 +4747,17 @@ msgstr ""
 #: src/ui/pause_players/pause_players_records.cpp
 msgctxt "one player"
 msgid "Banned"
+msgstr ""
+
+#: src/ui/pause_players/pause_players.cpp src/ui/pause_players/pause_players_page.cpp
+msgctxt "players page button"
+msgid "Custom content"
+msgstr ""
+
+#: src/ui/pause_players/pause_players.cpp
+#, c-format
+msgctxt "players page button"
+msgid "Custom content (%llu)"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_native.cpp

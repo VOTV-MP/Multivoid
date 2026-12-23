@@ -10,7 +10,6 @@
 #include "coop/custom_picture/custom_picture.h"
 #include "custom_picture_detail.h"
 
-#include "coop/content_policy/offer.h"     // NoteOffered
 #include "coop/net/bulk/picture_encode.h"  // kEncodeMaxBytes
 #include "coop/net/protocol.h"
 #include "ue_wrap/core/log.h"
@@ -322,7 +321,6 @@ void OnPictureId(const PictureIdPayload& p) {
         UE_LOGI("custom_picture: the host's table now holds '%s' (list %u, %u bytes)", ue_wrap::log::Text(row.name).c_str(),
                 static_cast<unsigned>(row.list), row.bytes);
         Announce(row);
-        coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
         // A picture already held under another name (the same bytes, one id) never lands again, so the pieces that painted before
         // this row came, and kept their material (the gate's Cancel), are repainted now.
         if (store::Has(row.id)) gate::OnLanded(row.id);

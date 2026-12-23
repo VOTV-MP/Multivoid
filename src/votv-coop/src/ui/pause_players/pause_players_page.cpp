@@ -144,8 +144,10 @@ bool BuildPage(void* menu, void* switcher, bool host, const PageHandlers& handle
                                                      coop::text::FromUtf8Lossy(l10n::T("Back")).c_str()) : nullptr;
     void* const rules = back ? NS::BuildFooterSecondary(backRow, backDonor,
                                                         coop::text::FromUtf8Lossy(l10n::T("World rules")).c_str()) : nullptr;
-    void* const content = rules ? NS::BuildFooterSecondary(backRow, backDonor,
-                                                           coop::text::FromUtf8Lossy(l10n::T("Custom content")).c_str()) : nullptr;
+    void* const content = rules ? NS::BuildFooterSecondary(
+                                      backRow, backDonor,
+                                      coop::text::FromUtf8Lossy(l10n::Tc("players page button", "Custom content")).c_str())
+                                : nullptr;
     if (!content) {
         UE_LOGE("pause_players: Back, World rules and Custom content did not build");
         ForgetModules();

@@ -147,6 +147,15 @@ CP::offer::Listing ListNow(CP::Kind kind) {
 
 uint32_t MarkNow() { return g_book.Mark(); }
 
+uint32_t NamedOf(CP::Kind kind) { return g_book.Named(static_cast<uint8_t>(kind), &StandingOf); }
+uint32_t PendingOf(CP::Kind kind) { return g_book.Pending(static_cast<uint8_t>(kind), &StandingOf); }
+
+// Every part of it only grows, so their sum moves when any does.
+uint64_t BookRevision() {
+    return static_cast<uint64_t>(g_book.Revision()) + g_table.StandingRevision() + Store::Revision() +
+           (Store::Ready() ? 1 : 0);
+}
+
 void Answered(CP::Kind kind, bool yes, uint32_t upTo) {
     if (yes) g_book.Allow(static_cast<uint8_t>(kind), upTo);
     else g_book.Deny(static_cast<uint8_t>(kind));
@@ -322,7 +331,8 @@ void Init() {
     Store::DevSkipHash(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_hash_off));
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
     Store::Start(ue_wrap::paths::ModDataDir(), KeepBound(), &coop::net::Sha256);
-    CP::offer::RegisterBook(CP::offer::Book{&ListNow, &MarkNow, &Answered});
+    CP::offer::RegisterBook(
+        CP::offer::Book{&BookRevision, &Store::Ready, &NamedOf, &ListNow, &MarkNow, &PendingOf, &Answered});
 }
 
 void Install(coop::net::Session* session) {
@@ -349,6 +359,7 @@ void Tick() {
     if (s->role() == coop::net::Role::Host) g_serve.Tick(now);
     else if (s->connected()) g_table.Pump(now, GatesNow(), StoreNow(), &MayDownload, &SendWant);
     g_table.Land(GatesNow(), &LandProduct);
+    if (s->role() != coop::net::Role::Host) CP::offer::Tick();   // the window, the row and the button follow the book
     TellJoin();
     Publish();
     g_tally.Flush(coop::net::RefusalTally::Clock::now());

@@ -13,7 +13,7 @@ CFG_ENUM(native_dialog_drill, "native_dialog_drill", "dev", "off", "off|green|re
     "Enter answers nothing, a click on its Pictures check unticks it, Download posts Pictures=No and closes it, and Escape "
     "posts Not now; and, at the menu, that three presses answer nothing, each after a control that must answer or the leg is INVALID: a click "
     "on the window over Download's hidden upper half (control: the window's protection off), a click in place on a Download "
-    "rebuilt by a Merge (control: appearance window 0, check: 5000 ms; the untick survives the Merge and a walked click then "
+    "rebuilt as its own window with new numbers (control: appearance window 0, check: 5000 ms; the untick survives the rebuild and a walked click then "
     "answers), and a walked click soon after the offer appeared (control: window 0; check: 5000 ms, and the dialog says it ignored "
     "it); every other click waits until the dialog takes clicks; then, as a client of a host with no key, answers Yes and then "
     "No, opens the offer again after each and judges that its left button reads Back, that the Pictures tick says the answer "

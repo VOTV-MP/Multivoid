@@ -6,7 +6,7 @@
 //   offer   the content offer, at the menu and over the world, armed with a token the policy refuses (nothing is applied):
 //           Enter answers nothing; a click on the Pictures check unticks it; Download posts Pictures=No; Escape posts Not now;
 //           a press over Download's hidden half, a walked click soon after the offer appeared, and a press in place on
-//           a rebuilt (Merge) Download answer nothing, each with a control (protection off, appearance window 0) that MUST answer, else INVALID. A click on a button first waits until the
+//           a rebuilt Download answer nothing, each with a control (protection off, appearance window 0) that MUST answer, else INVALID. A click on a button first waits until the
 //           dialog takes clicks (ui/native_dialog TakesClicks): a state, not a sleep.
 //   reopen  offer::Reopen after a Yes and after a No: the left button reads Back, the tick says it, and Escape keeps it.
 //   travel  a sample dialog open when the game travels back to the menu is taken down, unpinned, and told it was dropped.
@@ -39,7 +39,7 @@ bool TakeGiveBackSkip();
 bool WindowTakesPointer();
 
 // The window in ms a dialog button's click must begin after the dialog appeared (ui/native_dialog): the system's double-click
-// time, except inside the drill's own appearance and Merge steps, which set it to show the rule with a window of their choosing
+// time, except inside the drill's own appearance and rebuild steps, which set it to show the rule with a window of their choosing
 // (0: a click after the appearance always answers; INT32_MIN: no click is ever early, the rule is off).
 int32_t ClickWindowMs();
 

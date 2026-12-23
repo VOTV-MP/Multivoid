@@ -68,8 +68,9 @@ MS_SERVER_CHECK(world_ragdoll_plush, kCoopRules)
 
 MS_SECTION(kContent, L10N_MARK_C("settings section", "Multiplayer: Custom content"))
 MS_FAILCLOSED(content_custom, kContent, L10N_MARK("Custom content from servers"),
-              L10N_MARK("Pictures and printed models a host made. Ask me when I join a server: you choose then. An "
-                        "answer the mod remembers for a server is used without asking. Download and show: downloads "
+              L10N_MARK("Pictures and printed models a host made. Ask me when I join a server: you choose then, "
+                        "for the files listed. An answer the mod remembers for a server covers later files too and "
+                        "is used without asking. Download and show: downloads "
                         "everything. Show only what I already have: shows what is already on this PC. Don't show custom "
                         "content: nothing."),
               OptionsContent)

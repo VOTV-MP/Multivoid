@@ -1,8 +1,10 @@
-// ui/content_offer_dialog.h -- "This server has custom content": the dialog a client under `ask` answers once per session,
-// a native one (ui/native_dialog). One tick box per offered kind, ticked by default, "Remember for this server" unticked, and
-// two buttons: Download (the ticked kinds become yes, the unticked no) and Not now (every offered kind no). Nothing is
-// fetched before an answer. Enter answers nothing: a download is consent, and a stray key must not give it; Escape is Not now.
-// Opened again from the Players page, the left button is Back and answers nothing, and a kind answered No starts unticked.
+// ui/content_offer_dialog.h -- "This server has custom content": the dialog a client under `ask` answers about a host's files,
+// a native one (ui/native_dialog). One tick box per offered kind, ticked by default, "Remember, also for what the host adds
+// later" unticked, and two buttons: Download (the ticked kinds become yes, the unticked no; Show where every listed file is
+// on this PC) and Not now (every offered kind no). Nothing is fetched before an answer, and a yes without Remember covers
+// the files listed. Enter answers nothing: a download is consent, and a stray key must not give it; Escape is Not now.
+// Opened again from the Players page, the left button is Back and answers nothing, a kind answered No starts unticked, and
+// Remember starts ticked where the answer in force covers every file of each kind.
 //
 // The server is shown by its nick, as a literal (a `%` in it is inert), with a (?) that gives the first 8 hex of its key,
 // since a nick can be claimed and the key cannot. The dialog keeps the host key it was armed for: a click after a reconnect

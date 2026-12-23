@@ -678,7 +678,8 @@ CFG_PLACE(voice_through_game, Settings)
 // The [content] section: this client's own say over what the host's custom content does here. A local pref, live.
 // Fail-closed: a value that is neither a token nor readable governs as "fetch nothing and show nothing".
 CFG_ENUM_FAILCLOSED(content_custom, "content.custom", "content", "ask", "ask|all|cached|off", nullptr, "VOTVCOOP_CONTENT_CUSTOM",
-    "Custom content from the host (pictures, printed models): ask = a window on joining decides, per server; all = "
+    "Custom content from the host (pictures, printed models): ask = a window on joining decides, per server, for the "
+    "files it lists (Remember: for later ones too); all = "
     "download and show everything; cached = show only what this machine already holds; off = none. The host serves its "
     "own content whatever this says. Any other value, or a multivoid.ini that cannot be read, fetches and shows "
     "nothing until it is fixed.")

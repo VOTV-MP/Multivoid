@@ -12,7 +12,6 @@
 #include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/host_list.h"
 #include "coop/content_policy/host_offer.h"
-#include "coop/content_policy/offer.h"
 #include "coop/content_policy/policy.h"
 #include "coop/net/crc32.h"
 #include "coop/net/refusal_tally.h"
@@ -128,21 +127,6 @@ uint32_t SizeOfPicture(const Id& id) {
 
 // ---- the content policy ----
 
-// What this client's picture table offers that it does not hold, for the offer window: each distinct id once, with the bytes
-// the host announced. A refused id is not offered, and neither is a row no piece of this client names (the host never tells a
-// client that it retired a picture, so a row nothing names may be one the host no longer keeps).
-coop::content_policy::offer::Tally OfferedTally() {
-    coop::content_policy::offer::Tally t;
-    IdSet named, seen;
-    Referenced(named);
-    for (const names::Row& r : names::Rows()) {
-        if (named.count(r.id) == 0 || store::Has(r.id) || CF::Refused(kFileKind, r.id) || !seen.insert(r.id).second) continue;
-        ++t.count;
-        t.bytes += r.bytes;
-    }
-    return t;
-}
-
 bool g_mayShow = false;   // seeded as the policy's own gates are: show nothing until it says so
 
 // The edge of a gate: true when `last` was open and `now` is shut. The policy notifies on every set, not on every change.
@@ -180,7 +164,6 @@ void Install() {
     row.bytesOf = &host::BytesOf;
     row.holds = &store::Has;
     CF::Register(row);
-    coop::content_policy::offer::RegisterProvider(coop::content_policy::Kind::Pictures, &OfferedTally);
     coop::content_policy::host_offer::RegisterHostOffer(coop::content_policy::Kind::Pictures, &host::HasOffer);
     coop::content_policy::host_list::Register(coop::content_policy::Kind::Pictures, &host::AllAnnounced);
     coop::content_policy::OnChange(&OnPolicyChange);
