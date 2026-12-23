@@ -12,8 +12,6 @@
 #include "coop/session/local_grants.h"
 #include "coop/config/config.h"
 #include "ui/overlay_backend.h"  // Kind() -- the "Graphics API" line
-#include "coop/player/roster.h"  // LocalIsHost -- the Administration role gate
-#include "ui/admin_panel.h"
 #include "ui/help_marker.h"
 #include "ui/status_label.h"
 #include "ui/palette.h"
@@ -42,23 +40,21 @@ using ui::scale::S;
 // hides it unless the dev switch is on.
 struct Item { void (*render)(); bool dev; };
 
-// Who a category or a sub is offered to: a ROLE gate, not a dev gate. Any: everyone. HostRole: the host of a live
-// session (Administration, the host's switch for its players). Authority: the host or a solo game -- whoever writes
-// the world (Host tools). Client: a player in someone else's game (Player tools). ClientCheats: a client whose host
-// lets players use the cheat tools. The host's and a solo player's view never holds a client's gate, so the two cheat
-// panels are never on screen together.
-enum class Gate : uint8_t { Any, HostRole, Authority, Client, ClientCheats };
+// Who a category or a sub is offered to: a ROLE gate, not a dev gate. Any: everyone. Authority: the host or a solo
+// game -- whoever writes the world (Host tools). Client: a player in someone else's game (Player tools). ClientCheats: a
+// client whose host lets players use the cheat tools. The host's and a solo player's view never holds a client's gate, so
+// the two cheat panels are never on screen together.
+enum class Gate : uint8_t { Any, Authority, Client, ClientCheats };
 
 struct Sub  { const char* name; std::vector<Item> items; bool dev; Gate gate = Gate::Any; };
 struct Cat  { const char* name; std::vector<Sub> subs;  bool dev; Gate gate = Gate::Any; };
 
 // What this peer is, read once per frame and asked of every gate.
-struct Viewer { bool dev, hostRole, authority, client, clientCheats; };
+struct Viewer { bool dev, authority, client, clientCheats; };
 
 bool Offered(Gate g, const Viewer& v) {
     switch (g) {
         case Gate::Any: return true;
-        case Gate::HostRole: return v.hostRole;
         case Gate::Authority: return v.authority;
         case Gate::Client: return v.client;
         case Gate::ClientCheats: return v.clientCheats;
@@ -70,12 +66,8 @@ bool Offered(const Cat& c, const Viewer& v) { return (!c.dev || v.dev) && Offere
 bool Offered(const Sub& sub, const Viewer& v) { return (!sub.dev || v.dev) && Offered(sub.gate, v); }
 
 bool SameViewer(const Viewer& a, const Viewer& b) {
-    return a.dev == b.dev && a.hostRole == b.hostRole && a.authority == b.authority && a.client == b.client &&
-           a.clientCheats == b.clientCheats;
+    return a.dev == b.dev && a.authority == b.authority && a.client == b.client && a.clientCheats == b.clientCheats;
 }
-
-// F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
-void RenderAdminPlayers() { ui::admin_panel::Render(); }
 
 // ---- the strict nested taxonomy (refined as features land) -------------------
 // A player entry's name is marked for translation and shown translated (the drawer's Name below); a
@@ -83,8 +75,8 @@ void RenderAdminPlayers() { ui::admin_panel::Render(); }
 // compares and the widget's id, so neither ever depends on the language.
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
-// Administration ; and the developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the
-// folder-concept rule.
+// and the developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept
+// rule.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
         // The host's tools (and a solo player's): the panes that write the shared world. Not a dev category: the host
@@ -105,10 +97,6 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Economy"),   { { &ui::cheat_panes::RenderEconomy, false } }, false, Gate::ClientCheats },
             { L10N_MARK("Events"),    { { &ui::cheat_panes::RenderEvents, false } }, false, Gate::ClientCheats },
         }, false, Gate::Client },
-        { L10N_MARK("Administration"), {
-            // HOST-role-gated (not dev): online/offline/banned player admin.
-            { L10N_MARK("Players"), { { &RenderAdminPlayers, false } }, false, Gate::HostRole },
-        }, false, Gate::HostRole },
         // The developer's diagnostics: hidden unless the dev keys are on, and last, so the pages a player uses come
         // first. A developer sub inside a player category is last in its category.
         { "Diagnostics", {
@@ -210,7 +198,7 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
 }
 
 // Dev switch, read ONCE at boot by Init() (off the render thread). devMode=false
-// -> only non-dev (Player tools, Host tools, Administration) show; the menu itself is always available.
+// -> only non-dev (Player tools, Host tools) show; the menu itself is always available.
 bool g_devMode = false;
 
 // The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
@@ -311,11 +299,10 @@ void Render() {
     // A client's cheats right, read once for the frame and handed to the panes: the bit the host sends, which holds
     // its setting and its answer for this player. A gate on the UI only: the host judges every request again.
     ui::cheat_panes::CheatFrame cheats;
-    const bool hostRole = coop::roster::LocalIsHost();
     if (!authority)
         cheats.mayCheat = ::coop::session::local_grants::Has(::coop::permissions::grants::Projected::Cheats);
     ui::cheat_panes::SetCheatFrame(cheats);
-    const Viewer viewer{devMode, hostRole, authority, !authority, cheats.mayCheat};
+    const Viewer viewer{devMode, authority, !authority, cheats.mayCheat};
     const auto& tree = Tree();
     RefreshOffered(viewer, tree);
 

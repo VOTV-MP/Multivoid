@@ -173,11 +173,9 @@ captures input, suppresses the game's cursor recentring and hands the pointer ba
 game bind.
 
 F1 opens the menu: a category tree whose developer categories are hidden unless the developer
-switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host
-of a live session, the host or a solo game (whoever writes the world), a client, or a client whose host lets
-players use cheats. On the host it holds Administration (online,
-offline and banned players with teleport, kick, ban and unban, and the server's settings, changed
-through the same `/set` and `/reset` commands a person types).
+switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host or a
+solo game (whoever writes the world), a client, or a client whose host lets players use cheats. What the host
+does to other players is on the pause menu's Players page `[?]`.
 A search box heads the tree: typing lists the controls whose label, help or player words match every word typed, in the
 player's language or in English, and a click opens that pane, scrolls to the control and flashes it once. Each pane
 declares its own entries beside its drawing code (`ui/f1_search`); nothing lists every control in one place `[?]`.
@@ -190,8 +188,8 @@ game lists, from its own prop renderer's name table, searchable, with a count, s
 or at any player in the session), Economy (the balance, preset steps and a custom amount, added or removed),
 Events (the game's events by kind; a Dangerous event, one that advances the story or moves players, needs a
 Ctrl+click), Entities (the game's creatures), Time and weather (snow and the clock) and Myself (restore vitals, the free
-camera and position readout the host grants itself). What the host's tools do to other players is in
-Administration > Players: restore vitals, bring to the host and go to a player, for one row or for everyone.
+camera and position readout the host grants itself).
+The Players page restores vitals and brings players here, one at a time or everyone, and takes the host to a player `[?]`.
 A client sees
 **Player tools** instead: Myself (unstuck onto the nearest safe floor, the free camera and position readout when
 the host grants them) and, only while the host gives that player the cheats right (the server setting "Let players use
@@ -429,7 +427,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/admin_panel` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search) |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
 | the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
 | the video camera's hint row | `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |

@@ -560,7 +560,7 @@ msgstr "(оно преследует вас; другие игроки видя�
 msgid "(its beam and blast run on the host)"
 msgstr "(его луч и взрыв обрабатываются на хосте)"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "(no nick)"
 msgstr "(без ника)"
@@ -787,11 +787,6 @@ msgstr "Над именем"
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr "Над именем или под ним, под голодом и сном или в одной строке с ними (только числом)."
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Actions"
-msgstr "Действия"
-
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy
 msgid "Add"
@@ -806,11 +801,6 @@ msgstr "Добавить очки"
 #, fuzzy
 msgid "Address"
 msgstr "Адрес"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Administration"
-msgstr "Администрирование"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -848,12 +838,12 @@ msgstr "Уже в игре"
 msgid "Already starting..."
 msgstr "Уже запускается..."
 
-#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
+#: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "Также отклонять их адрес"
 
-#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
+#: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "Также не пускает любого, кто подключается с того же адреса -- люди, которые делят один роутер или адрес провайдера, тоже будут отклонены. Работает только для игрока, который не идёт через ретранслятор; игрока через ретранслятор не пускают только по его личности."
@@ -998,11 +988,6 @@ msgstr "Забанить"
 msgid "Ban %s?"
 msgstr "Забанить %s?"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Ban player"
-msgstr "Забанить игрока"
-
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
@@ -1018,7 +1003,7 @@ msgstr "Забанить этого игрока?"
 msgid "Ban..."
 msgstr "Забанить..."
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Banned"
 msgstr "Забаненные"
@@ -1575,11 +1560,6 @@ msgstr "Ваши фильтры скрывают все серверы"
 msgid "Everyone asleep"
 msgstr "Спят все"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Everyone in the registry is online."
-msgstr "Все из реестра сейчас в сети."
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "Fallen players fall as the plush Kel"
@@ -1843,11 +1823,6 @@ msgstr "Праздники"
 msgid "Host"
 msgstr "Хост"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
-msgstr "Администрирование хоста. Баны следуют за игроком и сохраняются после перезапуска; реестр помнит каждого игрока, когда-либо подключавшегося к этому хосту."
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Host key"
@@ -1909,11 +1884,6 @@ msgstr "Каким вас видят другие игроки. Меняется
 #| msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "Как вы видите таблички над другими. «Выкл.»: никаких. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, голод и сон. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; для готовых стилей они серые."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "ID"
-msgstr "ID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -2000,7 +1970,7 @@ msgstr "Команды керфуру сейчас недоступны."
 msgid "Kick"
 msgstr "Выгнать"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Last seen"
 msgstr "Последний раз в сети"
@@ -2295,7 +2265,7 @@ msgstr "Нет"
 msgid "No answer from the host."
 msgstr "Хост не отвечает."
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "No banned players."
 msgstr "Забаненных игроков нет."
@@ -2410,11 +2380,6 @@ msgstr "Звуковое устройство не найдено: вы не с�
 msgid "Nobody has been here before."
 msgstr "Здесь ещё никого не было."
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Nobody in the registry yet (players are recorded when they join)."
-msgstr "В реестре пока никого нет (игроки записываются при подключении)."
-
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "None"
@@ -2519,11 +2484,6 @@ msgstr "Выкл.: другие игроки не видят над вами т�
 #, fuzzy
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "Выкл.: игра не показывается в списке, но всё равно регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков) в списке серверов, чтобы друзья с вашим кодом могли подключиться. Онлайн-сервисы выключены: ничего не регистрируется."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Offline (seen before)"
-msgstr "Не в сети (был ранее)"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -2663,11 +2623,6 @@ msgstr "Пароль"
 msgid "Password  (leave empty if the server has none)"
 msgstr "Пароль  (оставьте пустым, если на сервере его нет)"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Permanently ban %s?"
-msgstr "Забанить %s навсегда?"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Physics"
@@ -2719,7 +2674,7 @@ msgstr "Розовый"
 msgid "Play voices through the game's sound"
 msgstr "Воспроизводить голоса через звук игры"
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/voice_lines.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/voice_lines.cpp
 #, fuzzy
 msgid "Player"
 msgstr "Игрок"
@@ -2728,20 +2683,6 @@ msgstr "Игрок"
 #, fuzzy
 msgid "Player id"
 msgstr "ID игрока"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid ""
-"Player id %1$s\n"
-"Address %2$s"
-msgstr ""
-"ID игрока %1$s\n"
-"Адрес %2$s"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Player id %s"
-msgstr "ID игрока %s"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2758,7 +2699,7 @@ msgstr "Этот сервер скрывает имена игроков"
 msgid "Player tools"
 msgstr "Инструменты игрока"
 
-#: src/ui/dev_menu.cpp src/ui/pause_players/pause_players_button.cpp
+#: src/ui/pause_players/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
 msgstr "Игроки"
@@ -2873,7 +2814,7 @@ msgstr "Радио (нажми и говори)"
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "Дождь, туман и остальная погода находятся в разделе События > Погода."
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Reason"
 msgstr "Причина"
@@ -2918,11 +2859,6 @@ msgstr "Обновить"
 msgid "Refreshing the server list..."
 msgstr "Обновление списка серверов..."
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Refused whenever they rejoin."
-msgstr "Отказ при каждом повторном подключении."
-
 #: src/ui/link_format.cpp
 #, fuzzy
 msgid "Relayed"
@@ -2965,7 +2901,7 @@ msgstr "Сообщить об ошибке"
 msgid "Report saved"
 msgstr "Отчёт сохранён"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
 msgstr "Восстановить жизненные показатели всех"
@@ -3438,11 +3374,6 @@ msgstr "Режим разговора"
 msgid "Teleport"
 msgstr "Телепорт"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Teleport everyone to me"
-msgstr "Телепортировать всех ко мне"
-
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Teleport to the host"
@@ -3635,7 +3566,7 @@ msgstr "Сервер спутниковой тарелки Victor выходит
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr "Адрес другого списка серверов, например вашего клуба. Затем выберите вкладку «Свой» в «Присоединиться к игре». Применяется после перезапуска игры."
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "В файле банов есть записи, которые эта версия не может прочитать, поэтому новые баны действуют только до остановки сервера. Подробности в журнале."
@@ -4722,11 +4653,6 @@ msgstr "То, что игрок пишет в чат, над табличкой.
 msgid "What you expected"
 msgstr "Что вы ожидали"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "When"
-msgstr "Когда"
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "When hurt"
@@ -5125,11 +5051,6 @@ msgstr "другая копия игры"
 msgid "another program"
 msgstr "другая программа"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "banned"
-msgstr "забанен"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "chat"
@@ -5292,11 +5213,6 @@ msgstr "ниже новые сообщения"
 msgid "no microphone"
 msgstr "нет микрофона"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "not blocked"
-msgstr "не забанен"
-
 #: src/coop/bug_report/report_files.cpp
 #, fuzzy
 msgid "not present"
@@ -5347,11 +5263,6 @@ msgstr "нажми и говори"
 msgid "random player"
 msgstr "случайный игрок"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "reason (shown in the Banned list)"
-msgstr "причина (будет показана в списке «Забаненные»)"
-
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "refused too"
@@ -5376,11 +5287,6 @@ msgstr "радио"
 #, fuzzy
 msgid "this device"
 msgstr "это устройство"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "this player"
-msgstr "этот игрок"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5442,30 +5348,6 @@ msgstr "вы сами"
 msgctxt "button"
 msgid "Host"
 msgstr "Открыть игру"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Ban"
-msgstr "Забанить"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Ban..."
-msgstr "Забанить..."
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Cancel"
-msgstr "Отмена"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Unban"
-msgstr "Разбанить"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy

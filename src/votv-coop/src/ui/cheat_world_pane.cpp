@@ -2,8 +2,8 @@
 //
 // The host's own controls over the shared world, each a call into the module that owns it: the snow switch
 // (coop/dev/force_weather) and the world clock (coop/dev/set_clock). The host writes the world and every client
-// follows through the existing lanes; nothing here is sent by the pane. What acts on other players is in
-// Administration > Players (ui/admin_panel), and what acts on the host's own body is in Myself (ui/player_tools_pane).
+// follows through the existing lanes; nothing here is sent by the pane. What acts on other players is on the pause
+// menu's Players page (ui/pause_players), and what acts on the host's own body is in Myself (ui/player_tools_pane).
 
 #include "ui/cheat_panes.h"
 

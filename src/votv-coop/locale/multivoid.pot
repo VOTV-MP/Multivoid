@@ -542,7 +542,7 @@ msgstr ""
 msgid "(its beam and blast run on the host)"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "(no nick)"
 msgstr ""
 
@@ -723,10 +723,6 @@ msgstr ""
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Actions"
-msgstr ""
-
 #: src/ui/cheat_economy_pane.cpp
 msgid "Add"
 msgstr ""
@@ -737,10 +733,6 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Address"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Administration"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -771,11 +763,11 @@ msgstr ""
 msgid "Already starting..."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
+#: src/ui/ban_window.cpp
 msgid "Also refuse their address"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
+#: src/ui/ban_window.cpp
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr ""
 
@@ -892,10 +884,6 @@ msgstr ""
 msgid "Ban %s?"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Ban player"
-msgstr ""
-
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
 msgstr ""
@@ -908,7 +896,7 @@ msgstr ""
 msgid "Ban..."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "Banned"
 msgstr ""
 
@@ -1360,10 +1348,6 @@ msgstr ""
 msgid "Everyone asleep"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Everyone in the registry is online."
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
 msgstr ""
@@ -1573,10 +1557,6 @@ msgstr ""
 msgid "Host"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
-msgstr ""
-
 #: src/ui/server_browser_pane.cpp
 msgid "Host key"
 msgstr ""
@@ -1623,10 +1603,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "ID"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1695,7 +1671,7 @@ msgstr ""
 msgid "Kick"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
 msgstr ""
 
@@ -1932,7 +1908,7 @@ msgstr ""
 msgid "No answer from the host."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "No banned players."
 msgstr ""
 
@@ -2025,10 +2001,6 @@ msgstr ""
 msgid "Nobody has been here before."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Nobody in the registry yet (players are recorded when they join)."
-msgstr ""
-
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "None"
 msgstr ""
@@ -2113,10 +2085,6 @@ msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "Offline (seen before)"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2226,11 +2194,6 @@ msgstr ""
 msgid "Password  (leave empty if the server has none)"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-#, c-format
-msgid "Permanently ban %s?"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Physics"
 msgstr ""
@@ -2271,24 +2234,12 @@ msgstr ""
 msgid "Play voices through the game's sound"
 msgstr ""
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/voice_lines.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/voice_lines.cpp
 msgid "Player"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Player id"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-#, c-format
-msgid ""
-"Player id %1$s\n"
-"Address %2$s"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-#, c-format
-msgid "Player id %s"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2303,7 +2254,7 @@ msgstr ""
 msgid "Player tools"
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/pause_players/pause_players_button.cpp
+#: src/ui/pause_players/pause_players_button.cpp
 msgid "Players"
 msgstr ""
 
@@ -2397,7 +2348,7 @@ msgstr ""
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "Reason"
 msgstr ""
 
@@ -2434,10 +2385,6 @@ msgstr ""
 msgid "Refreshing the server list..."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Refused whenever they rejoin."
-msgstr ""
-
 #: src/ui/link_format.cpp
 msgid "Relayed"
 msgstr ""
@@ -2470,7 +2417,7 @@ msgstr ""
 msgid "Report saved"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 msgid "Restore everyone's vitals"
 msgstr ""
 
@@ -2858,10 +2805,6 @@ msgstr ""
 msgid "Teleport"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "Teleport everyone to me"
-msgstr ""
-
 #: src/ui/player_tools_pane.cpp
 msgid "Teleport to the host"
 msgstr ""
@@ -3014,7 +2957,7 @@ msgstr ""
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr ""
 
@@ -3889,10 +3832,6 @@ msgstr ""
 msgid "What you expected"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "When"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "When hurt"
 msgstr ""
@@ -4209,10 +4148,6 @@ msgstr ""
 msgid "another program"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "banned"
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "chat"
 msgstr ""
@@ -4348,10 +4283,6 @@ msgstr ""
 msgid "no microphone"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "not blocked"
-msgstr ""
-
 #: src/coop/bug_report/report_files.cpp
 msgid "not present"
 msgstr ""
@@ -4394,10 +4325,6 @@ msgstr ""
 msgid "random player"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
-msgid "reason (shown in the Banned list)"
-msgstr ""
-
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "refused too"
 msgstr ""
@@ -4416,10 +4343,6 @@ msgstr ""
 
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgid "this player"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -4471,26 +4394,6 @@ msgstr ""
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Ban"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Ban..."
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Cancel"
-msgstr ""
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Unban"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp

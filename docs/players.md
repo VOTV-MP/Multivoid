@@ -441,7 +441,7 @@ Kick and ban act only inside a running hosted session (`coop/moderation/`). A ba
 player's id, and their address when the host saw their own (not a relay's), with the nickname
 and the reason, in the hosted server's folder. Both are checked right after the identity proof,
 before a seat is spent, on every transport, and the ban survives host restarts; the host also
-keeps a seen-players file for the administration panel. A nickname is never a ban
+keeps a seen-players file, which the Players page's Seen before tab lists. A nickname is never a ban
 key: anyone can type any name.
 The kicked or banned player lands at the menu with a modal saying which, under a stable code
 ([join.md](join.md) lists them). Beside the ban check, the accept edge caps how many
@@ -449,11 +449,11 @@ connections one address may open in a window (sixteen per thirty seconds by defa
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
 The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` --
-which the Players page and the Administration panel now run for the host. A friend can be given
+which the Players page runs for the host. A friend can be given
 `/kick`, `/ban`, `/banid`, `/unban`, `/tp` or `/tphere` by a line in the server's permission files
 (`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g.
-`{"permissions": ["multivoid.kick"]}`; a player's id shows when you hover their name in the
-Administration panel's lists). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
+`{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the Players page's
+Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither
 works on a player still joining or sitting in a seat, and each trusts the position the other game reports. The host can allow everyone
 `/tp` with `/mv group default permission set multivoid.tp true`, or deny itself a command in a file named by its own
 id. A player whose file sets `multivoid.kick.exempt` (`.ban.exempt`, `.tphere.exempt`) is safe from a friend.

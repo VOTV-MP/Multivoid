@@ -1,7 +1,7 @@
 // ui/link_format.h -- the ONE renderer for a player's connection facts.
 //
-// The Players page, the host's admin panel and the world nameplate show "how is this player
-// connected to the session"; one renderer keeps their words from drifting a panel at a time.
+// The Players page and the world nameplate show "how is this player connected to the session"; one renderer keeps
+// their words from drifting a surface at a time.
 //
 // The words, one fact each: "Local network" (a private address), "Direct" (straight to the
 // peer), "Relayed" (through the relay), and two that mean no link to name:

@@ -545,7 +545,7 @@ msgstr "（它会跟踪你；其他玩家看到的是无害的副本）"
 msgid "(its beam and blast run on the host)"
 msgstr "（它的光束和爆炸在房主那边运行）"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "(no nick)"
 msgstr "（无昵称）"
@@ -771,11 +771,6 @@ msgstr "名字上方"
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr "在名字上方或下方、在饥饿和睡眠下方，或与它们同一行（仅限数字）。"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Actions"
-msgstr "操作"
-
 #: src/ui/cheat_economy_pane.cpp
 #, fuzzy
 msgid "Add"
@@ -790,11 +785,6 @@ msgstr "增加点数"
 #, fuzzy
 msgid "Address"
 msgstr "地址"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Administration"
-msgstr "管理"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -832,12 +822,12 @@ msgstr "已在其中"
 msgid "Already starting..."
 msgstr "正在启动..."
 
-#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
+#: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "同时拒绝其地址"
 
-#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
+#: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "同时拒绝从同一地址连接的任何人——共用路由器或网络提供商地址的人也会被拒绝。这只对未经中继的玩家有效；经中继的玩家只按身份拒绝。"
@@ -982,11 +972,6 @@ msgstr "封禁"
 msgid "Ban %s?"
 msgstr "封禁 %s？"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Ban player"
-msgstr "封禁玩家"
-
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
@@ -1002,7 +987,7 @@ msgstr "封禁这名玩家？"
 msgid "Ban..."
 msgstr "封禁..."
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Banned"
 msgstr "已封禁"
@@ -1559,11 +1544,6 @@ msgstr "所有服务器都被你的筛选条件排除了"
 msgid "Everyone asleep"
 msgstr "所有人都在睡觉"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Everyone in the registry is online."
-msgstr "名单里的所有人都在线。"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "Fallen players fall as the plush Kel"
@@ -1825,11 +1805,6 @@ msgstr "节日"
 msgid "Host"
 msgstr "房主"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
-msgstr "房主管理。封禁跟着玩家走，重启后依然有效；名单会记住所有加入过这位房主的玩家。"
-
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Host key"
@@ -1891,11 +1866,6 @@ msgstr "其他玩家看到的你的样子。按下“应用”后更改。"
 #| msgid "How you see the plates over others. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "你看到的其他玩家头顶名牌的样子。“关闭”：不显示。“极简”：名字，仅受伤时显示生命值。“状态数值”：生命值数字、饥饿和睡眠。“终端”：深色底框上的终端字体，带延迟和十根生命短条。“经典条”：名字在上，血条在下。“自定义”：在下面逐项选择；现成样式下这些选项为灰色。"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "ID"
-msgstr "ID"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1982,7 +1952,7 @@ msgstr "Kerfur 指令目前不可用。"
 msgid "Kick"
 msgstr "踢出"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Last seen"
 msgstr "最后在线"
@@ -2275,7 +2245,7 @@ msgstr "否"
 msgid "No answer from the host."
 msgstr "房主没有回应。"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 msgid "No banned players."
 msgstr "暂无被封禁的玩家。"
 
@@ -2389,10 +2359,6 @@ msgstr "未找到音频输出设备：你听不到其他玩家的声音。"
 msgid "Nobody has been here before."
 msgstr "还没有人来过。"
 
-#: src/ui/admin_panel.cpp
-msgid "Nobody in the registry yet (players are recorded when they join)."
-msgstr "名单里还没有人（玩家加入时才会记录）。"
-
 #: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "None"
@@ -2497,11 +2463,6 @@ msgstr "关闭：其他玩家看不到你头顶的名牌，既没有名字也没
 #, fuzzy
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "关闭：你的游戏不会列出，但仍会向服务器列表登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名），这样有你加入码的朋友可以加入。在线服务关闭：不会登记任何内容。"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Offline (seen before)"
-msgstr "离线（以前见过）"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -2639,11 +2600,6 @@ msgstr "密码"
 msgid "Password  (leave empty if the server has none)"
 msgstr "密码（服务器没设密码就留空）"
 
-#: src/ui/admin_panel.cpp
-#, c-format
-msgid "Permanently ban %s?"
-msgstr "永久封禁 %s？"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Physics"
@@ -2695,7 +2651,7 @@ msgstr "粉色"
 msgid "Play voices through the game's sound"
 msgstr "通过游戏自身的声音系统播放语音"
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/voice_lines.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/voice_lines.cpp
 #, fuzzy
 msgid "Player"
 msgstr "玩家"
@@ -2704,20 +2660,6 @@ msgstr "玩家"
 #, fuzzy
 msgid "Player id"
 msgstr "玩家 ID"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid ""
-"Player id %1$s\n"
-"Address %2$s"
-msgstr ""
-"玩家 ID %1$s\n"
-"地址 %2$s"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy, c-format
-msgid "Player id %s"
-msgstr "玩家 ID %s"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -2734,7 +2676,7 @@ msgstr "这个服务器隐藏了玩家名字"
 msgid "Player tools"
 msgstr "玩家工具"
 
-#: src/ui/dev_menu.cpp src/ui/pause_players/pause_players_button.cpp
+#: src/ui/pause_players/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
 msgstr "玩家"
@@ -2849,7 +2791,7 @@ msgstr "电台按键说话"
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "雨、雾和其他天气在 事件 > 天气 里。"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "Reason"
 msgstr "原因"
@@ -2894,11 +2836,6 @@ msgstr "刷新"
 msgid "Refreshing the server list..."
 msgstr "正在刷新服务器列表..."
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Refused whenever they rejoin."
-msgstr "无论何时重新加入都会被拒绝。"
-
 #: src/ui/link_format.cpp
 #, fuzzy
 msgid "Relayed"
@@ -2941,7 +2878,7 @@ msgstr "报告错误"
 msgid "Report saved"
 msgstr "报告已保存"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_band.cpp
+#: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
 msgid "Restore everyone's vitals"
 msgstr "恢复所有人的状态"
@@ -3410,11 +3347,6 @@ msgstr "说话模式"
 msgid "Teleport"
 msgstr "传送"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "Teleport everyone to me"
-msgstr "把所有人传送到我这里"
-
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
 msgid "Teleport to the host"
@@ -3607,7 +3539,7 @@ msgstr "Victor 卫星天线的服务器发生故障。"
 msgid "The address of another server list, for example your club's. Then pick the Custom tab in Join a game. Applies when you restart the game."
 msgstr "另一个服务器列表的地址，例如你社团的列表。然后在“加入游戏”中选择“自定义”标签页。重启游戏后生效。"
 
-#: src/ui/admin_panel.cpp src/ui/pause_players/pause_players_records.cpp
+#: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "封禁文件里有这个版本读不了的条目，所以现在做的封禁只在服务器停止前有效。详见日志。"
@@ -4694,11 +4626,6 @@ msgstr "他在聊天中输入的内容，显示在名牌上方。"
 msgid "What you expected"
 msgstr "你期望的结果"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "When"
-msgstr "时间"
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "When hurt"
@@ -5094,10 +5021,6 @@ msgstr "游戏的另一个实例"
 msgid "another program"
 msgstr "另一个程序"
 
-#: src/ui/admin_panel.cpp
-msgid "banned"
-msgstr "已封禁"
-
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "chat"
@@ -5260,11 +5183,6 @@ msgstr "下方有新消息"
 msgid "no microphone"
 msgstr "没有麦克风"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "not blocked"
-msgstr "未被封禁"
-
 #: src/coop/bug_report/report_files.cpp
 #, fuzzy
 msgid "not present"
@@ -5315,11 +5233,6 @@ msgstr "按键说话"
 msgid "random player"
 msgstr "随机玩家"
 
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "reason (shown in the Banned list)"
-msgstr "原因（显示在封禁列表中）"
-
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
 msgid "refused too"
@@ -5344,11 +5257,6 @@ msgstr "收音机"
 #, fuzzy
 msgid "this device"
 msgstr "这台设备"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgid "this player"
-msgstr "这名玩家"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -5410,28 +5318,6 @@ msgstr "你自己"
 msgctxt "button"
 msgid "Host"
 msgstr "创建游戏"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Ban"
-msgstr "封禁"
-
-#: src/ui/admin_panel.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "Ban..."
-msgstr "封禁..."
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Cancel"
-msgstr "取消"
-
-#: src/ui/admin_panel.cpp
-msgctxt "f1"
-msgid "Unban"
-msgstr "解除封禁"
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy

@@ -577,9 +577,6 @@ msgstr "[[Above name]]"
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr "[[Above or below the name, below hunger and sleep, or in one row with them (numbers only).]]"
 
-msgid "Actions"
-msgstr "[[Actions]]"
-
 msgid "Add"
 msgstr "[[Add]]"
 
@@ -588,9 +585,6 @@ msgstr "[[Add points]]"
 
 msgid "Address"
 msgstr "[[Address]]"
-
-msgid "Administration"
-msgstr "[[Administration]]"
 
 msgid "After you enter the radio tower, a ship shows on radar and sends a garbled email."
 msgstr "[[After you enter the radio tower, a ship shows on radar and sends a garbled email.]]"
@@ -703,9 +697,6 @@ msgstr "[[Ban]]"
 #, c-format
 msgid "Ban %s?"
 msgstr "[[Ban %s?]]"
-
-msgid "Ban player"
-msgstr "[[Ban player]]"
 
 msgid "Ban refuses this player whenever they come back. The question asks for a reason first."
 msgstr "[[Ban refuses this player whenever they come back. The question asks for a reason first.]]"
@@ -1061,9 +1052,6 @@ msgstr "[[Every server is left out by your filters]]"
 msgid "Everyone asleep"
 msgstr "[[Everyone asleep]]"
 
-msgid "Everyone in the registry is online."
-msgstr "[[Everyone in the registry is online.]]"
-
 msgid "Fallen players look like the plush Kel"
 msgstr "[[Fallen players look like the plush Kel]]"
 
@@ -1222,9 +1210,6 @@ msgstr "[[Holidays]]"
 msgid "Host"
 msgstr "[[Host]]"
 
-msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
-msgstr "[[Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host.]]"
-
 msgid "Host key"
 msgstr "[[Host key]]"
 
@@ -1260,9 +1245,6 @@ msgstr "[[How other players see you. It changes when you press Apply.]]"
 
 msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
 msgstr "[[How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
-
-msgid "ID"
-msgstr "[[ID]]"
 
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the noise in your room.]]"
@@ -1563,9 +1545,6 @@ msgstr "[[No sound output found: you can't hear other players' voices.]]"
 msgid "Nobody has been here before."
 msgstr "[[Nobody has been here before.]]"
 
-msgid "Nobody in the registry yet (players are recorded when they join)."
-msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
-
 msgid "None"
 msgstr "[[None]]"
 
@@ -1630,9 +1609,6 @@ msgstr "[[Off: other players see no plate over you, neither name nor health.]]"
 
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "[[Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers.]]"
-
-msgid "Offline (seen before)"
-msgstr "[[Offline (seen before)]]"
 
 msgid "Oil stains appear around the base."
 msgstr "[[Oil stains appear around the base.]]"
@@ -1721,10 +1697,6 @@ msgstr "[[Password]]"
 msgid "Password  (leave empty if the server has none)"
 msgstr "[[Password  (leave empty if the server has none)]]"
 
-#, c-format
-msgid "Permanently ban %s?"
-msgstr "[[Permanently ban %s?]]"
-
 msgid "Physics"
 msgstr "[[Physics]]"
 
@@ -1760,18 +1732,6 @@ msgstr "[[Player]]"
 
 msgid "Player id"
 msgstr "[[Player id]]"
-
-#, c-format
-msgid ""
-"Player id %1$s\n"
-"Address %2$s"
-msgstr ""
-"[[Player id %1$s\n"
-"Address %2$s]]"
-
-#, c-format
-msgid "Player id %s"
-msgstr "[[Player id %s]]"
 
 msgid "Player limit"
 msgstr "[[Player limit]]"
@@ -1880,9 +1840,6 @@ msgstr "[[Refresh]]"
 
 msgid "Refreshing the server list..."
 msgstr "[[Refreshing the server list...]]"
-
-msgid "Refused whenever they rejoin."
-msgstr "[[Refused whenever they rejoin.]]"
 
 msgid "Relayed"
 msgstr "[[Relayed]]"
@@ -2201,9 +2158,6 @@ msgstr "[[Talk mode]]"
 
 msgid "Teleport"
 msgstr "[[Teleport]]"
-
-msgid "Teleport everyone to me"
-msgstr "[[Teleport everyone to me]]"
 
 msgid "Teleport to the host"
 msgstr "[[Teleport to the host]]"
@@ -2981,9 +2935,6 @@ msgstr "[[What he writes in the chat, over the plate.]]"
 msgid "What you expected"
 msgstr "[[What you expected]]"
 
-msgid "When"
-msgstr "[[When]]"
-
 msgid "When hurt"
 msgstr "[[When hurt]]"
 
@@ -3227,9 +3178,6 @@ msgstr "[[another copy of the game]]"
 msgid "another program"
 msgstr "[[another program]]"
 
-msgid "banned"
-msgstr "[[banned]]"
-
 msgid "chat"
 msgstr "[[chat]]"
 
@@ -3333,9 +3281,6 @@ msgstr "[[new messages below]]"
 msgid "no microphone"
 msgstr "[[no microphone]]"
 
-msgid "not blocked"
-msgstr "[[not blocked]]"
-
 msgid "not present"
 msgstr "[[not present]]"
 
@@ -3368,9 +3313,6 @@ msgstr "[[push-to-talk]]"
 msgid "random player"
 msgstr "[[random player]]"
 
-msgid "reason (shown in the Banned list)"
-msgstr "[[reason (shown in the Banned list)]]"
-
 msgid "refused too"
 msgstr "[[refused too]]"
 
@@ -3385,9 +3327,6 @@ msgstr "[[the radio]]"
 
 msgid "this device"
 msgstr "[[this device]]"
-
-msgid "this player"
-msgstr "[[this player]]"
 
 msgid "trigger"
 msgstr "[[trigger]]"
@@ -3427,22 +3366,6 @@ msgstr "[[yourself]]"
 msgctxt "button"
 msgid "Host"
 msgstr "[[Host]]"
-
-msgctxt "f1"
-msgid "Ban"
-msgstr "[[Ban]]"
-
-msgctxt "f1"
-msgid "Ban..."
-msgstr "[[Ban...]]"
-
-msgctxt "f1"
-msgid "Cancel"
-msgstr "[[Cancel]]"
-
-msgctxt "f1"
-msgid "Unban"
-msgstr "[[Unban]]"
 
 msgctxt "f1"
 msgid "x"

@@ -119,7 +119,6 @@ ALLOWLIST = [
     "src/coop/world/bury/bury_dig_client.cpp",
     "src/coop/world/cover_sync.cpp",
     "src/harness/world_boot.cpp",
-    "src/ui/admin_panel.cpp",
     "src/ui/ban_window.cpp",
     "src/ui/browser_code_window.cpp",
     "src/ui/browser_input_screens.cpp",

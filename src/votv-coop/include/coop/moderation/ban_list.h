@@ -41,8 +41,8 @@ inline constexpr size_t kReasonMaxBytes = 95;
 // `reason` cut to kReasonMaxBytes on a code point: what a field that takes a reason holds its text to.
 inline std::string CutReason(std::string reason) { return coop::text::CapUtf8Bytes(std::move(reason), kReasonMaxBytes); }
 
-// Plain-data record for UI consumption (the F1 Administration panel's Banned section renders
-// copies on the render thread). `id` is the proved player id (32 lower-case hex); `nick` the last
+// Plain-data record for UI consumption (the Players page's Banned tab reads
+// copies). `id` is the proved player id (32 lower-case hex); `nick` the last
 // name seen, for the admin only; `address` the enforced address, empty when none was enforceable.
 struct Entry {
     char      id[33]     = {};
@@ -81,7 +81,7 @@ void Load(const std::wstring& serverDir);
 // One observer; null clears it.
 void SetObserver(void (*fn)());
 
-// Any thread: the file is not being written this session (see Load). The admin panel's reader.
+// Any thread: the file is not being written this session (see Load). The Banned tab's reader.
 bool IsReadOnly();
 
 // Net thread, at the identity proof: is this player id, or this address, banned? `address` is the

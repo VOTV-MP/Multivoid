@@ -2,7 +2,7 @@
 //
 // A shipped moderation primitive, not a dev toy: /tp and /tphere (moderation.cpp) read the
 // destination player's pose with PoseOfSlot and move the subject with MoveSlotTo, event_feed
-// applies the wire packet on the receiving side, and the F1 dev-menu button broadcasts the host's
+// applies the wire packet on the receiving side, and the Players page's button for everyone broadcasts the host's
 // pose to everyone. A JOIN does not use the wire verb -- a joiner places itself (net_pump, through
 // ApplyLocally below), and a host teleport at world-ready overwrote that placement, since
 // world-ready arrives after the client has already spawned.
@@ -28,7 +28,7 @@ namespace coop::teleport_client {
 // Called once from harness boot.
 void SetSession(coop::net::Session* session);
 
-// Menu action (Host tools > World > Players): HOST snapshots its own mainPlayer Location +
+// The Players page's button for everyone: HOST snapshots its own mainPlayer Location +
 // Rotation and sends it to the clients (they K2_TeleportTo). HOST-only -- on a
 // client this logs + no-ops. Safe to call off the game thread (the snapshot is
 // posted to it).
