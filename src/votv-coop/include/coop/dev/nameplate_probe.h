@@ -7,9 +7,9 @@
 //           settle) with no plates, 1, 4 and 8 screen-space UMG plates, 1, 4 and 8 world-space UWidgetComponent plates, and
 //           no plates again. Each world plate is logged with its render target, blend mode and draw size.
 //   fallback  solo, at the main menu: the glyph rows with a column in a UFont built at run time (ue_wrap/engine/
-//           font_fallback), and a Latin, Hebrew, Latin row the shot shows. FAIL: the Latin row changed width.
-// The frame clock is the present gap (coop/dev/frame_gaps, as the ragdoll cost arm), the pump's tick being a timer's. The
-// screen plates are placed once per frame from daynightCycle_C::ReceiveTick.
+//           font_fallback), a Latin, Hebrew, Latin row, and a line of text per language. FAIL: the Latin, Russian or Czech
+//           text changed width, or a line font_ui draws with boxes did not.
+// The frame clock is the present gap (coop/dev/frame_gaps); screen plates are placed from daynightCycle_C::ReceiveTick.
 // It ends on `rig: VERDICT nameplate-probe PASS|FAIL|INVALID -- <what it read>`: PASS means it ran; INVALID when the frame stays
 // at 60 fps with the cap lifted, a world plate does not draw, or the frame settings are not given back. DEV-ONLY, default off,
 // and it WRITES: widgets, actors, and the frame limit, vsync, smoothing and fixed frame rate (given back).

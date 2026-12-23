@@ -81,7 +81,7 @@ bool AddRow(void* vbox, void* tree, const wchar_t* label, const wchar_t* const (
     return true;
 }
 
-bool BuildPanel(void* outer, void* fontUi, void* runtime, void* roboto) {
+bool BuildPanel(void* outer, void* fontUi, void* runtime, void* roboto, void* terminal) {
     void* const root = NS::Spawn(P::name::UserWidgetClass, outer);
     void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
     void* const border = tree ? NS::Spawn(L"Border", tree) : nullptr;
@@ -89,7 +89,7 @@ bool BuildPanel(void* outer, void* fontUi, void* runtime, void* roboto) {
     if (!root || !tree || !border || !vbox) return false;
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = border;
-    if (!U::SetContent(border, vbox)) return false;
+    if (!DarkBackdrop(border) || !U::SetContent(border, vbox)) return false;
     static const wchar_t* const kHeader[3] = {L"font_ui", L"run-time", L"Roboto"};
     if (!AddRow(vbox, tree, L"script", kHeader, fontUi, fontUi, fontUi, nullptr)) return false;
     for (int i = 0; i < kRows; ++i) {
@@ -100,6 +100,7 @@ bool BuildPanel(void* outer, void* fontUi, void* runtime, void* roboto) {
     }
     const wchar_t* const mixed[3] = {kMixed, kMixed, kMixed};
     if (!AddRow(vbox, tree, L"RTL mix", mixed, fontUi, runtime, roboto, g_rtl)) return false;
+    if (!BuildLetters(vbox, tree, fontUi, runtime, terminal)) return false;
     E::SetWidgetVisibility(root, 3);   // HitTestInvisible: the panel never takes a click
     if (!E::AddWidgetToViewport(root, kPanelZ)) return false;
     U::SetPositionInViewport(root, kPanelX, kPanelY);
@@ -117,7 +118,7 @@ bool Drawn() {
         ue_wrap::FVector2D sz{};
         if (!U::WidgetDesiredSize(cell, sz) || sz.X <= 0.f || sz.Y <= 0.f) return false;
     }
-    return true;
+    return LettersDrawn();
 }
 
 // What the text block says about shaping and direction: every member of its ShapedTextOptions struct (an override flag and
@@ -172,6 +173,7 @@ void Say() {
              kColumn[f], std::wcslen(kMixed), static_cast<double>(sz.X), static_cast<double>(sz.Y));
     }
     SayShaping(g_rtl[1], kColumn[1]);
+    const char* const wrongLine = SayLetters();
     const wchar_t* const shotName = L"nameplate_probe_fallback.png";
     const bool shot = harness::screenshot::CaptureNamed(shotName);
     UE_LOGW("rig: SHOT-READY nameplate_probe fallback -> coop-screenshots/%ls saved=%d", shotName, shot ? 1 : 0);
@@ -187,13 +189,18 @@ void Say() {
         Fail("fallback: the Latin row draws at another width in the run-time font than in font_ui (%d sizes unread)", unread);
         return;
     }
+    if (wrongLine) {
+        Fail("fallback: the %s line is not drawn as it should be in the run-time font (its width against font_ui's, above)",
+             wrongLine);
+        return;
+    }
     if (coveredChanged == 0) {
         Invalid("fallback: no row of the %d covered scripts drew at another width than in font_ui (%d sizes unread)",
                 kCoveredCount, unread);
         return;
     }
-    Pass("fallback: Latin as before, %d of the %d covered scripts and %d of %d rows draw at another width than in font_ui "
-         "(%d sizes unread), shot saved",
+    Pass("fallback: Latin as before, every judged language line right, %d of the %d covered scripts and %d of %d rows draw at "
+         "another width than in font_ui (%d sizes unread), shot saved",
          coveredChanged, kCoveredCount, changed, kRows, unread);
 }
 
@@ -233,9 +240,10 @@ void FallbackTick() {
             void* const fontUi = R::FindObject(P::name::MenuFontName, P::name::FontClassName);
             void* const roboto = R::FindObject(P::name::FontName, P::name::FontClassName);
             void* const outer = E::GetWorldContext();
-            if (!fontUi || !roboto || !outer) {
+            void* const terminal = U::FaceFont(U::FontFace::Terminal);
+            if (!fontUi || !roboto || !terminal || !outer) {
                 g_phase = Phase::Done;
-                Invalid("a name did not resolve (font_ui=%p Roboto=%p outer=%p)", fontUi, roboto, outer);
+                Invalid("a name did not resolve (font_ui=%p Roboto=%p font_terminal=%p outer=%p)", fontUi, roboto, terminal, outer);
                 return;
             }
             Fact("fallback: font_ui=%p Roboto=%p", fontUi, roboto);
@@ -245,7 +253,7 @@ void FallbackTick() {
                 Invalid("the run-time font did not build (see the 'font_fallback' lines)");
                 return;
             }
-            if (!BuildPanel(outer, fontUi, runtime, roboto)) {
+            if (!BuildPanel(outer, fontUi, runtime, roboto, terminal)) {
                 Remove();
                 g_phase = Phase::Done;
                 Invalid("the fallback panel did not build or attach");

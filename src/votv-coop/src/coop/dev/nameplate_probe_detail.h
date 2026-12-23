@@ -50,6 +50,17 @@ inline constexpr int kRows = static_cast<int>(sizeof(kScripts) / sizeof(kScripts
 // One cell: a text block of `px` in a SizeBox of `width`, added to `row`; `font` null keeps font_ui. The text block, or null.
 void* AddCell(void* row, void* tree, float width, int px, const wchar_t* text, void* font);
 
+// ---- the letters table (nameplate_probe_letters.cpp), under the fallback arm's own rows ----------------------------------------
+// A name and a line of text per language, in font_ui, in `runtime` (the font a player's text is drawn in) and in
+// `terminal`: the picture says which letters come out as boxes and how the borrowed ones stand beside the font's own.
+bool BuildLetters(void* vbox, void* tree, void* fontUi, void* runtime, void* terminal);
+bool LettersDrawn();    // every cell reports a drawn size
+// Each cell's drawn size, to the log. Returns the first language whose line is wrong in `runtime` against font_ui: one that
+// font_ui draws whole at another width, or one it draws with boxes at the same width; null when every line is right.
+const char* SayLetters();
+// The dark backdrop of a panel: a Border is born white, as the sample text is.
+bool DarkBackdrop(void* border);
+
 // ---- the widgets (nameplate_probe_plates.cpp) -----------------------------------------------------------------------------------
 // One plate's parts: a UserWidget whose tree is Border { VerticalBox { TextBlock nick, SizeBox { ProgressBar } } }.
 struct PlateParts {

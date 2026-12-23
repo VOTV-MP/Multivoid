@@ -37,6 +37,11 @@ void* AddCell(void* row, void* tree, float width, int px, const wchar_t* text, v
     return tb;
 }
 
+bool DarkBackdrop(void* border) {
+    const ue_wrap::FLinearColor dark{0.01f, 0.01f, 0.01f, 1.f};
+    return U::CallOneValue(border, L"Border", L"SetBrushColor", &dark, sizeof(dark));
+}
+
 namespace {
 
 constexpr int kLabelPx = 14, kSamplePx = 20;
@@ -75,7 +80,7 @@ bool BuildPanel(void* outer, void* fontUi, void* roboto) {
     if (!root || !tree || !border || !vbox) return false;
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = border;
-    if (!U::SetContent(border, vbox)) return false;
+    if (!DarkBackdrop(border) || !U::SetContent(border, vbox)) return false;
     if (!AddRow(vbox, tree, L"script", L"font_ui", L"Roboto", fontUi, fontUi, nullptr)) return false;
     for (int i = 0; i < kRows; ++i) {
         wchar_t name[32] = {};
