@@ -3537,6 +3537,10 @@ msgid "OK"
 msgstr "[[OK]]"
 
 msgctxt "key"
+msgid "Chat"
+msgstr "[[Chat]]"
+
+msgctxt "key"
 msgid "Ping"
 msgstr "[[Ping]]"
 

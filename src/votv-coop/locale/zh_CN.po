@@ -1085,7 +1085,7 @@ msgstr ""
 msgid "Changed from the game's defaults: %s."
 msgstr "与游戏默认值不同：%s。"
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr ""
 
@@ -5551,6 +5551,11 @@ msgstr "取消"
 msgctxt "hud"
 msgid "OK"
 msgstr "确定"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgctxt "key"
+msgid "Chat"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy

@@ -68,7 +68,7 @@ const Def* Defs() {
         {&CR::rows::voice_whisper_key,   L10N_MARK("Whisper"),            OH::Function::Whisper,    true},
         {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute,    true},
         {&CR::rows::ping_key,            L10N_MARK_C("key", "Ping"),      OH::Function::Ping,       true, "key"},
-        {&CR::rows::chat_key,            L10N_MARK("Chat"),               OH::Function::Chat,       false},
+        {&CR::rows::chat_key,            L10N_MARK_C("key", "Chat"),      OH::Function::Chat,       false, "key"},
         {&CR::rows::ui_menu_key,         L10N_MARK("Tools window and server list"), OH::Function::Menu, false},
         {&CR::rows::ui_screenshot_key,   L10N_MARK("Screenshot"),         OH::Function::Screenshot, true},
     };

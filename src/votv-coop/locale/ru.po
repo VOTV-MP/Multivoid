@@ -1002,7 +1002,7 @@ msgstr "Изменение правил коопа"
 msgid "Changed from the game's defaults: %s."
 msgstr "Изменено относительно значений игры по умолчанию: %s."
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr "В чате"
 
@@ -3735,7 +3735,7 @@ msgstr "Инструменты"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Tools window and server list"
-msgstr "Инструменты и список серверов"
+msgstr "Инструменты и серверы"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"
@@ -4650,6 +4650,11 @@ msgstr "Отмена"
 msgctxt "hud"
 msgid "OK"
 msgstr "OK"
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgctxt "key"
+msgid "Chat"
+msgstr "Чат"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgctxt "key"

@@ -984,7 +984,7 @@ msgstr ""
 msgid "Changed from the game's defaults: %s."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Chat"
 msgstr ""
 
@@ -4616,6 +4616,11 @@ msgstr ""
 #: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "hud"
 msgid "OK"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgctxt "key"
+msgid "Chat"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
