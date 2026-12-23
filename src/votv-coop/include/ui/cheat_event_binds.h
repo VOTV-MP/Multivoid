@@ -73,6 +73,11 @@ std::string EventBindRefusedActions();
 // player may fire, which PressEventBindKey then takes.
 bool EventBindOnKey(uint16_t vk);
 
+// [dev] Every bind as ui.event_binds writes it, and that text put back whole: a drill that binds leaves the player's own
+// binds as it found them.
+std::string DevSaveBinds();
+void DevRestoreBinds(const std::string& saved);
+
 // Why the last key was not bound, as data for the pane to word (the pane's language is the render thread's).
 struct BindRefusal {
     coop::input::game_key_use::Kind kind = coop::input::game_key_use::Kind::Free;   // the game's key refused; Free: not that

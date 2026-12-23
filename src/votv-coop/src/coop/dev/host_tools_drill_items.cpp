@@ -158,9 +158,7 @@ void CountSteps(Step step) {
     const int max = IsHost() ? kHostMax : kGuestMax;
     switch (step) {
     case Step::CountFocus:
-        if (!Press(IT::DevCountBox(), "the Count box")) return;
-        Posted(Hands::EraseAll() && Hands::Type("x"));
-        Next();
+        if (Retype(IT::DevCountBox(), IT::DevCountText(), "x", "the Count box")) Next();
         return;
     case Step::CountLetter:
         if (Hands::Pending()) return;   // a letter is judged once it has been read
@@ -193,9 +191,7 @@ void CountSteps(Step step) {
         Next();
         return;
     case Step::CountOne:
-        if (!Press(IT::DevCountBox(), "the Count box")) return;
-        Posted(Hands::EraseAll() && Hands::Type("1"));
-        Next();
+        if (Retype(IT::DevCountBox(), IT::DevCountText(), "1", "the Count box")) Next();
         return;
     default:
         return;
@@ -362,52 +358,52 @@ void DoubleSpawned() {
 
 }  // namespace
 
-void ItemsStep(Step step) {
+bool ItemsStep(Step step) {
     switch (step) {
     case Step::PressItems:
         if (Press(TabButton("Items"), "the Items tab")) Next();
-        return;
-    case Step::Listed: Listed(); return;
+        return true;
+    case Step::Listed: Listed(); return true;
     case Step::SearchFocus:
-        if (!Press(IT::DevSearchBox(), "the search box")) return;
+        if (!Press(IT::DevSearchBox(), "the search box")) return true;
         Posted(Hands::Type(kItem));
         Next();
-        return;
-    case Step::Narrowed: Narrowed(); return;
-    case Step::Restored: Restored(); return;
+        return true;
+    case Step::Narrowed: Narrowed(); return true;
+    case Step::Restored: Restored(); return true;
     case Step::SearchEscape:
     case Step::SearchLeft:
     case Step::CountEscape:
-    case Step::CountLeft: EscapeSteps(step); return;
-    case Step::PickRow: PickRow(); return;
-    case Step::Picked: Picked(); return;
+    case Step::CountLeft: EscapeSteps(step); return true;
+    case Step::PickRow: PickRow(); return true;
+    case Step::Picked: Picked(); return true;
     case Step::CountFocus:
     case Step::CountLetter:
     case Step::CountDigit:
     case Step::CountOver:
     case Step::CountLeave:
     case Step::CountHeld:
-    case Step::CountOne: CountSteps(step); return;
+    case Step::CountOne: CountSteps(step); return true;
     case Step::SpawnReady:
     case Step::Spawn:
-    case Step::Spawned: SpawnSteps(step); return;
+    case Step::Spawned: SpawnSteps(step); return true;
     case Step::MenuOffered:
     case Step::MenuClick:
     case Step::MenuFollowed:
     case Step::MenuBack:
-    case Step::MenuRestored: MenuSteps(step); return;
+    case Step::MenuRestored: MenuSteps(step); return true;
     case Step::TargetStep:
         if (Press(IT::DevTargetButton(), "the Spawn at button")) Next();
-        return;
+        return true;
     case Step::TargetSet:
         if (!Await(IT::DevTargetSlot() == kGuestSlot, "'Spawn at' stepped to slot %d, not the guest's %d",
                    IT::DevTargetSlot(), kGuestSlot))
-            return;
+            return true;
         Next();
-        return;
-    case Step::DoubleClick: DoubleClick(); return;
-    case Step::DoubleSpawned: DoubleSpawned(); return;
-    default: return;
+        return true;
+    case Step::DoubleClick: DoubleClick(); return true;
+    case Step::DoubleSpawned: DoubleSpawned(); return true;
+    default: return false;
     }
 }
 

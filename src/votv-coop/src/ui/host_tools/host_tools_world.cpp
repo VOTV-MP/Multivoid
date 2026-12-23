@@ -365,6 +365,25 @@ void World::Forget() {
 Tab& WorldTab() { return g_world; }
 
 namespace world {
+namespace {
+
+const TF::Field* FieldOf(DevField field) {
+    switch (field) {
+    case DevField::Amount: return g_w.amount;
+    case DevField::Day:    return g_w.day;
+    case DevField::Hour:   return g_w.hour;
+    default:               return g_w.minute;
+    }
+}
+
+}  // namespace
+
+void* DevBox(DevField field) { return TF::Box(FieldOf(field)); }
+std::string DevText(DevField field) { return TF::Text(FieldOf(field)); }
+void* DevAddButton() { return g_w.add; }
+void* DevRemoveButton() { return g_w.remove; }
+void* DevSetButton() { return g_w.setButton; }
+void* DevSnowButton() { return g_w.snowBox.button; }
 
 void* DevStepButton(int amount) {
     for (int i = 0; i < kStepCount; ++i)

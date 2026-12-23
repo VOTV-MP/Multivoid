@@ -1,6 +1,6 @@
 // coop/dev/host_tools_drill_myself.cpp -- see coop/dev/host_tools_drill_shared.h. The Myself tab: the guest's walk away
-// from the host and its Teleport back, the host's Unstuck and Restore, and the key catch that Escape ends without closing
-// the window.
+// from the host and its Teleport back, the host's Unstuck and Restore, the free camera and the position readout on and off,
+// and the key catch that Escape ends without closing the window.
 
 #include "host_tools_drill_shared.h"
 
@@ -8,9 +8,13 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/freecam.h"
 #include "coop/dev/host_tools_drill_input.h"
+#include "coop/dev/pos_hud.h"
+#include "coop/permissions/grants_core.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/local_grants.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/host_tools/host_tools_myself.h"
 #include "ui/host_tools/host_tools_window.h"
@@ -31,7 +35,9 @@ namespace CP = ui::cheat_panes;
 namespace D  = coop::director;
 namespace DC = coop::dev::drill_chat;
 namespace E  = ue_wrap::engine;
+namespace G  = coop::permissions::grants;
 namespace Hands = coop::dev::host_tools_drill::input;
+namespace LG = coop::session::local_grants;
 namespace MY = ui::host_tools::myself;
 namespace RV = coop::rig_verdict;
 namespace SL = coop::cheats::self_teleport;
@@ -160,6 +166,11 @@ void VitalSteps(Step step) {
     float food = 0.f;
     switch (step) {
     case Step::Hurt:
+        if (!V::Read(V::Field::Food, &food)) {
+            Finish(RV::Outcome::Invalid, "the food does not read");
+            return;
+        }
+        if (!g.saved.food) g.saved.food = food;
         if (!V::Write(V::Field::Food, kHungry) || !V::Read(V::Field::Food, &food) || food > kHungry + 1.f) {
             Finish(RV::Outcome::Invalid, "the food could not be lowered (it reads %.0f)", food);
             return;
@@ -181,6 +192,63 @@ void VitalSteps(Step step) {
     }
 }
 
+// ---- the camera and the readout ---------------------------------------------------------------------------------------------
+
+// One click on a switch of the player's own right, whose state before the first click is kept.
+void PressSwitch(G::Projected right, void* button, bool now, std::optional<bool>& before, const char* what) {
+    if (g.sub == 0) {
+        if (!LG::Has(right)) {
+            Finish(RV::Outcome::Invalid, "%s is not granted to this player", what);
+            return;
+        }
+        if (!Enabled(button)) return;
+        if (!before) before = now;
+        g.sub = 1;
+    }
+    if (Press(button, what)) Next();
+}
+
+// True once the switch reads the other way (`turned`) or as it was before.
+bool SwitchReads(bool turned, bool now, const std::optional<bool>& before, const char* what) {
+    return AwaitSlow(before && (now != *before) == turned, "%s was clicked and reads %d", what, now ? 1 : 0);
+}
+
+void SwitchSteps(Step step) {
+    constexpr const char* kCam = "the Free camera button";
+    constexpr const char* kRead = "the Position readout square";
+    const bool cam = coop::dev::freecam::IsActive(), readout = coop::dev::pos_hud::IsVisible();
+    switch (step) {
+    case Step::CamPress:
+    case Step::CamBack:
+        PressSwitch(G::Projected::Freecam, MY::DevFreecamButton(), cam, g.saved.camera, kCam);
+        return;
+    case Step::CamOn:
+        if (SwitchReads(true, cam, g.saved.camera, kCam)) Next();
+        return;
+    case Step::CamOff:
+        if (!SwitchReads(false, cam, g.saved.camera, kCam)) return;
+        g.saved.camera.reset();
+        UE_LOGI("host_tools_drill: host: the free camera went on and off");
+        Next();
+        return;
+    case Step::ReadoutPress:
+    case Step::ReadoutBack:
+        PressSwitch(G::Projected::Hud, MY::DevReadoutButton(), readout, g.saved.readout, kRead);
+        return;
+    case Step::ReadoutOn:
+        if (SwitchReads(true, readout, g.saved.readout, kRead)) Next();
+        return;
+    case Step::ReadoutOff:
+        if (!SwitchReads(false, readout, g.saved.readout, kRead)) return;
+        g.saved.readout.reset();
+        UE_LOGI("host_tools_drill: host: the position readout went on and off");
+        Next();
+        return;
+    default:
+        return;
+    }
+}
+
 // ---- the key catch --------------------------------------------------------------------------------------------------------
 
 // A catch begun for the window: Escape ends it and the window stays; the next catch takes F8, once.
@@ -188,6 +256,7 @@ void CatchSteps(Step step) {
     switch (step) {
     case Step::CatchBegin:
         if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0 || ::GetKeyState(VK_MENU) < 0) return;
+        if (!g.saved.binds) g.saved.binds = CP::DevSaveBinds();
         CP::BeginEventBindCapture(kEvent, CP::CaptureOwner::Window);
         if (CP::ReadBindView().capturing != kEvent) {
             Finish(RV::Outcome::Invalid, "no key catch began for %s", kEvent);
@@ -211,7 +280,6 @@ void CatchSteps(Step step) {
     case Step::CatchAgain:
         g.acceptedBase = CP::ReadEventBindStats().accepted;
         CP::BeginEventBindCapture(kEvent, CP::CaptureOwner::Window);
-        g.bound = true;
         Posted(Hands::Key(VK_F8));
         Next();
         return;
@@ -228,7 +296,6 @@ void CatchSteps(Step step) {
             return;
         }
         CP::ClearEventBind(kEvent);
-        g.bound = false;
         UE_LOGI("host_tools_drill: host: Escape ended the catch, F8 bound once, the window stood");
         Next();
         return;
@@ -240,31 +307,39 @@ void CatchSteps(Step step) {
 
 }  // namespace
 
-void MyselfStep(Step step) {
+bool MyselfStep(Step step) {
     switch (step) {
-    case Step::WalkAway: WalkAway(); return;
+    case Step::WalkAway: WalkAway(); return true;
     case Step::DrawnMyself:
-        if (++g.ticks < kDrawnTicks) return;
+        if (++g.ticks < kDrawnTicks) return true;
         Drawn("Myself");
         Next();
-        return;
-    case Step::Teleport: Teleport(); return;
-    case Step::Teleported: Teleported(); return;
+        return true;
+    case Step::Teleport: Teleport(); return true;
+    case Step::Teleported: Teleported(); return true;
     case Step::PressMyself:
         if (Press(TabButton("Myself"), "the Myself tab")) Next();
-        return;
-    case Step::DrawnMyselfTab: DrawnStep("Myself"); return;
-    case Step::Unstuck: PressMove(MY::DevUnstuckButton(), "the Unstuck button"); return;
-    case Step::UnstuckLanded: UnstuckLanded(); return;
+        return true;
+    case Step::DrawnMyselfTab: DrawnStep("Myself"); return true;
+    case Step::Unstuck: PressMove(MY::DevUnstuckButton(), "the Unstuck button"); return true;
+    case Step::UnstuckLanded: UnstuckLanded(); return true;
     case Step::Hurt:
     case Step::HealPress:
-    case Step::Healed: VitalSteps(step); return;
+    case Step::Healed: VitalSteps(step); return true;
+    case Step::CamPress:
+    case Step::CamOn:
+    case Step::CamBack:
+    case Step::CamOff:
+    case Step::ReadoutPress:
+    case Step::ReadoutOn:
+    case Step::ReadoutBack:
+    case Step::ReadoutOff: SwitchSteps(step); return true;
     case Step::CatchBegin:
     case Step::CatchEscape:
     case Step::CatchKept:
     case Step::CatchAgain:
-    case Step::Bound: CatchSteps(step); return;
-    default: return;
+    case Step::Bound: CatchSteps(step); return true;
+    default: return false;
     }
 }
 

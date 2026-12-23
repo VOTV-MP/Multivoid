@@ -108,6 +108,7 @@ void Install() {
     ui::cheat_panes::bindsChanged.Add(&OnBinds);
 }
 
+int DevCount() { return g_events.built_ ? g_events.list_.Count() : 0; }
 int DevRankOf(const std::string& name) { return g_events.built_ ? g_events.list_.RankOf(name.c_str()) : -1; }
 ui::native_row_list::List* DevList() { return g_events.built_ ? &g_events.list_.Rows() : nullptr; }
 

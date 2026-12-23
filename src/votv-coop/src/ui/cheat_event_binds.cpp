@@ -658,6 +658,27 @@ bool EventBindOnKey(uint16_t vk) {
     return TakenByEventBind(KeyBind{vk, 0}, eventName);
 }
 
+std::string DevSaveBinds() {
+    EnsureBindsLoaded();
+    std::lock_guard<std::mutex> lk(g_bindMutex);
+    return SerializeBindsLocked();
+}
+
+void DevRestoreBinds(const std::string& saved) {
+    EnsureBindsLoaded();
+    unsigned refused = 0;
+    auto parsed = ParseBinds(saved, refused);
+    std::string serialized;
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        g_binds = std::move(parsed);
+        g_hasBinds.store(!g_binds.empty(), std::memory_order_release);
+        serialized = SerializeBindsLocked();
+    }
+    SaveSerializedBinds(serialized);
+    Changed();
+}
+
 std::string EventBindRefusedActions() {
     std::lock_guard<std::mutex> lk(g_bindMutex);
     if (!g_refusal.Active()) return {};

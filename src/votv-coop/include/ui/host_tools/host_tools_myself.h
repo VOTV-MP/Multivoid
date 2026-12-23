@@ -11,10 +11,13 @@ Tab& MyselfTab();
 
 namespace myself {
 
-// [dev] For the drill, while the tab is built: its three movement and vitals buttons.
+// [dev] For the drill, while the tab is built: its movement and vitals buttons, the free camera's button and the position
+// readout's square.
 void* DevUnstuckButton();
 void* DevRestoreButton();
 void* DevTeleportButton();
+void* DevFreecamButton();
+void* DevReadoutButton();
 
 }  // namespace myself
 }  // namespace ui::host_tools

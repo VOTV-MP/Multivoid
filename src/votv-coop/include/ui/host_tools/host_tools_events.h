@@ -18,8 +18,9 @@ namespace events {
 // Once, from the window's Install: the binds' changes.
 void Install();
 
-// [dev] For the drill, while the tab is built: the rank of an event's row (-1 when it is not shown) and the list; the pane's
-// reads are ui/host_tools/host_tools_event_pane's.
+// [dev] For the drill, while the tab is built: the rows shown, headers among them, the rank of an event's row (-1 when it
+// is not shown) and the list; the pane's reads are ui/host_tools/host_tools_event_pane's.
+int DevCount();
 int DevRankOf(const std::string& name);
 ui::native_row_list::List* DevList();
 

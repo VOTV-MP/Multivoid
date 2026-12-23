@@ -1,5 +1,6 @@
 // coop/dev/host_tools_drill_reads.cpp -- see coop/dev/host_tools_drill_shared.h. What the drill's parts read off the window
-// and the world: the strip, the open tab, the live actors of a class, and a tab's drawn line with its picture.
+// and the world: the strip, the open tab, a button's enabled state, the live actors of a class, and a tab's drawn line
+// with its picture.
 
 #include "host_tools_drill_shared.h"
 
@@ -8,6 +9,8 @@
 #include "ui/native_tabs.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <cstring>
 #include <string>
@@ -42,6 +45,11 @@ std::vector<void*> Actors(const wchar_t* className) {
 }
 
 int Count(const wchar_t* className) { return static_cast<int>(Actors(className).size()); }
+
+bool Enabled(void* button) {
+    const auto enabled = ue_wrap::umg::WidgetIsEnabled(button);
+    return enabled && *enabled;
+}
 
 void Drawn(const char* tab) {
     UE_LOGI("host_tools_drill: DRAWN %s (%s)", tab, RoleName());

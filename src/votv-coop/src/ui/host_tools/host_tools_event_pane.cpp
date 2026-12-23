@@ -330,7 +330,11 @@ void Forget() {
 
 const char* DevPicked() { return g_picked ? g_picked->name : ""; }
 void* DevRunButton() { return g_w.run; }
+void* DevForceButton() { return g_w.force; }
+void* DevRunItButton() { return g_w.runIt; }
 void* DevBackButton() { return g_w.back; }
+void* DevBindButton() { return g_w.bind; }
+void* DevClearButton() { return g_w.clear; }
 bool DevAsking() { return g_ask != Ask::None; }
 
 }  // namespace ui::host_tools::event_pane

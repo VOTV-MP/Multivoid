@@ -95,7 +95,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/content_button_drill.cpp
     src/coop/dev/host_tools_drill.cpp
     src/coop/dev/host_tools_drill_items.cpp
-    src/coop/dev/host_tools_drill_tabs.cpp
+    src/coop/dev/host_tools_drill_events.cpp
+    src/coop/dev/host_tools_drill_creatures.cpp
+    src/coop/dev/host_tools_drill_world.cpp
+    src/coop/dev/host_tools_drill_restore.cpp
     src/coop/dev/host_tools_drill_myself.cpp
     src/coop/dev/host_tools_drill_reads.cpp
     src/coop/dev/host_tools_drill_input.cpp

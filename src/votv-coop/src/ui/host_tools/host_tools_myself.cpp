@@ -64,13 +64,13 @@ public:
     void* unstuckBtn_ = nullptr;
     void* restoreBtn_ = nullptr;
     void* teleportBtn_ = nullptr;
+    void* freecamBtn_ = nullptr;
+    R::Check readoutBox_;
 
 private:
     void ReadTools();
 
     R::Row unstuck_, restore_, teleport_, freecam_, readout_;
-    void* freecamBtn_ = nullptr;
-    R::Check readoutBox_;
     int camShown_ = -1;      // the camera's state the button says now, -1 never written
     int readoutShown_ = -1;  // the readout's state the square shows
 };
@@ -144,6 +144,8 @@ namespace myself {
 void* DevUnstuckButton() { return g_myself.unstuckBtn_; }
 void* DevRestoreButton() { return g_myself.restoreBtn_; }
 void* DevTeleportButton() { return g_myself.teleportBtn_; }
+void* DevFreecamButton() { return g_myself.freecamBtn_; }
+void* DevReadoutButton() { return g_myself.readoutBox_.button; }
 
 }  // namespace myself
 }  // namespace ui::host_tools

@@ -26,7 +26,11 @@ void Forget();
 // [dev] For the drill: the picked event's name, the buttons, and whether the dangerous question is up.
 const char* DevPicked();
 void* DevRunButton();
+void* DevForceButton();
+void* DevRunItButton();
 void* DevBackButton();
+void* DevBindButton();
+void* DevClearButton();
 bool DevAsking();
 
 }  // namespace ui::host_tools::event_pane

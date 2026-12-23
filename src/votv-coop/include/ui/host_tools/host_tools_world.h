@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::host_tools {
 
 class Tab;
@@ -16,6 +18,14 @@ namespace world {
 void* DevStepButton(int amount);
 bool DevShownPoints(int& points);
 bool DevClockShown();
+// The number boxes and what each holds, the buttons beside them, and the snow's square.
+enum class DevField { Amount, Day, Hour, Minute };
+void* DevBox(DevField field);
+std::string DevText(DevField field);
+void* DevAddButton();
+void* DevRemoveButton();
+void* DevSetButton();
+void* DevSnowButton();
 
 }  // namespace world
 }  // namespace ui::host_tools

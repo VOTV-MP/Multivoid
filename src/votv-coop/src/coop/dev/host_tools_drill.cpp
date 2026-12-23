@@ -1,6 +1,6 @@
 // coop/dev/host_tools_drill.cpp -- see coop/dev/host_tools_drill.h. The scripts of the two roles, what the two peers do to
-// each other, the waits and the verdict; the checks of the window itself are in host_tools_drill_items.cpp, _tabs.cpp and
-// _myself.cpp.
+// each other, the window's closes, the waits and the verdict; the checks of each tab are in the parts
+// (host_tools_drill_shared.h).
 
 #include "coop/dev/host_tools_drill.h"
 
@@ -8,7 +8,6 @@
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "host_tools_drill_shared.h"
@@ -18,7 +17,6 @@
 #include "coop/session/rig_ready.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
-#include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -46,12 +44,11 @@ namespace Hands = coop::dev::host_tools_drill::input;
 namespace LG = coop::session::local_grants;
 namespace RV = coop::rig_verdict;
 namespace SF = ui::native_surface;
-namespace SMT = ui::host_tools::spawn_menu_tools;
 namespace W  = ui::host_tools::window;
 
 constexpr const char* kTag = "host-tools";
-// The lines the two peers sequence themselves on, with kGuestReady and kSpawned.
-constexpr const char* kOnItems = "[HTD] guest on items";
+// The lines the two peers sequence themselves on, with those of host_tools_drill_shared.h.
+constexpr const char* kOnEvents = "[HTD] guest on events";
 constexpr const char* kHeld = "[HTD] guest held";
 constexpr const char* kFailed = "[HTD] failed";
 // Time bounds, each INVALID: a step of this peer's own screen, and one that waits on the other player.
@@ -65,21 +62,37 @@ constexpr Step kHostScript[] = {
     Step::CountOver, Step::CountLeave, Step::CountHeld, Step::CountOne, Step::CountEscape, Step::CountLeft, Step::SpawnReady,
     Step::Spawn, Step::Spawned, Step::MenuOffered, Step::MenuClick, Step::MenuFollowed, Step::MenuBack, Step::MenuRestored,
     Step::TargetStep, Step::TargetSet, Step::DoubleClick, Step::DoubleSpawned,
+    // Events: a safe one run, a dangerous one asked and taken back, a header, the pane's key, a close under a key catch,
+    // Complete now.
     Step::PressEvents, Step::DrawnEvents, Step::EventsListed, Step::EventPick, Step::EventPicked, Step::EventRun,
     Step::EventRan, Step::AskPick, Step::AskPicked, Step::AskRun, Step::AskShown, Step::AskBack, Step::AskGone,
+    Step::HeaderFold, Step::HeaderFolded, Step::HeaderUnfold, Step::HeaderUnfolded, Step::EventPick, Step::EventPicked,
+    Step::PaneBind, Step::PaneCatching, Step::PaneKey, Step::PaneBound, Step::PaneClear, Step::PaneCleared,
+    Step::PaneBind, Step::PaneCatching, Step::CloseUnderCatch, Step::CatchCancelled, Step::Reopen, Step::PressEvents,
+    Step::EventsListed, Step::CompletePick, Step::CompletePicked, Step::Complete, Step::Completed,
     Step::PressCreatures, Step::DrawnCreatures, Step::CreaturePick, Step::CreaturePicked, Step::CreatureSpawn,
-    Step::CreatureSpawned, Step::PressWorld, Step::DrawnWorld, Step::PointsAdd, Step::PointsAdded, Step::PointsTake,
-    Step::PointsTaken, Step::PressMyself, Step::DrawnMyselfTab, Step::Unstuck, Step::UnstuckLanded, Step::Hurt,
-    Step::HealPress, Step::Healed, Step::CatchBegin, Step::CatchEscape, Step::CatchKept, Step::CatchAgain, Step::Bound,
-    Step::Grant, Step::AwaitSpawned, Step::Revoke, Step::AwaitHeld, Step::Escape, Step::Closed, Step::Reopen,
+    Step::CreatureSpawned,
+    // World.
+    Step::PressWorld, Step::DrawnWorld, Step::PointsAdd, Step::PointsAdded, Step::PointsTake, Step::PointsTaken,
+    Step::AmountType, Step::AmountAdd, Step::AmountAdded, Step::AmountRemove, Step::AmountRemoved, Step::ClockHour,
+    Step::ClockMinute, Step::ClockSet, Step::ClockStands, Step::ClockGuest, Step::BackHour, Step::BackMinute, Step::BackSet,
+    Step::BackStands, Step::SnowPress, Step::SnowOn, Step::SnowBack, Step::SnowOff,
+    // Myself.
+    Step::PressMyself, Step::DrawnMyselfTab, Step::Unstuck, Step::UnstuckLanded, Step::Hurt, Step::HealPress, Step::Healed,
+    Step::CamPress, Step::CamOn, Step::CamBack, Step::CamOff, Step::ReadoutPress, Step::ReadoutOn, Step::ReadoutBack,
+    Step::ReadoutOff, Step::CatchBegin, Step::CatchEscape, Step::CatchKept, Step::CatchAgain, Step::Bound,
+    // The guest's right, then Run it on a dangerous event, the host's last act before the closes.
+    Step::Grant, Step::AwaitSpawned, Step::Revoke, Step::AwaitHeld, Step::PressEvents, Step::DangerPick, Step::DangerPicked,
+    Step::DangerRun, Step::DangerAsked, Step::DangerRunIt, Step::DangerRan, Step::Escape, Step::Closed, Step::Reopen,
     Step::PressClose, Step::ClosedAgain,
 };
 constexpr Step kGuestScript[] = {
-    Step::Ready, Step::WalkAway, Step::Open, Step::TabsAtOpen, Step::DrawnMyself, Step::WaitGrant, Step::Followed,
-    Step::Teleport, Step::Teleported, Step::PressEvents, Step::DrawnEvents, Step::EventsListed, Step::PressWorld,
-    Step::DrawnWorld, Step::PressItems, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::PickRow, Step::Picked,
-    Step::CountFocus, Step::CountLetter, Step::CountDigit, Step::CountOver, Step::CountLeave, Step::CountHeld,
-    Step::CountOne, Step::SpawnReady, Step::Spawn, Step::Spawned, Step::OnItems, Step::AwaitRevoke, Step::FollowedGone,
+    Step::Ready, Step::WalkAway, Step::Open, Step::TabsAtOpen, Step::DrawnMyself, Step::AwaitClock, Step::WaitGrant,
+    Step::Followed, Step::Teleport, Step::Teleported, Step::PressEvents, Step::DrawnEvents, Step::EventsListed,
+    Step::PressWorld, Step::DrawnWorld, Step::PressItems, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::PickRow,
+    Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit, Step::CountOver, Step::CountLeave, Step::CountHeld,
+    Step::CountOne, Step::SpawnReady, Step::Spawn, Step::Spawned, Step::PressEvents, Step::EventsListed, Step::EventPick,
+    Step::EventPicked, Step::PaneBind, Step::PaneCatching, Step::OnEvents, Step::AwaitRevoke, Step::FollowedGone,
     Step::Escape, Step::Closed, Step::Reopen, Step::PressClose, Step::ClosedAgain,
 };
 
@@ -89,7 +102,6 @@ std::atomic<int> g_role{kNone};
 int              g_at = 0;             // the step of the role's script
 uint64_t         g_stepMs = 0;
 bool             g_done = false;
-bool             g_granted = false;    // the host set net.allow_player_cheats and has to reset it
 int              g_heldBefore = 0;
 
 bool Armed() {
@@ -105,20 +117,6 @@ bool NoFollowRed() {
 Step Now() {
     if (g_done) return Step::Done;
     return IsHost() ? kHostScript[g_at] : kGuestScript[g_at];
-}
-
-void GiveBack() {
-    if (g_granted) coop::command_sync::Submit("reset net.allow_player_cheats");
-    g_granted = false;
-    if (g.bound) CP::ClearEventBind(kEvent);
-    g.bound = false;
-    if (g.menuFlipped) SMT::SetSwitch(g.menuWas);
-    g.menuFlipped = false;
-    if (g.pointsAdded) CH::AddPoints(-kPoints);
-    g.pointsAdded = false;
-    if (g.walk && g.walk->state.load() == 0) coop::director::CancelBackgroundWalk(*g.walk);
-    CP::CancelEventBindCaptureOf(CP::CaptureOwner::Window);
-    W::DevNoFollow(false);
 }
 
 void End() {
@@ -167,12 +165,14 @@ void Followed() {
     Next();
 }
 
-// The open window after the right goes: the tabs of the right leave and Myself takes the open one's place.
+// The open window after the right goes: the tabs of the right leave, Myself takes the open one's place, and the key catch
+// the guest began on the Events tab ends with it.
 void FollowedGone() {
     if (!Await(Strip() == "Myself" && CurrentTab() == "Myself",
                "the right to cheat went and the window still shows the tabs '%s' (open: %s)", Strip().c_str(),
                CurrentTab().c_str()))
         return;
+    if (!Await(CP::ReadBindView().capturing.empty(), "the right to cheat went and the pane's key catch goes on")) return;
     Next();
 }
 
@@ -188,9 +188,10 @@ void ClosedAgain() {
     if (!ClosedHolds()) return;
     End();
     if (IsHost()) {
-        RV::Say(kTag, RV::Outcome::Pass, "host and guest: all tabs, both boxes left by Escape, Spawn and a double click at "
-                                         "the guest, the Sandbox switch, an event, a creature, the points, Unstuck, Restore, "
-                                         "Teleport, the key catch, the right followed while open, both closes");
+        RV::Say(kTag, RV::Outcome::Pass, "host and guest: all tabs, Escape out of boxes, spawns, the Sandbox switch, events "
+                                         "(run, ask, Run it, Complete now, header, Bind, Clear, close under a catch), a "
+                                         "creature, points, the clock, snow, Unstuck, Restore, free camera, readout, "
+                                         "Teleport, key catch, rights followed, closes");
     } else {
         DC::Say(kHeld);
         UE_LOGI("host_tools_drill: guest: held");
@@ -202,7 +203,7 @@ void PeerSteps(Step step) {
     switch (step) {
     case Step::Grant:
         g.world = Count(kItemClass);
-        g_granted = true;
+        g.granted = true;
         coop::command_sync::Submit("set net.allow_player_cheats yes");
         Next();
         return;
@@ -216,9 +217,9 @@ void PeerSteps(Step step) {
         Next();
         return;
     case Step::Revoke:
-        if (!DC::SeenHas(kOnItems)) return;
+        if (!DC::SeenHas(kOnEvents)) return;
         coop::command_sync::Submit("reset net.allow_player_cheats");
-        g_granted = false;
+        g.granted = false;
         Next();
         return;
     case Step::AwaitHeld:
@@ -227,9 +228,9 @@ void PeerSteps(Step step) {
     case Step::WaitGrant:
         if (LG::Has(G::Projected::Cheats)) Next();
         return;
-    case Step::OnItems:
+    case Step::OnEvents:
         W::DevNoFollow(NoFollowRed());   // the red: from here the window does not follow a change of right
-        DC::Say(kOnItems);
+        DC::Say(kOnEvents);
         Next();
         return;
     case Step::AwaitRevoke:
@@ -249,6 +250,8 @@ bool ExpectsWindow(Step step) {
     case Step::Open:
     case Step::SearchLeft:
     case Step::CountLeft:
+    case Step::CloseUnderCatch:
+    case Step::CatchCancelled:
     case Step::CatchEscape:
     case Step::CatchKept:
     case Step::Closed:
@@ -271,6 +274,15 @@ void Run() {
     case Step::TabsAtOpen: TabsAtOpen(); return;
     case Step::Followed: Followed(); return;
     case Step::FollowedGone: FollowedGone(); return;
+    case Step::CloseUnderCatch:
+        if (Press(W::DevCloseButton(), "the Close button under a key catch")) Next();
+        return;
+    case Step::CatchCancelled:
+        if (!ClosedHolds() || !Await(CP::ReadBindView().capturing.empty(), "the window closed and its key catch goes on"))
+            return;
+        UE_LOGI("host_tools_drill: host: the window's close ended its key catch");
+        Next();
+        return;
     case Step::Escape:
         Posted(Hands::Key(VK_ESCAPE));
         Next();
@@ -292,57 +304,18 @@ void Run() {
     case Step::AwaitSpawned:
     case Step::Revoke:
     case Step::AwaitHeld:
-    case Step::OnItems:
+    case Step::OnEvents:
     case Step::AwaitRevoke: PeerSteps(step); return;
-    case Step::WalkAway:
-    case Step::DrawnMyself:
-    case Step::Teleport:
-    case Step::Teleported:
-    case Step::PressMyself:
-    case Step::DrawnMyselfTab:
-    case Step::Unstuck:
-    case Step::UnstuckLanded:
-    case Step::Hurt:
-    case Step::HealPress:
-    case Step::Healed:
-    case Step::CatchBegin:
-    case Step::CatchEscape:
-    case Step::CatchKept:
-    case Step::CatchAgain:
-    case Step::Bound: MyselfStep(step); return;
-    case Step::PressEvents:
-    case Step::DrawnEvents:
-    case Step::EventsListed:
-    case Step::EventPick:
-    case Step::EventPicked:
-    case Step::EventRun:
-    case Step::EventRan:
-    case Step::AskPick:
-    case Step::AskPicked:
-    case Step::AskRun:
-    case Step::AskShown:
-    case Step::AskBack:
-    case Step::AskGone:
-    case Step::PressCreatures:
-    case Step::DrawnCreatures:
-    case Step::CreaturePick:
-    case Step::CreaturePicked:
-    case Step::CreatureSpawn:
-    case Step::CreatureSpawned:
-    case Step::PressWorld:
-    case Step::DrawnWorld:
-    case Step::PointsAdd:
-    case Step::PointsAdded:
-    case Step::PointsTake:
-    case Step::PointsTaken: TabsStep(step); return;
     case Step::Done: return;
-    default: ItemsStep(step); return;
+    default: break;
     }
+    if (ItemsStep(step) || EventsStep(step) || CreaturesStep(step) || WorldStep(step) || MyselfStep(step)) return;
+    Finish(RV::Outcome::Invalid, "no part takes step %d", static_cast<int>(step));
 }
 
 bool WaitsOnPeer(Step s) {
-    return s == Step::Ready || s == Step::WaitGrant || s == Step::AwaitSpawned || s == Step::Revoke || s == Step::AwaitHeld ||
-           s == Step::AwaitRevoke;
+    return s == Step::Ready || s == Step::AwaitClock || s == Step::ClockGuest || s == Step::WaitGrant ||
+           s == Step::AwaitSpawned || s == Step::Revoke || s == Step::AwaitHeld || s == Step::AwaitRevoke;
 }
 
 void OnStatusChanged() { ++g.statusEvents; }
@@ -414,6 +387,20 @@ bool Press(void* widget, const char* what) {
 
 void Posted(bool ok) {
     if (!ok) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+}
+
+// The box deletes on the character the message loop makes of each Backspace, which queues behind whatever was posted with
+// the key, so the text waits for the box to read empty.
+bool Retype(void* box, const std::string& now, const char* text, const char* what) {
+    if (g.sub == 0) {
+        if (!Press(box, what)) return false;
+        Posted(Hands::EraseAll());
+        g.sub = 1;
+        return false;
+    }
+    if (!Await(!Hands::Pending() && now.empty(), "%s was erased and holds '%s'", what, now.c_str())) return false;
+    Posted(Hands::Type(text));
+    return true;
 }
 
 void Install() {
