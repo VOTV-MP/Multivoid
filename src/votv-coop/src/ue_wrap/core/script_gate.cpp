@@ -101,13 +101,14 @@ struct ActiveScope {
     ActiveScope* prev;
     int prevTag; void* prevObject; void* prevFunction; const wchar_t* prevName;
     void* self;     // the body THIS node published, so a walk reads each node without re-deriving
+    void* on;       // the object it runs on
     void* caller;   // PreviousFrame->Node: WHO called this body, which a verb shared by several
                     // callers needs to tell a player's route from the world's own
     uintptr_t bits; // the scope mark the PREs of this call put on it (MarkScope)
     ActiveScope(int tag, void* object, void* function, const wchar_t* name, void* callerFunction,
                 uintptr_t markBits)
         : prev(t_activeHead), prevTag(t_tag), prevObject(t_object), prevFunction(t_function),
-          prevName(t_name), self(function), caller(callerFunction), bits(markBits) {
+          prevName(t_name), self(function), on(object), caller(callerFunction), bits(markBits) {
         ++t_depth; t_tag = tag; t_object = object; t_function = function; t_name = name;
         t_activeHead = this;
     }
@@ -490,6 +491,16 @@ uintptr_t ScopeBits(void* function) {
     if (!function) return 0;
     for (const ActiveScope* s = t_activeHead; s; s = s->prev)
         if (s->self == function) return s->bits;
+    return 0;
+}
+
+int FindMarkedScope(void* object, uintptr_t mask, uintptr_t* bits) {
+    int depth = t_depth;
+    for (const ActiveScope* s = t_activeHead; s; s = s->prev, --depth)
+        if (s->on == object && (s->bits & mask)) {
+            if (bits) *bits = s->bits;
+            return depth;
+        }
     return 0;
 }
 

@@ -1,6 +1,6 @@
-// coop/creatures/npc_mirror_brain.cpp -- see coop/creatures/npc_mirror_brain.h. The mark, the watches, the death
-// seam's end of a mirror and the dispatch to a family's presentation setup; the families' rows, with their lists of
-// allowed entries, are npc_mirror_families.cpp.
+// coop/creatures/npc_mirror_brain.cpp -- see coop/creatures/npc_mirror_brain.h. The mark, the watches, the host's show
+// marks, the death seam's end of a mirror and the dispatch to a family's presentation setup; the families' rows, with
+// their lists of entries, are npc_mirror_families.cpp.
 
 #include "coop/creatures/npc_mirror_brain.h"
 
@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
+#include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "npc_mirror_families.h"  // src-local: the families' rows and the lookups over them
 
@@ -161,10 +162,44 @@ int32_t EntryOf(Watch& w, const sg::Call& call) {
     return entry;
 }
 
-bool Allowed(const Family& f, int32_t entry) {
-    for (size_t i = 0; i < f.count; ++i)
-        if (f.allowed[i] == entry) return true;
+bool Listed(const int32_t* entries, size_t count, int32_t entry) {
+    for (size_t i = 0; i < count; ++i)
+        if (entries[i] == entry) return true;
     return false;
+}
+
+bool Allowed(const Family& f, int32_t entry) { return Listed(f.allowed, f.count, entry); }
+
+// ---- The host's side of the same table (the show marks) ----
+
+bool            g_showMarks = false;
+uintptr_t       g_runBit = 0;    // every graph run of a host creature of a parked family
+uintptr_t       g_shownBit = 0;  // and of those, each the copy does not play
+HostRunListener g_hostRunListener = nullptr;
+
+// A host's own creature that has an Npc element: the ones whose copies stand on the guests.
+bool IsHostCreature(void* actor) {
+    EL::Registry& registry = EL::Registry::Get();
+    EL::Element* const el = registry.Get(registry.EidForActor(actor));
+    return el && el->GetType() == EL::ElementType::Npc && !el->IsMirror();
+}
+
+// An entry is shown to the others when the copy neither runs it (allowed) nor has it replayed (replayed). An allowed one
+// run inside a shown run of the same creature is shown too, since the copy ran neither.
+void MarkHostRun(const sg::Call& call, size_t row) {
+    if (!IsHostCreature(call.object)) return;
+    const Family& f = kFamilies[row];
+    const int32_t entry = EntryOf(g_watches[row], call);
+    const Listing listing = Allowed(f, entry)                            ? Listing::Allowed
+                            : Listed(f.replayed, f.replayedCount, entry) ? Listing::Replayed
+                                                                         : Listing::Unlisted;
+    bool shown = listing == Listing::Unlisted;
+    if (listing == Listing::Allowed) {
+        uintptr_t outer = 0;
+        shown = sg::FindMarkedScope(call.object, g_runBit, &outer) != 0 && (outer & g_shownBit) != 0;
+    }
+    sg::MarkScope(call, shown ? (g_runBit | g_shownBit) : g_runBit);
+    if (g_hostRunListener) g_hostRunListener(call.object, entry, call.depth, listing, shown);
 }
 
 // ---- The one-shot pass (ScopedEntryPass) ----
@@ -197,11 +232,15 @@ bool PassTakes(void* actor, int32_t entry, const uint8_t* locals) {
 RefusedListener g_refusedListener = nullptr;
 
 // Before a parked class's graph runs: a marked mirror's entry runs when its family's row lists it, and is refused
-// otherwise. No session test: a mirror world can outlive its session, and the mark alone says what the body is.
+// otherwise. No session test: a mirror world can outlive its session, and the mark alone says what the body is. A body
+// that is no mirror always runs; with the show marks on, a host creature's run takes its scope mark.
 sg::Verdict OnGraphPre(const sg::Call& call) {
-    if (!IsMarkedMirror(call.object)) return sg::Verdict::Run;
     const size_t row = static_cast<size_t>(call.tag - kTagBase);
     if (row >= kFamilyCount) return sg::Verdict::Run;
+    if (!IsMarkedMirror(call.object)) {
+        if (g_showMarks) MarkHostRun(call, row);
+        return sg::Verdict::Run;
+    }
     const int32_t entry = EntryOf(g_watches[row], call);
     if (t_pass.open && PassTakes(call.object, entry, call.locals)) return sg::Verdict::Run;
     if (Allowed(kFamilies[row], entry)) return sg::Verdict::Run;
@@ -254,7 +293,15 @@ ScopedEntryPass::ScopedEntryPass(void* actor, std::initializer_list<int32_t> ent
     t_pass = Pass{};
     t_pass.open = true;
     t_pass.actor = actor;
-    for (int32_t e : entries) t_pass.entries[t_pass.count++] = e;
+    const Family* const family = actor ? ParkedFamilyOf(R::ClassOf(actor)) : nullptr;
+    for (int32_t e : entries) {
+        if (family && Listed(family->replayed, family->replayedCount, e)) {
+            t_pass.entries[t_pass.count++] = e;
+            continue;
+        }
+        UE_LOGE("npc_mirror_brain: a ScopedEntryPass named entry %d, which the row of %ls does not name replayed -- "
+                "refused", e, family ? family->cls : L"<no parked family>");
+    }
     owns_ = true;
 }
 
@@ -265,6 +312,21 @@ ScopedEntryPass::~ScopedEntryPass() {
 const uint8_t* ScopedEntryPass::Frame() { return t_pass.open ? t_pass.frame : nullptr; }
 
 void SetRefusedListener(RefusedListener listener) { g_refusedListener = listener; }
+
+bool SetShowMarks(bool on) {
+    UE_ASSERT_GAME_THREAD("npc_mirror_brain::SetShowMarks");
+    static const char s_runOwner = 0, s_shownOwner = 0;
+    if (on && g_shownBit == 0) {
+        g_runBit = sg::ScopeBitFor(&s_runOwner);
+        g_shownBit = sg::ScopeBitFor(&s_shownOwner);
+    }
+    g_showMarks = on && g_runBit != 0 && g_shownBit != 0;
+    return !on || g_showMarks;
+}
+
+uintptr_t HostRunBit() { return g_runBit; }
+uintptr_t HostShownBit() { return g_shownBit; }
+void SetHostRunListener(HostRunListener listener) { g_hostRunListener = listener; }
 
 void MarkMirror(void* actor) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::MarkMirror");

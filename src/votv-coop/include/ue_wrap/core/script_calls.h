@@ -3,7 +3,7 @@
 // it by the call's END offset (ufunction_hook::CallerFrame::codeOffset); this lists a function's calls
 // with their [start, end) offsets and the locals they take, so a consumer can pin one by its ordinal
 // while the function's fingerprint hash matches, or by the local it writes. There is no
-// script_calls.cpp: the three functions (EnumerateCalls, SameCallee, CallHasLocal) are defined in
+// script_calls.cpp: the functions (EnumerateCalls, EnumerateObjects, SameCallee, CallHasLocal) are defined in
 // script_fingerprint.cpp, beside the walk and the decoder they share. Engine-wrapper layer
 // (principle 7): no gameplay or network logic.
 
@@ -34,6 +34,11 @@ struct CallSite {
     uint8_t  localCount;
     bool     localsTruncated;
 };
+
+// Every object the operands of `ufunction`'s bytecode name, in the walk's order with its repeats: the object constants,
+// the functions its calls name and the classes its casts name. `out` is cleared first; false, `out` empty, when the
+// function does not decode. A native function, or one with no script, returns true with `out` empty. Game thread.
+bool EnumerateObjects(void* ufunction, std::vector<void*>& out);
 
 // Every call expression of `ufunction`'s bytecode, the fingerprint's own order: a plain function in its
 // flow order, an ubergraph by its event stubs' entries (name order) each in flow order with a statement

@@ -91,6 +91,7 @@
 #include "coop/dev/pi3_drill.h"  // [dev] a creature spawned at a still peer's puppet is not served as this machine's player
 #include "coop/dev/wisp_drill.h"  // [dev] the coloured wisps' drill
 #include "coop/dev/births_drill.h"  // [dev] the creature births drill
+#include "coop/dev/show_census.h"  // [dev] the census of what creatures show
 #include "coop/dev/event_drill.h"  // [dev] the event lanes: a scheduler fire, a dev fire, the join snapshot
 #include "coop/dev/command_drill.h"  // [dev] a typed command is run by the host and answered privately
 #include "coop/dev/mv_drill.h"  // [dev] the /mv commands end to end against a seeded permission store
@@ -298,6 +299,7 @@ void Install(coop::net::Session& session) {
     coop::dev::pi3_drill::Install(&session);  // [dev] the PI-3 drill's observer (no-op unless pi3_drill is set)
     coop::dev::wisp_drill::Install(&session);  // [dev] the wisp drill's watches and quit hook (no-op unless wisp_drill is set)
     coop::dev::births_drill::Install(&session);  // [dev] the births drill marker (no-op unless births_drill is set)
+    coop::dev::show_census::Install(&session);  // [dev] the creature shows' census hooks, on the host (no-op unless show_census is set)
     coop::dev::clump_probe::Install(&session);  // [dev] the clump birth probe (no-op unless clump_probe=1; its hook installs once)
     coop::dev::clump_drill::Install(session);  // [dev] the clump birth drill (no-op unless clump_drill is set)
     coop::dev::native_spawn_probe::Install(&session);  // [dev] the native-spawn record (no-op unless native_spawn_probe is set; installed once)
@@ -414,6 +416,7 @@ void EndSession() {
     coop::dev::stats_probe::OnDisconnect();  // [dev] a rejoin's peers run the probe again
     coop::dev::stat_order_drill::OnDisconnect();  // [dev] the steps start over, an answer still in flight is ignored
     coop::dev::chat_drill::OnDisconnect();  // [dev] the drill starts over, a chat it opened is closed
+    coop::dev::show_census::OnDisconnect();  // [dev] the census's closing table
     coop::dev::l10n_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::cheat_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::rights_drill::OnDisconnect();  // [dev] the drill starts over
@@ -636,6 +639,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::stats_probe::Tick(&session);  // [dev] the player stats and status effects probe (a latched read when off)
     coop::dev::stat_order_drill::Tick(&session);  // [dev] the stat order drill's steps (a latched read when off)
     coop::dev::chat_drill::Tick(&session);  // [dev] the chat drill (a latched read when off)
+    coop::dev::show_census::Tick(&session);  // [dev] the census's class lists and keep-alive (a latched read when off)
     coop::dev::l10n_drill::Tick(&session);  // [dev] the l10n drill (a latched read when off)
     coop::dev::cheat_drill::Tick(&session);  // [dev] the cheat tools drill (a latched read when off)
     coop::dev::rights_drill::Tick(&session);  // [dev] the rights drill (a latched read when off)

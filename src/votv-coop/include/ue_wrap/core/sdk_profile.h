@@ -270,6 +270,9 @@ inline constexpr size_t   UFunction_FunctionFlags = 0xB0;   // uint32 EFunctionF
 inline constexpr uint32_t FUNC_Native             = 0x400;
 inline constexpr size_t   UStruct_Script          = 0x60;   // uint8*, TArray<uint8> Script's data, its count after it
 inline constexpr size_t   UStruct_ScriptNum       = 0x68;   // int32, TArray<uint8> Script's count
+// UStruct::ScriptAndPropertyObjectReferences, a TArray<UObject*>: the objects a struct's bytecode and property
+// defaults name, kept for the collector (RE-UE4SS MemberVariableLayout_4_27_Template.ini [UStruct]).
+inline constexpr size_t   UStruct_ScriptObjectRefs = 0x90;
 
 // UObject::GetWorld, the virtual GetWorldFromContextObject dispatches through (`call [vtbl+160h]`), by
 // which the game instance names the game's world (ue_wrap/core/world_tick).

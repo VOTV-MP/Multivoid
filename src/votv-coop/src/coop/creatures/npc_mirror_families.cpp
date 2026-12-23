@@ -1,8 +1,8 @@
 // coop/creatures/npc_mirror_families.cpp -- the rows of coop/creatures/npc_mirror_families.h: each family's graph, the
-// entries of it that run on a marked mirror, what is set up for the mirror and what its install parks. An entry is a
-// cooked byte offset into the class's ubergraph, so a game update moves it; every other entry of the graph is refused,
-// and an entry the loaded graph lacks is refused with them. Each list says what its entries do and why this machine may
-// run them: they show the creature, or act on this machine's own player.
+// entries of it that run on a marked mirror, those a lane replays on one, what is set up for the mirror and what its
+// install parks. An entry is a cooked byte offset into the class's ubergraph, so a game update moves it; every other
+// entry of the graph is refused, and an entry the loaded graph lacks is refused with them. Each list says what its
+// entries do and why this machine may run them: they show the creature, or act on this machine's own player.
 
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
 
@@ -149,6 +149,16 @@ constexpr int32_t kGeomOcta[] = {
     1064, 1826, 1854, 1882,
 };
 
+// The entries a lane replays on a mirror with a ScopedEntryPass, each in the graph of its row. geomOcta_C
+// (coop/creatures/geom_octa_relay): minSphere's begin-overlap and `aggro` for a relayed aggro, "fire"'s finish notify
+// for a relayed verdict.
+constexpr int32_t kGeomOctaReplayed[] = {3766, 3592, 1092};
+// The coloured wisps' touch of a guest (coop/creatures/wisp_touch), one entry each.
+constexpr int32_t kWispWReplayed[] = {5259};
+constexpr int32_t kWispBlReplayed[] = {2890};
+constexpr int32_t kWispOPReplayed[] = {3433};
+constexpr int32_t kWispGReplayed[] = {3021};
+
 bool SetUpZombie(void* actor, bool) { return ue_wrap::zombie::ApplyBeginPlayPresentation(actor); }
 
 // [dev], for the drill alone: the per-viewer kicks left out for a twin whose own BeginPlay ran.
@@ -205,24 +215,32 @@ void ArmDeerFloor(coop::element::ElementId eid) {
 // nearness, each viewer's own) and for the lean of its body on the floor; the floor the tick reads is the pose drive's
 // to refresh.
 constexpr Family kFamilies[] = {
-    // class, graph, allowed, count, setUp, keepActorTick, onMirror
-    {P::name::NpcClass_Zombie, &kRowZombie, kZombie, std::size(kZombie), &SetUpZombie, false, nullptr},
-    {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, &SetUpZombie, false, nullptr},
-    {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, &SetUpZombie, false, nullptr},
-    {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, &SetUpZombie, false, nullptr},
-    {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), &SetUpFossilhound, false,
-     nullptr},
-    {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), nullptr, true, nullptr},
-    {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), nullptr, true, &ArmWispLanding},
-    {P::name::NpcClass_WispBl, &kRowWispBl, kWispBl, std::size(kWispBl), nullptr, false, &ArmWispLanding},
-    {P::name::NpcClass_WispO, &kRowWispO, kWispOP, std::size(kWispOP), nullptr, false, &ArmWispLanding},
-    {P::name::NpcClass_WispP, &kRowWispP, kWispOP, std::size(kWispOP), nullptr, false, &ArmWispLanding},
-    {P::name::NpcClass_WispG, &kRowWispG, kWispG, std::size(kWispG), nullptr, false, &ArmWispLanding},
-    {P::name::NpcClass_WispBlu, &kRowWispBlu, kWispBlu, std::size(kWispBlu), nullptr, false, &ArmWispLanding},
-    {P::name::NpcClass_WispRed, &kRowWispRed, kWispRed, std::size(kWispRed), nullptr, false, &ArmWispLanding},
-    {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), &SetUpWispB, true, &ArmWispLanding},
-    {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, true, &ArmWispLanding},
-    {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, true, &ArmDeerFloor},
+    // class, graph, allowed, count, replayed, replayedCount, setUp, keepActorTick, onMirror
+    {P::name::NpcClass_Zombie, &kRowZombie, kZombie, std::size(kZombie), nullptr, 0, &SetUpZombie, false, nullptr},
+    {L"npc_zombie_alienSummoner_C", &kRowSummoner, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
+    {L"npc_zombie_corpse_C", &kRowCorpse, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
+    {L"npc_zombie_skerfuro_C", &kRowSkerfuro, nullptr, 0, nullptr, 0, &SetUpZombie, false, nullptr},
+    {P::name::NpcClass_Fossilhound, &kRowHound, kFossilhound, std::size(kFossilhound), nullptr, 0, &SetUpFossilhound,
+     false, nullptr},
+    {P::name::NpcClass_GeomOcta, &kRowGeomOcta, kGeomOcta, std::size(kGeomOcta), kGeomOctaReplayed,
+     std::size(kGeomOctaReplayed), nullptr, true, nullptr},
+    {P::name::NpcClass_WispW, &kRowWispW, kWispW, std::size(kWispW), kWispWReplayed, std::size(kWispWReplayed), nullptr,
+     true, &ArmWispLanding},
+    {P::name::NpcClass_WispBl, &kRowWispBl, kWispBl, std::size(kWispBl), kWispBlReplayed, std::size(kWispBlReplayed),
+     nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispO, &kRowWispO, kWispOP, std::size(kWispOP), kWispOPReplayed, std::size(kWispOPReplayed),
+     nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispP, &kRowWispP, kWispOP, std::size(kWispOP), kWispOPReplayed, std::size(kWispOPReplayed),
+     nullptr, false, &ArmWispLanding},
+    {P::name::NpcClass_WispG, &kRowWispG, kWispG, std::size(kWispG), kWispGReplayed, std::size(kWispGReplayed), nullptr,
+     false, &ArmWispLanding},
+    {P::name::NpcClass_WispBlu, &kRowWispBlu, kWispBlu, std::size(kWispBlu), nullptr, 0, nullptr, false,
+     &ArmWispLanding},
+    {P::name::NpcClass_WispRed, &kRowWispRed, kWispRed, std::size(kWispRed), nullptr, 0, nullptr, false,
+     &ArmWispLanding},
+    {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), nullptr, 0, &SetUpWispB, true, &ArmWispLanding},
+    {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmWispLanding},
+    {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmDeerFloor},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
 

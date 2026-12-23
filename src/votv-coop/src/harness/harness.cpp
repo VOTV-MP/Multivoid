@@ -23,6 +23,7 @@
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
 #include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
+#include "coop/dev/show_census.h"  // [dev] OnBoot: its frame timing
 #include "coop/dev/input_focus_probe.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_cover_drill.h"
@@ -701,6 +702,7 @@ void Start() {
     coop::dev::join_cover_drill::OnBoot();
     coop::dev::join_abort_drill::OnBoot();
     coop::dev::chat_drill::OnBoot();
+    coop::dev::show_census::OnBoot();
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();
     coop::dev::object_index_probe::OnBoot();  // [dev] the red of the index's share inside a load

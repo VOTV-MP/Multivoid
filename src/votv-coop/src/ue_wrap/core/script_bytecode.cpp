@@ -352,6 +352,7 @@ struct Walker {
             void* o = nullptr;
             if (!Take(o)) return false;
             sep();
+            if (o && c.objects) c.objects->push_back(o);
             if (render) Emit(o ? "o:" + ObjPath(c, o) : std::string("o:-"));
             return true;
         }

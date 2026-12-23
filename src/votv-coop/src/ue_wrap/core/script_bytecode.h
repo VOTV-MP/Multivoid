@@ -54,6 +54,7 @@ struct Ctx {
     NameCache  own;
     NameCache* names = &own;
     std::unordered_map<void*, int> locals;
+    std::vector<void*>* objects = nullptr;  // every object operand, when asked (script_calls::EnumerateObjects)
     std::string problem;
     void Fail(const char* what, size_t at);
 };

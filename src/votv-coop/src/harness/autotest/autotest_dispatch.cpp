@@ -23,6 +23,7 @@
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/births_drill.h"
+#include "coop/dev/show_census.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
 #include "coop/dev/native_dialog_drill.h"
@@ -350,6 +351,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
         UE_LOGI("harness: births_drill set (%s) -- spawning births drill thread", RoleStr(role));
         if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::births_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
     }
+    // What creatures show: the host raises them beside the guest and counts.
+    SpawnIfEnum(coop::config_registry::rows::show_census, "show census", &coop::dev::show_census::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.

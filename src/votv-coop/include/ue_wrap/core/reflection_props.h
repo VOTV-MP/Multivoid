@@ -194,4 +194,21 @@ std::vector<StructFieldInfo> EnumerateStructFields(void* structOrClass);
 bool FindBoolProperty(void* owningStruct, const wchar_t* propName,
                       int32_t& outByteOffset, uint8_t& outMask);
 
+// The functions `cls` itself declares (UStruct::Children), its super classes' not included. Appends to `out`. Game thread.
+void ClassFunctions(void* cls, std::vector<void*>& out);
+
+// The objects UStruct::ScriptAndPropertyObjectReferences of `ustruct` (a UFunction or a UClass) names, appended to
+// `out`, nulls and dead ones skipped. False, `out` untouched, when the array's header does not read as an array (its
+// count against its capacity and a bound, its data against the count). Game thread.
+bool ScriptObjectReferences(void* ustruct, std::vector<void*>& out);
+
+// One object property a struct declares itself: its name, its offset and the class it is typed with.
+struct ObjectPropertyInfo {
+    std::wstring name;
+    int32_t offset;
+    void* propertyClass;
+};
+// The ObjectProperty members `ustruct` (a UClass) itself declares, in declaration order. Game thread.
+std::vector<ObjectPropertyInfo> ObjectProperties(void* ustruct);
+
 }  // namespace ue_wrap::reflection

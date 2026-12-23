@@ -401,6 +401,55 @@ bool FindBoolProperty(void* owningStruct, const wchar_t* propName,
     return false;
 }
 
+void ClassFunctions(void* cls, std::vector<void*>& out) {
+    if (!cls) return;
+    constexpr int kMaxChildren = 65536;  // a link that loops cannot hold the caller
+    void* f = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(cls) + O::UStruct_Children);
+    for (int hops = 0; f && hops < kMaxChildren; ++hops) {
+        void* const meta = ClassOf(f);
+        if (meta && NameEquals(NameOf(meta), L"Function")) out.push_back(f);
+        f = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(f) + O::UField_Next);
+    }
+}
+
+bool ScriptObjectReferences(void* ustruct, std::vector<void*>& out) {
+    if (!ustruct) return false;
+    struct Array {
+        void** data;
+        int32_t num;
+        int32_t max;
+    } a{};
+    constexpr int32_t kMaxReferences = 65536;
+    if (!SafeReadBytes(static_cast<const uint8_t*>(ustruct) + O::UStruct_ScriptObjectRefs, &a, sizeof(a))) return false;
+    if (a.num < 0 || a.num > a.max || a.max > kMaxReferences || (a.num > 0 && !a.data)) return false;
+    std::vector<void*> read;
+    read.reserve(static_cast<size_t>(a.num));
+    for (int32_t i = 0; i < a.num; ++i) {
+        void* o = nullptr;
+        if (!SafeReadBytes(a.data + i, &o, sizeof(o))) return false;
+        if (o && IsLive(o)) read.push_back(o);
+    }
+    out.insert(out.end(), read.begin(), read.end());
+    return true;
+}
+
+std::vector<ObjectPropertyInfo> ObjectProperties(void* ustruct) {
+    std::vector<ObjectPropertyInfo> found;
+    if (!ustruct) return found;
+    auto* field = *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(ustruct) + O::UStruct_ChildProperties);
+    while (field) {
+        const uint8_t* const kind = *reinterpret_cast<const uint8_t* const*>(field + O::FField_ClassPrivate);
+        if (kind && NameEquals(*reinterpret_cast<const FName*>(kind + O::FFieldClass_Name), L"ObjectProperty")) {
+            void* const typed = *reinterpret_cast<void**>(field + O::FProperty_TypeObject);
+            if (typed && IsLive(typed))
+                found.push_back({ToString(FieldName(field)), *reinterpret_cast<int32_t*>(field + O::FProperty_Offset_Internal),
+                                 typed});
+        }
+        field = *reinterpret_cast<uint8_t**>(field + O::FField_Next);
+    }
+    return found;
+}
+
 int32_t FindPropertyOffsetByPrefix(void* owningStruct, const wchar_t* prefix) {
     if (!owningStruct || !prefix) return -1;
     // BP UserDefinedStruct members carry GUID-mangled names

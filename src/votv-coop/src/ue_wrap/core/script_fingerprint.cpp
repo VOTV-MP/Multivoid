@@ -356,6 +356,24 @@ bool ListCalls(void* fn, std::vector<script_calls::CallSite>& out, Ctx& c) {
     return c.problem.empty();
 }
 
+bool ListObjects(void* fn, Ctx& c) {
+    if (Rd<uint32_t>(fn, P::off::UFunction_FunctionFlags) & P::off::FUNC_Native) return true;  // no script
+    const uint8_t* s = Rd<const uint8_t*>(fn, P::off::UStruct_Script);
+    const int32_t n = Rd<int32_t>(fn, P::off::UStruct_ScriptNum);
+    if (!s || n <= 0) return true;
+    std::vector<Stmt> statements;
+    return Scan(c, s, static_cast<size_t>(n), statements, /*wantCalls=*/false) && c.problem.empty();
+}
+
+int ListObjectsSEH(void* fn, Ctx* c, bool* ok) {
+    __try {
+        *ok = ListObjects(fn, *c);
+        return 0;
+    } __except (ReadFaultFilter(GetExceptionCode())) {
+        return 1;
+    }
+}
+
 int ListCallsSEH(void* fn, std::vector<script_calls::CallSite>* out, Ctx* c, bool* ok) {
     __try {
         *ok = ListCalls(fn, *out, *c);
@@ -499,8 +517,24 @@ bool LetsInstanceBoolAt(void* ufunction, int32_t at, const wchar_t* propName, bo
 
 }  // namespace ue_wrap::script_fingerprint
 
-// script_calls.h has no source of its own: its three functions live here, beside the walk and the decoder.
+// script_calls.h has no source of its own: its functions live here, beside the walk and the decoder.
 namespace ue_wrap::script_calls {
+
+bool EnumerateObjects(void* ufunction, std::vector<void*>& out) {
+    UE_ASSERT_GAME_THREAD("script_calls::EnumerateObjects");
+    namespace F = ue_wrap::script_fingerprint;
+    out.clear();
+    if (!ufunction) return false;
+    F::detail::Ctx c;
+    if (F::g_pass) c.names = &F::g_pass->names;
+    c.objects = &out;
+    bool ok = false;
+    if (F::ListObjectsSEH(ufunction, &c, &ok) || !ok) {
+        out.clear();
+        return false;
+    }
+    return true;
+}
 
 bool EnumerateCalls(void* ufunction, std::vector<CallSite>& out) {
     UE_ASSERT_GAME_THREAD("script_calls::EnumerateCalls");

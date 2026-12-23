@@ -22,6 +22,10 @@ struct Family {
     // The entries of that graph which run on a marked mirror, as EntryPoint values.
     const int32_t* allowed;
     size_t         count;
+    // The entries a lane replays on the mirror itself, through a ScopedEntryPass, which passes no other: the copy plays
+    // what they show, so the host sends none of it.
+    const int32_t* replayed;
+    size_t         replayedCount;
     // Shows what the refused BeginPlay would have, false when a step did not run; null when there is nothing to show.
     // `adopted`: the mirror is a twin the client's own save loaded, whose BeginPlay ran whole (Origin::Adopted).
     bool (*setUp)(void* actor, bool adopted);
