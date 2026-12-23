@@ -1,9 +1,10 @@
 // coop/dev/picture_drill_consent.cpp -- the client's half of the consent arms (several, later, click, remember, nothing, kept,
 // no): what a yes to the offer window lets be downloaded. The host paints three pieces before the client joins (nothing:
 // none) and hangs a fourth when the client says kHang. The client reads the window the policy armed, answers it through
-// offer_prompt::PostAnswer, the call the dialog's click makes, and judges the asks, the held pictures, the hint row and the
-// Players page's count. Every verdict is said at an event; a bound only says INVALID. A picture asked for past what an answer
-// covered is a FAIL wherever it happens. See coop/dev/picture_drill.h.
+// offer_prompt::PostAnswer, the call the dialog's click makes (remember then clicks the reopened window itself, with posted
+// clicks), and judges the asks, the held pictures, the hint row and the Players page's count. Every verdict is said at an
+// event; a bound only says INVALID. A picture asked for past what an answer covered is a FAIL wherever it happens. See
+// coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
 
@@ -13,6 +14,7 @@
 #include "coop/content_policy/server_memory.h"
 #include "coop/content_store/content_store.h"
 #include "coop/custom_picture/custom_picture_dev.h"
+#include "coop/dev/drill_cursor.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/text/utf8_codec.h"
@@ -22,6 +24,7 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_dialog.h"
+#include "ui/native_pointer.h"
 
 #include <optional>
 #include <string>
@@ -39,13 +42,15 @@ namespace ND  = ui::native_dialog;
 
 namespace {
 
-enum class S { Start, Rows, Chance, Window, NewRow, Settle, FirstThree, Kept, Line, Reopened, Fourth, Rechecked, Done };
+enum class S { Start, Rows, Chance, Window, NewRow, Settle, FirstThree, Kept, Line, Reopened, Fourth,
+               Keep, Rechecked, Untick, Withdraw, Withdrawn, Done };
 
 S             g_s = S::Start;
 uint64_t      g_at = 0;
 OP::Snapshot  g_snap;          // click: the window as it stood before the later file
 uint32_t      g_agreed = 0;    // the most Wants this client's answers cover
 int           g_ticks = 0;     // ticks counted past an event, for what a later tick would have done
+bool          g_clicking = false;   // a posted press is under way
 
 constexpr uint8_t kList = static_cast<uint8_t>(ue_wrap::main_gamemode_pictures::List::PicsH);
 constexpr size_t  kPicturesAt = static_cast<size_t>(CP::Kind::Pictures);
@@ -55,6 +60,7 @@ void Go(S s) {
     g_s = s;
     g_at = Now();
     g_ticks = 0;
+    g_clicking = false;
 }
 
 void Late(const char* why) {
@@ -116,17 +122,51 @@ void Answer(const OP::Snapshot& snap, SM::Answer answer, bool remember) {
 
 void Hang(coop::net::Session& s) { DM::Send(s, DM::Tag::kPicture, kHang); }
 
+// A posted click on a widget of the window up now, begun once it takes clicks. True once the click was handled to its end.
+bool Click(void* widget, const char* what) {
+    if (!g_clicking) {
+        if (!ND::IsShown() || !ND::TakesClicks()) {
+            Late("the window never took a click");
+            return false;
+        }
+        PressBegin();
+        g_clicking = true;
+    }
+    if (!Press(widget, what)) {
+        Late("a click on the window was never handled");
+        return false;
+    }
+    g_clicking = false;
+    return true;
+}
+
+// The client that came back after its answer without Remember.
+bool Again() { return CurrentArm() == Arm::Remember && Life() == 2; }
+
 void OnStart(coop::net::Session& s) {
     if (!RuleOn()) return;
     if (CP::CurrentMode() != CP::Mode::Ask)
         return Invalid("the client's content.custom is not ask (run with --client-config content.custom=ask)");
+    if (CurrentArm() == Arm::Remember && !coop::dev::drill_cursor::Installed())
+        return Invalid("the remember arm clicks the window: run the client with drill_cursor=1");
     if (SM::Remembered(CP::HostKey(), CP::Kind::Pictures) != SM::Answer::Unasked) {
+        if (Again()) return Fail("this server is still remembered after a Download with Remember unticked");
         CP::ForgetRemembered();
         return Invalid("this PC remembered an answer for the host from an earlier run; it is forgotten now, run again");
     }
     DM::Send(s, DM::Tag::kPicture, kReady);
     Fact("joined -- told the host");
     Go(CurrentArm() == Arm::Nothing ? S::Chance : S::Rows);
+}
+
+// The host's first row is in. several and later hold two of the host's encodes until this word, and a pick goes to the front
+// of its encode queue, so the row that comes first may be any of the three.
+void OnRows(coop::net::Session& s) {
+    const bool held = CurrentArm() == Arm::Several || CurrentArm() == Arm::Later;
+    const bool here = held ? RowHere(0) || RowHere(1) || RowHere(2) : RowHere(0);
+    if (!(CurrentArm() == Arm::Kept && Life() == 2) && !here) return Late("no row of the host's picture came");
+    if (held) DM::Send(s, DM::Tag::kPicture, kRowSeen);
+    Go(S::Window);
 }
 
 void OnWindow(coop::net::Session& s) {
@@ -141,8 +181,14 @@ void OnWindow(coop::net::Session& s) {
         return Invalid("this PC already holds %u of the drill's pictures (run with --client-config content.keep=off)", stored);
     std::optional<uint32_t> onDisk;
     if (arm != Arm::Kept || back) onDisk = back ? fixture::kPerList : 0;
-    if (!Listed(snap, fixture::kPerList, onDisk)) return;
+    if (!Listed(snap, Again() ? fixture::kPerList + 1 : fixture::kPerList, onDisk)) return;
     if (back && !ConfirmReads("Show")) return;
+    if (Again()) {
+        if (CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::None || CPD::HeldCount() != 0)
+            return Fail("a picture may be downloaded or is held before the window was answered");
+        return Pass("after a Download with Remember unticked the next join showed the window again, and nothing was asked or "
+                    "held before an answer");
+    }
     if (arm == Arm::Click) {
         g_snap = snap;
         Hang(s);
@@ -189,7 +235,10 @@ void OnFirstThree(coop::net::Session& s) {
 
 // The hint row for the fourth file, which no window covers.
 void OnLine() {
-    if (OF::ReadCounts().lines == 0) return Late("no hint row was said for the later file");
+    const uint32_t lines = OF::ReadCounts().lines;
+    if (lines == 0) return Late("no hint row was said for the later file");
+    if (++g_ticks < 3) return;   // a second row for the one file would have been said by now
+    if (lines != 1) return Fail("%u hint rows were said for one later file", lines);
     const uint32_t pending = OF::Button().pending;
     Fact("the hint row is said: %zu ask(s) out, %zu waiting, %u Want(s) sent, the Players page counts %u", CPD::Outstanding(),
          CPD::Waiting(), CPD::WantsSent(), pending);
@@ -218,18 +267,50 @@ void OnReopened() {
     const bool ticked = ND::CheckOn(kRememberCheck);
     if (!snap.entry[kPicturesAt].lasting || !ticked)
         return Fail("the Remember box is not ticked on the window opened again after a yes with Remember");
-    Answer(snap, SM::Answer::Yes, ticked);
-    Go(S::Rechecked);
+    Go(S::Keep);
 }
 
 void OnFourth() {
     if (!HeldFirst(fixture::kPerList + 1)) return Late("the fourth picture was never held");
-    if (CurrentArm() == Arm::Later)
+    if (CurrentArm() == Arm::Later) {
+        if (OF::ReadCounts().lines != 1) return Fail("%u hint rows were said for one later file", OF::ReadCounts().lines);
         return Pass("a file named after the yes waited, was counted on the button and came only at the second Download");
+    }
     Fact("the fourth is held: %u Want(s) sent, %u hint row(s)", CPD::WantsSent(), OF::ReadCounts().lines);
     if (OF::ReadCounts().lines != 0) return Fail("a hint row was said though the yes covers later files");
     if (!OF::Reopen()) return Fail("the Players page's button opens no window");
     Go(S::Reopened);
+}
+
+// remember's clicks on the reopened window: Download keeps the yes; then the box unticked and Download, which takes it back.
+void OnRechecked() {
+    if (++g_ticks < 3) return;   // the click's answer is applied by a posted task
+    if (!CP::LastingYes(CP::Kind::Pictures) || CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::All ||
+        SM::Remembered(CP::HostKey(), CP::Kind::Pictures) != SM::Answer::Yes)
+        return Fail("Download on the window with the box ticked did not keep the yes to later files");
+    if (!OF::Reopen()) return Fail("the Players page's button opens no window");
+    Go(S::Untick);
+}
+
+void OnUntick() {
+    if (!g_clicking && ND::IsShown() && !ND::CheckOn(kRememberCheck))
+        return Fail("the Remember box is not ticked on the window opened after a Download that kept it");
+    if (!Click(ND::CheckWidget(kRememberCheck), "the window's Remember box")) return;
+    if (ND::CheckOn(kRememberCheck)) return Fail("a click on the Remember box did not untick it");
+    Go(S::Withdraw);
+}
+
+void OnWithdrawn(coop::net::Session& s) {
+    if (++g_ticks < 3) return;
+    if (SM::Remembered(CP::HostKey(), CP::Kind::Pictures) != SM::Answer::Unasked)
+        return Fail("Download with Remember unticked left this server's yes remembered");
+    if (CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::Listed)
+        return Fail("Download with Remember unticked did not narrow the yes to the listed files");
+    DM::Send(s, DM::Tag::kPicture, kKept);
+    ui::native_pointer::Release();
+    Fact("the kept yes is taken back");
+    UE_LOGI("rig: MARK picture-kept");
+    Go(S::Done);
 }
 
 // The first life of kept: the three files stand in the store and nothing is left to write.
@@ -251,11 +332,7 @@ void ConsentClientTick(coop::net::Session& s) {
     if (CPD::WantsSent() > g_agreed) return Fail("a picture nobody agreed to was asked for");
     switch (g_s) {
     case S::Start: return OnStart(s);
-    case S::Rows:
-        if (!(CurrentArm() == Arm::Kept && Life() == 2) && !RowHere(0)) return Late("no row of the host's picture came");
-        // several and later: the host holds the second and third encode until this word.
-        if (CurrentArm() == Arm::Several || CurrentArm() == Arm::Later) DM::Send(s, DM::Tag::kPicture, kRowSeen);
-        return Go(S::Window);
+    case S::Rows: return OnRows(s);
     case S::Chance:
         if (!OF::ReadCounts().chanceSpent) return Late("the window's chance was never spent on a host with no picture");
         if (OP::IsOpen() || OF::ReadCounts().armed != 0) return Fail("a window opened for a host with no picture");
@@ -280,16 +357,25 @@ void ConsentClientTick(coop::net::Session& s) {
     case S::Line: return OnLine();
     case S::Reopened: return OnReopened();
     case S::Fourth: return OnFourth();
-    case S::Rechecked:
-        if (++g_ticks < 3) return;   // the click's answer is applied by a posted task
-        if (!CP::LastingYes(CP::Kind::Pictures) || CP::DownloadsOf(CP::Kind::Pictures) != CP::Downloads::All)
-            return Fail("Download on the window with the box ticked did not keep the yes to later files");
-        return Pass("a later file came by itself with no hint row, and the window opened again kept Remember ticked");
+    case S::Keep:
+        if (!Click(ND::ButtonWidget(ND::Role::Confirm), "the window's Download")) return;
+        if (ND::IsOpen("content_offer")) return Fail("a click on Download left the window open");
+        return Go(S::Rechecked);
+    case S::Rechecked: return OnRechecked();
+    case S::Untick: return OnUntick();
+    case S::Withdraw:
+        if (!Click(ND::ButtonWidget(ND::Role::Confirm), "Download with Remember unticked")) return;
+        if (ND::IsOpen("content_offer")) return Fail("a click on Download left the window open");
+        return Go(S::Withdrawn);
+    case S::Withdrawn: return OnWithdrawn(s);
     case S::Done: return;
     }
 }
 
-// The verdict's end: what the remember arm wrote of this host is not left for the next run.
-void ConsentEnd() { CP::ForgetRemembered(); }
+// The verdict's end: the pointer is given back, and what the remember arm wrote of this host is not left for the next run.
+void ConsentEnd() {
+    ui::native_pointer::Release();
+    CP::ForgetRemembered();
+}
 
 }  // namespace coop::dev::picture_drill::detail

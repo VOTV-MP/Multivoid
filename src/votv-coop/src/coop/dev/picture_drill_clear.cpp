@@ -1,7 +1,8 @@
 // coop/dev/picture_drill_clear.cpp -- the cached arm's last step, on the client that came back: it opens the pause menu, presses
 // its Settings button, presses the row's own [Clear...] in the mod's Custom content section and confirms, all with posted clicks.
 // PASS once the store and its folder hold no file. FAIL where the press opens no dialog, the dialog offers no Clear, it stays
-// open, or a file stands after the store ran it; a bound only says INVALID. Needs drill_cursor on. See coop/dev/picture_drill.h.
+// open, or a file stands after the store ran it; a bound only says INVALID. Needs drill_cursor on. The posted press here is the
+// remember arm's too. See coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
 
@@ -35,14 +36,15 @@ namespace PS  = coop::dev::mod_settings_drill::detail::pause;
 namespace SC  = coop::dev::mod_settings_drill::detail::scroll;
 using Pace = coop::dev::mod_settings_drill::detail::Pace;
 
+PC::Aim g_aim;
+int     g_phase = 0;   // a press's own phases
+
 constexpr const char* kDialog = "content_clear";   // the dialog's tag and the row's identifier
 
 enum class At { Escape, Menu, Settings, Sections, Scroll, Clear, Dialog, Confirm, Empty };
 
 At       g_at = At::Escape;
 uint64_t g_atMs = 0;
-PC::Aim  g_aim;
-int      g_phase = 0;          // a press's own phases
 bool     g_scrolled = false;   // the scroll was asked for
 size_t   g_kept = 0;           // the files the store held at the press
 uint32_t g_revision = 0;       // the store's revision at the confirm
@@ -65,6 +67,40 @@ const char* Waits(At at) {
 void Step(At at) {
     g_at = at;
     g_atMs = Now();
+    PressBegin();
+}
+
+// The files under the store's folder, temporaries too; false when the folder cannot be listed.
+bool FilesOnDisk(size_t& count) {
+    namespace fs = std::filesystem;
+    count = 0;
+    const fs::path folder = fs::path(ue_wrap::paths::ModDataDir()) / L"content";
+    std::error_code ec;
+    if (!fs::exists(folder, ec)) return !ec;
+    for (fs::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_regular_file(ec)) ++count;
+    return !ec;
+}
+
+void JudgeEmpty() {
+    const uint32_t revision = CS::Revision();   // before the counts: a moved revision means they are of after the Clear
+    const CS::Now now = CS::Current();
+    if (now.files != 0 || now.writes != 0) {
+        if (revision != g_revision && now.writes == 0)
+            Fail("the store ran the Clear and still holds %zu of %zu files", now.files, g_kept);
+        return;
+    }
+    size_t onDisk = 0;
+    if (!FilesOnDisk(onDisk)) return Invalid("the store's folder could not be listed");
+    if (onDisk != 0) return Fail("the store holds no file after Clear and %zu stand in its folder", onDisk);
+    Fact("Settings' Clear took the %zu kept files: the store and its folder are empty", g_kept);
+    Pass("back on the server: what was asked and held is as the arm says, every copy shows its picture, and Settings' Clear "
+         "left the store and its folder empty");
+}
+
+}  // namespace
+
+void PressBegin() {
     g_phase = 0;
     PC::Forget(g_aim);
 }
@@ -108,36 +144,6 @@ bool Press(void* widget, const char* what) {
         return true;
     }
 }
-
-// The files under the store's folder, temporaries too; false when the folder cannot be listed.
-bool FilesOnDisk(size_t& count) {
-    namespace fs = std::filesystem;
-    count = 0;
-    const fs::path folder = fs::path(ue_wrap::paths::ModDataDir()) / L"content";
-    std::error_code ec;
-    if (!fs::exists(folder, ec)) return !ec;
-    for (fs::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
-        if (it->is_regular_file(ec)) ++count;
-    return !ec;
-}
-
-void JudgeEmpty() {
-    const uint32_t revision = CS::Revision();   // before the counts: a moved revision means they are of after the Clear
-    const CS::Now now = CS::Current();
-    if (now.files != 0 || now.writes != 0) {
-        if (revision != g_revision && now.writes == 0)
-            Fail("the store ran the Clear and still holds %zu of %zu files", now.files, g_kept);
-        return;
-    }
-    size_t onDisk = 0;
-    if (!FilesOnDisk(onDisk)) return Invalid("the store's folder could not be listed");
-    if (onDisk != 0) return Fail("the store holds no file after Clear and %zu stand in its folder", onDisk);
-    Fact("Settings' Clear took the %zu kept files: the store and its folder are empty", g_kept);
-    Pass("back on the server: what was asked and held is as the arm says, every copy shows its picture, and Settings' Clear "
-         "left the store and its folder empty");
-}
-
-}  // namespace
 
 void ClearBegin() { Step(At::Escape); }
 

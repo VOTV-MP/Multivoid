@@ -3,7 +3,7 @@
 // states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
 // reading of what its copies show, decided at the POST of each copy's paint; picture_drill_twolife.cpp the client's half of the
 // arms that come back to a server; picture_drill_clear.cpp the cached arm's press of Settings' Clear;
-// picture_drill_consent.cpp the client's half of the consent arms;
+// picture_drill_consent.cpp the client's half of the consent arms (its clicks are picture_drill_clear.cpp's press);
 // picture_drill_fixtures.cpp the host's picture files.
 // content_button_drill.cpp makes its host offer a picture with the same files, frame spawn and pick.
 // Game thread only.
@@ -34,11 +34,11 @@ inline constexpr uint32_t kReady = 2;    // client to host: this client's join i
 inline constexpr uint32_t kPicked = 3;   // client to host: the pick ran on the copy (its ask, if any, went before this)
 inline constexpr uint32_t kForged = 4;   // client to host: the forged ask, or the forged record, is sent
 inline constexpr uint32_t kAllSent = 5;  // host to client: the pieces are all named
-inline constexpr uint32_t kRowSeen = 6;  // client to host (deny; several, later): picture 0's row is in the table
+inline constexpr uint32_t kRowSeen = 6;  // client to host (deny; several, later): a picture's row is in the table (deny: 0's)
 inline constexpr uint32_t kRetired = 7;  // host to client (deny): picture 1 is shown, picture 0 is no longer kept
 inline constexpr uint32_t kServed = 8;   // host to client (deny): the host decided its answer to picture 0's Want
 inline constexpr uint32_t kShown = 9;      // client to host (the refresh arms): the copy shows the held texture of picture 0
-inline constexpr uint32_t kKept = 10;      // client to host (the two-life arms, kept): its first life's pictures are kept, kill it
+inline constexpr uint32_t kKept = 10;      // client to host (the two-life arms, kept, remember): its first life is over, kill it
 inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
 inline constexpr uint32_t kPiecesIn = 12;  // client to host (hostile, ids): every forged-name piece's copy has been through the gate
 inline constexpr uint32_t kBound = 13;     // client to host (birth): its copy of the host's new piece is here
@@ -167,6 +167,14 @@ bool TwoLifeTick(coop::net::Session& s);
 void TwoLifeAllShown();
 // The client's end on every verdict path: the damaged arm removes the file it damaged, and the pointer is given back.
 void TwoLifeEnd();
+
+// ---- a posted click on this client's screen (picture_drill_clear.cpp) ----
+
+// Before each new press.
+void PressBegin();
+// True once the click on `widget` has been handled to its end (`widget` may be gone once the button is up); a press that
+// cannot be made ends the arm INVALID. Needs drill_cursor on.
+bool Press(void* widget, const char* what);
 
 // ---- the cached arm's last step (picture_drill_clear.cpp) ----
 

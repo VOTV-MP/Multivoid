@@ -308,7 +308,8 @@ void HostTick(coop::net::Session& s) {
         if (!RuleOn()) return;
         if (CurrentArm() == Arm::Hostile && CurrentForge() == Forge::Off)
             return Invalid("the hostile arm needs picture_forge (begin, wrongid, ihdr, bomb, filter, rows or ids) on both peers");
-        // several and later: one picture is encoded and announced, the other two wait for the client's first row.
+        // several and later: one picture is encoded and announced, the other two wait for the client's first row. A pick goes to
+        // the front of the encode queue, so the one released first is the last picked.
         if (CurrentArm() == Arm::Several || CurrentArm() == Arm::Later) CPD::HoldReadbacks(1);
         if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
         std::string dir, why;
@@ -726,12 +727,12 @@ void HostEnd() {
 // the verdict: the pieces destroyed, the files deleted, importAssets once more. Before it, the disconnect is a boot relaunch (the
 // client died before its world was ready): the host keeps its state, its pieces and its fixtures, and waits for the relaunched
 // client's kReady. A verdict already said (here, or by the client: its kEnded) leaves no second one, and the end runs.
-// In a two-life arm, or kept, the first leave after the client's kKept is the arm's own: the host keeps pieces and files, takes its marker
-// base anew, so the first life's words are gone, and waits for the next.
+// In a two-life arm, kept or remember, the first leave after the client's kKept is the arm's own: the host keeps pieces and files,
+// takes its marker base anew, so the first life's words are gone, and waits for the next.
 void HostOnDisconnect() {
     if (Ended() || PeerSaid(kEnded)) return HostEnd();
     if (!PeerSaid(kReady)) return;
-    if ((IsTwoLifeArm() || CurrentArm() == Arm::Kept) && !g_rejoined && PeerSaid(kKept)) {
+    if ((IsTwoLifeArm() || CurrentArm() == Arm::Kept || CurrentArm() == Arm::Remember) && !g_rejoined && PeerSaid(kKept)) {
         g_rejoined = true;
         MarkBase();
         for (Piece& p : g_pieces) p.eid = 0;
