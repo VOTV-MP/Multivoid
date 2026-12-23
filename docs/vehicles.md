@@ -28,7 +28,8 @@ about the body, and all four take the syncer's velocity. The game's shorter tele
 slope adds up from cut to cut, and puts the wheels at their axles, which drops a parked body 21 cm. A syncer that crawls
 (30 cm/s or less) is followed by place, the whole rig stepped its author's way and at most 2 cm and 2 degrees of the error a packet: braked wheels hold a copy against any
 velocity its body is given, and it stood until it was cut 7 cm at once. A copy that stalled within 50 cm of a faster syncer is
-stepped the same way; farther off it is cut. This is MTA's vehicle shape, and the one thing a mirror may
+stepped the same way; farther off it is cut. The brake holds the rear axle at one angle, which no packet carries, so a braked
+copy that is cut, or whose syncer comes to rest, has its axle put there: left at its own, it rolls off its place. This is MTA's vehicle shape, and the one thing a mirror may
 not do is author collision damage: the seven hit delegates are intercepted on a peer that does
 not own the rig's tick and dispatched with a zeroed impulse, so the notification runs whole and
 only the damage dies (`coop/interactables/atv_hit_guard`). Cancelling the wheel delegates

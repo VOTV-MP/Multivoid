@@ -222,7 +222,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
             coop::atv_authority::ResetRequests(e);
             e.haveLastSync = false; e.lastIdleSendMs = 0; e.lastPktMs = 0;
             e.lastErrCm = -1.f; e.stallPackets = 0; e.restReplaces = 0; e.lastRestPlaceMs = 0;
-            e.stepping = false;
+            e.stepping = false; e.axleSet = false;
         }
         e.actor = f.obj;
         e.idx   = f.idx;

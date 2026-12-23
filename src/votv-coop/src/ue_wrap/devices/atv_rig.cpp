@@ -6,6 +6,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/root_frame.h"
+#include "ue_wrap/engine/engine.h"          // a part's place and turn
 #include "ue_wrap/engine/engine_attach.h"   // the root's velocity
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_physics.h"  // a wheel body's velocity
@@ -46,6 +47,7 @@ constexpr Wheel kWheels[] = {
     {L"backWheelRoot", L"back", L"back_location", L"back_rotation", L"back_location", L"back_rotation"},
 };
 constexpr int kWheelCount = 3;
+constexpr int kRear = 2;
 
 // Wheel `i`'s body or axle component on `atv`, or null. The offsets are ATV_C's own, the same on its subclasses and after a reload.
 void* Part(void* atv, int i, bool axle) {
@@ -53,6 +55,13 @@ void* Part(void* atv, int i, bool axle) {
     int32_t& off = sOff[i][axle ? 1 : 0];
     if (off < 0) off = R::FindPropertyOffset(R::ClassOf(atv), axle ? kWheels[i].axle : kWheels[i].body);
     return off < 0 ? nullptr : *reinterpret_cast<void* const*>(reinterpret_cast<const char*>(atv) + off);
+}
+
+// The component whose pose the brake holds the rear axle at: ATV_C puts backWheelRoot on it before it ties the axle's constraints.
+void* BrakePose(void* atv) {
+    static int32_t sOff = -1;
+    if (sOff < 0) sOff = R::FindPropertyOffset(R::ClassOf(atv), L"backWheels");
+    return sOff < 0 ? nullptr : *reinterpret_cast<void* const*>(reinterpret_cast<const char*>(atv) + sOff);
 }
 
 float Apart(const FVector& a, const FVector& b) {
@@ -66,7 +75,7 @@ bool Read(const ParamFrame& f, const wchar_t* name, T& out) {
 
 }  // namespace
 
-bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot) {
+bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot, bool axleToBrake) {
     if (!atv) return false;
     static bool sSaidGet = false, sSaidPut = false;
     void* const getFn = RigFunction(atv, L"vehicleGetParts", sSaidGet);
@@ -85,6 +94,11 @@ bool TeleportRig(void* atv, const FVector& loc, const FRotator& rot) {
         FVector at{}, axleAt{};
         FRotator turn{};
         if (!Read(get, w.locIn, at) || !Read(get, w.rotIn, turn)) return false;
+        if (axleToBrake && i == kRear) {
+            void* const pose = BrakePose(atv);
+            FRotator held{};
+            if (pose && engine::TryGetComponentWorldRotation(pose, held)) turn = held;
+        }
         void* const axle = Part(atv, i, true);
         if (axle && engine::TryGetComponentLocation(axle, axleAt) && Apart(at, axleAt) > kOffAxleCm) at = axleAt;
         if (!put.Set<FVector>(w.locOut, root_frame::FromRootFrame(root_frame::InRootFrame(at, rootAt, rootRot), loc, rot)) ||

@@ -135,8 +135,9 @@ void WriteMirrorVelocity(void* actor, const FVector& lin, const FVector& ang, bo
 // mirror cut again and again on a slope kept every fall between two packets and gathered 23 m/s in six seconds beside a parked
 // author. False when the rig could not be placed: the authority's velocity is then not written onto a body still in
 // the wrong place, which would only carry it farther off.
-bool Cut(void* actor, const FVector& pos, const FRotator& rot, const FVector& lin, const FVector& ang) {
-    if (!Rig::TeleportRig(actor, pos, rot)) return false;
+// `braked`: its axle goes to the angle the brake holds it at, or the copy rolls off the pose to get there.
+bool Cut(void* actor, const FVector& pos, const FRotator& rot, const FVector& lin, const FVector& ang, bool braked) {
+    if (!Rig::TeleportRig(actor, pos, rot, braked)) return false;
     if (!Rig::SetRigVelocity(actor, lin, ang)) {
         static bool sSaid = false;
         if (!sSaid) UE_LOGW("atv: a body of the rig took no velocity at a cut -- it keeps the motion it had");
@@ -150,6 +151,13 @@ void LogWire(const char* what, const AtvEntry& e, float dist,
     UE_LOGI("[ATVC] %s dist=%.1f cur.z=%.1f wire.z=%.1f wireLin=(%.1f,%.1f,%.1f) |v|=%.1f "
             "stall=%d", what, dist, cur.Z, wirePos.Z,
             wireLin.X, wireLin.Y, wireLin.Z, Len(wireLin), e.stallPackets);
+}
+
+// A resting author's copy: its axle is put at its brake's angle where it stands, once a rest. A pose carries no axle angle, and a
+// braked copy whose own is another than the author's rolls out of the band by itself, however often it is put back.
+void SetAxle(AtvEntry& e, const FVector& at, const FRotator& rot) {
+    e.axleSet = Rig::TeleportRig(e.actor, at, rot, true);
+    if (e.axleSet) Rig::SetRigVelocity(e.actor, FVector{}, FVector{});
 }
 
 }  // namespace
@@ -204,6 +212,9 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     const FVector gone{ wirePos.X - e.restPos.X, wirePos.Y - e.restPos.Y, wirePos.Z - e.restPos.Z };
     const bool crawls = haveLast && linAtRest && Len(gone) > kCrawlAwayCm;
     if (!haveLast || !linAtRest || crawls) e.restPos = wirePos;
+    // The author's brake, off the block: the copy takes the bit only after this.
+    const bool braked = (p.stateBits & coop::net::kAtvBrake) != 0;
+    if (!linAtRest || !braked) e.axleSet = false;
 
     // Every test is inverted on purpose, MTA's own idiom: a comparison against NaN is false, so
     // written this way a NaN warps rather than feeding a corrective velocity computed from
@@ -212,7 +223,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     if (snap || !(dist <= warpD) ||
         !(dPitch <= kWarpAngleDeg) || !(dYaw <= kWarpAngleDeg) || !(dRoll <= kWarpAngleDeg)) {
         // Logged after the cut succeeds; an instrument reporting an action it did not take is worse than none.
-        if (!Cut(e.actor, wirePos, wireRot, wireLin, wireAng)) return;
+        if (!Cut(e.actor, wirePos, wireRot, wireLin, wireAng, braked)) return;
         char what[64];
         std::snprintf(what, sizeof(what), "WARP off by pitch=%.0f yaw=%.0f roll=%.0f", dPitch, dYaw, dRoll);
         LogWire(what, e, dist, wireLin, cur, wirePos);
@@ -228,12 +239,13 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         e.stallPackets = 0;
         e.stepping     = false;
         e.lastErrCm    = -1.f;
+        if (braked && !e.axleSet) SetAxle(e, cur, curRot);
         if (dist <= kCorrDeadbandCm) return;  // in band and nobody moving it: touch nothing. The episode counter is not cleared here, since landing in band is the expected result of a re-place
         if (now - e.lastRestPlaceMs > kRestEpisodeMs) e.restReplaces = 0;  // a new episode
         if (e.restReplaces >= kRestMaxReplaces) return;   // already said our piece, below
         ++e.restReplaces;
         e.lastRestPlaceMs = now;
-        if (!Cut(e.actor, wirePos, wireRot, FVector{}, FVector{})) return;   // put down still, as its author stands
+        if (!Cut(e.actor, wirePos, wireRot, FVector{}, FVector{}, braked)) return;   // put down still, as its author stands
         ++g_restPlaces;
         if (e.restReplaces >= kRestMaxReplaces) {
             // The line names the class, not a subsystem, and points at the cheapest discriminator
@@ -273,7 +285,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     if (e.stallPackets >= kStallWarpPackets) {
         e.stallPackets = 0;
         e.lastErrCm = -1.f;
-        if (!Cut(e.actor, wirePos, wireRot, wireLin, wireAng)) return;
+        if (!Cut(e.actor, wirePos, wireRot, wireLin, wireAng, braked)) return;
         LogWire("CUT", e, dist, wireLin, cur, wirePos);
         ++g_stallWarps;
         UE_LOGI("atv: correction stalled at %.1f cm -- cut to the authority's pose "
