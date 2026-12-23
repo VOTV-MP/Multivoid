@@ -4,8 +4,8 @@
 
 The other players as each peer sees them: the body and its motion, what it holds and toggles,
 its name, colour and skin; the state that belongs to one player (vitals, damage, death, sleep,
-inventory) and who owns it; the roster, and the host's moderation of it. Chat and voice have
-their own page; the props a player carries are on the props page.
+inventory) and who owns it. The roster and the host's moderation of it are on
+[moderation.md](moderation.md); chat and voice have their own page; the props a player carries are on the props page.
 
 ## How it works
 
@@ -429,92 +429,8 @@ hunger multiplier, `mainPlayer_C::foodDraining` (`coop/player/hunger_share`); st
 
 ### Roster and moderation
 
-The roster is read and acted on from the pause menu's Players page (`ui/pause_players/`, described in ui.md). The same page's World rules button shows every player the rules the world is played under `[V]`. The host's page also has the tabs Seen before and Banned `[?]`.
-Slots are recycled, so who is in a slot is a token, never a boolean (`coop/player/roster_ledger`).
-A row carries a session-unique player number, zero when the slot is empty, the host's number for
-the occupancy that its relay stamps, and everything true of the person while they are there:
-nickname, skin, colour, and how they are connected, which the
-host measures from the connection and publishes so every board shows the same value. A departure
-is a row transition, which is how a lost disconnect and a fast replacement heal the same way.
-
-Kick and ban act only inside a running hosted session (`coop/moderation/`). A ban records the
-player's id, and their address when the host saw their own (not a relay's), with the nickname
-and the reason, in the hosted server's folder. Both are checked right after the identity proof,
-before a seat is spent, on every transport, and the ban survives host restarts; the host also
-keeps a seen-players file, which the Players page's Seen before tab lists. A nickname is never a ban
-key: anyone can type any name.
-The kicked or banned player lands at the menu with a modal saying which, under a stable code
-([join.md](join.md) lists them). Beside the ban check, the accept edge caps how many
-connections one address may open in a window (sixteen per thirty seconds by default, a host
-setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
-
-The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` -- which the Players page runs for the host, as it does `/mute` and `/unmute`
-([voice-and-chat.md](voice-and-chat.md#the-mute)). A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the server's permission files
-(`Mods\Multivoid\multivoid_servers\<server>\permissions\users\<their player id>.json`, LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the
-Players page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither works on a player still joining or sitting in a seat, and
-each trusts the position the other game reports. `/tp` needs the setting "Cheats"; `/tphere` does not, and tells everyone `[?]`. Friends can bring one player once in 30 seconds between them ("<name>
-was brought to somebody 12 s ago. Wait 18 s."); the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing ones are dropped, letters written
-right to left stay. A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, keep
-it from one player who has the cheats with the same line set `false` on that player, or deny itself a command in a file named by its own id. A player whose file sets `multivoid.kick.exempt`
-(`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file gives kick, ban, mute or the crematorium,
-whatever `default` gives, or to whom another group gives one of these that a player the host said nothing about lacks. A friend's kick, ban, mute, bring or crematorium against such a player, here or
-not, is refused: "<name> helps the host run this game: only the host can do that." A right that comes from the `default` group alone protects nobody.
-
-Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor shorten it ("The host did this: only the host can change it."); a friend can do all
-of that to what a friend made, and the host to everything. A mute that has ended stands in nobody's way. A friend's ban holds the player's id only, never an address, so it cannot lock out somebody
-else who plays behind the same one.
-
-`/cremate <who>` sends a player to the crematorium; the Players page has it as **Send to the crematorium...** (it asks again before it acts). The host opens the nearest cremator's door and orders the
-player to its firebox, the way `/tphere` moves a player. The cremator's burn volume taking the player in is the landing: the host then shuts the door and pulls the lever, unless the machine is already
-running. From there the game's own cremator does the rest, on the player's own screen, and the host reads the death from the player's health in the pose stream. A death counts as a cremation only when
-the player's pose showed it burning first; it tells whoever ran the command "<name> was cremated.", then ends the player's session with the code MV-H35, "You were sent to the crematorium." and the
-name of whoever sent them, and writes that kick to the moderation action log. The right is asked again as the player lands and before the kick: when the one who sent them has left, was kicked or
-banned, or lost `multivoid.cremate`, the player is let go with the door left open, or, after a burn that already ran, is not kicked. A friend's trip also ends this way when the player has become a
-moderator meanwhile ("<name> now helps the host run this game, and stays."); the host's own trip does not ask. **`/cremate` ends in a kick, and `multivoid.kick.exempt` is not consulted**: the
-command's own node protects, a player holding `multivoid.cremate.exempt` cannot be sent by a friend. Nothing is locked: no movement lock and no position lock, since the closed door and the game's burn
-replace them; the waits are bounded by counts of the player's own poses, not by a clock. The other outcomes are one line each and no kick: the player survived (the run ended while the player lived and
-had stopped burning, or kept burning past the bound), left, died before landing, died in the cremator but not by its fire, did not land (the order did not apply, or the burn volume never took them in;
-the door is left open and the order is never repeated), the cremator would not start, the cremator is gone, or the sender's right was lost. The command needs the node `multivoid.cremate` for anyone
-but the host. It refuses the host, the caller itself, a player who is still joining or not alive, one already on the way, a cremator another trip holds (the refusal names whom it waits for or is busy
-with), and a cremator whose burn volume cannot be watched yet. Other admins holding `multivoid.cremate.notify` are told what was done and how it ended.
-
-The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set <node> [true|false]`, `/mv user <who> parent add <group>`,
-`/mv group <name> permission set ...`, `/mv creategroup <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them all. The host can run every
-one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of
-the mod's permissions away from the host. **Any** `/mv` node that changes a player or a group makes its holder a full admin, moderators included: with it they can give themselves every right. Each
-change is written to the files at once. Every admin action that changes something -- a kick, a ban or unban, a teleport, a server setting changed, a permission edited -- is recorded in
-`permissions\actions.jsonl` in the server's folder (at 4 MB it becomes `actions.old.jsonl` and a new one starts); a player holding `multivoid.admin.log` is told of every permission change. A command rewrites the one file it changes in its own layout, so keep
-notes elsewhere, not as extra keys in a permission file.
-
-For the rights a host usually hands a friend there is one shorter command: `/mv user <who> rights <line> yes|no|default`, with the lines `kick`, `ban`, `mute`, `cremate`, `bring`, `print`,
-`tool-remove`, `tool-change` and `cheats`; `rights run` gives the first five, which help run the game, and `rights clear` removes the permanent yes entries of all of them. Only the host can use it,
-whatever nodes anyone holds. `<who>` is a number (`#2`) or a full id, never a name: a stranger can take a friend's name. The reply says when a timed,
-group, context or wildcard entry still decides otherwise.
-
-The host's server settings -- today the voice range, `voice.distance_cm`, in centimetres, and
-"Allow other mod versions", `net.allow_other_builds`, which admits players on another Multivoid build
-([join.md](join.md)), and "Allow the backrooms", `world.backrooms` (see "Another map: the
-backrooms" above) -- change with
-`/set <setting> <value>` and go back to their default with `/reset <setting>`; every peer follows
-at once. When a server setting such as the voice range changes, every player's chat says so. The game's Settings
-show each of them, in "Multiplayer: Voice chat", "Multiplayer: Hosting" and "Multiplayer: Co-op rules", and write them the same way. A
-friend given `multivoid.set` changes the co-op rules only, for this game, never the host's file, cheat switches or
-host settings. A setting that holds a password is never set or shown by command.
-
-### Cheats
-
-With "Cheats" on ([rules.md](rules.md)), the host's Tools window (F1 unless rebound; Items, Events, Creatures, World, Myself, Developer; [ui.md](ui.md)) is the host's in full. `[?]` The server setting
-"Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about: `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in
-every mode, `no` neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or Settings > Multiplayer: Co-op rules changes it; every player is told. What
-the host set for one player on the node `multivoid.dev.local.cheats` wins over it either way. The cheats right also gives the teleport (`multivoid.tp`) and the free camera
-(`multivoid.dev.local.freecam`), unless an entry on that node says otherwise. Each client is sent its own two answers as grant bits (Source's `sv_cheats` is a switch alone, MTA's per-right check
-answers one player). With the cheats right, a client's Tools window gains the Items, Events and World tabs (and Teleport to the host, a client-local move), and each use is a `CheatRequest`: a prop
-name, a count and where (in front of the sender, or at a player), a signed amount of points, or an event name. The host judges everything and runs the cheat itself; the client writes nothing. It
-refuses a sender without the cheats right (an unproved id has none), a name that is not text, a count over 10 or an amount over 100000, an item the game's own list lacks or whose class does not load,
-an unknown event, an event that is not Safe or is a story event, a prop that explodes, and a sender past its budget `[?]` (ten tokens refilled three a second, a request costing one and a spawn one per
-prop; a client keeps the same bucket and offers nothing past it, and a request from a world not yet announced is dropped unanswered). A removal of points stops at zero, and one that would change
-nothing fails. Each request is logged on the host with the player's name and what came of it, and the host's chat says what each player did; the player is told the result (`CheatResult`). A spawned
-prop is an ordinary host spawn, expressed to every client by the prop lane; a credit is mirrored by the balance lane; an event is broadcast by the event watch.
+The roster, kick and ban, the host's commands, the rights a friend is given and the cheats are on
+[moderation.md](moderation.md).
 
 ## Who owns what
 
@@ -530,7 +446,6 @@ prop is an ordinary host spawn, expressed to every client by the prop lane; a cr
 | a trip to another level | that peer, refused | a session holds one world: `coop/player/run_end_travel` refuses the six sites' travel from it, tells the player and clears the site's black screen, pause and blanked slot name; a clip's maps are visited in place |
 | sleep | each peer sleeps natively; each peer reports its rest state, the host relays it and its own sleeping flag; a client's nightmare roll is the mod's, at the host's pace | |
 | inventory | that peer; the host stores it | never on the wire as gameplay |
-| roster, kick, ban | the host | rows asserted as state; a ban by id and address at the identity proof |
 
 ## Wire messages
 
@@ -546,8 +461,6 @@ prop is an ordinary host spawn, expressed to every client by the prop lane; a cr
 | `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage or punch) to run on its own player |
 | `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming); the host's sleeping flag; one peer's rest state relayed |
 | `BulkBegin`, `BulkChunk`, `BulkEnd` (the Profile type) | both | the per-player profile (items, what its containers hold, vitals, standing spot), pre-world |
-| `TeleportClient` | host to one peer | a placement; the administration action, not the join |
-| `CheatRequest`, `CheatResult` | a client to the host; the host to that client | one cheat a player asks for (spawn props, change the points, fire an event) and what the host did with it |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare, which the host judges and runs on its copy ([vehicles.md](vehicles.md)) |
 
 ## Late join
@@ -570,8 +483,6 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | Damage a puppet takes on another machine is dropped by design; only the victim's own contacts count | `[V]` `coop/player/player_damage` |
 | A puppet's gravity gun component shoots for no one: its tick read this machine's player, so each other player added a shot and a recharge of its own | `[V]` `coop/player/puppet_gravgun` (on the fork's build: two clicks in one recharge shot twice with two others joined, once after); the drill is `coop/dev/puppet_gravgun_drill` (its rig proof is owed `[?]`) |
 | A third-party bundle pak cannot be discovered: bundle membership is a fixed table | `[V]` `coop/player/skin_registry` |
-| A ban is by player id and, on a direct link, by address: a banned player with a new identity key who comes from a new address or through a relay is a new player, and an address ban refuses whoever shares that address | `[V]` `coop/moderation/ban_list` |
-| The connection cap is by address too, so players behind one router share it; over a relayed internet route it counts by the identity a peer proves, so a peer that rotates its identity there gets a fresh count each time | `[V]` `coop/net/connect_history` on the direct lane; `[RD]` on the internet lane, from the transport's source |
 
 ## Code map
 
@@ -592,5 +503,4 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |
 | another map (the backrooms) | `coop/player/level_visit`, `ue_wrap/world/level_instance`, `harness/autotest/autotest_level_visit.cpp` (the drill) |
 | inventory | `coop/items/player_inventory_sync` |
-| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
 | tests | `harness/autotest/autotest_death.cpp` (the drill) + `death_state_probe.cpp` (the reads it and `autotest_runend.cpp` share), `autotest_damage.cpp`, `autotest_playerdmg.cpp`, `autotest_ragdoll.cpp`, `autotest_puppetframe.cpp`; the hurt tint drill (`coop/dev/hurt_tint_drill`, two players, red arm) |

@@ -2,6 +2,8 @@
 
 #include "ui/pause_players/pause_players_model.h"
 
+#include "coop/moderation/moderation.h"
+#include "coop/permissions/permission_host.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
@@ -33,7 +35,7 @@ bool Same(const Entry& a, const Entry& b) {
            a.ping == b.ping && a.link == b.link && a.isHost == b.isHost && a.isLocal == b.isLocal &&
            a.worldReady == b.worldReady && a.talking == b.talking && a.whispering == b.whispering &&
            a.micMuted == b.micMuted && a.micMissing == b.micMissing && a.voiceDisabled == b.voiceDisabled &&
-           a.muted == b.muted;
+           a.muted == b.muted && a.moderator == b.moderator;
 }
 
 int IndexOfSlot(int slot) {
@@ -61,6 +63,13 @@ void ReadVoice(Entry& e) {
     e.voiceDisabled = v.voiceDisabled;
 }
 
+// Whether the player in `slot` numbered `playerNo` is a moderator, as the host's own store says; false until the
+// player's id is proved.
+bool Moderator(int slot, unsigned short playerNo) {
+    const std::string id = coop::moderation::ProvedIdOf(slot, playerNo);
+    return !id.empty() && coop::permissions::host::ModeratesOf(id);
+}
+
 Entry FromRow(const coop::roster::Row& r) {
     Entry e;
     e.slot = r.slot;
@@ -74,6 +83,7 @@ Entry FromRow(const coop::roster::Row& r) {
     e.isLocal = r.isLocal;
     e.worldReady = r.worldReady;
     e.muted = r.muted;
+    e.moderator = g_viewerIsHost && !r.isHost && Moderator(r.slot, r.playerNo);
     ReadVoice(e);
     return e;
 }
@@ -168,6 +178,17 @@ Change ApplySkin(int slot, const std::string& skin) {
     Entry e = g_rows[static_cast<size_t>(i)];
     e.skin = skin;
     return Apply(e);
+}
+
+Change ApplyModerators() {
+    bool moved = false;
+    for (Entry& e : g_rows) {
+        if (e.synthetic || e.isHost || !g_viewerIsHost) continue;
+        const bool moderator = Moderator(e.slot, e.playerNo);
+        moved = moved || moderator != e.moderator;
+        e.moderator = moderator;
+    }
+    return moved ? Change{Kind::Rank, -1} : Change{};
 }
 
 unsigned short PickedNo() { return g_pick; }

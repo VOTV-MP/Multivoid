@@ -74,11 +74,18 @@ std::wstring ReplyLine();
 // The details column's text, read back from its widget.
 std::wstring DescLine();
 
-// The button of the row for one player's cheats, null while the row is not built or not shown, and its text read back.
-void* RightButton();
-std::wstring RightLabel();
-// The text the page gives an answer on that button, in the interface's language.
-std::wstring RightAnswer(coop::permissions::grants::OwnAnswer answer);
+// The host's rights block (ui/pause_players/pause_players_rights.h): `records` names the one under Seen before, else the
+// seated player's. Every button is null, and the head empty, while the block or the part is not shown. A check is named
+// by its line's word in the rights table; RightsChecked reads the picture its image holds.
+std::wstring RightsHead(bool records);
+void* RightsCheck(bool records, const char* token);
+bool RightsChecked(bool records, const char* token);
+void* RightsCheatsButton(bool records);
+std::wstring RightsCheatsText(bool records);
+void* RightsRunButton(bool records);
+void* RightsClearButton(bool records);
+// The text the page gives an answer on the cheats button, in the interface's language.
+std::wstring RightsCheatsAnswer(coop::permissions::grants::OwnAnswer answer);
 
 // Synthetic rows through the model's entry (replacing earlier ones; 0 removes them), redrawn as the observers redraw.
 void SetSynthetic(int count);

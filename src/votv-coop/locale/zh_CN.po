@@ -394,6 +394,16 @@ msgstr "%1$s：待下载 %2$llu 个，%3$s（另有 %4$llu 个已在本机）"
 msgid "%1$s: %2$s"
 msgstr "%1$s：%2$s"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy, c-format
+msgid "%1$s: %2$s: no"
+msgstr "%1$s：%2$s：否"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy, c-format
+msgid "%1$s: %2$s: yes"
+msgstr "%1$s：%2$s：是"
+
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy, c-format
 msgid "%1$s: all %2$llu on this PC, nothing to download"
@@ -474,12 +484,12 @@ msgstr[0] "%llu 个服务器"
 msgid "%s (latest)"
 msgstr "%s（最新）"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
 msgid "%s (now: allowed)"
 msgstr "%s（当前：允许）"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
 msgid "%s (now: not allowed)"
 msgstr "%s（当前：不允许）"
@@ -514,6 +524,11 @@ msgstr "%s 仍在加载中。"
 #, fuzzy, c-format
 msgid "%s m"
 msgstr "%s 米"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy, c-format
+msgid "%s now helps run the game."
+msgstr "%s 现在帮你管理游戏。"
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy, c-format
@@ -759,6 +774,11 @@ msgstr "来自储物柜摄像头的信号；往那个储物柜里看，游戏会
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "一次太阳爆发切断基地电力：开关、灯和插座全部失效。"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "A timed line in the permission files decides this."
+msgstr "权限文件中的一条限时条目决定了这一项。"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "A transformer and your ATV fail, and a grey attacks you."
@@ -838,7 +858,7 @@ msgstr "允许其他模组版本"
 msgid "Allow the backrooms"
 msgstr "允许进入后室"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy
 msgid "Allowed"
 msgstr "允许"
@@ -951,7 +971,7 @@ msgstr "Ariral"
 msgid "Armed: walk in, or press Complete now"
 msgstr "已就绪：走进去，或点击「立即完成」"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy
 msgid "As in Settings"
 msgstr "按设置"
@@ -1781,6 +1801,11 @@ msgstr "游戏规则"
 msgid "Getting a code..."
 msgstr "正在获取加入码..."
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
+msgstr "将授予：踢出、封禁、禁言、送进焚化炉、传送到身边。他们无法对你使用。再按一次授予。"
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Graffiti of a big-eyed face is painted on a wall."
@@ -1972,6 +1997,11 @@ msgstr "开放麦克风模式下，多大声才会被听到。设置得略高于
 msgid "In front of me"
 msgstr "在我面前"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "In the world"
+msgstr "世界中"
+
 #: src/ui/host_tools/host_tools_creatures.cpp
 #, fuzzy
 msgid "It stalks you; the other players see a harmless copy."
@@ -2113,6 +2143,11 @@ msgstr "已离开会话。"
 msgid "Let players use cheats"
 msgstr "允许玩家使用作弊"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "Let them run the game"
+msgstr "让其管理游戏"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
@@ -2208,6 +2243,11 @@ msgstr "模式：%s。房主在世界加载前于 Start game 中更改这些规�
 #, fuzzy, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "模式：%s。你在世界加载前于 Start game 中更改这些规则。"
+
+#: src/ui/pause_players/pause_players_pool.cpp
+#, fuzzy
+msgid "Moderator"
+msgstr "管理员"
 
 #: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
@@ -2514,7 +2554,7 @@ msgstr "没有人能听到该玩家的语音，也看不到其聊天消息。"
 msgid "None"
 msgstr "无"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy
 msgid "Not allowed"
 msgstr "不允许"
@@ -3095,6 +3135,11 @@ msgstr "运行事件"
 msgid "Run it"
 msgstr "运行"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "Running the game"
+msgstr "管理游戏"
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Safe"
@@ -3110,7 +3155,7 @@ msgstr "安全：只有画面、声音或一件小礼物。小心：可能引来
 msgid "Sandbox"
 msgstr "沙盒"
 
-#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_right.cpp
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy
 msgid "Sandbox menu and cheats"
 msgstr "沙盒菜单和作弊"
@@ -3526,6 +3571,21 @@ msgstr "系统默认"
 #, fuzzy
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "Take back what I gave"
+msgstr "收回我给的权限"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy, c-format
+msgid "Taken back what you gave %s."
+msgstr "已收回你给 %s 的权限。"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "Takes back every yes you gave this player here, cheats too. A no stays."
+msgstr "收回你在这里给这位玩家的每一项许可，作弊也包括在内。禁止项保留。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -4272,6 +4332,11 @@ msgstr "无法生成报告。"
 msgid "The report holds your position in the world."
 msgstr "报告中包含你在世界中的位置。"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "The rights file cannot be read, so nothing is given."
+msgstr "权限文件无法读取，因此没有授予任何权限。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
@@ -4873,6 +4938,11 @@ msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 msgid "Weather"
 msgstr "天气"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy, c-format
+msgid "What %s may do in your game"
+msgstr "%s 在你的游戏里可以做什么"
+
 #: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "What happened"
@@ -4887,6 +4957,11 @@ msgstr "他在聊天中输入的内容，显示在名牌上方。"
 #, fuzzy
 msgid "What you expected"
 msgstr "你期望的结果"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy
+msgid "What you give here holds for this player on your server until you take it back."
+msgstr "这里授予的权限在你的服务器上对这位玩家一直有效，直到你收回。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -5176,7 +5251,7 @@ msgstr "你在世界加载前于 Start game 中更改这些规则。"
 msgid "You could not be moved."
 msgstr "无法移动你。"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
 msgid "You do not let %s use the Sandbox menu and cheats."
 msgstr "你已禁止 %s 使用沙盒菜单和作弊。"
@@ -5186,7 +5261,7 @@ msgstr "你已禁止 %s 使用沙盒菜单和作弊。"
 msgid "You have dug too many holes already."
 msgstr "你已经挖了太多坑了。"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "你已允许 %s 使用沙盒菜单和作弊。"
@@ -5381,7 +5456,7 @@ msgstr ""
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列表。"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
 msgid "Your setting for players' cheats now decides for %s."
 msgstr "%s 现在按你的玩家作弊设置处理。"

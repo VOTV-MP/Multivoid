@@ -15,6 +15,7 @@
 
 #include "coop/permissions/action_log.h"
 #include "coop/permissions/permission_edit.h"
+#include "coop/permissions/rights_view.h"
 
 #include <cstdint>
 #include <functional>
@@ -45,6 +46,10 @@ bool HoldsExplicitly(std::string_view playerId, std::string_view node);
 // Whether the player is a moderator, whom nobody but the host acts on (coop/permissions/moderators), against a
 // player the host has said nothing about. Always false with a broken store, which refuses every guest. GAME THREAD.
 bool ModeratesOf(std::string_view playerId);
+
+// What each told line of the rights table is for the player `id` (coop/permissions/rights_view.h). All off with a
+// broken store. It copies the model: ask it only when the answers may have moved. GAME THREAD.
+rights_view::Lines RightsOf(std::string_view playerId);
 
 // The clock the checks use: unix seconds. Any thread.
 int64_t NowSeconds();

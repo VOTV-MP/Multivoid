@@ -116,6 +116,11 @@ void* BuildCheckButton(const Row& row, void** outImage) {
     return btn;
 }
 
+bool CheckShowsOn(void* image) {
+    void* const shown = image ? U::ImageBrushTexture(image) : nullptr;
+    return shown && shown == ue_wrap::asset_load::LoadObjectByPath(kCheckedPath);
+}
+
 void SetCheck(void* image, bool on) {
     static ue_wrap::CachedObjRef sOn, sOff;
     static bool sOnFailed = false, sOffFailed = false;   // a path that did not load is said once and not asked again per call

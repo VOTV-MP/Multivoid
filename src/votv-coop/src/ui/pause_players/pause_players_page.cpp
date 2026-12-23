@@ -190,7 +190,7 @@ bool BuildPage(void* menu, void* switcher, bool host, const PageHandlers& handle
         NS::AddHFill(detailsRow, cell, 1.f, NS::kLeft, NS::kTop);
         E::SetWidgetVisibility(cell, kSelfHitTestInvisible);
         out.playingSide = side;
-        if (!records::BuildPanel(cell)) {
+        if (!records::BuildPanel(cell, backDonor)) {
             UE_LOGE("pause_players: the records' panel did not build");
             ForgetModules();
             return false;
@@ -209,7 +209,7 @@ bool BuildPage(void* menu, void* switcher, bool host, const PageHandlers& handle
                            NS::kNativeRingPx);
     }
     U::SetContent(detailsBox, detailsOvl);
-    if (!BuildDetails(menu, detailsBox, detailsCol)) {
+    if (!BuildDetails(menu, detailsBox, detailsCol, backDonor)) {
         ForgetModules();
         return false;
     }

@@ -196,7 +196,9 @@ void Fill(Card& c, int rank) {
                                                    coop::nick_color::B(e->color))
                                         : NS::Text());
     PutText(c.you, c.shown.you, e->isLocal ? Wide(l10n::T("(you)")) : std::wstring());
-    PutText(c.host, c.shown.host, e->isHost ? Wide(l10n::T("Host")) : std::wstring());
+    PutText(c.host, c.shown.host, e->isHost       ? Wide(l10n::T("Host"))
+                                  : e->moderator ? Wide(l10n::T("Moderator"))
+                                                 : std::wstring());
 
     const bool joining = M::ViewerIsHost() && !e->isLocal && !e->worldReady;
     std::wstring word;

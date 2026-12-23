@@ -62,7 +62,8 @@ DOCS = ("README.md", ".github/ci/README_thunderstore.md", "docs/install.md", "do
 READMES = "docs/readme"
 # The docs that send a player to a section of the Settings screen: scanned for the section names only, not for the
 # connection words (a doc about the code may say LAN).
-SECTION_DOCS = ("docs/ui.md", "docs/join.md", "docs/master-server.md", "docs/players.md", "docs/voice-and-chat.md")
+SECTION_DOCS = ("docs/ui.md", "docs/join.md", "docs/master-server.md", "docs/moderation.md", "docs/players.md",
+                "docs/voice-and-chat.md")
 # The non-ASCII words are escaped, each named in its comment.
 DOC_FORBIDDEN = FORBIDDEN + (
     "peer-to-peer", "master-server", "masterserver", "servidor maestro", "serveur ma\u00eetre", "servidor mestre",

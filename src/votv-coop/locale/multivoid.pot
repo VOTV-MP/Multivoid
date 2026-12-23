@@ -394,6 +394,16 @@ msgstr ""
 msgid "%1$s: %2$s"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "%1$s: %2$s: no"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "%1$s: %2$s: yes"
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "%1$s: all %2$llu on this PC, nothing to download"
@@ -477,12 +487,12 @@ msgstr[1] ""
 msgid "%s (latest)"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "%s (now: allowed)"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "%s (now: not allowed)"
 msgstr ""
@@ -515,6 +525,11 @@ msgstr ""
 #: src/coop/config/setting_words.cpp
 #, c-format
 msgid "%s m"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "%s now helps run the game."
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -723,6 +738,10 @@ msgstr ""
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "A timed line in the permission files decides this."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A transformer and your ATV fail, and a grey attacks you."
 msgstr ""
@@ -787,7 +806,7 @@ msgstr ""
 msgid "Allow the backrooms"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 msgid "Allowed"
 msgstr ""
 
@@ -879,7 +898,7 @@ msgstr ""
 msgid "Armed: walk in, or press Complete now"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 msgid "As in Settings"
 msgstr ""
 
@@ -1555,6 +1574,10 @@ msgstr ""
 msgid "Getting a code..."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Graffiti of a big-eyed face is painted on a wall."
 msgstr ""
@@ -1707,6 +1730,10 @@ msgstr ""
 msgid "In front of me"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "In the world"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
 msgstr ""
@@ -1822,6 +1849,10 @@ msgstr ""
 msgid "Let players use cheats"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Let them run the game"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
 msgstr ""
@@ -1898,6 +1929,10 @@ msgstr ""
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "Moderator"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
@@ -2148,7 +2183,7 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 msgid "Not allowed"
 msgstr ""
 
@@ -2618,6 +2653,10 @@ msgstr ""
 msgid "Run it"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Running the game"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Safe"
 msgstr ""
@@ -2630,7 +2669,7 @@ msgstr ""
 msgid "Sandbox"
 msgstr ""
 
-#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_right.cpp
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_rights.cpp
 msgid "Sandbox menu and cheats"
 msgstr ""
 
@@ -2975,6 +3014,19 @@ msgstr ""
 
 #: src/ui/chat/chat_suggest.cpp
 msgid "Tab = complete, Up/Down = choose, click = pick"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Take back what I gave"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "Taken back what you gave %s."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Takes back every yes you gave this player here, cheats too. A no stays."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3575,6 +3627,10 @@ msgstr ""
 msgid "The report holds your position in the world."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "The rights file cannot be read, so nothing is given."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr ""
@@ -4068,6 +4124,11 @@ msgstr ""
 msgid "Weather"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "What %s may do in your game"
+msgstr ""
+
 #: src/ui/bug_report_window.cpp
 msgid "What happened"
 msgstr ""
@@ -4078,6 +4139,10 @@ msgstr ""
 
 #: src/ui/bug_report_window.cpp
 msgid "What you expected"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "What you give here holds for this player on your server until you take it back."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -4311,7 +4376,7 @@ msgstr ""
 msgid "You could not be moved."
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "You do not let %s use the Sandbox menu and cheats."
 msgstr ""
@@ -4320,7 +4385,7 @@ msgstr ""
 msgid "You have dug too many holes already."
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr ""
@@ -4488,7 +4553,7 @@ msgstr ""
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr ""
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."
 msgstr ""

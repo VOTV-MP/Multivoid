@@ -16,6 +16,7 @@
 #include "ui/pause_players/pause_players_cache.h"
 #include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_kit.h"
+#include "ui/pause_players/pause_players_rights.h"
 #include "ui/pause_players/pause_players_sizes.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ue_wrap/core/log.h"
@@ -187,9 +188,19 @@ void RefreshCount() {
     cache::PutVisible(g_w.note, g_held.note, banned && coop::ban_list::IsReadOnly() ? kShown : kCollapsed);
 }
 
+// The block under the player id: Seen before alone, and nothing with no pick.
+void ShowRightsBlock(const Record* r) {
+    rights_block::Target target;
+    if (r) target = {r->id, r->nick.empty() ? l10n::T("(no nick)") : r->nick, 0};
+    rights_block::Show(rights_block::Place::Record, target.id.empty() ? nullptr : &target);
+}
+
 void RefreshPanel(const Record* r) {
     cache::PutVisible(g_w.panel, g_held.panel, r ? kShown : kCollapsed);
-    if (!r) return;
+    if (!r) {
+        ShowRightsBlock(nullptr);
+        return;
+    }
     const bool banned = g_tab == Tab::Banned;
     cache::PutText(g_w.title, g_held.title, NickOf(*r));
     cache::PutVisible(g_w.seenRow, g_held.seenRow, banned ? kCollapsed : kShown);
@@ -211,7 +222,11 @@ void RefreshPanel(const Record* r) {
     if (banned) desc = l10n::T("Unban lets this player join again.");
     else if (r->banned) desc = l10n::T("This player is banned. Unban is on the Banned tab.");
     else desc = l10n::T("Ban... asks for a reason first, then refuses this player whenever they come back.");
-    cache::PutText(g_w.desc, g_held.desc, Wide(desc));
+    ShowRightsBlock(banned ? nullptr : r);
+    std::wstring body = Wide(desc);
+    const std::wstring note = rights_block::Note(rights_block::Place::Record);
+    if (!note.empty()) body += L"\n\n" + note;
+    cache::PutText(g_w.desc, g_held.desc, body);
 }
 
 // The action buttons, the lines under them and the right panel, from the tab and its pick. A button with nothing picked shows
@@ -220,6 +235,7 @@ void RefreshSelection() {
     if (!g_w.box) return;
     if (g_tab == Tab::Playing) {
         cache::PutVisible(g_w.panel, g_held.panel, kCollapsed);
+        ShowRightsBlock(nullptr);
         return;
     }
     const Record* const r = Picked();
@@ -421,7 +437,7 @@ bool BuildBox(void* column, void* barDonor, void* donorBtn) {
     return true;
 }
 
-bool BuildPanel(void* cell) {
+bool BuildPanel(void* cell, void* donorBtn) {
     void* const size = NS::Spawn(L"SizeBox", cell);
     void* const ovl = size ? NS::AddFramedBox(size, NS::Panel(), sizes::kRingPx) : nullptr;
     void* const col = ovl ? NS::Spawn(L"VerticalBox", ovl) : nullptr;
@@ -448,6 +464,7 @@ bool BuildPanel(void* cell) {
     g_w.idValue = kit::ValueRow(col, Wide(l10n::T("Player id")).c_str(), &idRow, kPanelLabelWeight);
     if (!g_w.title || !g_w.seenValue || !g_w.bannedValue || !g_w.reasonValue || !g_w.addressValue || !g_w.idValue) return false;
     U::SetAutoWrapText(g_w.reasonValue, true);
+    if (!rights_block::Build(rights_block::Place::Record, col, donorBtn, &RefreshSelection)) return false;
 
     // The description pane sits at the bottom: a spacer takes the rest of the column above it.
     if (void* const spacer = NS::Spawn(L"SizeBox", col)) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
@@ -467,6 +484,7 @@ void Forget() {
     g_tabs.Forget();
     g_list.Forget();
     g_rowWidgets.clear();
+    rights_block::Forget(rights_block::Place::Record);
     g_w = Widgets{};
     g_held = Held{};
     g_chosen = nullptr;

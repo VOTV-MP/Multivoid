@@ -401,6 +401,16 @@ msgstr "%1$s: скачать %2$llu, %3$s (ещё %4$llu уже на этом П
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "%1$s: %2$s: no"
+msgstr "%1$s: %2$s: нет"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "%1$s: %2$s: yes"
+msgstr "%1$s: %2$s: да"
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "%1$s: all %2$llu on this PC, nothing to download"
@@ -489,12 +499,12 @@ msgstr[2] "%llu серверов"
 msgid "%s (latest)"
 msgstr "%s (последняя)"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "%s (now: allowed)"
 msgstr "%s (сейчас: разрешено)"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "%s (now: not allowed)"
 msgstr "%s (сейчас: запрещено)"
@@ -529,6 +539,11 @@ msgstr "%s ещё загружается."
 #, c-format
 msgid "%s m"
 msgstr "%s м"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "%s now helps run the game."
+msgstr "%s теперь помогает вести игру."
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
@@ -739,6 +754,10 @@ msgstr "Сигнал с камеры в шкафчике: если заглян�
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "Солнечная вспышка обесточивает базу: выключатели, свет и розетки отключаются."
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "A timed line in the permission files decides this."
+msgstr "Это решает временная строка в файлах прав."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A transformer and your ATV fail, and a grey attacks you."
 msgstr "Выходят из строя трансформатор и ваш квадроцикл, и на вас нападает серый пришелец."
@@ -803,7 +822,7 @@ msgstr "Разрешить другие версии мода"
 msgid "Allow the backrooms"
 msgstr "Разрешить закулисье"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 msgid "Allowed"
 msgstr "Разрешено"
 
@@ -895,7 +914,7 @@ msgstr "Арирал"
 msgid "Armed: walk in, or press Complete now"
 msgstr "Взведено: войдите в зону или нажмите «Завершить сейчас»"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 msgid "As in Settings"
 msgstr "Как в настройках"
 
@@ -1576,6 +1595,10 @@ msgstr "Правила игры"
 msgid "Getting a code..."
 msgstr "Получение кода..."
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
+msgstr "Выдаёт: исключать, банить, заглушать, отправлять в крематорий, переносить к себе. До вас этому игроку не добраться. Нажмите ещё раз, чтобы выдать."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Graffiti of a big-eyed face is painted on a wall."
 msgstr "На стене появляется граффити с большеглазым лицом."
@@ -1728,6 +1751,10 @@ msgstr "В режиме «Открытый микрофон» — насколь
 msgid "In front of me"
 msgstr "Передо мной"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "In the world"
+msgstr "В мире"
+
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
 msgstr "Оно преследует вас; остальные игроки видят безвредную копию."
@@ -1844,6 +1871,10 @@ msgstr "Вы покинули сессию."
 msgid "Let players use cheats"
 msgstr "Разрешить игрокам читы"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Let them run the game"
+msgstr "Доверить вести игру"
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
 msgstr "Пускает игроков с неофициальной сборкой мода, когда у вас официальная, и наоборот. Версия игры и номер сборки всё равно должны совпадать."
@@ -1921,6 +1952,10 @@ msgstr "Режим: %s. Хост меняет эти правила в меню 
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "Режим: %s. Вы меняете эти правила в меню «Начать игру», до загрузки мира."
+
+#: src/ui/pause_players/pause_players_pool.cpp
+msgid "Moderator"
+msgstr "Модератор"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Money"
@@ -2170,7 +2205,7 @@ msgstr "Никто не услышит этого игрока и не увид�
 msgid "None"
 msgstr "Нет"
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 msgid "Not allowed"
 msgstr "Запрещено"
 
@@ -2645,6 +2680,10 @@ msgstr "Запустить событие"
 msgid "Run it"
 msgstr "Запустить"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Running the game"
+msgstr "Ведение игры"
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Safe"
 msgstr "Безопасно"
@@ -2657,7 +2696,7 @@ msgstr "Безопасно: только зрелище, звуки или не�
 msgid "Sandbox"
 msgstr "Песочница"
 
-#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_right.cpp
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_rights.cpp
 msgid "Sandbox menu and cheats"
 msgstr "Меню песочницы и читы"
 
@@ -3004,6 +3043,19 @@ msgstr "Как в системе"
 #: src/ui/chat/chat_suggest.cpp
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелчок = подставить"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Take back what I gave"
+msgstr "Забрать выданное"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "Taken back what you gave %s."
+msgstr "Выданное вами игроку %s забрано."
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "Takes back every yes you gave this player here, cheats too. A no stays."
+msgstr "Забирает всё, что вы разрешили этому игроку здесь, читы тоже. Запреты остаются."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
@@ -3604,6 +3656,10 @@ msgstr "Не удалось создать отчёт."
 msgid "The report holds your position in the world."
 msgstr "В отчёте есть ваше положение в мире."
 
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "The rights file cannot be read, so nothing is given."
+msgstr "Файл прав не читается, поэтому никому ничего не выдано."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "Тот же цвет в виде кода, например #FF8900. Пустое поле — цвет по умолчанию."
@@ -4099,6 +4155,11 @@ msgstr "Подойдите к определённому месту наверх
 msgid "Weather"
 msgstr "Погода"
 
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "What %s may do in your game"
+msgstr "Что можно игроку %s в вашей игре"
+
 #: src/ui/bug_report_window.cpp
 msgid "What happened"
 msgstr "Что произошло"
@@ -4110,6 +4171,10 @@ msgstr "То, что игрок пишет в чат, над табличкой.
 #: src/ui/bug_report_window.cpp
 msgid "What you expected"
 msgstr "Чего вы ожидали"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+msgid "What you give here holds for this player on your server until you take it back."
+msgstr "Выданное здесь действует для этого игрока на вашем сервере, пока вы это не заберёте."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "When hurt"
@@ -4345,7 +4410,7 @@ msgstr "Вы меняете эти правила в меню «Начать и�
 msgid "You could not be moved."
 msgstr "Не удалось вас переместить."
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "You do not let %s use the Sandbox menu and cheats."
 msgstr "Вы запретили игроку %s меню песочницы и читы."
@@ -4354,7 +4419,7 @@ msgstr "Вы запретили игроку %s меню песочницы и �
 msgid "You have dug too many holes already."
 msgstr "Вы уже выкопали слишком много ям."
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "You let %s use the Sandbox menu and cheats."
 msgstr "Вы разрешили игроку %s меню песочницы и читы."
@@ -4522,7 +4587,7 @@ msgstr "Не удалось сохранить ваш ключ игрока, п�
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "Ваши сохранённые назначения клавиш отключены: не удалось прочитать список клавиш самой игры."
 
-#: src/ui/pause_players/pause_players_right.cpp
+#: src/ui/pause_players/pause_players_rights.cpp
 #, c-format
 msgid "Your setting for players' cheats now decides for %s."
 msgstr "Для игрока %s снова действует ваша общая настройка читов."

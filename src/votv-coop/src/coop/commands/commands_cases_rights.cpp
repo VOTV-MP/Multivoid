@@ -12,6 +12,7 @@
 #include "coop/permissions/permission_edit.h"
 #include "coop/permissions/resolution.h"
 #include "coop/permissions/rights_lines.h"
+#include "coop/permissions/rights_view.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -215,6 +216,63 @@ void ToldCases(Checker& check) {
     check(quiet.given == 0 && quiet.taken == 0, "rights: the cheats, the teleport and the plate are not told here");
 }
 
+// The host's page over fake stores (coop/permissions/rights_view): each row is a line, the player's own entry and the
+// default group's, then the word a press writes and the answer after it, which is always the other one.
+void PressCases(Checker& check) {
+    namespace R = perm::rights;
+    namespace V = perm::rights_view;
+    enum class E : uint8_t { None, Yes, No };
+    struct Row {
+        const char* token;
+        E own, group;
+        const char* word;
+        bool after;
+    };
+    constexpr Row kRows[] = {
+        {"kick", E::None, E::None, "yes", true},    {"kick", E::Yes, E::None, "default", false},
+        {"kick", E::None, E::Yes, "no", false},     {"kick", E::Yes, E::Yes, "no", false},
+        {"kick", E::Yes, E::No, "default", false},  {"kick", E::No, E::None, "yes", true},
+        {"kick", E::No, E::Yes, "default", true},   {"kick", E::No, E::No, "yes", true},
+        {"print", E::None, E::None, "no", false},   {"print", E::None, E::No, "yes", true},
+        {"print", E::Yes, E::No, "default", false}, {"print", E::No, E::No, "yes", true},
+        {"print", E::No, E::None, "default", true}, {"print", E::No, E::Yes, "default", true},
+    };
+    const std::string id = Id('c');
+    bool words = true, turned = true, read = true;
+    for (const Row& row : kRows) {
+        const R::Line& line = *R::Find(row.token);
+        const size_t at = static_cast<size_t>(&line - R::kLines);
+        perm::Model model;
+        if (row.group != E::None)
+            model.SetNode(perm::HolderKind::Group, "default", perm::Node{line.node, row.group == E::Yes});
+        if (row.own != E::None) model.SetNode(perm::HolderKind::User, id, perm::Node{line.node, row.own == E::Yes});
+        const V::State before = V::Read(model, id, Subject(), kNow)[at];
+        const bool usual = line.usual == R::Usual::Yes;
+        const bool held = row.own != E::None ? row.own == E::Yes : row.group != E::None ? row.group == E::Yes : usual;
+        read = read && before.inForce == held && before.without == (row.group != E::None ? row.group == E::Yes : usual) &&
+               (before.own == perm::grants::OwnAnswer::Unset) == (row.own == E::None);
+        const std::string word = V::PressWord(before.inForce, before.without);
+        words = words && word == row.word;
+        if (word == "default") model.UnsetNode(perm::HolderKind::User, id, perm::Node{line.node, true});
+        else model.SetNode(perm::HolderKind::User, id, perm::Node{line.node, word == "yes"});
+        turned = turned && V::Read(model, id, Subject(), kNow)[at].inForce == row.after && row.after != before.inForce;
+    }
+    check(read, "rights: a line reads in force, the player's own entry and the answer without it");
+    check(words, "rights: a press writes default only when the answer without the own entry is the wanted one");
+    check(turned, "rights: every press turns the answer over");
+    perm::Model bound;
+    perm::Node context{"multivoid.kick", true};
+    context.contexts.Add("mode", "listen");
+    bound.SetNode(perm::HolderKind::User, id, context);
+    const V::State other = V::Read(bound, id, Subject(), kNow)[0];
+    check(other.inForce && other.without && other.own == perm::grants::OwnAnswer::Unset,
+          "rights: an entry bound to a context is not the page's own, and stays without it");
+    check(V::OtherReply({"Done: x", "Rights of Cy: kick no.", "Cy still may kick."}) == "Cy still may kick." &&
+              V::OtherReply({"No change.", "Rights of Cy: kick yes."}).empty() &&
+              V::OtherReply({"Only the host gives and takes rights."}) == "Only the host gives and takes rights.",
+          "rights: the reply line is the last that says something else than done and the summary");
+}
+
 void WriteCases(Checker& check, const Registry& reg) {
     S() = Store{};
     const std::string cy = Id('c');
@@ -322,6 +380,7 @@ void GuestCases(Checker& check, const Registry& reg) {
 void RightsCases(Checker& check) {
     TableCases(check);
     ToldCases(check);
+    PressCases(check);
     Registry reg;
     check(RegisterBuiltins(reg) && mv::Register(reg, MakePorts()), "rights: the tree registers");
     WriteCases(check, reg);

@@ -321,6 +321,14 @@ msgid "%1$s: %2$s"
 msgstr "[[%1$s: %2$s]]"
 
 #, c-format
+msgid "%1$s: %2$s: no"
+msgstr "[[%1$s: %2$s: no]]"
+
+#, c-format
+msgid "%1$s: %2$s: yes"
+msgstr "[[%1$s: %2$s: yes]]"
+
+#, c-format
 msgid "%1$s: all %2$llu on this PC, nothing to download"
 msgstr "[[%1$s: all %2$llu on this PC, nothing to download]]"
 
@@ -419,6 +427,10 @@ msgstr "[[%s is still loading.]]"
 #, c-format
 msgid "%s m"
 msgstr "[[%s m]]"
+
+#, c-format
+msgid "%s now helps run the game."
+msgstr "[[%s now helps run the game.]]"
 
 #, c-format
 msgid "%s server list address is not valid"
@@ -577,6 +589,9 @@ msgstr "[[A signal from a locker camera; looking into that locker saves and quit
 
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "[[A solar blast cuts the base power: switches, lights and sockets go off.]]"
+
+msgid "A timed line in the permission files decides this."
+msgstr "[[A timed line in the permission files decides this.]]"
 
 msgid "A transformer and your ATV fail, and a grey attacks you."
 msgstr "[[A transformer and your ATV fail, and a grey attacks you.]]"
@@ -1209,6 +1224,9 @@ msgstr "[[Game rules]]"
 msgid "Getting a code..."
 msgstr "[[Getting a code...]]"
 
+msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
+msgstr "[[Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give.]]"
+
 msgid "Graffiti of a big-eyed face is painted on a wall."
 msgstr "[[Graffiti of a big-eyed face is painted on a wall.]]"
 
@@ -1323,6 +1341,9 @@ msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the n
 msgid "In front of me"
 msgstr "[[In front of me]]"
 
+msgid "In the world"
+msgstr "[[In the world]]"
+
 msgid "It stalks you; the other players see a harmless copy."
 msgstr "[[It stalks you; the other players see a harmless copy.]]"
 
@@ -1410,6 +1431,9 @@ msgstr "[[Left the session.]]"
 msgid "Let players use cheats"
 msgstr "[[Let players use cheats]]"
 
+msgid "Let them run the game"
+msgstr "[[Let them run the game]]"
+
 msgid "Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match."
 msgstr "[[Lets in players with an unofficial build of the mod when yours is official, or the other way round. The game version and build number must still match.]]"
 
@@ -1468,6 +1492,9 @@ msgstr "[[Mode: %s. The host changes these in Start game, before the world is lo
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "[[Mode: %s. You change these in Start game, before the world is loaded.]]"
+
+msgid "Moderator"
+msgstr "[[Moderator]]"
 
 msgid "Money"
 msgstr "[[Money]]"
@@ -2016,6 +2043,9 @@ msgstr "[[Run event]]"
 msgid "Run it"
 msgstr "[[Run it]]"
 
+msgid "Running the game"
+msgstr "[[Running the game]]"
+
 msgid "Safe"
 msgstr "[[Safe]]"
 
@@ -2287,6 +2317,16 @@ msgstr "[[System default]]"
 
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
+
+msgid "Take back what I gave"
+msgstr "[[Take back what I gave]]"
+
+#, c-format
+msgid "Taken back what you gave %s."
+msgstr "[[Taken back what you gave %s.]]"
+
+msgid "Takes back every yes you gave this player here, cheats too. A no stays."
+msgstr "[[Takes back every yes you gave this player here, cheats too. A no stays.]]"
 
 msgid "Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."
 msgstr "[[Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays.]]"
@@ -2738,6 +2778,9 @@ msgstr "[[The report could not be made.]]"
 msgid "The report holds your position in the world."
 msgstr "[[The report holds your position in the world.]]"
 
+msgid "The rights file cannot be read, so nothing is given."
+msgstr "[[The rights file cannot be read, so nothing is given.]]"
+
 msgid "The same colour as a code, such as #FF8900. Empty is the default colour."
 msgstr "[[The same colour as a code, such as #FF8900. Empty is the default colour.]]"
 
@@ -3114,6 +3157,10 @@ msgstr "[[Walk to a spot upstairs: a vent cover bursts off and crashes down.]]"
 msgid "Weather"
 msgstr "[[Weather]]"
 
+#, c-format
+msgid "What %s may do in your game"
+msgstr "[[What %s may do in your game]]"
+
 msgid "What happened"
 msgstr "[[What happened]]"
 
@@ -3122,6 +3169,9 @@ msgstr "[[What he writes in the chat, over the plate.]]"
 
 msgid "What you expected"
 msgstr "[[What you expected]]"
+
+msgid "What you give here holds for this player on your server until you take it back."
+msgstr "[[What you give here holds for this player on your server until you take it back.]]"
 
 msgid "When hurt"
 msgstr "[[When hurt]]"

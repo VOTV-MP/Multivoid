@@ -2,7 +2,7 @@
 // (coop/dev/pause_players_drill.h). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red|cheats|cheats_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
+CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red|cheats|cheats_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
     "Drill of the pause menu's Players page, in a session, with drill_cursor on and "
     "menu_autoload into a fresh world: it opens the pause menu as the player does, presses the Players button and the page's "
     "buttons with posted mouse messages and judges each arm on the event it names. Verdict lines `rig: VERDICT "
@@ -28,10 +28,7 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "the action buttons at the bits event; the host grants and takes it back on every end), 'sessionend' (client: the "
     "host's loss collapses the button, hands the switcher back and clears the code; the rig's --rehost kills the host) and "
     "'identity' (client: the second life in one process drops the old menu and its rows resolve; --rehost again) and 'look' (client: the host's row picked, a shot of the window in coop-screenshots; a measurement, not a judge). "
-    "'right' (the host picks the client's card and presses the row for one player's Sandbox menu and cheats three times, judging "
-    "that the client's entry reads Allowed, then Not allowed, then unset, the button says each and the page answers in words; its red makes the press write "
-    "nothing; 'rightsaid' is its script with a red that leaves the page the command's own reply). 'tabs' "
-    "(host alone): the two panels' layout, a ban made by command appears in the Banned list by itself, its right panel reads, "
+    "'tabs' (host alone): the two panels' layout, a ban made by command appears in the Banned list by itself, its right panel reads, "
     "Unban removes it, Seen before and Playing answer. 'admin' (two players, VOTVCOOP_CAN_DIR on both): the guest's page has no "
     "tabs, both buttons for everyone reach the guest, the ban window holds a double click, Escape bans nobody, a double click "
     "on Back presses nothing beneath, a typed reason "

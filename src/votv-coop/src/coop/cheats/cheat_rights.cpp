@@ -83,12 +83,9 @@ G::CheatRights OfSender(const coop::net::Session& s, uint8_t slot) {
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
 
-bool ReadPlayerRight(int slot, PlayerRight& out) {
+bool ReadPlayerRight(const std::string& id, PlayerRight& out) {
     const coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running() || s->role() != coop::net::Role::Host || slot < 1 || slot >= coop::net::kMaxPeers)
-        return false;
-    const std::string id = s->ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration);
-    if (id.empty()) return false;
+    if (!s || !s->running() || s->role() != coop::net::Role::Host || id.empty()) return false;
     const G::CheatRow row = Row();
     const bool sandbox = g_sandbox.load(std::memory_order_acquire);
     out.entry = PageEntryOf(id);

@@ -181,6 +181,13 @@ bool ModeratesOf(std::string_view playerId) {
     return moderators::Moderates(*his, *stranger);
 }
 
+rights_view::Lines RightsOf(std::string_view playerId) {
+    UE_ASSERT_GAME_THREAD("permission_host::RightsOf");
+    LiveChecker();  // adopts a pending publish
+    if (g_broken) return {};
+    return rights_view::Read(g_model, playerId, g_subject, NowSeconds());
+}
+
 ApplyResult Apply(const HolderKey& key, const std::function<bool(Model& copy, std::string* why)>& change,
                   bool callerIsOwner, const std::vector<std::string>& nodes, const Action& action) {
     UE_ASSERT_GAME_THREAD("permission_host::Apply");

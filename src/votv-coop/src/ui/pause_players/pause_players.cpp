@@ -26,6 +26,7 @@
 #include "ui/pause_players/pause_players_page.h"
 #include "ui/pause_players/pause_players_pool.h"
 #include "ui/pause_players/pause_players_records.h"
+#include "ui/pause_players/pause_players_rights.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ui/skin_thumbs.h"
 #include "ui/world_rules_window.h"
@@ -492,8 +493,9 @@ void OnPauseFrame(void* menu) {
     if (!g_menu.Is(menu)) return;
     Validate();
     if (!g_owner.Shown() || !g_pageBuilt) return;
-    // The permission model announces no change, so the shown page compares its count and the rights', two integers.
-    detail::RightFollow();
+    // The permission model announces no change, so the shown page compares its count and the rights', two integers. When
+    // either moved the block has repainted, and the moderator marks of the list are read again.
+    if (rights_block::Follow()) Redraw(M::ApplyModerators());
     ++g_seen.frames;
     if (ui::skin_thumbs::Pending() == 0) return;
     ui::skin_thumbs::Tick(true);
@@ -601,9 +603,6 @@ std::wstring PortLine() { return detail::PortTextNow(); }
 void* PortCopyButton() { return detail::PortCopyButtonNow(); }
 std::wstring BandLabel(int which) { return detail::BandLabelNow(which); }
 std::wstring ReplyLine() { return detail::ReplyNow(); }
-void* RightButton() { return detail::RightButtonNow(); }
-std::wstring RightLabel() { return detail::RightLabelNow(); }
-std::wstring RightAnswer(coop::permissions::grants::OwnAnswer answer) { return detail::RightAnswerNow(answer); }
 int LiveCards() { return pool::RowList().LiveEntries(); }
 const EndView& LastEnd() { return g_end; }
 bool BandAnyShown() { return page_state::BandAnyShown(); }

@@ -35,6 +35,7 @@
 #include "ui/pause_players/pause_players_kit.h"
 #include "ui/pause_players/pause_players_model.h"
 #include "ui/pause_players/pause_players_pool.h"
+#include "ui/pause_players/pause_players_rights.h"
 #include "ui/pause_players/pause_players_state.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/log.h"
@@ -386,7 +387,10 @@ void BandRefresh() {
     }
 }
 
-void BandClearArms() { g_armCremate = 0; }
+void BandClearArms() {
+    g_armCremate = 0;
+    rights_block::ClearArms();
+}
 
 void BandClose() {
     BandClearArms();

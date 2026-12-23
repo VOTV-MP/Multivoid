@@ -47,4 +47,7 @@ void* BuildCheckButton(const Row& row, void** outImage);
 // pictures cannot be loaded the box is a flat amber square when ticked and a dark one when not.
 void SetCheck(void* image, bool on);
 
+// [dev] Whether the image holds the game's ticked picture: what a drill reads of a check.
+bool CheckShowsOn(void* image);
+
 }  // namespace ui::native_screen_rows

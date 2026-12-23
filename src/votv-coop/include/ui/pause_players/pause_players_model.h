@@ -34,6 +34,7 @@ struct Entry {
     bool micMissing = false;    // the own row only: voice is on and no microphone opened
     bool voiceDisabled = false;
     bool muted = false;         // the host muted this player on this server (the roster row's flag)
+    bool moderator = false;     // host viewer only: the player helps run the game (coop/permissions/moderators)
 };
 
 // What a change did. Row: one entry's fields moved, `rank` is its place. Rank: a row appeared, went or was replaced, so the
@@ -64,6 +65,8 @@ const Entry* ByPlayerNo(unsigned short playerNo, int* rank = nullptr);
 Change ApplySlot(int slot);
 Change ApplyMic(int slot);
 Change ApplySkin(int slot, const std::string& skin);
+// The permission answers moved: every row's moderator mark is read again. Rank when any changed.
+Change ApplyModerators();
 
 // The one entry a row of any origin goes through (the observer's rows and the dev harness's synthetic ones).
 Change Apply(const Entry& entry);

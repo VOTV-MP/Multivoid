@@ -205,16 +205,17 @@ Developer tab with it while its own developer switch is on and the host grants o
 host gives that player the cheats right (the server setting "Let players use cheats", `net.allow_player_cheats`:
 `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's answer for that player), Teleport to
 the host and the Items, Events and World tabs, World holding the points alone. `[?]` The tabs call `coop/cheats/cheat_request`: the host's call runs at once; a client's
-is a `CheatRequest` the host checks and runs ([players.md](players.md)), so a client never writes the world.
+is a `CheatRequest` the host checks and runs ([moderation.md](moderation.md)), so a client never writes the world.
 The game's own Sandbox menu follows the same host's answer (`coop/cheats/sandbox_gate`): for a client without that
 right its key (where the game itself would open the menu), its click and the toolgun's use are refused (the Remover
 and Properties tools excepted, which the host judges by their own permissions), an open menu closes, and a hint says the
 host turned it off, or for the toolgun that the host has not given it; the game's cheat menu (NumPad0) stays shut for
 every client. These are refusals in the player's own game, so a changed client is not covered. `[?]`
-The host answers for one player on the pause menu's Players page: the picked player's row "Sandbox menu and cheats",
-which stands while cheats are on and in a Sandbox game,
-cycles As in Settings, Allowed and Not allowed, written as that player's own `multivoid.dev.local.cheats` entry, and
-adds "(now: allowed)" or "(now: not allowed)" when what the player holds differs from what that entry gives. `[?]`
+The host answers for one player on the pause menu's Players page, in the block "What <name> may do in your game"
+([moderation.md](moderation.md#the-rights-on-the-players-page)). Its row "Sandbox menu and cheats", which stands while
+cheats are on and in a Sandbox game, cycles As in Settings, Allowed and Not allowed, written as that player's own
+`multivoid.dev.local.cheats` entry, and adds "(now: allowed)" or "(now: not allowed)" when what the player holds
+differs from what that entry gives. `[?]`
 
 ### In the game
 

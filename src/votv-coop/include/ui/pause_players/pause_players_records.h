@@ -15,8 +15,8 @@ bool BuildStrip(void* column, void* donorBtn, void (*chosen)(Tab tab));
 // The records box into `column`, collapsed: the list in the game's bar (cloned from `barDonor`), the action buttons, the count
 // line and the ban file's note.
 bool BuildBox(void* column, void* barDonor, void* donorBtn);
-// The right panel's box into `cell`, collapsed until a record is picked.
-bool BuildPanel(void* cell);
+// The right panel's box into `cell`, collapsed until a record is picked; `donorBtn` for the rights block's buttons.
+bool BuildPanel(void* cell, void* donorBtn);
 // The widgets died with their menu: drops every pointer and event row. Idempotent.
 void Forget();
 

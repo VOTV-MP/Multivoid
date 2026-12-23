@@ -14,7 +14,6 @@
 
 #pragma once
 
-#include "coop/permissions/grants_core.h"
 #include "ui/pause_players/pause_players_code.h"
 #include "ue_wrap/engine/widget_click.h"
 
@@ -104,18 +103,9 @@ void* PortCopyButtonNow();            // [dev]
 std::wstring CountTextNow();          // [dev] the count line as the widget holds it
 
 // ui/pause_players/pause_players_details.cpp: the details column's content, the voice volume and mute.
-bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn);
+bool BuildDetails(void* menu, void* detailsBox, void* detailsColumn, void* donorBtn);
 void DetailsRefresh();        // follows the pick: collapsed with none
 void ForgetDetails();
-
-// ui/pause_players/pause_players_right.cpp: the host's row for one player's right to the Sandbox menu and the cheats.
-bool BuildRightRow(void* column);
-void RightRefresh();          // follows the pick: collapsed where the host has no answer to give
-void RightFollow();           // a frame of the shown page: repaints when the answer it shows may have changed
-void* RightButtonNow();       // [dev] the row's button while the row is shown, else null
-std::wstring RightLabelNow();  // [dev] the button's text as the widget holds it
-std::wstring RightAnswerNow(coop::permissions::grants::OwnAnswer answer);   // [dev] the page's text for an answer
-void ForgetRightRow();
 
 }  // namespace detail
 }  // namespace ui::pause_players

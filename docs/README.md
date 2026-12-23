@@ -57,7 +57,8 @@ messages, the late-join answer, the known limits with their evidence, and the co
 | | |
 |---|---|
 | [join.md](join.md) | Joining a game: admission, the save transfer, the connect replay, the join window, and the late-join rule every lane answers |
-| [players.md](players.md) | The remote player: the puppet, the pose stream, names, skins, damage, death, sleep, inventory, moderation |
+| [players.md](players.md) | The remote player: the puppet, the pose stream, names, skins, damage, death, sleep, inventory |
+| [moderation.md](moderation.md) | The roster, kick and ban, the host's commands, the rights a friend is given, the cheats |
 | [props.md](props.md) | Props: identity, the birth and death seams, holding and throwing, containers, the props that change on their own |
 | [props-switches.md](props-switches.md) | A light's, the hot plate's or the smoke alarm's switch, the butter churn and a custom picture: the host's state, a client's press asked and judged, the plate's heat level, the joiner's snapshot |
 | [props-buckets.md](props-buckets.md) | Buckets and cement bags: the host's water and concrete, the rows, a client's verbs as asked families, a dropped item's record gate |
