@@ -106,8 +106,10 @@ std::wstring TextOf(void* textBlock) {
 bool SlotPosition(void* widget, float& x) {
     static R::InstanceOffset sSlot{L"Slot"};
     void* const slot = ObjectAt(widget, sSlot);
-    void* const fn = slot ? R::FindFunction(R::ClassOf(slot), L"GetPosition") : nullptr;
-    if (!fn) return false;
+    static void* sGetPosition = nullptr;   // CanvasPanelSlot's, a native function
+    if (slot && !sGetPosition) sGetPosition = R::FindFunction(R::ClassOf(slot), L"GetPosition");
+    void* const fn = sGetPosition;
+    if (!slot || !fn) return false;
     ue_wrap::ParamFrame f(fn);
     ue_wrap::FVector2D at{};
     if (!f.valid() || !ue_wrap::Call(slot, f) || !f.GetRaw(L"ReturnValue", &at, static_cast<int32_t>(sizeof(at))))

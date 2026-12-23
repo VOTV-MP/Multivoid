@@ -104,7 +104,8 @@ void OnSlotReplaced(int slot, const coop::roster_ledger::Row& outgoing, const co
 
 }  // namespace
 
-// MTA prints a line at once and counts repeats (Shared/sdk/CDuplicateLineFilter.h:37); ours waits: the feed holds 3 rows.
+// MTA prints a line at once and counts repeats (reference/mtasa-blue/Shared/sdk/CDuplicateLineFilter.h:37); ours
+// waits: the feed holds 3 rows.
 void Runs::Add(const Told& one, uint64_t nowMs, ToldFn told, void* ctx) {
     if (one.slot >= coop::players::kMaxPeers) return;
     Run& run = runs_[one.slot];

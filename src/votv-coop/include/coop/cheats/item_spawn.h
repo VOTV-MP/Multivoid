@@ -27,8 +27,8 @@ enum class Result : unsigned char {
 bool SpawnClassName(std::string_view name, std::wstring& className);
 
 // Spawn `count` props named `name` beside the player in `slot` (0 = the host's own body): when `inFront`, 2 m ahead
-// of where that player looks, else at the player. `spawned` gets how many came into the world, `listed` the name as the
-// game's list spells it (any casing of `name` is taken). Game thread.
-Result Spawn(std::string_view name, int count, int slot, bool inFront, int* spawned, std::wstring* listed);
+// of where that player looks, else at the player. `spawned` gets how many came into the world, `listed` (when asked) the
+// name as the game's list spells it (any casing of `name` is taken). Game thread.
+Result Spawn(std::string_view name, int count, int slot, bool inFront, int* spawned, std::wstring* listed = nullptr);
 
 }  // namespace coop::cheats::item_spawn

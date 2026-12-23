@@ -4,7 +4,8 @@
 // The probe watches each child of the hint panel from first sight to gone, logs the events (`hint-row: <n> ...`) and one
 // line every half second, and one summary per row: MISMEASURED (the width was read before the row was laid out), SLOW
 // (the spring took over two seconds) or OK, with a total at the session's end. It reads and changes nothing, and says no
-// rig verdict: it rides other drills' runs.
+// rig verdict: it rides other drills' runs. A "frame" here is one look from the frame tail, which the pump posts at about
+// 60 Hz and one at a time: a long frame shows whole in `dt`, and shorter frames read as about 16 ms.
 //
 // Game thread.
 
