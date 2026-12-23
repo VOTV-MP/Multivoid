@@ -71,15 +71,15 @@ void End(RV::Outcome outcome, const char* fmt, ...) {
     g_step = Step::Done;
 }
 
-// The backpack's record in the inventory or the equipment, as ReadAll gave them; null when there is none.
+// The backpack's record in the equipment and the gem box's in the inventory, as ReadAll gave them; null when there is none.
 const SR::SaveRecord* WornPack(const ue_wrap::inventory::PlayerInventory& inv) {
     for (const auto& e : inv.equipment)
         if (e.data.className == kPackClass) return &e.data;
     return nullptr;
 }
-const SR::SaveRecord* PocketedPack(const ue_wrap::inventory::PlayerInventory& inv) {
+const SR::SaveRecord* PocketedBox(const ue_wrap::inventory::PlayerInventory& inv) {
     for (const auto& r : inv.inventory)
-        if (r.className == kPackClass) return &r;
+        if (r.className == kBoxClass) return &r;
     return nullptr;
 }
 
@@ -131,7 +131,7 @@ Read ReadRecord(const char* where, const Fill& fill, const SR::SaveRecord* r, co
 bool Whole(const Read& r) { return r.present && r.fillHeld && !r.shared && r.index > 0; }
 
 std::string Say(const Read& r) {
-    if (!r.present) return std::string(r.where) + ": no backpack record";
+    if (!r.present) return std::string(r.where) + ": no record of its container";
     char line[200];
     std::snprintf(line, sizeof(line), "%s: holds %s (want %dx %ls), its index %d is %s", r.where, r.holds.c_str(),
                   r.fill->count, r.fill->cls, r.index, r.slot.c_str());
@@ -153,8 +153,8 @@ struct Found {
     void* worn = nullptr;
     void* pocket = nullptr;
 };
-void FindMirrors(Found& found) {
-    void* cls = ue_wrap::object_index::ClassByName(kPackClass);
+void FindMirrorsOf(const wchar_t* clsName, Found& found) {
+    void* cls = ue_wrap::object_index::ClassByName(clsName);
     if (!cls) return;
     ue_wrap::object_index::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
         auto* f = static_cast<Found*>(c);
@@ -167,6 +167,10 @@ void FindMirrors(Found& found) {
         if (Holds(recs, kWornFill)) f->worn = obj;
         else if (Holds(recs, kPocketFill)) f->pocket = obj;
     }, &found);
+}
+void FindMirrors(Found& found) {
+    FindMirrorsOf(kPackClass, found);
+    FindMirrorsOf(kBoxClass, found);
 }
 
 void LogMirror(const char* name, void* pack) {
@@ -186,8 +190,8 @@ void StepFind() {
         if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the client's inventory never read");
         return;
     }
-    if (WornPack(mine) || PocketedPack(mine)) {
-        End(RV::Outcome::Invalid, "the client carries a backpack before the drill's own two");
+    if (WornPack(mine) || PocketedBox(mine)) {
+        End(RV::Outcome::Invalid, "the client carries a backpack or a gem box before the drill's own");
         return;
     }
     Found found;
@@ -195,13 +199,13 @@ void StepFind() {
     if (found.worn && found.pocket) {
         g_worn.Set(found.worn);
         g_pocket.Set(found.pocket);
-        LogMirror("pack A", found.worn);
-        LogMirror("pack B", found.pocket);
+        LogMirror("the backpack", found.worn);
+        LogMirror("the gem box", found.pocket);
         Next(Step::Wear);
         return;
     }
     if (Expired(kStepBoundMs))
-        End(RV::Outcome::Invalid, "the mirrors never held their full counts (pack A %s, pack B %s)",
+        End(RV::Outcome::Invalid, "the mirrors never held their full counts (backpack %s, gem box %s)",
             found.worn ? "found" : "not found", found.pocket ? "found" : "not found");
 }
 
@@ -209,7 +213,7 @@ void StepFind() {
 // so the equipment is read right after.
 void StepWear() {
     void* pack = g_worn.Get();
-    if (!pack) { End(RV::Outcome::Invalid, "pack A's mirror died before it was worn"); return; }
+    if (!pack) { End(RV::Outcome::Invalid, "the backpack's mirror died before it was worn"); return; }
     if (!ue_wrap::component_calls::CallParamlessNamed(pack, L"equip")) {
         End(RV::Outcome::Invalid, "the pack's own equip did not run");
         return;
@@ -224,14 +228,14 @@ void StepWear() {
             empty, static_cast<int>(now.equipment.size()));
         return;
     }
-    UE_LOGI("[CARRIED-DRILL] client: pack A is worn");
+    UE_LOGI("[CARRIED-DRILL] client: the backpack is worn");
     Next(Step::Pocket);
 }
 
 void StepPocket() {
     void* pack = g_pocket.Get();
     void* player = coop::players::Registry::Get().Local();
-    if (!pack) { End(RV::Outcome::Invalid, "pack B's mirror died before it was pocketed"); return; }
+    if (!pack) { End(RV::Outcome::Invalid, "the gem box's mirror died before it was pocketed"); return; }
     // A mirror's pocket is cancelled here and asked of the host: the act ends a round trip after the call.
     if (!coop::dev::drive_drill_verbs::Pocket(player, pack) && coop::prop_act_request::dev::PendingId() != 0) {
         Next(Step::PocketWait);
@@ -243,13 +247,13 @@ void StepPocket() {
 void StepRead() {
     ue_wrap::inventory::PlayerInventory now;
     if (!ue_wrap::inventory::ReadAll(now)) { End(RV::Outcome::Invalid, "the inventory did not read after the pocket"); return; }
-    if (!PocketedPack(now)) {
-        End(RV::Outcome::Invalid, "the pocket of pack B was refused: the inventory holds no backpack");
+    if (!PocketedBox(now)) {
+        End(RV::Outcome::Invalid, "the pocket of the gem box was refused: the inventory holds none");
         return;
     }
     const std::vector<Standing> standing = StandingContainers();
     const Read worn = ReadRecord("worn", kWornFill, WornPack(now), standing);
-    const Read pocket = ReadRecord("inventory", kPocketFill, PocketedPack(now), standing);
+    const Read pocket = ReadRecord("inventory", kPocketFill, PocketedBox(now), standing);
     LogRead("before the leave", worn);
     LogRead("before the leave", pocket);
     if (!worn.present) { End(RV::Outcome::Invalid, "the worn backpack's record is gone before the leave"); return; }
@@ -288,7 +292,7 @@ void StepBack() {
     }
     const std::vector<Standing> standing = StandingContainers();
     const Read worn = ReadRecord("worn", kWornFill, WornPack(now), standing);
-    const Read pocket = ReadRecord("inventory", kPocketFill, PocketedPack(now), standing);
+    const Read pocket = ReadRecord("inventory", kPocketFill, PocketedBox(now), standing);
     LogRead("life 2", worn);
     LogRead("life 2", pocket);
     UE_LOGI("[CARRIED-DRILL] client life 2: the game's screen is not opened: the tree's container view (openPropInv) takes a "
@@ -320,7 +324,7 @@ void ClientTick(coop::net::Session* s) {
     case Step::Pocket:     StepPocket(); return;
     case Step::PocketWait:
         if (coop::prop_act_request::dev::PendingId() == 0) Next(Step::Read);
-        else if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the host never answered the pocket of pack B");
+        else if (Expired(kStepBoundMs)) End(RV::Outcome::Invalid, "the host never answered the pocket of the gem box");
         return;
     case Step::Read:       StepRead(); return;
     case Step::Send:       StepSend(s); return;

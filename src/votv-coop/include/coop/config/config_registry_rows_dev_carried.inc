@@ -4,7 +4,7 @@
 
 CFG_ENUM(carried_drill, "carried_drill", "dev", "off", "off|run", "VOTVCOOP_CARRIED_DRILL",
     "Drill of the filled containers a guest carries across a rejoin (BOTH peers, a fresh host world, which it mutates; with "
-    "the rig's --rejoin): the host stands two filled backpacks before the client, the client wears one and pockets the other, "
+    "the rig's --rejoin): the host stands a filled backpack and gem box before the client, which wears one and pockets the other, "
     "leaves and comes back, and each record must name a slot holding its own fill that no standing container shares. "
     "'rig: VERDICT carried PASS|FAIL|INVALID', said by the client (the host only INVALID, for its own fixture).")
 CFG_ENUM(carried_drill_life, "carried_drill_life", "dev", "1", "1|2", "VOTVCOOP_CARRIED_DRILL_LIFE",

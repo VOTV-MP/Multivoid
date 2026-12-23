@@ -38,7 +38,7 @@ namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
 namespace CF = coop::dev::container_fixture;
 
-constexpr float    kAheadCm = 100.f;   // the packs before the puppet
+constexpr float    kAheadCm = 100.f;   // the containers before the puppet
 constexpr float    kSideCm  = 60.f;    // each to its own side of that point
 constexpr float    kDropCm  = 30.f;
 constexpr size_t   kMaxStanding = 512;
@@ -75,11 +75,11 @@ ue_wrap::FVector Offset(const ue_wrap::FVector& at, const ue_wrap::FVector& fwd,
     return {at.X + fwd.X * kAheadCm + fwd.Y * side, at.Y + fwd.Y * kAheadCm - fwd.X * side, at.Z + kDropCm};
 }
 
-void* SpawnPack(const ue_wrap::FVector& at) {
+void* SpawnContainer(const wchar_t* path, const ue_wrap::FVector& at) {
     void* pack = nullptr;
-    const CF::Spawned spawned = CF::Spawn(kPackPath, at, pack);
-    if (spawned == CF::Spawned::NoClass) { Invalid("the backpack's class does not load"); return nullptr; }
-    if (spawned != CF::Spawned::Ok) { Invalid("a backpack did not spawn as a container"); return nullptr; }
+    const CF::Spawned spawned = CF::Spawn(path, at, pack);
+    if (spawned == CF::Spawned::NoClass) { Invalid("a container's class does not load"); return nullptr; }
+    if (spawned != CF::Spawned::Ok) { Invalid("a fixture did not spawn as a container"); return nullptr; }
     return pack;
 }
 
@@ -89,9 +89,9 @@ void StepArm(coop::net::Session* s) {
     ue_wrap::FVector at{};
     if (!puppet || !R::IsLive(puppet) || !E::TryGetActorLocation(puppet, at)) return;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(puppet);
-    void* worn = SpawnPack(Offset(at, fwd, kSideCm));
+    void* worn = SpawnContainer(kPackPath, Offset(at, fwd, kSideCm));
     if (!worn) return;
-    void* pocket = SpawnPack(Offset(at, fwd, -kSideCm));
+    void* pocket = SpawnContainer(kBoxPath, Offset(at, fwd, -kSideCm));
     if (!pocket) return;
     g_worn.Set(worn);
     g_pocket.Set(pocket);
@@ -106,7 +106,7 @@ bool FillPack(void* pack, const Fill& fill, void* itemCls) {
     std::vector<ue_wrap::save_record::SaveRecord> recs;
     if (added != fill.count || !inv || !ci::ReadContents(inv, recs, kMaxRecords) || !Holds(recs, fill)) {
         char why[160];
-        std::snprintf(why, sizeof(why), "a backpack did not take its %d x %ls (put in %d, holds %s)", fill.count, fill.cls,
+        std::snprintf(why, sizeof(why), "a container did not take its %d x %ls (put in %d, holds %s)", fill.count, fill.cls,
                       added, ClassList(recs).c_str());
         Invalid(why);
         return false;
@@ -117,14 +117,14 @@ bool FillPack(void* pack, const Fill& fill, void* itemCls) {
 void StepFill() {
     void* worn = g_worn.Get();
     void* pocket = g_pocket.Get();
-    if (!worn || !pocket) { Invalid("a backpack died before it was filled"); return; }
+    if (!worn || !pocket) { Invalid("a container died before it was filled"); return; }
     if (!CF::SlotBound(worn) || !CF::SlotBound(pocket)) {   // each one's own init binds its contents slot
-        if (::GetTickCount64() - g_stepMs > kStepBoundMs) Invalid("a backpack's inventory never bound its contents slot");
+        if (::GetTickCount64() - g_stepMs > kStepBoundMs) Invalid("a container's inventory never bound its contents slot");
         return;
     }
     void* discCls = ue_wrap::asset_load::LoadObjectByPath(kDiscPath);
     if (!FillPack(worn, kWornFill, R::FindClass(kWornFill.cls)) || !FillPack(pocket, kPocketFill, discCls)) return;
-    UE_LOGI("[CARRIED-DRILL] host: two backpacks stand before the client's puppet, %d x %ls and %d x %ls", kWornFill.count,
+    UE_LOGI("[CARRIED-DRILL] host: a backpack with %d x %ls and a gem box with %d x %ls stand before the client's puppet", kWornFill.count,
             kWornFill.cls, kPocketFill.count, kPocketFill.cls);
     Census("the fixture filled");
     Next(Step::Watch);

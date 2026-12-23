@@ -1,9 +1,9 @@
-// coop/dev/carried_drill.h -- [dev] a guest carries two filled backpacks, one worn and one in the inventory, leaves and comes
+// coop/dev/carried_drill.h -- [dev] a guest wears a filled backpack, carries a filled gem box in the inventory, leaves and comes
 // back: what is in each record afterwards, and whose slot it names (carried_drill=run on both peers).
 //
-// The host stands two backpacks before the client's puppet, filled with different classes and counts, so the client needs
-// nothing kept across its lives, and logs every container it has, with its GObjStack index. The client wears one by the
-// pack's own `equip`, pockets the other, checks that both records hold their fill, sends its profile, waits for the host to
+// The host stands both containers before the client's puppet, filled with different classes and counts, so the client needs
+// nothing kept across its lives, and logs every container it has, with its GObjStack index. The client wears the pack by
+// its own `equip`, pockets the box, checks that both records hold their fill, sends its profile, waits for the host to
 // acknowledge it and leaves; the rig restarts it with carried_drill_life=2, where each record is read again.
 // `rig: VERDICT carried PASS` when both records name a slot holding their own fill and no standing container shares it;
 // FAIL when either does not (or already before the leave); INVALID when a fixture did not stand, a step passed its 60 s

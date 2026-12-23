@@ -17,15 +17,18 @@ inline constexpr const char* kTag = "carried";
 
 inline constexpr const wchar_t* kPackPath  = L"/Game/objects/prop_backpack.prop_backpack_C";
 inline constexpr const wchar_t* kPackClass = L"prop_backpack_C";
+// The one pocketed is a gem box: a second backpack does not fit in the player's inventory.
+inline constexpr const wchar_t* kBoxPath   = L"/Game/objects/prop_container_gembox.prop_container_gembox_C";
+inline constexpr const wchar_t* kBoxClass  = L"prop_container_gembox_C";
 inline constexpr const wchar_t* kDiscPath  = L"/Game/objects/prop_floppyDisc_R.prop_floppyDisc_R_C";
 
-// A pack's fill: the class of its records and how many. The two differ in both, so a record says which pack it was.
+// A container's fill: the class of its records and how many. The two differ in both, so a record says which one it was.
 struct Fill {
     const wchar_t* cls;
     int count;
 };
-inline constexpr Fill kWornFill{L"prop_drive_C", 2};              // pack A, the one worn
-inline constexpr Fill kPocketFill{L"prop_floppyDisc_R_C", 3};     // pack B, the one pocketed
+inline constexpr Fill kWornFill{L"prop_drive_C", 2};              // the backpack, the one worn
+inline constexpr Fill kPocketFill{L"prop_floppyDisc_R_C", 3};     // the gem box, the one pocketed
 
 inline constexpr uint64_t kStepBoundMs  = 60000;    // each step of the drill: past it, INVALID
 inline constexpr uint64_t kSettleBoundMs = 300000;  // a client's world settling: past it, INVALID
