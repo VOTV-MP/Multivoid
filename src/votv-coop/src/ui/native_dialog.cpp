@@ -75,7 +75,7 @@ bool g_active = false;
 bool g_listening = false;
 std::atomic<int> g_count{0};           // the dialog up plus the ones waiting
 std::atomic<int> g_posted{0};          // Opens from another thread not yet queued
-uint32_t g_ignored = 0;                // game thread: clicks on a button that the appearance rule ignored
+uint32_t g_ignored = 0;                // game thread: clicks on a button or a check that the appearance rule ignored
 
 void Recount() { g_count.store(static_cast<int>(g_queue.size()) + (g_active ? 1 : 0), std::memory_order_relaxed); }
 
@@ -99,28 +99,33 @@ void Toggle(size_t k) {
 // overrides in its own steps. Signed, so that a press made before the appearance (a negative lead) is below any window.
 int32_t Window() { return coop::dev::native_dialog_drill::ClickWindowMs(); }
 
-// A click on a button answers only when its burst of presses began at least the window after this dialog instance appeared.
-// A dialog replaced under a still pointer (a same-tag Open) can put a different button under a press that was made for the
-// widget that stood there, and the order the window procedure handled the messages in cannot say which came first; the press's
-// own time can.
+// A click on a button or a check counts only when its burst of presses began at least the window after this dialog instance
+// appeared. A dialog replaced under a still pointer (a same-tag Open) can put a different widget under a press that was made
+// for the one that stood there, and the order the window procedure handled the messages in cannot say which came first; the
+// press's own time can. True, counted and said once, for a click to ignore.
+bool TooSoon() {
+    if (!ui::native_keys::LeftClickTooSoon(g_cur.appearedMs, Window())) return false;
+    ++g_ignored;
+    if (!g_cur.warnedEarly) {
+        g_cur.warnedEarly = true;
+        UE_LOGI("native_dialog: a click on a button of '%s' came within the double-click time of the dialog's "
+                "appearance -- ignored", g_cur.spec.tag.c_str());
+    }
+    return true;
+}
+
 void OnClicked(void* widget, void*) {
     if (!g_active) return;
     for (size_t k = 0; k < g_cur.buttons.size(); ++k) {
         if (g_cur.buttons[k] != widget) continue;
-        if (ui::native_keys::LeftClickTooSoon(g_cur.appearedMs, Window())) {
-            ++g_ignored;
-            if (!g_cur.warnedEarly) {
-                g_cur.warnedEarly = true;
-                UE_LOGI("native_dialog: a click on a button of '%s' came within the double-click time of the dialog's "
-                        "appearance -- ignored", g_cur.spec.tag.c_str());
-            }
-            return;
-        }
-        Answer(g_cur.specIndex[k]);
+        if (!TooSoon()) Answer(g_cur.specIndex[k]);
         return;
     }
-    for (size_t k = 0; k < g_cur.checks.size(); ++k)
-        if (g_cur.checks[k].button == widget) { Toggle(k); return; }
+    for (size_t k = 0; k < g_cur.checks.size(); ++k) {
+        if (g_cur.checks[k].button != widget) continue;
+        if (!TooSoon()) Toggle(k);
+        return;
+    }
 }
 
 // The button that stands for `want`: its own, except that a lone keyed button stands for Back and for Confirm alike.

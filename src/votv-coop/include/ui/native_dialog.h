@@ -9,7 +9,8 @@
 // opened. A button's click, and Escape / Enter for the button that key answers (Role), close the dialog FIRST and then run
 // the handler; a dialog whose answer is consent turns Enter off (Spec::enterAnswers). A click answers only when its burst of
 // presses (each within the double-click time of the last) began at least that time after the dialog appeared, so a click
-// aimed at what stood there before answers nothing, in whatever order the presses were handled.
+// aimed at what stood there before answers nothing, in whatever order the presses were handled. A check's click is held to
+// the same rule.
 // A dialog removed by a level travel (or the menu going) is not answered: `onDropped` runs with Dropped::Taken, and an owner
 // whose question is owed opens it again. One the kit could not build or show runs it with Dropped::Failed: never reopen it.
 // Game thread for everything except Open and IsOpen.
@@ -95,7 +96,7 @@ std::vector<std::string> BodyTexts();
 
 // For a drill, game thread: whether a click would answer now (the dialog is up, the window since its appearance has passed, and
 // the last press is older than the double-click time, so the next one begins a burst of its own); and how many clicks on a
-// button the rule has ignored, over every dialog since the process began.
+// button or a check the rule has ignored, over every dialog since the process began.
 bool TakesClicks();
 uint32_t ClicksIgnored();
 
