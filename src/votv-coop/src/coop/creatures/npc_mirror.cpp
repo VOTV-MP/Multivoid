@@ -4,6 +4,7 @@
 
 #include "coop/creatures/npc_mirror.h"
 
+#include "coop/creatures/npc_mirror_pace.h"  // Due: how often a far copy is moved
 #include "coop/element/mirror_manager.h"
 #include "coop/element/bind_wait.h"       // GiveUp: a spawn cancelled while its class loads
 #include "coop/element/class_load_wait.h"  // ParkSpawn / Cancel: a spawn waiting on its class load
@@ -691,14 +692,16 @@ void TickClientNpcs() {
             UE_LOGI("npc-pose: client applying %zu NPC pose(s) (first batch)", batch.size()); }
     }
 
-    // 2. Advance and drive every live mirror every frame. The scratch vector is reused, so the tick
+    // 2. Advance every live mirror every frame, and move it in the engine on the frames its distance is due. The scratch vector is reused, so the tick
     // does not allocate.
     static std::vector<coop::element::Npc*> elems;
     NpcMirrors().Snapshot(elems);
     {
         ue_wrap::ScopedWalkTimer _w{"npc_client:mirrors"};
+        if (!elems.empty()) coop::npc_mirror_pace::BeginFrame();
         for (coop::element::Npc* el : elems)
-            if (el && el->IsMirror()) el->Tick();
+            if (el && el->IsMirror())
+                el->Tick(coop::npc_mirror_pace::Due(static_cast<uint32_t>(el->GetId()), el->TargetPosition()));
     }
 
     // 3. The deferred adoption of save-persisted NPCs and the one-shot ghost sweep, both owned by

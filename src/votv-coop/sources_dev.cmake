@@ -591,6 +591,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bulk_record_drill_put.cpp
     src/coop/dev/drive_deny_drill.cpp
     src/coop/dev/roach_drill.cpp
+    src/coop/dev/npc_pace_drill.cpp
     src/coop/dev/a1_drill.cpp
     src/coop/dev/lobby_facts_drill.cpp
     src/coop/dev/dingus_drill.cpp
