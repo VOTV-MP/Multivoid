@@ -17,6 +17,9 @@
 #include <unordered_map>
 
 namespace coop::cheats::item_catalog {
+
+subscription::SubscriberList<> listed{"item_catalog::listed"};
+
 namespace {
 
 namespace GT = ue_wrap::game_thread;
@@ -82,6 +85,7 @@ bool Refresh() {
     }
     UE_LOGI("cheats: the game lists %zu spawnable props (%zu names not plain text were left out)", g_byLower.size(),
             skipped);
+    listed.Call();   // after the lock and the generation, so a subscriber's Names() answers
     return true;
 }
 

@@ -29,6 +29,9 @@
 #include <vector>
 
 namespace ui::cheat_panes {
+
+coop::subscription::SubscriberList<> bindsChanged{"event_binds::changed"};
+
 namespace {
 
 namespace ET = coop::dev::event_trigger;
@@ -57,6 +60,7 @@ struct KeyBind {
 std::mutex g_bindMutex;
 std::unordered_map<std::string, KeyBind> g_binds;  // guarded by g_bindMutex
 std::string g_captureEvent;                        // guarded by g_bindMutex
+CaptureOwner g_captureOwner = CaptureOwner::Menu;  // guarded by g_bindMutex: who began the running catch
 Refusal g_refusal;                                 // guarded by g_bindMutex
 std::atomic<bool> g_capturing{false};
 std::atomic<bool> g_hasBinds{false};
@@ -94,6 +98,16 @@ bool OpenCheckOff() {
 bool FireInPlace() {
     static const bool inPlace = coop::config::ResolveFlag(coop::config_registry::rows::event_bind_direct_fire);
     return inPlace;
+}
+
+// Says the binds changed (bindsChanged). Posted, since a writer may run on the window procedure's thread; no caller holds
+// g_bindMutex here.
+void Changed() { GT::Post([] { bindsChanged.Call(); }); }
+
+// Ends the running catch. Under g_bindMutex.
+void EndCaptureLocked() {
+    g_captureEvent.clear();
+    g_capturing.store(false, std::memory_order_release);
 }
 
 const ET::EventInfo* FindEventByName(const std::string& name) {
@@ -371,6 +385,7 @@ bool ValidateLoadedBinds() {
     }
     if (!drop.empty()) SaveSerializedBinds(serialized);
     g_validated.store(true, std::memory_order_release);
+    Changed();
     return true;
 }
 
@@ -380,6 +395,7 @@ void RestartValidation() {
     g_validateNextAt = 0;
     g_validateGaveUp.store(false, std::memory_order_release);
     g_validatePending.store(true, std::memory_order_release);
+    Changed();
 }
 
 // A voice key row changed (voice.ptt_key, voice.whisper_key, voice.mute_key): the saved binds are judged again, so a bind on
@@ -416,6 +432,7 @@ void EnsureBindsLoaded() {
         // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.
         if (any) g_validatePending.store(true, std::memory_order_release);
         else g_validated.store(true, std::memory_order_release);
+        Changed();
     });
 }
 
@@ -426,8 +443,11 @@ void CommitCapturedBind(const std::string& eventName, const KeyBind& b) {
     if (r.Active()) {
         LogRefusal(r);
         ++g_nRefused;
-        std::lock_guard<std::mutex> lk(g_bindMutex);
-        g_refusal = r;
+        {
+            std::lock_guard<std::mutex> lk(g_bindMutex);
+            g_refusal = r;
+        }
+        Changed();
         return;
     }
     std::string serialized;
@@ -446,6 +466,7 @@ void CommitCapturedBind(const std::string& eventName, const KeyBind& b) {
     }
     ++g_nAccepted;
     SaveSerializedBinds(serialized);
+    Changed();
     // A bind accepted while the saved ones are still unjudged proves the table reads now: judge them again, even after the
     // retry gave up, or this bind would never fire.
     if (!g_validated.load(std::memory_order_acquire)) RestartValidation();
@@ -489,18 +510,23 @@ bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
 
 }  // namespace
 
-void BeginEventBindCapture(const char* eventName) {
+void BeginEventBindCapture(const char* eventName, CaptureOwner owner) {
     EnsureBindsLoaded();
-    std::lock_guard<std::mutex> lk(g_bindMutex);
-    g_captureEvent = eventName;
-    g_refusal = Refusal{};
-    g_capturing.store(true, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        g_captureEvent = eventName;
+        g_captureOwner = owner;
+        g_refusal = Refusal{};
+        g_capturing.store(true, std::memory_order_release);
+    }
+    Changed();
 }
 
 void ClearEventBind(const char* eventName) {
     EnsureBindsLoaded();
     std::string serialized;
     bool changed = false;
+    bool ended = false;
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
         if (g_binds.erase(eventName) > 0) {
@@ -509,27 +535,37 @@ void ClearEventBind(const char* eventName) {
             serialized = SerializeBindsLocked();
         }
         if (g_capturing.load(std::memory_order_relaxed) && g_captureEvent == eventName) {
-            g_captureEvent.clear();
-            g_capturing.store(false, std::memory_order_release);
+            EndCaptureLocked();
+            ended = true;
         }
     }
     if (changed) SaveSerializedBinds(serialized);
+    if (changed || ended) Changed();
 }
 
 void CancelEventBindCapture() {
     if (!g_capturing.load(std::memory_order_relaxed)) return;
-    std::lock_guard<std::mutex> lk(g_bindMutex);
-    g_captureEvent.clear();
-    g_capturing.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        if (!g_capturing.load(std::memory_order_relaxed)) return;
+        EndCaptureLocked();
+    }
+    Changed();
+}
+
+void CancelEventBindCaptureOf(CaptureOwner owner) {
+    if (!g_capturing.load(std::memory_order_relaxed)) return;
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        if (!g_capturing.load(std::memory_order_relaxed) || g_captureOwner != owner) return;
+        EndCaptureLocked();
+    }
+    Changed();
 }
 
 bool RecordEventBindKey(uint16_t vk, uint8_t mods) {
     if (!g_capturing.load(std::memory_order_acquire)) return false;
-    if (vk == VK_F1) {
-        CancelEventBindCapture();
-        return false;
-    }
-    if (vk == VK_ESCAPE) {
+    if (vk == VK_F1 || vk == VK_ESCAPE) {
         CancelEventBindCapture();
         return true;
     }
@@ -539,9 +575,9 @@ bool RecordEventBindKey(uint16_t vk, uint8_t mods) {
         std::lock_guard<std::mutex> lk(g_bindMutex);
         if (!g_capturing.load(std::memory_order_relaxed) || g_captureEvent.empty()) return false;
         eventName = std::move(g_captureEvent);
-        g_captureEvent.clear();
-        g_capturing.store(false, std::memory_order_release);
+        EndCaptureLocked();
     }
+    Changed();
     // Only the press is recorded here: whether the game binds the key is read from its tables on the game thread.
     const KeyBind b{vk, static_cast<uint8_t>(mods & (kModCtrl | kModShift | kModAlt))};
     GT::Post([eventName = std::move(eventName), b] { CommitCapturedBind(eventName, b); });
@@ -575,6 +611,7 @@ void TickEventBinds() {
     g_validateGaveUp.store(true, std::memory_order_release);
     UE_LOGE("event_binds: the game's key table did not read in %d tries; the saved binds stay off for this run",
             kValidateMaxTries);
+    Changed();
 }
 
 bool PressEventBindKey(uint16_t vk, uint8_t mods, bool repeat) {

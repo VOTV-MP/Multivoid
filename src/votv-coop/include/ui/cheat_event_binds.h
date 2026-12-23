@@ -2,11 +2,13 @@
 // half that stores, judges and fires the binds). The window procedure only RECORDS a press, on whatever thread it runs:
 // HandleEventBindCapture takes the key a Bind click waits for, TryTriggerEventBind recognises a press of a bound key. True
 // means the key is taken (not passed on). Judging a new key against the game's own keys and Multivoid's, and the event's
-// fire, run on the game thread (ue_wrap/core/game_thread Post).
+// fire, run on the game thread (ue_wrap/core/game_thread Post). A catch belongs to the surface that began it, whose
+// closing cancels it.
 
 #pragma once
 
 #include "coop/input/game_key_use.h"
+#include "coop/subscription/subscriber_list.h"
 #include "ui/overlay_hotkeys.h"
 
 #include <cstdint>
@@ -15,8 +17,20 @@
 
 namespace ui::cheat_panes {
 
+// What the binds show changed: a key bound, cleared or refused, a catch begun or ended, the saved binds judged or given
+// up. Raised on the game thread from a task of its own, so no writer's lock or thread is the subscriber's.
+extern coop::subscription::SubscriberList<> bindsChanged;
+
+// The surface that began a catch: the F1 menu or a native window.
+enum class CaptureOwner : uint8_t { Menu, Window };
+
+// A key message while a catch runs: every key-down is the catch's (Escape and F1 cancel it). False when none runs or the
+// message is no key-down.
 bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam);
+// Ends the running catch, whoever began it.
 void CancelEventBindCapture();
+// The surface `owner` closed: ends a catch it began, and no other's.
+void CancelEventBindCaptureOf(CaptureOwner owner);
 // `repeat`: the key is auto-repeating (WM_KEYDOWN bit 30); a held bound key is swallowed but fires once, at its first press.
 bool TryTriggerEventBind(uint16_t vk, bool repeat);
 
@@ -30,7 +44,7 @@ void TickEventBinds();
 
 // The same two with the key and its modifiers (coop/input/game_key_use kCtrl | kShift | kAlt) given, which the two above
 // read from the keyboard: the Bind button, the right-click clear, and the cheat drill's injected presses call these.
-void BeginEventBindCapture(const char* eventName);
+void BeginEventBindCapture(const char* eventName, CaptureOwner owner);
 void ClearEventBind(const char* eventName);
 bool RecordEventBindKey(uint16_t vk, uint8_t mods);
 bool PressEventBindKey(uint16_t vk, uint8_t mods, bool repeat);

@@ -203,7 +203,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_passFaulted = true;
         g_lastFrameHeldInput = false;  // the handler below publishes the release itself
         g_visible.store(false, std::memory_order_relaxed);
-        ui::cheat_panes::CancelEventBindCapture();
+        ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Menu);
         // Unlatch the text-capture publish: a fault above skips the per-frame publish, and with a
         // text field up at the fault every gated hotkey would stay dead. Publish keys-live, the
         // frame's normal end state.
@@ -283,22 +283,15 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
     // recentre and the game's keys alone under an RHI the overlay does not present through.
     const bool imguiUp = g_imguiReady.load(std::memory_order_acquire);
-    if (msg == WM_KILLFOCUS) {
-        ui::cheat_panes::CancelEventBindCapture();
-    }
-    if (!MenuOpen()) ui::cheat_panes::CancelEventBindCapture();
-    if (imguiUp && MenuOpen() &&
-        ui::cheat_panes::HandleEventBindCapture(msg, wParam, lParam)) {
-        result = 0;
-        return true;
-    }
+    // A catch the menu began ends once the menu is not up (the catch itself is ui/window_filter's to run).
+    if (!MenuOpen()) ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Menu);
     // F1 toggles the menu; the key is consumed. State, not the ShowCursor counter, drives the
     // cursor: VOTV shows the OS cursor during play, and the SetCursorPos no-op lets it track.
     if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kMenuVk && imguiUp &&
         (MenuOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kMenuVk))) {
         const bool next = !g_visible.load(std::memory_order_relaxed);
         g_visible.store(next, std::memory_order_relaxed);
-        if (!next) ui::cheat_panes::CancelEventBindCapture();
+        if (!next) ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Menu);
         result = 0;
         return true;
     }
@@ -390,7 +383,7 @@ void OnMilestone(const char* milestone) {
 
 void SetVisible(bool visible) {
     g_visible.store(visible, std::memory_order_relaxed);
-    if (!visible) ui::cheat_panes::CancelEventBindCapture();
+    if (!visible) ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Menu);
 }
 
 std::string CaptureOwners() {

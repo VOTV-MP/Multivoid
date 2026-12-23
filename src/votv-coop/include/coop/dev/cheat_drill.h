@@ -7,11 +7,11 @@
 // reason, a ten-prop request draining the bucket, eight removals against 50000, two requests in flight, a withheld right,
 // Unstuck onto the NavMesh; M a key bound to an event (cheat_drill_keybind: the game's own key refused, a free key fires the
 // event once on the game thread, the posted key is not taken behind a dialog of ours, a client's press reaches the host);
-// F the host resets the setting and the next request is Off. A FAIL is decided by an event and said to the peer at once; a time bound only says INVALID. Reds, [dev] rows on the
-// HOST (the last four on both peers): cheat_node_check_off (arm K must FAIL), cheat_open_check_off (E's story event must
-// FAIL), cheat_count_cost_off (H must FAIL), event_bind_conflict_check_off, event_bind_direct_fire and
-// event_bind_open_check_off (M must FAIL), and on the host event_bind_window_off and event_bind_modal_check_off (M too).
-// Lines tagged [CHEAT-DRILL]; the host's line is the verdict. Nothing here ships enabled.
+// F the host resets the setting and the next request is Off. A FAIL is decided by an event and said to the peer at once; a
+// time bound only says INVALID. Reds, [dev] rows on the HOST (the last four on both peers): cheat_node_check_off (arm K
+// must FAIL), cheat_open_check_off (E's story event must FAIL), cheat_count_cost_off (H must FAIL),
+// event_bind_conflict_check_off, event_bind_direct_fire and event_bind_open_check_off (M must FAIL), and on the host
+// event_bind_window_off and event_bind_modal_check_off (M too). Lines tagged [CHEAT-DRILL]; the host's line is the verdict.
 
 #pragma once
 

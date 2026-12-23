@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/subscription/subscriber_list.h"
 
 #include <cstdint>
 #include <functional>
@@ -52,6 +53,8 @@ struct Status {
     bool pending = false;   // a client's request is on its way to the host
 };
 Status LastStatus();
+// LastStatus changed. Raised on the game thread.
+extern subscription::SubscriberList<> statusChanged;
 
 // The status as one line in the player's language. Any thread.
 std::string StatusLine(const Status& s);

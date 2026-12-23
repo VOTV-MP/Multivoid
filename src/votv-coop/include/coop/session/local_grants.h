@@ -40,10 +40,10 @@ uint32_t AppliedSerial();
 void SetBits(uint32_t serial, uint32_t bits);
 
 // Game thread: adds a function called after each SetBits with the serial and bits just written, so a surface re-reads
-// what it shows. Today the command drill is the one subscriber (it sees each write as an event); the pause menu
-// pages subscribe next. At most kMaxBitsObservers, and a refusal is logged as an error once; a function added twice
+// what it shows: the pause menu's players page, the sandbox gate, and drills, which see each write as an event. At most
+// kMaxBitsObservers, and a refusal is logged as an error once; a function added twice
 // is kept once. False when the list is full or `fn` is null.
-inline constexpr unsigned kMaxBitsObservers = 4;
+inline constexpr unsigned kMaxBitsObservers = 6;
 bool AddBitsObserver(void (*fn)(uint32_t serial, uint32_t bits));
 
 }  // namespace coop::session::local_grants

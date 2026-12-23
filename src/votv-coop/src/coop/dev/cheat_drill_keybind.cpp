@@ -74,7 +74,7 @@ void OnOtherThread(Fn fn) {
 
 // The Bind click, then the key recorded from another thread. True when the capture took the key.
 bool Capture(const char* eventName, uint16_t vk, uint8_t mods = 0) {
-    CP::BeginEventBindCapture(eventName);
+    CP::BeginEventBindCapture(eventName, CP::CaptureOwner::Menu);
     bool taken = false;
     OnOtherThread([&] { taken = CP::RecordEventBindKey(vk, mods); });
     return taken;

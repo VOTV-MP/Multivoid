@@ -260,7 +260,7 @@ void RenderEvents() {
 
         if (ImGui::Button(bindLabel, ImVec2(S(78.f), 0))) {
             if (isCap) CancelEventBindCapture();
-            else BeginEventBindCapture(ev.name);
+            else BeginEventBindCapture(ev.name, CaptureOwner::Menu);
         }
         if (isCap || hasBind) ImGui::PopStyleColor(2);
         if (hasBind && ImGui::IsItemClicked(ImGuiMouseButton_Right)) ClearEventBind(ev.name);

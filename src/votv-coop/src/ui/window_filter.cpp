@@ -87,6 +87,39 @@ bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return taken;
 }
 
+// The key a Bind click waits for (ui/cheat_event_binds). It is asked before everything that takes a key: a Modal's sink
+// takes Escape and Enter, so asked after it, Escape would close the window instead of cancelling the catch. The press it
+// took keeps its auto-repeats and the characters it types until its release. Window procedure's thread.
+bool g_caughtKeyHeld = false;
+uint32_t g_caughtKeyScan = 0;
+
+bool TakeCaughtKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+    switch (msg) {
+        case WM_KILLFOCUS:   // the key would be pressed in another window: the catch ends
+            g_caughtKeyHeld = false;
+            ui::cheat_panes::CancelEventBindCapture();
+            return false;
+        case WM_KEYUP:
+        case WM_SYSKEYUP:
+            if (ScanOf(lParam) == g_caughtKeyScan) g_caughtKeyHeld = false;
+            return false;
+        case WM_CHAR:
+        case WM_SYSCHAR:
+            return g_caughtKeyHeld && ScanOf(lParam) == g_caughtKeyScan;
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN:
+            break;
+        default:
+            return false;
+    }
+    if ((lParam & kWasDown) == 0) g_caughtKeyHeld = false;   // a new press
+    if (g_caughtKeyHeld && ScanOf(lParam) == g_caughtKeyScan) return true;
+    if (!ui::cheat_panes::HandleEventBindCapture(msg, wParam, lParam)) return false;
+    g_caughtKeyHeld = true;
+    g_caughtKeyScan = ScanOf(lParam);
+    return true;
+}
+
 // The chat key opens the typing bar. While the press that opened it is held, its auto-repeats and the characters it types
 // are taken too, so the bar does not start with a "t". A character is told by the key's scan code, whatever letter the
 // keyboard layout gives the key. Window procedure's thread, as all below.
@@ -130,7 +163,7 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
     coop::voice_keys::OnWindowMessage(msg, wParam, lParam);   // before anything takes a message; it takes none
     if (msg == WM_SIZE) ue_wrap::game_thread::Post([] { ui::chat_lines::OnViewportResized(); });
-    if (ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
+    if (TakeCaughtKey(msg, wParam, lParam) || ui::native_keys::OnWindowMessage(msg, wParam, lParam)) {
         result = 0;
         return true;
     }

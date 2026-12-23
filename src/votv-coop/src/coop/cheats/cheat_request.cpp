@@ -29,6 +29,9 @@
 #include <mutex>
 
 namespace coop::cheats {
+
+subscription::SubscriberList<> statusChanged{"cheat_request::statusChanged"};
+
 namespace {
 
 namespace GT = ue_wrap::game_thread;
@@ -54,9 +57,13 @@ std::atomic<uint64_t> g_fullAtMs{0};   // when the mirror is full again
 std::mutex g_statusMutex;
 Status g_status;   // guarded by g_statusMutex
 
+// Game thread.
 void SetStatus(const Status& s) {
-    std::lock_guard<std::mutex> lock(g_statusMutex);
-    g_status = s;
+    {
+        std::lock_guard<std::mutex> lock(g_statusMutex);
+        g_status = s;
+    }
+    statusChanged.Call();
 }
 
 // HOST, game thread: per-sender state.

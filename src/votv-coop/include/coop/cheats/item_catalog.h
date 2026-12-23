@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "coop/subscription/subscriber_list.h"
+
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -19,6 +21,10 @@
 #include <vector>
 
 namespace coop::cheats::item_catalog {
+
+// A world's list was published: Names() answers now. Raised on the game thread. The game's pictures of the props may
+// still be on their way.
+extern subscription::SubscriberList<> listed;
 
 // The names the game lists, ASCII, sorted case-insensitively, without duplicates; null until the list of the current
 // world has been read. Any thread.
