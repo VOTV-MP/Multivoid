@@ -2,7 +2,6 @@
 
 #include "coop/interactables/laptop_sync.h"
 
-#include "coop/interactables/portable_pc_lid.h"  // op 6 goes to the portable PC's lid lane
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/refusal_tally.h"
@@ -192,11 +191,6 @@ void Tick() {
 void OnLaptopState(const coop::net::LaptopStatePayload& p, uint8_t senderSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s) return;
-    // The lid op addresses a portable-PC prop by eid, not the laptop: its own lane.
-    if (p.op == 6) {
-        coop::portable_pc_lid::OnLid(p, senderSlot);
-        return;
-    }
     const bool host = s->role() == coop::net::Role::Host;
     if (p.op != 0 && p.op != 3) {
         if (host) Refuse(senderSlot, "an unknown laptop op");

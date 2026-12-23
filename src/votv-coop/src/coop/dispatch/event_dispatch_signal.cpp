@@ -74,7 +74,7 @@ bool HandleSignalEvent(net::Session& session, const net::Session::ReliableMessag
         break;
     }
     case net::ReliableKind::LaptopState: {
-        // The stationary PC's power and the portable PC's lid (op 6); its disc slot is FloppySlotState's.
+        // The stationary PC's power; its disc slot is FloppySlotState's.
         // HOST applies a client's newest power edge at a pace and re-fans it (origin excluded); the gates live in
         // laptop_sync::OnLaptopState.
         if (msg.payloadLen < sizeof(net::LaptopStatePayload)) {

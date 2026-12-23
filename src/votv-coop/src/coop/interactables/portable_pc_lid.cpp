@@ -33,7 +33,7 @@ bool g_watchTried = false;  // one attempt a process: a refusal is final
 
 constexpr uint64_t kRetryMs       = 1000;   // a held edge's retry, while any waits
 constexpr uint64_t kHeldEdgeTtlMs = 30000;  // how long an edge waits for its PC's name
-constexpr uint16_t kLaptopState = static_cast<uint16_t>(coop::net::ReliableKind::LaptopState);
+constexpr uint16_t kLidKind = static_cast<uint16_t>(coop::net::ReliableKind::PortablePcLidState);
 
 // A local edge on a PC no element names yet: a client's placed PC is named only when the host's echo of
 // its spawn comes back. Held by the actor and sent, with the lid as it is then, once the element lane
@@ -90,20 +90,19 @@ coop::net::Session* RunningSession() {
 // and ends where the host ends, even when two peers moved the same lid within one round trip. The
 // author's own copy already holds its line unless it moved the lid again since; then its lid replays
 // the host's order and ends there too.
-void SendOut(coop::net::Session* s, const coop::net::LaptopStatePayload& p, uint8_t origin) {
+void SendOut(coop::net::Session* s, const coop::net::PortablePcLidPayload& p, uint8_t origin) {
     if (s->role() == coop::net::Role::Client) {
-        s->SendReliableToSlot(0, coop::net::ReliableKind::LaptopState, &p, sizeof(p));
+        s->SendReliableToSlot(0, coop::net::ReliableKind::PortablePcLidState, &p, sizeof(p));
         return;
     }
     for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) {
         if (!s->IsSlotReady(slot)) continue;
-        s->SendReliableToSlot(slot, coop::net::ReliableKind::LaptopState, &p, sizeof(p), origin);
+        s->SendReliableToSlot(slot, coop::net::ReliableKind::PortablePcLidState, &p, sizeof(p), origin);
     }
 }
 
-coop::net::LaptopStatePayload LidLine(uint32_t eid, bool opened) {
-    coop::net::LaptopStatePayload p{};
-    p.op = 6;
+coop::net::PortablePcLidPayload LidLine(uint32_t eid, bool opened) {
+    coop::net::PortablePcLidPayload p{};
     p.isOpened = opened ? 1 : 0;
     p.eid = eid;
     return p;
@@ -181,7 +180,7 @@ void OnOpenPost(const sg::Call& call) {
         return;
     }
     // This edge is newer than any line held for the PC.
-    coop::element::bind_wait::Drop(static_cast<uint32_t>(eid), kLaptopState, "a local lid edge is newer");
+    coop::element::bind_wait::Drop(static_cast<uint32_t>(eid), kLidKind, "a local lid edge is newer");
     SendOut(s, LidLine(static_cast<uint32_t>(eid), after), 0);
     ++g_counts.sent;
     UE_LOGI("portable_pc_lid: local lid edge (eid=%u opened=%u) -- sent",
@@ -200,7 +199,7 @@ void Retry(coop::net::Session* s, uint64_t now) {
         if (!pc) {
             it = g_held.erase(it);  // the PC went before it was named: nothing of it is anywhere else
         } else if (eid != coop::element::kInvalidId && ReadLid(pc, opened)) {
-            coop::element::bind_wait::Drop(static_cast<uint32_t>(eid), kLaptopState, "a local lid edge is newer");
+            coop::element::bind_wait::Drop(static_cast<uint32_t>(eid), kLidKind, "a local lid edge is newer");
             if (s->connected()) {
                 SendOut(s, LidLine(static_cast<uint32_t>(eid), opened), 0);
                 ++g_counts.sent;
@@ -243,14 +242,14 @@ void Tick() {
 namespace {
 // A line held in bind_wait runs again once its PC is bound: the whole of OnLid.
 void ReplayLid(const uint8_t* bytes, size_t n, int senderSlot) {
-    coop::net::LaptopStatePayload p{};
+    coop::net::PortablePcLidPayload p{};
     if (n != sizeof p) return;
     std::memcpy(&p, bytes, sizeof p);
     OnLid(p, static_cast<uint8_t>(senderSlot));
 }
 }  // namespace
 
-void OnLid(const coop::net::LaptopStatePayload& p, uint8_t senderSlot) {
+void OnLid(const coop::net::PortablePcLidPayload& p, uint8_t senderSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     const bool opened = p.isOpened != 0;
@@ -264,9 +263,9 @@ void OnLid(const coop::net::LaptopStatePayload& p, uint8_t senderSlot) {
     if (!actor) {
         // Held, not relayed: the replay runs OnLid again at the PC's bind and relays the line once, when it
         // applies. Not deferred: no bind is coming for this eid, so there is nothing to wait for.
-        if (!coop::element::bind_wait::Hold(p.eid, kLaptopState, senderSlot, &ReplayLid, &p, sizeof p,
+        if (!coop::element::bind_wait::Hold(p.eid, kLidKind, senderSlot, &ReplayLid, &p, sizeof p,
                                             /*coalesce=*/true))
-            coop::element::bind_wait::NoteNeverBound(kLaptopState, p.eid);
+            coop::element::bind_wait::NoteNeverBound(kLidKind, p.eid);
         return;
     }
     bool cur = false;
@@ -307,8 +306,8 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
         const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(pc);
         bool opened = false;
         if (eid == coop::element::kInvalidId || !PPC::ReadOpened(pc, opened) || !opened) return;
-        const coop::net::LaptopStatePayload lp = LidLine(static_cast<uint32_t>(eid), true);
-        r.s->SendReliableToSlot(r.slot, coop::net::ReliableKind::LaptopState, &lp, sizeof(lp));
+        const coop::net::PortablePcLidPayload lp = LidLine(static_cast<uint32_t>(eid), true);
+        r.s->SendReliableToSlot(r.slot, coop::net::ReliableKind::PortablePcLidState, &lp, sizeof(lp));
         ++r.sent;
     }, &rows);
     if (rows.sent) UE_LOGI("portable_pc_lid: %d open lid(s) -> slot %d", rows.sent, peerSlot);

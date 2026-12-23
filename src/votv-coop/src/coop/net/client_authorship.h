@@ -111,6 +111,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ReelEjectIntent:
     case ReliableKind::DeskSndFx:
     case ReliableKind::LaptopState:
+    case ReliableKind::PortablePcLidState:
     case ReliableKind::PlayDeckEvent:
     case ReliableKind::PhysModsState:
     case ReliableKind::DriveSlotState:

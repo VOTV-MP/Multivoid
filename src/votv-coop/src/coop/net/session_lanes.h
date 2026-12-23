@@ -200,6 +200,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // ContentListEnd likewise: the host's word to one joiner that its list of files is whole.
     // WindowDraw likewise: the host's numbered draw of its window, refused at a client's receive edge as an authored kind.
     // WindowWant likewise: it is addressed to the host, which answers the sender's slot alone.
+    // PortablePcLidState is not relayable: the host applies a client's lid line and sends it on itself, the author included.
     case ReliableKind::DeskLogLine:     // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric

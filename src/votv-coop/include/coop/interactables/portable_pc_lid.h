@@ -1,6 +1,6 @@
 // coop/interactables/portable_pc_lid.h -- the portable PC's lid (Aprop_portablePc_C::opened), on
-// ReliableKind::LaptopState op 6. Gameplay/network layer (principle 7): it reaches the engine only
-// through ue_wrap::portable_pc, and laptop_sync, which owns the wire kind, hands it the op-6 lines.
+// ReliableKind::PortablePcLidState. Gameplay/network layer (principle 7): it reaches the engine only
+// through ue_wrap::portable_pc.
 //
 // The lid has one writer, the PC's own `open`: the PC's actions 10 and 11 run it, and so does the
 // top's action 11 on its PC; nothing else sets `opened`, and the save does not write it, so every copy
@@ -28,8 +28,8 @@ void Install(coop::net::Session* session);
 // Per tick: the watch until it is live, then the held edges once a second while any waits.
 void Tick();
 
-// Wire ingest: an op-6 LaptopState line.
-void OnLid(const coop::net::LaptopStatePayload& p, uint8_t senderSlot);
+// Wire ingest: a lid line.
+void OnLid(const coop::net::PortablePcLidPayload& p, uint8_t senderSlot);
 
 // HOST: every open lid to a joiner at its world-ready (ConnectReplayForSlot).
 void QueueConnectBroadcastForSlot(int peerSlot);

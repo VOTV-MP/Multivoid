@@ -25,6 +25,7 @@
 #include "coop/creatures/kerfus_state.h"  // HOST->CLIENT a Kerfus's on, charging and energy
 #include "coop/interactables/keypad_sync.h"
 #include "coop/interactables/laptop_tab.h"  // HOST->CLIENT the PC user's tab
+#include "coop/interactables/portable_pc_lid.h"  // a portable PC's lid, both directions
 #include "coop/world/power_panel.h"
 #include "coop/session/grants_sync.h"  // this machine's local dev grants, from the host
 #include "coop/player/stat_orders.h"  // an admin's orders to a player's stats and effects, and their answers
@@ -463,6 +464,22 @@ bool HandleStateEvent(net::Session& session,
                                   ? static_cast<uint8_t>(msg.senderPeerSlot)
                                   : static_cast<uint8_t>(0xFF);
         coop::laptop_tab::OnState(session, p, tslot);
+        break;
+    }
+    case net::ReliableKind::PortablePcLidState: {
+        // A portable PC's lid: a client's edge to the host, and the host's lines to every client. The held line, the
+        // apply and the host's send on live in coop::portable_pc_lid::OnLid.
+        if (msg.payloadLen < sizeof(net::PortablePcLidPayload)) {
+            UE_LOGW("event_feed: PortablePcLidState payload too short (%zu < %zu)",
+                    static_cast<size_t>(msg.payloadLen), sizeof(net::PortablePcLidPayload));
+            break;
+        }
+        net::PortablePcLidPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const uint8_t lslot = (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
+                                  ? static_cast<uint8_t>(msg.senderPeerSlot)
+                                  : static_cast<uint8_t>(0xFF);
+        coop::portable_pc_lid::OnLid(p, lslot);
         break;
     }
     case net::ReliableKind::SwingerRestPose: {

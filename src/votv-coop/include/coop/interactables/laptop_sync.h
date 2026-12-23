@@ -1,5 +1,4 @@
-// coop/interactables/laptop_sync.h -- the stationary PC's (Alaptop_C) power, and the LaptopState wire the portable
-// PC's lid (coop/interactables/portable_pc_lid) rides as op 6.
+// coop/interactables/laptop_sync.h -- the stationary PC's (Alaptop_C) power, on the LaptopState wire.
 //
 // The edge is authored by the presser, the host re-fans it, and a joiner gets the host's target rather than a
 // replayed history. The PC's disc slot is coop/interactables/floppy_slot_sync's, its file quad
@@ -23,20 +22,19 @@ void Install(coop::net::Session* session);
 // retries until it converges, and coop/world/power_panel converges the wall-power input (every peer's setPower runs
 // from the host's canonical).
 // The portable PC (prop_portablePc_C) is a remote terminal to THIS laptop: its lid is
-// coop/interactables/portable_pc_lid's, on op 6.
+// coop/interactables/portable_pc_lid's, on its own kind.
 void Tick();
 
 // Wire ingest (both roles). A client applies the host's lines. The HOST keeps each client's newest power edge, applies
 // a changed one at a pace and re-fans it (except to its origin), and refuses op 3, its own state for a joiner, from a
-// client. Op 6 goes to the lid lane.
+// client.
 void OnLaptopState(const coop::net::LaptopStatePayload& p, uint8_t senderSlot);
 
 // Each event_feed update after the reconcile, game thread: the lane's refusal window flushed on both roles; on the
 // HOST, a client's edge owed by its pace applied once a token refills, unless the target already holds it.
 void PayOwed(coop::net::Session& session);
 
-// HOST: ship the joiner the laptop's target (op=3): the wire's while one is pending, else the laptop's power. The lid
-// lane sends its own rows.
+// HOST: ship the joiner the laptop's target (op=3): the wire's while one is pending, else the laptop's power.
 void QueueConnectBroadcastForSlot(int peerSlot);
 
 // Instruments (the world_latest drill, coop/dev/hostile_drill_world), game thread: how many of a client's lines the

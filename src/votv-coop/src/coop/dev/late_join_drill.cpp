@@ -47,7 +47,7 @@ struct Kind {
 constexpr Kind kKinds[] = {
     {"ContainerContents", coop::net::ReliableKind::ContainerContents},
     {"FloppyBoxState", coop::net::ReliableKind::FloppyBoxState},
-    {"LaptopState", coop::net::ReliableKind::LaptopState},
+    {"PortablePcLidState", coop::net::ReliableKind::PortablePcLidState},
     {"KerfusState", coop::net::ReliableKind::KerfusState},
     {"DrivePayload", coop::net::ReliableKind::DrivePayload},
     {"RackState", coop::net::ReliableKind::RackState},

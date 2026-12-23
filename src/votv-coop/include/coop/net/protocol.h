@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 384;
+inline constexpr uint16_t kProtocolVersion = 385;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -571,8 +571,8 @@ enum class ReliableKind : uint16_t {
     // component. DeskSndFxPayload.
     DeskSndFx = 105,
 
-    // From the presser, relayed: the laptop's power edge, its connect state and the portable PC's
-    // lid. LaptopStatePayload. The laptop's disc slot is FloppySlotState's.
+    // From the presser, relayed: the laptop's power edge and its connect state. LaptopStatePayload. The laptop's
+    // disc slot is FloppySlotState's.
     LaptopState = 106,
 
     // From the presser, relayed: deck playback play or stop, generation-guarded. PlayDeckEventPayload.
@@ -1854,6 +1854,12 @@ enum class ReliableKind : uint16_t {
     // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
     // ChildPropHitAskPayload.
     ChildPropHitAsk = 544,
+    // A portable PC's lid as its own `open` left it, named by the PC's element id. A client sends its edge to the host;
+    // the host applies it and sends every line, its own and a client's, to every client, the author included, so all
+    // end at the host's order. A line for a PC this peer has not bound yet is held for the bind. Not transport-relayed
+    // (the host sends it on); not pre-world. Late join: every open lid at the joiner's world-ready.
+    // PortablePcLidPayload.
+    PortablePcLidState = 612,
 };
 
 #pragma pack(push, 1)
@@ -3519,16 +3525,24 @@ struct SkySignalCatchPayload {
 };
 static_assert(sizeof(SkySignalCatchPayload) == 68, "SkySignalCatchPayload must be 68 bytes");
 
-// The laptop's power and the portable PC's lid (LaptopState). op: 0 power, 3 connect state, 6 the
-// portable PC's lid.
+// The laptop's power (LaptopState). op: 0 power, 3 connect state.
 struct LaptopStatePayload {
-    uint8_t  op;          // 0=power, 3=state, 6=portable-PC lid
-    uint8_t  isOpened;    // op 0/3: laptop power; op 6: lid opened
+    uint8_t  op;          // 0=power, 3=state
+    uint8_t  isOpened;    // laptop power
     uint8_t  _pad[2];     // 2 -- zeroed
-    uint32_t eid;         // op 6: portable PC eid
+    uint32_t eid;         // 4 -- zeroed
 };
 static_assert(sizeof(LaptopStatePayload) == 8, "LaptopStatePayload must be 8 bytes");
 static_assert(sizeof(LaptopStatePayload) <= 228, "LaptopStatePayload must fit the inline reliable buffer");
+
+// A portable PC's lid (PortablePcLidState).
+struct PortablePcLidPayload {
+    uint8_t  isOpened;    // 1 -- the lid is open
+    uint8_t  _pad[3];     // 3 -- zeroed
+    uint32_t eid;         // 4 -- the portable PC's element id
+};
+static_assert(sizeof(PortablePcLidPayload) == 8, "PortablePcLidPayload must be 8 bytes");
+static_assert(sizeof(PortablePcLidPayload) <= 256 - 20 - 8, "PortablePcLidPayload must fit one datagram");
 
 // The desk's scalar snapshot (DeskState), host to a joiner with adopt set; receivers write raw and
 // run the desk's own refresh chain.
