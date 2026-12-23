@@ -7,12 +7,15 @@
 #include "fetch_sink.h"
 #include "fetch_table.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"   // the picture drill's reds
 #include "coop/content_budget/content_budget.h"
 #include "coop/content_policy/policy.h"
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/net/bulk/bulk_send.h"
 #include "coop/net/bulk/file_type.h"
 #include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
@@ -35,7 +38,6 @@ KindRows   g_kinds;
 FetchTable g_table;
 FetchServe g_serve;
 FileSink   g_sink{g_table, g_kinds};
-Wire       g_wire;                        // game thread
 coop::net::RefusalTally g_tally{"content_fetch"};   // game thread
 uint32_t   g_published = 0;               // the counts' revision the transfer line was last told
 bool       g_worldListening = false;
@@ -72,9 +74,35 @@ void Publish() {
     }
 }
 
+// ---- the two messages ----
+
+static_assert(static_cast<uint8_t>(DenyWhy::NeverAnnounced) == static_cast<uint8_t>(coop::net::FileDenyWhy::NeverAnnounced) &&
+                  static_cast<uint8_t>(DenyWhy::NoLongerKept) == static_cast<uint8_t>(coop::net::FileDenyWhy::NoLongerKept) &&
+                  static_cast<uint8_t>(DenyWhy::SendFailed) == static_cast<uint8_t>(coop::net::FileDenyWhy::SendFailed) &&
+                  kDenyWhyMax == coop::net::kFileDenyWhyMax,
+              "the wire's reasons are the module's");
+
+// False when the message could not leave: the ask is then tried again.
 bool SendWant(uint8_t kind, const Id& id) {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    return s && g_wire.want && g_wire.want(*s, kind, id);
+    if (!s) return false;
+    coop::net::FileWantPayload p{};
+    static_assert(sizeof(p.id) == kIdBytes);
+    p.kind = kind;
+    std::memcpy(p.id, id.data(), id.size());
+    return s->SendReliable(coop::net::ReliableKind::FileWant, &p, sizeof(p));
+}
+
+// The host will not answer this slot's ask: it is told, so the ask ends (Source's INetChannel::DenyFile, inetchannel.h:48).
+void SendDeny(int slot, uint8_t kind, const Id& id, DenyWhy why) {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected()) return;
+    coop::net::FileDenyPayload p{};
+    static_assert(sizeof(p.id) == kIdBytes);
+    p.kind = kind;
+    std::memcpy(p.id, id.data(), id.size());
+    p.why = static_cast<uint8_t>(why);
+    s->SendReliableToSlot(static_cast<uint8_t>(slot), coop::net::ReliableKind::FileDeny, &p, sizeof(p));
 }
 
 Landed LandProduct(uint8_t kind, const Id& id, void* product) {
@@ -110,10 +138,7 @@ FetchServe::Calls HostCalls() {
         const KindRow* const row = g_kinds.Find(kind);
         return row ? row->bytesOf(id) : Given{};
     };
-    calls.deny = [](int slot, uint8_t kind, const Id& id, DenyWhy why) {
-        coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-        if (s && s->connected() && g_wire.deny) g_wire.deny(*s, slot, kind, id, why);
-    };
+    calls.deny = &SendDeny;
     calls.allows = [](uint64_t nowMs, int slot, uint8_t kind, const Id& id, size_t bytes) {
         return Budget::Allows(nowMs, ItemOf(kind, id), slot, bytes);
     };
@@ -164,10 +189,12 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!B::RegisterType(B::FileSpec(&g_sink))) UE_LOGE("content_fetch: the File type did not register -- no file can cross");
     g_serve.SetCalls(HostCalls());
+    // The picture drill's reds (never set in play), read here on the game thread before the net thread and the worker ask.
+    g_table.SetWantcheckOff(coop::config::ResolveFlag(coop::config_registry::rows::picture_red_wantcheck_off));
+    g_sink.SetIdcheckOff(coop::config::ResolveFlag(coop::config_registry::rows::picture_red_idcheck_off));
+    g_serve.SetMuteDenials(coop::config::ResolveFlag(coop::config_registry::rows::picture_drill_no_deny));
     RunSelftest();
 }
-
-void SetWire(const Wire& wire) { g_wire = wire; }
 
 void Tick() {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
@@ -220,6 +247,12 @@ void OnWant(int slot, uint8_t kind, const Id& id) {
 
 void OnDeny(uint8_t kind, const Id& id, DenyWhy why) {
     if (!g_table.Denied(kind, id, why, coop::net::NowMs())) Note(0, "a denial that finds no ask out");
+}
+
+void NoteWireRefusal(int senderSlot, const char* why) { Note(senderSlot, why); }
+
+Tallies TalliesNow() {
+    return Tallies{g_table.Waiting(), g_table.Outstanding(), g_table.WantsSent(), g_table.DenialsTaken(), g_serve.DenialsOwed()};
 }
 
 bool IsServing(uint8_t kind, const Id& id) { return g_serve.IsServing(kind, id); }

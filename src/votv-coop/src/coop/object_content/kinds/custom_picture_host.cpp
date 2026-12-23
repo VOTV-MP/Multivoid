@@ -634,9 +634,6 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     uses::Move(&p1, khot, gone);
     Release(&p1);
     check(Rows().size() == 1 && Rows()[0].cold && g_known.empty() && BytesOf(hot.row.id), "a key no piece names goes cold: its row and bytes stay");
-    want::OnWant(4, hot.row.id);
-    check(want::ServedQueued(4) == 1, "a Want for a cold id is still answered");
-    want::ClearServed();
     Observe(&p1, -1, names::List::Posters, L"hot.png", R::FName{}, false, anyFile);
     check(!Rows()[0].cold && IsKnown(khot) && g_queue.empty() && BytesOf(hot.row.id), "a re-paint of a cold key warms its row again, with no read");
     Rows()[0].cold = true;
@@ -684,8 +681,8 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
         a.cold = true;
         Rows().push_back(a);
         Offer(a.row.id, blob);
-        want::OnWant(4, a.row.id);
     }
+    SetServingProbe([](const Id&) { return true; });   // every row's bytes are on their way to a slot
     Job capped;
     capped.name = L"capped.png";
     capped.key = KeyOf(capped.list, capped.name);
@@ -695,7 +692,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Announce(capped, res);
     check(Rows().size() == kCacheMax && g_waiting.size() == 1 && !IsKnown(kcapped) && g_waiting[0].name == capped.name,
           "a row refused by the cap while every cold row is served waits for room");
-    want::ClearServed();
+    SetServingProbe(nullptr);
     Clear();
 
     // A name the wire's rules refuse is dropped once and not read again until the next importAssets.

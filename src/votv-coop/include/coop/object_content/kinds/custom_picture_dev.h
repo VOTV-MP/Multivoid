@@ -23,8 +23,8 @@ struct Row {
     uint32_t     bytes = 0;
 };
 
-// The drill's arm and its end: while armed the paint gate keeps its last decision per piece and the lane counts the Wants sent, the
-// denials taken and the client's own picks refused; the readers below say 0 or "none" otherwise. Game thread.
+// The drill's arm and its end: while armed the paint gate keeps its last decision per piece and the lane counts the client's own
+// picks refused; the readers below say 0 or "none" otherwise. The asking's counts are coop/content_fetch's. Game thread.
 void Arm(bool on);
 
 // ---- the lane's events, while armed (the hostile arm judges at them) ----
@@ -73,7 +73,7 @@ bool Gated(void* piece, std::wstring& name);
 // What the gate's PRE last decided for `piece`: "hide", "cancel", "swap", "run" (the body ran untouched) or "none" (not indexed).
 const char* LastGateDecision(void* piece);
 
-// The asks outstanding (sent, not ended), the ids queued and not yet asked, the Wants that left this client, and the host's
+// The asks outstanding (sent, not landed), the files wanted and not yet asked, the Wants that left this client, and the host's
 // denials that ended an ask.
 size_t Outstanding();
 size_t Waiting();

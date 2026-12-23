@@ -1,12 +1,13 @@
 // coop/object_content/kinds/custom_picture_detail.h -- what the custom picture kind's files share (see
-// coop/object_content/kinds/custom_picture.h): the id of a picture, the host's picture table as a client holds it, the table
-// of the asks a client has outstanding, and the textures it holds.
+// coop/object_content/kinds/custom_picture.h): the id of a picture, the host's picture table as a client holds it and the
+// textures it holds.
 // Private to coop/object_content/kinds. Game thread unless a member says otherwise.
 
 #pragma once
 
+#include "coop/content_fetch/content_fetch.h"
+#include "coop/content_policy/content_kind.h"
 #include "coop/net/protocol.h"
-#include "coop/object_content/content_adapter.h"
 #include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/custom_picture_dev.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
@@ -22,19 +23,23 @@
 namespace coop::object_content::custom_picture {
 
 // A picture's id: the SHA-256 of its bytes.
-using Id = std::array<uint8_t, kIdBytes>;
+using Id = coop::content_fetch::Id;
+using coop::content_fetch::kIdBytes;
 
-// The key a stream of the picture is meta-tagged with: the id's first 8 bytes, big-endian (so the 16 hex digits of the key
-// are the first 16 hex digits of the id, and of the `mv_` name a client lists the picture under).
+// The kind's number to coop/content_fetch, on the wire too.
+inline constexpr uint8_t kFileKind = static_cast<uint8_t>(coop::content_policy::Kind::Pictures);
+
+// An id's first 8 bytes.
+using Key = uint64_t;
+
+// The id's first 8 bytes, big-endian: the 16 hex digits of the `mv_` name a client lists the picture under.
 inline Key PrefixOf(const Id& id) {
     Key k = 0;
     for (int i = 0; i < 8; ++i) k = (k << 8) | id[static_cast<size_t>(i)];
     return k;
 }
 
-struct IdHash {
-    size_t operator()(const Id& id) const { return static_cast<size_t>(PrefixOf(id) * 0x9E3779B97F4A7C15ull); }
-};
+using IdHash = coop::content_fetch::IdHash;
 
 // A set of ids: what a probe of references fills once, and is then asked of.
 using IdSet = std::unordered_set<Id, IdHash>;
@@ -56,8 +61,6 @@ void Evicted(const custom_picture::Id& id, bool referenced);
 namespace red {
 bool GateOff();       // custom_picture_gate.cpp: the paint gate neither swaps nor cancels
 bool ReappendOff();   // custom_picture_store.cpp: the importAssets POST does not list the held pictures again
-bool IdcheckOff();    // custom_picture.cpp Format: the SHA-256 of the bytes is not compared with the id asked for
-bool WantcheckOff();  // custom_picture_want.cpp Admit: a stream no ask names is admitted
 void Prime();
 }  // namespace red
 
@@ -132,126 +135,6 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace names
 
-// ---- custom_picture_want: the asks a client has outstanding ----
-namespace want {
-
-// The most asks held at once: an ask is a name the host announced, and a client keeps at most 256 of those.
-inline constexpr size_t kMaxWants = 256;
-
-enum class Added : uint8_t {
-    New,        // the ask is held now
-    Known,      // this id is already asked for, or its bytes are on their way
-    Refused,    // this id is held already, or refused for the session: it is never asked for
-    Collides,   // another id with the same first 8 bytes is asked for, held or refused: the key could not tell them apart
-    Full,       // kMaxWants asks are held
-};
-
-// An ask for `id`, whose bytes the host announced as `bytes` long. The ask ends at End, at the host's denial (Denied), or at a
-// world change: every way the host ends a Want is on the wire. Game thread (it reads the store).
-Added Add(const Id& id, uint32_t bytes);
-
-// NET THREAD, under the receiver's table lock (no log, no engine object): whether a stream tagged `key`, `totalBytes` long,
-// is the answer to an ask not yet answered. If so the ask is CONSUMED (a second stream for it is refused) and `expected`
-// carries the id it asked for, the generation it was asked in and `set`. A stream longer than the host announced is refused
-// and consumes nothing; so is every stream with no ask. Any thread.
-bool Admit(Key key, uint32_t totalBytes, Expected& expected);
-
-// The ask has ended (its picture landed, or its stream failed), unless a world change has ended it already: `generation` is
-// the one the stream was admitted in. The transfer line counts it as done when `landed`, as failed when not.
-void End(const Id& id, uint32_t generation, bool landed);
-
-// The ask was never sent (the Want could not leave): it is forgotten and counted nowhere.
-void Cancel(const Id& id);
-
-// The host denied the Want (PictureDeny): the ask ends the way a cancelled one does (counted nowhere, the outstanding count drops)
-// and the id leaves the queue. True when an ask that had not started streaming was ended; false for an id with no such ask,
-// which the caller tallies. The id stays named: the paint gate may queue it again. Game thread.
-bool Denied(const Id& id);
-
-// The host announced this row again (a joiner's replay, a re-warmed key) while the ask for its id has not started streaming: the
-// Want is sent again, since the first may have been refused or lost (the host's dedupe makes a duplicate free). Game thread.
-void Reask(const Id& id);
-
-// The asks go and what was admitted before is a past generation's (Any thread reads Current): at a world change, and when
-// what the policy lets this client fetch changes. What waits to be asked is the world's alone (ClearQueued).
-void Clear();
-uint32_t Generation();
-bool Current(uint32_t generation);
-
-size_t Count();
-
-// What the drill reads: the Wants that left this client (counted at the send), the host's denials this client took, and the denials
-// the host owes (counted where it decides to send one). Game thread.
-uint32_t WantsSent();
-uint32_t DenialsTaken();
-uint32_t DenialsOwed();
-
-// The streams refused at Admit since the last call, for the lane's refusal tally (game thread). Any thread counts.
-uint32_t TakeRefused();
-// The rule the last of those refusals said (an unasked stream, one longer than announced, a second one for an ask), for the drill's
-// Failed event. Never null.
-const char* LastRefusalRule();
-
-// ---- the client's Wants: paced, parked while the policy does not let a fetch go ----
-
-// A client has at most this many Wants outstanding at once to its host, so at most this many decoded pictures are in flight
-// (about 17 MiB at the largest side), whatever the game thread does (SHEET M1).
-inline constexpr size_t kMaxOutstanding = 4;
-
-// The picture of `id`, `bytes` long, is wanted: queued once, asked for by Pump when the policy lets a fetch go. `Withdraw`
-// takes a queued id back (a row the host replaced). Game thread.
-void Queue(const Id& id, uint32_t bytes);
-void Withdraw(const Id& id);
-size_t Queued();
-
-// Each tick, on a client: while the policy lets a fetch go (MayFetch) and fewer than kMaxOutstanding asks are out, the next
-// queued id is asked of the host. Game thread.
-void Pump();
-
-// The world is gone: what waited to be asked goes too.
-void ClearQueued();
-
-// What the transfer line shows: the ids asked for this session, how many landed and failed, and their announced bytes.
-struct Counts {
-    uint32_t asked = 0;
-    uint32_t landed = 0;
-    uint32_t failed = 0;
-    uint64_t bytesAsked = 0;
-    uint64_t bytesLanded = 0;
-};
-Counts CountsNow();
-
-// ---- the host's answers ----
-
-// At most this many streams of this kind are in flight to one slot, and at most this many Wants wait for one.
-inline constexpr int kStreamsPerSlot = 2;
-inline constexpr size_t kQueuePerSlot = 32;
-
-// A slot may ask for an id it was sent already (it evicted the picture, or switched its policy off and on): the first answer of an
-// id is free, a repeat costs a token from the slot's bucket, kRepeatBurst of them and one back every kRepeatRefillMs.
-inline constexpr uint32_t kRepeatBurst = 8;
-inline constexpr uint64_t kRepeatRefillMs = 30000;
-
-// HOST: slot `slot` asks for `id`. Answered with the bytes the host's cache holds for it, to that slot alone. A Want for an id
-// the host never announced, one past the slot's queue and a repeat with no token left are denied (PictureDeny) and tallied; one
-// queued or in flight already is refused and tallied (its stream answers it). Game thread.
-void OnWant(int slot, const Id& id);
-// HOST: whether any slot's queue or in-flight stream names `id`: its cached bytes are not evicted meanwhile.
-bool IsServing(const Id& id);
-// HOST, each tick: each slot's queue is started, two streams at a time, under the lane's egress budget.
-void ServeTick(uint64_t nowMs);
-// HOST: the slot left: what it was owed and what it was sent go.
-void OnPeerLeft(int slot);
-// HOST: a world change.
-void ClearServed();
-// The Wants waiting for `slot`, and the streams in flight to it.
-size_t ServedQueued(int slot);
-int ServedInFlight(int slot);
-
-void SelfTest(const std::function<void(bool, const char*)>& check);
-
-}  // namespace want
-
 // ---- custom_picture_gate: the paint gate of a client's pieces ----
 namespace gate {
 
@@ -312,6 +195,11 @@ bool IsAnnounced(names::List list, const std::wstring& name);
 bool IdOf(names::List list, const std::wstring& name, Id& out);
 
 // ---- custom_picture_cache holds the announced table and the bytes; custom_picture_host reads and edits them through these ----
+
+// Whether a slot is being served the id, so that its bytes stay (coop/content_fetch's IsServing). The selftests put their
+// own answer in its place; null puts the module's back.
+using ServingFn = bool (*)(const Id& id);
+void SetServingProbe(ServingFn fn);
 
 // One announced picture: its row, the FName its list holds it under, and whether no piece names it (kept for a Want and a
 // re-paint, not sent to a joiner).
@@ -397,22 +285,18 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 // ---- custom_picture_store: the textures a client holds ----
 namespace store {
 
-// The most ids held at once (4 MiB each at the largest side, 128 MiB in all), and the most refused ids remembered: the
-// PictureId row cap. A BOUND, not an invariant: a row replaced by refused ids leaves one tombstone each, so a full table forgets
-// a tombstone no row names first and the oldest only when every one is named.
+// The most ids held at once: 4 MiB each at the largest side, 128 MiB in all.
 inline constexpr size_t kMaxHeld = kMaxHeldPictures;
-inline constexpr size_t kMaxTombstones = 256;
 
 enum class Took : uint8_t {
     Held,      // the texture is rooted and held under its id
     Present,   // the id is held already: nothing changed (the append is idempotent by the full id)
     Full,      // all kMaxHeld ids are referenced by a piece: not held now, and the id stays named (a full store is no refusal)
-    Failed,    // the texture could not be rooted or its name made, or another held or refused id shares its name: refused
+    Failed,    // the texture could not be rooted or its name made, or another held id shares its name: refused
 };
 
 // The made texture `texture` of the picture `id` is rooted against collection and held: the oldest held id no piece
-// references is evicted (off the lists, then unrooted) when kMaxHeld are held. A Failed id is tombstoned; a Full one is not.
-// Game thread.
+// references is evicted (off the lists, then unrooted) when kMaxHeld are held. Game thread.
 Took Take(const Id& id, void* texture);
 
 bool Has(const Id& id);
@@ -423,20 +307,15 @@ void* TextureOf(const Id& id);
 // The FName a held picture is listed under (`mv_<16 hex>`). False when the id is not held.
 bool NameOf(const Id& id, ue_wrap::reflection::FName& out);
 
-// How an id stands against what is held and refused: Held and Refused are that very id; Collides is another id, held or
-// refused, with the same first 8 bytes (the `mv_` name and the stream's key could not tell the two apart).
-enum class Standing : uint8_t { Free, Held, Refused, Collides };
+// How an id stands against what is held: Held is that very id; Collides is another held id with the same first 8 bytes (the
+// `mv_` name could not tell the two apart).
+enum class Standing : uint8_t { Free, Held, Collides };
 Standing StandingOf(const Id& id);
 
 // The held picture is listed in `list`: its texture and its `mv_<16 hex>` name are appended to the game mode's arrays, unless
 // they are there (idempotent), and listed again after every importAssets, which clears them. False when the id is not held
 // or the append did not land.
 bool Enlist(const Id& id, ue_wrap::main_gamemode_pictures::List list);
-
-// An id whose bytes failed or could not be held is refused for the session; at most kMaxTombstones are remembered, one no row
-// names forgotten first, else the oldest.
-void Refuse(const Id& id);
-bool Refused(const Id& id);
 
 // The ids the pieces reference (the paint gate's index), filled once per Take: an id none does is evictable. With no probe set
 // nothing can be known unreferenced, so nothing is evicted (fail closed).
@@ -445,12 +324,12 @@ void SetReferencedProbe(ReferencedFn fn);
 
 size_t HeldCount();
 
-// Every held picture goes off the lists and is unrooted, and its id is named again (a later Want may fetch it); the refused ids
-// stay refused. For a policy that stopped showing pictures. Game thread.
+// Every held picture goes off the lists and is unrooted, and its id is named again (a later ask may fetch it). For a policy
+// that stopped showing pictures. Game thread.
 void DropAll();
 
-// A world change: every held picture is unrooted and dropped and the tombstones go. The game mode that listed them goes
-// with the world, so the lists are not touched.
+// A world change: every held picture is unrooted and dropped. The game mode that listed them goes with the world, so the
+// lists are not touched.
 void Clear();
 
 void SelfTest(const std::function<void(bool, const char*)>& check);

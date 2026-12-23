@@ -169,10 +169,21 @@ every-peer scope): no record writes it but its owner, and the record the host aw
 name the host announced for that piece's list. The shape is MTA's: the server judges a client's change to a synced element and sends
 the authoritative value back when it refuses, and element data reaches a joiner with the entity.
 
+### The bytes [?]
+
+The host encodes the picture of each name its pieces show and announces {list, name, SHA-256, size} (`PictureId`). A client that
+does not hold that id asks for it by its hash through `coop/content_fetch` (`FileWant`; the module keeps at most four asks out over
+all kinds), when the player's custom content choice lets it download. The host answers from memory with a `File` bulk stream or a
+denial (`FileDeny`: never announced, no longer kept, could not send); no ask is sent twice while it has no answer, a repeat of a
+file already sent waits for a token (eight at once, then one per 5 s), and nothing goes from a client to the host. On the client
+the bytes pass the hash, the strict PNG walk, a side of 1 to 1024 and a bounded decode on the bulk worker. Bytes that fail are
+refused for the connection; a transfer that breaks is asked again after 30 s and refused the third time; 256 MB is the most asked
+of one host on one connection.
+
 ### Limits
 
-- Every player is taken to have the same custom picture files: only the name crosses, and a player who lacks the file sees
-  the piece blank.
+- A player who has not said yes to the host's custom content, or whose store of 32 pictures is full of pictures pieces show,
+  keeps the piece's own material [?].
 - A poster on a wall (`poster_C`) is a building piece: its picker is cancelled on a client by the building lane, and on
   0.9.0n its class reads `poster_c`, which the building family does not match, so its record does not reach the clients.
 - A rug laid on the floor (`rug_C`, `rug_c_C`) is no piece any lane carries yet, so its picture is not either.

@@ -125,6 +125,8 @@ void TestFailures(Checker& check) {
         check(!c.t.Denied(kA, b, DenyWhy::SendFailed, c.now), "a denial that finds the stream begun is dropped");
         c.t.Aborted(c.stream, false, c.now);
         check(c.Said(n < 3 ? Told::Retried : Told::Refused, n < 3 ? rule::kBroken : rule::kThird) == 1, "a broken stream is a fault");
+        check(c.t.Denied(kA, b, DenyWhy::SendFailed, c.now) && c.t.OwnEndDenials() == static_cast<uint32_t>(n),
+              "the denial a broken stream draws is expected, and counted");
         c.now += FetchTable::kRetryMs;
     }
     check(c.t.Refused(kA, b) && c.t.Entries() == 0, "the third broken stream refuses the id");
@@ -132,7 +134,10 @@ void TestFailures(Checker& check) {
     for (int delta = -1; delta <= 1; delta += 2) {
         const Id s = Mk(static_cast<uint16_t>(20 + delta));
         check(c.Ask(s) && !c.Admit(s, kSize + delta), "a stream one byte off the announced size is refused at its Begin");
-        check(!c.t.Denied(kA, s, DenyWhy::SendFailed, c.now), "its ask has had its answer");
+        const uint32_t taken = c.t.DenialsTaken();
+        check(c.t.Denied(kA, s, DenyWhy::SendFailed, c.now) && !c.t.Denied(kA, s, DenyWhy::SendFailed, c.now) &&
+                  c.t.DenialsTaken() == taken,
+              "the host's denial of a stream this peer refused ends no ask, and is expected once");
         check(c.Said(Told::Refused, rule::kSize) == 1 && c.t.Refused(kA, s) && c.t.Outstanding() == 0 && c.t.Records() == 0,
               "and the id is refused at the next Collect");
     }
@@ -155,6 +160,17 @@ void TestFailures(Checker& check) {
     check(c.Ask(x) && c.Admit(x) && !c.Admit(x) && c.Said(Told::Unasked, rule::kSecond) == 1, "a second stream for one ask is refused");
     c.t.Aborted(c.stream, false, c.now);
     check(c.t.Outstanding() == 1 && c.t.Records() == 1, "and its end touches no living ask");
+
+    const Id y = Mk(33);
+    check(c.Ask(y) && c.Admit(y), "a stream admitted before the world changes");
+    c.t.WorldChange();
+    check(!c.t.Arrived(c.stream, Product()) && c.t.Denied(kA, y, DenyWhy::SendFailed, c.now),
+          "a stream of the world gone ends refused, and its denial is expected with no new ask");
+
+    c.t.SetWantcheckOff(true);
+    check(c.Admit(Mk(98)) && c.t.Arrived(c.stream, Product()) && c.Said(Told::Refused, rule::kAdmittedUnasked) == 1 &&
+              c.t.Entries() == 0,
+          "with the red a stream no ask names is admitted, lands nowhere and is told");
 }
 
 // ---- the bounds ----

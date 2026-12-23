@@ -229,7 +229,7 @@ private:
     std::atomic<bool>     resultsPending_{false};
 };
 
-// The sender the session runs: the customers call these (the Save from its pump, the drills, later the pictures).
+// The sender the session runs: the customers call these (the Save from its pump, the drills, drawings and files of custom content).
 void SetCurrentSender(BulkSender* sender);
 Handle Send(int slot, TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts = {});
 std::vector<Handle> SendToReady(TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts = {});

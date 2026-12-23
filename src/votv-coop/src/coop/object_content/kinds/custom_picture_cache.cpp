@@ -1,5 +1,5 @@
 // coop/object_content/kinds/custom_picture_cache.cpp -- the host's announce cache (see coop/object_content/kinds/custom_picture.h,
-// custom_picture_host.cpp): the picture table as announced, and the encoded bytes a client's Want is answered from.
+// custom_picture_host.cpp): the picture table as announced, and the encoded bytes a client's ask is answered from.
 //
 // The bytes are kept for at most kCacheMax ids. Past it the oldest COLD entry (no warm row names it) goes with its cold rows, a warm
 // one only when every entry is warm, and never bytes a slot's queue or stream names (MTA keeps a file's checksum for the resource's
@@ -22,6 +22,9 @@ namespace {
 std::vector<std::pair<Id, BytesPtr>> g_cache;   // oldest first
 std::vector<Announced>               g_rows;    // the picture table, as announced, oldest first
 
+bool ServedNow(const Id& id) { return coop::content_fetch::IsServing(kFileKind, id); }
+ServingFn g_serving = &ServedNow;   // the selftests put their own answer in its place
+
 wchar_t Lower(wchar_t c) { return c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + (L'a' - L'A')) : c; }
 
 // Whether a warm row names the id: a cached entry no warm row names is cold.
@@ -38,6 +41,8 @@ std::wstring KeyOf(names::List list, const std::wstring& name) {
 }
 
 std::vector<Announced>& Rows() { return g_rows; }
+
+void SetServingProbe(ServingFn fn) { g_serving = fn ? fn : &ServedNow; }
 
 void EraseCache(const Id& id) {
     for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {
@@ -72,7 +77,7 @@ bool EvictColdRow() {
         if (!a.cold) continue;
         const Id id = a.row.id;
         const auto named = std::count_if(g_rows.begin(), g_rows.end(), [&id](const Announced& o) { return o.row.id == id; });
-        if (named == 1 && want::IsServing(id)) continue;
+        if (named == 1 && g_serving(id)) continue;
         const std::wstring key = a.key;   // a copy: the erase ends the row it came from
         EraseRow(key);
         DrainWaiting();
@@ -93,9 +98,9 @@ void Offer(const Id& id, BytesPtr bytes) {
     if (g_cache.size() >= kCacheMax) {
         auto victim = g_cache.end();
         for (auto it = g_cache.begin(); it != g_cache.end() && victim == g_cache.end(); ++it)
-            if (!IdWarm(it->first) && !want::IsServing(it->first)) victim = it;
+            if (!IdWarm(it->first) && !g_serving(it->first)) victim = it;
         for (auto it = g_cache.begin(); it != g_cache.end() && victim == g_cache.end(); ++it)
-            if (!want::IsServing(it->first)) victim = it;
+            if (!g_serving(it->first)) victim = it;
         if (victim != g_cache.end()) {
             const Id gone = victim->first;
             g_cache.erase(victim);
@@ -156,8 +161,8 @@ void SelfTestCache(const std::function<void(bool, const char*)>& check) {
     Clear();
     check(Cached() == 0, "a world change empties the cache");
 
-    ue_wrap::log::Capture held;   // the Want below is answered for a slot with no session: its warnings say so on purpose
-    // The cache drops cold entries first, oldest first, a warm one only when every entry is warm, and never bytes a Want waits for.
+    // The cache drops cold entries first, oldest first, a warm one only when every entry is warm, and never bytes a slot is being
+    // served.
     for (size_t i = 0; i < kCacheMax; ++i) {
         Announced a;
         a.row.list = names::List::Posters;
@@ -178,10 +183,10 @@ void SelfTestCache(const std::function<void(bool, const char*)>& check) {
     extra.row.id = idOf(100);
     g_rows.push_back(extra);
     g_rows[0].cold = true;
-    want::OnWant(4, idOf(1));
+    SetServingProbe([](const Id& id) { return id[0] == 1 && id[1] == 0; });   // idOf(1) is being served
     Offer(idOf(101), blob);
-    check(BytesOf(idOf(1)) && !BytesOf(idOf(2)), "bytes a slot's queue names are not dropped: the oldest unserved entry goes");
-    want::ClearServed();
+    check(BytesOf(idOf(1)) && !BytesOf(idOf(2)), "bytes a slot is being served are not dropped: the oldest unserved entry goes");
+    SetServingProbe(nullptr);
     Clear();
 }
 

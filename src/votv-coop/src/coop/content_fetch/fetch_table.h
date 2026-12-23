@@ -43,6 +43,7 @@ inline constexpr const char* kNeverAnnounced = "the host denied a Want: it never
 inline constexpr const char* kNoLongerKept = "the host denied a Want: it no longer keeps the file";
 inline constexpr const char* kSendFailed = "the host denied a Want: it could not send the stream";
 inline constexpr const char* kKindRefused = "the kind refused to take the file";
+inline constexpr const char* kAdmittedUnasked = "a stream no ask of this peer's answers was admitted";   // under the red
 }  // namespace rule
 
 struct Event {
@@ -64,6 +65,7 @@ public:
     static constexpr uint32_t kChargeLeast = 64u << 10;
     static constexpr uint64_t kSendRetryMs = 250;
     static constexpr uint32_t kNotesPerTick = 64;
+    static constexpr size_t   kOwnEndsKept = 16;       // streams this peer ended whose denial is still to come
 
     using SendWant = std::function<bool(uint8_t kind, const Id& id)>;
     using LandFn = std::function<Landed(uint8_t kind, const Id& id, void* product)>;
@@ -83,7 +85,8 @@ public:
     // ---- the asks (game thread) ----
     // Sends the oldest waiting ids that may go, while a slot is free.
     void Pump(uint64_t nowMs, Gates gates, const SendWant& send);
-    // False: no ask of that id was out (its stream had begun, or a world change).
+    // False: no ask of that id was out (its stream had begun, or a world change) and this peer ended no stream of it. The
+    // host answers a stream this peer refused or broke with "could not send": that one is expected, and only counted.
     bool Denied(uint8_t kind, const Id& id, DenyWhy why, uint64_t nowMs);
 
     // ---- a stream, named by (connection, id) ----
@@ -117,6 +120,7 @@ public:
     uint64_t Charged() const;
     uint32_t WantsSent() const;
     uint32_t DenialsTaken() const;
+    uint32_t OwnEndDenials() const;   // denials that met a stream this peer had ended and found no ask out
 
 private:
     enum class State : uint8_t { Waiting, Asked, Ready, NoRoom, Denied };
@@ -155,6 +159,8 @@ private:
     uint8_t* FaultsOf_(const FileKey& key);
     void Event_(const FileKey& key, Told what, const char* why);
     void NoteUnasked_(uint8_t kind, const Id& id, const char* why);
+    void NoteOwnEnd_(const FileKey& key);
+    bool TakeOwnEnd_(const FileKey& key);
     void Settle_();
     void ClearWorld_();
     Entries_::iterator Oldest_(State state, const std::function<bool(const FileKey&, const Entry&)>& fits);
@@ -181,6 +187,9 @@ private:
     uint32_t countsRevision_ = 0;
     uint32_t wantsSent_ = 0;
     uint32_t denialsTaken_ = 0;
+    uint32_t ownEndDenials_ = 0;
+    std::pair<FileKey, bool> ownEnds_[kOwnEndsKept];   // a ring; true while the denial is still to come
+    size_t   ownEndAt_ = 0;
     size_t   waiting_ = 0;
     size_t   held_ = 0;    // Asked and Ready
     size_t   ready_ = 0;

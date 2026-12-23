@@ -194,8 +194,8 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // SoundAt is not relayable: a client's sound is an ask the host judges (sound_judge), and the host sends the sound
     // itself to every client but the asker.
     // PictureId is not relayable: the host's picture table is the host's alone, and a client's copy is refused at the host's
-    // receive edge. PictureWant likewise: it is addressed to the host, which answers the sender's slot alone.
-    // PictureDeny likewise: the host's answer to one slot's Want, refused at a client's receive edge as an authored kind.
+    // receive edge. FileWant likewise: it is addressed to the host, which answers the sender's slot alone.
+    // FileDeny likewise: the host's answer to one slot's Want, refused at a client's receive edge as an authored kind.
     // WindowDraw likewise: the host's numbered draw of its window, refused at a client's receive edge as an authored kind.
     // WindowWant likewise: it is addressed to the host, which answers the sender's slot alone.
     case ReliableKind::DeskLogLine:     // producer-symmetric
@@ -259,7 +259,7 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // BuryState stays gated: its rows name mounds and holes of a world the joiner has only once it is up, and the slot's drain starts at
     // its world-ready edge.
     // PictureId stays gated: a joiner is sent the host's rows at its world-ready, never while it loads (a row names pieces
-    // of a world that is not there yet). PictureWant needs the rows, so it is gated the same way, and PictureDeny answers it.
+    // of a world that is not there yet). FileWant needs the rows, so it is gated the same way, and FileDeny answers it.
     // WindowDraw stays gated: a draw lands on a window the joiner has only once its world is up, and the window's picture, which
     // carries the stream position the draws are held against, is sent to the slot at its world-ready edge.
     // MuteNotice stays gated: a muted joiner is told once its world is up.

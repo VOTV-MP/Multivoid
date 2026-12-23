@@ -119,7 +119,7 @@ void Tick() {
     const uint64_t now = coop::net::NowMs();
     whiteboard::Tick(now);
     paper_drawable::Tick(now);
-    custom_picture::Tick(now);
+    custom_picture::Tick();
     window_grime::Tick(now);
     detail::sink::DrainStrikes();
     detail::sink::FlushTally(now);

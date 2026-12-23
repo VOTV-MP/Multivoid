@@ -19,7 +19,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/object_content/content_dev.h"
-#include "coop/object_content/kinds/custom_picture.h"   // OnPeerLeft
+#include "coop/object_content/kinds/custom_picture.h"   // OnPeerWorldReady
 #include "coop/object_content/kinds/window_grime.h"     // OnPeerWorldReady: the window's picture is owed every joiner
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"
@@ -369,7 +369,6 @@ void NoteStaleJoin(int slot) {
 }
 
 void OnPeerLeft(int slot) {
-    custom_picture::OnPeerLeft(slot);
     window_grime::OnPeerLeft(slot);   // its ask pacing and a picture it was still owed
     detail::join::ClearSlot(slot);
     detail::state::ForgetSnapshot(slot);

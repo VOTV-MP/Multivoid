@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 374;
+inline constexpr uint16_t kProtocolVersion = 375;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1798,17 +1798,16 @@ enum class ReliableKind : uint16_t {
     // most 256 rows. Host authored: a client's copy is refused at the host's receive edge; never relayed. Late join: the
     // rows are the answer. PictureIdPayload.
     PictureId = 442,
-    // CLIENT->HOST: the id of a picture the client lacks and asks for; the host answers with its bytes on the Picture
-    // bulk type, kind 4, to that slot alone, a Want for an id already queued or in flight for the slot refused, two streams in flight and 32 waiting per slot
-    // (coop/object_content/kinds/custom_picture_want). A client has at most 4 outstanding. Never relayed; not pre-world.
-    // PictureWantPayload.
-    PictureWant = 443,
-    // HOST->ONE CLIENT: the host will not answer that client's PictureWant (never announced, no longer kept, its queue full, the
-    // sender could not start, or a repeat past the slot's bucket), with the id and why (PictureDenyWhy). The client ends the ask
-    // and takes the id back out of its queue; the id stays named, so a later paint may ask again. Source's INetChannel::DenyFile
-    // (inetchannel.h:48), delivered as FileDenied (inetmsghandler.h:41) beside FileReceived. Host authored: a client's copy is refused
-    // at the host's receive edge; never relayed; not pre-world. PictureDenyPayload.
-    PictureDeny = 444,
+    // CLIENT->HOST: a file of custom content the client lacks and asks for, by its kind and its SHA-256; the host answers with
+    // its bytes on the File bulk type, to that slot alone, or denies it. A second ask for a file queued or on its way to the
+    // slot, one past the slot's 32 waiting and one of an unknown kind are dropped (coop/content_fetch). A client has at most 4
+    // outstanding. Never relayed; not pre-world. FileWantPayload.
+    FileWant = 443,
+    // HOST->ONE CLIENT: the host will not answer that client's FileWant (never announced, no longer kept, or the sender could
+    // not send it), with the file and why (FileDenyWhy). Source's INetChannel::DenyFile (inetchannel.h:48), delivered as
+    // FileDenied (inetmsghandler.h:41) beside FileReceived. Host authored: a client's copy is refused at the host's receive
+    // edge; never relayed; not pre-world. FileDenyPayload.
+    FileDeny = 444,
     // HOST->CLIENTS: one draw on the bay window's dirt render target, numbered in the host's order (WindowDrawPayload): the dirt
     // splotch the host's timer rolls, a dab of any sponge the host's window took (held, thrown or a client's, replayed there), each
     // carrying the draw's own place, size, rotation and brush scalars. A client draws it in seq order inside the window's canvas
@@ -6315,28 +6314,28 @@ struct PictureIdPayload {
 static_assert(sizeof(PictureIdPayload) == 157, "PictureIdPayload must be 157 bytes");
 static_assert(sizeof(PictureIdPayload) <= 256 - 20 - 8, "PictureIdPayload must fit in one reliable datagram");
 
-// PictureWant: the picture of an id the host announced, by that id alone.
-struct PictureWantPayload {
+// FileWant: a file the host announced, by the number of the kind it is wanted as and its SHA-256.
+struct FileWantPayload {
+    uint8_t kind;   // a content kind's number (coop/content_policy/content_kind.h)
     uint8_t id[32];
 };
-static_assert(sizeof(PictureWantPayload) == 32, "PictureWantPayload must be 32 bytes");
+static_assert(sizeof(FileWantPayload) == 33, "FileWantPayload must be 33 bytes");
 
-// Why the host denies a PictureWant (PictureDeny).
-enum class PictureDenyWhy : uint8_t {
-    NotAnnounced = 0,   // the host never announced the id
-    NoLongerKept = 1,   // it did, and its bytes are gone
-    QueueFull = 2,      // the slot's queue of Wants is full
-    SendFailed = 3,     // the sender could not start the stream
-    Repeat = 4,         // a repeat Want and the slot's bucket of repeats is empty
+// Why the host denies a FileWant (FileDeny).
+enum class FileDenyWhy : uint8_t {
+    NeverAnnounced = 0,   // the host does not give the id out
+    NoLongerKept = 1,     // it did when the ask was queued, and its bytes are gone
+    SendFailed = 2,       // the stream could not start, or ended undelivered
 };
-inline constexpr uint8_t kPictureDenyWhyMax = static_cast<uint8_t>(PictureDenyWhy::Repeat);
+inline constexpr uint8_t kFileDenyWhyMax = static_cast<uint8_t>(FileDenyWhy::SendFailed);
 
-// PictureDeny: the id of a Want the host will not answer, and why.
-struct PictureDenyPayload {
+// FileDeny: the file of a Want the host will not answer, and why.
+struct FileDenyPayload {
+    uint8_t kind;
     uint8_t id[32];
-    uint8_t why;   // a PictureDenyWhy, 0..kPictureDenyWhyMax
+    uint8_t why;   // a FileDenyWhy, 0..kFileDenyWhyMax
 };
-static_assert(sizeof(PictureDenyPayload) == 33, "PictureDenyPayload must be 33 bytes");
+static_assert(sizeof(FileDenyPayload) == 34, "FileDenyPayload must be 34 bytes");
 
 #pragma pack(pop)
 

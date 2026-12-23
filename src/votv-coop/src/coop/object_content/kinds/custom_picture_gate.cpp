@@ -128,6 +128,24 @@ bool Unwind(std::vector<Frame>& frames, void* obj, Frame& out, const std::functi
     return true;
 }
 
+// A piece let (`list`, `name`) go. When that was the last reference to a held picture, the store can evict it, so one that
+// found no room may try again. Called after the index says so.
+void LetGo(names::List list, const std::wstring& name) {
+    if (store::HeldCount() < store::kMaxHeld) return;   // only a full store leaves one waiting
+    names::Row row;
+    if (name.empty() || !names::Find(list, name, row) || !store::Has(row.id)) return;
+    IdSet named;
+    Referenced(named);
+    if (named.count(row.id) == 0) coop::content_fetch::RoomCame(kFileKind);
+}
+
+void Drop(std::unordered_map<void*, Entry>::iterator it) {
+    const names::List list = it->second.list;
+    const std::wstring name = std::move(it->second.name);
+    g_index.erase(it);
+    LetGo(list, name);
+}
+
 // ---- the watch ----
 
 // Pieces are gated on a client in a session, and nowhere else.
@@ -204,16 +222,22 @@ SG::Verdict OnPre(const SG::Call& c) {
             Entry& e = g_index[c.object];
             entry = &e;
             e.piece = f.piece;
+            const bool renamed = !e.name.empty() && (e.list != list || e.name != name);
+            const names::List was = e.list;
+            const std::wstring wasName = renamed ? std::move(e.name) : std::wstring();
             e.list = list;
             e.name = name;
             e.index = R::InternalIndexOf(c.object);
+            if (renamed) LetGo(was, wasName);
             if (!name.empty() && names::Find(list, name, row)) {
                 s.held = store::Has(row.id);
-                if (!s.held && !store::Refused(row.id)) want::Queue(row.id, row.bytes);   // named and not held (a join, an eviction)
+                // Named and not held (a join, an eviction): wanted. Free to repeat at every paint.
+                if (!s.held && store::StandingOf(row.id) == store::Standing::Free)
+                    coop::content_fetch::Need(kFileKind, row.id, row.bytes);
             }
         }
-    } else {
-        g_index.erase(c.object);   // a piece showing the game's own picture holds none of the host's
+    } else if (const auto it = g_index.find(c.object); it != g_index.end()) {
+        Drop(it);   // a piece showing the game's own picture holds none of the host's
     }
     const Plan plan = Decide(s);
     const bool record = entry && g_drillArmed;   // the drill's reading of the decision: kept only while it is armed
@@ -258,7 +282,7 @@ void OnDeleted(void*, void* obj, void* cls, int32_t index) {
     if (g_index.empty()) return;
     const auto it = g_index.find(obj);
     if (it == g_index.end() || it->second.index != index || !OI::IsDeadTenant(obj, index, cls)) return;
-    g_index.erase(it);
+    Drop(it);
 }
 
 void EnsureInstalled() {

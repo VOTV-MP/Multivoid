@@ -56,9 +56,9 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
         }
         const Waiting next = *pick;
         const Given given = calls_.bytesOf(next.file.kind, next.file.id);
-        if (!given.bytes) {
+        if (!given.bytes) {   // it was queued because the kind had bytes for it
             s.queue.erase(pick);
-            Deny_(slot, next.file, given.source == Source::NeverAnnounced ? DenyWhy::NeverAnnounced : DenyWhy::NoLongerKept);
+            Deny_(slot, next.file, DenyWhy::NoLongerKept);
             continue;
         }
         if (!calls_.allows(nowMs, slot, next.file.kind, next.file.id, given.bytes->size())) return;

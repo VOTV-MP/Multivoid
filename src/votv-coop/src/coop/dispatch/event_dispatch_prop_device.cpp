@@ -1,16 +1,18 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
-// (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), the host's picture table (PictureId, PictureWant, PictureDeny), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), the host's
+// picture table (PictureId), a file of custom content asked for and denied (FileWant, FileDeny), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash: FileWant, FileDeny
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
-#include "coop/object_content/kinds/custom_picture.h"        // the host's picture table: PictureId, PictureWant, PictureDeny
+#include "coop/object_content/kinds/custom_picture.h"        // the host's picture table: PictureId
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -186,32 +188,36 @@ bool HandlePropDeviceEvent(net::Session& session,
         ::coop::object_content::custom_picture::OnPictureId(p);
         break;
     }
-    case net::ReliableKind::PictureWant: {
-        // CLIENT->HOST (coop/object_content/kinds/custom_picture_want). Exact length; any 32 bytes are an id, and an id the host
-        // never announced is denied and tallied by the table that answers it. A wrong way or length is dropped and tallied.
-        net::PictureWantPayload p{};
+    case net::ReliableKind::FileWant: {
+        // CLIENT->HOST (coop/content_fetch). Exact length; any kind and any 32 bytes: a kind nobody registered is dropped and an
+        // id the host does not give out is denied, both tallied by the module. A wrong way or length is dropped and tallied.
+        net::FileWantPayload p{};
         if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
-            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture Want the wrong way or of the wrong length");
+            ::coop::content_fetch::NoteWireRefusal(msg.senderPeerSlot, "a file Want the wrong way or of the wrong length");
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::object_content::custom_picture::OnPictureWant(msg.senderPeerSlot, p);
+        ::coop::content_fetch::Id id{};
+        std::memcpy(id.data(), p.id, id.size());
+        ::coop::content_fetch::OnWant(msg.senderPeerSlot, p.kind, id);
         break;
     }
-    case net::ReliableKind::PictureDeny: {
-        // HOST->ONE CLIENT (coop/object_content/kinds/custom_picture_want). Exact length; `why` is one of the five reasons. An id the
-        // client has no ask for is dropped and tallied by the table that ends the ask; a wrong way, length or reason likewise.
-        net::PictureDenyPayload p{};
+    case net::ReliableKind::FileDeny: {
+        // HOST->ONE CLIENT (coop/content_fetch). Exact length; `why` is one of the three reasons. A file the client has no ask
+        // for is tallied by the module that ends the ask; a wrong way, length or reason here.
+        net::FileDenyPayload p{};
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p)) {
-            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture denial the wrong way or of the wrong length");
+            ::coop::content_fetch::NoteWireRefusal(msg.senderPeerSlot, "a file denial the wrong way or of the wrong length");
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.why > net::kPictureDenyWhyMax) {
-            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture denial of an unknown reason");
+        if (p.why > net::kFileDenyWhyMax) {
+            ::coop::content_fetch::NoteWireRefusal(msg.senderPeerSlot, "a file denial of an unknown reason");
             break;
         }
-        ::coop::object_content::custom_picture::OnPictureDeny(p);
+        ::coop::content_fetch::Id id{};
+        std::memcpy(id.data(), p.id, id.size());
+        ::coop::content_fetch::OnDeny(p.kind, id, static_cast<::coop::content_fetch::DenyWhy>(p.why));
         break;
     }
     case net::ReliableKind::RoombaState:

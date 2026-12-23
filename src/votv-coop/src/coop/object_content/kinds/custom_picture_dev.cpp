@@ -1,5 +1,6 @@
 // coop/object_content/kinds/custom_picture_dev.cpp -- see coop/object_content/kinds/custom_picture_dev.h. Reads of the kind's own
-// tables for the [dev] picture drill, its event watcher, and the drill's four reds (the knobs that disable one client check each).
+// tables for the [dev] picture drill, its event watcher, and the drill's two reds of this kind (the knobs that disable one client
+// check each; the asking's three are read by coop/content_fetch).
 
 #include "coop/object_content/kinds/custom_picture_dev.h"
 
@@ -7,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/content_fetch/content_fetch.h"   // the asking's counts
 
 #include <algorithm>
 #include <tuple>
@@ -15,7 +17,7 @@
 namespace coop::object_content::custom_picture::dev {
 namespace {
 
-static_assert(std::tuple_size<Id>::value == kIdBytes, "the drill's id is the kind's id");
+static_assert(std::tuple_size<Id>::value == coop::content_fetch::kIdBytes, "the drill's id is the kind's id");
 
 bool ListOf(uint8_t list, names::List& out) {
     if (list >= ue_wrap::main_gamemode_pictures::kListCount) return false;
@@ -126,10 +128,10 @@ const char* LastGateDecision(void* piece) {
     return "none";
 }
 
-size_t Outstanding() { return want::Count(); }
-size_t Waiting() { return want::Queued(); }
-uint32_t WantsSent() { return want::WantsSent(); }
-uint32_t DenialsTaken() { return want::DenialsTaken(); }
+size_t Outstanding() { return coop::content_fetch::TalliesNow().outstanding; }
+size_t Waiting() { return coop::content_fetch::TalliesNow().waiting; }
+uint32_t WantsSent() { return coop::content_fetch::TalliesNow().wantsSent; }
+uint32_t DenialsTaken() { return coop::content_fetch::TalliesNow().denialsTaken; }
 
 bool Announced(uint8_t list, const std::wstring& name) {
     names::List l = names::List::Posters;
@@ -144,7 +146,7 @@ bool AnnouncedId(uint8_t list, const std::wstring& name, Id& out) {
     return true;
 }
 
-uint32_t DenialsOwed() { return want::DenialsOwed(); }
+uint32_t DenialsOwed() { return coop::content_fetch::TalliesNow().denialsOwed; }
 
 }  // namespace coop::object_content::custom_picture::dev
 
@@ -160,21 +162,9 @@ bool ReappendOff() {
     return s;
 }
 
-bool IdcheckOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_idcheck_off);
-    return s;
-}
-
-bool WantcheckOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_wantcheck_off);
-    return s;
-}
-
 void Prime() {
     (void)GateOff();
     (void)ReappendOff();
-    (void)IdcheckOff();
-    (void)WantcheckOff();
 }
 
 }  // namespace coop::object_content::custom_picture::red

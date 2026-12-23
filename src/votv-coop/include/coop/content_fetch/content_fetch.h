@@ -16,6 +16,7 @@
 
 #include "coop/content_fetch/fetch_types.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net {
@@ -24,19 +25,11 @@ class Session;
 
 namespace coop::content_fetch {
 
-// How the two messages leave: a client's ask to the host, and the host's denial to one slot. With none set nothing is
-// asked. `want` answers false when the message could not leave.
-struct Wire {
-    bool (*want)(coop::net::Session& session, uint8_t kind, const Id& id) = nullptr;
-    void (*deny)(coop::net::Session& session, int slot, uint8_t kind, const Id& id, DenyWhy why) = nullptr;
-};
-
 // ---- the module's life ----
 
 // Once per kind, at boot, before any session.
 void Register(const KindRow& row);
 void Install(coop::net::Session* session);
-void SetWire(const Wire& wire);
 // Each tick, after the bulk transfer's drain: what ended is told, the asks go out, one product lands, the host serves.
 void Tick();
 void OnPeerLeft(int slot);
@@ -60,6 +53,20 @@ Counts CountsOf(uint8_t kind);
 
 void OnWant(int slot, uint8_t kind, const Id& id);   // host
 void OnDeny(uint8_t kind, const Id& id, DenyWhy why);   // client
+// A FileWant or FileDeny dropped at the dispatcher (the wrong way, length or reason), for the module's tally. `why` is a
+// static string.
+void NoteWireRefusal(int senderSlot, const char* why);
+
+// ---- what the picture drill's judge reads, over all kinds ----
+
+struct Tallies {
+    size_t   waiting = 0;        // wanted, no ask out
+    size_t   outstanding = 0;    // asked and not landed
+    uint32_t wantsSent = 0;
+    uint32_t denialsTaken = 0;   // denials that ended an ask
+    uint32_t denialsOwed = 0;    // host: denials decided, sent or not
+};
+Tallies TalliesNow();
 
 // ---- the host ----
 

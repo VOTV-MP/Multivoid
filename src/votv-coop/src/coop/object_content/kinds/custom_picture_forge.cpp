@@ -15,6 +15,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/bulk/bulk_send.h"
+#include "coop/net/bulk/file_type.h"
 #include "coop/net/crc32.h"
 #include "coop/net/session.h"
 #include "coop/net/sha256.h"
@@ -130,14 +132,18 @@ void SendPayload(const names::Row& r) {
     s->SendReliable(coop::net::ReliableKind::PictureId, &p, sizeof(p));
 }
 
-// The picture streamed with no ask: to `slot`, or to every client that is ready.
+// The picture streamed with no ask, as type File: to `slot`, or to every client that is ready.
 void StreamUnasked(const names::Row& row, const BytesPtr& bytes, int slot) {
     coop::net::Session* const s = D::Sess();
     if (!s) return;
-    const D::BoardKey board{kKind, PrefixOf(row.id)};
+    coop::net::bulk::FileMeta meta;
+    meta.kind = kFileKind;
+    std::memcpy(meta.id, row.id.data(), row.id.size());
+    uint8_t wire[coop::net::bulk::kMetaBytes];
+    coop::net::bulk::EncodeFileMeta(meta, wire);
     for (int to = 1; to < coop::players::kMaxPeers; ++to) {
         if (slot >= 1 ? to != slot : !s->IsSlotReady(to)) continue;
-        D::send::SendTo(to, board, 0, bytes, [](coop::net::bulk::Handle, const coop::net::bulk::SendStatus&) {});
+        coop::net::bulk::Send(to, coop::net::bulk::kTypeFile, wire, bytes);
     }
 }
 

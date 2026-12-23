@@ -49,6 +49,24 @@ names::Row* FindRow(names::List list, const std::wstring& name) {
         if (r.list == list && SameName(r.name, name)) return &r;
     return nullptr;
 }
+
+// The host names a picture: asked of it when the store neither holds the id nor has it collide.
+void Announce(const names::Row& row) {
+    switch (store::StandingOf(row.id)) {
+    case store::Standing::Free: coop::content_fetch::Announced(kFileKind, row.id, row.bytes); break;
+    case store::Standing::Held: break;
+    case store::Standing::Collides:
+        NoteRefusal(0, "a picture whose id shares its first 8 bytes with one this client holds");
+        break;
+    }
+}
+
+// The table no longer names `id`: it is not wanted if it was waiting to be asked, and a held one became evictable.
+void Unname(const Id& id) {
+    if (names::IdListed(id)) return;
+    coop::content_fetch::Forget(kFileKind, id);
+    if (store::Has(id)) coop::content_fetch::RoomCame(kFileKind);
+}
 }  // namespace
 
 namespace names {
@@ -294,9 +312,8 @@ void OnPictureId(const PictureIdPayload& p) {
     }
     Id old{}, gone{};
     const names::Took took = names::Take(row, &old, &Referenced, &gone);
-    // A picture the table no longer names is not wanted any more if it was waiting to be asked.
-    if (took == names::Took::Replaced && old != row.id && !names::IdListed(old)) want::Withdraw(old);
-    if (took == names::Took::Evicted && !names::IdListed(gone)) want::Withdraw(gone);
+    if (took == names::Took::Replaced && old != row.id) Unname(old);
+    if (took == names::Took::Evicted) Unname(gone);
     switch (took) {
     case names::Took::Replaced:
     case names::Took::Evicted:
@@ -304,12 +321,12 @@ void OnPictureId(const PictureIdPayload& p) {
         UE_LOGI("custom_picture: the host's table now holds '%s' (list %u, %u bytes)", ue_wrap::log::Text(row.name).c_str(),
                 static_cast<unsigned>(row.list), row.bytes);
         coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
-        want::Queue(row.id, row.bytes);   // asked for when the policy lets a fetch go
+        Announce(row);
         // A picture already held under another name (the same bytes, one id) never lands again, so the pieces that painted before
         // this row came, and kept their material (the gate's Cancel), are repainted now.
         if (store::Has(row.id)) gate::OnLanded(row.id);
         break;
-    case names::Took::Same: want::Reask(row.id); break;   // an ask not streaming yet may have been refused or lost: ask again
+    case names::Took::Same: Announce(row); break;   // named again: a denied ask opens
     case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds, every one referenced by a piece"); break;
     case names::Took::Collides: NoteRefusal(0, "a picture table row whose id shares its first 8 bytes with another row's"); break;
     }
