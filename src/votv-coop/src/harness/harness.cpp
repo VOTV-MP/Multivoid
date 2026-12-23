@@ -19,7 +19,6 @@
 #include "harness/harness_diag.h"
 #include "harness/screenshot.h"
 #include "coop/dev/drill_cursor.h"
-#include "coop/dev/freecam.h"
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
 #include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
@@ -559,10 +558,6 @@ void Start() {
     // entered a world and spoken the verb this seam listens for; a host that missed it scanned
     // every UObject once a second for the whole session.
     coop::input::input_owner::Init();
-
-    // The dev free camera: HOME toggles it under [dev] freecam=1, and the Tools window's Myself tab
-    // toggles it; a no-op at boot otherwise.
-    coop::dev::freecam::Init();
 
     // The drills' pointer detours (a no-op unless [dev] drill_cursor=1), at boot: a detour goes in with every thread of the
     // process stopped, which has taken up to 18 s, and inside a session that drops the connection.

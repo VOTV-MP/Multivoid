@@ -374,7 +374,7 @@ void EnsureBindsLoaded() {
         namespace CR = coop::config_registry;
         for (const CR::StringRow* row : {&CR::rows::voice_ptt_key, &CR::rows::voice_radio_ptt_key, &CR::rows::voice_whisper_key,
                                          &CR::rows::voice_mute_key, &CR::rows::ping_key, &CR::rows::chat_key,
-                                         &CR::rows::ui_menu_key, &CR::rows::cheats_menu_key,
+                                         &CR::rows::ui_menu_key, &CR::rows::cheats_menu_key, &CR::rows::cheats_camera_key,
                                          &CR::rows::ui_screenshot_key})
             coop::config::Subscribe(*row, &OnKeyRowChanged);
         // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.

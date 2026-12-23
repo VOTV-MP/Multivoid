@@ -389,6 +389,10 @@ msgid "%s (without passwords)"
 msgstr "[[%s (without passwords)]]"
 
 #, c-format
+msgid "%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr "[[%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.]]"
+
+#, c-format
 msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
@@ -1191,9 +1195,6 @@ msgstr "[[Green-red]]"
 
 msgid "Grey"
 msgstr "[[Grey]]"
-
-msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
-msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.]]"
 
 msgid "HUD stats"
 msgstr "[[HUD stats]]"
@@ -2945,6 +2946,9 @@ msgstr "[[Volume of other players]]"
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
 
+msgid "WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr "[[WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.]]"
+
 msgid "Wait a moment before drawing on this board again."
 msgstr "[[Wait a moment before drawing on this board again.]]"
 
@@ -3482,6 +3486,9 @@ msgstr "[[talking]]"
 
 msgid "the cheat menu"
 msgstr "[[the cheat menu]]"
+
+msgid "the free camera"
+msgstr "[[the free camera]]"
 
 msgid "the host has not allowed this"
 msgstr "[[the host has not allowed this]]"

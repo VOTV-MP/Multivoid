@@ -5,6 +5,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/mod_keys.cpp
     src/ui/moderation_window.cpp
     src/ui/screenshot_key.cpp
+    src/ui/camera_key.cpp
     src/ui/bug_report_window.cpp
     src/ui/world_rules_window.cpp
     src/ui/link_format.cpp

@@ -303,11 +303,11 @@ void RunConfigSelftest() {
                 std::fputs("[net]\nnet.nick=Pelmentor\n\n[dev]\ndevkeys=1", f);  // no final \n
                 std::fclose(f);
             }
-            expect("write freecam=1 into newline-less [dev] returns true",
-                   cfg::SelftestWriteValue(wrk, "freecam", "1"));
-            const cfg::IniSelftestRead fc = cfg::SelftestReadValue(wrk, "freecam");
+            expect("write static_2nd_player=1 into newline-less [dev] returns true",
+                   cfg::SelftestWriteValue(wrk, "static_2nd_player", "1"));
+            const cfg::IniSelftestRead fc = cfg::SelftestReadValue(wrk, "static_2nd_player");
             const cfg::IniSelftestRead dk = cfg::SelftestReadValue(wrk, "devkeys");
-            expect("no line splice: freecam=1 readable AND devkeys=1 intact",
+            expect("no line splice: static_2nd_player=1 readable AND devkeys=1 intact",
                    fc.found && fc.value == "1" && dk.found && dk.value == "1");
         }
         // Drill F: a dotted key of [ui] gets section
@@ -356,7 +356,7 @@ void RunConfigSelftest() {
             if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
                 std::fputs("[net]\nnet.nick=Pelmentor\nnet.ice=disable\nnet.ice=relay\n\n"
                            "[player]\nnameplate=1\nnameplate=0\n\n[dev]\nposinfo=1\n"
-                           "freecam=banana\nfreecam=1\ndevkeys=1\ndevkeys=1\n", f);
+                           "static_2nd_player=banana\nstatic_2nd_player=1\ndevkeys=1\ndevkeys=1\n", f);
                 std::fclose(f);
             }
             cfg::ReformatStats st;
@@ -369,8 +369,8 @@ void RunConfigSelftest() {
                    lineIndexOf("nameplate=0") < 0 &&
                    lineIndexOf("; second line, not in use (tidy): nameplate=0") >= 0);
             expect("an invalid first line does not promote the second",
-                   lineIndexOf("; second line, not in use (tidy): freecam=1") >= 0 &&
-                   !cfg::SelftestReadValue(wrk, "freecam").found);
+                   lineIndexOf("; second line, not in use (tidy): static_2nd_player=1") >= 0 &&
+                   !cfg::SelftestReadValue(wrk, "static_2nd_player").found);
             // A fail-closed row's invalid line is not retired: disabling it would hand the row its
             // default, the value the refusal withholds.
             const cfg::IniSelftestRead ice = cfg::SelftestReadValue(wrk, "net.ice");
@@ -381,7 +381,7 @@ void RunConfigSelftest() {
                    !cfg::SelftestReadValue(wrk, "posinfo").found);
             expect("retired lines kept as tagged comments",
                    lineIndexOf("; unknown key (tidy): posinfo=1") >= 0 &&
-                   lineIndexOf("; invalid value (tidy): freecam=banana") >= 0);
+                   lineIndexOf("; invalid value (tidy): static_2nd_player=banana") >= 0);
             const cfg::IniSelftestRead nick = cfg::SelftestReadValue(wrk, "net.nick");
             const cfg::IniSelftestRead dk = cfg::SelftestReadValue(wrk, "devkeys");
             expect("healthy keys survive the tidy",
@@ -391,13 +391,13 @@ void RunConfigSelftest() {
         {
             FILE* f = nullptr;
             if (_wfopen_s(&f, wrk.c_str(), L"w") == 0 && f) {
-                std::fputs("freecam=banana\nfreecam=banana\nnet.nick=x\n", f);
+                std::fputs("static_2nd_player=banana\nstatic_2nd_player=banana\nnet.nick=x\n", f);
                 std::fclose(f);
             }
             cfg::ReformatStats st;
             expect("tidy leaves no live copy of an invalid line written twice above the first section",
                    cfg::SelftestReformat(wrk, st) && st.collapsed == 1 && st.retired == 1 &&
-                   !cfg::SelftestReadValue(wrk, "freecam").found && cfg::SelftestReadValue(wrk, "net.nick").found);
+                   !cfg::SelftestReadValue(wrk, "static_2nd_player").found && cfg::SelftestReadValue(wrk, "net.nick").found);
         }
         // A bracketed line of the player's own is kept, a line not in use never stands as a note on the key below it,
         // and a second tidy changes nothing.

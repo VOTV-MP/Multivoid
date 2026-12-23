@@ -13,6 +13,9 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "freecam",
+          "retired because the free camera has a key of its own now, in Settings, Binds (cheats.camera_key, Home by "
+          "default), which works while cheats are on. This line does nothing now and is safe to remove." },
         { "ui.events_as_popups",
           "retired because each kind of message has a row of its own now, in Settings, Multiplayer: "
           "Messages (ui.messages.*), each popup, chat or not shown. This line does nothing now and is "

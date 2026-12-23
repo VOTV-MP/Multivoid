@@ -73,7 +73,7 @@ constexpr const char* kBroken =
     "net.nick=drill_first\n"
     "net.nick=drill_second\n"
     "nameplate=1\n"
-    "freecam=banana\n"
+    "static_2nd_player=banana\n"
     "settings_drill_typo=zzvalue_never_shown\n"
     "browser_native=1\n";
 constexpr const char* kChanged =
@@ -88,7 +88,7 @@ constexpr const char* kSecretChanged =
     "net.lobby_password=drill_secret_c\n";
 // What the sweep must find in kBroken, and in nothing else: any other finding is the install's own, and the drill
 // could not tell the dialog's answer to its file from its answer to that.
-const char* const kBrokenFindings = "duplicate:net.nick invalid:freecam unknown:browser_native unknown:settings_drill_typo";
+const char* const kBrokenFindings = "duplicate:net.nick invalid:static_2nd_player unknown:browser_native unknown:settings_drill_typo";
 const char* const kRetiredFindings = "unknown:browser_native unknown:ui.font.menu unknown:ui.scale";
 
 // The verdict, held until the drill has given back what it changed: the rig ends the game on the line.
@@ -316,7 +316,7 @@ bool JudgeTidied() {
         {"net.nick=drill_second", Where::Comment},
         {"net.nick=drill_first", Where::Live},
         {"nameplate=1", Where::Live},
-        {"freecam=banana", Where::Comment},
+        {"static_2nd_player=banana", Where::Comment},
         {"settings_drill_typo=zzvalue_never_shown", Where::Comment},
         {"browser_native=1", Where::Comment},
         {kNote, Where::Comment},
@@ -357,7 +357,7 @@ bool Steps() {
     if (!Open()) return End(RV::Outcome::Fail, "(b) a file with three findings opened no dialog");
     if (!WaitShown()) return false;
     std::vector<std::string> body = Body();
-    for (const char* named : {"net.nick", "drill_first", "drill_second", "freecam", "banana", "settings_drill_typo"})
+    for (const char* named : {"net.nick", "drill_first", "drill_second", "static_2nd_player", "banana", "settings_drill_typo"})
         if (!Holds(body, named)) return End(RV::Outcome::Fail, "(b) the dialog does not name '%s'", named);
     for (const char* hidden : {kHidden, kRetiredKey})
         if (Holds(body, hidden)) return End(RV::Outcome::Fail, "(b) the dialog shows '%s'", hidden);

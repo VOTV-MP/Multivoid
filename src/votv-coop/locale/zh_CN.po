@@ -472,6 +472,12 @@ msgstr "%s（电台）"
 msgid "%s (without passwords)"
 msgstr "%s（不含密码）"
 
+# draft before the English changed: "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed." -> "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
+#: src/ui/host_tools/host_tools_myself.cpp
+#, c-format, fuzzy
+msgid "%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr "%s 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
+
 #: src/coop/interactables/claim_deny_gate.cpp
 #, fuzzy, c-format
 msgid "%s can't be used now."
@@ -1759,11 +1765,6 @@ msgstr "绿到红"
 #, fuzzy
 msgid "Grey"
 msgstr "灰色"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-#, fuzzy
-msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
-msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -4612,6 +4613,11 @@ msgstr "其他玩家音量"
 msgid "Volume unknown"
 msgstr "音量未知"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+#, fuzzy
+msgid "WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr "WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 #, fuzzy
 msgid "Wait a moment before drawing on this board again."
@@ -5467,6 +5473,11 @@ msgstr "正在说话"
 #, fuzzy
 msgid "the cheat menu"
 msgstr "作弊菜单"
+
+#: src/ui/host_tools/event_words.cpp
+#, fuzzy
+msgid "the free camera"
+msgstr "自由相机"
 
 #: src/ui/host_tools/host_tools_rows.cpp
 #, fuzzy

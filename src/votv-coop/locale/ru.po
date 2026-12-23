@@ -489,6 +489,12 @@ msgstr "%s (по рации)"
 msgid "%s (without passwords)"
 msgstr "%s (без паролей)"
 
+# draft before the English changed: "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed." -> "HOME тоже включает и выключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстрее, колесо меняет скорость."
+#: src/ui/host_tools/host_tools_myself.cpp
+#, c-format
+msgid "%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr "%s тоже включает и выключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстрее, колесо меняет скорость."
+
 #: src/coop/interactables/claim_deny_gate.cpp
 #, c-format
 msgid "%s can't be used now."
@@ -1553,10 +1559,6 @@ msgstr "Зелёно-красный"
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Grey"
 msgstr "Серый"
-
-#: src/ui/host_tools/host_tools_myself.cpp
-msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
-msgstr "HOME тоже включает и выключает. WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстрее, колесо меняет скорость."
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "HUD stats"
@@ -3876,6 +3878,10 @@ msgstr "Громкость других игроков"
 msgid "Volume unknown"
 msgstr "Зона неизвестна"
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr "WASD -- движение, Space и Ctrl -- вверх и вниз, Shift -- быстрее, колесо меняет скорость."
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Wait a moment before drawing on this board again."
 msgstr "Подождите немного, прежде чем снова рисовать на этой доске."
@@ -4583,6 +4589,10 @@ msgstr "говорит"
 #: src/ui/host_tools/event_words.cpp
 msgid "the cheat menu"
 msgstr "меню читов"
+
+#: src/ui/host_tools/event_words.cpp
+msgid "the free camera"
+msgstr "свободная камера"
 
 #: src/ui/host_tools/host_tools_rows.cpp
 msgid "the host has not allowed this"

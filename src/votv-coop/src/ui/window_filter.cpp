@@ -11,6 +11,7 @@
 #include "coop/input/input_owner.h"
 #include "coop/input/key_message.h"
 #include "coop/voice/voice_keys.h"
+#include "ui/camera_key.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/event_binds.h"
@@ -172,6 +173,17 @@ bool TakeMenuKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return true;
 }
 
+// The free camera's key (ui/camera_key). A press it takes is taken whole, as the chat key's is.
+TakenPress g_cameraPress;
+
+bool TakeCameraKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+    if (g_cameraPress.Owns(msg, lParam)) return true;
+    const int vk = PressOf(ui::mod_keys::CameraVk(), msg, wParam, lParam);
+    if (vk == 0 || !ui::camera_key::OnPress(static_cast<unsigned>(vk))) return false;
+    g_cameraPress.Take(lParam);
+    return true;
+}
+
 bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     coop::dev::input_focus_probe::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
@@ -195,6 +207,11 @@ bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     }
     if (TakeMenuKey(msg, wParam, lParam)) {
         ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::CheatMenu));
+        result = 0;
+        return true;
+    }
+    if (TakeCameraKey(msg, wParam, lParam)) {
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::Freecam));
         result = 0;
         return true;
     }

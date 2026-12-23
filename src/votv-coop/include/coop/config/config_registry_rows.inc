@@ -443,7 +443,7 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
     "characters, an item past 96, an unknown event, a bare modifier, or a key two events claim is ignored, and a key "
     "the game binds itself or one of Multivoid's own (the keys of the Binds screen) is "
-    "removed; the ping's, the screenshot's and the cheat menu's keys give way to a saved bind. Empty: no event is bound.")
+    "removed; the ping's, the screenshot's and the cheats' keys give way to a saved bind. Empty: no event is bound.")
 CFG_SCOPE(ui_event_binds, Machine)
 CFG_PLACE(ui_event_binds, HostTools)
 CFG_STRING(chat_key, "chat.key", "ui", "T", nullptr, false,
@@ -460,6 +460,11 @@ CFG_STRING(cheats_menu_key, "cheats.menu_key", "cheats", "0x70", nullptr, false,
     "Empty = the default, F1.")
 CFG_SCOPE(cheats_menu_key, Machine)
 CFG_PLACE(cheats_menu_key, Binds)
+CFG_STRING(cheats_camera_key, "cheats.camera_key", "cheats", "0x24", nullptr, false,
+    "The free camera's key, while cheats are on: a single letter or digit, or a virtual-key number (0x24 is Home). Empty = "
+    "no camera key.")
+CFG_SCOPE(cheats_camera_key, Machine)
+CFG_PLACE(cheats_camera_key, Binds)
 CFG_STRING(ui_screenshot_key, "ui.screenshot_key", "ui", "0x7B", nullptr, false,
     "The screenshot key, which saves a picture of the game's window into coop-screenshots beside the game: a single letter "
     "or digit, or a virtual-key number (0x7B is F12). Empty = no screenshot key.")

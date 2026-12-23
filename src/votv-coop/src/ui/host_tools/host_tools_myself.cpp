@@ -11,6 +11,7 @@
 #include "l10n/l10n.h"
 #include "ui/host_tools/host_tools_rows.h"
 #include "ui/host_tools/host_tools_tab.h"
+#include "ui/mod_keys.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/widget_click.h"
 
@@ -63,13 +64,24 @@ private:
 
 bool Bind(void* button, WC::Handler handler) { return button && WC::BindClicked(button, handler); }
 
+// What the camera's row says under its name: the flight's keys, and first the camera's own key, named from its row, when
+// it has one.
+std::string CameraHelp() {
+    const std::string key = ui::mod_keys::CameraKeyName();
+    char line[256];
+    if (!key.empty() &&
+        l10n::Fmt(line, sizeof(line),
+                  l10n::T("%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."),
+                  key.c_str()) >= 0)
+        return line;
+    return l10n::T("WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.");
+}
+
 bool Myself::Build(const TabParts& parts) {
     void* const column = parts.detail;
     if (!R::Add(column, l10n::T("Restore my vitals"), std::string(), restore_) ||
         !R::Add(column, l10n::T("Teleport to the host"), std::string(), teleport_) ||
-        !R::Add(column, l10n::T("Free camera"),
-                l10n::T("HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."),
-                freecam_))
+        !R::Add(column, l10n::T("Free camera"), CameraHelp(), freecam_))
         return false;
     R::SetText(restore_.note, l10n::T("food, sleep and health"));
     restoreBtn_ = R::AddButton(restore_.controls, parts.buttonDonor, l10n::T("Restore"));
@@ -86,7 +98,7 @@ void Myself::Show() {
     ReadCamera();
 }
 
-// The camera is read, since nothing announces it: the game window's HOME key toggles it.
+// The camera is read, since nothing announces it: its own key (ui/camera_key) toggles it too.
 void Myself::ReadCamera() {
     const int cam = coop::dev::freecam::IsActive() ? 1 : 0;
     if (cam != camShown_) {

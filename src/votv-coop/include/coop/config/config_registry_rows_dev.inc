@@ -30,8 +30,6 @@ CFG_FLAG(menu_autoload, "menu_autoload", "dev", false, "VOTVCOOP_MENU_AUTOLOAD",
     "under a player who asked for the main menu.")
 CFG_FLAG(static_2nd_player, "static_2nd_player", "dev", false, nullptr,
     "Spawn a static second-player puppet for camera/pose testing.")
-CFG_FLAG(freecam, "freecam", "dev", false, nullptr,
-    "Enable the freecam toggle.")
 // The version-port tooling's rows, their own file.
 #include "coop/config/config_registry_rows_dev_port.inc"
 CFG_FLAG(desk_diag, "desk_diag", "dev", false, "VOTVCOOP_DESK_DIAG",

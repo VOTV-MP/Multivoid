@@ -30,6 +30,7 @@ std::string EventRefusalText(const event_binds::BindRefusal& r) {
         switch (r.ours) {
             case ui::mod_keys::Function::Menu: what = l10n::T("the server list"); break;
             case ui::mod_keys::Function::CheatMenu: what = l10n::T("the cheat menu"); break;
+            case ui::mod_keys::Function::Freecam: what = l10n::T("the free camera"); break;
             case ui::mod_keys::Function::Chat: what = l10n::T("chat"); break;
             case ui::mod_keys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
             case ui::mod_keys::Function::Radio: what = l10n::T("the radio"); break;

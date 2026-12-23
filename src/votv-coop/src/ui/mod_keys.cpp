@@ -24,6 +24,7 @@ namespace CR = coop::config_registry;
 
 std::atomic<unsigned> g_menuVk{0};
 std::atomic<unsigned> g_cheatMenuVk{0};
+std::atomic<unsigned> g_cameraVk{0};
 std::atomic<unsigned> g_chatVk{0};
 std::atomic<unsigned> g_screenshotVk{0};
 bool (*g_switchShownOn)() = nullptr;   // boot; read on the game thread
@@ -37,6 +38,7 @@ unsigned CodeOf(const CR::StringRow& row, bool emptyIsDefault) {
 }
 unsigned MenuCode() { return CodeOf(CR::rows::ui_menu_key, true); }
 unsigned CheatMenuCode() { return CodeOf(CR::rows::cheats_menu_key, true); }
+unsigned CameraCode() { return CodeOf(CR::rows::cheats_camera_key, false); }
 unsigned ChatCode() { return CodeOf(CR::rows::chat_key, true); }
 unsigned ScreenshotCode() { return CodeOf(CR::rows::ui_screenshot_key, false); }
 
@@ -66,6 +68,7 @@ void OnKeyRowChanged() {
     SayUnreadable(CR::rows::chat_key, saidChat);
     g_menuVk.store(MenuCode(), std::memory_order_release);
     g_cheatMenuVk.store(CheatMenuCode(), std::memory_order_release);
+    g_cameraVk.store(CameraCode(), std::memory_order_release);
     g_chatVk.store(ChatCode(), std::memory_order_release);
     g_screenshotVk.store(ScreenshotCode(), std::memory_order_release);
 }
@@ -75,6 +78,7 @@ void OnKeyRowChanged() {
 void SubscribeRows() {
     coop::config::Subscribe(CR::rows::ui_menu_key, &OnKeyRowChanged);
     coop::config::Subscribe(CR::rows::cheats_menu_key, &OnKeyRowChanged);
+    coop::config::Subscribe(CR::rows::cheats_camera_key, &OnKeyRowChanged);
     coop::config::Subscribe(CR::rows::chat_key, &OnKeyRowChanged);
     coop::config::Subscribe(CR::rows::ui_screenshot_key, &OnKeyRowChanged);
     OnKeyRowChanged();
@@ -82,6 +86,7 @@ void SubscribeRows() {
 
 unsigned MenuVk() { return g_menuVk.load(std::memory_order_acquire); }
 unsigned CheatMenuVk() { return g_cheatMenuVk.load(std::memory_order_acquire); }
+unsigned CameraVk() { return g_cameraVk.load(std::memory_order_acquire); }
 unsigned ChatVk() { return g_chatVk.load(std::memory_order_acquire); }
 unsigned ScreenshotVk() { return g_screenshotVk.load(std::memory_order_acquire); }
 
@@ -100,11 +105,12 @@ Function FunctionOnKey(uint16_t vk, uint8_t mods, Function asker) {
     if (holds(Function::Ping, coop::ping::KeyVk())) return Function::Ping;
     if (holds(Function::Screenshot, ScreenshotCode())) return Function::Screenshot;
     if (holds(Function::CheatMenu, CheatMenuCode()) && CheatKeysShown()) return Function::CheatMenu;
+    if (holds(Function::Freecam, CameraCode()) && CheatKeysShown()) return Function::Freecam;
     return Function::None;
 }
 
 bool GivesWayToBind(Function f) {
-    return f == Function::Ping || f == Function::Screenshot || f == Function::CheatMenu;
+    return f == Function::Ping || f == Function::Screenshot || f == Function::CheatMenu || f == Function::Freecam;
 }
 
 bool CheatKeysShown() {
@@ -116,11 +122,16 @@ bool CheatKeysShown() {
 void SetSwitchProbe(bool (*shownOn)()) { g_switchShownOn = shownOn; }
 
 std::string CheatMenuKeyName() { return KeyShortName(static_cast<uint16_t>(CheatMenuVk())); }
+std::string CameraKeyName() {
+    const unsigned vk = CameraVk();
+    return vk == 0 ? std::string() : KeyShortName(static_cast<uint16_t>(vk));
+}
 
 const char* Name(Function f) {
     switch (f) {
         case Function::Menu: return "server list";
         case Function::CheatMenu: return "cheat menu";
+        case Function::Freecam: return "free camera";
         case Function::Chat: return "chat";
         case Function::PushToTalk: return "push-to-talk";
         case Function::Radio: return "radio";

@@ -477,6 +477,11 @@ msgstr ""
 msgid "%s (without passwords)"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+#, c-format
+msgid "%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr ""
+
 #: src/coop/interactables/claim_deny_gate.cpp
 #, c-format
 msgid "%s can't be used now."
@@ -1532,10 +1537,6 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Grey"
-msgstr ""
-
-#: src/ui/host_tools/host_tools_myself.cpp
-msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -3847,6 +3848,10 @@ msgstr ""
 msgid "Volume unknown"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_myself.cpp
+msgid "WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
+msgstr ""
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Wait a moment before drawing on this board again."
 msgstr ""
@@ -4549,6 +4554,10 @@ msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
 msgid "the cheat menu"
+msgstr ""
+
+#: src/ui/host_tools/event_words.cpp
+msgid "the free camera"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_rows.cpp

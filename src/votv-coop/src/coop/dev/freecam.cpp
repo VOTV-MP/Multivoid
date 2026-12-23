@@ -6,7 +6,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/shutdown.h"
-#include "coop/config/config.h"
 #include "coop/input/input_owner.h"
 
 #include "ue_wrap/core/call.h"
@@ -323,28 +322,17 @@ DWORD WINAPI WheelHookThread(LPVOID) {
     return 0;
 }
 
-// Input/movement driver. Polls HOME (toggle, alongside the Tools window's switch), the in-freecam
-// controls (MMB bring-player), and drives the per-frame MovementTick while active.
+// Input/movement driver. Reads the in-freecam controls (MMB bring-player) and drives the per-frame MovementTick while
+// active. The camera's own key is a press of the window's messages (ui/camera_key); what is read here and in MovementTick
+// is whether a key is held, which is a state.
 DWORD WINAPI InputDriverThread(LPVOID) {
-    bool prevHome = false, prevMmb = false;
+    bool prevMmb = false;
     while (!coop::shutdown::IsShuttingDown()) {
-        // Foreground-window gate: GetAsyncKeyState is GLOBAL across processes, so HOME/WASD/MMB in
-        // the client's window would otherwise drive THIS instance's freecam. Only react to keys
-        // when OUR window is focused AND no overlay text field owns the keyboard -- HOME is a
-        // caret-editing key, so typing in chat/rebind must never toggle the freecam. MovementTick
-        // gates on both; this poller used to gate on focus alone.
+        // Foreground-window gate: GetAsyncKeyState is GLOBAL across processes, so MMB in the client's window would
+        // otherwise drive THIS instance's freecam. Only when OUR window is focused and no overlay text field owns the
+        // keyboard.
         const bool focused = ::coop::input::input_owner::IsForeground() &&
                              !::coop::input::input_owner::OverlayOwnsText();
-
-        const bool home = focused && KeyDown(VK_HOME);
-        if (home && !prevHome) {
-            GT::Post([] {
-                // HOME moves the caret in a text field, the game's or ours; only the game thread can ask whether one has it.
-                if (::coop::input::input_owner::TextFieldTakes(VK_HOME)) return;
-                g_active.load() ? Disable() : Enable();
-            });
-        }
-        prevHome = home;
 
         const bool mmb = focused && KeyDown(VK_MBUTTON);
         if (mmb && !prevMmb && g_active.load()) {
@@ -386,22 +374,6 @@ void EnsureThreads() {
 }
 
 }  // namespace
-
-void Init() {
-    // Master kill-switch first: [dev] enabled=0 forces every dev feature off.
-    if (!::coop::config::MasterEnabled()) {
-        UE_LOGI("freecam: disabled by master switch ([dev] enabled=0)");
-        return;
-    }
-    if (!::coop::config::ResolveFlag(::coop::config_registry::rows::freecam)) {
-        UE_LOGI("freecam: HOME toggle off at boot (set [dev] freecam=1 to enable it; the "
-                "Tools window's Myself tab still toggles freecam)");
-        return;
-    }
-    EnsureThreads();  // start HOME polling + movement driver + wheel hook now
-    UE_LOGI("freecam: ENABLED at boot (HOME=toggle, WASD/Space/Ctrl=move, Shift=fast, "
-            "wheel=speed, MMB=bring player; also in the Tools window)");
-}
 
 void SetActive(bool on) {
     EnsureThreads();

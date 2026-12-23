@@ -4,8 +4,9 @@
 // none of these: the pane asks which Multivoid function holds a key, and refuses it; a bind saved on the key of a
 // function that gives way (GivesWayToBind) is kept.
 //
-// The cheats' keys (the cheat menu's) stand in Binds, and hold their key, only while cheats are on (CheatKeysShown). The
-// server list listens in the main menu and the cheat menu in a world, so those two may stand on one key.
+// The cheats' keys (the cheat menu's and the free camera's) stand in Binds, and hold their key, only while cheats are on
+// (CheatKeysShown). The server list listens in the main menu and the cheat menu in a world, so those two may stand on one
+// key.
 
 #pragma once
 
@@ -15,19 +16,20 @@
 namespace ui::mod_keys {
 
 // Once at boot, before the window filter is set: the codes below follow their rows (chat.key, ui.menu_key,
-// cheats.menu_key, ui.screenshot_key) from here on. Game thread.
+// cheats.menu_key, cheats.camera_key, ui.screenshot_key) from here on. Game thread.
 void SubscribeRows();
 
 // The Windows virtual-key code of the key, 0 for none: one atomic load, since the window's filter asks for every message.
-// The server list's, cheat menu's and chat keys always have one (an empty value is the default); the screenshot key may
-// have none. Any thread.
+// The server list's, cheat menu's and chat keys always have one (an empty value is the default); the screenshot and
+// camera keys may have none. Any thread.
 unsigned MenuVk();        // opens the server list in the main menu (ui/menu_key)
 unsigned CheatMenuVk();   // opens the Tools window, which is the cheat menu, in a world (ui/menu_key)
+unsigned CameraVk();      // turns the free camera on and off (ui/camera_key)
 unsigned ChatVk();        // opens the chat's typing bar
 unsigned ScreenshotVk();  // saves a picture of the game's window
 
 enum class Function : uint8_t {
-    None, Menu, Chat, PushToTalk, Whisper, MicMute, CloseWindow, Radio, Ping, Screenshot, CheatMenu
+    None, Menu, Chat, PushToTalk, Whisper, MicMute, CloseWindow, Radio, Ping, Screenshot, CheatMenu, Freecam
 };
 
 // The Multivoid function `vk` is, with `mods` held (coop/input/game_key_use kCtrl | kShift | kAlt): these keys ignore the
@@ -49,6 +51,8 @@ void SetSwitchProbe(bool (*shownOn)());
 
 // The cheat menu key's name as a sentence to the player says it ("F1").
 std::string CheatMenuKeyName();
+// The camera key's name for the same, "" when it has no key.
+std::string CameraKeyName();
 
 // The function's plain English name, for logs and the drill ("chat", "radio").
 const char* Name(Function f);
