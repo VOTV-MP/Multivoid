@@ -260,7 +260,8 @@ native detour at the engine's one write chokepoint cancels the world-save contai
 (`coop/save/save_button_disable`), and the host's save directory is backed up before a session
 because the game's in-place writes leave no other recovery (`coop/save/save_guard`; the newest three
 complete backups are kept, and apart from them the newest three named `_partial`, which lack a file
-that could not be copied or could not take their final name). Every player
+that could not be copied or could not take their final name; a backup never holds the player key
+`[?]`). Every player
 still learns of a save (`coop/save/save_notice`): when the engine writes the hosted world's save
 object under a slot of the game's own -- the player's save or the autosave, not a join's scratch
 capture or the save-slot menu's own writes -- the host puts "<host> saved the game" in its chat feed

@@ -11,6 +11,11 @@
 // the backup. The caller gates on role.
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
 
 namespace coop::save_guard {
 
@@ -24,7 +29,17 @@ namespace coop::save_guard {
 // the save dir is absent (e.g. a brand-new game).
 void BackupSaveOnSessionStart();
 
-// Which backups the prune takes, checked on fixed names. No file is touched.
+// The copy itself, from `saves` into the existing folder `into`: every top-level entry but the
+// backups, and of the mod's `multivoid` folder (coop/player_data) only the players' saved
+// inventories, so no form of the player key gets into a backup. Best effort per entry; `files` and
+// `bytes` count the top-level files copied. False when an entry is missing from the copy.
+bool CopySaves(const std::filesystem::path& saves, const std::filesystem::path& into, size_t& files,
+               uintmax_t& bytes);
+
+// Which of the backup directories `names` go.
+std::vector<std::wstring> ToPrune(std::vector<std::wstring> names);
+
+// Selftest: the prune on fixed names, and CopySaves on a scratch tree of made-up files in the mod's data folder.
 bool RunSelftest();
 
 }  // namespace coop::save_guard

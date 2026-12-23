@@ -11,6 +11,9 @@
 
 namespace coop::player_data {
 
+// The folder's name under SaveGames.
+inline constexpr const wchar_t* kFolderName = L"multivoid";
+
 enum class State {
     Unknown,   // not published yet
     Ready,     // the folder exists

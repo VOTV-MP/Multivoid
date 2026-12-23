@@ -32,7 +32,7 @@ void Publish(const std::string& named, const std::wstring& saveGamesDir) {
     if (!named.empty())
         dir = coop::text::FromUtf8Lossy(named.data(), named.size());
     else if (!saveGamesDir.empty())
-        dir = saveGamesDir + L"multivoid";
+        dir = saveGamesDir + kFolderName;
     while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
     if (dir.empty()) {
         UE_LOGW("player_data: the engine named no SaveGames folder -- nothing of the player's is written there");
