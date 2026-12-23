@@ -1,6 +1,6 @@
 // l10n/catalog.h -- one language's merged catalogue (private to src/l10n/).
 //
-// Built once by l10n::Init from up to four sources inserted in rising priority -- the `ll` pack, the
+// Built once by l10n::Choose from up to four sources inserted in rising priority -- the `ll` pack, the
 // `ll` override, the `ll_CC` pack, the `ll_CC` override -- so a later insert replaces an earlier one and
 // a lookup is one probe whatever the layering. Immutable once published; any thread may look up.
 #pragma once
@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace l10n::detail {
@@ -73,6 +74,11 @@ struct SourceReport {
 
 class Catalog {
 public:
+    explicit Catalog(std::string locale = {}) : locale_(std::move(locale)) {}
+
+    // The tag it was built for.
+    const std::string& Locale() const { return locale_; }
+
     // Inserts a read file's entries over what is there. `fallbackRule` is the rule a plural entry takes
     // when its own file has no parseable Plural-Forms (an override's: the pack's at its level), or -1.
     // Returns the index of the rule this file's plural entries use, or -1 when it has none.
@@ -87,6 +93,7 @@ public:
     size_t FoundCount() const;
 
 private:
+    const std::string locale_;
     std::unordered_map<std::string, std::unique_ptr<Entry>, KeyHash, KeyEq> map_;
     std::vector<plural::Rule> rules_;
 };

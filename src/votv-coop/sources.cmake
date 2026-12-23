@@ -524,6 +524,7 @@ set(VOTVCOOP_SOURCES
     src/coop/permissions/permissions_cases_files.cpp
     src/coop/permissions/permissions_cases_grants.cpp
     src/coop/commands/command_sync.cpp
+    src/coop/language/language_choice.cpp
     src/harness/harness.cpp
     src/harness/session_runtime.cpp
     src/harness/session_selftests.cpp

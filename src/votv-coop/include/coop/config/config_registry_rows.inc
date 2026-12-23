@@ -384,7 +384,7 @@ CFG_SCOPE(ui_messages_answers, Machine)
 CFG_PLACE(ui_messages_answers, Settings)
 CFG_STRING(ui_language, "ui.language", "ui", "auto", "VOTVCOOP_UI_LANGUAGE", false,
     "The language of the mod's own interface: auto follows the game's language, or name a locale "
-    "such as zh_CN. A language without a catalogue shows English. Takes effect at the next start.")
+    "such as zh_CN. A language without a catalogue shows English. A change made in the game applies at once.")
 CFG_SCOPE(ui_language, Machine)
 CFG_PLACE(ui_language, Settings)
 CFG_STRING(browser_lastdirect, "browser.lastdirect", "ui", ::coop::net::kDefaultDirectAddr, nullptr, false,

@@ -1853,10 +1853,6 @@ msgstr ""
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr ""
 
-#: src/ui/language_notice.cpp
-msgid "Multivoid changes to the new language when you restart the game."
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr ""
@@ -3347,7 +3343,7 @@ msgid "The join failed before it started. The log has the error."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The language of the mod's texts. Automatic follows the game's language. Applies when you restart the game."
+msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

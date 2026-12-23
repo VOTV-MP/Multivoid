@@ -65,7 +65,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/native_keys.cpp
     src/ui/window_filter.cpp
     src/ui/menu_key.cpp
-    src/ui/language_notice.cpp
     src/ui/server_browser_filter.cpp
     src/ui/server_browser_tabs.cpp
     src/ui/server_browser_surface.cpp

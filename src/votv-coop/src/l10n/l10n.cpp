@@ -1,4 +1,4 @@
-// l10n/l10n.cpp -- the lookups and Init: the language chosen and its catalogue built once.
+// l10n/l10n.cpp -- the lookups and Choose: the language chosen, and each language's catalogue built once.
 
 #include "l10n/l10n.h"
 
@@ -16,6 +16,7 @@
 #include <atomic>
 #include <cctype>
 #include <cwchar>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -25,10 +26,21 @@ namespace {
 using detail::Catalog;
 using detail::Entry;
 
-// Published once by Init and never freed: every pointer a lookup returned stays valid for the process.
+// The catalogue in use, null for English. A published catalogue is never freed: every pointer a lookup returned stays
+// valid for the process.
 std::atomic<const Catalog*> g_cat{nullptr};
-std::string g_locale;   // written before g_cat's release store, read after its acquire load
-std::string g_source;   // CatalogueOf of the chosen tag, written once by Init, before any reader of it
+std::atomic<unsigned> g_revision{0};   // bumped after each change of g_cat
+
+// What Choose keeps, under g_chooseMu. One catalogue per source (CatalogueOf), so switching to and fro builds nothing; a
+// source whose files held nothing is kept as null and is not read again.
+struct Kept {
+    std::string source;
+    const Catalog* cat;
+};
+std::mutex g_chooseMu;
+std::vector<Kept> g_kept;
+std::string g_source;     // the source of the choice in use
+bool g_chosen = false;    // a choice has been made
 
 const Entry* Lookup(const char* ctx, const char* msgid) {
     const Catalog* c = g_cat.load(std::memory_order_acquire);
@@ -168,8 +180,11 @@ const char* Tn(const char* singular, const char* plural, unsigned long long n) {
 }
 
 const char* ActiveLocale() {
-    return g_cat.load(std::memory_order_acquire) ? g_locale.c_str() : "";
+    const Catalog* c = g_cat.load(std::memory_order_acquire);
+    return c ? c->Locale().c_str() : "";
 }
+
+unsigned Revision() { return g_revision.load(std::memory_order_acquire); }
 
 std::vector<std::string> AvailableLocales() {
     std::vector<std::string> tags;
@@ -242,32 +257,11 @@ bool FollowsGame(const char* language) {
     return lower == "auto";
 }
 
-bool ChangesCatalogue(const std::string& gameLanguage) {
-    return !gameLanguage.empty() && CatalogueOf(detail::ChoiceTag(gameLanguage)) != g_source;
-}
+namespace {
 
-void Init(const char* language, const std::string& gameLanguage) {
-    static std::atomic<bool> s_done{false};
-    if (s_done.exchange(true)) return;
-    std::string why, tag;
-    if (FollowsGame(language)) {
-        const std::string windows = WindowsLanguage();
-        const std::string win = windows.empty() ? "unknown" : windows;
-        if (gameLanguage.empty()) {
-            UE_LOGW("l10n: language English (auto: the game did not say its language, Windows display language %s) -- no "
-                    "catalogue", win.c_str());
-            return;
-        }
-        tag = detail::ChoiceTag(gameLanguage);
-        why = "auto: the game's language " + gameLanguage + ", Windows display language " + win;
-    } else {
-        tag = detail::ChoiceTag(language);
-        why = std::string("ui.language=") + language;
-    }
-    if (tag.empty()) {
-        UE_LOGI("l10n: language English (%s) -- not a language tag, no catalogue", why.c_str());
-        return;
-    }
+// The catalogue of `tag`, its levels read from the embedded packs and the player's override files and logged with what
+// was chosen and why; null when no source held an entry.
+const Catalog* Build(const std::string& tag, const std::string& why) {
     // The levels, in rising priority: the language alone, then with its region.
     const size_t us = tag.find('_');
     std::string levels[2];
@@ -275,7 +269,7 @@ void Init(const char* language, const std::string& gameLanguage) {
     levels[nLevels++] = tag.substr(0, us);
     if (us != std::string::npos) levels[nLevels++] = tag;
 
-    auto* cat = new Catalog();   // immortal: see g_cat
+    auto* cat = new Catalog(tag);   // immortal: see g_cat
     size_t refused = 0;
     std::string summary;
     const std::wstring dir = OverrideDir();
@@ -293,15 +287,56 @@ void Init(const char* language, const std::string& gameLanguage) {
     }
     // D8's line: what was chosen, why, and what every source contributed.
     const char* sources = summary.empty() ? "" : summary.c_str() + 2;
-    g_source = CatalogueOf(tag);   // before the return below: a catalogue that loads nothing was still the one chosen
     if (cat->Size() == 0) {
         UE_LOGI("l10n: language English (%s) -- no catalogue for %s: %s", why.c_str(), tag.c_str(), sources);
         delete cat;
-        return;
+        return nullptr;
     }
-    g_locale = tag;
-    g_cat.store(cat, std::memory_order_release);
     UE_LOGI("l10n: language %s (%s) -- %s, %zu refused", tag.c_str(), why.c_str(), sources, refused);
+    return cat;
+}
+
+}  // namespace
+
+bool Choose(const std::string& language, const std::string& gameLanguage) {
+    std::lock_guard<std::mutex> lock(g_chooseMu);
+    std::string why, tag;
+    if (FollowsGame(language.c_str())) {
+        const std::string windows = WindowsLanguage();
+        const std::string win = windows.empty() ? "unknown" : windows;
+        if (gameLanguage.empty()) {
+            UE_LOGW("l10n: auto: the game did not say its language (Windows display language %s) -- %s", win.c_str(),
+                    g_chosen ? "the language stays" : "English, no catalogue");
+            if (g_chosen) return false;
+        } else {
+            tag = detail::ChoiceTag(gameLanguage);
+            why = "auto: the game's language " + gameLanguage + ", Windows display language " + win;
+        }
+    } else {
+        tag = detail::ChoiceTag(language);
+        why = "ui.language=" + language;
+    }
+    const std::string source = tag.empty() ? std::string() : CatalogueOf(tag);
+    // The same files as now: nothing changes, and nothing is said.
+    if (g_chosen && source == g_source) return false;
+    g_chosen = true;
+    g_source = source;
+
+    const Catalog* cat = nullptr;
+    const auto kept = std::find_if(g_kept.begin(), g_kept.end(), [&](const Kept& k) { return k.source == source; });
+    if (!source.empty() && kept != g_kept.end()) {
+        cat = kept->cat;
+        UE_LOGI("l10n: language %s (%s) -- the catalogue loaded before", cat ? cat->Locale().c_str() : "English", why.c_str());
+    } else if (!tag.empty()) {
+        cat = Build(tag, why);
+        if (!source.empty()) g_kept.push_back({source, cat});
+    } else if (!why.empty()) {
+        UE_LOGI("l10n: language English (%s) -- not a language tag, no catalogue", why.c_str());
+    }
+    if (g_cat.load(std::memory_order_relaxed) == cat) return false;
+    g_cat.store(cat, std::memory_order_release);
+    g_revision.fetch_add(1, std::memory_order_release);
+    return true;
 }
 
 }  // namespace l10n

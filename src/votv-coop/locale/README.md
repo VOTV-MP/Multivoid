@@ -27,9 +27,10 @@ the game runs in, the one its own language menu picks (a `zh` of that menu is `z
 specific, for `multivoid_locale/<ll_CC>.po`, the pack the mod ships for `<ll_CC>`, `multivoid_locale/<ll>.po`, the pack
 for `<ll>`, and English. With `auto` the game names a language without a region (its `zh` becomes `zh_CN`), so any
 other file with a region (`pt_BR.po`, `zh_TW.po`) is read only when `ui.language` is set to it. Your file overrides the
-shipped pack line by line: a line you leave empty shows the pack's (or the English). A language picked in the game while
-it runs is the mod's from the next start, and the mod says so. To see what it settled on, open `multivoid.log` and search
-for `l10n:` -- one line names the language, why it was chosen, and every file it read.
+shipped pack line by line: a line you leave empty shows the pack's (or the English). A language picked in the game or in
+the mod's settings while it runs is the mod's at once. Your files are read when their language is first chosen, so restart
+the game after editing one. To see what it settled on, open `multivoid.log` and search for `l10n:` -- one line names the
+language, why it was chosen, and every file it read.
 
 ## What must stay exactly as it is
 
@@ -78,4 +79,4 @@ Any language Windows can report works: the mod tries `<ll_CC>` first, then `<ll>
   font Windows already has. Traditional Chinese, Japanese and Korean draw as boxes until a font for them is added to the
   mod (one table row); a right-to-left or complex script (Arabic, Hebrew, Thai, Devanagari) loads but does not shape
   correctly.
-- `ui.language` takes effect at the next start.
+- A change of `ui.language` written into `multivoid.ini` by hand takes effect at the next start.

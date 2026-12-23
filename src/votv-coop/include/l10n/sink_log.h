@@ -15,7 +15,7 @@
 
 namespace l10n::sink_log {
 
-// Turn the log on (the harness, once, after l10n::Init). Says which locale is active, since the
+// Turn the log on (the harness, once, after the first l10n::Choose). Says which locale is active, since the
 // recognition holds only under en_XA.
 void Enable();
 

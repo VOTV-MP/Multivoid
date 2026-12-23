@@ -30,7 +30,7 @@ template <class... A>
 class SubscriberList {
 public:
     using Fn = void (*)(A...);
-    static constexpr unsigned kCapacity = 8;
+    static constexpr unsigned kCapacity = 16;
 
     // `name` is the list's own name for the refusal log; it is a string literal.
     explicit constexpr SubscriberList(const char* name) : name_(name) {}
