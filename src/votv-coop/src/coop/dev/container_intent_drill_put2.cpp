@@ -116,6 +116,18 @@ void StepPark() {
         KNext(K::Ended);
         return;
     }
+    case Arm::PutList: {
+        // A record ahead of the asked one leaves the inventory under the parked replay.
+        char why[240];
+        if (!PutListDrop(why, sizeof(why))) {
+            PutFail("%s", why);
+            return;
+        }
+        AR::dev::ReleaseReplay();
+        AR::dev::HoldReplay(false);
+        KNext(K::Ended);
+        return;
+    }
     case Arm::PutDepart:
         // The rig drops this client on the next line and relaunches it; nothing more runs in this life.
         DepartMarkParked();
@@ -159,7 +171,8 @@ void StepEnded() {
         }
         return;
     }
-    if (ArmOf() == Arm::PutHover || ArmOf() == Arm::PutJoin || ArmOf() == Arm::PutShift) {   // the verdict is the settle's
+    const Arm a = ArmOf();
+    if (a == Arm::PutHover || a == Arm::PutJoin || a == Arm::PutShift || a == Arm::PutList) {   // the verdict is the settle's
         PutToSettle();
         KNext(K::Idle);
         return;
@@ -475,11 +488,14 @@ bool Put2IsJoiner() {
 
 bool Put2Hooked() {
     const Arm a = ArmOf();
-    return a == Arm::PutHover || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutShift ||
+    return a == Arm::PutHover || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutShift || a == Arm::PutList ||
            (a == Arm::PutJoin && !Put2IsJoiner());
 }
 
-int Put2Pockets() { return ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutShift || (ArmOf() == Arm::PutJoin && !Put2IsJoiner()) ? 2 : 1; }
+int Put2Pockets() {
+    const Arm a = ArmOf();
+    return a == Arm::PutDeadline || a == Arm::PutShift || a == Arm::PutList || (a == Arm::PutJoin && !Put2IsJoiner()) ? 2 : 1;
+}
 
 void Put2BeforeAsk() {
     if (!Put2Hooked()) return;
@@ -573,6 +589,8 @@ bool Put2Judge(const PutSettle& s) {
         PutEnterHook();
         return true;
     }
+    case Arm::PutList:
+        return PutListClientJudge(s);
     default:
         return false;
     }

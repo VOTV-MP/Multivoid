@@ -83,7 +83,7 @@ constexpr uint64_t kSettleMs       = 1500;    // the act's end (or the no-put wi
 bool IsRecordArm(Arm a) {   // R2 after a pocket
     return a == Arm::PutRecord || a == Arm::PutNested || a == Arm::PutEmpty || a == Arm::PutHover || a == Arm::PutReserved ||
            a == Arm::PutFull || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutOwed || a == Arm::PutJoin ||
-           a == Arm::PutShift || a == Arm::PutZip;
+           a == Arm::PutShift || a == Arm::PutZip || a == Arm::PutList;
 }
 bool IsHandArm(Arm a) { return a == Arm::PutHand || a == Arm::PutFood || a == Arm::PutFullHand; }   // R3, walking
 
@@ -678,6 +678,7 @@ const wchar_t* PutItemClass(Arm a) {
     case Arm::PutJoin:
     case Arm::PutShift:
     case Arm::PutHand:   return RD::kDriveClass;
+    case Arm::PutList:
     case Arm::PutZip:    return kZipClass;
     case Arm::PutFood:   return kFoodClass;
     case Arm::PutNested:

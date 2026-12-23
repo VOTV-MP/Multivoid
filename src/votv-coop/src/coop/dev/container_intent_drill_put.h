@@ -59,6 +59,7 @@ inline int PutHostDelta(Arm a) {
     case Arm::PutReserved:
     case Arm::PutDeadline:
     case Arm::PutShift:
+    case Arm::PutList:
     case Arm::PutZip:      return 1;
     case Arm::PutJoin:     return 3;
     default:               return 0;
@@ -151,6 +152,17 @@ void PutZipRefused();             // the client's put was not granted: the FAIL,
 bool PutZipJudge(void* target);   // the target holds the drive's record with its read-writes; false: the FAIL was said
 void PutZipPass();                // the arm's PASS on the rig's verdict line
 void PutZipReset();
+
+// ---- putlist's own terms (container_intent_drill_put_list.cpp) --------------------------------------------------------
+
+// The client, under the parked replay: the plain drive ahead of the asked zip drive is taken out of its inventory, so
+// the asked record sits one index lower; false, with `why` filled, when that did not happen.
+bool PutListDrop(char* why, size_t whyLen);
+bool PutListClientJudge(const PutSettle& s);   // its verdict at the settle; always true
+bool PutListNoteAsked(void* item);             // the host: the asked drive's key; false with INVALID said
+void PutListRefused();                         // the host: the client's arm failed
+bool PutListHostJudge(void* target);           // the host: the target holds exactly the asked record
+void PutListReset();
 
 // ---- the host's putjoin (container_intent_drill_put_join.cpp), and what it reads of the host machine -------------
 

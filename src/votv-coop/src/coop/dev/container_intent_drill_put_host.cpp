@@ -156,8 +156,10 @@ bool SpawnFixture(const FVector& at, const FVector& fwd) {
         return false;
     }
     g_hItem.Set(item);
-    if (arm == Arm::PutDeadline || arm == Arm::PutJoin || arm == Arm::PutShift) {   // the next put of the lapsed sender, the joiner's put: a second item
-        void* item2 = E::SpawnActor(itemCls, Place(at, fwd, kItemAheadCm, -kItemSideCm));
+    if (arm == Arm::PutDeadline || arm == Arm::PutJoin || arm == Arm::PutShift || arm == Arm::PutList) {   // the next put of the lapsed sender, the joiner's put: a second item
+        // putlist asks for this one, a zip drive behind the plain drive.
+        void* const cls2 = arm == Arm::PutList ? ue_wrap::asset_load::LoadObjectByPath(kZipPath) : itemCls;
+        void* item2 = cls2 ? E::SpawnActor(cls2, Place(at, fwd, kItemAheadCm, -kItemSideCm)) : nullptr;
         if (!item2) {
             Fail("the second item the client takes did not spawn");
             return false;
@@ -302,7 +304,8 @@ void StepHostBind() {
     void* item = g_hItem.Get();
     void* item2 = g_hItem2.Get();
     void* item3 = g_hItem3.Get();
-    if (!target || (PutHasItem(ArmOf()) && !item) || ((ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutJoin || ArmOf() == Arm::PutShift) && !item2) ||
+    if (!target || (PutHasItem(ArmOf()) && !item) ||
+        ((ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutJoin || ArmOf() == Arm::PutShift || ArmOf() == Arm::PutList) && !item2) ||
         (ArmOf() == Arm::PutJoin && !item3)) {
         Fail("a fixture actor died before the client took it");
         return;
@@ -321,6 +324,7 @@ void StepHostBind() {
         return;
     }
     if (ArmOf() == Arm::PutZip && !PutZipNoteBorn(item)) return;
+    if (ArmOf() == Arm::PutList && !PutListNoteAsked(item2)) return;
     g_hCount0 = count;
     if (ArmOf() == Arm::PutReserved) AH::dev::HoldReplies(true);   // before the client can ask: its grant is held
     char say[112];
@@ -649,6 +653,7 @@ void StepHostJudge() {
     void* target = g_hTarget.Get();
     if (g_hClientOk == 0) {
         if (arm == Arm::PutZip) PutZipRefused();
+        else if (arm == Arm::PutList) PutListRefused();
         else Fail("the client's arm failed (its FAIL line says why)");
         return;
     }
@@ -704,6 +709,7 @@ void StepHostJudge() {
         if (!PutZipJudge(target)) return;
         PutZipPass();
     }
+    if (arm == Arm::PutList && !PutListHostJudge(target)) return;
     UE_LOGI("[CI-DRILL] host %s PASS", ArmName());
     Finish();
 }
@@ -745,6 +751,7 @@ void PutHostReset() {
     g_hItem3.Reset();
     PutJoinReset();
     PutZipReset();
+    PutListReset();
     g_hSub = 0;
     g_hSubMs = 0;
     g_hP2Base = 0;
