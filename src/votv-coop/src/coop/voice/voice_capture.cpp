@@ -265,12 +265,13 @@ void Capture::ProcessFrame(const int16_t* samples) {
     const int burstLeft = burstLeft_.load(std::memory_order_acquire);
     const Burst burst = burstKind_.load(std::memory_order_relaxed);
     const bool whisperHeld = keys.whisper || (burstLeft > 0 && burst == Burst::Whisper);
-    // The radio key: a third push-to-talk whose frames go to every player.
+    // The radio key: a third push-to-talk. Its frames are marked radio while the server rule lets the radio reach everyone.
     const bool radioKey = keys.radio || (burstLeft > 0 && burst == Burst::Radio);
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
-    const bool radioMarks = radioKey || cfg_.radioHold;
+    // With the rule off the key still opens the voice, and what it sends is a normal voice (a whisper with the whisper key held).
+    const bool radioMarks = radioReaches_.load(std::memory_order_relaxed) && (radioKey || cfg_.radioHold);
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {

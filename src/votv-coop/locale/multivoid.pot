@@ -2144,6 +2144,10 @@ msgstr ""
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: the radio key carries only as far as the voice range, like a normal voice."
+msgstr ""
+
 #: src/ui/host_session_settings_build.cpp
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr ""
@@ -2389,11 +2393,15 @@ msgid "Push to talk"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, unless the host turned that off, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio reaches everyone"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp

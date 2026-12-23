@@ -91,8 +91,8 @@ MS_FLOAT(voice_volume, kVoice, L10N_MARK("Volume of other players"),
          L10N_MARK("How loud everyone is for you. Volume and mute for one player: the Players page."), 0.0, 3.0, 2)
 MS_ENUM(voice_mode, kVoice, L10N_MARK("Talk mode"),
         L10N_MARK("Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any "
-                  "distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. "
-                  "Keys: Settings, Binds."),
+                  "distance, unless the host turned that off, but is jammed while an event runs. Open mic: whenever you are "
+                  "louder than the activation level. Keys: Settings, Binds."),
         OptionsTalkMode)
 MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation level"),
          L10N_MARK("In Open mic, how loud you must be to be heard. Set it just above the noise in your room."),
@@ -109,6 +109,7 @@ MS_PICK(voice_output_device, kVoice, L10N_MARK("Speakers"),
         L10N_MARK("The device other players' voices play on, while they do not play through the game's sound."),
         OptionsSpeakers)
 MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
+MS_SERVER_CHECK(voice_radio_reach_all, kVoice)
 MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's sound"),
          L10N_MARK("On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can "
                    "play on a separate device."))

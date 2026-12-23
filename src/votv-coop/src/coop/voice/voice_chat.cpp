@@ -50,6 +50,8 @@ bool g_started = false;  // devices opened this session
 // g_sendSeq, and printing "voice_chat: disabled" dozens of times a second -- the most
 // frequent line in a client log.
 bool g_installed = false;
+// The running session has had the radio's reach row applied (SeedRadioReach); a host's relay follows the row from then on.
+bool g_reachSeeded = false;
 bool g_loopback = false;
 uint32_t g_sendSeq = 0;
 
@@ -240,6 +242,24 @@ void OnVoiceRangeRowChanged() {
                 coop::voice::DefaultRangeCm() * 0.5f);
 }
 
+// The server rule voice.radio_reach_all, applied at both ends this process has: its capture stops marking, and a host's relay
+// (coop/net/radio_relay) clears the mark a frame still carries. The row's subscriber, and SeedRadioReach.
+void OnVoiceRadioReachRowChanged() {
+    const bool all = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all);
+    g_capture.SetRadioReaches(all);
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (g_reachSeeded && s && s->role() == coop::net::Role::Host) s->RadioRelayState().SetReachAll(all);
+    UE_LOGI("voice_chat: the radio key reaches %s", all ? "everyone" : "as far as the voice range");
+}
+
+// Once per running session: the host's saved value holds from the first frame, with its own voice off too. A row's change
+// before this reaches no relay, since no session may be there to take it.
+void SeedRadioReach(coop::net::Session* session) {
+    if (g_reachSeeded || !session || !session->running()) return;
+    g_reachSeeded = true;
+    OnVoiceRadioReachRowChanged();
+}
+
 }  // namespace
 
 // The voice keys as the config rows say now. Push to talk cannot be without a key: a value that names none, empty or not,
@@ -265,12 +285,14 @@ void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_gain_db, &OnVoiceGainRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_volume, &OnVoiceVolumeRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_distance_cm, &OnVoiceRangeRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_radio_reach_all, &OnVoiceRadioReachRowChanged);
 }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
+    SeedRadioReach(session);  // and the reach of its radio, above the early returns below for the same reason
     // The session pointer is re-published every call (it can move); everything below is
     // session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
@@ -451,6 +473,7 @@ void OnDisconnect() {
     for (int i = 0; i < coop::net::kMaxPeers; ++i) g_playback.SetSlotVolume(i, 1.0f);
     g_started = false;
     g_installed = false;   // the next session's Install must decide again
+    g_reachSeeded = false;
     g_sentOnce = false;
     g_sendSeq = 0;
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {

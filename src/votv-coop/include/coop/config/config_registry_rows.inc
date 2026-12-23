@@ -477,7 +477,8 @@ CFG_STRING(voice_ptt_key, "voice.ptt_key", "voice", "G", "VOTVCOOP_VOICE_PTT_KEY
 CFG_SCOPE(voice_ptt_key, Machine)
 CFG_PLACE(voice_ptt_key, Binds)
 CFG_STRING(voice_radio_ptt_key, "voice.radio_ptt_key", "voice", "H", "VOTVCOOP_VOICE_RADIO_PTT_KEY", false,
-    "Radio key: hold to talk to every player at once, at any distance, over static. Empty = disabled.")
+    "Radio key: hold to talk to every player at once, at any distance, over static, unless the host turned that off. "
+    "Empty = disabled.")
 CFG_SCOPE(voice_radio_ptt_key, Machine)
 CFG_PLACE(voice_radio_ptt_key, Binds)
 CFG_STRING(voice_whisper_key, "voice.whisper_key", "voice", "", nullptr, false,
@@ -523,6 +524,12 @@ CFG_PLACE(voice_distance_cm, Settings)
 CFG_ROWFLAGS(voice_distance_cm, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_distance_cm, L10N_MARK("Voice range"))
 CFG_FILE_NOTE(voice_distance_cm, "In centimetres; 0 is unlimited.")
+CFG_FLAG(voice_radio_reach_all, "voice.radio_reach_all", "voice", true, "VOTVCOOP_VOICE_RADIO_REACH_ALL",
+    L10N_MARK("Off: the radio key carries only as far as the voice range, like a normal voice."))
+CFG_SCOPE(voice_radio_reach_all, Server)
+CFG_PLACE(voice_radio_reach_all, Settings)
+CFG_ROWFLAGS(voice_radio_reach_all, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(voice_radio_reach_all, L10N_MARK("Radio reaches everyone"))
 CFG_FLAG(chat_joins, "chat.joins", "ui", true, nullptr,
     L10N_MARK("When other players connect, join and leave. Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_joins, Server)

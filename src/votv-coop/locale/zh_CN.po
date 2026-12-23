@@ -2512,6 +2512,10 @@ msgstr ""
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "关闭：其他玩家看不到你头顶的名牌，既没有名字也没有生命值。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: the radio key carries only as far as the voice range, like a normal voice."
+msgstr "关闭：电台键的声音只能传到语音范围以内，和普通说话一样。"
+
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
@@ -2821,13 +2825,17 @@ msgstr "按键说话"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让任何距离的所有人听到你，但事件进行时电台会受到干扰。开放麦克风：只要你的音量高于激活电平。按键：设置中的按键绑定。"
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, unless the host turned that off, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
+msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让任何距离的所有人听到你（房主可以关闭此功能），但事件进行时电台会受到干扰。开放麦克风：只要你的音量高于激活电平。按键：设置中的按键绑定。"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Radio push to talk"
 msgstr "电台按键说话"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio reaches everyone"
+msgstr "电台能让所有人听到"
 
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy

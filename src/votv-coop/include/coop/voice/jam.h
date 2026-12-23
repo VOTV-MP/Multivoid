@@ -1,5 +1,5 @@
 // coop/voice/jam.h -- the radios' jam: while the host's game runs an event, the host drops the radio frames it is sent and sends none
-// of its own (coop/net/session_voice), and nobody hears a radio. The truth is the game's own count, mainGamemode_C::activeEvents (what
+// of its own (coop/net/radio_relay), and nobody hears a radio; with the reach rule off no frame is on the radio. The truth is the game's own count, mainGamemode_C::activeEvents (what
 // refuses sleep and blocks a save), which lib_C::setEvent changes and the SAT console's `scrape` zeroes without calling it, so the count
 // is read on the game thread at each edge where it can have moved, and stored in the session's atomic, the net thread's one read:
 //   - lib_C::setEvent's post (coop/world/event_active_sync), which sees the game's own clamp;

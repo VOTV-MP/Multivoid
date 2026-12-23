@@ -8,7 +8,7 @@ is not in that table is not covered here. Developer-only rows are left out.
 
 | Kind | Who changes it | What it reaches | Rows |
 |---|---|---|---|
-| Server rule | the host | everyone in the session, the same for all | 8 |
+| Server rule | the host | everyone in the session, the same for all | 13 |
 | Host setting | the host | the host's own machine and who may get in | 16 |
 | Your player choices | each player, for their own player | what other players see or hear of you | 8 |
 | Your own machine | each player | only your own screen, sound, input and connection | 42 |
@@ -25,6 +25,7 @@ player.
 | Setting | ini key | What it does |
 |---|---|---|
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
+| Radio reaches everyone | `voice.radio_reach_all` | On, the default, the radio key is heard by every player at any distance, over static. Off, it carries only as far as Voice range, like a normal voice, with no static. `[?]` |
 | Joining and leaving messages | `chat.joins` | Whether players see the lines of others connecting, joining and leaving. Off, nobody sees them, the host included. |
 | Skin change messages | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
 | Email and signal messages | `chat.shared_work` | Whether players see the lines of a deleted email or a caught signal. Off, nobody sees them, the host included. |
@@ -91,7 +92,7 @@ rows are not listed one by one here.
 
 - **Server rules.** While you are joined, a server rule takes the host's value, whatever your own
   file says. Your own value comes back when you leave. You cannot change a server rule from a joined
-  game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range are not shown to you
+  game: Settings > Multiplayer: Hosting, Multiplayer: Co-op rules, Voice range and Radio reaches everyone are not shown to you
   while you are joined, and come back when you leave. The World rules button on the pause
   menu's Players page lists the server rules with the host's values, Voice range among them `[V]`. The cheat tools show up as the Items, Economy and Events pages under Player
   tools for a player the host gives them to.
@@ -114,7 +115,7 @@ rows are not listed one by one here.
     larger groups, Holidays, Allow the backrooms, Fallen players look like the plush Kel.
   - Custom content: what you take of a host's pictures and printed models.
   - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
-    boost, the speakers, Voice range (the host's), and voices through the game's sound.
+    boost, the speakers, Voice range and Radio reaches everyone (the host's), and voices through the game's sound.
   - Interface: network stats, language, the two Hide rows and the chat's text size.
   - Messages: where each kind of system line shows (popup, chat or not at all), and the host's switches for
     joining, skins, emails and signals, sleeping and saving, and telling everyone about cheats.
@@ -122,7 +123,7 @@ rows are not listed one by one here.
     whether your own name shows above your head. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the
     settings file. `[?]`
-- **The host's rows** (Hosting, Co-op rules and Voice range) are for the host: a change is Applied
+- **The host's rows** (Hosting, Co-op rules, Voice range and Radio reaches everyone) are for the host: a change is Applied
   with the game's Apply, a joiner does not see them, and the game's Reset all leaves them as they are.
   Skin change messages has no row: the host sets it in chat. Every server rule and host setting with a
   label can be typed in chat as `/set <key> <value>` and `/reset <key>`. Most changes apply to the

@@ -67,7 +67,8 @@ public:
     // UI surface (any thread; atomics).
     bool  IsTransmitting() const { return transmitting_.load(std::memory_order_relaxed); }
     bool  IsWhispering() const { return whispering_.load(std::memory_order_relaxed); }
-    // What is sent now goes over the radio: the radio key is held, or its release hangover is still sending.
+    // What is sent now goes over the radio: the radio key is held while the radio reaches everyone, or its release hangover is
+    // still sending.
     bool  IsOnRadio() const { return onRadio_.load(std::memory_order_relaxed); }
     // [dev] The voice drills: the next `frames` frames are sent as if `kind`'s key were held, exactly that many with no release
     // hangover, and then the stop marker. Any thread.
@@ -85,6 +86,8 @@ public:
     // Live-tunable from the settings rows' subscribers (atomics; the callback reads per frame).
     void SetGainDb(float db) { gainDb_.store(db, std::memory_order_relaxed); }
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
+    // The server rule voice.radio_reach_all: off, the radio key opens the voice and no frame is marked radio.
+    void SetRadioReaches(bool all) { radioReaches_.store(all, std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }
 
     // Capture-device names for the menu picker (one-shot enumeration; safe
@@ -137,6 +140,7 @@ private:
     std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
+    std::atomic<bool>  radioReaches_{true};
 
     CaptureConfig cfg_{};
     bool running_ = false;

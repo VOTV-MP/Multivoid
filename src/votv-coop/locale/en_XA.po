@@ -1652,6 +1652,9 @@ msgstr "[[Off: only you are told. On: the other players are too. Your own cheats
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "[[Off: other players see no plate over you, neither name nor health.]]"
 
+msgid "Off: the radio key carries only as far as the voice range, like a normal voice."
+msgstr "[[Off: the radio key carries only as far as the voice range, like a normal voice.]]"
+
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "[[Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers.]]"
 
@@ -1842,11 +1845,14 @@ msgstr "[[Purple]]"
 msgid "Push to talk"
 msgstr "[[Push to talk]]"
 
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds.]]"
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, unless the host turned that off, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
+msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, unless the host turned that off, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds.]]"
 
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
+
+msgid "Radio reaches everyone"
+msgstr "[[Radio reaches everyone]]"
 
 msgid "Reason"
 msgstr "[[Reason]]"

@@ -2165,6 +2165,10 @@ msgstr "Выкл.: об этом узнаёте только вы. Вкл.: уз
 msgid "Off: other players see no plate over you, neither name nor health."
 msgstr "Выкл.: другие игроки не видят над вами таблички — ни имени, ни здоровья."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: the radio key carries only as far as the voice range, like a normal voice."
+msgstr "Выкл.: клавиша рации доносит голос только на дальность голоса, как обычная речь."
+
 #: src/ui/host_session_settings_build.cpp
 msgid "Off: your game is not listed, but it still registers your address, the game's name and version, and how many are playing (no player names) with the server list, so friends with your code can join. Online services off: nothing registers."
 msgstr "Выкл.: игры нет в списке, но она всё равно регистрирует в списке серверов ваш адрес, название и версию игры и число играющих (без имён), чтобы друзья с вашим кодом могли подключиться. Если онлайн-сервисы выключены, ничего не регистрируется."
@@ -2415,12 +2419,16 @@ msgid "Push to talk"
 msgstr "Нажми и говори"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
-msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. «Открытый микрофон»: вас слышно, когда вы говорите громче уровня активации. Клавиши назначаются в настройках, вкладка «Клавиши»."
+msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance, unless the host turned that off, but is jammed while an event runs. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
+msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, если хост это не отключил, но во время события рация заглушена. «Открытый микрофон»: вас слышно, когда вы говорите громче уровня активации. Клавиши назначаются в настройках, вкладка «Клавиши»."
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
 msgstr "Рация (нажми и говори)"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio reaches everyone"
+msgstr "Рация слышна всем"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Reason"
