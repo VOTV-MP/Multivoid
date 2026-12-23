@@ -40,7 +40,6 @@
 #include "coop/dev/mannequin_drill.h"
 #include "coop/dev/object_labels_drill.h"
 #include "coop/dev/object_overlay.h"
-#include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/dev/function_lookup_parity.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_cover_drill.h"
@@ -174,7 +173,7 @@ void TickFrameTail() {
     ui::voice_lines::Tick(g_session.load(std::memory_order_acquire));   // the voice lines, when who speaks moved
     ui::ping_marks::Tick();   // the marks this tick's ping update projected
     coop::vidcam_hint::Install();  // the watch on the video camera's overlay: a recording's start says how it stops
-    coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
+    coop::dev::object_overlay::Update();
     ui::object_labels::Tick();   // the labels on the viewport follow the snapshot just published
     coop::dev::object_labels_drill::Tick();   // [dev] after the labels' own tick (a no-op when off)
     coop::chat_feed::Tick();

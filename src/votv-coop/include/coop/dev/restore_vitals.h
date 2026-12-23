@@ -28,15 +28,6 @@ void Restore();
 // `slot`, whose own game applies the RestoreVitals the host sends it. HOST-only like Restore. Safe off the game thread.
 void RestoreFor(int slot);
 
-// Menu action (Player > Vitals): set THIS peer's stamina low (10) to test the tired and exhausted
-// state -- no sprint, the low-energy HUD and effects. VOTV has no stamina scalar; the energy
-// meter is `sleep` (low sleep sets mainPlayer.isExhausted), so this writes only saveSlot.sleep
-// and leaves food and health alone. LOCAL ONLY, no broadcast: the vitals display stream
-// (PoseSnapshot sleepFrac) already mirrors the low value to peers' nameplates, so setting the
-// tester's own value is the right scope. The host's grant decides (coop/session/local_grants). Safe off the game thread --
-// the write is posted to it.
-void SetStaminaLow();
-
 // Receiver: max-out food/sleep/health on the local UsaveSlot_C (coffeePower
 // intentionally excluded -- see header comment).
 // Called from event_feed.cpp on incoming ReliableKind::RestoreVitals, AND

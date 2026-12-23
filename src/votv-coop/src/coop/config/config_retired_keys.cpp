@@ -13,6 +13,9 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "ragdoll_bone_overlay",
+          "retired together with the ragdoll bone lines it switched on. This line does nothing now and is "
+          "safe to remove." },
         { "ui.scale",
           "retired because the mod's menus are the game's own now and follow the game's scale; the chat "
           "and the nameplates have a size of their own. This line does nothing now and is safe to "

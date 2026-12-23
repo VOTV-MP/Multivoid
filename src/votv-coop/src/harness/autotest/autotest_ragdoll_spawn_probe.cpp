@@ -343,18 +343,17 @@ void RunRealExperiment(void* local) {
             bool dead = false, isRag = false;
             if (ReadDeadRagdoll(local, dead, isRag))
                 UE_LOGI("ragdollspawn[real]: player dead=%d isRagdoll=%d after ragdollMode", dead ? 1 : 0, isRag ? 1 : 0);
-            // The bone-overlay chain check: exercise the exact accessor and bone-graph path the
-            // overlay uses, in-process, while the real ragdoll is live. The autonomous screenshot
-            // keeps missing the short auto-get-up window, so this log line is the deterministic
-            // proof the overlay would have drawn the bones.
+            // The bone chain check: the local ragdoll mesh's accessor and the bone-graph path, in-process,
+            // while the real ragdoll is live. The autonomous screenshot keeps missing the short auto-get-up
+            // window, so this log line is the deterministic proof.
             {
                 void* mesh = E::GetLocalRagdollBodyMesh(local);
                 std::vector<E::BonePoint> pts;
                 const int nb = E::CollectSkeletonBonePoints(mesh, pts);
                 int parented = 0;
                 for (const auto& b : pts) if (b.parent >= 0) ++parented;
-                UE_LOGI("ragdollspawn[real]: [BONE-OVERLAY-CHAIN] localRagdollMesh=%p bones=%d "
-                        "parented-lines=%d (the ragdoll_bone_overlay draw set; >0 bones = chain VERIFIED)",
+                UE_LOGI("ragdollspawn[real]: [BONE-CHAIN] localRagdollMesh=%p bones=%d "
+                        "parented-lines=%d (>0 bones = chain VERIFIED)",
                         mesh, nb, parented);
             }
             done->store(1);

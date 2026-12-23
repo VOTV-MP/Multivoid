@@ -3,8 +3,6 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/permissions/grants_core.h"
-#include "coop/session/local_grants.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/vitals.h"
@@ -100,28 +98,6 @@ void RestoreFor(int slot) {
         return;
     }
     UE_LOGI("restore_vitals: vitals restored for slot %d", slot);
-}
-
-void SetStaminaLow() {
-    // The host's grant (coop/session/local_grants) decides.
-    if (!coop::session::local_grants::Has(coop::permissions::grants::Projected::Stamina)) {
-        UE_LOGW("restore_vitals: SetStaminaLow REFUSED -- multivoid.dev.local.stamina is not granted to this machine");
-        return;
-    }
-    // VOTV has no separate "stamina" scalar -- checked against the whole header dump. The player's
-    // energy meter IS `sleep`: low sleep makes them tired, then isExhausted, and they cannot sprint
-    // (saveSlot.sleep, drained by mainPlayer.sleepDraining). So "set stamina low" sets sleep=10
-    // alone and leaves food and health untouched. LOCAL ONLY, no broadcast: the vitals display
-    // stream already mirrors the low value to the peers' nameplates through PoseSnapshot's
-    // sleepFrac, so this stays a one-peer test. Posted to the game thread, saveSlot writes touching
-    // BP state.
-    GT::Post([] {
-        constexpr float kLow = 10.0f;
-        if (V::Write(V::Field::Sleep, kLow))
-            UE_LOGI("restore_vitals: stamina (sleep) set LOW (%.0f)", kLow);
-        else
-            UE_LOGW("restore_vitals: set-stamina-low failed -- save not registered / still booting?");
-    });
 }
 
 }  // namespace coop::dev::restore_vitals

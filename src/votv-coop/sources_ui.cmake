@@ -18,7 +18,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/overlay_backend_vk.cpp
     src/ui/overlay_backend_vk_frame.cpp
     src/ui/dev_menu.cpp
-    src/ui/dev_panes.cpp
     src/ui/ban_window.cpp
     src/ui/bug_report_window.cpp
     src/ui/world_rules_window.cpp
@@ -93,7 +92,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/settings_check_dialog.cpp
     src/ui/end_reason_dialog.cpp
     src/ui/join_cover.cpp
-    src/ui/hud.cpp
     src/ui/nameplate_widget.cpp
     src/ui/nameplate_bubble.cpp
     src/ui/chat_line.cpp

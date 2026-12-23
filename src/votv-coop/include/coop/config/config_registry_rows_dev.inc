@@ -316,8 +316,6 @@ CFG_FLAG(kerfur_census, "kerfur_census", "dev", false, nullptr,
     "Diagnostic census: kerfur units and their identity records.")
 CFG_FLAG(object_overlay, "object_overlay", "dev", false, nullptr,
     "Debug overlay: object/entity markers.")
-CFG_FLAG(ragdoll_bone_overlay, "ragdoll_bone_overlay", "dev", false, nullptr,
-    "Debug overlay: ragdoll bone positions.")
 CFG_FLAG(puppet_head_probe, "puppet_head_probe", "dev", false, nullptr,
     "Diagnostic probe: puppet head/aim pose.")
 CFG_FLAG(native_pile_inert_probe, "native_pile_inert_probe", "dev", false, nullptr,

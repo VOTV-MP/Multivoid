@@ -4,7 +4,7 @@
 //
 // Read by the remote-player nameplate and the local hand-item measure (both the `head` bone), the
 // puppet's head and neck rotations, the wisp's `playerGrab` bone, skin_effects' `rootKerfur` step
-// burst, the ragdoll bone overlay and the ragdoll acceptance arms.
+// burst, the ragdoll spawn probe and the ragdoll acceptance arms.
 
 #include "ue_wrap/engine/engine.h"
 
@@ -31,7 +31,7 @@ void* g_numBonesFn = nullptr, *g_boneNameFn = nullptr, *g_socketLocFn = nullptr;
 
 bool ResolveBoneFns() {
     // All-resolved latch FIRST: without it every call paid TWO full GUObjectArray FindClass walks
-    // -- 60-120 walks/s with the bone overlay ON, the per-frame-walk pattern that costs frames.
+    // -- the per-frame-walk pattern that costs frames.
     // UFunctions are process-lifetime; resolve once.
     if (g_numBonesFn && g_boneNameFn && g_socketLocFn) return true;
     if (void* sk = R::FindClass(P::name::SkinnedMeshComponentClass)) {
@@ -46,7 +46,7 @@ bool ResolveBoneFns() {
 
 // ---- bone-graph cache (CollectSkeletonBonePoints) ---------------------------------
 // The graph (bone FNames + parent links) is constant per skeleton asset; only positions
-// change per frame. Cache it per component so a visualizer refresh pays N GetSocketLocation
+// change per frame. Cache it per component so a repeated read pays N GetSocketLocation
 // calls, not N*(name+parent) enumerations. Keyed by comp pointer + bone count: a recycled
 // pointer with a DIFFERENT skeleton almost surely differs in count and rebuilds; a same-
 // count recycle re-resolves identical names for the only skeleton this is used on (the

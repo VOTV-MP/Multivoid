@@ -19,7 +19,6 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/input/key_token.h"
-#include "ui/hud.h"
 #include "ui/atlas_watch.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/overlay_diag.h"
@@ -79,8 +78,7 @@ unsigned g_devKey = 0;                     // [dev] dev_menu_key, read once in I
 // Under a join's cover nothing of the overlay shows: a surface that was open waits and comes back with the world.
 inline bool CoverUp()     { return coop::input::input_owner::CoverUp(); }
 inline bool MenuOpen()    { return !CoverUp() && g_visible.load(std::memory_order_relaxed); }
-// VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state); the passive HUD
-// never draws over it.
+// VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state).
 inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
 inline bool CaptureActive() {
     // No surface captures while ImGui is down: none of them can draw, and a capture without a
@@ -179,11 +177,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         ui::atlas_watch::OnFrame();
         ui::overlay_texture_probe::OnFrame();  // dev probe of CreateTextureFromBgra; silent unless armed
 
-        // The passive HUD pass (the dev overlays), drawn first so the
-        // surfaces sit on top; it never captures input. Suppressed under the native pause menu,
-        // which our pass would otherwise draw over.
-        if (ui::hud::IsActive() && !PauseMenuOpen() && !CoverUp()) ui::hud::Render();
-
         if (MenuOpen())    ui::dev_menu::Render();
 
         // Publish "the overlay is capturing typed text" for the hotkey pollers (voice PTT, freecam,
@@ -235,16 +228,15 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
         // Not brought up yet: present normally.
     }
 
-    // Render when a surface is open or the passive HUD has something to show, and once with neither, for the
-    // font selftest. A frame that
+    // Render when a surface is open, and once without one, for the font selftest. A frame that
     // published an input claim is followed by one more, which publishes its release and runs the cursor's
-    // exit edge: without it a peer with no HUD, once its last surface closed, would keep
-    // the claim published (typed-text capture, the cursor's capture state) until the next surface opened.
+    // exit edge: without it, once the last surface closed, the claim would stay published (typed-text capture,
+    // the cursor's capture state) until the next surface opened.
     // The probe's want is asked on its own, before the chain, so that it reads its arm on the first
     // ready present whatever the other operands say (a short-circuited operand is never evaluated).
     const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
     const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
-    if (imguiReady && (MenuOpen() || ui::hud::IsActive() || g_lastFrameHeldInput || probeWantsFrame ||
+    if (imguiReady && (MenuOpen() || g_lastFrameHeldInput || probeWantsFrame ||
                        (!g_passFaulted && ui::atlas_watch::WantsFrame()))) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);

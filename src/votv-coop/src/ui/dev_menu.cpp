@@ -1,7 +1,6 @@
 // ui/dev_menu.cpp -- see ui/dev_menu.h.
 
 #include "ui/dev_menu.h"
-#include "ui/dev_panes.h"
 
 #include "l10n/l10n.h"
 
@@ -35,12 +34,7 @@ struct Cat  { const char* name; std::vector<Sub> subs; };
 // Every entry is a developer's and its name is English. The name is the selection key RequestSelect
 // compares and the widget's id. There is no catch-all category, per the folder-concept rule.
 const std::vector<Cat>& Tree() {
-    static const std::vector<Cat> kTree = {
-        { "Diagnostics", {
-            { "Vitals", { &ui::dev_panes::RenderStaminaLow } },
-            { "HUD",    { &ui::dev_panes::RenderRagdollBones } },
-        } },
-    };
+    static const std::vector<Cat> kTree;
     return kTree;
 }
 

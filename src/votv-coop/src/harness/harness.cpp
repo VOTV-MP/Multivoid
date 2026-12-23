@@ -29,7 +29,6 @@
 #include "coop/input/input_owner.h"
 #include "coop/props/constraint_ties.h"  // Install, posted at boot
 #include "coop/props/prop_key_index.h"  // Install, posted at boot
-#include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/save/save_transfer.h"
 #include "coop/object_content/content.h"  // the object-content lane
@@ -574,7 +573,6 @@ void Start() {
     // The developer switch, read once at boot (coop/dev/dev_gate DevKeysOn): the developer menu and the Tools
     // window show their developer controls by it.
     coop::dev_gate::ReadDevKeys();
-    coop::dev::ragdoll_bone_overlay::InitFromIni();
     // The save transfer's type on the bulk transfer, its boot selftest, and a sweep of stale crash-leftover zcoop_ slots
     // (age-gated, never a running process's).
     coop::save_transfer::Install(&session_runtime::Session());

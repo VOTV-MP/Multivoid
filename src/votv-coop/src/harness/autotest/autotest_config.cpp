@@ -726,11 +726,13 @@ void RunConfigSelftest() {
                 ::DeleteFileW(doc.c_str());
             }
         }
-        // The keys of the two retired rows: no row, and a note for the sweep.
+        // The keys of retired rows: no row, and a note for the sweep.
         expect("ui.scale is retired: unknown, with a note",
                !reg::IsKnownKey("ui.scale") && reg::RetiredKeyNote("ui.scale") != nullptr);
         expect("ui.font.menu is retired: unknown, with a note",
                !reg::IsKnownKey("ui.font.menu") && reg::RetiredKeyNote("ui.font.menu") != nullptr);
+        expect("ragdoll_bone_overlay is retired: unknown, with a note",
+               !reg::IsKnownKey("ragdoll_bone_overlay") && reg::RetiredKeyNote("ragdoll_bone_overlay") != nullptr);
         // Locale canary (R8): a NON-default float value through the PRODUCT
         // parse path -- a comma-locale flip turns this into parse-fail ->
         // default (1.0), which the assert catches loudly.

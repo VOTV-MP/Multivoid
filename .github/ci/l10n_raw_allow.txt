@@ -7,7 +7,6 @@
 # never reach a sink of these four as a raw literal, so no line names them. The new-game name hint "Coop" is a save's
 # name seed (data): it is a constant, not a sink literal, so the gate never reads it and a line for it would be stale.
 
-Allow: imgui src/votv-coop/src/ui/dev_panes.cpp -- the developer panes stay English and untreated
 AllowText: imgui VOTV Coop  -  Menu (F1) -- the F1 window title is an ImGui id and an imgui.ini key
 AllowText: feed [1c-test] JOIN-WINDOW OPEN -- joiner loading; move/drop test piles NOW (close at 'JOIN-WINDOW CLOSED') -- a drill cue behind the pile_delta_probe flag; drills stay English
 AllowText: feed [1c-test] JOIN-WINDOW CLOSED -- joiner world-ready; drops from here are post-load (not in-window) -- a drill cue behind the pile_delta_probe flag; drills stay English

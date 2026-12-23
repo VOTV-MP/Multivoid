@@ -2,7 +2,7 @@
 //
 // Gameplay/network layer: decides WHAT lines the player sees and when, from coop/session state --
 // "X joined", "X left the game", connection errors. It surfaces them via coop::chat_feed::Push, and
-// the ImGui HUD (ui::hud) draws the feed.
+// ui/chat/chat_lines draws the feed.
 //
 // The shape follows MTA: a join announces a nickname over the RELIABLE channel, while the
 // disconnect message is generated LOCALLY from the cause, MTA's quit-reason-enum pattern, rather
