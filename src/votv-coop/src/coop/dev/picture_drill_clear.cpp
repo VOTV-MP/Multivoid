@@ -13,6 +13,7 @@
 #include "coop/dev/posted_click.h"
 #include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/ui_menu.h"
+#include "ui/join_cover.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/native_dialog.h"
 #include "ui/native_pointer.h"
@@ -51,7 +52,7 @@ uint32_t g_revision = 0;       // the store's revision at the confirm
 
 const char* Waits(At at) {
     switch (at) {
-    case At::Escape:   return "the settings screen's watches to be live";
+    case At::Escape:   return "the settings screen's watches to be live and the join's cover to be gone";
     case At::Menu:     return "the pause menu to open";
     case At::Settings: return "the press of the pause menu's Settings button";
     case At::Sections: return "the settings screen to stand with the mod's sections";
@@ -155,7 +156,8 @@ void ClearTick() {
         const char* dead = "";
         const MS::WatchState watches = MS::Watches(&dead);
         if (watches == MS::WatchState::Dead) return Invalid("the settings watch on %s is dead", dead);
-        if (watches != MS::WatchState::Live || !menu) return;
+        // A player cannot open the menu under the cover, which holds the keys and gives the mouse to the game as it goes.
+        if (watches != MS::WatchState::Live || !menu || ui::join_cover::Up()) return;
         if (!PS::SendEscape()) return Invalid("the Escape event was not found on the local player");
         return Step(At::Menu);
     }
