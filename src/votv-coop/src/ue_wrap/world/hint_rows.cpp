@@ -50,11 +50,15 @@ void* Panel() {
     return s_panel.Get();
 }
 
+bool IsRow(void* widget) {
+    return widget && R::NameEquals(R::NameOf(R::ClassOf(widget)), L"ui_hint_C");
+}
+
 void* LastRow() {
     void* const panel = Panel();
     const int32_t count = panel ? U::ChildCount(panel) : 0;
     void* const row = count > 0 ? U::ChildAt(panel, count - 1) : nullptr;
-    return row && R::NameEquals(R::NameOf(R::ClassOf(row)), L"ui_hint_C") ? row : nullptr;
+    return IsRow(row) ? row : nullptr;
 }
 
 Parts PartsOf(void* row) {

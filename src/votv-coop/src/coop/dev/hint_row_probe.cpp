@@ -207,7 +207,7 @@ void Tick() {
     const int32_t count = panel ? U::ChildCount(panel) : 0;
     for (int32_t i = 0; i < count; ++i) {
         void* const widget = U::ChildAt(panel, i);
-        if (!widget) continue;
+        if (!H::IsRow(widget)) continue;
         const int32_t idx = R::InternalIndexOf(widget);
         Row* row = nullptr;
         for (Row& r : g_rows)

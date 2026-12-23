@@ -21,6 +21,9 @@ inline constexpr float kRowPad = 64.f;
 // The hint panel of the running world, or null when the world has no gamemode. Looked up once per world.
 void* Panel();
 
+// Whether a child of the panel is a row of the feed (a ui_hint_C); the panel holds a Spacer too.
+bool IsRow(void* widget);
+
 // The panel's last child when it is a ui_hint_C, the newest row (lib_C::addHint appends); else null.
 void* LastRow();
 
