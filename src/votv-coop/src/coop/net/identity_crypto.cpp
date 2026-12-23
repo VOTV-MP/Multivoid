@@ -3,6 +3,7 @@
 #include "identity_crypto.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "ue_wrap/core/log.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -116,6 +117,30 @@ const PrivateAcl& KeyFileAcl() {
         return a;
     }();
     return acl;
+}
+
+bool ApplyKeyFileAcl(const std::wstring& path) {
+    const PrivateAcl& acl = KeyFileAcl();
+    if (!acl.ok) {
+        UE_LOGW("peer_identity: could not build the key file's access list (this account's SID "
+                "or the system's was unavailable) -- %ls keeps its folder's inherited list",
+                path.c_str());
+        return false;
+    }
+    const DWORD rc = ::SetNamedSecurityInfoW(
+        const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT,
+        DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr,
+        acl.dacl, nullptr);
+    if (rc == ERROR_SUCCESS) return true;
+    if (rc == ERROR_NOT_SUPPORTED || rc == ERROR_INVALID_FUNCTION) {
+        UE_LOGW("peer_identity: the volume holding %ls keeps no access lists (FAT or exFAT), so "
+                "every account on this PC can read the key file; an NTFS volume protects it",
+                path.c_str());
+        return false;
+    }
+    UE_LOGW("peer_identity: could not set the key file's access list on %ls (error %lu) -- it "
+            "keeps its folder's inherited list", path.c_str(), static_cast<unsigned long>(rc));
+    return false;
 }
 
 bool ReadKeyDacl(const std::wstring& path, bool& isProtected, unsigned long& aceCount) {

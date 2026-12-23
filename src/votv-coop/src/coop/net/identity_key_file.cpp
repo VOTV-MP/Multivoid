@@ -11,7 +11,6 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <aclapi.h>   // SetNamedSecurityInfoW
 
 #include <cstring>
 #include <cwchar>
@@ -24,6 +23,7 @@ namespace coop::net::identity_key_file {
 
 namespace {
 
+using identity_crypto::ApplyKeyFileAcl;
 using identity_crypto::FromHex;
 using identity_crypto::KeyFileAcl;
 using identity_crypto::PrivateAcl;
@@ -106,33 +106,6 @@ std::string ReadMachineGuid() {
     }
     ::SecureZeroMemory(buf, sizeof(buf));
     return out;
-}
-
-// Sets the private list on the file; reports a volume that keeps none. False says only that the
-// list is not on the file: the caller keeps the file regardless, since an identity that does not
-// persist is the worse outcome.
-bool ApplyKeyFileAcl(const std::wstring& path) {
-    const PrivateAcl& acl = KeyFileAcl();
-    if (!acl.ok) {
-        UE_LOGW("peer_identity: could not build the key file's access list (this account's SID "
-                "or the system's was unavailable) -- %ls keeps its folder's inherited list",
-                path.c_str());
-        return false;
-    }
-    const DWORD rc = ::SetNamedSecurityInfoW(
-        const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT,
-        DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr,
-        acl.dacl, nullptr);
-    if (rc == ERROR_SUCCESS) return true;
-    if (rc == ERROR_NOT_SUPPORTED || rc == ERROR_INVALID_FUNCTION) {
-        UE_LOGW("peer_identity: the volume holding %ls keeps no access lists (FAT or exFAT), so "
-                "every account on this PC can read the key file; an NTFS volume protects it",
-                path.c_str());
-        return false;
-    }
-    UE_LOGW("peer_identity: could not set the key file's access list on %ls (error %lu) -- it "
-            "keeps its folder's inherited list", path.c_str(), static_cast<unsigned long>(rc));
-    return false;
 }
 
 // Renames `path` to `<path><mark><UTC yyyymmddThhmmssmmmZ>`, `-<n>` appended while that name is taken.
@@ -409,6 +382,22 @@ bool Provisional(const Places& p, const std::string& machine, uint8_t priv[kPriv
     return true;
 }
 
+// The folder key opens and is not the one in use: whether it is known to be another account's. This
+// account's own file at the old place holding the key in use means it had a key of its own; else the
+// folder key's owner is asked.
+bool AnotherAccounts(const Places& p, const std::string& machine, const uint8_t priv[kPrivKeyBytes]) {
+    if (!p.account.empty()) {
+        uint8_t own[kPrivKeyBytes]{};
+        const bool mine = Read(p, p.account, machine, own).result == ReadResult::Loaded &&
+                          std::memcmp(own, priv, kPrivKeyBytes) == 0;
+        ::SecureZeroMemory(own, sizeof(own));
+        if (mine) return true;
+    }
+    const std::vector<uint8_t> owner =
+        p.folderKeyOwner ? p.folderKeyOwner() : identity_crypto::ReadOwnerSid(p.oldFile);
+    return DeniedResult(owner, KeyFileAcl().userSid) == ReadResult::Others;
+}
+
 // The new place holds a provisional key, in `priv`: the mod folder's key file is looked at again. False:
 // another writer's file is already at the new place.
 bool LookAgain(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes], Resolved& r) {
@@ -418,12 +407,16 @@ bool LookAgain(const Places& p, const std::string& machine, uint8_t priv[kPrivKe
     const KeyRead old = Read(p, p.oldFile, machine, theirs);
     const bool loaded = old.result == ReadResult::Loaded;
     bool done = true;
-    if (old.result == ReadResult::Missing || old.result == ReadResult::Others ||
-        (loaded && std::memcmp(theirs, priv, kPrivKeyBytes) == 0)) {
+    const bool same = loaded && std::memcmp(theirs, priv, kPrivKeyBytes) == 0;
+    const bool others = loaded && !same && AnotherAccounts(p, machine, priv);
+    if (old.result == ReadResult::Missing || old.result == ReadResult::Others || same || others) {
         unsigned long err = 0;
         r.provisional = !WriteKeyFile(p.newFile, priv, machine, &err, coop::atomic_file::Mode::Replace);
         if (r.provisional && !p.quiet)
             UE_LOGW("identity: the key in %ls could not be made final (error %lu)", p.newFile.c_str(), err);
+        else if (others && !p.quiet)
+            UE_LOGI("identity: the key in the mod's folder belongs to another account -- it is left alone, and "
+                    "the key used until now is this account's from now on");
         else if (!p.quiet)
             UE_LOGI("identity: the provisional key in %ls is this account's from now on", p.newFile.c_str());
     } else if (loaded) {

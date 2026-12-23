@@ -45,6 +45,11 @@ struct PrivateAcl {
 };
 const PrivateAcl& KeyFileAcl();
 
+// Sets the private list on the file; reports a volume that keeps none. False says only that the list is
+// not on the file: the caller keeps the file regardless, since an identity that does not persist is the
+// worse outcome.
+bool ApplyKeyFileAcl(const std::wstring& path);
+
 // The access list of `path` as read back: protected, and its entry count. False when unreadable.
 bool ReadKeyDacl(const std::wstring& path, bool& isProtected, unsigned long& aceCount);
 

@@ -10,6 +10,8 @@
 #include "ue_wrap/core/paths.h"
 
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -76,6 +78,20 @@ bool Holds(const std::wstring& path, const Key& key, bool provisional) {
     Key got;
     const KeyRead read = ReadKeyFile(path, kMachine, got.bytes);
     return read.result == ReadResult::Loaded && got == key && read.sealed && read.provisional == provisional;
+}
+
+std::string Bytes(const std::wstring& path) {
+    std::ifstream in(fs::path(path), std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// A made-up owner that is neither this account nor Administrators: a well-known service account.
+std::vector<uint8_t> OtherAccount() {
+    std::vector<uint8_t> sid(SECURITY_MAX_SID_SIZE);
+    DWORD size = static_cast<DWORD>(sid.size());
+    if (!::CreateWellKnownSid(WinNetworkServiceSid, nullptr, sid.data(), &size)) return {};
+    sid.resize(size);
+    return sid;
 }
 
 // The one file beside `newFile` set aside as a provisional key, "" when there is none or more.
@@ -151,6 +167,35 @@ bool RunPlacesSelftestBody() {
         check(last == own && !c.last.provisional && Holds(c.at.newFile, own, false) && !There(c.at.account) &&
                   Holds(c.at.oldFile, theirs, false),
               "another account's folder key does not make this account's key final");
+    }
+    {
+        // The folder key opens later, and this account's own file there says it was never ours.
+        Case c = Make(scratch, L"had-own");
+        const bool seeded = Seed(c.at.oldFile, theirs) && Seed(c.at.account, own);
+        const std::string was = Bytes(c.at.oldFile);
+        *c.folder = ReadResult::OwnerUnread;
+        c.Load();
+        c.folder->reset();
+        bool kept = seeded;
+        for (int start = 0; start < 2; ++start)
+            kept = kept && c.Load() == own && !c.last.provisional && Holds(c.at.newFile, own, false) &&
+                   Aside(c.at.newFile).empty() && Bytes(c.at.oldFile) == was;
+        check(kept, "a folder key that opens replaces the account's own, or was touched");
+    }
+    {
+        // The same by the owner alone, the provisional key a new one.
+        Case c = Make(scratch, L"owner");
+        const bool seeded = Seed(c.at.oldFile, theirs);
+        const std::string was = Bytes(c.at.oldFile);
+        *c.folder = ReadResult::OwnerUnread;
+        const Key minted = c.Load();
+        c.folder->reset();
+        c.at.folderKeyOwner = [other = OtherAccount()] { return other; };
+        bool kept = seeded && !(minted == theirs);
+        for (int start = 0; start < 2; ++start)
+            kept = kept && c.Load() == minted && !c.last.provisional && Holds(c.at.newFile, minted, false) &&
+                   Aside(c.at.newFile).empty() && Bytes(c.at.oldFile) == was;
+        check(kept, "another account's folder key replaces the one in use, or was touched");
     }
     {
         Case c = Make(scratch, L"locked");

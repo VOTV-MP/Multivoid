@@ -42,7 +42,10 @@ using peer_identity::kPrivKeyBytes;
 // account's and blocked for now, or another account's. A throwaway key each start would lose the second
 // account its place, a final new key would lose the first one its own. So this account's own key file
 // there, or a new key, is written to the new place sealed with one more line, `provisional=1`, and
-// nothing at the old place is touched. Every start with such a file looks at the old folder's key again.
+// nothing at the old place is touched. Every start with such a file looks at the old folder's key again:
+// gone or another account's, the line is dropped; opened, and not known to be another account's (this
+// account's own file there holds the key in use, or the folder key's owner reads as somebody else), it is
+// the player's and takes the new place, the provisional one set aside by name; else nothing changes.
 
 // What a key file's text holds. The key bytes are wiped when it goes.
 struct KeyText {
@@ -162,6 +165,8 @@ struct Places {
     bool same = false;     // the player data folder is the mod's own
     // A selftest's: an answer here stands for a refused open of that file.
     std::function<std::optional<ReadResult>(const std::wstring&)> refused;
+    // A selftest's: the owner of the old folder's key ("" = unreadable). Unset, the file is asked.
+    std::function<std::vector<uint8_t>()> folderKeyOwner;
     bool quiet = false;    // a selftest's: nothing is logged
 };
 
@@ -179,9 +184,8 @@ bool RunPlacesSelftest();
 // place's key is written to the new one, read back and compared; an old place that cannot be read ends
 // temporary; an old folder key that is refused with its owner unread makes the new place's key
 // provisional; an old file that is not this machine's is left where it is; otherwise a key is made at the
-// new place. Any create-only write that lost to another writer reads again from the top. A provisional
-// key asks the old folder's key at every load: gone or another account's, the line is dropped; opened, it
-// is the player's and takes the new place, the provisional one set aside by name; else nothing changes.
+// new place. Any create-only write that lost to another writer reads again from the top. A provisional key
+// asks the old folder's key at every load (above).
 // Once the new place gave a key that is not provisional, every old file holding the same one is removed,
 // with the temporaries of dead games at both places. `dataDir` is the player data folder, "" when there
 // is none to use: then the old place is read and nothing is written or deleted. One load at a time over
