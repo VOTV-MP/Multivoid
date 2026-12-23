@@ -288,7 +288,7 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
     ShowKey(i);
 }
 
-void ResetKey(size_t i) {
+void ResetKeyOfPage(size_t i) {
     const Def& d = Defs()[i];
     // A row at its default is left as it is: a reset notifies every subscriber, changed or not.
     if (TokenOf(i) != DefaultTokenOf(i)) {
@@ -296,6 +296,22 @@ void ResetKey(size_t i) {
         UE_LOGI("%s: binds: %s is back to its default '%s'", kTag, d.row->row->key, TokenOf(i).c_str());
     }
     ShowStandingNotes();
+    ShowKey(i);
+}
+
+void ResetKey(size_t i) {
+    const Def& d = Defs()[i];
+    const std::string def = DefaultTokenOf(i);
+    const auto vk = static_cast<uint16_t>(coop::input::key_token::KeyOfToken(def));
+    const char* const holder = TokenOf(i) != def && !g_noOwnedRefusal ? HolderOf(vk, d.owner) : nullptr;
+    if (!holder) {
+        ResetKeyOfPage(i);
+        return;
+    }
+    UE_LOGI("%s: binds: %s is left as it is: its default '%s' is the mod's %s: refused", kTag, d.row->row->key, def.c_str(),
+            holder);
+    ShowStandingNotes();
+    ShowName(i, kNoteOwned);
     ShowKey(i);
 }
 

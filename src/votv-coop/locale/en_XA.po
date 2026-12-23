@@ -1230,8 +1230,8 @@ msgstr "[[How many can play at once, you included. A lower number removes nobody
 msgid "How other players see you. It changes when you press Apply."
 msgstr "[[How other players see you. It changes when you press Apply.]]"
 
-msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
-msgstr "[[How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
+msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "[[How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles.]]"
 
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the noise in your room.]]"

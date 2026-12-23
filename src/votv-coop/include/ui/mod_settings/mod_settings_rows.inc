@@ -155,7 +155,7 @@ MS_SERVER_CHECK(chat_player_cheats, kMessages)
 
 MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),
-              L10N_MARK("How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the "
+              L10N_MARK("How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the "
                         "health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health "
                         "sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for "
                         "the ready styles."),

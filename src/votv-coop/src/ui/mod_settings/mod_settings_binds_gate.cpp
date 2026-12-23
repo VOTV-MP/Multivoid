@@ -314,9 +314,11 @@ void OnBindsExit() {
     Release("the Binds screen's Back was pressed");
 }
 
+// The game then says its key binds are reset, of the whole page: ours go back to their defaults with the game's.
 void OnGameReset() {
     ++g_seen.gameResets;
     UE_LOGI("%s: binds: the game's Reset handler fired (held=%d, gens so far %u)", kTag, g_held ? 1 : 0, g_seen.gens);
+    for (size_t i = 0; i < kRowCount; ++i) ResetKeyOfPage(i);
 }
 
 void OnSettingsMoved(const char* why) { Release(why); }

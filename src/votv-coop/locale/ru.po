@@ -1606,8 +1606,8 @@ msgid "How other players see you. It changes when you press Apply."
 msgstr "Как вы выглядите для других игроков. Меняется по кнопке «Применить»."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "How you see the plates over others. Off: none. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
-msgstr "Как для вас выглядят таблички над игроками. «Выкл.»: никаких. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, сытость и бодрость. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; в готовых стилях они серые."
+msgid "How you see the plates over others. Off: hides them all on your screen. Minimal: the name, the health only when hurt. HUD stats: the health number, hunger and sleep. Terminal: the terminal font on a dark box, with ping and ten health sticks. Classic bar: the name over a health bar. Custom: choose the parts below; they are grey for the ready styles."
+msgstr "Как для вас выглядят таблички над игроками. «Выкл.»: скрывает их все на вашем экране. «Минимальный»: имя, здоровье только при ранении. «Статы HUD»: здоровье числом, сытость и бодрость. «Терминал»: терминальный шрифт на тёмной подложке, с пингом и десятью палочками здоровья. «Классика»: имя над полосой здоровья. «Свой»: выбирайте части ниже; в готовых стилях они серые."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."

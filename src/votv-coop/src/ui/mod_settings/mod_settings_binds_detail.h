@@ -43,7 +43,8 @@ const char* RowKeyOf(size_t row);
 // row's name.
 void ApplyKey(size_t row, const std::string& keyName, bool fromCapture);
 // A row's own reset: its config row goes back to its default, through the writer.
-void ResetKey(size_t row);
+void ResetKey(size_t row);         // one row's reset: refused when another function or a bound event holds the default
+void ResetKeyOfPage(size_t row);   // the row's part of the game's Reset of the whole page: the defaults are distinct
 // What the game's own ui_keybinds::setBind does after a capture and its cancelled body leaves undone: the row's selection image and
 // capture overlay put back, the focus cleared.
 void EndCapture(void* slot);
