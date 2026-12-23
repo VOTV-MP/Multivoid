@@ -1,5 +1,6 @@
-// ui/menu_key.h -- F1, Multivoid's menu key: in a world it opens and closes the Tools window (ui/host_tools). The window
-// procedure takes the key and posts the decision to the game thread.
+// ui/menu_key.h -- F1, Multivoid's menu key: in a world it opens and closes the Tools window (ui/host_tools), in the bare
+// main menu it opens and closes the server browser. The window procedure takes the key and posts the decision to the
+// game thread.
 
 #pragma once
 

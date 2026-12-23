@@ -47,4 +47,10 @@ bool IsPauseInstance(void* menu);
 // the field holds the main menu. Same null cases otherwise.
 void* PauseMenu();
 
+// Whether `menu`, the main menu, shows its bare first page: `switcher_widgets` on index 0, the page the game's own
+// Escape and Back return to (every other index is one of its screens, or one of a mod's), with none of its dialogs over
+// it (umg_mess, umg_exitConfirm, umg_resetSave, collapsed until raised). Null when bare, else what stands in the way, in
+// words; a read that failed is said as such, never taken for bare.
+const char* MainPageBlocker(void* menu);
+
 }  // namespace ue_wrap::ui_menu

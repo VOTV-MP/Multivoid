@@ -6,6 +6,8 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -89,6 +91,25 @@ void* PauseMenu() {
     // isPause at construction; in the "menu" level it is the main menu.
     void* menu = GamemodeMenu();
     return IsPauseInstance(menu) ? menu : nullptr;
+}
+
+const char* MainPageBlocker(void* menu) {
+    if (!menu) return "there is no menu";
+    // A key press's read, so the fields are looked up each time.
+    void* const cls = R::ClassOf(menu);
+    const auto field = [menu, cls](const wchar_t* name) -> void* {
+        const int32_t off = R::FindPropertyOffset(cls, name);
+        return off < 0 ? nullptr : *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(menu) + off);
+    };
+    const std::optional<int32_t> page = umg::SwitcherIndex(field(L"switcher_widgets"));
+    if (!page) return "the menu's page could not be read";
+    if (*page != 0) return "a screen of the menu is up";
+    for (const wchar_t* name : {L"umg_mess", L"umg_exitConfirm", L"umg_resetSave"}) {
+        const std::optional<uint8_t> vis = umg::WidgetVisibility(field(name));
+        if (!vis) return "a dialog of the menu could not be read";
+        if (*vis != 1 && *vis != 2) return "a dialog of the menu is up";   // not Collapsed, not Hidden
+    }
+    return nullptr;
 }
 
 }  // namespace ue_wrap::ui_menu
