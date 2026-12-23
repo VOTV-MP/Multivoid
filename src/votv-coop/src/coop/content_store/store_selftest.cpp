@@ -32,7 +32,8 @@ constexpr uint64_t kRow = 64u << 10;                  // what a tiny file counts
 constexpr uint64_t kWide = 1ull << 30;                // a bound nothing here fills
 constexpr uint64_t kSmallWaiting = 64u << 10;         // the queue case's limit of waiting writes, so it holds no 32 MB
 constexpr unsigned long kNoProcess = 0xFFFFFFF0ul;    // no process has this id
-// A safety net: a held read that never starts is a FAIL, not a hang. There are two holds, so 2 s in all at the worst.
+// How long a held read may take to start before its case is left unjudged (INVALID, not FAIL: a loaded PC or an antivirus
+// can delay a file's open). There are two holds, so 2 s in all at the worst.
 constexpr DWORD kHoldWaitMs = 1000;
 
 HashFn g_hash = nullptr;   // RunSelftest's, for the made-up files and the stores of this file
@@ -40,6 +41,11 @@ HashFn g_hash = nullptr;   // RunSelftest's, for the made-up files and the store
 struct Checker {
     int pass = 0;
     int total = 0;
+    int unjudged = 0;   // cases left out because what they wait for did not come in time
+    void Invalid(const char* what) {
+        ++unjudged;
+        UE_LOGW("content_store selftest: INVALID, %s", what);
+    }
     void operator()(bool ok, const char* what) {
         ++total;
         if (ok) {
@@ -162,25 +168,29 @@ bool Reads(Store& store, uint64_t ticket, const Id& id, uint32_t bytes, Answer a
     return Answers(Drain(store), ticket, answer) == 1;
 }
 
-// A read whose check holds the store's thread until Release.
+// A read whose check holds the store's thread until Release. The events live as long as the check does: a read that starts
+// after the case has gone still finds them.
 struct Hold {
-    HANDLE entered = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    HANDLE release = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    ~Hold() {
-        ::SetEvent(release);
-        ::CloseHandle(entered);
-        ::CloseHandle(release);
-    }
+    struct Events {
+        HANDLE entered = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        HANDLE release = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        ~Events() {
+            ::CloseHandle(entered);
+            ::CloseHandle(release);
+        }
+    };
+    std::shared_ptr<Events> events = std::make_shared<Events>();
+    ~Hold() { Release(); }
+    // False: the read had not started within kHoldWaitMs.
     bool Start(Store& store, uint64_t ticket, const File& file) {
-        const HANDLE in = entered, out = release;
-        store.Read(ticket, file.id, file.Size(), [in, out](const Id&, const uint8_t*, size_t) {
-            ::SetEvent(in);
-            ::WaitForSingleObject(out, INFINITE);
+        store.Read(ticket, file.id, file.Size(), [held = events](const Id&, const uint8_t*, size_t) {
+            ::SetEvent(held->entered);
+            ::WaitForSingleObject(held->release, INFINITE);
             return Product{std::make_shared<int>(1), nullptr};
         });
-        return ::WaitForSingleObject(entered, kHoldWaitMs) == WAIT_OBJECT_0;
+        return ::WaitForSingleObject(events->entered, kHoldWaitMs) == WAIT_OBJECT_0;
     }
-    void Release() { ::SetEvent(release); }
+    void Release() { ::SetEvent(events->release); }
 };
 
 // ---- the cases ----
@@ -422,7 +432,7 @@ void TestQueueAndTickets(Checker& check, const std::wstring& root) {
         s.Start(dir, kWide, g_hash);
         s.Settle();
         Hold hold;
-        check(hold.Start(s, 10, a), "a read holds the store's thread");
+        if (!hold.Start(s, 10, a)) return check.Invalid("the read that was to hold the thread did not start in time");
         const File big = Make(51, kSmallWaiting / 2), over = Make(52, 1);
         s.Keep(big.id, big.bytes);
         s.Keep(a.id, big.bytes);
@@ -444,7 +454,7 @@ void TestQueueAndTickets(Checker& check, const std::wstring& root) {
     s.Start(dir, kWide, g_hash);
     s.Settle();
     Hold hold;
-    check(hold.Start(s, 20, a), "a read holds the thread again");
+    if (!hold.Start(s, 20, a)) return check.Invalid("the second held read did not start in time");
     s.Read(21, a.id, a.Size(), Accept());
     s.Read(22, a.id, a.Size(), Accept());
     s.Stop();
@@ -514,12 +524,16 @@ bool Body() {
         }
         Remove(root);
     }
-    if (check.pass == check.total) {
-        UE_LOGI("content_store selftest: ALL PASS (%d checks)", check.total);
-        return true;
+    if (check.pass != check.total) {
+        UE_LOGE("content_store selftest FAIL: %d of %d checks passed", check.pass, check.total);
+        return false;
     }
-    UE_LOGE("content_store selftest FAIL: %d of %d checks passed", check.pass, check.total);
-    return false;
+    if (check.unjudged != 0) {
+        UE_LOGW("content_store selftest: INVALID, %d checks passed and %d cases were not judged", check.pass, check.unjudged);
+        return false;
+    }
+    UE_LOGI("content_store selftest: ALL PASS (%d checks)", check.total);
+    return true;
 }
 
 }  // namespace
