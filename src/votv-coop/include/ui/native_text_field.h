@@ -10,8 +10,11 @@
 // the focus-moved callback, and one that follows our own Blur is neither that nor an Escape. The submit callback runs on the
 // game thread outside the delegate's dispatch, so a screen that closes and releases its field never frees a widget whose
 // delegate is still being broadcast. A box of several lines writes a new line with Enter and submits nothing; a modal
-// surface that holds one lets Enter through while the box has the keyboard (Callbacks::enterPasses). A field may take digits only, held to
-// bounds (SetDigits). Game thread only.
+// surface that holds one lets Enter through while the box has the keyboard (Callbacks::enterPasses). A field may take digits
+// only, held to bounds (SetDigits).
+// A field outlives its box when the box's tree dies with a menu. Every engine call on such a field is refused here, so a
+// caller does not have to know: it reads not focused, empty text, number 0 and a null Box, and nothing is written.
+// Game thread only.
 
 #pragma once
 

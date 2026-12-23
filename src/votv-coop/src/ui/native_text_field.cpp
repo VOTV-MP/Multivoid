@@ -8,6 +8,7 @@
 #include "coop/dev/text_field_drill.h"
 #include "coop/text/utf8_codec.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/game_thread.h"
@@ -39,8 +40,9 @@ namespace TS = ue_wrap::text_box_style;
 
 struct Field {
     uint64_t    id     = 0;           // never reused: a posted callback finds its field by it, or finds none
-    void*       sizer  = nullptr;     // the SizeBox: what attaches, and what a caller removes
-    void*       edit   = nullptr;     // the EditableTextBox or MultiLineEditableTextBox
+    ue_wrap::CachedObjRef sizer;      // the SizeBox: what attaches, and what a caller removes
+    ue_wrap::CachedObjRef edit;       // the EditableTextBox or MultiLineEditableTextBox: a field outlives it when its tree
+                                      // dies with a menu
     int32_t     maxLen = 64;
     int32_t     textOff = -1;         // the box class's Text property
     bool        multiLine = false;
@@ -72,9 +74,14 @@ std::vector<Field*> g_live;
 uint64_t g_nextId = 1;
 uint32_t g_tookPress = 0;   // the last Escape press a focused box took (ui/native_keys' id), 0 for none
 
+// The field's box while it lives, null once it is gone: every engine call on a field goes through this, so none reaches a
+// destroyed widget.
+void* Edit(const Field* f) { return f ? f->edit.Get() : nullptr; }
+
+// A box built at a gone one's address is another widget, so it is matched by identity, not by the pointer alone.
 Field* ByEdit(void* widget) {
     for (Field* f : g_live)
-        if (f->edit == widget) return f;
+        if (f->edit.Is(widget)) return f;
     return nullptr;
 }
 
@@ -88,6 +95,7 @@ Field* ById(uint64_t id) {
 
 // SetText and SetHintText each take one FText, whose name differs between the two box classes: the function's own.
 bool CallText(void* edit, const wchar_t* fn, const std::wstring& value) {
+    if (!edit) return false;
     void* f = R::FindDispatchFunctionCached(R::ClassOf(edit), fn);
     unsigned char text[FT::kFTextSize]{};
     if (!f || !FT::MintFText(value.c_str(), text)) return false;
@@ -101,9 +109,11 @@ bool CallText(void* edit, const wchar_t* fn, const std::wstring& value) {
 // The one-line box's Text property, which UMG keeps current on every edit: read in place, so no FText is copied. The box of
 // several lines does not write an edit back into its Text; its text is the one its change event carried.
 std::wstring ReadText(const Field* f) {
+    void* const edit = Edit(f);
+    if (!edit) return std::wstring();
     if (f->multiLine) return f->typed;
     if (f->textOff < 0) return std::wstring();
-    return FT::FTextToString(reinterpret_cast<const uint8_t*>(f->edit) + f->textOff);
+    return FT::FTextToString(reinterpret_cast<const uint8_t*>(edit) + f->textOff);
 }
 
 // A bool UPROPERTY written in place (a real bool and a bitfield alike), before the box joins a live tree.
@@ -173,7 +183,7 @@ void HoldToBounds(Field& f) {
     if (!f.digits) return;
     const std::wstring now = ReadText(&f);
     const std::wstring held = std::to_wstring(HeldNumber(f, now));
-    if (now != held) CallText(f.edit, L"SetText", held);
+    if (now != held) CallText(Edit(&f), L"SetText", held);
 }
 
 // ---- the box's events ---------------------------------------------------------------------------------------------
@@ -209,7 +219,7 @@ void OnChanged(void* widget, void* params) {
     if (static_cast<int32_t>(T::CountCodepoints(kept)) > f->maxLen)
         kept = T::CapCodepoints(kept, static_cast<size_t>(f->maxLen));
     if (f->multiLine) f->typed = kept;   // before the cut is shown: that call may raise this event again
-    if (kept != now) CallText(f->edit, L"SetText", kept);
+    if (kept != now) CallText(widget, L"SetText", kept);
     if (f->onChange) f->onChange(f->changeCtx);
 }
 
@@ -268,8 +278,8 @@ Field* Finish(void* parent, void* sizer, void* edit, int32_t maxLen, bool multiL
 
     auto* f = new Field();
     f->id        = g_nextId++;
-    f->sizer     = sizer;
-    f->edit      = edit;
+    f->sizer.Set(sizer);
+    f->edit.Set(edit);
     f->maxLen    = maxLen > 0 ? maxLen : 64;
     f->textOff   = R::FindPropertyOffset(R::ClassOf(edit), L"Text");
     f->multiLine = multiLine;
@@ -333,15 +343,19 @@ Field* CreateMultiLine(void* parent, const wchar_t* hint, int32_t maxLen, float 
 
 void Release(Field* f) {
     if (!f) return;
-    WC::UnbindDelegate(f->edit, L"OnTextChanged");
-    WC::UnbindDelegate(f->edit, L"OnTextCommitted");
+    // A gone box's rows are swept by the catcher, and its address may be another widget's by now, so only a living box is
+    // unbound.
+    if (void* const edit = Edit(f)) {
+        WC::UnbindDelegate(edit, L"OnTextChanged");
+        WC::UnbindDelegate(edit, L"OnTextCommitted");
+    }
     for (size_t i = 0; i < g_live.size(); ++i)
         if (g_live[i] == f) { g_live.erase(g_live.begin() + static_cast<long>(i)); break; }
     delete f;
 }
 
 void SetHint(Field* f, const std::string& utf8) {
-    if (f) CallText(f->edit, L"SetHintText", T::FromUtf8Lossy(utf8.data(), utf8.size()));
+    CallText(Edit(f), L"SetHintText", T::FromUtf8Lossy(utf8.data(), utf8.size()));
 }
 
 void SetOnSubmit(Field* f, Callback cb, void* ctx) {
@@ -373,7 +387,9 @@ void SetDigits(Field* f, int32_t min, int32_t max) {
     f->max = max;
 }
 
-int32_t Number(const Field* f) { return f && f->digits ? HeldNumber(*f, ReadText(f)) : 0; }
+int32_t Number(const Field* f) {
+    return Edit(f) && f->digits ? HeldNumber(*f, ReadText(f)) : 0;
+}
 
 bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_tookPress; }
 
@@ -381,12 +397,14 @@ bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_too
 // from that text and gives it back, and the text commits as moved. An owner that answers the move with Focus would then never
 // leave the drain that runs its answer.
 void Focus(Field* f) {
-    if (f && !Focused(f)) U::SetUserFocus(f->edit);
+    void* const edit = Edit(f);
+    if (edit && !Focused(f)) U::SetUserFocus(edit);
 }
 
 bool Focused(const Field* f) {
     bool focused = false;
-    return f && U::HasKeyboardFocus(f->edit, focused) && focused;
+    void* const edit = Edit(f);
+    return edit && U::HasKeyboardFocus(edit, focused) && focused;
 }
 
 void Blur(Field* f) {
@@ -412,7 +430,7 @@ bool LeaveFocused() {
     return false;
 }
 
-void* Box(const Field* f) { return f ? f->sizer : nullptr; }
+void* Box(const Field* f) { return f ? f->sizer.Get() : nullptr; }
 
 const std::string& Text(const Field* f) {
     static const std::string kEmpty;
@@ -434,7 +452,7 @@ void SetText(Field* f, const std::string& utf8) {
     // field mysteriously empty. The strict boundary is the wire.
     const std::wstring text = T::CapCodepoints(T::FromUtf8Lossy(utf8.data(), utf8.size()), static_cast<size_t>(f->maxLen));
     if (f->multiLine) f->typed = text;   // a box not on screen yet raises no change event
-    CallText(f->edit, L"SetText", text);
+    CallText(Edit(f), L"SetText", text);
 }
 
 }  // namespace ui::native_text_field
