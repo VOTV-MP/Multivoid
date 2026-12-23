@@ -40,17 +40,16 @@ void OnDropped(ND::Dropped why) {
     if (why == ND::Dropped::Taken) Sync();
 }
 
-// The line under a kick's, a ban's or the crematorium's sentence: a guest's name and reason arrive apart
-// (coop/moderation/moderation.h CloseText), and the line is written here, in this player's language, the name in quotes.
-std::string MakerLine(const std::string& detail) {
+// The lines under a kick's, a ban's or the crematorium's sentence. A guest's name and reason arrive apart
+// (coop/moderation/moderation.h CloseText) and are written here, in this player's language, each on a line of its own: a
+// nickname holds no line break, so none reads as a name and a reason. Returns what stands last, `maker` the line above.
+std::string MakerLines(const std::string& detail, std::string& maker) {
     const coop::moderation::CloseParts parts = coop::moderation::ReadCloseText(detail);
     if (parts.maker.empty()) return parts.reason;
     char line[512];
-    const int n = parts.reason.empty()
-                      ? l10n::Fmt(line, sizeof(line), l10n::T("By \"%1$s\""), parts.maker.c_str())
-                      : l10n::Fmt(line, sizeof(line), l10n::T("By \"%1$s\": %2$s"), parts.maker.c_str(),
-                                  parts.reason.c_str());
-    return n < 0 ? parts.reason : std::string(line);
+    if (l10n::Fmt(line, sizeof(line), l10n::T("By \"%1$s\""), parts.maker.c_str()) >= 0) maker = line;
+    if (parts.reason.empty()) return std::string();
+    return l10n::Fmt(line, sizeof(line), l10n::T("Reason: %s"), parts.reason.c_str()) < 0 ? parts.reason : std::string(line);
 }
 
 ND::Spec Compose(const JP::Notice& notice) {
@@ -72,7 +71,9 @@ ND::Spec Compose(const JP::Notice& notice) {
         detail = line;
     } else if (notice.code == coop::net::EndReason::KickedByHost || notice.code == coop::net::EndReason::BannedByHost ||
                notice.code == coop::net::EndReason::Cremated) {
-        detail = MakerLine(notice.detail);
+        std::string maker;
+        detail = MakerLines(notice.detail, maker);
+        if (!maker.empty()) spec.body.push_back({maker, ND::Tone::Detail});
     }
     if (!detail.empty() && detail != info.text) spec.body.push_back({detail, ND::Tone::Detail});
     // The stable code, so a report names the site without a log.

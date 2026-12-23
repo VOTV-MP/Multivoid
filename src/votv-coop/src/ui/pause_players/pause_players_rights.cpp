@@ -249,7 +249,11 @@ bool ReadsAsAsked(const Asked& a, std::wstring& own) {
         bool yes = haveCheat && cheat.entry == G::OwnAnswer::Allowed;
         for (const V::State& s : view) yes = yes || s.own == G::OwnAnswer::Allowed;
         if (yes) return false;
-        n = l10n::Fmt(said, sizeof(said), l10n::T("Taken back what you gave %s."), name);
+        // The entry went, and a group, a wildcard or a bound entry may still give the cheats.
+        n = haveCheat && NowOf(cheat) == Now::Allowed
+                ? l10n::Fmt(said, sizeof(said), l10n::T("Taken back what you gave %s, who may still use cheats: the "
+                                                        "permission files allow it."), name)
+                : l10n::Fmt(said, sizeof(said), l10n::T("Taken back what you gave %s."), name);
         break;
     }
     case What::Cheats:

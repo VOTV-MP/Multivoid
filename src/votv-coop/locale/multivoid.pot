@@ -1012,11 +1012,6 @@ msgstr ""
 msgid "By \"%1$s\""
 msgstr ""
 
-#: src/ui/end_reason_dialog.cpp
-#, c-format
-msgid "By \"%1$s\": %2$s"
-msgstr ""
-
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
 msgstr ""
@@ -2562,6 +2557,11 @@ msgstr ""
 msgid "Reason (optional)"
 msgstr ""
 
+#: src/ui/end_reason_dialog.cpp
+#, c-format
+msgid "Reason: %s"
+msgstr ""
+
 #: src/ui/join_cover.cpp
 msgid "Receiving the host's changes..."
 msgstr ""
@@ -3028,6 +3028,11 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Take back what I gave"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "Taken back what you gave %s, who may still use cheats: the permission files allow it."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_rights.cpp

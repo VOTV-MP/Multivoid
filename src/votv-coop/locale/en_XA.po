@@ -796,10 +796,6 @@ msgstr "[[Bursts of spiked balls go off at four places around the base.]]"
 msgid "By \"%1$s\""
 msgstr "[[By \"%1$s\"]]"
 
-#, c-format
-msgid "By \"%1$s\": %2$s"
-msgstr "[[By \"%1$s\": %2$s]]"
-
 msgid "By game mode"
 msgstr "[[By game mode]]"
 
@@ -1975,6 +1971,10 @@ msgstr "[[Reason]]"
 msgid "Reason (optional)"
 msgstr "[[Reason (optional)]]"
 
+#, c-format
+msgid "Reason: %s"
+msgstr "[[Reason: %s]]"
+
 msgid "Receiving the host's changes..."
 msgstr "[[Receiving the host's changes...]]"
 
@@ -2328,6 +2328,10 @@ msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 
 msgid "Take back what I gave"
 msgstr "[[Take back what I gave]]"
+
+#, c-format
+msgid "Taken back what you gave %s, who may still use cheats: the permission files allow it."
+msgstr "[[Taken back what you gave %s, who may still use cheats: the permission files allow it.]]"
 
 #, c-format
 msgid "Taken back what you gave %s."

@@ -1028,11 +1028,6 @@ msgstr "В четырёх местах вокруг базы разлетают�
 msgid "By \"%1$s\""
 msgstr "От игрока «%1$s»"
 
-#: src/ui/end_reason_dialog.cpp
-#, c-format
-msgid "By \"%1$s\": %2$s"
-msgstr "От игрока «%1$s»: %2$s"
-
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
 msgstr "По режиму игры"
@@ -2589,6 +2584,11 @@ msgstr "Причина"
 msgid "Reason (optional)"
 msgstr "Причина (необязательно)"
 
+#: src/ui/end_reason_dialog.cpp
+#, c-format
+msgid "Reason: %s"
+msgstr "Причина: %s"
+
 #: src/ui/join_cover.cpp
 msgid "Receiving the host's changes..."
 msgstr "Получение изменений от хоста..."
@@ -3057,6 +3057,11 @@ msgstr "Tab = дополнить, Вверх/Вниз = выбрать, щелч
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Take back what I gave"
 msgstr "Забрать выданное"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, c-format
+msgid "Taken back what you gave %s, who may still use cheats: the permission files allow it."
+msgstr "Выданное вами игроку %s забрано, но читы ему всё ещё разрешены: так записано в файлах прав."
 
 #: src/ui/pause_players/pause_players_rights.cpp
 #, c-format

@@ -1111,11 +1111,6 @@ msgstr "基地周围四处爆开一批带刺的球。"
 msgid "By \"%1$s\""
 msgstr "操作者：“%1$s”"
 
-#: src/ui/end_reason_dialog.cpp
-#, fuzzy, c-format
-msgid "By \"%1$s\": %2$s"
-msgstr "操作者：“%1$s”：%2$s"
-
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
 msgstr "按游戏模式"
@@ -3018,6 +3013,11 @@ msgstr "原因"
 msgid "Reason (optional)"
 msgstr "原因（可选）"
 
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy, c-format
+msgid "Reason: %s"
+msgstr "原因：%s"
+
 #: src/ui/join_cover.cpp
 #, fuzzy
 msgid "Receiving the host's changes..."
@@ -3586,6 +3586,11 @@ msgstr "Tab = 补全，上/下 = 选择，点击 = 选定"
 #, fuzzy
 msgid "Take back what I gave"
 msgstr "收回我给的权限"
+
+#: src/ui/pause_players/pause_players_rights.cpp
+#, fuzzy, c-format
+msgid "Taken back what you gave %s, who may still use cheats: the permission files allow it."
+msgstr "已收回你给予 %s 的权限，但权限文件仍允许其使用作弊。"
 
 #: src/ui/pause_players/pause_players_rights.cpp
 #, fuzzy, c-format
