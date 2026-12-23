@@ -87,13 +87,14 @@ public:
     void* spawnButton_ = nullptr;
     void* picture_ = nullptr;
     bool pictureShown_ = false;
+    void* targetButton_ = nullptr;
+    RK::Check menuCheck_;
+    int menuPainted_ = -1;       // what the Sandbox square shows, -1 while the row is not offered
 
 private:
     bool BuildDetail(void* column, void* buttonDonor);
 
     RK::Row countRow_, targetRow_, menuRow_;
-    RK::Check menuCheck_;
-    void* targetButton_ = nullptr;
     void* title_ = nullptr;
     void* pick_ = nullptr;
     void* pictureBox_ = nullptr;
@@ -219,6 +220,7 @@ void Items::ReadAct() {
 void Items::ReadMenu() {
     const SMT::Panel menu = SMT::Read();
     RK::SetShown(menuRow_.box, menu.offered);
+    menuPainted_ = -1;
     if (!menu.offered) return;
     char title[128];
     if (l10n::Fmt(title, sizeof(title), l10n::T("Sandbox menu on %s in this mode"), menu.key[0] ? menu.key : "?") >= 0 &&
@@ -227,6 +229,7 @@ void Items::ReadMenu() {
         RK::SetText(menuRow_.title, menuTitle_);
     }
     RK::PaintCheck(menuCheck_, menu.on);
+    menuPainted_ = menu.on ? 1 : 0;
 }
 
 // ---- the tab -------------------------------------------------------------------------------------------------------------
@@ -334,6 +337,7 @@ void Items::Forget() {
     menuTitle_.clear();
     targetNo_ = 0;
     spawnEnabled_ = -1;
+    menuPainted_ = -1;
     pictureShown_ = false;
     built_ = false;
     readAt_ = pictureAt_ = 0;
@@ -373,6 +377,12 @@ void* DevSpawnButton() { return g_items.spawnButton_; }
 std::string DevSelected() { return g_items.list_.Picked(); }
 void* DevPicture() { return g_items.picture_; }
 bool DevPictureShown() { return g_items.pictureShown_; }
+bool DevSearchFocused() { return g_items.Built() && TF::Focused(g_items.list_.Search()); }
+bool DevCountFocused() { return g_items.Built() && TF::Focused(g_items.count_); }
+void* DevTargetButton() { return g_items.targetButton_; }
+int DevTargetSlot() { return g_items.TargetSlot(); }
+void* DevMenuCheck() { return g_items.menuCheck_.button; }
+int DevMenuPainted() { return g_items.menuPainted_; }
 
 }  // namespace items
 }  // namespace ui::host_tools

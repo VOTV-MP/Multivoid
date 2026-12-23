@@ -1,5 +1,6 @@
 // coop/dev/host_tools_drill.cpp -- see coop/dev/host_tools_drill.h. The scripts of the two roles, what the two peers do to
-// each other, and the verdict; the checks of the window itself are in host_tools_drill_window.cpp.
+// each other, the waits and the verdict; the checks of the window itself are in host_tools_drill_items.cpp, _tabs.cpp and
+// _myself.cpp.
 
 #include "coop/dev/host_tools_drill.h"
 
@@ -7,6 +8,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "host_tools_drill_shared.h"
@@ -16,6 +18,7 @@
 #include "coop/session/rig_ready.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
+#include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -43,11 +46,11 @@ namespace Hands = coop::dev::host_tools_drill::input;
 namespace LG = coop::session::local_grants;
 namespace RV = coop::rig_verdict;
 namespace SF = ui::native_surface;
+namespace SMT = ui::host_tools::spawn_menu_tools;
 namespace W  = ui::host_tools::window;
 
 constexpr const char* kTag = "host-tools";
-// The lines the two peers sequence themselves on, with kSpawned.
-constexpr const char* kGuestReady = "[HTD] guest ready";
+// The lines the two peers sequence themselves on, with kGuestReady and kSpawned.
 constexpr const char* kOnItems = "[HTD] guest on items";
 constexpr const char* kHeld = "[HTD] guest held";
 constexpr const char* kFailed = "[HTD] failed";
@@ -57,18 +60,27 @@ constexpr uint64_t kPeerBoundMs = 300000;
 
 // The host's script and the guest's.
 constexpr Step kHostScript[] = {
-    Step::Ready, Step::Open, Step::TabsAtOpen, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::Restored, Step::PickRow,
-    Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit, Step::CountOver, Step::CountLeave, Step::CountHeld,
-    Step::CountOne, Step::SpawnReady, Step::Spawn, Step::Spawned, Step::PressMyself, Step::DrawnMyselfTab, Step::CatchBegin,
-    Step::CatchEscape, Step::CatchKept, Step::CatchAgain, Step::Bound, Step::Grant, Step::AwaitSpawned, Step::Revoke,
-    Step::AwaitHeld, Step::Escape, Step::Closed, Step::Reopen, Step::PressClose, Step::ClosedAgain,
+    Step::Ready, Step::Open, Step::TabsAtOpen, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::Restored,
+    Step::SearchEscape, Step::SearchLeft, Step::PickRow, Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit,
+    Step::CountOver, Step::CountLeave, Step::CountHeld, Step::CountOne, Step::CountEscape, Step::CountLeft, Step::SpawnReady,
+    Step::Spawn, Step::Spawned, Step::MenuOffered, Step::MenuClick, Step::MenuFollowed, Step::MenuBack, Step::MenuRestored,
+    Step::TargetStep, Step::TargetSet, Step::DoubleClick, Step::DoubleSpawned,
+    Step::PressEvents, Step::DrawnEvents, Step::EventsListed, Step::EventPick, Step::EventPicked, Step::EventRun,
+    Step::EventRan, Step::AskPick, Step::AskPicked, Step::AskRun, Step::AskShown, Step::AskBack, Step::AskGone,
+    Step::PressCreatures, Step::DrawnCreatures, Step::CreaturePick, Step::CreaturePicked, Step::CreatureSpawn,
+    Step::CreatureSpawned, Step::PressWorld, Step::DrawnWorld, Step::PointsAdd, Step::PointsAdded, Step::PointsTake,
+    Step::PointsTaken, Step::PressMyself, Step::DrawnMyselfTab, Step::Unstuck, Step::UnstuckLanded, Step::Hurt,
+    Step::HealPress, Step::Healed, Step::CatchBegin, Step::CatchEscape, Step::CatchKept, Step::CatchAgain, Step::Bound,
+    Step::Grant, Step::AwaitSpawned, Step::Revoke, Step::AwaitHeld, Step::Escape, Step::Closed, Step::Reopen,
+    Step::PressClose, Step::ClosedAgain,
 };
 constexpr Step kGuestScript[] = {
-    Step::Ready, Step::Open, Step::TabsAtOpen, Step::DrawnMyself, Step::WaitGrant, Step::Followed, Step::PressItems,
-    Step::Listed, Step::SearchFocus, Step::Narrowed, Step::PickRow, Step::Picked, Step::CountFocus, Step::CountLetter,
-    Step::CountDigit, Step::CountOver, Step::CountLeave, Step::CountHeld, Step::CountOne, Step::SpawnReady, Step::Spawn,
-    Step::Spawned, Step::OnItems, Step::AwaitRevoke, Step::FollowedGone, Step::Escape, Step::Closed, Step::Reopen,
-    Step::PressClose, Step::ClosedAgain,
+    Step::Ready, Step::WalkAway, Step::Open, Step::TabsAtOpen, Step::DrawnMyself, Step::WaitGrant, Step::Followed,
+    Step::Teleport, Step::Teleported, Step::PressEvents, Step::DrawnEvents, Step::EventsListed, Step::PressWorld,
+    Step::DrawnWorld, Step::PressItems, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::PickRow, Step::Picked,
+    Step::CountFocus, Step::CountLetter, Step::CountDigit, Step::CountOver, Step::CountLeave, Step::CountHeld,
+    Step::CountOne, Step::SpawnReady, Step::Spawn, Step::Spawned, Step::OnItems, Step::AwaitRevoke, Step::FollowedGone,
+    Step::Escape, Step::Closed, Step::Reopen, Step::PressClose, Step::ClosedAgain,
 };
 
 enum Role { kNone, kHost, kGuest };
@@ -100,6 +112,11 @@ void GiveBack() {
     g_granted = false;
     if (g.bound) CP::ClearEventBind(kEvent);
     g.bound = false;
+    if (g.menuFlipped) SMT::SetSwitch(g.menuWas);
+    g.menuFlipped = false;
+    if (g.pointsAdded) CH::AddPoints(-kPoints);
+    g.pointsAdded = false;
+    if (g.walk && g.walk->state.load() == 0) coop::director::CancelBackgroundWalk(*g.walk);
     CP::CancelEventBindCaptureOf(CP::CaptureOwner::Window);
     W::DevNoFollow(false);
 }
@@ -120,22 +137,20 @@ void OpenStep() {
     Next();
 }
 
+// The host starts once the guest stands away from it; the guest says so at the end of its walk.
 void Ready() {
     if (IsHost() && !DC::SeenHas(kGuestReady)) return;
     if (!coop::players::Registry::Get().Local() || !ue_wrap::ui_menu::GamemodeMenu() || SF::CoverStands() || SF::ModalShown())
         return;
-    if (!IsHost()) {
-        if (LG::Has(G::Projected::Cheats)) {
-            Finish(RV::Outcome::Invalid, "the guest starts with the cheats right; the drill starts without it (not Sandbox)");
-            return;
-        }
-        DC::Say(kGuestReady);
+    if (!IsHost() && LG::Has(G::Projected::Cheats)) {
+        Finish(RV::Outcome::Invalid, "the guest starts with the cheats right; the drill starts without it (not Sandbox)");
+        return;
     }
     Next();
 }
 
 void TabsAtOpen() {
-    const std::string wanted = IsHost() ? "Items Myself" : "Myself";
+    const std::string wanted = IsHost() ? "Items Events Creatures World Myself" : "Myself";
     const std::string first = IsHost() ? "Items" : "Myself";
     if (!Await(Strip() == wanted && CurrentTab() == first, "the window shows the tabs '%s' (open: %s), not '%s' (open: %s)",
                Strip().c_str(), CurrentTab().c_str(), wanted.c_str(), first.c_str()))
@@ -143,16 +158,16 @@ void TabsAtOpen() {
     Next();
 }
 
-// The open window after the right arrives: the Items tab joins and the open tab stays.
+// The open window after the right arrives: the guest's tabs join and the open one stays.
 void Followed() {
-    if (!Await(Strip() == "Items Myself" && CurrentTab() == "Myself",
+    if (!Await(Strip() == "Items Events World Myself" && CurrentTab() == "Myself",
                "the right to cheat arrived and the window shows the tabs '%s' (open: %s)", Strip().c_str(),
                CurrentTab().c_str()))
         return;
     Next();
 }
 
-// The open window after the right goes: the Items tab leaves and Myself takes its place.
+// The open window after the right goes: the tabs of the right leave and Myself takes the open one's place.
 void FollowedGone() {
     if (!Await(Strip() == "Myself" && CurrentTab() == "Myself",
                "the right to cheat went and the window still shows the tabs '%s' (open: %s)", Strip().c_str(),
@@ -173,8 +188,9 @@ void ClosedAgain() {
     if (!ClosedHolds()) return;
     End();
     if (IsHost()) {
-        RV::Say(kTag, RV::Outcome::Pass, "host and guest: tabs, search, picture, Count, Spawn, the key catch, the right "
-                                         "followed while open, both closes, nothing left pinned");
+        RV::Say(kTag, RV::Outcome::Pass, "host and guest: all tabs, both boxes left by Escape, Spawn and a double click at "
+                                         "the guest, the Sandbox switch, an event, a creature, the points, Unstuck, Restore, "
+                                         "Teleport, the key catch, the right followed while open, both closes");
     } else {
         DC::Say(kHeld);
         UE_LOGI("host_tools_drill: guest: held");
@@ -185,7 +201,7 @@ void ClosedAgain() {
 void PeerSteps(Step step) {
     switch (step) {
     case Step::Grant:
-        g.world = Standing();
+        g.world = Count(kItemClass);
         g_granted = true;
         coop::command_sync::Submit("set net.allow_player_cheats yes");
         Next();
@@ -193,8 +209,8 @@ void PeerSteps(Step step) {
     case Step::AwaitSpawned:
         if (!DC::SeenHas(kSpawned)) return;
         // The guest was answered Ok, so the host ran it: the item stands here.
-        if (!Await(Standing() == g.world + 1, "the guest's spawn was answered and %d of the item stand, not %d", Standing(),
-                   g.world + 1))
+        if (!AwaitSlow(Count(kItemClass) == g.world + 1, "the guest's spawn was answered and %d of the item stand, not %d",
+                       Count(kItemClass), g.world + 1))
             return;
         UE_LOGI("host_tools_drill: host: the guest's %s stands in the host's world", kItem);
         Next();
@@ -224,11 +240,15 @@ void PeerSteps(Step step) {
     }
 }
 
-// The window has to stand through every step that looks at it; the closing steps and the key catch judge it themselves.
+// The window has to stand through every step that looks at it; the closing steps, the Escapes and the key catch judge it
+// themselves.
 bool ExpectsWindow(Step step) {
     switch (step) {
     case Step::Ready:
+    case Step::WalkAway:
     case Step::Open:
+    case Step::SearchLeft:
+    case Step::CountLeft:
     case Step::CatchEscape:
     case Step::CatchKept:
     case Step::Closed:
@@ -274,8 +294,49 @@ void Run() {
     case Step::AwaitHeld:
     case Step::OnItems:
     case Step::AwaitRevoke: PeerSteps(step); return;
+    case Step::WalkAway:
+    case Step::DrawnMyself:
+    case Step::Teleport:
+    case Step::Teleported:
+    case Step::PressMyself:
+    case Step::DrawnMyselfTab:
+    case Step::Unstuck:
+    case Step::UnstuckLanded:
+    case Step::Hurt:
+    case Step::HealPress:
+    case Step::Healed:
+    case Step::CatchBegin:
+    case Step::CatchEscape:
+    case Step::CatchKept:
+    case Step::CatchAgain:
+    case Step::Bound: MyselfStep(step); return;
+    case Step::PressEvents:
+    case Step::DrawnEvents:
+    case Step::EventsListed:
+    case Step::EventPick:
+    case Step::EventPicked:
+    case Step::EventRun:
+    case Step::EventRan:
+    case Step::AskPick:
+    case Step::AskPicked:
+    case Step::AskRun:
+    case Step::AskShown:
+    case Step::AskBack:
+    case Step::AskGone:
+    case Step::PressCreatures:
+    case Step::DrawnCreatures:
+    case Step::CreaturePick:
+    case Step::CreaturePicked:
+    case Step::CreatureSpawn:
+    case Step::CreatureSpawned:
+    case Step::PressWorld:
+    case Step::DrawnWorld:
+    case Step::PointsAdd:
+    case Step::PointsAdded:
+    case Step::PointsTake:
+    case Step::PointsTaken: TabsStep(step); return;
     case Step::Done: return;
-    default: WindowStep(step); return;
+    default: ItemsStep(step); return;
     }
 }
 
@@ -291,6 +352,16 @@ void OnMilestone(const char* milestone) {
     const std::string m(milestone);
     if (m == "hosting") g_role.store(kHost, std::memory_order_release);
     else if (m == "joined") g_role.store(kGuest, std::memory_order_release);
+}
+
+// The wait behind Await and AwaitSlow.
+bool AwaitFor(int ticks, bool holds, const char* fmt, va_list args) {
+    if (holds) return true;
+    if (Hands::Pending() || ++g.ticks <= ticks) return false;
+    char what[300];
+    std::vsnprintf(what, sizeof(what), fmt, args);
+    Finish(RV::Outcome::Fail, "%s", what);
+    return false;
 }
 
 }  // namespace
@@ -314,20 +385,24 @@ void Next() {
     if (g_done) return;   // a verdict said during the step ends the script
     ++g_at;
     g_stepMs = ::GetTickCount64();
-    g.ticks = g.drawn = 0;
+    g.ticks = g.drawn = g.sub = 0;
     Hands::Forget();
 }
 
 bool Await(bool holds, const char* fmt, ...) {
-    if (holds) return true;
-    if (Hands::Pending() || ++g.ticks <= kFollowTicks) return false;
-    char what[300];
     va_list args;
     va_start(args, fmt);
-    std::vsnprintf(what, sizeof(what), fmt, args);
+    const bool ok = AwaitFor(kFollowTicks, holds, fmt, args);
     va_end(args);
-    Finish(RV::Outcome::Fail, "%s", what);
-    return false;
+    return ok;
+}
+
+bool AwaitSlow(bool holds, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    const bool ok = AwaitFor(kSlowTicks, holds, fmt, args);
+    va_end(args);
+    return ok;
 }
 
 bool Press(void* widget, const char* what) {
@@ -340,7 +415,6 @@ bool Press(void* widget, const char* what) {
 void Posted(bool ok) {
     if (!ok) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
 }
-
 
 void Install() {
     if (Armed()) coop::rig_ready::milestones.Add(&OnMilestone);

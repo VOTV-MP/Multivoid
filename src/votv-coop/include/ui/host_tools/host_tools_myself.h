@@ -9,4 +9,12 @@ namespace ui::host_tools {
 class Tab;
 Tab& MyselfTab();
 
+namespace myself {
+
+// [dev] For the drill, while the tab is built: its three movement and vitals buttons.
+void* DevUnstuckButton();
+void* DevRestoreButton();
+void* DevTeleportButton();
+
+}  // namespace myself
 }  // namespace ui::host_tools

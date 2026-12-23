@@ -61,13 +61,14 @@ public:
     void Tick() override { ReadTools(); }
     void Forget() override;
 
+    void* unstuckBtn_ = nullptr;
+    void* restoreBtn_ = nullptr;
+    void* teleportBtn_ = nullptr;
+
 private:
     void ReadTools();
 
     R::Row unstuck_, restore_, teleport_, freecam_, readout_;
-    void* unstuckBtn_ = nullptr;
-    void* restoreBtn_ = nullptr;
-    void* teleportBtn_ = nullptr;
     void* freecamBtn_ = nullptr;
     R::Check readoutBox_;
     int camShown_ = -1;      // the camera's state the button says now, -1 never written
@@ -138,4 +139,11 @@ Myself g_myself;
 
 Tab& MyselfTab() { return g_myself; }
 
+namespace myself {
+
+void* DevUnstuckButton() { return g_myself.unstuckBtn_; }
+void* DevRestoreButton() { return g_myself.restoreBtn_; }
+void* DevTeleportButton() { return g_myself.teleportBtn_; }
+
+}  // namespace myself
 }  // namespace ui::host_tools

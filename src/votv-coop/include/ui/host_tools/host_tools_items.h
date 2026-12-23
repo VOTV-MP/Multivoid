@@ -35,6 +35,14 @@ void* DevSpawnButton();
 std::string DevSelected();
 void* DevPicture();
 bool DevPictureShown();
+// Whether each box holds the keyboard; the "Spawn at" button and the player it names (coop::net::kCheatInFront for none);
+// the Sandbox row's square and what it shows, -1 while the row is not offered.
+bool DevSearchFocused();
+bool DevCountFocused();
+void* DevTargetButton();
+int DevTargetSlot();
+void* DevMenuCheck();
+int DevMenuPainted();
 
 }  // namespace items
 }  // namespace ui::host_tools
