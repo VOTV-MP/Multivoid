@@ -80,7 +80,7 @@ public:
     // [dev] The voice engine drill's counts of `slot`'s voice. Game thread.
     SlotCounts CountsOf(int slot) const;
 
-    // Live-tunable (dev menu).
+    // Live-tunable.
     void SetMasterVolume(float v) { masterVolume_.store(v, std::memory_order_relaxed); }
     float MasterVolume() const { return masterVolume_.load(std::memory_order_relaxed); }
     // The proximity range (cm; 0 = unlimited): the session's voice.distance_cm, applied live by

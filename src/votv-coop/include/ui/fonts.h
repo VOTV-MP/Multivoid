@@ -22,8 +22,7 @@ namespace ui::fonts {
 // this times ui::scale::Ui().
 inline constexpr float kUiPx   = 16.f;
 
-// The font roles, one baked face each. One is left: the menu and the panels. It is ImGui's default font, which every panel
-// (the developer menu's) follows with no per-window push. Its family is Fixedsys, the game's own terminal pixel
+// The font roles, one baked face each. One is left: ImGui's default font. Its family is Fixedsys, the game's own terminal pixel
 // font (FSEX300, font_terminal), taken from the VOTV assets and embedded as RCDATA like the rest.
 enum class Role : int { Menu = 0 };
 inline constexpr int kRoleCount = 1;

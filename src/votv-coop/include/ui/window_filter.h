@@ -5,12 +5,11 @@
 //   1. the key a Bind click waits for (ui/event_binds), ahead of the modal keys, so Escape cancels the catch;
 //   2. ui/native_keys: a modal surface takes its keys whole, so one Escape or Enter never also fires something below;
 //   3. a key bound to a game event (ui/event_binds), while nothing of ours is up, the pause menu is closed and no text
-//      field would type it. The overlay's own keys cannot be bound;
+//      field would type it. The keys Multivoid takes itself cannot be bound;
 //   4. the chat key, which opens the typing bar (ui/chat/chat_bar) and takes the repeats and characters of that press;
 //   5. F1 (ui/menu_key), which opens and closes the Tools window and closes the typing bar; the ping key (ui/ping_key)
-//      then looks at what 3 and 4 leave and takes nothing;
-//   6. ui/imgui_overlay: its keys, ImGui's input, and the swallow while one of its surfaces is up. Last, since it takes
-//      everything while it captures.
+//      then looks at what 3 and 4 leave and takes nothing.
+// What none of these takes goes to the game.
 
 #pragma once
 
@@ -22,12 +21,12 @@ namespace ui::window_filter {
 // depend: the native screens' keys and the chat key work whether or not the overlay comes up.
 void Init();
 
-// What keeps the key `vk` of ours from acting this moment, in words, or null when nothing does: an overlay surface, the chat
+// What keeps the key `vk` of ours from acting this moment, in words, or null when nothing does: the chat
 // bar, a dialog of ours, the pause menu, the window in the background, text the game owns, no session. The chat key and the
 // ping key ask it. With `ignoreForeground` the foreground-window gate is left out. Game thread.
 const char* OpenGate(unsigned vk, bool ignoreForeground);
 
-// Why the chat key would not open the typing bar this moment, in words ("a surface holds input (console)", "this
+// Why the chat key would not open the typing bar this moment, in words ("a dialog or window of the mod is up", "this
 // process's window is not the foreground window", "no coop session is active"), or "" when nothing blocks it. The key opens
 // the bar on the same answer, so it never differs from what a pressed key does. With `ignoreForeground` the
 // foreground-window gate is left out: a dev drill in a window nobody has focused asks whether every OTHER gate holds.

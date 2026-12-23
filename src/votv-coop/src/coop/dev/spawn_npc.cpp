@@ -189,8 +189,8 @@ void PostSpawnClass(const wchar_t* className) {
 }
 
 // Trigger-FILE watcher (autonomous path only). mp.py creates the file once all
-// peers are connected; we spawn + delete it (re-create to spawn again). The
-// hands-on path is the dev menu's SpawnKerfurOmega button -- no key polling here.
+// peers are connected; we spawn + delete it (re-create to spawn again). No key
+// polling here.
 DWORD WINAPI FileTriggerThread(LPVOID) {
     wchar_t triggerPath[512] = {};
     ::GetEnvironmentVariableW(L"VOTVCOOP_SPAWN_TRIGGER", triggerPath, 512);

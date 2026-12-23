@@ -5,7 +5,7 @@
 // not wrap (the Vulkan one), so no hotkey or ImGui key arrived there, and a window recreated by the
 // engine cut whichever subclass sat underneath out of the chain. Now one function owns the
 // window, follows it when the engine recreates it, and calls, in this order:
-//   1. the message filter (hotkeys, ImGui input, the pointer and Escape the native screens read), when one is set;
+//   1. the message filter (hotkeys, the pointer and Escape the native screens read), when one is set;
 //   2. coop::shutdown::OnWindowMessage (the user-close signals), then the engine's procedure;
 //   3. coop::shutdown::OnWindowMessageForwarded (the end-session veto, once the engine answered).
 // The order is code here, not a registration. The one thing a layer above registers is the filter of

@@ -570,8 +570,8 @@ void Start() {
     // The other dev features (restore vitals, teleport clients, the position and camera overlay,
     // spawn NPC) are driven from the host's own screens; their SetSession calls ran above.
 
-    // The developer switch, read once at boot (coop/dev/dev_gate DevKeysOn): the developer menu and the Tools
-    // window show their developer controls by it.
+    // The developer switch, read once at boot (coop/dev/dev_gate DevKeysOn): the Tools window shows its developer
+    // controls by it.
     coop::dev_gate::ReadDevKeys();
     // The save transfer's type on the bulk transfer, its boot selftest, and a sweep of stale crash-leftover zcoop_ slots
     // (age-gated, never a running process's).
@@ -645,7 +645,7 @@ void Start() {
         coop::voice_chat::DrillNoMicrophone(true);   // [dev] before the voice devices first start
     coop::dev::presented_frame::Install();  // first on the present, so it counts every present whatever the overlay does
     if (!ui::imgui_overlay::Init()) {
-        UE_LOGW("harness: imgui_overlay::Init failed -- the developer menu and the HUD are unavailable this run");
+        UE_LOGW("harness: imgui_overlay::Init failed -- the overlay is unavailable this run");
     }
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,

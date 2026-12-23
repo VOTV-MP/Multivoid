@@ -273,9 +273,8 @@ void UpdateOfflineLabel(void* menu) {
 void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     if (!self) return;
     // Main menu only: the pause menu shares the class but has no NEW GAME button to sit above.
-    // While the pause menu is up, the freshness-stamped signal the render-thread HUD reads is
-    // published, so the passive overlay is not drawn on top of the modal menu, and nothing below
-    // applies.
+    // While the pause menu is up, the freshness-stamped signal (ui/pause_menu_state) is published, so
+    // nothing of ours stands over the modal menu, and nothing below applies.
     if (ue_wrap::ui_menu::IsPauseInstance(self)) {
         ui::pause_menu_state::NotePauseMenuTick();
         pauseFrame.Call(self);

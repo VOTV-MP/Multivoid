@@ -3,7 +3,7 @@
 // A debugging tool to fly around the coop scene. Toggle from EITHER the Tools window
 // (Myself > "Free camera") OR the HOME key -- an exception to the rule that a tool is reached from a
 // window. Controls while flying:
-//   HOME  -- toggle freecam on/off (also the menu checkbox).
+//   HOME  -- toggle freecam on/off (also the Tools window's switch).
 //   WASD  -- move; Space / Ctrl -- up / down; Shift -- move faster.
 //   mouse -- look (uses the game's own look, so it's as smooth as the game).
 //   wheel -- adjust fly speed; MMB -- bring the real player to the freecam (host only).
@@ -27,7 +27,7 @@ void Init();
 // to call off the game thread (the actual enable/disable is posted to it).
 void SetActive(bool on);
 
-// Freecam currently on? (for the menu checkbox; reflects HOME-driven toggles
+// Freecam currently on? (for the Tools window's switch; reflects HOME-driven toggles
 // too). Lock-free.
 bool IsActive();
 

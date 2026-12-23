@@ -1,6 +1,6 @@
 // ui/overlay_backend.h -- the RHI-specific half of the ImGui overlay.
 //
-// imgui_overlay.cpp owns the window-message handler and surface compositing (the platform layer);
+// imgui_overlay.cpp owns the ImGui context and the frame (the platform layer);
 // this interface owns everything that touches a concrete graphics device: device capture off the
 // game's swapchain, the ImGui renderer backend, the render target, and texture creation for UI
 // surfaces. One implementation per RHI -- overlay_backend_dx11.cpp, overlay_backend_dx12.cpp and
@@ -50,7 +50,7 @@ const OverlayHooks& Overlay();
 
 // The selected RHI's name -- "DX11" / "DX12" / "Vulkan" -- non-null from the first present on (a seam selects
 // before the overlay is up, so this does not say bring-up committed), nullptr before. Feeds the RHI
-// indicator (the developer menu's line + the bring-up log).
+// indicator (the bring-up log).
 const char* Kind();
 
 // First-present bring-up, step 1: capture the device/context off the target (the DX backends:

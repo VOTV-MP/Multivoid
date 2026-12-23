@@ -3,8 +3,8 @@
 // and the CURSOR probe (VOTVCOOP_CURSOR_PROBE=1); both are armed by environment variable and both
 // are silent otherwise.
 //
-// WHY THEY LIVE HERE AND NOT IN THE OVERLAY: imgui_overlay.cpp owns the DXGI hooks, the window-message handler and
-// surface compositing. These two are instruments ABOUT that file rather than part of it, and they
+// WHY THEY LIVE HERE AND NOT IN THE OVERLAY: imgui_overlay.cpp owns the DXGI hooks and the
+// frame. These two are instruments ABOUT that file rather than part of it, and they
 // pushed it past the 800-line soft cap. Retiring a replaced feature does not reach a probe, but a
 // probe still owes its own file once it is big enough to crowd the subsystem it watches.
 //
@@ -41,7 +41,7 @@ void NoteWndProcMsg(UINT msg);
 // when the question comes up.
 void NoteWndProcThread();
 
-// The SetCursorPos detour, on EVERY call -- including the ones we no-op. The game
+// The SetCursorPos detour, on EVERY call. The game
 // recentres the pointer ~118x/s while playing; the count and the last coordinates are
 // how the cursor line shows that the writes kept coming and the pointer still did not
 // move.
@@ -49,19 +49,15 @@ void NoteSetCursorPos(int x, int y);
 
 // ---- the key trace -----------------------------------------------------------
 
-// The overlay's gate state at the moment of the decision. Passed rather than read:
-// these predicates live in the overlay's anonymous namespace, and a key message is
+// The gate state at the moment of the decision. Passed rather than read: a key message is
 // decided by the values that were true WHEN it arrived.
 struct KeyGates {
-    bool capture;  // an interactive surface owns input
     bool chat;     // our chat input is open
     bool pause;    // VOTV's own pause menu is up
 };
 
-// One line for one key message, naming what arrived and what the overlay decided to do with it.
-// Non-key messages are dropped HERE rather than at the call site: the overlay's swallow `switch`
-// shares one body across the mouse and key cases, so the call site cannot filter without
-// duplicating the case list.
+// One line for one key message, naming what arrived and what the window filter decided to do with it.
+// Non-key messages are dropped HERE, so a call site passes every message.
 //
 // The trace exists because a keypress is a SEQUENCE -- a KEYDOWN, then a WM_CHAR that
 // `TranslateMessage` had already queued in the PUMP before `DispatchMessage` ever reached our

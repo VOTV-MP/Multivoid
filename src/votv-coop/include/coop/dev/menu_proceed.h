@@ -3,7 +3,7 @@
 // (where the injected Join a game button lives).
 //
 // VOTV's menu cursor is raw-input driven (the engine recenters the OS cursor every
-// frame at the menu -- that's why ui/imgui_overlay hooks SetCursorPos), so
+// frame at the menu), so
 // synthetic OS clicks (mouse_event / SetCursorPos / PostMessage) do NOT activate a
 // menu button. Instead this fires the begin-screen "Proceed" button's OnClicked
 // handler directly via reflection.

@@ -1,5 +1,5 @@
 // coop/input/input_owner.cpp -- who owns a typed key: the game (an open interface, or a focused
-// menu field), the overlay, or a hotkey. See coop/input/input_owner.h.
+// menu field), a text field of ours, or a hotkey. See coop/input/input_owner.h.
 
 #include "coop/input/input_owner.h"
 
@@ -37,7 +37,6 @@ namespace {
 // found.
 std::atomic<bool> g_ifaceOwnsText{false};
 std::atomic<bool> g_scanOwnsText{false};
-std::atomic<bool> g_overlayOwnsText{false};
 std::atomic<bool> g_nativeOwnsText{false};
 std::atomic<bool> g_coverUp{false};   // a join's cover is held: it owns every key
 std::atomic<BoxProbe> g_boxProbe{nullptr};   // ui/native_text_field's question, once it has built a box
@@ -509,10 +508,6 @@ void TickGameThread(bool doFullScan) {
 }
 
 
-void PublishOverlayOwnsText(bool owns) {
-    g_overlayOwnsText.store(owns, std::memory_order_relaxed);
-}
-
 void PublishNativeOwnsText(bool owns) {
     g_nativeOwnsText.store(owns, std::memory_order_relaxed);
 }
@@ -532,8 +527,7 @@ bool GameOwnsText() {
            g_scanOwnsText.load(std::memory_order_relaxed);
 }
 bool OverlayOwnsText() {
-    return g_overlayOwnsText.load(std::memory_order_relaxed) || g_nativeOwnsText.load(std::memory_order_relaxed) ||
-           g_coverUp.load(std::memory_order_relaxed);
+    return g_nativeOwnsText.load(std::memory_order_relaxed) || g_coverUp.load(std::memory_order_relaxed);
 }
 
 bool InterfaceOwnsInput() { return ActiveInterfaceCached() != nullptr; }

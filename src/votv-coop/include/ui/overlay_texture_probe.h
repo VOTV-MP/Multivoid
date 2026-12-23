@@ -15,8 +15,7 @@
 
 namespace ui::overlay_texture_probe {
 
-// True while the probe is armed and has no verdict yet, so the overlay builds frames for it even with no
-// surface open. Render thread only.
+// True while the probe is armed and has no verdict yet, so the overlay builds frames for it. Render thread only.
 bool WantsFrame();
 
 // Inside a built frame, render thread, after NewFrame: the upload, draw and release frame, then the

@@ -65,23 +65,21 @@ void NoteSetCursorPos(int x, int y) {
 }
 
 // M4: TranslateMessage queues WM_CHAR from a WM_KEYDOWN BEFORE DispatchMessage ever
-// reaches the overlay's detour, so swallowing the keydown cannot stop the char existing.
+// reaches the window procedure, so swallowing the keydown cannot stop the char existing.
 // This records, for every key message, what arrived and what we did with it -- so "which
 // message does the reporter actually lose" stops being inferred from the keydown gate.
 void NoteKeyMsg(UINT msg, WPARAM wParam, const char* verdict, KeyGates gates) {
     if (!coop::dev::input_focus_probe::IsArmed()) return;
-    // The overlay's swallow switch shares ONE body across the mouse and key cases, so
-    // this is reached for WM_MOUSEMOVE as well; run 1 logged a single "?" line from
-    // exactly that. Only key messages are the subject here.
+    // The window filter passes every message it lets by; only key messages are the subject here.
     if (msg != WM_KEYDOWN && msg != WM_KEYUP && msg != WM_CHAR &&
         msg != WM_SYSKEYDOWN && msg != WM_SYSKEYUP) return;
     const char* kind = msg == WM_KEYDOWN ? "KEYDOWN" : msg == WM_KEYUP ? "KEYUP"
                      : msg == WM_CHAR ? "CHAR" : msg == WM_SYSKEYDOWN ? "SYSKEYDOWN"
                      : "SYSKEYUP";
-    UE_LOGI("key_probe: %s wParam=0x%02X ('%c') -> %s  [capture=%d chat=%d pause=%d]",
+    UE_LOGI("key_probe: %s wParam=0x%02X ('%c') -> %s  [chat=%d pause=%d]",
             kind, (unsigned)wParam,
             (wParam >= 32 && wParam < 127) ? (char)wParam : '.', verdict,
-            (int)gates.capture, (int)gates.chat, (int)gates.pause);
+            (int)gates.chat, (int)gates.pause);
 }
 
 // DIAGNOSTIC (VOTVCOOP_CURSOR_PROBE=1): why no cursor draws over a capturing surface.

@@ -21,8 +21,7 @@ bool Armed();
 void OnMilestone(const char* milestone);
 
 // The world tick (harness/session_runtime.cpp); `session` is the running session, null with none. A no-op unarmed or after
-// the verdict. A client waits for its join to be over, and every peer for no surface of ours to own input, before the press.
-// Game thread.
+// the verdict. A client waits for its join to be over before the press. Game thread.
 void Tick(coop::net::Session* session);
 
 // The window filter's probe (ui/window_filter.cpp), one call per message. The virtual key the drill has posted, 0 until

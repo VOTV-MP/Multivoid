@@ -59,8 +59,7 @@ HWND FindBestUnrealWindow() {
 }
 
 // The message filter is asked first and the close handling second. The X click reaches the close
-// handler as WM_SYSCOMMAND, which the filter never takes; Alt+F4 arrives as WM_SYSKEYDOWN, which a
-// capturing overlay surface swallows, so it closes nothing while one is up.
+// handler as WM_SYSCOMMAND, which the filter never takes.
 LRESULT CALLBACK GameWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (const MessageFilter filter = g_filter.load(std::memory_order_acquire)) {
         LRESULT swallowed = 0;

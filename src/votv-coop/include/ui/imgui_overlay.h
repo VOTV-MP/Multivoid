@@ -1,24 +1,15 @@
-// ui/imgui_overlay.h -- Dear ImGui render host over the game's DXGI swapchain.
+// ui/imgui_overlay.h -- the Dear ImGui host over the game's swap chain.
 //
-// The ONE ImGui integration point for the whole mod (RULE: dev features live in a
-// categorized ImGui menu; future: a main-menu MP server browser on this same host).
-// It listens on the engine's present (ue_wrap/engine/present_seam), hooks its resize, auto-detects the RHI
-// at the swapchain (DX11, DX12 and Vulkan draw -- the per-RHI half lives behind ui/overlay_backend.h),
-// runs the ImGui frame, and calls the active UI surface's Render(). The developer menu's key ([dev] dev_menu_key)
-// toggles it. Input is captured only while visible. The window's messages are routed in by ui/window_filter
-// through HandleWindowMessage.
+// The ONE ImGui integration point for the whole mod. It listens on the engine's present
+// (ue_wrap/engine/present_seam), hooks its resize, auto-detects the RHI at the swapchain (DX11, DX12 and
+// Vulkan draw -- the per-RHI half lives behind ui/overlay_backend.h) and builds an ImGui frame for what asks
+// for one. No window of the mod is drawn through it, and it takes no input.
 //
-// Principle 7: pure engine substrate + presentation -- NO gameplay/network logic.
-// The UI surfaces (ui::dev_menu, future server browser) own their content; the
-// overlay only hosts them.
+// Principle 7: pure engine substrate -- NO gameplay/network logic.
 //
 // Standalone (RULE 3): OUR vendored ImGui (third_party/imgui), never UE4SS's.
 
 #pragma once
-
-#include <cstdint>
-
-#include <string>
 
 namespace ui::imgui_overlay {
 
@@ -30,15 +21,6 @@ namespace ui::imgui_overlay {
 // render thread the first time the game presents a frame.
 bool Init();
 
-// The overlay's share of one game-window message: the developer menu's key and the ImGui input feed and capture
-// swallow, all only once ImGui is up. True means the message is consumed and
-// `result` is the window procedure's return; false means it goes on to the game. Called by
-// ui/window_filter, on the window procedure's thread, for every message nothing before it took.
-// The parameters are the window procedure's (HWND, UINT, WPARAM, LPARAM, LRESULT) in plain integer
-// types, so this header stays free of the Windows headers.
-bool HandleWindowMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam,
-                         intptr_t& result);
-
 // Called with every readiness milestone the rig is told (coop/session/rig_ready.h). The first one that
 // means a gameplay world is up (hosting, world-ready, solo-world) judges the draw seams: none of the three
 // present seams having fired by then is reported once, and the scan ledger's draw row is marked missed. With
@@ -46,29 +28,9 @@ bool HandleWindowMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lP
 // Any thread.
 void OnMilestone(const char* milestone);
 
-// An overlay surface that takes the cursor and the keys is up (CaptureOwners names it). Any thread.
-bool HoldsInput();
-
 // ImGui and the RHI backend are live: the game window has presented a frame and the overlay came up on it,
 // so an ImGui context exists. False before that, which for a window minimized or covered from its launch is
 // the whole join. Any thread (atomic).
 bool ImguiReady();
-
-// Force visibility (e.g. a future main-menu button opening the server browser).
-void SetVisible(bool visible);
-
-// WHICH SURFACES CURRENTLY CLAIM THE MOUSE, as a short list of names ("none" if the
-// answer is nobody). Diagnostic only.
-//
-// While ANY of them is up, `CaptureActive()` is true, and that has two consequences a
-// reader of this header will not guess: HandleWindowMessage swallows every mouse message before
-// the game sees it, and the SetCursorPos detour returns TRUE without moving the pointer.
-// So a surface the mod draws OUTSIDE ImGui -- the native server browser, the native host
-// window -- silently receives no mouse input at all whenever an ImGui surface is open at
-// the same time, and any code that positions the cursor gets a success it did not get.
-// That combination cost a long hunt: three lab defects, an unexplained close button, and
-// a "the button is not hit-testable" conclusion that was really "the pointer never moved".
-// This exists so the next reading is one log line rather than a bisect.
-std::string CaptureOwners();
 
 }  // namespace ui::imgui_overlay

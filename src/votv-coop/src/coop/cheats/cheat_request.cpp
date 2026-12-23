@@ -49,7 +49,7 @@ std::atomic<uint32_t> g_nextId{0};
 void (*g_observer)(const coop::net::CheatResultPayload&) = nullptr;
 
 // CLIENT: the request the status line waits on, and this machine's mirror of the host's bucket (game thread), which
-// publishes when its next request is allowed so the menu, on the render thread, can offer none before then.
+// publishes when its next request is allowed so a screen can offer none before then.
 std::atomic<uint32_t> g_pendingId{0};
 coop::net::IntentBucket g_mirror;
 std::atomic<uint64_t> g_fullAtMs{0};   // when the mirror is full again

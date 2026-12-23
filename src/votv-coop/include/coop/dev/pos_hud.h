@@ -21,7 +21,7 @@ namespace coop::dev::pos_hud {
 // game thread (the show/hide is posted to it). Idempotent.
 void SetVisible(bool on);
 
-// Current visibility (for the menu checkbox). Lock-free.
+// Current visibility (for the Tools window's switch). Lock-free.
 bool IsVisible();
 
 }  // namespace coop::dev::pos_hud

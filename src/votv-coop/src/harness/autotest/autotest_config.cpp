@@ -733,6 +733,8 @@ void RunConfigSelftest() {
                !reg::IsKnownKey("ui.font.menu") && reg::RetiredKeyNote("ui.font.menu") != nullptr);
         expect("ragdoll_bone_overlay is retired: unknown, with a note",
                !reg::IsKnownKey("ragdoll_bone_overlay") && reg::RetiredKeyNote("ragdoll_bone_overlay") != nullptr);
+        expect("dev_menu_key is retired: unknown, with a note",
+               !reg::IsKnownKey("dev_menu_key") && reg::RetiredKeyNote("dev_menu_key") != nullptr);
         // Locale canary (R8): a NON-default float value through the PRODUCT
         // parse path -- a comma-locale flip turns this into parse-fail ->
         // default (1.0), which the assert catches loudly.

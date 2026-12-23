@@ -280,7 +280,7 @@ void Update(net::Session& session, void* localPlayer) {
             break;
         }
         case net::ReliableKind::TeleportClient: {
-            // A host-ordered teleport (/tp, /tphere, the /cremate trip, the dev menu): its pose,
+            // A host-ordered teleport (/tp, /tphere, the /cremate trip, Bring all): its pose,
             // applied to the client's local player.
             if (msg.payloadLen < sizeof(net::TeleportClientPayload)) {
                 UE_LOGW("event_feed: TeleportClient payload too short (%zu < %zu)",

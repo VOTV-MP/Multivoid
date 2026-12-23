@@ -2,7 +2,7 @@
 // is re-derived.
 //
 // The seam from ui/imgui_overlay.cpp is deliberately narrow -- the overlay
-// owns the swap chain, the hooks and the surfaces; this owns exactly one question:
+// owns the swap chain and the hooks; this owns exactly one question:
 // what does the style look like at `ui::scale::Ui()`, and what has to be rebuilt when
 // that factor moves.
 

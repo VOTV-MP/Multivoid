@@ -252,7 +252,7 @@ void InitOnce() {
     if (!rejected.empty())
         UE_LOGW("master_slots: net.master_custom was skipped -- %s", rejected.c_str());
     // A lab's Public master: a test run never reaches production. Read only under the dev switch,
-    // [dev] devkeys with the master switch on (the gate ui/dev_menu's Init latches), which a
+    // [dev] devkeys with the master switch on (what coop/dev/dev_gate::ReadDevKeys latches), which a
     // player's ini does not hold, so the label "Public" cannot be pointed elsewhere by an env
     // variable alone. An address the client cannot dial leaves the Public slot with none, so
     // nothing is contacted and each contact fails where it is made.

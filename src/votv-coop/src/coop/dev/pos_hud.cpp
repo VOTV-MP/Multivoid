@@ -26,8 +26,8 @@ namespace GT = ue_wrap::game_thread;
 
 namespace {
 
-// Currently SHOWN on screen? Starts OFF -- the menu checkbox toggles it. Atomic
-// because the menu (render thread) writes it via SetVisible and the refresh-pump
+// Currently SHOWN on screen? Starts OFF -- the Tools window's switch toggles it. Atomic
+// because SetVisible writes it and the refresh-pump
 // thread reads it; the game thread only reads it inside posted tasks.
 std::atomic<bool> g_active{false};
 

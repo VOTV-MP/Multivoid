@@ -12,8 +12,7 @@ namespace ui::pause_menu_state {
 namespace {
 // The render-thread-readable pause-menu signal: stamped on the game thread on every pause-menu
 // tick, reported open while the stamp is fresh, and auto-clearing about 250 ms after the
-// pause menu stops ticking. Atomic, so the overlay reads it lock-free to keep the passive HUD
-// off the native modal menu.
+// pause menu stops ticking. Atomic, so a reader off the game thread (the window procedure) takes no lock.
 std::atomic<uint64_t> g_pauseTickMs{0};
 }  // namespace
 

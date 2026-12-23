@@ -90,7 +90,7 @@ const std::vector<EventInfo>& Events();
 
 // Reflected dispatch on the host (runEvent / runSpecialEvent per ev.dispatch).
 // Refuses on a connected client (dev_gate: a player's request is run by the host, coop/cheats/cheat_run) and while the eventer/verb is
-// unresolved. Safe to call from the menu render path (posts to the game thread).
+// unresolved. Safe to call off the game thread (posts to it).
 bool Trigger(const EventInfo& ev);
 
 }  // namespace coop::dev::event_trigger

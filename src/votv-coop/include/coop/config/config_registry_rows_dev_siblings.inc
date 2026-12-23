@@ -204,8 +204,6 @@
 #include "coop/config/config_registry_rows_dev_voice_keys.inc"
 // The Tools window drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_host_tools.inc"
-// The developer menu's key: its own file, one concept.
-#include "coop/config/config_registry_rows_dev_menu.inc"
 // The menu key drill in the main menu and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_menu_key.inc"
 // The hurt tint drill and its red arm: their own file, one concept.

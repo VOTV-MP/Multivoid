@@ -129,7 +129,6 @@ ALLOWLIST = [
     "src/ui/chat/chat_lines.cpp",
     "src/ui/chat/chat_suggest.cpp",
     "src/ui/content_offer_dialog.cpp",
-    "src/ui/dev_menu.cpp",
     "src/ui/end_reason_dialog.cpp",
     "src/ui/game_build_dialog.cpp",
     "src/ui/host_tools/spawn_menu_strip.cpp",

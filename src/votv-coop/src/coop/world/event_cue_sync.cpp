@@ -233,7 +233,7 @@ void DrainBorn(coop::net::Session& s) {
 }
 
 // HOST: the eventer's body has run for a row; if the row spawns a cue, send it. Every host fire
-// counts, whoever called runEvent (the scheduler, the dev menu, the game's own event menu).
+// counts, whoever called runEvent (the scheduler, the Tools window, the game's own event menu).
 void OnRunEventPost(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;

@@ -13,7 +13,6 @@
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/event_binds.h"
-#include "ui/imgui_overlay.h"
 #include "ui/menu_key.h"
 #include "ui/native_keys.h"
 #include "ui/native_pointer.h"
@@ -38,7 +37,6 @@ std::atomic<bool> g_drillForeground{false};   // a drill's: a key does not ask f
 }  // namespace
 
 const char* OpenGate(unsigned vk, bool ignoreForeground) {
-    if (ui::imgui_overlay::HoldsInput()) return "a surface holds input";
     if (ui::chat_bar::IsOpen()) return "the chat bar is already open";
     if (ui::native_surface::ModalShown()) return "a dialog or window of the mod is up";
     if (ui::pause_menu_state::IsPauseMenuOpen()) return "the pause menu is open";
@@ -68,18 +66,17 @@ bool EventModalCheckOff() {
     return on;
 }
 
-// A press of a user-bound event key is taken when no overlay surface captures input, no window or dialog of ours is up,
-// the chat's typing bar is down and the game does not own text input; its auto-repeats are taken too and fire nothing.
-// Only the press is recorded here; the event fires from a task posted to the game thread (ui/event_binds.h). It draws
-// nothing, so whether the overlay came up is not asked. The cheap question first: with no bound key live, nothing after it
-// is asked. The cheat drill's posted key is counted.
+// A press of a user-bound event key is taken when no window or dialog of ours is up, the chat's typing bar is down and
+// the game does not own text input; its auto-repeats are taken too and fire nothing. Only the press is recorded here; the
+// event fires from a task posted to the game thread (ui/event_binds.h). The cheap question first: with no bound key live,
+// nothing after it is asked. The cheat drill's posted key is counted.
 bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     namespace binds = ui::event_binds;
     namespace owner = coop::input::input_owner;
     if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
     const auto vk = static_cast<uint16_t>(wParam);
     const bool drill = vk != 0 && binds::DrillPost() == vk;
-    const bool taken = !(drill && EventKeysOff()) && binds::EventBindsLive() && !ui::imgui_overlay::HoldsInput() &&
+    const bool taken = !(drill && EventKeysOff()) && binds::EventBindsLive() &&
                        ((drill && EventModalCheckOff()) || !ui::native_surface::ModalShown()) &&
                        !ui::chat_bar::IsOpen() && !ui::pause_menu_state::IsPauseMenuOpen() &&
                        (drill ? owner::KeyFreeOfTextOwner(vk) : owner::MayTakeKey(vk)) &&
@@ -150,15 +147,14 @@ bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (OpenGate(ui::overlay_hotkeys::kChatVk, false) != nullptr) return false;
     if (coop::dev::input_focus_probe::IsArmed())
         ui::overlay_diag::NoteKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey",
-                                     {ui::imgui_overlay::HoldsInput(), ui::chat_bar::IsOpen(),
-                                      ui::pause_menu_state::IsPauseMenuOpen()});
+                                     {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
     ui::chat_bar::Open();
     g_chatKeyHeld = true;
     g_chatKeyScan = ScanOf(lParam);
     return true;
 }
 
-bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
+bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     ui::overlay_diag::NoteWndProcMsg(msg);
     ui::overlay_diag::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
@@ -185,17 +181,20 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
         return true;
     }
     ui::ping_key::OnWindowMessage(msg, wParam, lParam, &OpenGate);
-    return ui::imgui_overlay::HandleWindowMessage(hwnd, msg, wParam, lParam, result);
+    if (coop::dev::input_focus_probe::IsArmed())
+        ui::overlay_diag::NoteKeyMsg(msg, wParam, "passed to the GAME",
+                                     {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
+    return false;
 }
 
 // The drill that asks what is done with the tilde key (coop/dev/solo_tilde_drill.h) is the one reader of the watched key: one
 // relaxed load per message, zero while the drill is off. A probe, not a feature.
-bool OnMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
+bool OnMessage(void* /*hwnd*/, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
     namespace drill = coop::dev::solo_tilde_drill;
     const unsigned watched = drill::WatchedVk();
     const bool probe = watched != 0 && msg == WM_KEYDOWN && wParam == watched;
     if (probe) drill::CountMet();
-    const bool kept = (probe && drill::RedKeep()) || Body(hwnd, msg, wParam, lParam, result);
+    const bool kept = (probe && drill::RedKeep()) || Body(msg, wParam, lParam, result);
     if (probe && kept) drill::CountKept();
     return kept;
 }
@@ -206,10 +205,7 @@ void SetDrillForeground(bool on) { g_drillForeground.store(on); }
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
     const char* gate = OpenGate(ui::overlay_hotkeys::kChatVk, ignoreForeground);
-    if (!gate) return std::string();
-    std::string out = gate;
-    if (ui::imgui_overlay::HoldsInput()) out += " (" + ui::imgui_overlay::CaptureOwners() + ")";
-    return out;
+    return gate ? std::string(gate) : std::string();
 }
 
 void Init() { coop::input::game_window_proc::SetMessageFilter(&OnMessage); }

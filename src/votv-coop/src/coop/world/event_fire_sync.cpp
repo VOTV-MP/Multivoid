@@ -565,7 +565,7 @@ bool HostFire(FireKind kind, const std::wstring& eventName, const std::wstring& 
                     "before dispatch", ev.c_str());
             return;
         }
-        // Resolve here, not before the post: a solo host's dev menu has no session. The native fire
+        // Resolve here, not before the post: a solo host has no session. The native fire
         // warns loudly if the world or the eventer is not up.
         if (!ResolvePass()) {
             UE_LOGW("event_fire: HostFire('%ls') -- the event classes are not loaded", ev.c_str());

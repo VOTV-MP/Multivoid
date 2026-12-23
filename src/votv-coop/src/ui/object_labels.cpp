@@ -286,7 +286,7 @@ void Draw(const OO::Snapshot& s) {
         TakeDown();
         return;
     }
-    // As the overlay's passive pass: nothing over the pause menu or a join's cover.
+    // Nothing over the pause menu or a join's cover.
     if (ui::pause_menu_state::IsPauseMenuOpen() || coop::input::input_owner::CoverUp()) {
         ShowRoot(false);
         return;

@@ -10,7 +10,6 @@
 #include "ue_wrap/engine/world_identity.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/host_tools/host_tools_window.h"
-#include "ui/imgui_overlay.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_surface.h"
 #include "ui/overlay_hotkeys.h"
@@ -49,8 +48,7 @@ const char* MainMenu() {
 
 // What F1 does with no window of ours to close, in words for the log.
 const char* Outside() {
-    if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp() ||
-                          ui::imgui_overlay::HoldsInput()))   // the developer menu is a window of the mod too
+    if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))
         return kAnswerDialog;
     if (ui::pause_menu_state::IsPauseMenuOpen()) return kAnswerPause;
     switch (WI::CurrentWorldKind()) {

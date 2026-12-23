@@ -1088,10 +1088,6 @@ msgstr "[[Graffiti of an ariral holding a shrimp is painted on a wall.]]"
 msgid "Graffiti of rain is painted on a wall."
 msgstr "[[Graffiti of rain is painted on a wall.]]"
 
-#, c-format
-msgid "Graphics API: %s"
-msgstr "[[Graphics API: %s]]"
-
 msgid "Green"
 msgstr "[[Green]]"
 

@@ -24,7 +24,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/input_settings.h"
 #include "ui/event_binds.h"
-#include "ui/imgui_overlay.h"
 #include "ui/native_dialog.h"
 #include "ui/native_surface.h"
 #include "ui/pause_menu_state.h"
@@ -297,7 +296,7 @@ bool LocalHalf(bool host) {
     }
     case kPostKey:
         // A surface of ours that is up keeps every key by design, and then the post would say nothing.
-        if (ui::imgui_overlay::HoldsInput() || ui::native_surface::ModalShown() || ui::pause_menu_state::IsPauseMenuOpen()) {
+        if (ui::native_surface::ModalShown() || ui::pause_menu_state::IsPauseMenuOpen()) {
             if (Timed(kSyncBoundMs)) Bad(host, "a surface held input, so the bound key could not be posted");
             return false;
         }

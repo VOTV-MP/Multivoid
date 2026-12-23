@@ -1634,11 +1634,6 @@ msgstr "На стене появляется граффити: арирал с �
 msgid "Graffiti of rain is painted on a wall."
 msgstr "На стене появляется граффити с дождём."
 
-#: src/ui/dev_menu.cpp
-#, fuzzy, c-format
-msgid "Graphics API: %s"
-msgstr "Графический API: %s"
-
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
 msgid "Green"

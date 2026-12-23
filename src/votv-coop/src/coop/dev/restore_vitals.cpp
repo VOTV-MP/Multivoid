@@ -31,7 +31,7 @@ bool                      g_devSkip = false;
 coop::dev::restore_vitals::ReceivedFn g_receivedObserver = nullptr;
 
 // The GameInstance->save_gameInst->saveSlot resolution and the cached-offset writes live in
-// ue_wrap::vitals. This file owns the menu action and the coop broadcast.
+// ue_wrap::vitals. This file owns the refill action and the coop broadcast.
 
 }  // namespace
 
@@ -70,8 +70,8 @@ void Restore() {
         return;
     }
     // Local apply runs on the game thread (saveSlot writes touch BP state); the
-    // broadcast is wire-thread-safe, so this is safe to call from the menu (render
-    // thread). Best-effort: if the Session isn't connected, the local apply still
+    // broadcast is wire-thread-safe, so this is safe to call off the game
+    // thread. Best-effort: if the Session isn't connected, the local apply still
     // refills the caller's vitals (solo play).
     GT::Post([] { ApplyLocally(); });
     if (auto* s = g_session.load(std::memory_order_acquire)) {

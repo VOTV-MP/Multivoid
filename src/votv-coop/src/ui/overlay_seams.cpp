@@ -290,9 +290,8 @@ bool Install(int& armed, int& total) {
     ue_wrap::scan_ledger::Record(ue_wrap::scan_ledger::Scan::OverlayDraw, drawFound);
     ue_wrap::scan_ledger::Record(ue_wrap::scan_ledger::Scan::OverlayResize, resizeFound);
     // Fail closed on the draw seam only: with none there is no overlay at all, so this returns
-    // false. The window messages are routed either way, and the input swallow in
-    // HandleWindowMessage sits behind g_imguiReady, so no key is taken for a UI that cannot
-    // appear. A missing resize bracket is a degradation, reported above.
+    // false. The window messages are routed either way: the overlay takes none of them. A missing
+    // resize bracket is a degradation, reported above.
     if (drawArmed == 0) {
         UE_LOGE("imgui_overlay: NO DRAW SEAM. None of FD3D11Viewport::PresentChecked, "
                 "FD3D12Viewport::PresentInternal and FVulkanViewport::Present resolved, so the overlay "

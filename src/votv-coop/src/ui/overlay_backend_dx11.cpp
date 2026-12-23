@@ -36,7 +36,7 @@ void CreateRTV(IDXGISwapChain* sc) {
     ID3D11Texture2D* back = nullptr;
     if (SUCCEEDED(sc->GetBuffer(0, IID_PPV_ARGS(&back))) && back) {
         const HRESULT hr = g_device->CreateRenderTargetView(back, nullptr, &g_rtv);
-        if (FAILED(hr)) UE_LOGE("imgui_overlay: CreateRenderTargetView failed (hr=0x%08lX) -- menu won't draw", hr);
+        if (FAILED(hr)) UE_LOGE("imgui_overlay: CreateRenderTargetView failed (hr=0x%08lX) -- the overlay won't draw", hr);
         back->Release();
     } else {
         UE_LOGW("imgui_overlay: swapchain GetBuffer(0) failed -- no RTV this resize");

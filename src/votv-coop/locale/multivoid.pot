@@ -1400,11 +1400,6 @@ msgstr ""
 msgid "Graffiti of rain is painted on a wall."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-#, c-format
-msgid "Graphics API: %s"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Green"
 msgstr ""

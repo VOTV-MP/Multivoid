@@ -7,7 +7,6 @@
 #include "ui/server_browser_selftest.h"
 
 #include "ui/server_browser_native.h"   // IsOpen()/Open() -- the click phases drive the real screen
-#include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // LastOutcome -- what the action bar phases read
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_selftest_rows.h"  // the row and pick phases
@@ -252,22 +251,6 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 "feature is missing. Run with drill_cursor=1.");
         Finish();
         return;
-    }
-
-    // The second precondition: an ImGui surface that is up owns the mouse, HandleWindowMessage swallows
-    // every mouse message before the game reads it, so a press at a perfect widget is never
-    // delivered: a surface armed at boot holds for a whole run. This refuses to produce a verdict
-    // rather than a false one.
-    {
-        const std::string owners = ui::imgui_overlay::CaptureOwners();
-        if (owners != "none") {
-            UE_LOGE("server_browser_native: SELFTEST DISARMED -- [%s] owns the mouse, so the "
-                    "game receives no pointer messages. Every hover and click verdict below is "
-                    "ABSENT because the harness stood down; NONE of it is evidence about this "
-                    "screen. Close that surface (or stop it arming) and re-run.", owners.c_str());
-            Finish();
-            return;
-        }
     }
 
     const HWND win = coop::dev::game_window::GameWindow();

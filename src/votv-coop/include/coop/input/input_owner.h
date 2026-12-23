@@ -41,12 +41,8 @@ void Init();
 // rather than sweep for the answer; not done, since a naive move makes a press pay the walk.
 void TickGameThread(bool doFullScan);
 
-// Render thread, once per frame, from the overlay: does one of its ImGui text fields have focus
-// (the ImGui text-input want).
-void PublishOverlayOwnsText(bool owns);
-
-// Game thread, from a native surface of ours with a text field, when it opens and when it goes: the overlay's term for a
-// field the game's widgets draw.
+// Game thread, from a native surface of ours with a text field, when it opens and when it goes: the term for a field of
+// ours.
 void PublishNativeOwnsText(bool owns);
 
 // Game thread, from ui/native_surface: a join's cover is held, so every key is taken. While it is, both
@@ -69,8 +65,8 @@ bool BoxHoldsKeyboard();
 // treats it as do-not-take-the-key rather than as permission.
 bool GameOwnsText();
 
-// One of our text fields owns the keyboard (an ImGui one has focus, or a native surface with one is up), or a join's cover is
-// held. Our own state; exact.
+// One of our text fields owns the keyboard (a native surface with one is up), or a join's cover is held. Our own state;
+// exact.
 bool OverlayOwnsText();
 
 // The local player's active interface is valid (the in-game computer, the notebook, a console): the game has put its own

@@ -1616,11 +1616,6 @@ msgstr "墙上画出一幅 Ariral 拿着虾的涂鸦。"
 msgid "Graffiti of rain is painted on a wall."
 msgstr "墙上画出一幅下雨的涂鸦。"
 
-#: src/ui/dev_menu.cpp
-#, c-format
-msgid "Graphics API: %s"
-msgstr "图形API：%s"
-
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
 msgid "Green"

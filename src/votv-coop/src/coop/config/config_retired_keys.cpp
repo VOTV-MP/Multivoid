@@ -13,6 +13,9 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "dev_menu_key",
+          "retired together with the developer's menu it opened; the Tools window (F1) has the developer "
+          "switches. This line does nothing now and is safe to remove." },
         { "ragdoll_bone_overlay",
           "retired together with the ragdoll bone lines it switched on. This line does nothing now and is "
           "safe to remove." },

@@ -46,7 +46,7 @@ void AllowScript(const coop::text::CodepointRange* ranges, size_t count);
 void OnFrame();
 
 // True until the selftest has judged the context's first atlas (or could not: the regime error): the overlay then
-// draws a frame with no surface open, so a game in which nothing of ours is ever drawn still checks its fonts.
+// builds a frame for it, so a game in which nothing of ours is ever drawn still checks its fonts.
 // Render thread.
 bool WantsFrame();
 

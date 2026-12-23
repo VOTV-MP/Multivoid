@@ -29,7 +29,7 @@ constexpr const char* kTag = "solo-tilde";
 // A wait ends INVALID past this, naming what it waited on. It bounds a wait and decides no verdict.
 constexpr uint64_t kBoundMs = 60000;
 
-enum class Step { WaitReady, WaitCapture, Decide, Done };
+enum class Step { WaitReady, Decide, Done };
 
 std::atomic<bool> g_world{false};   // set by the milestone (any thread); the rest is the game thread's
 Step              g_step = Step::WaitReady;
@@ -84,24 +84,10 @@ void Tick(coop::net::Session* session) {
             if (waited > kBoundMs) Finish(RV::Outcome::Invalid, "the overlay never came up");
             return;
         }
-        // A client's join owns input until it is over (its cover), and the filter keeps a key while a surface of
-        // ours captures: the press is posted once the join is idle, as the client drills start.
+        // A client's join owns input until it is over (its cover): the press is posted once the join is idle, as the
+        // client drills start.
         if (session && session->role() == coop::net::Role::Client && !coop::dev::command_drill::ClientReady(session)) {
             if (waited > kBoundMs) Finish(RV::Outcome::Invalid, "the client's join did not finish");
-            return;
-        }
-        Go(Step::WaitCapture);
-        return;
-    }
-    case Step::WaitCapture: {
-        // Nothing of ours may own input when the key is posted, or the filter keeps it by design.
-        const std::string owners = ui::imgui_overlay::CaptureOwners();
-        if (owners != "none") {
-            if (waited > kBoundMs) {
-                char why[160];
-                std::snprintf(why, sizeof(why), "input was still captured by %s", owners.c_str());
-                Finish(RV::Outcome::Invalid, why);
-            }
             return;
         }
         g_watched.store(VK_OEM_3, std::memory_order_relaxed);

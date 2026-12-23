@@ -1,111 +1,57 @@
 // ui/imgui_overlay.cpp -- the Dear ImGui host over the game's swap chain. ui/overlay_seams.cpp
 // listens on the engine's present (ue_wrap/engine/present_seam), brackets its resize and hands
 // every frame to OverlayFrame here. The first real present brings ImGui and the RHI backend up
-// (ui/overlay_backend.h); each frame runs the ImGui pass and composites the open surfaces. The
-// window's messages reach HandleWindowMessage from ui/window_filter, after the native keys. Capture
-// (the software cursor, the input swallow, the SetCursorPos no-op) follows whichever interactive
-// surface is up.
-// The diagnostics live in ui/overlay_diag.cpp, the test-only env arming in ui/overlay_test_arm.cpp.
+// (ui/overlay_backend.h). No window is drawn and no input is taken: an ImGui frame is built only for
+// what asks for one, the texture probe and the font selftest (ui/atlas_watch).
+// The diagnostics live in ui/overlay_diag.cpp.
 
 #include "ui/imgui_overlay.h"
 #include "ui/overlay_backend.h"
 #include "overlay_seams.h"
 #include "overlay_backend_internal.h"  // FrameTarget, Rhi
 
-#include "ui/overlay_hotkeys.h"
-#include "ui/dev_menu.h"
-#include "coop/dev/dev_gate.h"
 #include "coop/session/rig_ready.h"
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
-#include "coop/input/key_token.h"
 #include "ui/atlas_watch.h"
-#include "ui/chat/chat_bar.h"
 #include "ui/overlay_diag.h"
-#include "ui/overlay_test_arm.h"
 #include "ui/overlay_texture_probe.h"
 #include "ui/overlay_cursor.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
 #include "ui/style.h"
-#include "ui/pause_menu_state.h"
 #include "coop/dev/perf_probe.h"
-#include "coop/dev/input_focus_probe.h"
 #include "coop/input/game_window_proc.h"
-#include "coop/input/input_owner.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
 
 #include <windows.h>
 
 #include <atomic>
-#include <cstdint>
 #include <cstring>
 
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 
-// ImGui's Win32 backend message handler (defined in imgui_impl_win32.cpp).
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg,
-                                                             WPARAM wParam, LPARAM lParam);
-
 namespace ui::imgui_overlay {
 namespace {
 
-// user32!SetCursorPos, hooked to no-op UE4's per-tick cursor recentre while a surface captures, so
-// the cursor can track the mouse over the menu.
+// user32!SetCursorPos, detoured to watch the game's recentre writes (ui/overlay_diag, ui/overlay_cursor); every write
+// goes through.
 using SetCursorPosFn = BOOL(WINAPI*)(int, int);
 SetCursorPosFn  g_setCursorPosTrampoline  = nullptr;
 void*           g_setCursorPosTarget = nullptr;
 
 HWND    g_hwnd    = nullptr;
 
-// The last built frame published an input claim (a capturing surface, or typed text). The claim is published
-// and the cursor transition runs only inside a built frame, so the frame after the surface closes must still
-// be built to publish the release; this keeps the render gate open for exactly that one. Render thread only.
-bool    g_lastFrameHeldInput = false;
 // A pass faulted: the font check no longer asks for frames, or a fault before its verdict would repeat on every present.
 bool    g_passFaulted = false;
 
 std::atomic<bool> g_installed{false};   // hooks installed
 std::atomic<bool> g_imguiReady{false};  // first-present init done (backend live)
-std::atomic<bool> g_visible{false};        // the developer menu shown
-unsigned g_devKey = 0;                     // [dev] dev_menu_key, read once in Init(); 0 = no key
 
-// ---- surface state ----
-// The developer menu is always interactive. Capture = the cursor, the input swallow and the recentre no-op, on whenever an
-// interactive surface is up.
-// Under a join's cover nothing of the overlay shows: a surface that was open waits and comes back with the world.
-inline bool CoverUp()     { return coop::input::input_owner::CoverUp(); }
-inline bool MenuOpen()    { return !CoverUp() && g_visible.load(std::memory_order_relaxed); }
-// VOTV's native pause menu is up (a render-thread-safe atomic in pause_menu_state).
-inline bool PauseMenuOpen() { return ui::pause_menu_state::IsPauseMenuOpen(); }
-inline bool CaptureActive() {
-    // No surface captures while ImGui is down: none of them can draw, and a capture without a
-    // drawn surface would only suppress the cursor recentre and the game's input.
-    if (!g_imguiReady.load(std::memory_order_acquire)) return false;
-    // The surfaces that take the cursor and input.
-    return MenuOpen();
-}
-
-// While an interactive surface owns input, swallow UE4's per-tick cursor recentre so the one OS
-// cursor tracks the mouse.
 BOOL WINAPI SetCursorPosDetour(int x, int y) {
     ui::overlay_diag::NoteSetCursorPos(x, y);
-    // Before the swallow: a suppressed write still proves the game is mouselooking, which is what
-    // decides whether a capture transition has pointer ownership to hand back
-    // (ui/overlay_cursor.h).
     ui::overlay_cursor::NoteGameCursorWrite();
-    if (CaptureActive()) return TRUE;
     return g_setCursorPosTrampoline(x, y);
-}
-
-// The gate state the key trace reports, handed over only once the probe is armed: three predicate
-// evaluations per key message would otherwise feed a line nobody prints.
-inline void ProbeKeyMsg(UINT msg, WPARAM wParam, const char* verdict) {
-    if (!coop::dev::input_focus_probe::IsArmed()) return;
-    ui::overlay_diag::NoteKeyMsg(msg, wParam, verdict,
-                                 {CaptureActive(), ui::chat_bar::IsOpen(), PauseMenuOpen()});
 }
 
 // First-present bring-up; true once ImGui and the RHI backend are live. On any failure it releases
@@ -120,9 +66,6 @@ bool BringUp(const overlay_backend::FrameTarget& t) {
     if (!ImGui::GetCurrentContext()) { ImGui::CreateContext(); ctxCreated = true; }
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;     // don't litter a layout .ini next to the game
-    io.MouseDrawCursor = true;    // ImGui draws its own cursor; the WM_SETCURSOR hide and the
-                                  // SetCursorPos no-op keep it the only one, and tracking
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // arrow-key move + Enter/Space activate
     // Resolution scale: seeded from the client size before the first bake, so fonts and style are
     // born at this resolution's size (ui/scale.h).
     RECT rc{};
@@ -160,15 +103,13 @@ bool BringUp(const overlay_backend::FrameTarget& t) {
 }
 
 
-// The SEH-guarded per-frame ImGui pass (render thread): a fault hides the surfaces rather than
-// taking down the render thread.
+// The SEH-guarded per-frame ImGui pass (render thread): a fault is caught rather than taking down the render
+// thread.
 void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
     __try {
         ui::style::MaybeRescale(g_hwnd);
         overlay_backend::NewFrame();
         ImGui_ImplWin32_NewFrame();  // sets io.MousePos from the real OS cursor (WM_MOUSEMOVE / GetCursorPos)
-        // The software cursor only for interactive surfaces.
-        ImGui::GetIO().MouseDrawCursor = CaptureActive();
         ImGui::NewFrame();
 
         // The atlas is lazy (it grows, repacks and discards bakes while the game runs), and this is
@@ -177,31 +118,11 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         ui::atlas_watch::OnFrame();
         ui::overlay_texture_probe::OnFrame();  // dev probe of CreateTextureFromBgra; silent unless armed
 
-        if (MenuOpen())    ui::dev_menu::Render();
-
-        // Publish "the overlay is capturing typed text" for the hotkey pollers (voice PTT, freecam,
-        // the spawn menu), whose GetAsyncKeyState reads must not fire on a keystroke meant for a
-        // field.
-        const bool overlayText = ImGui::GetIO().WantTextInput;
-        coop::input::input_owner::PublishOverlayOwnsText(overlayText);
-
-        // The cursor ownership transition (MTA's CLocalGUI::Draw shape), before the probe so it
-        // observes the state the frame draws with.
-        const bool capture = CaptureActive();
-        ui::overlay_cursor::FrameTransition(g_hwnd, capture, g_setCursorPosTrampoline);
-        ui::overlay_diag::CursorFrame(g_hwnd, capture, g_setCursorPosTrampoline);
-        g_lastFrameHeldInput = capture || overlayText;
         ImGui::Render();
         overlay_backend::RenderDrawData(t);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        UE_LOGE("imgui_overlay: SEH in render frame -- hiding surfaces to protect the render thread");
+        UE_LOGE("imgui_overlay: SEH in render frame -- caught, to protect the render thread");
         g_passFaulted = true;
-        g_lastFrameHeldInput = false;  // the handler below publishes the release itself
-        g_visible.store(false, std::memory_order_relaxed);
-        // Unlatch the text-capture publish: a fault above skips the per-frame publish, and with a
-        // text field up at the fault every gated hotkey would stay dead. Publish keys-live, the
-        // frame's normal end state.
-        coop::input::input_owner::PublishOverlayOwnsText(false);
     }
 }
 
@@ -228,15 +149,10 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
         // Not brought up yet: present normally.
     }
 
-    // Render when a surface is open, and once without one, for the font selftest. A frame that
-    // published an input claim is followed by one more, which publishes its release and runs the cursor's
-    // exit edge: without it, once the last surface closed, the claim would stay published (typed-text capture,
-    // the cursor's capture state) until the next surface opened.
-    // The probe's want is asked on its own, before the chain, so that it reads its arm on the first
-    // ready present whatever the other operands say (a short-circuited operand is never evaluated).
+    // A frame is built only for what asks: the texture probe while armed, and the font selftest. The probe is asked
+    // first, so that it reads its arm on the first ready present.
     const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
-    const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
-    if (imguiReady && (MenuOpen() || g_lastFrameHeldInput || probeWantsFrame ||
+    if (imguiReady && (ui::overlay_texture_probe::WantsFrame() ||
                        (!g_passFaulted && ui::atlas_watch::WantsFrame()))) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);
@@ -262,94 +178,29 @@ bool BringUpFromSeam(const overlay_backend::FrameTarget& t) {
 }
 
 // A backend that went down after the bring-up (Vulkan's, on a failed call of its own) stops the overlay for
-// the run: no hotkey opens a surface and CaptureActive() is false, so no input is swallowed for a UI that no
-// longer draws.
+// the run.
 void OverlayDown() { g_imguiReady.store(false, std::memory_order_release); }
 
 }  // namespace
-
-bool HoldsInput() { return CaptureActive(); }
-
-bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
-    HWND hwnd = static_cast<HWND>(hwndRaw);
-    // A surface that cannot draw must not open: ImGui draws every surface, so the hotkeys below act
-    // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
-    // recentre and the game's keys alone under an RHI the overlay does not present through.
-    const bool imguiUp = g_imguiReady.load(std::memory_order_acquire);
-    // The developer menu's key opens it while the dev switch is on and closes it; the key is consumed (F1 is the Tools
-    // window's, ui/menu_key). State, not the ShowCursor counter, drives the cursor: VOTV shows the OS cursor during
-    // play, and the SetCursorPos no-op lets it track.
-    if (g_devKey != 0 && msg == WM_KEYDOWN && wParam == g_devKey && imguiUp &&
-        (MenuOpen() || (coop::dev_gate::DevKeysOn() && coop::input::input_owner::MayTakeKey(g_devKey)))) {
-        const bool next = !g_visible.load(std::memory_order_relaxed);
-        g_visible.store(next, std::memory_order_relaxed);
-        result = 0;
-        return true;
-    }
-    // The block below calls ImGui, so it too waits for the bring-up.
-    if (imguiUp) {
-        // ImGui must see the release of every key it saw pressed: a surface can close on a key's
-        // WM_KEYDOWN, and an up routed to the game would latch that key down in ImGui, so every
-        // later InputText insta-submits. Releases and WM_CHAR are fed unconditionally; feeding
-        // alone never captures, since the swallow below stays gated.
-        const bool release = (msg == WM_KEYUP || msg == WM_SYSKEYUP || msg == WM_CHAR);
-        if (CaptureActive() || release)
-            ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam);
-
-        if (CaptureActive()) {
-            // Force-hide the OS cursor over the client area (ImGui draws its own): SetCursor(NULL)
-            // wins regardless of UE4's ShowCursor count, and TRUE halts further WM_SETCURSOR
-            // processing.
-            if (msg == WM_SETCURSOR && LOWORD(lParam) == HTCLIENT) {
-                ::SetCursor(nullptr);
-                result = TRUE;
-                return true;
-            }
-            // Swallow the input the game would act on, WM_INPUT included: it is UE4's raw-input
-            // mouselook feed, and the camera would spin under the menu.
-            switch (msg) {
-                case WM_INPUT:
-                case WM_MOUSEMOVE: case WM_LBUTTONDOWN: case WM_LBUTTONUP:
-                case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_MBUTTONDOWN: case WM_MBUTTONUP:
-                case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
-                case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR:
-                case WM_SYSKEYDOWN: case WM_SYSKEYUP:
-                    ProbeKeyMsg(msg, wParam, "SWALLOWED by CaptureActive");
-                    result = 1;
-                    return true;
-                default: break;
-            }
-        }
-    }
-
-    if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_CHAR ||
-        msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP)
-        ProbeKeyMsg(msg, wParam, "passed to the GAME");
-    return false;
-}
 
 bool Init() {
     // The overlay judges its draw seams at the first world milestone (coop::rig_ready) that can judge them.
     coop::rig_ready::milestones.Add(&OnMilestone);
     if (g_installed.load(std::memory_order_acquire)) return true;
-    g_devKey = static_cast<unsigned>(
-        coop::input::key_token::KeyOfToken(coop::config::ResolveString(::coop::config_registry::rows::dev_menu_key)));
     if (!ue_wrap::hook::Init()) { UE_LOGE("imgui_overlay: hook::Init failed"); return false; }
     // The backend and the seams under it reach this host only through these four hooks, set before any seam is armed.
     ui::overlay_backend::SetOverlayHooks({&ImguiReady, &OverlayFrame, &BringUpFromSeam, &OverlayDown});
     int seamsArmed = 0, seamsTotal = 0;
     if (!ui::overlay_seams::Install(seamsArmed, seamsTotal)) return false;
-    // Hook user32!SetCursorPos to neutralise UE4's cursor recentre while a surface captures;
-    // non-fatal, the cursor just tracks less cleanly.
+    // Detour user32!SetCursorPos for the diagnostics' watch of the game's writes; non-fatal.
     if (HMODULE u32 = ::GetModuleHandleW(L"user32.dll")) {
         g_setCursorPosTarget = reinterpret_cast<void*>(::GetProcAddress(u32, "SetCursorPos"));
         if (g_setCursorPosTarget &&
             ue_wrap::hook::Install(g_setCursorPosTarget, &SetCursorPosDetour,
                                    reinterpret_cast<void**>(&g_setCursorPosTrampoline))) {
-            UE_LOGI("imgui_overlay: SetCursorPos hook installed (@%p) -- UE4 cursor recenter is "
-                    "neutralized while the menu is up so the OS cursor tracks the mouse", g_setCursorPosTarget);
+            UE_LOGI("imgui_overlay: SetCursorPos hook installed (@%p)", g_setCursorPosTarget);
         } else {
-            UE_LOGW("imgui_overlay: could not hook SetCursorPos -- cursor may not track over the menu");
+            UE_LOGW("imgui_overlay: could not hook SetCursorPos");
             g_setCursorPosTarget = nullptr;
         }
     }
@@ -357,9 +208,6 @@ bool Init() {
     // creation).
     ui::overlay_backend::InstallCreationProbe();
     g_installed.store(true, std::memory_order_release);
-    // Test-only env arming (the test launcher's entry into the UI surfaces),
-    // ui/overlay_test_arm.cpp; inert unless a VOTVCOOP_* test variable is set.
-    ui::overlay_test_arm::ArmFromEnv();
     UE_LOGI("imgui_overlay: draw seam installed on the ENGINE present path (%d of %d "
             "engine seams armed) -- ImGui brings up on the first frame", seamsArmed, seamsTotal);
     return true;
@@ -371,23 +219,6 @@ void OnMilestone(const char* milestone) {
         const HWND game = static_cast<HWND>(coop::input::game_window_proc::Hwnd());
         ui::overlay_seams::NoteWorldUp(::IsIconic(game) != FALSE);  // false for a window not yet found
     }
-}
-
-void SetVisible(bool visible) {
-    g_visible.store(visible, std::memory_order_relaxed);
-}
-
-std::string CaptureOwners() {
-    // By value: a pointer into a function-local static would alias between two %s in one log line.
-    // Mirrors CaptureActive() term for term; a term added there and not here stops this naming the
-    // surface holding the mouse.
-    std::string buf;
-    auto add = [&buf](const char* n) {
-        if (!buf.empty()) buf += '+';
-        buf += n;
-    };
-    if (MenuOpen())          add("devMenu");
-    return buf.empty() ? std::string("none") : buf;
 }
 
 // ---- process exit ----
