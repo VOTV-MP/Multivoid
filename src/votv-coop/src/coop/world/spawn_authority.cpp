@@ -128,6 +128,8 @@ UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger"
 // Skerfuro walk (kerfuroTimer) is each player's own by design and stays.
 UE_FACT_FN(kRowPossessAllKerfus, "spawn_authority", L"kerfusPossessor_C", L"possssss", Declared);
 UE_FACT_FN(kRowManualMurderfur, "spawn_authority", L"kerfusPossessor_C", L"manualSpawnMurderfur", Declared);
+UE_FACT_FN(kRowTardisSphere, "spawn_authority", L"tardis_C",
+           L"BndEvt__tardis_Sphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -270,6 +272,9 @@ constexpr Row kRows[] = {
     {&kRowRunTriggerCookier,              "cookier.runTrigger"},
     {&kRowPossessAllKerfus,               "kerfusPossessor.possssss"},
     {&kRowManualMurderfur,                "kerfusPossessor.manualSpawnMurderfur"},
+    // The TARDIS leaves 10 s after anything enters its sphere: a client's copy leaves at the host's word
+    // (coop/world/screen_visit_sync).
+    {&kRowTardisSphere,                   "tardis.sphere"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.

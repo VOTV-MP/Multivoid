@@ -222,3 +222,5 @@
 #include "coop/config/config_registry_rows_dev_possessor.inc"
 // The radio rule drill and its reds: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_radio_rule.inc"
+// The main desk's visitors drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_visit.inc"
