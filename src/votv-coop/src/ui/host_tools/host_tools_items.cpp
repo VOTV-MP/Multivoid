@@ -16,7 +16,6 @@
 #include "ui/host_tools/host_tools_item_list.h"
 #include "ui/host_tools/host_tools_rows.h"
 #include "ui/host_tools/host_tools_tab.h"
-#include "ui/host_tools/host_tools_window.h"
 #include "ui/host_tools/spawn_menu_tools.h"
 #include "ui/native_screen.h"
 #include "ui/native_text_field.h"
@@ -98,6 +97,7 @@ private:
     void* title_ = nullptr;
     void* pick_ = nullptr;
     void* pictureBox_ = nullptr;
+    void (*statusNote_)(const std::string&) = nullptr;   // the window's status line
     std::string menuTitle_;
     uint16_t targetNo_ = 0;      // the chosen player's number, never reused in a session; 0 is in front
     int spawnEnabled_ = -1;      // -1 never written
@@ -210,8 +210,8 @@ void Items::ReadAct() {
         spawnEnabled_ = enabled;
         U::SetWidgetEnabled(spawnButton_, enabled != 0);
     }
-    window::SetStatusNote(canAsk ? std::string()
-                                 : std::string(l10n::T("Not available right now: the host is not ready for another request")));
+    statusNote_(canAsk ? std::string()
+                       : std::string(l10n::T("Not available right now: the host is not ready for another request")));
 }
 
 // The mode the running world was read in and the game's name of the key have no signal; spawn_menu_tools reads them on the
@@ -290,6 +290,7 @@ bool Items::BuildDetail(void* column, void* buttonDonor) {
 }
 
 bool Items::Build(const TabParts& parts) {
+    statusNote_ = parts.statusNote;
     if (!list_.Build(parts.head, parts.list, parts.barDonor, &OnPicked) || !BuildDetail(parts.detail, parts.buttonDonor))
         return false;
     built_ = true;

@@ -85,6 +85,13 @@ void WriteStatus() {
     E::SetWidgetText(g_frame.status, Wide(g_status).c_str());
 }
 
+// A tab's own sentence, standing over the last request's status; the tab gets it at its build.
+void SetStatusNote(const std::string& utf8) {
+    if (utf8 == g_note) return;
+    g_note = utf8;
+    WriteStatus();
+}
+
 // ---- the tabs ----
 
 void ShowSlot(const Slot& s, bool on) {
@@ -106,6 +113,7 @@ bool BuildSlot(Slot& s) {
     parts.detail = s.detail;
     parts.barDonor = g_barDonor;
     parts.buttonDonor = g_buttonDonor;
+    parts.statusNote = &SetStatusNote;
     return s.tab().Build(parts);
 }
 
@@ -300,12 +308,6 @@ bool IsOpen() { return g_open; }
 void Tick() {
     if (!g_open || g_current < 0 || !g_slots[g_current].built) return;
     g_slots[g_current].tab().Tick();
-}
-
-void SetStatusNote(const std::string& utf8) {
-    if (utf8 == g_note) return;
-    g_note = utf8;
-    WriteStatus();
 }
 
 const ui::native_tabs::Tabs& DevStrip() { return g_tabs; }

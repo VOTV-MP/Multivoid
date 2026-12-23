@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::host_tools {
 
 struct TabParts {
@@ -12,6 +14,8 @@ struct TabParts {
     void* detail = nullptr;       // VerticalBox in the right pane, which takes the whole width without two panes
     void* barDonor = nullptr;     // the game's scroll box whose bar a list wears
     void* buttonDonor = nullptr;  // the game's button a small button wears
+    // Puts a sentence of the tab up in the status line in place of the last request's; empty lifts it.
+    void (*statusNote)(const std::string& utf8) = nullptr;
 };
 
 class Tab {

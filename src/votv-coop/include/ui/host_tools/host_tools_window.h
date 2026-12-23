@@ -23,9 +23,6 @@ bool IsOpen();
 // Every frame: the open tab's timed reads; returns at once while the window is closed.
 void Tick();
 
-// For the tab that is up: a sentence that stands in the status line in place of the last request's; empty lifts it.
-void SetStatusNote(const std::string& utf8);
-
 // [dev] For the drill: the strip, the msgid of the tab at a place in it (null past its end), the msgid of the open tab (null
 // while closed), the Close button and the status line's text.
 const ui::native_tabs::Tabs& DevStrip();
