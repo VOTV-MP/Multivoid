@@ -47,7 +47,8 @@ enum class Tag : uint16_t {
     kWisps = 29,        // the wisp drill: the host's marker behind a touch or an ignite
     kBirths = 30,       // the creature births' drill: the class and count the host's game bore
     kLaptopPower = 31,   // the computer's power measure: the client's reading, entries and rest words, the host's asks
-    kCount = 32,
+    kPcPower = 32,       // the computer's power drill: the host's walk, press, ask and leave words, the client's answers
+    kCount = 33,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

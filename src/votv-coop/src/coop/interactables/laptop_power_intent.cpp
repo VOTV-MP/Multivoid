@@ -2,6 +2,8 @@
 
 #include "coop/interactables/laptop_power_intent.h"
 
+#include "coop/config/config.h"  // [dev] the drill's red arm
+#include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/interactables/device_occupancy.h"  // HolderOf: who holds the computer
 #include "coop/interactables/laptop_power.h"      // the host's level, and the chain tracker
@@ -157,6 +159,9 @@ sg::Verdict OnPressPre(const sg::Call& call) {
     // The lane's own press, a lane with no watch to follow by, and this client's own world load run natively.
     if (LP::Applying() || !LP::Watching() || !coop::net_pump::IsInAnnouncedWorld(call.object))
         return sg::Verdict::Run;
+    // [dev] the drill's red: the client's own press runs and nothing is sent.
+    static const bool s_redAsk = coop::config::ResolveEnum(::coop::config_registry::rows::laptop_power_red) == "ask";
+    if (s_redAsk) return sg::Verdict::Run;
     L::PowerState power;
     if (!L::ReadPowerOf(call.object, power)) return sg::Verdict::Run;
     if (power.beginplayTurnOn == 1) {

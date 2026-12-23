@@ -70,6 +70,7 @@
 #include "coop/dev/drive_drill.h"  // [dev] a drive's row is the host's; a client's eraser press and births reach it
 #include "coop/dev/download_drill.h"  // [dev] the download machine's arm and reset are the host's
 #include "coop/dev/laptop_drill.h"  // [dev] the laptop's slot is the host's; a file edit lands on its own disc
+#include "coop/dev/laptop_power_drill.h"  // [dev] the drill of the computer's power on two players
 #include "coop/dev/laptop_power_measure.h"  // [dev] the computer's power chain read on both peers
 #include "coop/dev/laptop_tab_drill.h"  // [dev] everyone sees the tab the PC's user is on, judged on the viewing peer
 #include "coop/dev/explosion_drill.h"  // [dev] the explosion lane's drill: dissolve, apply, coast, malformed spawns
@@ -300,6 +301,7 @@ void Install(coop::net::Session& session) {
     coop::dev::atv_gate_drill::Install(&session);  // [dev] the rejoined client's held announce (a latched read unless atv_gate_drill is on in its second life)
     coop::dev::requester_feedback_exercise::Install(&session);  // [dev] the host's one hint inside slot 1's scope (a latched read unless requester_feedback_exercise=1)
     coop::dev::laptop_power_measure::Install(session);  // [dev] the computer's power chain measure (a latched read unless laptop_power_measure=1)
+    coop::dev::laptop_power_drill::Install(session);  // [dev] the computer's power drill (no-op unless laptop_power_drill is set)
 }
 
 void EndSession() {
@@ -385,6 +387,7 @@ void EndSession() {
     coop::dev::mannequin_drill::OnDisconnect();  // [dev] the client's samples belong to one session
     coop::dev::laptop_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::laptop_power_measure::OnDisconnect();  // [dev] the steps, words and readings belong to one session
+    coop::dev::laptop_power_drill::OnDisconnect();  // [dev] a client starts over; the host's run outlives the leaves it asks for
     coop::dev::laptop_tab_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::explosion_drill::OnDisconnect();  // [dev] a rejoin's peers run their halves and arms again
     coop::dev::octa_drill::OnDisconnect();  // [dev] the arm's state back to its start, the guard put back
@@ -603,6 +606,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::download_drill::Tick(&session);  // [dev] the download drill (two short string compares when off)
     coop::dev::laptop_drill::Tick(&session);  // [dev] the laptop drill (a latched read when off)
     coop::dev::laptop_power_measure::Tick(&session);  // [dev] the power chain measure (a bool read when off)
+    coop::dev::laptop_power_drill::Tick(&session);  // [dev] the power drill (a bool read when off)
     coop::dev::laptop_tab_drill::Tick(&session);  // [dev] the PC tab drill (a latched string compare when off)
     coop::dev::explosion_drill::Tick(&session);  // [dev] the explosion lane's drill: dissolve's world half, the other arms' ticks (a latched string compare when off)
     coop::dev::octa_drill::Tick(&session);  // [dev] the Geom Octa drill (a latched string compare when off)

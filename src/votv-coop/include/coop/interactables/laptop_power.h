@@ -68,6 +68,16 @@ struct Counts {
     uint32_t press = 0, armed = 0, firstResume = 0, secondResume = 0, powerChanged = 0, autoPress = 0, hit = 0;
 };
 
+// This session's half of the lane as it stands, for a drill. Cleared at both disconnect edges.
+struct SessionState {
+    bool     hostKnown = false;       // CLIENT: a level from the host has arrived
+    bool     comparePending = false;  // CLIENT: an edge's comparison has not run yet
+    Level    first;                   // CLIENT: the first level that arrived
+    uint32_t presses = 0;             // CLIENT: the presses of this lane that started a chain
+    uint32_t shortened = 0;           // CLIENT: those of them it shortened
+    uint32_t sent = 0;                // HOST: the levels the session took, one for each client
+};
+
 struct View {
     bool watching = false;                    // the watch is live
     bool computer = false;                    // the placed computer was read into `power`
@@ -75,6 +85,7 @@ struct View {
     Tracker tracker;                          // the placed computer's; clear while the lane has followed none of it
     Level level;
     Counts counts;
+    SessionState session;
 };
 // The placed computer as the lane holds it now. Game thread.
 View Read();

@@ -2,6 +2,8 @@
 
 #include "coop/interactables/laptop_power.h"
 
+#include "coop/config/config.h"  // [dev] the drill's red arms
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 
@@ -34,6 +36,8 @@ bool  g_hostValid = false;  // CLIENT: g_host is the host's level
 Level g_host;
 bool  g_mark = false;       // an edge asks a client to compare its computer with the host's level
 bool  g_saidNoComputer = false, g_saidNoPower = false, g_saidNoChain = false;
+Level    g_first;                                  // CLIENT: the first level that arrived
+uint32_t g_presses = 0, g_shortened = 0, g_sent_levels = 0;  // for a drill (SessionState)
 
 // This lane's own press in progress, unwound on every path.
 int g_applyDepth = 0;
@@ -95,6 +99,7 @@ void Publish(const Level& level) {
         if (!s->IsSlotReady(slot)) continue;
         if (s->SendReliableToSlot(slot, coop::net::ReliableKind::LaptopPowerState, &p, sizeof(p))) ++sent;
     }
+    g_sent_levels += static_cast<uint32_t>(sent);
     if (sent)
         UE_LOGI("[LAPTOP-POWER] level chain=%u target=%u sent to %d client(s)", static_cast<unsigned>(level.chain),
                 static_cast<unsigned>(level.target), sent);
@@ -104,6 +109,10 @@ void Publish(const Level& level) {
 // host's next level marks again. Settled on the other value, the computer's own button is pressed: the chain then runs
 // as the game's, shortened and silenced when the host's is already over.
 void Converge() {
+    // [dev] the drill's red: the client ignores the host's level.
+    static const bool s_redFollow =
+        coop::config::ResolveEnum(::coop::config_registry::rows::laptop_power_red) == "follow";
+    if (s_redFollow) return;
     void* const computer = L::Instance();
     if (!computer) {
         if (!g_saidNoComputer) {
@@ -139,6 +148,8 @@ void Converge() {
         return;
     }
     const bool fast = g_host.chain == 0 && L::SkipChainWait(computer);
+    ++g_presses;
+    if (fast) ++g_shortened;
     UE_LOGI("[LAPTOP-POWER] pressed this computer to follow the host (target=%d, %s)", want ? 1 : 0,
             fast ? "shortened" : "as the game runs it");
 }
@@ -159,7 +170,9 @@ void OnPost(const sg::Call& c) {
     case kEntryPress: {
         ++g_counts.press;
         const bool was = g_tracker.p15;
-        g_tracker.Press(b.power.anim, after.anim);
+        // [dev] the drill's red: the tracker arms on `anim` after the call alone.
+        static const bool s_redArm = coop::config::ResolveEnum(::coop::config_registry::rows::laptop_power_red) == "arm";
+        g_tracker.Press(s_redArm ? false : b.power.anim, after.anim);
         if (!was && g_tracker.p15) ++g_counts.armed;
         break;
     }
@@ -321,6 +334,7 @@ View Read() {
     if (g_computer.Is(computer)) v.tracker = g_tracker;
     v.level = LevelOf(v.tracker, v.power.powered, v.power.isOpened);
     v.counts = g_counts;
+    v.session = {g_hostValid, g_mark, g_first, g_presses, g_shortened, g_sent_levels};
     return v;
 }
 
@@ -350,7 +364,9 @@ bool SendLevelTo(coop::net::Session& session, uint8_t slot) {
     const View v = Read();
     if (!v.watching || !v.computer) return false;
     const coop::net::LaptopPowerStatePayload p = PayloadOf(v.level);
-    return session.SendReliableToSlot(slot, coop::net::ReliableKind::LaptopPowerState, &p, sizeof(p));
+    if (!session.SendReliableToSlot(slot, coop::net::ReliableKind::LaptopPowerState, &p, sizeof(p))) return false;
+    ++g_sent_levels;
+    return true;
 }
 
 void QueueConnectBroadcastForSlot(int slot) {
@@ -363,6 +379,7 @@ void QueueConnectBroadcastForSlot(int slot) {
 void OnState(const coop::net::LaptopPowerStatePayload& p) {
     g_host.chain = p.chain;
     g_host.target = p.target;
+    if (!g_hostValid) g_first = g_host;
     g_hostValid = true;
     g_mark = true;
 }
@@ -383,6 +400,8 @@ void OnDisconnect(coop::subsystems::DisconnectEdge) {
     g_hostValid = false;
     g_mark = false;
     g_saidNoComputer = g_saidNoPower = g_saidNoChain = false;
+    g_first = {};
+    g_presses = g_shortened = g_sent_levels = 0;
 }
 
 // Its caller is the install pump too: run once and kept.
