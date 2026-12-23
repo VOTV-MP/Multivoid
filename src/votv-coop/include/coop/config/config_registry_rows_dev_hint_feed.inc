@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_hint_feed.inc -- the [dev] rows of the hint feed drill (coop/dev/hint_feed_drill): its switch
-// and its three reds; the choice red is the a1 drill's skin red too. Included by config_registry_rows_dev_siblings.inc, so each row keeps its place in
+// and its three reds, and the switch of the three-player message places drill (coop/dev/message_places_drill); the choice red is the a1 drill's skin red too. Included by config_registry_rows_dev_siblings.inc, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(hint_feed_drill, "hint_feed_drill", "dev", false, "VOTVCOOP_HINT_FEED_DRILL",
@@ -19,3 +19,8 @@ CFG_FLAG(hint_feed_ignore_choice, "hint_feed_ignore_choice", "dev", false, "VOTV
 CFG_FLAG(hint_feed_ignore_popups, "hint_feed_ignore_popups", "dev", false, "VOTVCOOP_HINT_FEED_IGNORE_POPUPS",
     "RED of the hint feed drill's popups arm: the game's own popups setting is not read, so the line goes to the hint feed that "
     "the game then drops, and the arm must end FAIL. Read once per process. Changes no setting.")
+CFG_FLAG(message_places_drill, "message_places_drill", "dev", false, "VOTVCOOP_MESSAGE_PLACES_DRILL",
+    "Drill, three players in one launch (every peer; 'rig: VERDICT msgplace PASS|FAIL|INVALID'): the host's rules and each "
+    "player's choices place the message lines, and each peer judges its own tallies. The host sets chat.joins and "
+    "chat.player_cheats, A sets ui.messages.host_rest, and each gives its row back. The host also needs "
+    "net.allow_player_cheats=yes.")

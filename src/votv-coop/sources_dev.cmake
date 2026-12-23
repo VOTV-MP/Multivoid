@@ -175,6 +175,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/cheat_drill_keybind.cpp
     src/coop/dev/cheat_drill_raw.cpp
     src/coop/dev/ban_drill.cpp
+    src/coop/dev/message_places_drill.cpp
+    src/coop/dev/message_places_drill_peers.cpp
     src/coop/dev/bug_report_drill.cpp
     src/coop/dev/report_zip.cpp
     src/coop/dev/grants_drill.cpp
