@@ -1,5 +1,5 @@
 // ui/mod_settings/mod_settings_rows.cpp -- the table of the mod's settings rows (mod_settings_rows.inc) turned into entries: for each
-// row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
+// row, its reader and writers, and the choices of its combo. See mod_settings_detail.h.
 
 #include "mod_settings_content.h"
 #include "mod_settings_help.h"
@@ -110,7 +110,7 @@ struct NickAccess {
     }
 };
 
-// The choices of the combos, each the words of the row's F1 control where there was one.
+// The choices of the combos.
 void OptionsContent(std::vector<Option>& out) {
     out.push_back({"ask", Wide(l10n::T("Ask me when I join a server"))});
     out.push_back({"all", Wide(l10n::T("Download and show"))});
@@ -152,7 +152,7 @@ void OptionsDevices(std::vector<Option>& out, const std::vector<std::string>& na
 void OptionsMicrophones(std::vector<Option>& out) { OptionsDevices(out, coop::voice::Capture::EnumerateDevices()); }
 void OptionsSpeakers(std::vector<Option>& out) { OptionsDevices(out, coop::voice::Playback::EnumerateDevices()); }
 
-// The font families, as the F1 pane offered them.
+// The font families.
 void OptionsFonts(std::vector<Option>& out) {
     for (int i = 0; i < ui::fonts::kFamilyCount; ++i) {
         const auto f = static_cast<ui::fonts::Family>(i);

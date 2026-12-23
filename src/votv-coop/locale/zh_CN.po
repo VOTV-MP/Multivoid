@@ -21,11 +21,6 @@ msgstr "  ...（%1$d/%2$d）"
 msgid "%1$.1f of %2$.1f MB"
 msgstr "%1$.1f / %2$.1f MB"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy, c-format
-msgid "%1$d of %2$d items"
-msgstr "%1$d / %2$d 个物品"
-
 #: src/ui/server_browser_table.cpp
 #, fuzzy, c-format
 msgid "%1$d/%2$d"
@@ -47,20 +42,6 @@ msgstr[0] "%1$llu 名玩家加入了游戏"
 msgid "%1$llu player left the game"
 msgid_plural "%1$llu players left the game"
 msgstr[0] "%1$llu 名玩家离开了游戏"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy, c-format
-msgid "%1$s  |  %2$s"
-msgstr "%1$s  |  %2$s"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy, c-format
-msgid ""
-"%1$s  |  %2$s\n"
-"Can wreck a save: Ctrl+click to trigger."
-msgstr ""
-"%1$s  |  %2$s\n"
-"可能毁掉存档：按住 Ctrl 点击才会触发。"
 
 #: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
@@ -106,11 +87,6 @@ msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 #, fuzzy, c-format
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
-
-#: src/ui/f1_search.cpp
-#, fuzzy, c-format
-msgid "%1$s > %2$s: %3$s"
-msgstr "%1$s > %2$s：%3$s"
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy, c-format
@@ -406,11 +382,6 @@ msgstr[0] "已封禁 %d 名玩家"
 msgid "%d direct"
 msgstr "%d 个直连"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy, c-format
-msgid "%d items"
-msgstr "%d 个物品"
-
 #: src/ui/ping_marks.cpp
 #, fuzzy, c-format
 msgid "%d m"
@@ -490,11 +461,6 @@ msgstr "%s（电台）"
 msgid "%s (without passwords)"
 msgstr "%s（不含密码）"
 
-#: src/ui/cheat_player_picker.cpp
-#, fuzzy, c-format
-msgid "%s (you)"
-msgstr "%s（你）"
-
 #: src/coop/interactables/claim_deny_gate.cpp
 #, fuzzy, c-format
 msgid "%s can't be used now."
@@ -519,31 +485,6 @@ msgstr "%s 服务器列表的地址无效"
 #, fuzzy, c-format
 msgid "%u (UDP)"
 msgstr "%u (UDP)"
-
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "(Unstuck puts you on the nearest safe floor)"
-msgstr "（「脱困」会把你放到最近的安全地面上）"
-
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "(food, sleep and health)"
-msgstr "（食物、睡眠和健康）"
-
-#: src/ui/cheat_entities_pane.cpp
-#, fuzzy
-msgid "(it goes for that player, not for you)"
-msgstr "（它会冲着那名玩家去，而不是你）"
-
-#: src/ui/cheat_entities_pane.cpp
-#, fuzzy
-msgid "(it stalks you; the other players see a harmless copy)"
-msgstr "（它会跟踪你；其他玩家看到的是无害的副本）"
-
-#: src/ui/cheat_entities_pane.cpp
-#, fuzzy
-msgid "(its beam and blast run on the host)"
-msgstr "（它的光束和爆炸在房主那边运行）"
 
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
@@ -771,7 +712,7 @@ msgstr "名字上方"
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr "在名字上方或下方、在饥饿和睡眠下方，或与它们同一行（仅限数字）。"
 
-#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Add"
 msgstr "添加"
@@ -780,11 +721,6 @@ msgstr "添加"
 #, fuzzy
 msgid "Add or remove"
 msgstr "增加或扣除"
-
-#: src/ui/cheat_economy_pane.cpp
-#, fuzzy
-msgid "Add points"
-msgstr "增加点数"
 
 #: src/ui/pause_players/pause_players_records.cpp
 #, fuzzy
@@ -857,11 +793,6 @@ msgstr "「始终使用中继」已开启，但这个会话没有中继服务器
 msgid "Amber"
 msgstr "琥珀色"
 
-#: src/ui/cheat_economy_pane.cpp
-#, fuzzy
-msgid "Amount"
-msgstr "数量"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "An alien cry, then junk, food and nails are flung across part of the base."
@@ -881,11 +812,6 @@ msgstr "一个 Ariral 过来给你的 ATV 加油。"
 #, fuzzy
 msgid "An ariral comes with a toolbox to work on your ATV."
 msgstr "一个 Ariral 带着工具箱来摆弄你的 ATV。"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
-msgstr "带有关卡触发区的事件只会进入待命状态：走进去，或按「立即完成」。标为「危险」的事件可能毁掉存档：按住 Ctrl 点击。"
 
 #: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
@@ -922,20 +848,10 @@ msgstr "愚人节"
 msgid "Ariral"
 msgstr "Ariral"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Armed: walk in"
-msgstr "待命：走进去"
-
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Armed: walk in, or press Complete now"
 msgstr "已就绪：走进去，或点击「立即完成」"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "As a client you see only what the host allows you."
-msgstr "作为客户端，你只能看到房主允许你看的内容。"
 
 #: src/ui/pause_players/pause_players_right.cpp
 #, fuzzy
@@ -1022,25 +938,15 @@ msgstr "名字下方"
 msgid "Below stats"
 msgstr "状态下方"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Bind"
 msgstr "绑定"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Bind puts an event on a key of your keyboard."
-msgstr "「绑定」会把一个事件放到你键盘的某个键上。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
 msgid "Blue"
 msgstr "蓝色"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy, c-format
-msgid "Bound to %s. Click to rebind, right-click to clear."
-msgstr "已绑定到 %s。点击重新绑定，右键清除。"
 
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
@@ -1108,7 +1014,7 @@ msgstr "已取消。世界加载完成后离开。"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或检查你的网络连接。"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Careful"
 msgstr "小心"
@@ -1128,17 +1034,12 @@ msgstr "聊天气泡"
 msgid "Chat text size"
 msgstr "聊天文字大小"
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "Cheats"
-msgstr "作弊"
-
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
 msgid "Check for an update"
 msgstr "检查更新"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "正在把你保存的按键绑定与游戏的按键核对..."
@@ -1158,27 +1059,12 @@ msgstr "经典条"
 msgid "Clear"
 msgstr "清除"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Clear keybind"
-msgstr "清除按键绑定"
-
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr "点击「绑定」，然后按下按键（或 Ctrl、Shift、Alt 加按键）。游戏已经在用的按键（例如 E）或 Multivoid 自己的按键（例如聊天用的 T）会被拒绝，所以绑定的按键不会夺走你的任何操作；只有游戏没有用到的组合才允许用 Ctrl、Shift 或 Alt 加按键，而可能毁掉存档的事件只接受 Ctrl 组合。"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
-msgstr "点「绑定」，然后按下要用的键（或 Ctrl、Shift、Alt 加一个键）。游戏已在使用的键（如 E）或 Multivoid 自己的键（如聊天用的 T）会被拒绝，这样绑定的键绝不会夺走你原有的操作；Ctrl、Shift、Alt 加一个键，只有在游戏没有使用该组合时才允许，而可能毁掉存档的事件只接受 Ctrl 组合。右键点击已绑定的键可清除。"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Click to assign a keybind to this event."
-msgstr "点击为这个事件指定按键绑定。"
-
-#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Clock"
 msgstr "时钟"
@@ -1228,7 +1114,7 @@ msgstr "使用加入码需要安全的服务器列表地址"
 msgid "Colour of names"
 msgstr "名字颜色"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Complete now"
 msgstr "立即完成"
@@ -1408,7 +1294,7 @@ msgstr "无法开始报告。"
 msgid "Could not write the report file."
 msgstr "无法写入报告文件。"
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
+#: src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Count"
 msgstr "数量"
@@ -1427,11 +1313,6 @@ msgstr "生物"
 #, fuzzy
 msgid "Custom"
 msgstr "自定义"
-
-#: src/ui/cheat_economy_pane.cpp
-#, fuzzy
-msgid "Custom amount"
-msgstr "自定义数量"
 
 #: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1453,7 +1334,7 @@ msgstr "自定义服务器列表"
 msgid "Cyan"
 msgstr "青色"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Dangerous"
 msgstr "危险"
@@ -1487,11 +1368,6 @@ msgstr "默认"
 #, fuzzy
 msgid "Description"
 msgstr "描述"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Developer tools are hidden. They are meant for people working on the mod."
-msgstr "开发者工具已隐藏。在 multivoid.ini 里设 [dev] devkeys=1 可显示。"
 
 #: src/ui/link_format.cpp
 #, fuzzy
@@ -1538,11 +1414,6 @@ msgstr "梦境"
 msgid "Easter"
 msgstr "复活节"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Economy"
-msgstr "经济"
-
 #: src/ui/chat/chat_bar.cpp
 #, fuzzy
 msgid "Emoji: click one to add it, or type : and a name"
@@ -1558,18 +1429,13 @@ msgstr "放进共用容器之前，请先把它清空。"
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "Enter = 发送，Esc = 关闭，上/下 = 历史记录"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Entities"
-msgstr "实体"
-
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 #| msgid "Escape cannot be a voice key."
 msgid "Escape cannot be used here."
 msgstr "这里不能使用 Escape。"
 
-#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_events.cpp
+#: src/ui/host_tools/host_tools_events.cpp
 #, fuzzy
 msgid "Events"
 msgstr "事件"
@@ -1605,7 +1471,7 @@ msgstr "用上面显示的样式填写自定义的各行，并把样式切换为
 msgid "Finish saving your other board first."
 msgstr "请先保存完你的另一块白板。"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Fired"
 msgstr "已触发"
@@ -1669,15 +1535,10 @@ msgstr[0] "忘记你对 %d 个服务器的选择？它们会再次询问你。"
 msgid "Forgets your answers, so every server asks you again."
 msgstr "忘记你的选择，每个服务器都会再次询问你。"
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Free camera"
 msgstr "自由相机"
-
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "Free camera: the host has not allowed this."
-msgstr "自由相机：房主不允许这样做。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
@@ -1775,7 +1636,7 @@ msgstr "绿到红"
 msgid "Grey"
 msgstr "灰色"
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
@@ -1860,11 +1721,6 @@ msgstr "创建游戏"
 msgid "Host this game (multiplayer)"
 msgstr "创建这局游戏（多人游戏）"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Host tools"
-msgstr "房主工具"
-
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Hosted with"
@@ -1928,7 +1784,7 @@ msgstr "它会跟踪你；其他玩家看到的是无害的复制品。"
 msgid "It starts raining."
 msgstr "开始下雨。"
 
-#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_items.cpp
 #, fuzzy
 msgid "Items"
 msgstr "物品"
@@ -2160,11 +2016,6 @@ msgstr "金钱"
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "有更多自定义内容可供下载：暂停菜单 > 玩家 > 自定义内容"
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "Move"
-msgstr "移动"
-
 #: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Move me"
@@ -2235,7 +2086,7 @@ msgstr "静音我的麦克风"
 msgid "My microphone boost"
 msgstr "我的麦克风增益"
 
-#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Myself"
 msgstr "我自己"
@@ -2434,11 +2285,6 @@ msgstr "还没有人来过。"
 msgid "None"
 msgstr "无"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Not active: this key has not been checked against the game's keys."
-msgstr "未生效：这个按键还没有与游戏自身的按键核对过。"
-
 #: src/ui/pause_players/pause_players_right.cpp
 #, fuzzy
 msgid "Not allowed"
@@ -2448,11 +2294,6 @@ msgstr "不允许"
 #, fuzzy
 msgid "Not available right now: the host is not ready for another request"
 msgstr "暂时不可用：房主还不能接受新的请求"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Not available right now: the host is not ready for another request."
-msgstr "暂不可用：房主还没准备好处理下一个请求。"
 
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy, c-format
@@ -2504,11 +2345,6 @@ msgstr "目前无法移除"
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "在你选择之前不会下载任何内容。这些是服务器自己的文件。"
 
-#: src/ui/f1_search.cpp
-#, fuzzy
-msgid "Nothing matches that."
-msgstr "没有匹配的内容。"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Nothing right away; a special dream is queued for a later sleep."
@@ -2518,11 +2354,6 @@ msgstr "不会立刻发生什么；之后睡觉时会做一个特殊的梦。"
 #, fuzzy
 msgid "Now"
 msgstr "现在"
-
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy, c-format
-msgid "Now: day %1$d, %2$02d:%3$02d"
-msgstr "现在：第 %1$d 天，%2$02d:%3$02d"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -2597,20 +2428,10 @@ msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏�
 msgid "Online services: server list, hosting list, relay"
 msgstr "在线服务：服务器列表、房间列表、中继"
 
-#: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Only the host can do this."
-msgstr "只有房主能这样做。"
-
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Only the host sleeping"
 msgstr "仅房主睡觉"
-
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Only the sun's angle; the clock above is what events and the save follow."
-msgstr "这只改变太阳的角度；上面的时钟才是事件和存档所依据的时间。"
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 #, fuzzy
@@ -2710,11 +2531,6 @@ msgstr "选一个服务器加入"
 msgid "Pick an event from the list."
 msgstr "请从列表中选择一个事件。"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "Pick an item from the list; a double-click spawns it in front of you."
-msgstr "从列表中选一个物品；双击会把它生成在你面前。"
-
 #: src/ui/host_tools/host_tools_items.cpp
 #, fuzzy
 msgid "Pick an item from the list; a double-click spawns it."
@@ -2766,11 +2582,6 @@ msgstr "玩家上限"
 msgid "Player names are hidden by this server"
 msgstr "这个服务器隐藏了玩家名字"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Player tools"
-msgstr "玩家工具"
-
 #: src/ui/pause_players/pause_players_button.cpp
 #, fuzzy
 msgid "Players"
@@ -2801,16 +2612,6 @@ msgstr "将鼠标指向某条规则可查看其作用。"
 msgid "Points"
 msgstr "点数"
 
-#: src/ui/cheat_economy_pane.cpp
-#, fuzzy, c-format
-msgid "Points: %d"
-msgstr "点数：%d"
-
-#: src/ui/cheat_economy_pane.cpp
-#, fuzzy
-msgid "Points: not available yet"
-msgstr "点数：暂不可用"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Port (UDP)"
@@ -2826,35 +2627,15 @@ msgstr "需开放的端口"
 msgid "Port to open:"
 msgstr "需开放的端口："
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "Position and camera readout"
-msgstr "位置与镜头读数"
-
 #: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Position readout"
 msgstr "位置读数"
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "Position readout: the host has not allowed this."
-msgstr "位置读数：房主没有允许。"
-
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Press a key, Esc cancels"
 msgstr "按一个键，Esc 取消"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
-msgstr "按任意键（或 Ctrl/Shift/Alt + 按键）。按 Esc 取消。"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Press key..."
-msgstr "请按键..."
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
 #, fuzzy
@@ -2957,20 +2738,15 @@ msgstr "为这个服务器记住"
 msgid "Remembered servers"
 msgstr "已记住的服务器"
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
+#: src/coop/dispatch/event_feed.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "远程玩家"
 
-#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
 msgid "Remove"
 msgstr "移除"
-
-#: src/ui/cheat_economy_pane.cpp
-#, fuzzy
-msgid "Remove points"
-msgstr "扣除点数"
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy
@@ -2993,7 +2769,7 @@ msgstr "恢复"
 msgid "Restore everyone's vitals"
 msgstr "恢复所有人的状态"
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Restore my vitals"
 msgstr "恢复我的状态"
@@ -3108,25 +2884,15 @@ msgstr "电脑控制台上出现预先编好的黑客文字。"
 msgid "Search %d items"
 msgstr "搜索 %d 个物品"
 
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Search events..."
-msgstr "搜索事件..."
-
 #: src/ui/host_tools/host_tools_event_list.cpp
 #, fuzzy
 msgid "Search events: name, category, time"
 msgstr "搜索事件：名称、类别、时间"
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
+#: src/ui/host_tools/host_tools_item_list.cpp
 #, fuzzy
 msgid "Search items..."
 msgstr "搜索物品..."
-
-#: src/ui/f1_search.cpp
-#, fuzzy
-msgid "Search settings..."
-msgstr "搜索设置..."
 
 #: src/ui/server_browser_panels.cpp
 #, fuzzy
@@ -3137,15 +2903,6 @@ msgstr "正在搜索玩家..."
 #, fuzzy
 msgid "Seen before"
 msgstr "来过"
-
-#: src/ui/dev_menu.cpp
-msgid "Select a category on the left."
-msgstr "在左侧选择类别。"
-
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy, c-format
-msgid "Selected: %s"
-msgstr "已选择：%s"
 
 # draft before the English changed: "Send %s to the crematorium?" -> "把 %s 送进焚化炉？"
 #: src/ui/pause_players/pause_players_band.cpp
@@ -3195,16 +2952,6 @@ msgstr "会话设置"
 #, fuzzy
 msgid "Set"
 msgstr "设置"
-
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Set clock"
-msgstr "设置时钟"
-
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
-msgstr "设置游戏自己的时钟。把日期向前跳时，中间安排的所有事件会一次全部运行。"
 
 #: include/coop/net/master_slots.h
 #, fuzzy
@@ -3398,35 +3145,15 @@ msgstr "声音"
 msgid "Spawn"
 msgstr "生成"
 
-#: src/ui/cheat_entities_pane.cpp
-#, fuzzy, c-format
-msgid "Spawn %s in front of me"
-msgstr "在我面前生成 %s"
-
 #: src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Spawn at"
 msgstr "生成位置"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy, c-format
-msgid "Spawn at %s"
-msgstr "在 %s 生成"
-
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_creatures.cpp
+#: src/ui/host_tools/host_tools_creatures.cpp
 #, fuzzy
 msgid "Spawn in front of me"
 msgstr "在我面前生成"
-
-#: src/ui/cheat_entities_pane.cpp
-#, fuzzy
-msgid "Spawn killerWisp on a client"
-msgstr "在一名客户端上生成 killerWisp"
-
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy, c-format
-msgid "Spawn menu on its key (%s) in this mode"
-msgstr "在此模式下用按键 (%s) 打开生成菜单"
 
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy, c-format
@@ -3473,11 +3200,6 @@ msgstr "从远处三个方向传来奇怪的外星叫声。"
 msgid "Style"
 msgstr "样式"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "Sun position"
-msgstr "太阳位置"
-
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Switches the red sky on; run it again to switch it off."
@@ -3512,7 +3234,7 @@ msgstr "说话模式"
 msgid "Teleport"
 msgstr "传送"
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Teleport to the host"
 msgstr "传送到房主身边"
@@ -3745,11 +3467,6 @@ msgstr "无法建立到房主的连接。"
 msgid "The connection was lost."
 msgstr "连接已断开。"
 
-#: src/ui/cheat_entities_pane.cpp
-#, fuzzy
-msgid "The creatures are the game's own; every player sees them."
-msgstr "这些生物是游戏自带的；每个玩家都能看到它们。"
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 #| msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
@@ -3806,11 +3523,6 @@ msgstr "游戏拒绝了它。"
 msgid "The game runs it"
 msgstr "游戏何时运行"
 
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "The game's item list is still loading -- it fills a little after the world is up."
-msgstr "游戏的物品列表仍在加载 —— 进入世界后稍等片刻就会填满。"
-
 #: src/ui/host_tools/host_tools_item_list.cpp
 #, fuzzy
 msgid "The game's item list is still loading..."
@@ -3830,11 +3542,6 @@ msgstr "游戏自带的生物：每个玩家都能看到。"
 #, fuzzy
 msgid "The game's own key list could not be read."
 msgstr "无法读取游戏自己的按键列表。"
-
-#: src/ui/cheat_items_pane.cpp
-#, fuzzy
-msgid "The game's spawn menu on its key"
-msgstr "用按键打开游戏的生成菜单"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3982,7 +3689,7 @@ msgstr "房主终止了你对 %s 的使用。"
 msgid "The host has no randomness to challenge with."
 msgstr "房主没有可用于质询的随机数。"
 
-#: src/coop/cheats/cheat_request.cpp src/ui/player_tools_pane.cpp
+#: src/coop/cheats/cheat_request.cpp
 #, fuzzy
 msgid "The host has not allowed cheats."
 msgstr "房主没有允许作弊。"
@@ -4016,11 +3723,6 @@ msgstr "房主还在处理你上一次的操作。"
 #, fuzzy
 msgid "The host kicked you."
 msgstr "房主把你踢出了。"
-
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
-msgstr "房主允许玩家使用作弊：左边有物品、经济和事件。每次使用都是一个请求，由房主检查并执行。"
 
 #: src/ui/join_cover.cpp
 #, fuzzy
@@ -4331,11 +4033,6 @@ msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。
 msgid "The world clock is not available yet"
 msgstr "世界时钟暂不可用"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "The world clock is not available yet -- enter a world."
-msgstr "世界时钟暂不可用 —— 请先进入世界。"
-
 #: src/ui/ban_window.cpp
 #, fuzzy
 msgid "Their address is not known here, so only their player id is refused."
@@ -4516,11 +4213,6 @@ msgstr "整理文件"
 msgid "Tidy up turns the lines that are not in use into comments."
 msgstr "整理会把未使用的行变成注释。"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Time and weather"
-msgstr "时间和天气"
-
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Time speeds up while sleeping"
@@ -4581,16 +4273,6 @@ msgstr "尝试次数过多。请等待一分钟后再试。"
 msgid "Tools"
 msgstr "工具"
 
-#: src/ui/player_tools_pane.cpp
-#, fuzzy
-msgid "Tools the host grants"
-msgstr "房主授予的工具"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
-msgstr "触发一个游戏事件。「day N」是它解锁的天数；蓝色的时间是游戏安排它发生的时间。"
-
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy
 msgid "Try again"
@@ -4600,11 +4282,6 @@ msgstr "重试"
 #, fuzzy
 msgid "Try again in a moment."
 msgstr "请稍后再试。"
-
-#: src/ui/f1_search.cpp
-#, fuzzy
-msgid "Try fewer or shorter words."
-msgstr "请少用几个词，或用更短的词。"
 
 #: include/coop/commands/command_dispatcher.h
 #, fuzzy
@@ -4650,7 +4327,7 @@ msgstr "解除封禁后，该玩家可以再次加入。"
 msgid "Unlimited"
 msgstr "不限"
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
 msgid "Unstuck"
 msgstr "脱困"
@@ -4706,7 +4383,7 @@ msgstr "音量"
 msgid "Volume of other players"
 msgstr "其他玩家音量"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Volume unknown"
 msgstr "音量未知"
@@ -4736,7 +4413,7 @@ msgstr "正在等待房主保存世界……"
 msgid "Waiting for the host's settings."
 msgstr "正在等待房主的设置。"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Waits for a volume"
 msgstr "等待一个音量"
@@ -5170,7 +4847,7 @@ msgstr "你的名字"
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列表。"
@@ -5236,17 +4913,12 @@ msgstr "聊天"
 msgid "could not be read"
 msgstr "无法读取"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "day"
-msgstr "天"
-
 #: src/ui/host_tools/host_tools_event_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, fuzzy, c-format
 msgid "day %1$d, %2$s"
 msgstr "第 %1$d 天，%2$s"
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_list.cpp
+#: src/ui/host_tools/host_tools_event_list.cpp
 #, fuzzy, c-format
 msgid "day %d"
 msgstr "第 %d 天"
@@ -5281,11 +4953,6 @@ msgstr "前 20 个匹配项"
 msgid "food, sleep and health"
 msgstr "食物、睡眠和健康"
 
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "h"
-msgstr "时"
-
 #: src/ui/net_stats_panel.cpp
 #, fuzzy, c-format
 msgid "highest ping %1$d ms  loss %2$d%%"
@@ -5310,11 +4977,6 @@ msgstr "加入中..."
 #, fuzzy, c-format
 msgid "loss %d%%"
 msgstr "丢包 %d%%"
-
-#: src/ui/cheat_world_pane.cpp
-#, fuzzy
-msgid "m"
-msgstr "分"
 
 #: src/ui/link_format.cpp
 #, fuzzy
@@ -5558,12 +5220,6 @@ msgstr "你自己"
 msgctxt "button"
 msgid "Host"
 msgstr "创建游戏"
-
-#: src/ui/cheat_events_pane.cpp
-#, fuzzy
-msgctxt "f1"
-msgid "x"
-msgstr "x"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy

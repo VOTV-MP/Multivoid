@@ -726,22 +726,6 @@ CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_p
     "five words of the Players page and, after peer-world-ready, that the client's measured link reads Local network: "
     "'rig: VERDICT connwords-list'. 'red_list' (developer red arm, never set) makes the Players page's Local network word read "
     "the old raw LAN and expects FAIL at the first word check. Writes nothing.")
-CFG_ENUM(f1_tour_drill, "f1_tour_drill", "dev", "off", "off|on|red_skip", "VOTVCOOP_F1_TOUR_DRILL",
-    "Drill (the host, the client or both, driven by the rig's f1tour verb): after the peer's readiness line "
-    "(the host's hosting, the client's joined) it opens the F1 menu and selects each pane the menu offers "
-    "that peer, in tree order, logging 'f1-probe <cat>|<sub> hscroll_px=<n> frame_px=<n>' and 'f1-tour: PAGE "
-    "<cat>|<sub>', then waits for the rig's multivoid-f1tour.next file beside the exe before the next pane. "
-    "'rig: VERDICT f1-tour': PASS when every offered pane was shot, FAIL naming a pane offered but not toured, "
-    "INVALID when a pane never draws or the rig's file never comes. 'red_skip' (developer red arm, never set) "
-    "leaves the last pane out and expects FAIL. The developer's own categories are not toured. Opens the menu.")
-CFG_ENUM(f1_search_drill, "f1_search_drill", "dev", "off", "off|green|red_missing", "VOTVCOOP_F1_SEARCH_DRILL",
-    "Drill (the host, the client or both): after the peer's readiness line (hosting, joined or solo-world) and once its "
-    "offered panes hold still, it opens the F1 menu and, for each of six player queries the peer is offered, types it "
-    "into the settings search box, judges that the expected result is listed, clicks it, and judges that the pane is "
-    "drawn and that the control's anchor is drawn, flashed and in view, logging 'f1-search: QUERY <q>' and "
-    "'f1-search: FOUND|LANDED <q> ...'. 'rig: VERDICT f1-search': PASS when every query held, FAIL naming the query and "
-    "the step, INVALID when a pane never draws or no query is offered to this peer. 'red_missing' (developer red arm, "
-    "never set) removes the first query's entry from the index at run time and expects FAIL on that query. Opens the menu.")
 CFG_ENUM(script_gate_drill, "script_gate_drill", "dev", "off", "off|on|settle", "VOTVCOOP_RUN_SCRIPT_GATE_DRILL",
     "Drill (solo or host). on: the script-body gate refuses Blueprint verbs per call on one of two signal "
     "servers on every dispatch route, reads an out parameter through the frame, and watches two classes' "

@@ -3,7 +3,7 @@
 // Gameplay/dev layer. The ONLY programmatic NPC-spawn trigger in the mod -- VOTV NPCs spawn only
 // from in-game purchase or scripted events, so without this the NPC-sync paths (host
 // AllocAndInstall + broadcast, client mirror Install) have no autonomous-test coverage. Two
-// triggers: the ImGui dev menu (Host tools > Entities > "Spawn kerfurOmega"), for hands-on use; and a
+// triggers: the Tools window's Creatures tab, for hands-on use; and a
 // trigger FILE named by env VOTVCOOP_SPAWN_TRIGGER: a watcher thread spawns once when the file
 // appears and then deletes it. A test harness creates that file AFTER all peers connect, because
 // NPC EntitySpawn is not part of the connect-edge replay. The spawn itself is this module's own
@@ -20,7 +20,7 @@ namespace coop::dev::spawn_npc {
 // Gated by [dev] enabled (master). Call once from harness boot.
 void Init();
 
-// Menu action (Host tools > Entities): spawn a kerfurOmega_C in front of the local
+// The Tools window's Creatures tab: spawn a kerfurOmega_C in front of the local
 // player (host-side sync path). Safe to call off the game thread (the spawn is
 // posted to it).
 void SpawnKerfurOmega();
@@ -31,7 +31,7 @@ void SpawnKerfurOmega();
 void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at);
 
 // Test-spawn the classes the npc_sync allowlist added, in front of the host -- THE reliable mirror
-// test. The F1 wisps and ventCrawler events do not reliably produce a creature in front of the
+// test. The game's wisps and ventCrawler events do not reliably produce a creature in front of the
 // player: wisps arms an overlap box, and the eventer's ventCrawler lands in a far vent (its
 // EX_CallMath spawn is caught by the npc lane's EX source, not by the interceptor). See
 // spawn_npc.cpp PostSpawnClass. Host-only (dev_gate); safe off the game thread.
@@ -42,7 +42,7 @@ void SpawnVentCrawler();
 // lane. It is intentionally exposed as an entity tool (not an invented event-table row).
 void SpawnGeomOcta();
 
-// OWNER-ENTITY lane test (F1 > Host tools > Entities): spawn an eyer_C in front of the local player.
+// OWNER-ENTITY lane test (the Tools window's Creatures tab): spawn an eyer_C in front of the local player.
 // eyer is NOT npc-allowlisted by design -- the owner_entity_sync BeginDeferred observer catches it
 // as a LOCALLY-OWNED entity and announces it, so every peer materializes a brain-parked,
 // collision-off display mirror. Host-only trigger (dev_gate); the client-owned direction is

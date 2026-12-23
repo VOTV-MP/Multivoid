@@ -28,7 +28,7 @@ enum class Family : int { JetBrainsMono = 0, Roboto = 1, CascadiaCode = 2, Fixed
 inline constexpr int kFamilyCount = 4;
 
 // The font roles, one baked face each. One is left: the menu and the panels. It is ImGui's default font, which every panel
-// -- F1, admin, loading -- follows with no per-window push.
+// -- the developer menu, loading -- follows with no per-window push.
 //
 // Persisted as multivoid.ini ui.font.menu, one of fixedsys, roboto, jetbrains or cascadia, and switchable live in
 // Settings > Multiplayer: Interface. The default is Fixedsys, the game's own terminal pixel font (FSEX300, font_terminal),

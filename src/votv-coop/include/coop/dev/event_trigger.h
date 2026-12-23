@@ -1,4 +1,4 @@
-// coop/dev/event_trigger.h -- trigger any game event from the F1 menu (Host tools > Events), and for a player's request the
+// coop/dev/event_trigger.h -- trigger any game event from the Tools window's Events tab, and for a player's request the
 // host runs. The event list, in strict categories, each row carrying its native trigger time of day.
 //
 // The event system funnels through TWO FName dispatchers on the single placed trigger_eventer_C.
@@ -48,7 +48,7 @@ enum class Category : uint8_t {
     COUNT
 };
 
-// Display name for a category (the menu's section header): the English msgid, which the Events pane looks up.
+// Display name for a category (the menu's section header): the English msgid, which the Events tab looks up.
 const char* CategoryName(Category c);
 
 // How the menu dispatches the event.

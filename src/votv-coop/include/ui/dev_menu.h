@@ -1,17 +1,14 @@
-// ui/dev_menu.h -- the in-game ImGui menu content (nested categories).
+// ui/dev_menu.h -- the developer's ImGui menu: the diagnostics, in a tree.
 //
-// One ImGui window: a left nav tree (Category > SubCategory) + a right content
-// pane of the selected subcategory's controls. STRICT nested categorization
-// (a category per concept, never a flat list). The menu is visible to ALL
-// players (the overlay hosts it); DEV-flagged categories/subs/items are hidden
-// unless the dev switch ([dev] devkeys) is on. Each feature module exposes a plain
-// function the menu calls -- no gameplay/network logic lives here (principle 7).
+// One ImGui window: a left nav tree (Category > SubCategory) + a right content pane of the selected
+// subcategory's controls. [dev] dev_menu_key opens it, and the tree shows only under the dev switch
+// ([dev] devkeys); with nothing picked it names the graphics API the session runs on. The host's and the
+// players' tools are in the Tools window (ui/host_tools). Each feature module exposes a plain function the
+// menu calls -- no gameplay/network logic lives here (principle 7).
 //
 // Rendered every frame by ui::imgui_overlay while the menu is visible.
 
 #pragma once
-
-#include <vector>
 
 namespace ui::dev_menu {
 
@@ -29,20 +26,13 @@ void Render();
 // here too, so a host-only action asks coop::dev_gate::Allowed().
 bool DevMode();
 
-// Open the menu on one pane, named as the tree names it ("Host tools", "Items"). For the autonomous
-// harness, which cannot click: the next Render selects it, if this peer may see it. Any thread.
+// Pick one pane, named as the tree names it ("Diagnostics", "Vitals"). For the autonomous harness,
+// which cannot click: the next Render of the open menu selects it, under the dev switch. Any thread.
 void RequestSelect(const char* category, const char* sub);
 
 // Whether the pane the render thread last DREW is this one, named as the tree names it in English. The
 // readiness a drill waits on after RequestSelect: true once a frame drew that pane, its text looked up.
 // Any thread.
 bool DrawnSelection(const char* category, const char* sub);
-
-// A pane as the tree names it in English: what RequestSelect and DrawnSelection take.
-struct PaneRef { const char* cat; const char* sub; };
-
-// The panes this peer is offered, in Tree() order, as of the last Render: the role gates settled by then. A
-// developer's own category or sub-category (the dev switch's) is left out. Render thread only. For coop/dev's F1 tour.
-void OfferedPanes(std::vector<PaneRef>& out);
 
 }  // namespace ui::dev_menu

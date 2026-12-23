@@ -20,7 +20,7 @@
 
 namespace coop::dev::object_overlay {
 
-// A master checkbox, a checkbox per layer and the radius live in the F1 menu, under Player > HUD;
+// A master checkbox, a checkbox per layer and the radius live in the developer menu, under Diagnostics > HUD;
 // `[dev] object_overlay=1` force-enables at boot, so an autonomous run can exercise it without
 // anything being clicked.
 //
@@ -76,7 +76,7 @@ void GetSnapshot(Snapshot& out);
 bool IsEnabled();
 void SetEnabled(bool on);
 
-// Layer toggles + radius (F1 menu, render thread; atomics -- a change marks the
+// Layer toggles + radius (the developer menu, render thread; atomics -- a change marks the
 // candidate cache dirty so the next Update rebuilds immediately).
 bool  LayerNames();  void SetLayerNames(bool on);
 bool  LayerNet();    void SetLayerNet(bool on);

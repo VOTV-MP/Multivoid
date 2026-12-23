@@ -27,7 +27,7 @@ void Install(coop::net::Session* session);
 bool Has(coop::permissions::grants::Projected n);
 
 // True when `Has` is true for any entry of the DevLocal origin (not the cheats right, which the player tools read
-// themselves, and not a moderation action): the F1 dev panes have something to show. Any thread.
+// themselves, and not a moderation action): the developer menu has something to show. Any thread.
 bool AnyDevLocal();
 
 // The serial the stored bits were written for (the packed word's high half; 0 before any write).

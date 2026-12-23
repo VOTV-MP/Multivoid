@@ -17,10 +17,6 @@ msgid "%1$.1f of %2$.1f MB"
 msgstr "[[%1$.1f of %2$.1f MB]]"
 
 #, c-format
-msgid "%1$d of %2$d items"
-msgstr "[[%1$d of %2$d items]]"
-
-#, c-format
 msgid "%1$d/%2$d"
 msgstr "[[%1$d/%2$d]]"
 
@@ -39,18 +35,6 @@ msgid "%1$llu player left the game"
 msgid_plural "%1$llu players left the game"
 msgstr[0] "[[%1$llu player left the game]]"
 msgstr[1] "[[%1$llu players left the game]]"
-
-#, c-format
-msgid "%1$s  |  %2$s"
-msgstr "[[%1$s  |  %2$s]]"
-
-#, c-format
-msgid ""
-"%1$s  |  %2$s\n"
-"Can wreck a save: Ctrl+click to trigger."
-msgstr ""
-"[[%1$s  |  %2$s\n"
-"Can wreck a save: Ctrl+click to trigger.]]"
 
 #, c-format
 msgid "%1$s (%2$llu KB)"
@@ -87,10 +71,6 @@ msgstr "[[%1$s -- newest: %2$s for VOTV %3$s]]"
 #, c-format
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "[[%1$s -- newest: %2$s, for VOTV %3$s]]"
-
-#, c-format
-msgid "%1$s > %2$s: %3$s"
-msgstr "[[%1$s > %2$s: %3$s]]"
 
 #, c-format
 msgid "%1$s added %2$d points"
@@ -333,10 +313,6 @@ msgid "%d direct"
 msgstr "[[%d direct]]"
 
 #, c-format
-msgid "%d items"
-msgstr "[[%d items]]"
-
-#, c-format
 msgid "%d m"
 msgstr "[[%d m]]"
 
@@ -403,10 +379,6 @@ msgid "%s (without passwords)"
 msgstr "[[%s (without passwords)]]"
 
 #, c-format
-msgid "%s (you)"
-msgstr "[[%s (you)]]"
-
-#, c-format
 msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
@@ -425,21 +397,6 @@ msgstr "[[%s server list address is not valid]]"
 #, c-format
 msgid "%u (UDP)"
 msgstr "[[%u (UDP)]]"
-
-msgid "(Unstuck puts you on the nearest safe floor)"
-msgstr "[[(Unstuck puts you on the nearest safe floor)]]"
-
-msgid "(food, sleep and health)"
-msgstr "[[(food, sleep and health)]]"
-
-msgid "(it goes for that player, not for you)"
-msgstr "[[(it goes for that player, not for you)]]"
-
-msgid "(it stalks you; the other players see a harmless copy)"
-msgstr "[[(it stalks you; the other players see a harmless copy)]]"
-
-msgid "(its beam and blast run on the host)"
-msgstr "[[(its beam and blast run on the host)]]"
 
 msgid "(no nick)"
 msgstr "[[(no nick)]]"
@@ -584,9 +541,6 @@ msgstr "[[Add]]"
 msgid "Add or remove"
 msgstr "[[Add or remove]]"
 
-msgid "Add points"
-msgstr "[[Add points]]"
-
 msgid "Address"
 msgstr "[[Address]]"
 
@@ -629,9 +583,6 @@ msgstr "[[Always use the relay is on, and this session has no relay server.]]"
 msgid "Amber"
 msgstr "[[Amber]]"
 
-msgid "Amount"
-msgstr "[[Amount]]"
-
 msgid "An alien cry, then junk, food and nails are flung across part of the base."
 msgstr "[[An alien cry, then junk, food and nails are flung across part of the base.]]"
 
@@ -643,9 +594,6 @@ msgstr "[[An ariral comes and refuels your ATV.]]"
 
 msgid "An ariral comes with a toolbox to work on your ATV."
 msgstr "[[An ariral comes with a toolbox to work on your ATV.]]"
-
-msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
-msgstr "[[An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click.]]"
 
 msgid "Another amount"
 msgstr "[[Another amount]]"
@@ -668,14 +616,8 @@ msgstr "[[April Fools]]"
 msgid "Ariral"
 msgstr "[[Ariral]]"
 
-msgid "Armed: walk in"
-msgstr "[[Armed: walk in]]"
-
 msgid "Armed: walk in, or press Complete now"
 msgstr "[[Armed: walk in, or press Complete now]]"
-
-msgid "As a client you see only what the host allows you."
-msgstr "[[As a client you see only what the host allows you.]]"
 
 msgid "As in Settings"
 msgstr "[[As in Settings]]"
@@ -732,15 +674,8 @@ msgstr "[[Below stats]]"
 msgid "Bind"
 msgstr "[[Bind]]"
 
-msgid "Bind puts an event on a key of your keyboard."
-msgstr "[[Bind puts an event on a key of your keyboard.]]"
-
 msgid "Blue"
 msgstr "[[Blue]]"
-
-#, c-format
-msgid "Bound to %s. Click to rebind, right-click to clear."
-msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 
 msgid "Breaks the same Victor satellite dish server as break_Victor."
 msgstr "[[Breaks the same Victor satellite dish server as break_Victor.]]"
@@ -798,9 +733,6 @@ msgstr "[[Chat bubble]]"
 msgid "Chat text size"
 msgstr "[[Chat text size]]"
 
-msgid "Cheats"
-msgstr "[[Cheats]]"
-
 msgid "Check for an update"
 msgstr "[[Check for an update]]"
 
@@ -816,17 +748,8 @@ msgstr "[[Classic bar]]"
 msgid "Clear"
 msgstr "[[Clear]]"
 
-msgid "Clear keybind"
-msgstr "[[Clear keybind]]"
-
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination.]]"
-
-msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
-msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it.]]"
-
-msgid "Click to assign a keybind to this event."
-msgstr "[[Click to assign a keybind to this event.]]"
 
 msgid "Clock"
 msgstr "[[Clock]]"
@@ -983,9 +906,6 @@ msgstr "[[Creatures]]"
 msgid "Custom"
 msgstr "[[Custom]]"
 
-msgid "Custom amount"
-msgstr "[[Custom amount]]"
-
 msgid "Custom content"
 msgstr "[[Custom content]]"
 
@@ -1020,9 +940,6 @@ msgstr "[[Default]]"
 msgid "Description"
 msgstr "[[Description]]"
 
-msgid "Developer tools are hidden. They are meant for people working on the mod."
-msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
-
 msgid "Direct"
 msgstr "[[Direct]]"
 
@@ -1050,9 +967,6 @@ msgstr "[[Dream]]"
 msgid "Easter"
 msgstr "[[Easter]]"
 
-msgid "Economy"
-msgstr "[[Economy]]"
-
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "[[Emoji: click one to add it, or type : and a name]]"
 
@@ -1061,9 +975,6 @@ msgstr "[[Empty it before putting it in a shared container.]]"
 
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
-
-msgid "Entities"
-msgstr "[[Entities]]"
 
 msgid "Escape cannot be used here."
 msgstr "[[Escape cannot be used here.]]"
@@ -1130,9 +1041,6 @@ msgstr "[[Forgets your answers, so every server asks you again.]]"
 
 msgid "Free camera"
 msgstr "[[Free camera]]"
-
-msgid "Free camera: the host has not allowed this."
-msgstr "[[Free camera: the host has not allowed this.]]"
 
 msgid "Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing."
 msgstr "[[Friends outside your network can join only when this UDP port is forwarded to this PC in your router. Friends on your own network or on a VPN need nothing.]]"
@@ -1243,9 +1151,6 @@ msgstr "[[Host this game]]"
 
 msgid "Host this game (multiplayer)"
 msgstr "[[Host this game (multiplayer)]]"
-
-msgid "Host tools"
-msgstr "[[Host tools]]"
 
 msgid "Hosted with"
 msgstr "[[Hosted with]]"
@@ -1423,9 +1328,6 @@ msgstr "[[Money]]"
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr "[[More custom content is offered: pause menu > Players > Custom content]]"
 
-msgid "Move"
-msgstr "[[Move]]"
-
 msgid "Move me"
 msgstr "[[Move me]]"
 
@@ -1591,17 +1493,11 @@ msgstr "[[Nobody has been here before.]]"
 msgid "None"
 msgstr "[[None]]"
 
-msgid "Not active: this key has not been checked against the game's keys."
-msgstr "[[Not active: this key has not been checked against the game's keys.]]"
-
 msgid "Not allowed"
 msgstr "[[Not allowed]]"
 
 msgid "Not available right now: the host is not ready for another request"
 msgstr "[[Not available right now: the host is not ready for another request]]"
-
-msgid "Not available right now: the host is not ready for another request."
-msgstr "[[Not available right now: the host is not ready for another request.]]"
 
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -1634,18 +1530,11 @@ msgstr "[[Not removable right now]]"
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "[[Nothing is downloaded until you choose. These are the server's own files.]]"
 
-msgid "Nothing matches that."
-msgstr "[[Nothing matches that.]]"
-
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "[[Nothing right away; a special dream is queued for a later sleep.]]"
 
 msgid "Now"
 msgstr "[[Now]]"
-
-#, c-format
-msgid "Now: day %1$d, %2$02d:%3$02d"
-msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
 msgid "Number"
 msgstr "[[Number]]"
@@ -1692,14 +1581,8 @@ msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: Conne
 msgid "Online services: server list, hosting list, relay"
 msgstr "[[Online services: server list, hosting list, relay]]"
 
-msgid "Only the host can do this."
-msgstr "[[Only the host can do this.]]"
-
 msgid "Only the host sleeping"
 msgstr "[[Only the host sleeping]]"
-
-msgid "Only the sun's angle; the clock above is what events and the save follow."
-msgstr "[[Only the sun's angle; the clock above is what events and the save follow.]]"
 
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
@@ -1764,9 +1647,6 @@ msgstr "[[Pick a server to join]]"
 msgid "Pick an event from the list."
 msgstr "[[Pick an event from the list.]]"
 
-msgid "Pick an item from the list; a double-click spawns it in front of you."
-msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]]"
-
 msgid "Pick an item from the list; a double-click spawns it."
 msgstr "[[Pick an item from the list; a double-click spawns it.]]"
 
@@ -1797,9 +1677,6 @@ msgstr "[[Player limit]]"
 msgid "Player names are hidden by this server"
 msgstr "[[Player names are hidden by this server]]"
 
-msgid "Player tools"
-msgstr "[[Player tools]]"
-
 msgid "Players"
 msgstr "[[Players]]"
 
@@ -1819,13 +1696,6 @@ msgstr "[[Point at a rule to read what it does.]]"
 msgid "Points"
 msgstr "[[Points]]"
 
-#, c-format
-msgid "Points: %d"
-msgstr "[[Points: %d]]"
-
-msgid "Points: not available yet"
-msgstr "[[Points: not available yet]]"
-
 msgid "Port (UDP)"
 msgstr "[[Port (UDP)]]"
 
@@ -1835,23 +1705,11 @@ msgstr "[[Port to open]]"
 msgid "Port to open:"
 msgstr "[[Port to open:]]"
 
-msgid "Position and camera readout"
-msgstr "[[Position and camera readout]]"
-
 msgid "Position readout"
 msgstr "[[Position readout]]"
 
-msgid "Position readout: the host has not allowed this."
-msgstr "[[Position readout: the host has not allowed this.]]"
-
 msgid "Press a key, Esc cancels"
 msgstr "[[Press a key, Esc cancels]]"
-
-msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
-msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
-
-msgid "Press key..."
-msgstr "[[Press key...]]"
 
 msgid "Preview (enlarged)"
 msgstr "[[Preview (enlarged)]]"
@@ -1919,9 +1777,6 @@ msgstr "[[Remote player]]"
 
 msgid "Remove"
 msgstr "[[Remove]]"
-
-msgid "Remove points"
-msgstr "[[Remove points]]"
 
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
@@ -2008,30 +1863,17 @@ msgstr "[[Scripted hacker text appears on the computer console.]]"
 msgid "Search %d items"
 msgstr "[[Search %d items]]"
 
-msgid "Search events..."
-msgstr "[[Search events...]]"
-
 msgid "Search events: name, category, time"
 msgstr "[[Search events: name, category, time]]"
 
 msgid "Search items..."
 msgstr "[[Search items...]]"
 
-msgid "Search settings..."
-msgstr "[[Search settings...]]"
-
 msgid "Searching players..."
 msgstr "[[Searching players...]]"
 
 msgid "Seen before"
 msgstr "[[Seen before]]"
-
-msgid "Select a category on the left."
-msgstr "[[Select a category on the left.]]"
-
-#, c-format
-msgid "Selected: %s"
-msgstr "[[Selected: %s]]"
 
 msgid "Send to the crematorium..."
 msgstr "[[Send to the crematorium...]]"
@@ -2064,12 +1906,6 @@ msgstr "[[Session name]]"
 
 msgid "Set"
 msgstr "[[Set]]"
-
-msgid "Set clock"
-msgstr "[[Set clock]]"
-
-msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
-msgstr "[[Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once.]]"
 
 msgid "Settings > Multiplayer: Connection > Custom server list"
 msgstr "[[Settings > Multiplayer: Connection > Custom server list]]"
@@ -2188,26 +2024,11 @@ msgstr "[[Sound]]"
 msgid "Spawn"
 msgstr "[[Spawn]]"
 
-#, c-format
-msgid "Spawn %s in front of me"
-msgstr "[[Spawn %s in front of me]]"
-
 msgid "Spawn at"
 msgstr "[[Spawn at]]"
 
-#, c-format
-msgid "Spawn at %s"
-msgstr "[[Spawn at %s]]"
-
 msgid "Spawn in front of me"
 msgstr "[[Spawn in front of me]]"
-
-msgid "Spawn killerWisp on a client"
-msgstr "[[Spawn killerWisp on a client]]"
-
-#, c-format
-msgid "Spawn menu on its key (%s) in this mode"
-msgstr "[[Spawn menu on its key (%s) in this mode]]"
 
 #, c-format
 msgid "Spawned %d."
@@ -2236,9 +2057,6 @@ msgstr "[[Strange alien cries are heard from three directions far away.]]"
 
 msgid "Style"
 msgstr "[[Style]]"
-
-msgid "Sun position"
-msgstr "[[Sun position]]"
 
 msgid "Switches the red sky on; run it again to switch it off."
 msgstr "[[Switches the red sky on; run it again to switch it off.]]"
@@ -2399,9 +2217,6 @@ msgstr "[[The connection to the host could not be set up.]]"
 msgid "The connection was lost."
 msgstr "[[The connection was lost.]]"
 
-msgid "The creatures are the game's own; every player sees them."
-msgstr "[[The creatures are the game's own; every player sees them.]]"
-
 msgid "The device other players' voices play on, while they do not play through the game's sound."
 msgstr "[[The device other players' voices play on, while they do not play through the game's sound.]]"
 
@@ -2435,9 +2250,6 @@ msgstr "[[The game refused it.]]"
 msgid "The game runs it"
 msgstr "[[The game runs it]]"
 
-msgid "The game's item list is still loading -- it fills a little after the world is up."
-msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
-
 msgid "The game's item list is still loading..."
 msgstr "[[The game's item list is still loading...]]"
 
@@ -2449,9 +2261,6 @@ msgstr "[[The game's own creature: every player sees it.]]"
 
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"
-
-msgid "The game's spawn menu on its key"
-msgstr "[[The game's spawn menu on its key]]"
 
 msgid "The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off."
 msgstr "[[The game's speaker beside the name while he talks, crossed out when he has muted his microphone or turned voice off.]]"
@@ -2562,9 +2371,6 @@ msgstr "[[The host is still busy with your last use.]]"
 
 msgid "The host kicked you."
 msgstr "[[The host kicked you.]]"
-
-msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
-msgstr "[[The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs.]]"
 
 msgid "The host may have a large world. You can cancel at any time."
 msgstr "[[The host may have a large world. You can cancel at any time.]]"
@@ -2751,9 +2557,6 @@ msgstr "[[The volume and the mute are yours alone: %s and the others hear no cha
 msgid "The world clock is not available yet"
 msgstr "[[The world clock is not available yet]]"
 
-msgid "The world clock is not available yet -- enter a world."
-msgstr "[[The world clock is not available yet -- enter a world.]]"
-
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "[[Their address is not known here, so only their player id is refused.]]"
 
@@ -2867,9 +2670,6 @@ msgstr "[[Tidy up the file]]"
 msgid "Tidy up turns the lines that are not in use into comments."
 msgstr "[[Tidy up turns the lines that are not in use into comments.]]"
 
-msgid "Time and weather"
-msgstr "[[Time and weather]]"
-
 msgid "Time speeds up while sleeping"
 msgstr "[[Time speeds up while sleeping]]"
 
@@ -2906,20 +2706,11 @@ msgstr "[[Too many tries. Wait a minute, then try again.]]"
 msgid "Tools"
 msgstr "[[Tools]]"
 
-msgid "Tools the host grants"
-msgstr "[[Tools the host grants]]"
-
-msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
-msgstr "[[Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it.]]"
-
 msgid "Try again"
 msgstr "[[Try again]]"
 
 msgid "Try again in a moment."
 msgstr "[[Try again in a moment.]]"
-
-msgid "Try fewer or shorter words."
-msgstr "[[Try fewer or shorter words.]]"
 
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
@@ -3310,9 +3101,6 @@ msgstr "[[chat]]"
 msgid "could not be read"
 msgstr "[[could not be read]]"
 
-msgid "day"
-msgstr "[[day]]"
-
 #, c-format
 msgid "day %1$d, %2$s"
 msgstr "[[day %1$d, %2$s]]"
@@ -3342,9 +3130,6 @@ msgstr "[[first 20 matches]]"
 msgid "food, sleep and health"
 msgstr "[[food, sleep and health]]"
 
-msgid "h"
-msgstr "[[h]]"
-
 #, c-format
 msgid "highest ping %1$d ms  loss %2$d%%"
 msgstr "[[highest ping %1$d ms  loss %2$d%%]]"
@@ -3362,9 +3147,6 @@ msgstr "[[joining...]]"
 #, c-format
 msgid "loss %d%%"
 msgstr "[[loss %d%%]]"
-
-msgid "m"
-msgstr "[[m]]"
 
 msgid "measuring..."
 msgstr "[[measuring...]]"
@@ -3514,10 +3296,6 @@ msgstr "[[yourself]]"
 msgctxt "button"
 msgid "Host"
 msgstr "[[Host]]"
-
-msgctxt "f1"
-msgid "x"
-msgstr "[[x]]"
 
 msgctxt "field hint"
 msgid "(none)"

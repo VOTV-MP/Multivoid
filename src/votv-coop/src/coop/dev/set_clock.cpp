@@ -19,8 +19,8 @@ namespace GT  = ue_wrap::game_thread;
 
 namespace {
 
-// The menu's view of the clock. The F1 panel renders on the render thread and the cycle's fields
-// are the game thread's, so the panel reads this snapshot and asks the game thread to refresh it,
+// The clock as last read. A caller may be on any thread and the cycle's fields are the game
+// thread's, so it reads this snapshot and asks the game thread to refresh it,
 // at most four times a second.
 struct Snapshot { bool ok = false; int hour = 0, minute = 0, day = 0; float sunFrac = 0.f; };
 std::mutex g_snapMu;

@@ -11,7 +11,7 @@
 // save; and the client REPLAYS the same native verb for allowlisted rows only, which is our own
 // per-row policy -- it and its reasoning are in docs/events-and-weather.md.
 // One owner: this module owns the whole scheduled-event authority axis -- suppression,
-// observation, the native-fire primitive and replay. The F1 dev menu (coop/dev/event_trigger)
+// observation, the native-fire primitive and replay. The event list (coop/dev/event_trigger)
 // dispatches THROUGH HostFire, so dev depends on coop/world and never the reverse.
 
 #pragma once

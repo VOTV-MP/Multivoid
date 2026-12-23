@@ -544,11 +544,11 @@ void Start() {
     // for; a host that missed it scanned every UObject once a second for the whole session.
     coop::input::input_owner::Init();
 
-    // The dev free camera: HOME toggles it under [dev] freecam=1, and the F1 menu toggles it under
-    // [dev] devkeys; a no-op at boot otherwise.
+    // The dev free camera: HOME toggles it under [dev] freecam=1, and the Tools window's Myself tab
+    // toggles it; a no-op at boot otherwise.
     coop::dev::freecam::Init();
 
-    // The spawn menu on its own key where the game does not open it (the F1 switch).
+    // The spawn menu on its own key where the game does not open it (the Tools window's switch).
     ui::host_tools::spawn_menu_tools::Install();
 
     // The pile orphan drill's peer-signal clock, at boot: the host writes its staging signal when the joiner's
@@ -566,7 +566,7 @@ void Start() {
     coop::dev::building_state_drill::Init();  // the same, and the wire kind's mark op
 
     // The other dev features (restore vitals, teleport clients, the position and camera overlay,
-    // spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
+    // spawn NPC) are driven from the host's own screens; their SetSession calls ran above.
 
     // The ImGui overlay, the developer menu's host: dev_menu::Init reads the dev switch off the render
     // thread, and the overlay's Init hooks the engine's present. The dev categories gate on [dev] devkeys inside the menu.
@@ -679,7 +679,7 @@ void Start() {
     coop::dev::menu_proceed::Init();
 
     // The VOTVCOOP_SPAWN_TRIGGER file watcher, the autonomous NPC-spawn path (host install and
-    // broadcast, client mirror); hands-on spawning is the F1 menu. A no-op without the env.
+    // broadcast, client mirror); hands-on spawning is the Tools window's Creatures tab. A no-op without the env.
     coop::dev::spawn_npc::Init();
 
     // Test only (VOTVCOOP_TEST_SAVE_ENUM=1): the native save browser (VOTV's loadSlots) verified at

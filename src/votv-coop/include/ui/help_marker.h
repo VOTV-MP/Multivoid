@@ -1,6 +1,6 @@
 // ui/help_marker.h -- the "(?)" beside a control: its longer help, shown as a tooltip.
 //
-// One drawer for every F1 pane that carries one. The marker is an ImGui button with no frame, not
+// One drawer for every ImGui pane that carries one. The marker is an ImGui button with no frame, not
 // plain text, so ImGui's own keyboard navigation can land on it, and IsItemHovered() answers true for
 // an item that holds the nav focus: a player at the keyboard reads the help the same way a player at
 // the mouse does. The text wraps at a fixed width, so a message is written as prose and not broken

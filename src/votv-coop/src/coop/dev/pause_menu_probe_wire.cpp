@@ -30,8 +30,8 @@ struct Window {
 Window g_w;
 
 // What the hotkeys' handlers consult, read as they read it. Chat's T (ui/window_filter.cpp OpenGate) needs no surface
-// holding input, the pause menu NOT open, the input owner's yes for the key and a chat session; F1 (ui/imgui_overlay.cpp)
-// needs the overlay menu open or the input owner's yes.
+// holding input, the pause menu NOT open, the input owner's yes for the key and a chat session; F1 (ui/menu_key)
+// needs the Tools window up or the input owner's yes.
 void LogHotkeys(const char* who) {
     const bool menu = ui::pause_menu_state::IsPauseMenuOpen();
     const bool f1 = coop::input::input_owner::MayTakeKey(VK_F1);
@@ -39,7 +39,7 @@ void LogHotkeys(const char* who) {
     UE_LOGI("pmprobe m2 %s hotkeys: pause_menu_open=%d may_take_F1=%d may_take_T=%d overlay_capturing_text=%d "
             "our_window_foreground=%d -> F1 %s, T chat %s", who, menu ? 1 : 0, f1 ? 1 : 0, t ? 1 : 0,
             coop::input::input_owner::OverlayOwnsText() ? 1 : 0, coop::input::input_owner::IsForeground() ? 1 : 0,
-            f1 ? "toggles the overlay" : "is left to the game", !menu && t ? "opens" : "does NOT open");
+            f1 ? "is Multivoid's" : "is left to the game", !menu && t ? "opens" : "does NOT open");
 }
 
 }  // namespace

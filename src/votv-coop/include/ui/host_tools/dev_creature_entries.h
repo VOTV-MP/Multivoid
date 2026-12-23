@@ -1,5 +1,5 @@
-// ui/host_tools/dev_creature_entries.h -- the creature entries a developer tool adds. The product lists (the Tools window's
-// Creatures tab and the F1 pane) name no drill module; a dev tool that wants a button there registers it from its own
+// ui/host_tools/dev_creature_entries.h -- the creature entries a developer tool adds. The product list (the Tools window's
+// Creatures tab) names no drill module; a dev tool that wants a button there registers it from its own
 // install, while its dev row is on.
 
 #pragma once

@@ -1,4 +1,4 @@
-// coop/dev/set_clock.h -- DEV: set the world day and clock time from the F1 menu.
+// coop/dev/set_clock.h -- DEV: set the world day and clock time from the Tools window's World tab.
 //
 // HOST-AUTHORITATIVE: it writes the host's AdaynightCycle_C clock through ue_wrap::daynightcycle,
 // and coop::time_sync sends the moved clock as its next sample, so the sky snaps on every peer.

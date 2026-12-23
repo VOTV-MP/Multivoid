@@ -50,7 +50,7 @@ const OverlayHooks& Overlay();
 
 // The selected RHI's name -- "DX11" / "DX12" / "Vulkan" -- non-null from the first present on (a seam selects
 // before the overlay is up, so this does not say bring-up committed), nullptr before. Feeds the RHI
-// indicator (F1 menu line + the bring-up log).
+// indicator (the developer menu's line + the bring-up log).
 const char* Kind();
 
 // First-present bring-up, step 1: capture the device/context off the target (the DX backends:

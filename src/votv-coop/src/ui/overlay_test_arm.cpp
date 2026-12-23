@@ -17,14 +17,14 @@ namespace ui::overlay_test_arm {
 
 void ArmFromEnv() {
     // Autonomous screenshot test: VOTVCOOP_MENU_OPEN=1 starts the menu visible (the
-    // smoke can't press F1). Win32 env read (no CRT getenv -- /W4-clean in a DLL).
+    // smoke can't press its key). Win32 env read (no CRT getenv -- /W4-clean in a DLL).
     char menuEnv[8] = {};
     if (::GetEnvironmentVariableA("VOTVCOOP_MENU_OPEN", menuEnv, sizeof(menuEnv)) > 0 &&
         menuEnv[0] == '1') {
         imgui_overlay::SetVisible(true);
         UE_LOGI("imgui_overlay: VOTVCOOP_MENU_OPEN=1 -- menu starts visible (screenshot test)");
     }
-    // VOTVCOOP_MENU_TAB=<Category>/<Pane> opens the menu on one pane ("Host tools/Items"): the smoke
+    // VOTVCOOP_MENU_TAB=<Category>/<Pane> opens the menu on one pane ("Diagnostics/HUD"): the smoke
     // cannot click a pane either.
     char tabEnv[64] = {};
     if (::GetEnvironmentVariableA("VOTVCOOP_MENU_TAB", tabEnv, sizeof(tabEnv)) > 0) {

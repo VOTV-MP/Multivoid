@@ -2,8 +2,8 @@
 // coffeePower is deliberately excluded: writing it to 100 triggers a post-coffee screen shake in
 // the blueprint.
 //
-// Run from the Players page (one player or everyone) and F1 > Myself (the host alone), and HOST-ONLY through dev_gate like
-// every dev verb: solo or hosting, Restore() applies locally AND broadcasts a RestoreVitals reliable so the
+// Run from the Players page (one player or everyone) and the Tools window (the host alone), and HOST-ONLY through dev_gate
+// like every dev verb: solo or hosting, Restore() applies locally AND broadcasts a RestoreVitals reliable so the
 // other peers refill too. A connected client is refused at the call, and its packet is dropped
 // again at the receiver -- refilling your own vitals in someone else's game is a survival cheat.
 // The echo is safe, since maxing out twice is idempotent.

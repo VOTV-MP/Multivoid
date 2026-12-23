@@ -18,8 +18,7 @@ namespace ui::mod_settings::detail {
 
 inline constexpr const char* kTag = "mod-settings";
 
-// The catalogue context of a section header; a row's label and description are context-free msgids, so a text the F1 menu
-// already carried keeps its translation.
+// The catalogue context of a section header; a row's label and description are context-free msgids.
 inline constexpr const char* kSectionCtx = "settings section";
 
 // The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.

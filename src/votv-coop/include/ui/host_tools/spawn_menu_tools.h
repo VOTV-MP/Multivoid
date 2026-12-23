@@ -24,7 +24,7 @@ void Install();
 // player holds the Sandbox menu. An unread mode offers nothing. Game thread.
 bool OfferedNow();
 
-// What the F1 pane draws. Any thread: the answer is the last one read on the game thread, and asking refreshes it at most
+// What the Tools window draws. Any thread: the answer is the last one read on the game thread, and asking refreshes it at most
 // twice a second.
 struct Panel {
     bool offered = false;

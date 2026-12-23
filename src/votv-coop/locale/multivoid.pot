@@ -17,11 +17,6 @@ msgstr ""
 msgid "%1$.1f of %2$.1f MB"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-#, c-format
-msgid "%1$d of %2$d items"
-msgstr ""
-
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
@@ -45,18 +40,6 @@ msgid "%1$llu player left the game"
 msgid_plural "%1$llu players left the game"
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/ui/cheat_events_pane.cpp
-#, c-format
-msgid "%1$s  |  %2$s"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-#, c-format
-msgid ""
-"%1$s  |  %2$s\n"
-"Can wreck a save: Ctrl+click to trigger."
-msgstr ""
 
 #: src/ui/bug_report_window.cpp
 #, c-format
@@ -101,11 +84,6 @@ msgstr ""
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
-msgstr ""
-
-#: src/ui/f1_search.cpp
-#, c-format
-msgid "%1$s > %2$s: %3$s"
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
@@ -406,11 +384,6 @@ msgstr[1] ""
 msgid "%d direct"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-#, c-format
-msgid "%d items"
-msgstr ""
-
 #: src/ui/ping_marks.cpp
 #, c-format
 msgid "%d m"
@@ -492,11 +465,6 @@ msgstr ""
 msgid "%s (without passwords)"
 msgstr ""
 
-#: src/ui/cheat_player_picker.cpp
-#, c-format
-msgid "%s (you)"
-msgstr ""
-
 #: src/coop/interactables/claim_deny_gate.cpp
 #, c-format
 msgid "%s can't be used now."
@@ -520,26 +488,6 @@ msgstr ""
 #: src/ui/host_session_settings.cpp src/ui/pause_players/pause_players_status.cpp
 #, c-format
 msgid "%u (UDP)"
-msgstr ""
-
-#: src/ui/player_tools_pane.cpp
-msgid "(Unstuck puts you on the nearest safe floor)"
-msgstr ""
-
-#: src/ui/player_tools_pane.cpp
-msgid "(food, sleep and health)"
-msgstr ""
-
-#: src/ui/cheat_entities_pane.cpp
-msgid "(it goes for that player, not for you)"
-msgstr ""
-
-#: src/ui/cheat_entities_pane.cpp
-msgid "(it stalks you; the other players see a harmless copy)"
-msgstr ""
-
-#: src/ui/cheat_entities_pane.cpp
-msgid "(its beam and blast run on the host)"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
@@ -724,16 +672,12 @@ msgstr ""
 msgid "Above or below the name, below hunger and sleep, or in one row with them (numbers only)."
 msgstr ""
 
-#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 msgid "Add"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add or remove"
-msgstr ""
-
-#: src/ui/cheat_economy_pane.cpp
-msgid "Add points"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
@@ -792,10 +736,6 @@ msgstr ""
 msgid "Amber"
 msgstr ""
 
-#: src/ui/cheat_economy_pane.cpp
-msgid "Amount"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "An alien cry, then junk, food and nails are flung across part of the base."
 msgstr ""
@@ -810,10 +750,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "An ariral comes with a toolbox to work on your ATV."
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
@@ -844,16 +780,8 @@ msgstr ""
 msgid "Ariral"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
-msgid "Armed: walk in"
-msgstr ""
-
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Armed: walk in, or press Complete now"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "As a client you see only what the host allows you."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_right.cpp
@@ -925,21 +853,12 @@ msgstr ""
 msgid "Below stats"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Bind"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "Bind puts an event on a key of your keyboard."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Blue"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-#, c-format
-msgid "Bound to %s. Click to rebind, right-click to clear."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -994,7 +913,7 @@ msgstr ""
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr ""
 
@@ -1011,15 +930,11 @@ msgstr ""
 msgid "Chat text size"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
-msgid "Cheats"
-msgstr ""
-
 #: src/ui/game_build_dialog.cpp
 msgid "Check for an update"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr ""
 
@@ -1035,23 +950,11 @@ msgstr ""
 msgid "Clear"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
-msgid "Clear keybind"
-msgstr ""
-
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
-msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "Click to assign a keybind to this event."
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 msgid "Clock"
 msgstr ""
 
@@ -1092,7 +995,7 @@ msgstr ""
 msgid "Colour of names"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Complete now"
 msgstr ""
 
@@ -1240,7 +1143,7 @@ msgstr ""
 msgid "Could not write the report file."
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
+#: src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 msgid "Count"
 msgstr ""
 
@@ -1254,10 +1157,6 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Custom"
-msgstr ""
-
-#: src/ui/cheat_economy_pane.cpp
-msgid "Custom amount"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
@@ -1276,7 +1175,7 @@ msgstr ""
 msgid "Cyan"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Dangerous"
 msgstr ""
 
@@ -1303,10 +1202,6 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Description"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr ""
 
 #: src/ui/link_format.cpp
@@ -1345,10 +1240,6 @@ msgstr ""
 msgid "Easter"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Economy"
-msgstr ""
-
 #: src/ui/chat/chat_bar.cpp
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr ""
@@ -1361,15 +1252,11 @@ msgstr ""
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Entities"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Escape cannot be used here."
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_events.cpp
+#: src/ui/host_tools/host_tools_events.cpp
 msgid "Events"
 msgstr ""
 
@@ -1397,7 +1284,7 @@ msgstr ""
 msgid "Finish saving your other board first."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Fired"
 msgstr ""
 
@@ -1448,12 +1335,8 @@ msgstr[1] ""
 msgid "Forgets your answers, so every server asks you again."
 msgstr ""
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 msgid "Free camera"
-msgstr ""
-
-#: src/ui/player_tools_pane.cpp
-msgid "Free camera: the host has not allowed this."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1534,7 +1417,7 @@ msgstr ""
 msgid "Grey"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr ""
 
@@ -1602,10 +1485,6 @@ msgstr ""
 msgid "Host this game (multiplayer)"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Host tools"
-msgstr ""
-
 #: src/ui/host_session_settings_build.cpp
 msgid "Hosted with"
 msgstr ""
@@ -1654,7 +1533,7 @@ msgstr ""
 msgid "It starts raining."
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
 msgstr ""
 
@@ -1839,10 +1718,6 @@ msgstr ""
 msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
-msgid "Move"
-msgstr ""
-
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Move me"
 msgstr ""
@@ -1901,7 +1776,7 @@ msgstr ""
 msgid "My microphone boost"
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
 msgstr ""
 
@@ -2062,20 +1937,12 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
-msgid "Not active: this key has not been checked against the game's keys."
-msgstr ""
-
 #: src/ui/pause_players/pause_players_right.cpp
 msgid "Not allowed"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Not available right now: the host is not ready for another request"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "Not available right now: the host is not ready for another request."
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
@@ -2119,21 +1986,12 @@ msgstr ""
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr ""
 
-#: src/ui/f1_search.cpp
-msgid "Nothing matches that."
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-#, c-format
-msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -2191,16 +2049,8 @@ msgstr ""
 msgid "Online services: server list, hosting list, relay"
 msgstr ""
 
-#: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
-msgid "Only the host can do this."
-msgstr ""
-
 #: src/coop/config/setting_words.cpp
 msgid "Only the host sleeping"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-msgid "Only the sun's angle; the clock above is what events and the save follow."
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
@@ -2283,10 +2133,6 @@ msgstr ""
 msgid "Pick an event from the list."
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-msgid "Pick an item from the list; a double-click spawns it in front of you."
-msgstr ""
-
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "Pick an item from the list; a double-click spawns it."
 msgstr ""
@@ -2327,10 +2173,6 @@ msgstr ""
 msgid "Player names are hidden by this server"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Player tools"
-msgstr ""
-
 #: src/ui/pause_players/pause_players_button.cpp
 msgid "Players"
 msgstr ""
@@ -2356,15 +2198,6 @@ msgstr ""
 msgid "Points"
 msgstr ""
 
-#: src/ui/cheat_economy_pane.cpp
-#, c-format
-msgid "Points: %d"
-msgstr ""
-
-#: src/ui/cheat_economy_pane.cpp
-msgid "Points: not available yet"
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Port (UDP)"
 msgstr ""
@@ -2377,28 +2210,12 @@ msgstr ""
 msgid "Port to open:"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
-msgid "Position and camera readout"
-msgstr ""
-
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Position readout"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
-msgid "Position readout: the host has not allowed this."
-msgstr ""
-
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Press a key, Esc cancels"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "Press key..."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_nameplates.cpp
@@ -2482,16 +2299,12 @@ msgstr ""
 msgid "Remembered servers"
 msgstr ""
 
-#: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
+#: src/coop/dispatch/event_feed.cpp
 msgid "Remote player"
 msgstr ""
 
-#: src/ui/cheat_economy_pane.cpp src/ui/host_tools/host_tools_world.cpp
+#: src/ui/host_tools/host_tools_world.cpp
 msgid "Remove"
-msgstr ""
-
-#: src/ui/cheat_economy_pane.cpp
-msgid "Remove points"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
@@ -2510,7 +2323,7 @@ msgstr ""
 msgid "Restore everyone's vitals"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 msgid "Restore my vitals"
 msgstr ""
 
@@ -2606,20 +2419,12 @@ msgstr ""
 msgid "Search %d items"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
-msgid "Search events..."
-msgstr ""
-
 #: src/ui/host_tools/host_tools_event_list.cpp
 msgid "Search events: name, category, time"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
+#: src/ui/host_tools/host_tools_item_list.cpp
 msgid "Search items..."
-msgstr ""
-
-#: src/ui/f1_search.cpp
-msgid "Search settings..."
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -2628,15 +2433,6 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Seen before"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Select a category on the left."
-msgstr ""
-
-#: src/ui/cheat_items_pane.cpp
-#, c-format
-msgid "Selected: %s"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
@@ -2679,14 +2475,6 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Set"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-msgid "Set clock"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr ""
 
 #: include/coop/net/master_slots.h
@@ -2844,31 +2632,12 @@ msgstr ""
 msgid "Spawn"
 msgstr ""
 
-#: src/ui/cheat_entities_pane.cpp
-#, c-format
-msgid "Spawn %s in front of me"
-msgstr ""
-
 #: src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 msgid "Spawn at"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-#, c-format
-msgid "Spawn at %s"
-msgstr ""
-
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_creatures.cpp
+#: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Spawn in front of me"
-msgstr ""
-
-#: src/ui/cheat_entities_pane.cpp
-msgid "Spawn killerWisp on a client"
-msgstr ""
-
-#: src/ui/cheat_items_pane.cpp
-#, c-format
-msgid "Spawn menu on its key (%s) in this mode"
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
@@ -2908,10 +2677,6 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-msgid "Sun position"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Switches the red sky on; run it again to switch it off."
 msgstr ""
@@ -2940,7 +2705,7 @@ msgstr ""
 msgid "Teleport"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 msgid "Teleport to the host"
 msgstr ""
 
@@ -3124,10 +2889,6 @@ msgstr ""
 msgid "The connection was lost."
 msgstr ""
 
-#: src/ui/cheat_entities_pane.cpp
-msgid "The creatures are the game's own; every player sees them."
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The device other players' voices play on, while they do not play through the game's sound."
 msgstr ""
@@ -3172,10 +2933,6 @@ msgstr ""
 msgid "The game runs it"
 msgstr ""
 
-#: src/ui/cheat_items_pane.cpp
-msgid "The game's item list is still loading -- it fills a little after the world is up."
-msgstr ""
-
 #: src/ui/host_tools/host_tools_item_list.cpp
 msgid "The game's item list is still loading..."
 msgstr ""
@@ -3190,10 +2947,6 @@ msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
 msgid "The game's own key list could not be read."
-msgstr ""
-
-#: src/ui/cheat_items_pane.cpp
-msgid "The game's spawn menu on its key"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3314,7 +3067,7 @@ msgstr ""
 msgid "The host has no randomness to challenge with."
 msgstr ""
 
-#: src/coop/cheats/cheat_request.cpp src/ui/player_tools_pane.cpp
+#: src/coop/cheats/cheat_request.cpp
 msgid "The host has not allowed cheats."
 msgstr ""
 
@@ -3340,10 +3093,6 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The host kicked you."
-msgstr ""
-
-#: src/ui/player_tools_pane.cpp
-msgid "The host lets players use cheats: Items, Economy and Events are on the left. Each use is a request the host checks and runs."
 msgstr ""
 
 #: src/ui/join_cover.cpp
@@ -3592,10 +3341,6 @@ msgstr ""
 msgid "The world clock is not available yet"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-msgid "The world clock is not available yet -- enter a world."
-msgstr ""
-
 #: src/ui/ban_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
 msgstr ""
@@ -3745,10 +3490,6 @@ msgstr ""
 msgid "Tidy up turns the lines that are not in use into comments."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Time and weather"
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Time speeds up while sleeping"
 msgstr ""
@@ -3797,24 +3538,12 @@ msgstr ""
 msgid "Tools"
 msgstr ""
 
-#: src/ui/player_tools_pane.cpp
-msgid "Tools the host grants"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."
-msgstr ""
-
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp
 msgid "Try again in a moment."
-msgstr ""
-
-#: src/ui/f1_search.cpp
-msgid "Try fewer or shorter words."
 msgstr ""
 
 #: include/coop/commands/command_dispatcher.h
@@ -3852,7 +3581,7 @@ msgstr ""
 msgid "Unlimited"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_myself.cpp src/ui/player_tools_pane.cpp
+#: src/ui/host_tools/host_tools_myself.cpp
 msgid "Unstuck"
 msgstr ""
 
@@ -3898,7 +3627,7 @@ msgstr ""
 msgid "Volume of other players"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Volume unknown"
 msgstr ""
 
@@ -3923,7 +3652,7 @@ msgstr ""
 msgid "Waiting for the host's settings."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Waits for a volume"
 msgstr ""
 
@@ -4266,7 +3995,7 @@ msgstr ""
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr ""
 
@@ -4323,16 +4052,12 @@ msgstr ""
 msgid "could not be read"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-msgid "day"
-msgstr ""
-
 #: src/ui/host_tools/host_tools_event_pane.cpp src/ui/host_tools/host_tools_world.cpp
 #, c-format
 msgid "day %1$d, %2$s"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_list.cpp
+#: src/ui/host_tools/host_tools_event_list.cpp
 #, c-format
 msgid "day %d"
 msgstr ""
@@ -4364,10 +4089,6 @@ msgstr ""
 msgid "food, sleep and health"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-msgid "h"
-msgstr ""
-
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "highest ping %1$d ms  loss %2$d%%"
@@ -4389,10 +4110,6 @@ msgstr ""
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "loss %d%%"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-msgid "m"
 msgstr ""
 
 #: src/ui/link_format.cpp
@@ -4590,11 +4307,6 @@ msgstr ""
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgctxt "f1"
-msgid "x"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp

@@ -124,7 +124,7 @@ void DestroyMirrorActor(void* actor, int32_t idx) {
 }
 
 // The OWNER observer: a member-class actor spawned LOCALLY (native ticker
-// roll or the F1 dev test). Mirror spawns are excluded by the mirror scope.
+// roll or a dev spawn). Mirror spawns are excluded by the mirror scope.
 // GT-only (actor spawning is GT); engine calls are safe here.
 void OnSpawnPost(void* /*self*/, void* /*function*/, void* params) {
     if (!GT::IsGameThread()) return;

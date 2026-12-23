@@ -23,9 +23,8 @@ using ui::scale::S;
 
 // ---- feature controls (each calls a plain function its module exposes) -------
 
-// A local pane touches only this machine: the host's grant (coop/session/local_grants). The panes that write the
-// shared world (items, points, events, weather, the clock, creatures) are the player-facing Host tools
-// (ui/cheat_panes), translated.
+// A local pane touches only this machine: the host's grant (coop/session/local_grants). What writes the shared
+// world (items, points, events, weather, the clock, creatures) is in the Tools window (ui/host_tools), translated.
 constexpr const char* kNotAllowedLine = "The host has not allowed this.";
 
 void RenderStaminaLow() {

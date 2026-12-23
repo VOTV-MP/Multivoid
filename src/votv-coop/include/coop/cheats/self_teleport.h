@@ -1,6 +1,6 @@
 // coop/cheats/self_teleport.h -- moving this machine's OWN body: beside another player, or out of a place it is stuck
 // in. A player's body is its own machine's to place (its pose is what the other peers see), so this writes nothing of
-// the shared world: the "Player tools" panel's Teleport to host (offered only to a player who holds the cheats right)
+// the shared world: the Tools window's Teleport to the host (offered only to a player who holds the cheats right)
 // and Unstuck. The move is the game's own teleport
 // (coop/session/teleport_client::ApplyLocally), onto the NavMesh point nearest the wanted place, so a body is never
 // put inside a wall; the view's pitch and roll are kept. Any thread; the move is posted to the game thread.

@@ -46,7 +46,7 @@ void SetInitialLocal(uint32_t packed);
 // the parse so the harness boot glue stays parse-free.
 void SetInitialLocalFromIniHex(const std::string& hex);
 
-// The local pref (0 = default). Any thread (atomic) -- the F1 picker reads it.
+// The local pref (0 = default). Any thread (atomic).
 uint32_t LocalPacked();
 
 // The `nick_color` row's text for a packed colour: "" for the per-surface defaults (packed 0),

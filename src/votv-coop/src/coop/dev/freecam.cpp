@@ -309,7 +309,7 @@ DWORD WINAPI WheelHookThread(LPVOID) {
     return 0;
 }
 
-// Input/movement driver. Polls HOME (toggle, alongside the F1 menu checkbox), the in-freecam
+// Input/movement driver. Polls HOME (toggle, alongside the Tools window's switch), the in-freecam
 // controls (MMB bring-player), and drives the per-frame MovementTick while active.
 DWORD WINAPI InputDriverThread(LPVOID) {
     bool prevHome = false, prevMmb = false;
@@ -381,12 +381,12 @@ void Init() {
     }
     if (!::coop::config::ResolveFlag(::coop::config_registry::rows::freecam)) {
         UE_LOGI("freecam: HOME toggle off at boot (set [dev] freecam=1 to enable it; the "
-                "F1 menu still toggles freecam under [dev] devkeys)");
+                "Tools window's Myself tab still toggles freecam)");
         return;
     }
     EnsureThreads();  // start HOME polling + movement driver + wheel hook now
     UE_LOGI("freecam: ENABLED at boot (HOME=toggle, WASD/Space/Ctrl=move, Shift=fast, "
-            "wheel=speed, MMB=bring player; also in the F1 menu)");
+            "wheel=speed, MMB=bring player; also in the Tools window)");
 }
 
 void SetActive(bool on) {

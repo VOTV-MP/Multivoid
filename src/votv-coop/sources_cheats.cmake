@@ -1,4 +1,4 @@
-# votv-coop/sources_cheats.cmake -- the cheat tools (src/coop/cheats/, the cheat panes of src/ui/ and
+# votv-coop/sources_cheats.cmake -- the cheat tools (src/coop/cheats/, the Tools window of src/ui/ and
 # their dispatch), one per line.
 #
 # Split from sources.cmake when that list passed the 800-line cap. sources.cmake includes this and
@@ -15,14 +15,8 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/item_catalog.cpp
     src/coop/cheats/item_spawn.cpp
     src/coop/dispatch/event_dispatch_cheat.cpp
-    src/ui/cheat_access_pane.cpp
-    src/ui/cheat_economy_pane.cpp
-    src/ui/cheat_entities_pane.cpp
     src/ui/host_tools/event_binds.cpp
     src/ui/host_tools/event_words.cpp
-    src/ui/cheat_events_pane.cpp
-    src/ui/cheat_items_pane.cpp
-    src/ui/cheat_player_picker.cpp
     src/ui/host_tools/spawn_menu_tools.cpp
     src/ui/host_tools/spawn_menu_guest.cpp
     src/ui/host_tools/spawn_menu_strip.cpp
@@ -38,5 +32,4 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/ui/host_tools/host_tools_myself.cpp
     src/ui/host_tools/host_tools_rows.cpp
     src/ui/host_tools/host_tools_world.cpp
-    src/ui/cheat_world_pane.cpp
 )

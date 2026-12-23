@@ -19,8 +19,8 @@ void SpawnWalker();
 // pending. Game thread.
 void TickFrame();
 
-// With the [dev] mannequin_drill row on (any value but off), add the walker to the host's Entities pane. The
-// pane names no drill module: the dev side adds its own button. Once per session start, idempotent.
+// With the [dev] mannequin_drill row on (any value but off), add the walker to the host's Creatures tab. The
+// tab names no drill module: the dev side adds its own button. Once per session start, idempotent.
 void Install();
 
 // The [dev] mannequin_drill row's baseline phases (`spawn`, `red`), and the one-actor arm `kind` / `kind_exact`

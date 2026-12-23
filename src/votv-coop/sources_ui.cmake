@@ -18,15 +18,12 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/overlay_backend_vk.cpp
     src/ui/overlay_backend_vk_frame.cpp
     src/ui/dev_menu.cpp
-    src/ui/f1_search.cpp
     src/ui/dev_panes.cpp
-    src/ui/player_tools_pane.cpp
     src/ui/ban_window.cpp
     src/ui/bug_report_window.cpp
     src/ui/world_rules_window.cpp
     src/ui/help_marker.cpp
     src/ui/status_label.cpp
-    src/ui/pane_state.cpp
     src/ui/link_format.cpp
     src/ui/native_screen.cpp
     src/ui/native_screen_footer.cpp

@@ -20,7 +20,7 @@ void SetInitialSkin(const std::string& name);
 // The local skin name (game thread -- the Join builder / puppet baseline path).
 const std::string& LocalSkinName();
 
-// Render-thread-safe snapshot for the F1 browser highlight.
+// Render-thread-safe copy of LocalSkinName.
 std::string LocalSkinNameCopy();
 
 // The pristine kel USkeletalMesh of the CURRENT pawn generation (captured

@@ -1,6 +1,6 @@
 // coop/cheats/item_catalog.h -- every prop the game can spawn, read from the game's own data: the list its prop
 // renderer draws icons for (the gamemode's propRenderer Names, the same table the inventory and the spawn menu key
-// their props by), never a list kept here. The cheat panels search it and the host resolves every name a player
+// their props by), never a list kept here. The Tools window's Items tab searches it and the host resolves every name a player
 // asks for against it.
 //
 // The list lives on game objects, so it is read on the game thread and published as an immutable snapshot the render

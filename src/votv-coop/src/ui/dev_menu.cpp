@@ -6,9 +6,6 @@
 #include "l10n/l10n.h"
 
 #include "coop/dev/dev_gate.h"
-#include "coop/dev/f1_search_drill.h"
-#include "coop/dev/f1_tour_drill.h"
-#include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "coop/config/config.h"
 #include "ui/overlay_backend.h"  // Kind() -- the "Graphics API" line
@@ -16,12 +13,9 @@
 #include "ui/status_label.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
-#include "ui/cheat_panes.h"
-#include "ui/f1_search.h"
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -35,74 +29,20 @@ namespace {
 
 using ui::scale::S;
 
-// One control in the content pane. `render` draws its own ImGui widget(s) so an
-// item can be a button, a checkbox reflecting live state, a slider, etc. `dev`
-// hides it unless the dev switch is on.
-struct Item { void (*render)(); bool dev; };
+// A sub-category draws its panes in order: each function draws its own ImGui widgets, so a pane can be a
+// button, a checkbox reflecting live state, a slider, etc.
+struct Sub  { const char* name; std::vector<void (*)()> panes; };
+struct Cat  { const char* name; std::vector<Sub> subs; };
 
-// Who a category or a sub is offered to: a ROLE gate, not a dev gate. Any: everyone. Authority: the host or a solo
-// game -- whoever writes the world (Host tools). Client: a player in someone else's game (Player tools). ClientCheats: a
-// client whose host lets players use the cheat tools. The host's and a solo player's view never holds a client's gate, so
-// the two cheat panels are never on screen together.
-enum class Gate : uint8_t { Any, Authority, Client, ClientCheats };
-
-struct Sub  { const char* name; std::vector<Item> items; bool dev; Gate gate = Gate::Any; };
-struct Cat  { const char* name; std::vector<Sub> subs;  bool dev; Gate gate = Gate::Any; };
-
-// What this peer is, read once per frame and asked of every gate.
-struct Viewer { bool dev, authority, client, clientCheats; };
-
-bool Offered(Gate g, const Viewer& v) {
-    switch (g) {
-        case Gate::Any: return true;
-        case Gate::Authority: return v.authority;
-        case Gate::Client: return v.client;
-        case Gate::ClientCheats: return v.clientCheats;
-    }
-    return false;
-}
-
-bool Offered(const Cat& c, const Viewer& v) { return (!c.dev || v.dev) && Offered(c.gate, v); }
-bool Offered(const Sub& sub, const Viewer& v) { return (!sub.dev || v.dev) && Offered(sub.gate, v); }
-
-bool SameViewer(const Viewer& a, const Viewer& b) {
-    return a.dev == b.dev && a.authority == b.authority && a.client == b.client && a.clientCheats == b.clientCheats;
-}
-
-// ---- the strict nested taxonomy (refined as features land) -------------------
-// A player entry's name is marked for translation and shown translated (the drawer's Name below); a
-// developer entry's name stays English. Either way the name itself is the selection key RequestSelect
-// compares and the widget's id, so neither ever depends on the language.
-// Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
-// events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
-// and the developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept
-// rule.
+// ---- the strict nested taxonomy ----------------------------------------------
+// Every entry is a developer's and its name is English. The name is the selection key RequestSelect
+// compares and the widget's id. There is no catch-all category, per the folder-concept rule.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
-        // The host's tools (and a solo player's): the panes that write the shared world. Not a dev category: the host
-        // sees it with no switch. A client never sees this category.
-        { L10N_MARK("Host tools"), {
-            { L10N_MARK("Items"),     { { &ui::cheat_panes::RenderItems, false } }, false },
-            { L10N_MARK("Economy"),   { { &ui::cheat_panes::RenderEconomy, false } }, false },
-            { L10N_MARK("Events"),    { { &ui::cheat_panes::RenderEvents, false } }, false },
-            { L10N_MARK("Entities"),  { { &ui::cheat_panes::RenderEntities, false } }, false },
-            { L10N_MARK("Time and weather"), { { &ui::cheat_panes::RenderWorld, false } }, false },
-            { L10N_MARK("Myself"),    { { &ui::cheat_panes::RenderMyself, false } }, false },
-        }, false, Gate::Authority },
-        // A client's tools: its own body and the local tools the host grants always; the same Items, Economy and
-        // Events panes as the host's when the host lets players use cheats (each use is a request the host runs).
-        { L10N_MARK("Player tools"), {
-            { L10N_MARK("Myself"),    { { &ui::cheat_panes::RenderMyself, false } }, false },
-            { L10N_MARK("Items"),     { { &ui::cheat_panes::RenderItems, false } }, false, Gate::ClientCheats },
-            { L10N_MARK("Economy"),   { { &ui::cheat_panes::RenderEconomy, false } }, false, Gate::ClientCheats },
-            { L10N_MARK("Events"),    { { &ui::cheat_panes::RenderEvents, false } }, false, Gate::ClientCheats },
-        }, false, Gate::Client },
-        // The developer's diagnostics: hidden unless the dev keys are on, and last, so the pages a player uses come
-        // first. A developer sub inside a player category is last in its category.
         { "Diagnostics", {
-            { "Vitals", { { &ui::dev_panes::RenderStaminaLow, true } }, true },
-            { "HUD",    { { &ui::dev_panes::RenderObjectOverlay, true }, { &ui::dev_panes::RenderRagdollBones, true } }, true },
-        }, true },
+            { "Vitals", { &ui::dev_panes::RenderStaminaLow } },
+            { "HUD",    { &ui::dev_panes::RenderObjectOverlay, &ui::dev_panes::RenderRagdollBones } },
+        } },
     };
     return kTree;
 }
@@ -119,30 +59,9 @@ std::atomic<bool> g_wantSelect{false};
 // frame's text was looked up.
 std::atomic<uint32_t> g_drawn{0};
 
-// The panes the last frame's viewer is offered, for OfferedPanes. Render thread only. Rebuilt when the viewer
-// changes (a role change, not every frame); the developer's own entries are left out of it.
-std::vector<PaneRef> g_offered;
-Viewer               g_offeredFor{};
-bool                 g_offeredValid = false;
-unsigned             g_offeredGen = 0;   // changes with g_offered: the search's cached rows are only good for one
-
-void RefreshOffered(const Viewer& v, const std::vector<Cat>& tree) {
-    if (g_offeredValid && SameViewer(v, g_offeredFor)) return;
-    ++g_offeredGen;
-    g_offered.clear();
-    for (const auto& cat : tree) {
-        if (cat.dev || !Offered(cat, v)) continue;
-        for (const auto& sub : cat.subs)
-            if (!sub.dev && Offered(sub, v)) g_offered.push_back({cat.name, sub.name});
-    }
-    g_offeredFor = v;
-    g_offeredValid = true;
-}
-
-// What the tree shows for an entry: a player entry translated, a developer entry as it is, with "(dev)" after it,
-// so the word carries the mark and the violet only repeats it (palette kDevText).
-const char* Name(const char* name, bool dev) {
-    if (!dev) return l10n::T(name);
+// What the tree shows for an entry: its name with "(dev)" after it, so the word carries the mark and the
+// violet only repeats it (palette kDevText).
+const char* Name(const char* name) {
     // Two buffers in turn: the content header asks for a category's and a sub's name in one call.
     static thread_local char buf[2][96];
     static thread_local int next = 0;
@@ -162,18 +81,17 @@ void DevToolLine() {
 }
 
 // The tree: category bars with their subs under them.
-void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
+void DrawNavTree(const std::vector<Cat>& tree) {
     bool firstCat = true;
     for (const auto& cat : tree) {
-        if (!Offered(cat, viewer)) continue;
         if (!firstCat) ImGui::Spacing();
         firstCat = false;
-        ImGui::PushStyleColor(ImGuiCol_Header,        cat.dev ? ui::palette::kDevBar : ui::palette::kNavBar);
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, cat.dev ? ui::palette::kDevBarHover : ui::palette::kNavBarHover);
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  cat.dev ? ui::palette::kDevBarActive : ui::palette::kNavBarActive);
-        ImGui::PushStyleColor(ImGuiCol_Text,          cat.dev ? ui::palette::kDevText : ui::palette::kAccentText);
+        ImGui::PushStyleColor(ImGuiCol_Header,        ui::palette::kDevBar);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ui::palette::kDevBarHover);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ui::palette::kDevBarActive);
+        ImGui::PushStyleColor(ImGuiCol_Text,          ui::palette::kDevText);
         ImGui::PushID(&cat);   // two entries may share a name (a category and a sub), never an id
-        const bool open = ImGui::TreeNodeEx(l10n::Label(Name(cat.name, cat.dev), cat.name),
+        const bool open = ImGui::TreeNodeEx(l10n::Label(Name(cat.name), cat.name),
             ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen |
             ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen);
         ImGui::PopID();
@@ -181,24 +99,21 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
         if (!open) continue;
         ImGui::Indent(S(14.0f));
         for (const auto& sub : cat.subs) {
-            if (!Offered(sub, viewer)) continue;
             const bool selected = (g_selSub == &sub);
             ImGui::PushID(&sub);
-            const bool devEntry = sub.dev || cat.dev;
-            if (devEntry) ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kDevText);
-            if (ImGui::Selectable(l10n::Label(Name(sub.name, sub.dev), sub.name), selected)) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kDevText);
+            if (ImGui::Selectable(l10n::Label(Name(sub.name), sub.name), selected)) {
                 g_selCat = &cat;
                 g_selSub = &sub;
             }
-            if (devEntry) ImGui::PopStyleColor();
+            ImGui::PopStyleColor();
             ImGui::PopID();
         }
         ImGui::Unindent(S(14.0f));
     }
 }
 
-// Dev switch, read ONCE at boot by Init() (off the render thread). devMode=false
-// -> only non-dev (Player tools, Host tools) show; the menu itself is always available.
+// Dev switch, read ONCE at boot by Init() (off the render thread). DevMode false: the tree is empty.
 bool g_devMode = false;
 
 // The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
@@ -291,66 +206,40 @@ void RequestSelect(const char* category, const char* sub) {
     g_wantSelect.store(true, std::memory_order_release);
 }
 
-void OfferedPanes(std::vector<PaneRef>& out) { out = g_offered; }
-
 void Render() {
     const bool devMode = DevMode();
-    const bool authority = ::coop::dev_gate::Allowed();   // the host or a solo game (lock-free, render-thread safe)
-    // A client's cheats right, read once for the frame and handed to the panes: the bit the host sends, which holds
-    // its setting and its answer for this player. A gate on the UI only: the host judges every request again.
-    ui::cheat_panes::CheatFrame cheats;
-    if (!authority)
-        cheats.mayCheat = ::coop::session::local_grants::Has(::coop::permissions::grants::Projected::Cheats);
-    ui::cheat_panes::SetCheatFrame(cheats);
-    const Viewer viewer{devMode, authority, !authority, cheats.mayCheat};
     const auto& tree = Tree();
-    RefreshOffered(viewer, tree);
 
     if (g_wantSelect.exchange(false, std::memory_order_acq_rel)) {
-        bool taken = false;
         for (const auto& cat : tree) {
-            if (g_wantCat != cat.name || !Offered(cat, viewer)) continue;
+            if (g_wantCat != cat.name) continue;
             for (const auto& sub : cat.subs) {
-                if (g_wantSub != sub.name || !Offered(sub, viewer)) continue;
+                if (g_wantSub != sub.name) continue;
                 g_selCat = &cat;
                 g_selSub = &sub;
-                taken = true;
             }
         }
-        // The pane asked for is not offered now (the role changed after the click): its anchor can never be drawn.
-        if (!taken) ui::f1_search::Cancel();
     }
 
-    // A gated selection must not linger after the role drops (session stop, becoming a client, the host turning the
-    // cheats off): reset the pane back to the picker.
-    if (g_selCat && (!Offered(*g_selCat, viewer) || (g_selSub && !Offered(*g_selSub, viewer)))) {
+    // A pane is drawn only under the dev switch: a selection does not outlive it.
+    if (!devMode) {
         g_selCat = nullptr;
         g_selSub = nullptr;
     }
 
     PlaceWindow();
-    const bool windowOpen = ImGui::Begin("VOTV Coop  -  Menu (F1)", nullptr, ImGuiWindowFlags_NoCollapse);
+    const bool windowOpen = ImGui::Begin("VOTV Coop  -  Developer menu", nullptr, ImGuiWindowFlags_NoCollapse);
     NoteWindow();
     if (!windowOpen) {
         ImGui::End();
         return;
     }
 
-    // Left: nav tree. A major category renders as a FRAMED, accent-coloured section
-    // bar (solid slate frame + light-blue label + taller row) so it clearly outranks
-    // its plain, indented sub-category items below. NoTreePushOnOpen -> we own the
-    // child indent explicitly (no TreePop bookkeeping).
-    // The search box heads the column; while it holds text its results stand in for the tree.
+    // Left: nav tree. A category renders as a FRAMED section bar (solid frame + taller row) so it clearly
+    // outranks its plain, indented sub-category items below. NoTreePushOnOpen -> we own the child indent
+    // explicitly (no TreePop bookkeeping).
     ImGui::BeginChild("##nav", ImVec2(S(185.f), 0), ImGuiChildFlags_Borders);
-    if (ui::f1_search::DrawBox()) {
-        ImGui::Spacing();
-        ui::f1_search::DrawResults(g_offered, g_offeredGen);
-    } else {
-        ImGui::Spacing();
-        const Sub* const before = g_selSub;
-        DrawNavTree(tree, viewer);
-        if (g_selSub != before) ui::f1_search::Cancel();   // a manual choice drops an anchor a result had armed
-    }
+    if (devMode) DrawNavTree(tree);
     ImGui::EndChild();
 
     ImGui::SameLine();
@@ -359,62 +248,28 @@ void Render() {
     // The pane's text wraps to the pane instead of running past its edge, and a row of controls wider than the pane
     // scrolls sideways: a line of this pane is never cut off with no way to read it.
     ImGui::BeginChild("##content", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
-    const char* drawnCat = nullptr;
-    const char* drawnSub = nullptr;
     if (g_selCat && g_selSub) {
-        ImGui::TextDisabled("%s  >  %s", Name(g_selCat->name, g_selCat->dev), Name(g_selSub->name, g_selSub->dev));
+        ImGui::TextDisabled("%s  >  %s", Name(g_selCat->name), Name(g_selSub->name));
         ImGui::Separator();
-        int shown = 0;
         ImGui::PushTextWrapPos(0.0f);
-        // A developer page says so at its top; a developer control inside a player page gets the same line above the
-        // first one, set apart by a separator.
-        const bool devPage = g_selCat->dev || g_selSub->dev;
-        if (devPage) DevToolLine();
-        bool devLineDrawn = devPage;
-        for (const auto& it : g_selSub->items) {
-            if (it.dev && !devMode) continue;
-            if (it.dev && !devLineDrawn && it.render) {
-                if (shown > 0) ImGui::Separator();
-                DevToolLine();
-                devLineDrawn = true;
-            }
-            if (it.render) { it.render(); ++shown; }
-        }
+        DevToolLine();
+        for (const auto pane : g_selSub->panes) pane();
         ImGui::PopTextWrapPos();
-        if (::coop::dev::f1_tour_drill::Armed())
-            ::coop::dev::f1_tour_drill::NotePaneDrawn(ImGui::GetScrollMaxX(), ImGui::GetFrameHeight());
         const uint32_t cat = static_cast<uint32_t>(g_selCat - tree.data());
         const uint32_t sub = static_cast<uint32_t>(g_selSub - g_selCat->subs.data());
         g_drawn.store(((cat + 1) << 16) | (sub + 1), std::memory_order_release);
-        drawnCat = g_selCat->name;
-        drawnSub = g_selSub->name;
     } else {
-        ImGui::TextDisabled("%s", l10n::T("Select a category on the left."));
-        // Which graphics API this session is running on (the overlay knows
-        // because it renders through it). Answers "why does X look/behave
-        // different for me" without asking the user to dig through logs.
-        {
-            // The menu draws only once the overlay is up, after a seam selected the RHI.
-            const char* rhi = ui::overlay_backend::Kind();
-            char line[256];
-            l10n::Fmt(line, sizeof(line), l10n::T("Graphics API: %s"), rhi ? rhi : "?");
-            ImGui::Spacing();
-            ImGui::TextDisabled("%s", line);
-        }
-        if (!devMode) {
-            ImGui::Spacing();
-            if (g_devMode && !::coop::dev_gate::Allowed())
-                ImGui::TextWrapped("%s", l10n::T("As a client you see only what the host allows you."));
-            else
-                ImGui::TextWrapped("%s", l10n::T("Developer tools are hidden. They are meant for people working on the mod."));
-        }
+        // Which graphics API this session is running on (the overlay knows because it renders through it).
+        // Answers "why does X look/behave different for me" without digging through logs. The menu draws
+        // only once the overlay is up, after a seam selected the RHI.
+        const char* rhi = ui::overlay_backend::Kind();
+        char line[256];
+        l10n::Fmt(line, sizeof(line), l10n::T("Graphics API: %s"), rhi ? rhi : "?");
+        ImGui::TextDisabled("%s", line);
     }
     ImGui::EndChild();
 
     ImGui::End();
-    ui::f1_search::EndFrame(drawnCat, drawnSub);
-    ::coop::dev::f1_tour_drill::Tick();
-    ::coop::dev::f1_search_drill::Tick();
 }
 
 }  // namespace ui::dev_menu

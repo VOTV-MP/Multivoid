@@ -18,8 +18,6 @@
 
 #include "coop/dev/connwords_drill.h"
 #include "coop/dev/dependency_dump.h"
-#include "coop/dev/f1_search_drill.h"
-#include "coop/dev/f1_tour_drill.h"
 #include "coop/dev/hint_feed_drill.h"
 #include "coop/dev/join_cover_drill.h"
 #include "coop/dev/flashlight_setup.h"
@@ -58,8 +56,6 @@ extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {
     UE_LOGI("rig: READY %s", milestone);
-    coop::dev::f1_tour_drill::OnMilestone(milestone);
-    coop::dev::f1_search_drill::OnMilestone(milestone);
     coop::dev::dependency_dump::OnMilestone(milestone);
     coop::dev::flashlight_setup::OnMilestone(milestone);
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
@@ -84,8 +80,6 @@ inline void Say(const char* milestone) {
 }
 inline void Say(const char* milestone, int slot) {
     UE_LOGI("rig: READY %s slot=%d", milestone, slot);
-    coop::dev::f1_tour_drill::OnMilestone(milestone);
-    coop::dev::f1_search_drill::OnMilestone(milestone);
     coop::dev::dependency_dump::OnMilestone(milestone);
     coop::dev::flashlight_setup::OnMilestone(milestone);
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);

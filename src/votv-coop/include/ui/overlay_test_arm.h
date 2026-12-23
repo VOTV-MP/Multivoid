@@ -1,5 +1,5 @@
 // ui/overlay_test_arm.h -- TEST-ONLY env-var arming of the overlay's own surfaces, for the screenshots
-// an autonomous run cannot key: VOTVCOOP_MENU_OPEN=1 (the F1 menu) and MENU_TAB=<Category>/<Pane> (the menu
+// an autonomous run cannot key: VOTVCOOP_MENU_OPEN=1 (the developer menu) and MENU_TAB=<Category>/<Pane> (the menu
 // on one pane). Each is inert unless set, so a normal player boot does nothing here. The variables that do
 // what a click in the multiplayer menu does are harness/browser_click_arm's.
 //

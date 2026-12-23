@@ -161,7 +161,7 @@ void SpawnNpcOnFirstClient(const wchar_t* className) {
 void PostSpawnKerfur() {
     // Strict client lockout: a client-side spawn is LOCAL-ONLY (host-auth NPC
     // pipeline never registers it) -- a ghost entity + a cheat (coop::dev_gate).
-    // Gating here covers both entries: the F1 menu button and the autonomous
+    // Gating here covers both entries: the Tools window's button and the autonomous
     // file trigger.
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("spawn_npc: REFUSED -- dev features are disabled while connected as a client");
@@ -173,7 +173,7 @@ void PostSpawnKerfur() {
 }
 
 // Generic dev test-spawn of an allowlisted class in front of the host player.
-// THE reliable way to test a new npc_sync allowlist entry: F1 EVENTS are a poor
+// THE reliable way to test a new npc_sync allowlist entry: the game's EVENTS are a poor
 // test (wisps only arms an overlap box; ventCrawler's eventer spawn uses
 // EX_CallMath -> bypasses our ProcessEvent interceptor + lands ~10 m away in a
 // vent). This Call->reflection::CallFunction->ProcessEvent path re-enters the
@@ -227,7 +227,7 @@ void SpawnGeomOcta()    { PostSpawnClass(P::name::NpcClass_GeomOcta); }
 // OWNER-ENTITY test: eyer_C is NOT in the npc allowlist by design -- the
 // interceptor passes the spawn through and owner_entity_sync's own BeginDeferred
 // POST observer catches it as a LOCALLY-OWNED entity + announces it to peers
-// (the per-peer-owned + cross-peer-visible lane). Spawning it here is the F1
+// (the per-peer-owned + cross-peer-visible lane). Spawning it here is the
 // end-to-end test of that lane.
 void SpawnEyer()        { PostSpawnClass(L"eyer_C"); }
 
@@ -247,7 +247,7 @@ void Init() {
         (::GetEnvironmentVariableW(L"VOTVCOOP_SPAWN_TRIGGER", probe, 8) > 0);
     if (!wantWatch) {
         UE_LOGI("spawn_npc: file watcher off (no VOTVCOOP_SPAWN_TRIGGER) -- "
-                "spawn via the F1 menu (Host tools > Entities)");
+                "spawn via the Tools window (Creatures)");
         return;
     }
     if (!::coop::config::MasterEnabled()) {

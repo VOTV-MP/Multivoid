@@ -2,10 +2,10 @@
 // are UMG widgets on the viewport (ui/voice_lines, ui/net_stats_panel, ui/nameplate_widget and ui/nameplate_bubble) or
 // rows of the game's own hint feed (coop/notice/hint_feed).
 //
-// A presentation surface on ui::imgui_overlay, like the F1 menu -- but PASSIVE:
+// A presentation surface on ui::imgui_overlay, like the developer menu -- but PASSIVE:
 // it draws whenever there is something to show, without taking the cursor or
 // swallowing input (so the player keeps playing while it overlays). The
-// overlay's interactive surfaces (F1 menu, server browser, ...) draw ON TOP of this.
+// overlay's interactive surfaces (developer menu, server browser, ...) draw ON TOP of this.
 //
 // Principle 7: pure presentation. The facts come from game-thread snapshots, such as
 // coop::dev::object_overlay's (projected world-object debug labels, dev-toggled).
