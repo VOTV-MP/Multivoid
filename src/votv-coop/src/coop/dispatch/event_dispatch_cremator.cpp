@@ -89,7 +89,7 @@ bool HandleCrematorEvent(net::Session& session,
         net::CrematorHitPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         // The trust boundary: two verbs, and the key is bounded by the wire. The host sends an empty key for an ignite alone (a
-        // fire's; cremator_hit::Deliver refuses it for a damage), so a damage that arrives with none is not the host's.
+        // fire's or a creature's; cremator_hit::Deliver refuses it for a damage), so a damage that arrives with none is not the host's.
         if (p.verb != net::kCrematorHitVerbDamage && p.verb != net::kCrematorHitVerbIgnite) {
             UE_LOGW("event_feed: CrematorHit verb=%u out of range -- dropping", static_cast<unsigned>(p.verb));
             break;

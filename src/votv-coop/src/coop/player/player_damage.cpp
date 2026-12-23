@@ -143,9 +143,9 @@ constexpr int kIgniteTag = 0x49474E54;  // 'IGNT'
 bool g_igniteWatchDone = false;
 std::atomic<uint32_t> g_igniteCanceled{0};
 
-// HOST: a cancelled addDamage or ignite whose caller is a cremator, or an ignite whose caller is a fire's flammable component,
-// is the host's hit on a peer, delivered to that peer's machine as a CrematorHit (defined with the hit verbs below). True when the
-// caller is one of the two.
+// HOST: a cancelled addDamage or ignite whose caller is a cremator, or an ignite whose caller is a fire's flammable component
+// or a parked creature, is the host's hit on a peer, delivered to that peer's machine as a CrematorHit (defined with the hit
+// verbs below). True when the caller is one of the three.
 bool DeliverMachineHit(const sg::Call& c, uint8_t verb);
 
 sg::Verdict OnIgnitePre(const sg::Call& c) {
@@ -272,9 +272,10 @@ bool FirstUnkeyed(void* cremator) {
     return true;
 }
 
-// HOST: the cremator's hit on a puppet, and a fire's. The machine's ubergraph calls addDamage and ignite on the player it burns
-// (its tick, once a second per collected actor), so the caller of the cancelled call is the cremator; a fire's spread calls
-// ignite on the puppet from the flammable component, which is MTA's server setting an element on fire and telling its owner
+// HOST: the cremator's hit on a puppet, a fire's, and a burning creature's. The machine's ubergraph calls addDamage and ignite
+// on the player it burns (its tick, once a second per collected actor), so the caller of the cancelled call is the cremator; a
+// fire's spread calls ignite on the puppet from the flammable component, and a parked creature's graph calls it on what is near
+// (the burning wisp). Both are MTA's server setting an element on fire and telling its owner
 // (CStaticFunctionDefinitions.cpp:970, CElementRPCs.cpp:861). Its owner's
 // machine applies the hit to its own player (coop/player/cremator_hit): the health is the owner's as in MTA
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CNetAPI.cpp:1189, applied at CClientGame.cpp:4543), the hit
@@ -296,16 +297,19 @@ bool DeliverMachineHit(const sg::Call& c, uint8_t verb) {
         }
         return false;
     }
-    // A fire lights a puppet by its flammable's own `ignite` on it (the spread), so an ignite whose caller is the component is the
-    // host's fire reaching the body: the same word to the owner, with no cremator's key (its apply never reads one for an ignite).
+    // A fire lights a puppet by its flammable's own `ignite` on it (the spread), and a parked creature by its own call: an ignite
+    // from either is the host's fire reaching the body, the same word to the owner, with no cremator's key (its apply never
+    // reads one for an ignite).
     const bool cremator = ue_wrap::cremator::IsCremator(c.callerObject);
     const bool fire = !cremator && verb == coop::net::kCrematorHitVerbIgnite && ue_wrap::prop::IsFlammableComponent(c.callerObject);
-    if (!cremator && !fire) return false;
+    const bool creature = !cremator && !fire && verb == coop::net::kCrematorHitVerbIgnite &&
+                          coop::creature_hit::IsDelivered(c.callerObject);
+    if (!cremator && !fire && !creature) return false;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return true;
     static const bool sOff = coop::config::ResolveFlag(coop::config_registry::rows::cremator_hit_off);
     static const bool sFireOff = coop::config::ResolveFlag(coop::config_registry::rows::fire_player_off);
-    if (fire ? sFireOff : sOff) {
+    if (fire ? sFireOff : cremator && sOff) {
         static bool sOffSaid[2] = {};
         bool& said = sOffSaid[fire ? 1 : 0];
         if (!said) {
@@ -333,7 +337,8 @@ bool DeliverMachineHit(const sg::Call& c, uint8_t verb) {
     if (!coop::cremator_hit::Deliver(*s, slot, key, verb, seconds)) return true;   // Deliver says and counts it
     if (fire) g_fireDelivered.fetch_add(1, std::memory_order_relaxed);
     void* const cls = R::ClassOf(c.callerObject);
-    if (FirstSent(cls, verb)) {
+    // The high bit keeps this kind's verbs apart from PlayerHit's in the seen list: a creature can send both.
+    if (FirstSent(cls, static_cast<uint8_t>(0x80 | verb))) {
         const std::wstring caller = c.callerFunction ? R::ToString(R::NameOf(c.callerFunction)) : L"none";
         UE_LOGI("player_damage: a %ls's hit on a puppet is delivered to its owner (verb=%s slot=%u key='%ls' caller=%ls)",
                 R::ClassNameOf(c.callerObject).c_str(), verb == coop::net::kCrematorHitVerbIgnite ? "ignite" : "damage",

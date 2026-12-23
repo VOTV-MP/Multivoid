@@ -218,9 +218,9 @@ peer's puppet the same way: fire and the other status effects tick it from the b
 graph, and a puppet set alight by a fire only this machine shows burned on and shook this
 machine's camera once a second. The body's own ignite is refused on a puppet too, the one way a
 fire sets a player alight: its burn loop turns this machine's view and plays its pain sound every
-second, and only its own tick, which a puppet does not run, would put it out. The fire is not yet
-a shared hazard: the owner does not burn from a fire only another machine shows, until fire itself
-is host-authored world state. A burning owner's flame is shown: its burning time rides the pose
+second, and only its own tick, which a puppet does not run, would put it out. The host's fire and a
+burning wisp reaching the puppet send the owner the ignite (`CrematorHit`); a fire only another client
+shows burns nobody, until fire is host-authored. A burning owner's flame is shown: its time rides the pose
 stream as a display bit, and the puppet switches the body's own flame on and off, nothing else. A
 peer that joins sees it from the next pose, since the bit is level, not an edge.
 

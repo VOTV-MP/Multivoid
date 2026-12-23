@@ -544,7 +544,7 @@ removed from its author's hand -- and a joiner gets every box's count at its wor
 | `CrematorState`, `CargoLiftState` | the host to all | a cremator's key and its lever run: on or off; a cargo lift's key and its direction |
 | `CrematorIntent`, `CargoLiftIntent` | a client to the host | a cremator's key and the state the press wants: the handle was pressed; a cargo lift's key and the direction its press wants |
 | `CrematorFuel` | the host to all, every cremator to a joiner | a cremator's key, fuel, valve and nozzle, on the machine's own `updPour`, `pourOut` and burning tick (a can its pour filled is its own record) |
-| `CrematorHit` | the host to the victim | a cremator's key and a hit on that peer's player: damage, or an ignite with its seconds |
+| `CrematorHit` | the host to the victim | a hit on that peer's player: damage with a cremator's key, or an ignite with its seconds (a fire's and a burning wisp's have no key) |
 | `KeypadState` | the host to all | a verb the host's keypad ran, or the state a chain settled on: the buffer, the verdict, the set-new-code mode, the password, and whether the chain handed the verdict on |
 | `KeypadIntent` | a client to the host | a keypad's key and the entry: a digit, a submit, a cancel, a keycard's verdict, a reset |
 | `PowerControlState` | a client to the host; the host to all | the breakers a press flipped; the breakers, the lockout, a lever's click and each slot's last press taken |
