@@ -8,6 +8,7 @@
 #include "ui/native_dialog.h"
 
 #include "coop/dev/native_dialog_drill.h"   // the drill's red-arm seam
+#include "coop/dev/report_window_drill.h"   // another drill's red-arm seam
 #include "coop/text/utf8_codec.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
@@ -180,6 +181,13 @@ size_t ButtonOf(const std::vector<Button>& b, Role want) {
 void OnKey(SF::Key key) {
     if (!g_active) return;
     if (key == SF::Key::Confirm && !g_cur.spec.enterAnswers) return;
+    // The report_window_drill's red arm: Enter goes to the Aside button, when the dialog has one.
+    if (key == SF::Key::Confirm && coop::dev::report_window_drill::Disabled(coop::dev::report_window_drill::Fix::AsideUnkeyed))
+        for (size_t a = 0; a < g_cur.spec.buttons.size(); ++a)
+            if (g_cur.spec.buttons[a].role == Role::Aside) {
+                Answer(a);
+                return;
+            }
     const size_t i = ButtonOf(g_cur.spec.buttons, key == SF::Key::Back ? Role::Back : Role::Confirm);
     if (i < g_cur.spec.buttons.size()) Answer(i);
 }

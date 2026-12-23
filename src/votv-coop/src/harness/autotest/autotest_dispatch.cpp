@@ -23,6 +23,7 @@
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
 #include "coop/dev/native_dialog_drill.h"
+#include "coop/dev/report_window_drill.h"
 #include "coop/dev/settings_check_drill.h"
 #include "coop/dev/generator_drill.h"
 #include "coop/dev/item_contents_drill.h"
@@ -364,6 +365,9 @@ void SpawnMenuDrills() {
     // The native dialog kit's drill: a solo peer at the main menu opens each dialog, answers it by click and by key, then
     // loads the save and travels back to the menu with a dialog open.
     SpawnIfEnum(coop::config_registry::rows::native_dialog_drill, "native dialog drill", &coop::dev::native_dialog_drill::Thread,
+                coop::net::Role::Client);
+    // The report window's drill: a solo peer at the main menu opens it, types, saves and answers Could not connect.
+    SpawnIfEnum(coop::config_registry::rows::report_window_drill, "report window drill", &coop::dev::report_window_drill::Thread,
                 coop::net::Role::Client);
     // The Settings file dialog's drill: a solo peer at the main menu reviews a file the drill writes and answers the dialog.
     SpawnIfEnum(coop::config_registry::rows::settings_check_drill, "settings check drill", &coop::dev::settings_check_drill::Thread,

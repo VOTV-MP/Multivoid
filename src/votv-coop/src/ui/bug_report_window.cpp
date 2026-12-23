@@ -7,6 +7,7 @@
 
 #include "coop/bug_report/report_bundle.h"
 #include "coop/bug_report/report_core.h"
+#include "coop/dev/report_window_drill.h"   // the drill's red-arm seam
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/native_dialog.h"
@@ -197,11 +198,14 @@ void OnClicked(void* button, void*) {
 }
 
 // Enter writes a new line while a box of several lines holds the keyboard. Any other Enter is taken and does nothing, so it
-// never presses what stands under the window.
+// never presses what stands under the window. The report_window_drill's red arms take every Enter or let every one through.
 // The question comes from the window procedure, outside any dispatch: without the hold its engine call would first run the
 // posted tasks, one of which may put another dialog up, and this Enter would answer that one.
 bool EnterPasses() {
     const ue_wrap::game_thread::DrainHold hold;
+    namespace RWD = coop::dev::report_window_drill;
+    if (RWD::Disabled(RWD::Fix::EnterPasses)) return false;
+    if (RWD::Disabled(RWD::Fix::EnterOnlyToBoxes)) return true;
     return g_open && g_root.Alive() && (TF::Focused(g_happened) || TF::Focused(g_expected));
 }
 
@@ -212,7 +216,9 @@ void OnKey(SF::Key key) {
     TF::Blur(g_happened);
     TF::Blur(g_expected);
     TF::Blur(g_contact);
-    if (!typing) Close("escape");
+    // The report_window_drill's red arm closes without asking whether a box held the keyboard.
+    namespace RWD = coop::dev::report_window_drill;
+    if (!typing || RWD::Disabled(RWD::Fix::EscapeTaken)) Close("escape");
 }
 
 // ---- closing ----

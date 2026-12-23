@@ -1,6 +1,7 @@
 // coop/dev/bug_report_drill.cpp -- see coop/dev/bug_report_drill.h.
 
 #include "coop/dev/bug_report_drill.h"
+#include "report_zip.h"
 
 #include "coop/bug_report/report_bundle.h"
 #include "coop/comms/chat_log.h"
@@ -19,7 +20,6 @@
 
 #include "ue_wrap/core/log.h"
 
-#include "miniz.h"
 #include <nlohmann/json.hpp>
 
 #include <chrono>
@@ -33,6 +33,7 @@ namespace coop::dev::bug_report_drill {
 namespace {
 
 namespace BR = coop::bug_report;
+namespace RZ = coop::dev::report_zip;
 
 enum class Mode : uint8_t { Off, On, Red, Names, NamesRed };
 
@@ -79,60 +80,20 @@ bool ClientReady(coop::net::Session& s) {
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
-bool ReadWhole(const std::wstring& path, std::string& out) {
-    FILE* f = nullptr;
-    if (::_wfopen_s(&f, path.c_str(), L"rb") != 0 || !f) return false;
-    bool ok = std::fseek(f, 0, SEEK_END) == 0;
-    const long size = ok ? std::ftell(f) : -1;
-    ok = ok && size >= 0 && std::fseek(f, 0, SEEK_SET) == 0;
-    if (ok) {
-        out.resize(static_cast<size_t>(size));
-        ok = std::fread(out.data(), 1, out.size(), f) == out.size();
-    }
-    std::fclose(f);
-    return ok;
-}
-
-struct Item {
-    std::string name, body;
-};
-
-const Item* Find(const std::vector<Item>& items, const char* name) {
-    for (const Item& i : items)
-        if (i.name == name) return &i;
-    return nullptr;
-}
-
 // Opens the finished zip and judges it: prints PASS or the first failing check.
 void Judge(bool host) {
     const BR::Status st = BR::GetStatus();
-    std::string zip;
-    if (!ReadWhole(st.zipPath, zip)) return Fail("the zip cannot be read");
-    mz_zip_archive z;
-    mz_zip_zero_struct(&z);
-    if (!mz_zip_reader_init_mem(&z, zip.data(), zip.size(), 0)) return Fail("the zip does not open");
-    std::vector<Item> items;
-    const mz_uint count = mz_zip_reader_get_num_files(&z);
-    for (mz_uint k = 0; k < count; ++k) {
-        char name[260] = {};
-        mz_zip_reader_get_filename(&z, k, name, sizeof(name));
-        size_t size = 0;
-        void* data = mz_zip_reader_extract_to_heap(&z, k, &size, 0);
-        if (!data) {
-            mz_zip_reader_end(&z);
-            return Fail(std::string(name) + " cannot be extracted");
-        }
-        items.push_back({name, std::string(static_cast<const char*>(data), size)});
-        mz_free(data);
-    }
-    mz_zip_reader_end(&z);
+    std::vector<RZ::Item> items;
+    size_t zipBytes = 0;
+    std::string unread;
+    if (!RZ::Read(st.zipPath, items, zipBytes, unread)) return Fail(unread);
 
     for (const char* need : {"report.txt", "meta.json", "multivoid.log"})
-        if (!Find(items, need)) return Fail(std::string(need) + " is missing");
-    const nlohmann::json meta = nlohmann::json::parse(Find(items, "meta.json")->body, nullptr, false);
+        if (!RZ::Find(items, need)) return Fail(std::string(need) + " is missing");
+    const nlohmann::json meta = nlohmann::json::parse(RZ::Find(items, "meta.json")->body, nullptr, false);
     if (meta.is_discarded() || !meta.is_object()) return Fail("meta.json does not parse");
     // An install with no multivoid.ini leaves it out and says so; any other absence is a failure.
-    if (!Find(items, "multivoid.ini")) {
+    if (!RZ::Find(items, "multivoid.ini")) {
         bool notPresent = false;
         const auto left = meta.find("left_out");
         if (left != meta.end() && left->is_object()) {
@@ -141,7 +102,7 @@ void Judge(bool host) {
         }
         if (!notPresent) return Fail("multivoid.ini is missing");
     }
-    if (Find(items, "report.txt")->body.find(g_happened) == std::string::npos)
+    if (RZ::Find(items, "report.txt")->body.find(g_happened) == std::string::npos)
         return Fail("report.txt lacks the form's text");
     const std::string role = meta.value("role", std::string());
     if (role != (host ? "host" : "client")) return Fail("meta.json names the role '" + role + "'");
@@ -155,16 +116,16 @@ void Judge(bool host) {
                               {"key", std::string(64, 'a')},
                               {"path", g_profileForm},
                               {"own id", coop::net::peer_identity::LocalGuid()}};
-    for (const Item& item : items)
+    for (const RZ::Item& item : items)
         for (const Needle& n : needles)
             if (!n.text.empty() && item.body.find(n.text) != std::string::npos)
                 return Fail(std::string("planted ") + n.what + " in " + item.name);
-    const std::string& log = Find(items, "multivoid.log")->body;
+    const std::string& log = RZ::Find(items, "multivoid.log")->body;
     for (const char* token : {"addr#", "player#", "key#", "%USERPROFILE%"})
         if (log.find(token) == std::string::npos)
             return Fail(std::string("multivoid.log holds no ") + token);
 
-    UE_LOGI("[REPORT-DRILL] PASS (%u entries, %zu bytes)", static_cast<unsigned>(count), zip.size());
+    UE_LOGI("[REPORT-DRILL] PASS (%u entries, %zu bytes)", static_cast<unsigned>(items.size()), zipBytes);
     g_phase = Phase::Done;
 }
 
