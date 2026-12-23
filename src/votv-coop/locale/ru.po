@@ -1284,7 +1284,7 @@ msgstr "Спят все"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Fallen players look like the plush Kel"
-msgstr "Упавшие игроки выглядят как плюшевый КЕЛ"
+msgstr "Упавшие игроки выглядят как плюш Кела"
 
 #: src/ui/bug_report_window.cpp
 msgid "Files that will be included"
@@ -3445,7 +3445,7 @@ msgstr "Этот сервер допускает только официальн
 
 #: src/ui/content_offer_dialog.cpp
 msgid "This server has custom content"
-msgstr "На этом сервере есть пользовательский контент"
+msgstr "Контент этого сервера"
 
 #: src/ui/server_browser_pane.cpp
 msgid "This server has left the list"
@@ -4228,7 +4228,7 @@ msgstr "нажми и говори"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "rain and fog are in Events, Weather"
-msgstr "дождь и туман -- в «Событиях», раздел «Погода»"
+msgstr "(дождь и туман -- в «Событиях», раздел «Погода»)"
 
 #: src/coop/commands/command_complete.cpp
 msgid "random player"
