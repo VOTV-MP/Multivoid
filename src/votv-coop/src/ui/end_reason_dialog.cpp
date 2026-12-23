@@ -6,6 +6,7 @@
 #include "coop/session/join_progress.h"  // PeekNotice / ClearNotice / SetNoticeListener (the notice owner)
 #include "l10n/l10n.h"
 #include "ue_wrap/core/game_thread.h"
+#include "ui/bug_report_window.h"
 #include "ui/native_dialog.h"
 
 #include <cstdio>
@@ -61,6 +62,15 @@ ND::Spec Compose(const JP::Notice& notice) {
     char code[256];
     l10n::Fmt(code, sizeof(code), l10n::T("Code %s. Include it in a bug report."), info.id);
     spec.body.push_back({code, ND::Tone::Detail});
+    // The report window, with the code and its sentence already written. No key presses it.
+    ND::Button report;
+    report.label = l10n::T("Report a bug");
+    report.role = ND::Role::Aside;
+    report.onClick = [prefill = std::string(info.id) + ": " + l10n::T(info.text)] {
+        JP::ClearNotice();
+        ui::bug_report_window::Open(prefill);
+    };
+    spec.buttons.push_back(std::move(report));
     ND::Button ok;
     ok.label = l10n::Tc("hud", "OK");
     ok.onClick = [] { JP::ClearNotice(); };   // the dialog is shut before this runs; the notice goes with the answer

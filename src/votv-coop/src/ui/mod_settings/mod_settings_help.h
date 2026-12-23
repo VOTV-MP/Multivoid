@@ -7,6 +7,8 @@
 
 namespace ui::mod_settings::detail::help {
 
+// The "Report a bug" window (ui/bug_report_window).
+void OpenReport();
 // Explorer at the mod's data folder, with multivoid.ini selected.
 void OpenSettingsFolder();
 // The other mods of this process (coop/mod_environment): `value` their count, and their names and versions put before

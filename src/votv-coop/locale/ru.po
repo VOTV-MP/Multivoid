@@ -73,7 +73,7 @@ msgstr "%1$s %2$llu/%3$llu (%4$s из %5$s)"
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
 msgstr "%1$s %2$llu/%3$llu (%4$s из %5$s), не удалось: %6$llu"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
 msgstr "%1$s (%2$llu КБ)"
@@ -83,7 +83,7 @@ msgstr "%1$s (%2$llu КБ)"
 msgid "%1$s (dev; latest released b%2$d)"
 msgstr "%1$s (разработка; последний выпуск: b%2$d)"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "%1$s (последние %2$llu КБ из %3$llu КБ)"
@@ -103,7 +103,7 @@ msgstr "%1$s -- сборка для вашей игры: %2$s"
 msgid "%1$s -- for your game: %2$s"
 msgstr "%1$s -- для вашей игры: %2$s"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s -- left out: %2$s"
 msgstr "%1$s -- не включено: %2$s"
@@ -494,7 +494,7 @@ msgstr "%s (сейчас: запрещено)"
 msgid "%s (radio)"
 msgstr "%s (по радио)"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%s (without passwords)"
 msgstr "%s (без паролей)"
@@ -952,17 +952,17 @@ msgstr "Спрашивать при подключении к серверу"
 msgid "Asked the host..."
 msgstr "Запрос отправлен хосту..."
 
+#: src/ui/bug_report_window.cpp
+#, fuzzy
+msgid "Attach it to your issue on GitHub."
+msgstr "Приложите его к своему сообщению об ошибке на GitHub."
+
 #: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Automatic"
 msgstr "Автоматически"
 
-#: src/ui/custom_content_pane.cpp
-#, fuzzy
-msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
-msgstr "Доступно, пока вы в чужой игре, а настройка стоит на «Спрашивать при подключении к серверу»."
-
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -1228,7 +1228,7 @@ msgstr "Подключение..."
 msgid "Connection"
 msgstr "Подключение"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "Контакт (необязательно, например, имя в Discord)"
@@ -1398,7 +1398,7 @@ msgstr "Свой"
 msgid "Custom amount"
 msgstr "Своя сумма"
 
-#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Custom content"
 msgstr "Пользовательский контент"
@@ -1407,11 +1407,6 @@ msgstr "Пользовательский контент"
 #, fuzzy
 msgid "Custom content from servers"
 msgstr "Пользовательский контент с серверов"
-
-#: src/ui/custom_content_pane.cpp
-#, fuzzy
-msgid "Custom content from this server..."
-msgstr "Пользовательский контент с этого сервера..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1570,7 +1565,7 @@ msgstr "Все из реестра сейчас в сети."
 msgid "Fallen players look like the plush Kel"
 msgstr "Упавшие игроки выглядят как плюшевый КЕЛ"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Files that will be included"
 msgstr "Файлы, которые будут включены"
@@ -1633,15 +1628,23 @@ msgstr "Только про вас: те, кто смотрит список, в
 msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr "Для всей вашей игры: в списке видно, кто играет. Игрок, скрывший своё имя, остаётся скрытым; игра с паролем не показывает никого. Чтобы скрыть только своё имя: Профиль."
 
-#: src/ui/custom_content_pane.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
-msgid "Forget every server you answered for? You will be asked again on each."
-msgstr "Забыть все серверы, на запросы которых вы отвечали? Вас снова спросят на каждом."
+msgid "Forget"
+msgstr "Забыть"
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy, c-format
+msgid "Forget your answer for %d server? It will ask you again."
+msgid_plural "Forget your answers for %d servers? Each will ask you again."
+msgstr[0] "Забыть ваш ответ для %d сервера? Он спросит вас снова."
+msgstr[1] "Забыть ваши ответы для %d серверов? Каждый спросит вас снова."
+msgstr[2] "Забыть ваши ответы для %d серверов? Каждый спросит вас снова."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Forget remembered servers"
-msgstr "Забыть запомненные серверы"
+msgid "Forgets your answers, so every server asks you again."
+msgstr "Забывает ваши ответы, и каждый сервер спросит вас снова."
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -1668,11 +1671,6 @@ msgstr "Друзья из других сетей смогут подключи�
 #, fuzzy, c-format
 msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
 msgstr "Друзья из других сетей не могут подключиться к вашей игре: откройте UDP-порт %u на роутере"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "From servers"
-msgstr "С серверов"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1959,15 +1957,16 @@ msgstr "Подключение по коду использует список �
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "Входы, выходы и сообщения хоста показываются собственными всплывающими подсказками игры. Выкл.: в чате. Если в настройках игры выключено «Enable info popups», они идут в чат."
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
 msgid "Keep them"
 msgstr "Оставить"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
-msgstr "Хранится в content_servers.txt в папке игры, под ключом этого сервера. Изменить можно в любой момент: F1 > Пользовательский контент > С серверов."
+#| msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgstr "Хранится в content_servers.txt в папке игры, под ключом этого сервера. Изменить можно в любой момент: «Пользовательский контент» на странице «Игроки» или «Запомненные серверы» в настройках."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 #, fuzzy
@@ -2114,8 +2113,9 @@ msgstr "Режим: %s. Вы меняете эти правила в Start game,
 
 #: src/ui/hud.cpp
 #, fuzzy
-msgid "More custom content is offered -- F1 > Custom content > From servers"
-msgstr "Предлагается ещё пользовательский контент -- F1 > Пользовательский контент > С серверов"
+#| msgid "More custom content is offered -- F1 > Custom content > From servers"
+msgid "More custom content is offered: pause menu > Players > Custom content"
+msgstr "Предлагается ещё пользовательский контент: меню паузы > Игроки > Пользовательский контент"
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -2158,7 +2158,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid не смог перехватить эту версию игры там, где работают её скрипты, поэтому не может сопоставлять объекты между игроками, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
 msgstr "Multivoid заменяет имена других игроков, адреса и написанный ими текст в своём логе. UE4SS.log пишут и другие моды: просмотрите файл, прежде чем публиковать его. То, что вы вводите здесь, сохраняется."
@@ -2353,6 +2353,11 @@ msgstr "Нет пути к хосту через его брандмауэр и�
 #, fuzzy
 msgid "No safe place to land there."
 msgstr "Там нет безопасного места для приземления."
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgid "No server is remembered."
+msgstr "Запомненных серверов нет."
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -2582,6 +2587,11 @@ msgstr "Открытый микрофон"
 #, fuzzy
 msgid "Open port"
 msgstr "Открытый порт"
+
+#: src/ui/pause_players/pause_players_page.cpp
+#, fuzzy
+msgid "Opens the list of what this game offers, so you can choose again."
+msgstr "Открывает список того, что предлагает эта игра, чтобы вы могли выбрать заново."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -2872,6 +2882,12 @@ msgstr "Через ретранслятор"
 msgid "Remember for this server"
 msgstr "Запомнить для этого сервера"
 
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+#| msgid "Forget remembered servers"
+msgid "Remembered servers"
+msgstr "Запомненные серверы"
+
 #: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 #, fuzzy
 msgid "Remote player"
@@ -2887,15 +2903,16 @@ msgstr "Удалить"
 msgid "Remove points"
 msgstr "Удалить очки"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Report"
-msgstr "Отчёт"
-
-#: src/ui/bug_report_pane.cpp src/ui/dev_menu.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy
 msgid "Report a bug"
 msgstr "Сообщить об ошибке"
+
+#: src/ui/bug_report_window.cpp
+#, fuzzy
+#| msgid "Report"
+msgid "Report saved"
+msgstr "Отчёт сохранён"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2937,7 +2954,7 @@ msgstr "Песочница"
 msgid "Sandbox menu and cheats"
 msgstr "Меню песочницы и читы"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Save report"
 msgstr "Сохранить отчёт"
@@ -2957,17 +2974,17 @@ msgstr "Сохранение: %s. Друзья подключаются чере
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr "Сохранённое назначение клавиши для %1$s удалено: %2$s"
 
-#: src/ui/bug_report_pane.cpp
-#, fuzzy, c-format
-msgid "Saved: %1$s (%2$llu KB)"
-msgstr "Сохранено: %1$s (%2$llu КБ)"
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."
+msgstr "Сохраняет файл о том, что пошло не так, чтобы вы приложили его на GitHub. Ничего не отправляется."
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Saves a report file on this PC. Nothing is sent."
 msgstr "Сохраняет файл отчёта на этом ПК. Ничего не отправляется."
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Saving the report..."
 msgstr "Сохранение отчёта..."
@@ -3094,7 +3111,7 @@ msgstr "Показывать всем игрокам строку в чате, �
 msgid "Show hunger"
 msgstr "Показывать сытость"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Show in folder"
 msgstr "Показать в папке"
@@ -4599,7 +4616,7 @@ msgstr "Подойдите к месту наверху: крышка венти
 msgid "Weather"
 msgstr "Погода"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "What happened"
 msgstr "Что произошло"
@@ -4609,7 +4626,7 @@ msgstr "Что произошло"
 msgid "What he writes in the chat, over the plate."
 msgstr "То, что игрок пишет в чат, над табличкой."
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "What you expected"
 msgstr "Что вы ожидали"
@@ -4728,6 +4745,11 @@ msgstr "Мир"
 msgid "World rules"
 msgstr "Правила мира"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Write a report"
+msgstr "Написать отчёт"
+
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 #, fuzzy
 msgid "Wrong password."
@@ -4742,11 +4764,6 @@ msgstr "Жёлтый"
 #, fuzzy
 msgid "Yes"
 msgstr "Да"
-
-#: src/ui/custom_content_pane.cpp
-#, fuzzy
-msgid "Yes, forget them"
-msgstr "Да, забыть их"
 
 #: src/ui/voice_lines.cpp
 #, fuzzy
@@ -5343,7 +5360,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
 msgctxt "hud"
 msgid "OK"
@@ -5355,7 +5372,7 @@ msgctxt "key"
 msgid "Ping"
 msgstr "Пинг"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "list separator"
 msgid ", "

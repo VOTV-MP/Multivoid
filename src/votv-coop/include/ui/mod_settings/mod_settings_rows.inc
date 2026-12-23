@@ -173,6 +173,9 @@ MS_CHECK(nameplate, kNameplates, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players see no plate over you, neither name nor health."))
 
 MS_SECTION(kHelp, L10N_MARK_C("settings section", "Multiplayer: Help"))
+MS_ACTION(help_report_bug, kHelp, L10N_MARK("Report a bug"),
+          L10N_MARK("Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."),
+          L10N_MARK("Write a report"), help::OpenReport)
 MS_INFO(help_other_mods, kHelp, L10N_MARK("Other mods"), L10N_MARK("They are not tested in co-op."), help::ReadOtherMods)
 MS_ACTION(help_settings_folder, kHelp, L10N_MARK("Settings file"),
           L10N_MARK("The folder with multivoid.ini. A few rare settings are only there."), L10N_MARK("Open folder"),

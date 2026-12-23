@@ -675,11 +675,11 @@ msgstr "[[Ask me when I join a server]]"
 msgid "Asked the host..."
 msgstr "[[Asked the host...]]"
 
+msgid "Attach it to your issue on GitHub."
+msgstr "[[Attach it to your issue on GitHub.]]"
+
 msgid "Automatic"
 msgstr "[[Automatic]]"
-
-msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
-msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
 
 msgid "Back"
 msgstr "[[Back]]"
@@ -959,9 +959,6 @@ msgstr "[[Custom content]]"
 msgid "Custom content from servers"
 msgstr "[[Custom content from servers]]"
 
-msgid "Custom content from this server..."
-msgstr "[[Custom content from this server...]]"
-
 msgid "Custom server list"
 msgstr "[[Custom server list]]"
 
@@ -1092,11 +1089,17 @@ msgstr "[[For you alone: people who look at the list see that you play there, an
 msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr "[[For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile.]]"
 
-msgid "Forget every server you answered for? You will be asked again on each."
-msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
+msgid "Forget"
+msgstr "[[Forget]]"
 
-msgid "Forget remembered servers"
-msgstr "[[Forget remembered servers]]"
+#, c-format
+msgid "Forget your answer for %d server? It will ask you again."
+msgid_plural "Forget your answers for %d servers? Each will ask you again."
+msgstr[0] "[[Forget your answer for %d server? It will ask you again.]]"
+msgstr[1] "[[Forget your answers for %d servers? Each will ask you again.]]"
+
+msgid "Forgets your answers, so every server asks you again."
+msgstr "[[Forgets your answers, so every server asks you again.]]"
 
 msgid "Free camera"
 msgstr "[[Free camera]]"
@@ -1113,9 +1116,6 @@ msgstr "[[Friends outside your network can join only when this UDP port is forwa
 #, c-format
 msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
 msgstr "[[Friends outside your network cannot reach your game: open UDP port %u in your router]]"
-
-msgid "From servers"
-msgstr "[[From servers]]"
 
 msgid "Game"
 msgstr "[[Game]]"
@@ -1291,8 +1291,8 @@ msgstr "[[Joins, leaves and the host's messages appear as the game's own popups.
 msgid "Keep them"
 msgstr "[[Keep them]]"
 
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
-msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers.]]"
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings.]]"
 
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
@@ -1380,8 +1380,8 @@ msgstr "[[Mode: %s. The host changes these in Start game, before the world is lo
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "[[Mode: %s. You change these in Start game, before the world is loaded.]]"
 
-msgid "More custom content is offered -- F1 > Custom content > From servers"
-msgstr "[[More custom content is offered -- F1 > Custom content > From servers]]"
+msgid "More custom content is offered: pause menu > Players > Custom content"
+msgstr "[[More custom content is offered: pause menu > Players > Custom content]]"
 
 msgid "Move"
 msgstr "[[Move]]"
@@ -1527,6 +1527,9 @@ msgstr "[[No route to the host through its firewall or router.]]"
 msgid "No safe place to land there."
 msgstr "[[No safe place to land there.]]"
 
+msgid "No server is remembered."
+msgstr "[[No server is remembered.]]"
+
 msgid "No server list address is set"
 msgstr "[[No server list address is set]]"
 
@@ -1667,6 +1670,9 @@ msgstr "[[Open mic]]"
 
 msgid "Open port"
 msgstr "[[Open port]]"
+
+msgid "Opens the list of what this game offers, so you can choose again."
+msgstr "[[Opens the list of what this game offers, so you can choose again.]]"
 
 msgid "Orange"
 msgstr "[[Orange]]"
@@ -1850,6 +1856,9 @@ msgstr "[[Relayed]]"
 msgid "Remember for this server"
 msgstr "[[Remember for this server]]"
 
+msgid "Remembered servers"
+msgstr "[[Remembered servers]]"
+
 msgid "Remote player"
 msgstr "[[Remote player]]"
 
@@ -1859,11 +1868,11 @@ msgstr "[[Remove]]"
 msgid "Remove points"
 msgstr "[[Remove points]]"
 
-msgid "Report"
-msgstr "[[Report]]"
-
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
+
+msgid "Report saved"
+msgstr "[[Report saved]]"
 
 msgid "Restore everyone's vitals"
 msgstr "[[Restore everyone's vitals]]"
@@ -1903,9 +1912,8 @@ msgstr "[[Save: %s. Friends join with Join a game in the main menu.]]"
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr "[[Saved keybind for %1$s removed: %2$s]]"
 
-#, c-format
-msgid "Saved: %1$s (%2$llu KB)"
-msgstr "[[Saved: %1$s (%2$llu KB)]]"
+msgid "Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."
+msgstr "[[Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent.]]"
 
 msgid "Saves a report file on this PC. Nothing is sent."
 msgstr "[[Saves a report file on this PC. Nothing is sent.]]"
@@ -2981,6 +2989,9 @@ msgstr "[[World]]"
 msgid "World rules"
 msgstr "[[World rules]]"
 
+msgid "Write a report"
+msgstr "[[Write a report]]"
+
 msgid "Wrong password."
 msgstr "[[Wrong password.]]"
 
@@ -2989,9 +3000,6 @@ msgstr "[[Yellow]]"
 
 msgid "Yes"
 msgstr "[[Yes]]"
-
-msgid "Yes, forget them"
-msgstr "[[Yes, forget them]]"
 
 msgid "You"
 msgstr "[[You]]"

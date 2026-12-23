@@ -136,7 +136,9 @@ Cancel and Escape show the world and keep the player in the session `[V]` (two p
 "could not connect" modal over the reopened browser, and a session the host or the
 transport ends after the join shows a "disconnected" one over the menu: one sentence, the
 site's own words, and a stable code to paste into a report, listed in
-[join.md](join.md); a cancel is silent (`ui/end_reason_dialog`). A boot-time install problem
+[join.md](join.md); a cancel is silent (`ui/end_reason_dialog`). Its Report a bug button opens the report window with
+the code and its sentence written in `[?]`. That window (`ui/bug_report_window`, also Settings > Multiplayer: Help >
+Report a bug) saves a report file with your logs on this PC; nothing is sent `[?]`. A boot-time install problem
 (the game updated and the mod needs a new release) shows its own modal
 (`ui/boot_warning_dialog`).
 
@@ -172,8 +174,7 @@ game bind.
 F1 opens the menu: a category tree whose developer categories are hidden unless the developer
 switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host
 of a live session, the host or a solo game (whoever writes the world), a client, or a client whose host lets
-players use cheats. For every player it holds Voice, Report a bug (saves a report file with
-your logs; nothing is sent), and on the host Administration (online,
+players use cheats. On the host it holds Administration (online,
 offline and banned players with teleport, kick, ban and unban, and the server's settings, changed
 through the same `/set` and `/reset` commands a person types).
 A search box heads the tree: typing lists the controls whose label, help or player words match every word typed, in the
@@ -283,7 +284,8 @@ Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name c
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's
 values while closed; a Size row for the plates in every style `[?]`; a Copy to Custom row starts Custom from the style shown; whether your own name shows above your head is the
 last row; an enlarged preview plate under the rows follows every change before Apply), and Multiplayer: Help (the other
-mods of the game with their versions, a row hidden with none, and a button that shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
+mods of the game with their versions, a row hidden with none, a button that opens the report window, and a button that
+shows `multivoid.ini` in its folder) `[?]`. A setting says where a player changes it at
 its definition (`coop/config/config_registry_rows.inc`), and `.github/ci/settings_rows_gate.py` holds that every product row
 says so and that the rows placed in Settings are the rows of this screen `[?]`. Every header starts with "Multiplayer: ", which
 `.github/ci/connection_words.py` keeps. Each row is one of the game's own settings slots, so it
@@ -412,7 +414,8 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
-| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/admin_panel`, `ui/bug_report_pane` |
+| the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/admin_panel` |
+| the report window | `ui/bug_report_window`, `coop/bug_report` |
 | the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, card pool, action band, details and status lines), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |

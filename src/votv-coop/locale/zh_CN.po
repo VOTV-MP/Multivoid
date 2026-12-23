@@ -72,7 +72,7 @@ msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s）"
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
 msgstr "%1$s %2$llu/%3$llu（%4$s / %5$s），%6$llu 个失败"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
 msgstr "%1$s（%2$llu KB）"
@@ -82,7 +82,7 @@ msgstr "%1$s（%2$llu KB）"
 msgid "%1$s (dev; latest released b%2$d)"
 msgstr "%1$s（开发版；最新正式版 b%2$d）"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "%1$s（%3$llu KB 中的最后 %2$llu KB）"
@@ -102,7 +102,7 @@ msgstr "%1$s —— 适合你游戏的版本：%2$s"
 msgid "%1$s -- for your game: %2$s"
 msgstr "%1$s —— 适合你的游戏：%2$s"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s -- left out: %2$s"
 msgstr "%1$s —— 已排除：%2$s"
@@ -483,7 +483,7 @@ msgstr "%s（当前：不允许）"
 msgid "%s (radio)"
 msgstr "%s（电台）"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%s (without passwords)"
 msgstr "%s（不含密码）"
@@ -940,17 +940,17 @@ msgstr "加入服务器时询问我"
 msgid "Asked the host..."
 msgstr "已询问房主..."
 
+#: src/ui/bug_report_window.cpp
+#, fuzzy
+msgid "Attach it to your issue on GitHub."
+msgstr "请将它附到你在 GitHub 上的问题中。"
+
 #: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Automatic"
 msgstr "自动"
 
-#: src/ui/custom_content_pane.cpp
-#, fuzzy
-msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
-msgstr "在你身处别人的游戏、且设置为「询问我」时可用。"
-
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -1216,7 +1216,7 @@ msgstr "正在连接……"
 msgid "Connection"
 msgstr "连接"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "联系方式（可选，例如 Discord 名字）"
@@ -1386,7 +1386,7 @@ msgstr "自定义"
 msgid "Custom amount"
 msgstr "自定义数量"
 
-#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
 #, fuzzy
 msgid "Custom content"
 msgstr "自定义内容"
@@ -1395,11 +1395,6 @@ msgstr "自定义内容"
 #, fuzzy
 msgid "Custom content from servers"
 msgstr "来自服务器的自定义内容"
-
-#: src/ui/custom_content_pane.cpp
-#, fuzzy
-msgid "Custom content from this server..."
-msgstr "来自这个服务器的自定义内容..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1558,7 +1553,7 @@ msgstr "名单里的所有人都在线。"
 msgid "Fallen players look like the plush Kel"
 msgstr "倒下的玩家看起来像毛绒 Kel"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Files that will be included"
 msgstr "将包含的文件"
@@ -1621,15 +1616,21 @@ msgstr "只涉及你自己：查看列表的人能看到你在那里玩，并能
 msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr "对你的整局游戏生效：人们能在列表中看到谁在玩。自己隐藏名字的玩家仍然隐藏；有密码的游戏不显示任何人。只想隐藏自己的名字：个人资料。"
 
-#: src/ui/custom_content_pane.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
-msgid "Forget every server you answered for? You will be asked again on each."
-msgstr "忘记你回答过的所有服务器吗？之后每个服务器都会再次询问你。"
+msgid "Forget"
+msgstr "忘记"
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy, c-format
+msgid "Forget your answer for %d server? It will ask you again."
+msgid_plural "Forget your answers for %d servers? Each will ask you again."
+msgstr[0] "忘记你对 %d 个服务器的选择？它们会再次询问你。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Forget remembered servers"
-msgstr "忘记已记住的服务器"
+msgid "Forgets your answers, so every server asks you again."
+msgstr "忘记你的选择，每个服务器都会再次询问你。"
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -1656,11 +1657,6 @@ msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网�
 #, fuzzy, c-format
 msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
 msgstr "你网络之外的好友无法连接你的游戏：请在路由器上开放 UDP 端口 %u"
-
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "From servers"
-msgstr "来自服务器"
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -1947,15 +1943,16 @@ msgstr "通过加入码加入需要使用服务器列表，但在线服务已关
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
 msgid "Keep them"
 msgstr "保留"
 
 #: src/ui/content_offer_dialog.cpp
 #, fuzzy
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
-msgstr "保存在游戏文件夹的 content_servers.txt 中，记在这个服务器的密钥下。随时可在 F1 > 自定义内容 > 来自服务器 中更改。"
+#| msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
+msgstr "保存在游戏文件夹的 content_servers.txt 中，位于此服务器的密钥之下。可随时更改：“玩家”页面上的“自定义内容”，或设置中的“已记住的服务器”。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 #, fuzzy
@@ -2102,8 +2099,9 @@ msgstr "模式：%s。你在世界加载前于 Start game 中更改这些规则�
 
 #: src/ui/hud.cpp
 #, fuzzy
-msgid "More custom content is offered -- F1 > Custom content > From servers"
-msgstr "有更多自定义内容可用——F1 > 自定义内容 > 来自服务器"
+#| msgid "More custom content is offered -- F1 > Custom content > From servers"
+msgid "More custom content is offered: pause menu > Players > Custom content"
+msgstr "有更多自定义内容可供下载：暂停菜单 > 玩家 > 自定义内容"
 
 #: src/ui/player_tools_pane.cpp
 #, fuzzy
@@ -2146,7 +2144,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "Multivoid 无法在这个游戏版本中挂接脚本运行的位置，因此无法在玩家之间匹配物体，也无法开始任何会话。请检查是否有适配你游戏版本的 Multivoid 更新。"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
 msgstr "Multivoid 会在自己的日志中替换其他玩家的名字、地址和他们写下的文字。UE4SS.log 也包含其他模组的内容：发布文件前请先检查一遍。你在此处输入的内容会被保留。"
@@ -2338,6 +2336,11 @@ msgstr "无法穿过房主的防火墙或路由器连到房主。"
 #, fuzzy
 msgid "No safe place to land there."
 msgstr "那里没有安全的落脚点。"
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgid "No server is remembered."
+msgstr "没有已记住的服务器。"
 
 #: include/coop/net/lobby_code.h
 #, fuzzy
@@ -2566,6 +2569,11 @@ msgstr "开放麦克风"
 #, fuzzy
 msgid "Open port"
 msgstr "开放端口"
+
+#: src/ui/pause_players/pause_players_page.cpp
+#, fuzzy
+msgid "Opens the list of what this game offers, so you can choose again."
+msgstr "打开此游戏提供内容的列表，以便你重新选择。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
 #, fuzzy
@@ -2854,6 +2862,12 @@ msgstr "经中继"
 msgid "Remember for this server"
 msgstr "为这个服务器记住"
 
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+#| msgid "Forget remembered servers"
+msgid "Remembered servers"
+msgstr "已记住的服务器"
+
 #: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 #, fuzzy
 msgid "Remote player"
@@ -2869,15 +2883,16 @@ msgstr "移除"
 msgid "Remove points"
 msgstr "扣除点数"
 
-#: src/ui/dev_menu.cpp
-#, fuzzy
-msgid "Report"
-msgstr "报告"
-
-#: src/ui/bug_report_pane.cpp src/ui/dev_menu.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
 #, fuzzy
 msgid "Report a bug"
 msgstr "报告错误"
+
+#: src/ui/bug_report_window.cpp
+#, fuzzy
+#| msgid "Report"
+msgid "Report saved"
+msgstr "报告已保存"
 
 #: src/ui/admin_panel.cpp
 #, fuzzy
@@ -2919,7 +2934,7 @@ msgstr "沙盒"
 msgid "Sandbox menu and cheats"
 msgstr "沙盒菜单和作弊"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Save report"
 msgstr "保存报告"
@@ -2939,17 +2954,17 @@ msgstr "存档：%s。好友在主菜单的「加入游戏」中加入。"
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr "已移除 %1$s 的已保存按键绑定：%2$s"
 
-#: src/ui/bug_report_pane.cpp
-#, fuzzy, c-format
-msgid "Saved: %1$s (%2$llu KB)"
-msgstr "已保存：%1$s（%2$llu KB）"
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."
+msgstr "保存一个说明问题的文件，供你附到 GitHub。不会发送任何内容。"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Saves a report file on this PC. Nothing is sent."
 msgstr "在这台电脑上保存一个报告文件。不会发送任何内容。"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Saving the report..."
 msgstr "正在保存报告..."
@@ -3073,7 +3088,7 @@ msgstr "有人更换皮肤时，向每个玩家显示一条聊天消息。关闭
 msgid "Show hunger"
 msgstr "显示饱食度"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Show in folder"
 msgstr "在文件夹中显示"
@@ -4577,7 +4592,7 @@ msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 msgid "Weather"
 msgstr "天气"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "What happened"
 msgstr "发生了什么"
@@ -4587,7 +4602,7 @@ msgstr "发生了什么"
 msgid "What he writes in the chat, over the plate."
 msgstr "他在聊天中输入的内容，显示在名牌上方。"
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "What you expected"
 msgstr "你期望的结果"
@@ -4706,6 +4721,11 @@ msgstr "世界"
 msgid "World rules"
 msgstr "世界规则"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+msgid "Write a report"
+msgstr "撰写报告"
+
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 #, fuzzy
 msgid "Wrong password."
@@ -4720,11 +4740,6 @@ msgstr "黄色"
 #, fuzzy
 msgid "Yes"
 msgstr "是"
-
-#: src/ui/custom_content_pane.cpp
-#, fuzzy
-msgid "Yes, forget them"
-msgstr "是，忘记它们"
 
 #: src/ui/voice_lines.cpp
 #, fuzzy
@@ -5314,7 +5329,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 #, fuzzy
 msgctxt "hud"
 msgid "OK"
@@ -5326,7 +5341,7 @@ msgctxt "key"
 msgid "Ping"
 msgstr "标记"
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgctxt "list separator"
 msgid ", "

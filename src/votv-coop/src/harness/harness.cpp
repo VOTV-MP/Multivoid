@@ -81,6 +81,7 @@
 #include "ui/pause_players/pause_players.h"
 #include "ui/native_surface.h"
 #include "ui/content_offer_dialog.h"
+#include "ui/bug_report_window.h"
 #include "ui/end_reason_dialog.h"
 #include "ui/game_build_dialog.h"
 #include "ui/settings_check_dialog.h"
@@ -656,6 +657,7 @@ void Start() {
     // The native surfaces' own release watches, queued for the game thread (the brush selftest runs when the menu is up).
     ui::native_surface::Init();
     ui::end_reason_dialog::Init();
+    ui::bug_report_window::Install();   // follows the report's status from before the first one
     ui::game_build_dialog::Init();
     ui::settings_check_dialog::Init();   // after the game build popup, which the kit then shows first
     ui::content_offer_dialog::Init();

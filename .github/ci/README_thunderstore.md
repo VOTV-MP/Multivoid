@@ -36,7 +36,7 @@ Known limit: clients cannot build yet; only the host places, fixes or takes wall
 
 ## Bug reports
 
-Press **F1**, then **Report a bug**: it saves a zip of the logs, with other players' addresses and your user folder replaced by placeholders. Open an [issue on GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) and attach the zip. Bug reports are taken on GitHub only; Discord is for chat and finding people to play with.
+Open **Settings > Multiplayer: Help > Report a bug**: it saves a zip of the logs, with other players' addresses and your user folder replaced by placeholders. Open an [issue on GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) and attach the zip. Bug reports are taken on GitHub only; Discord is for chat and finding people to play with.
 
 ## Links
 

@@ -4,7 +4,8 @@
 // lost). The NOTICE is owned by coop::join_progress -- Fail, RefuseJoin and NoteDisconnect stash it; this file opens the dialog
 // when the notice appears and closes it when it clears. Dependency direction is ui -> session; join_progress never calls ui, it
 // announces a change through its notice listener. A user CANCEL sets no notice, so cancelling a join is silent. Every notice
-// carries its stable code (coop/net/end_reason), shown so a player can paste it into a report.
+// carries its stable code (coop/net/end_reason), shown so a player can paste it into a report; "Report a bug" beside OK
+// takes the notice as read and opens the report window with the code already written.
 
 #pragma once
 

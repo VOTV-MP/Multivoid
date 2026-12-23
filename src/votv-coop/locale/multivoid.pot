@@ -68,7 +68,7 @@ msgstr ""
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%1$s (%2$llu KB)"
 msgstr ""
@@ -78,7 +78,7 @@ msgstr ""
 msgid "%1$s (dev; latest released b%2$d)"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr ""
@@ -98,7 +98,7 @@ msgstr ""
 msgid "%1$s -- for your game: %2$s"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%1$s -- left out: %2$s"
 msgstr ""
@@ -483,7 +483,7 @@ msgstr ""
 msgid "%s (radio)"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%s (without passwords)"
 msgstr ""
@@ -855,15 +855,15 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
+#: src/ui/bug_report_window.cpp
+msgid "Attach it to your issue on GitHub."
+msgstr ""
+
 #: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 msgid "Automatic"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
-msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
-msgstr ""
-
-#: src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -1079,7 +1079,7 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr ""
 
@@ -1218,16 +1218,12 @@ msgstr ""
 msgid "Custom amount"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/pause_players/pause_players_page.cpp src/ui/server_browser_pane.cpp
 msgid "Custom content"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Custom content from servers"
-msgstr ""
-
-#: src/ui/custom_content_pane.cpp
-msgid "Custom content from this server..."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1355,7 +1351,7 @@ msgstr ""
 msgid "Fallen players look like the plush Kel"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Files that will be included"
 msgstr ""
 
@@ -1403,12 +1399,19 @@ msgstr ""
 msgid "For your whole game: people see in the list who is playing. A player who hides his own name stays hidden; a game with a password shows none. To hide only your own name: Profile."
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
-msgid "Forget every server you answered for? You will be asked again on each."
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+msgid "Forget"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
-msgid "Forget remembered servers"
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, c-format
+msgid "Forget your answer for %d server? It will ask you again."
+msgid_plural "Forget your answers for %d servers? Each will ask you again."
+msgstr[0] ""
+msgstr[1] ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Forgets your answers, so every server asks you again."
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -1430,10 +1433,6 @@ msgstr ""
 #: src/coop/session/host_code.cpp
 #, c-format
 msgid "Friends outside your network cannot reach your game: open UDP port %u in your router"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "From servers"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1663,12 +1662,12 @@ msgstr ""
 msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Keep them"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time: Custom content on the Players page, or Remembered servers in Settings."
 msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
@@ -1786,7 +1785,7 @@ msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr ""
 
 #: src/ui/hud.cpp
-msgid "More custom content is offered -- F1 > Custom content > From servers"
+msgid "More custom content is offered: pause menu > Players > Custom content"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -1823,7 +1822,7 @@ msgstr ""
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Multivoid replaces other players' names, addresses and written text in its own log. UE4SS.log comes from other mods too: look through the file before you post it. What you type here is kept."
 msgstr ""
 
@@ -1978,6 +1977,10 @@ msgstr ""
 
 #: src/coop/cheats/self_teleport.cpp
 msgid "No safe place to land there."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgid "No server is remembered."
 msgstr ""
 
 #: include/coop/net/lobby_code.h
@@ -2160,6 +2163,10 @@ msgstr ""
 
 #: src/ui/host_session_settings.cpp src/ui/server_browser_pane.cpp
 msgid "Open port"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_page.cpp
+msgid "Opens the list of what this game offers, so you can choose again."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_profile.cpp
@@ -2396,6 +2403,10 @@ msgstr ""
 msgid "Remember for this server"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
+msgid "Remembered servers"
+msgstr ""
+
 #: src/coop/dispatch/event_feed.cpp src/ui/cheat_player_picker.cpp
 msgid "Remote player"
 msgstr ""
@@ -2408,12 +2419,12 @@ msgstr ""
 msgid "Remove points"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Report"
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp
+msgid "Report a bug"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp src/ui/dev_menu.cpp
-msgid "Report a bug"
+#: src/ui/bug_report_window.cpp
+msgid "Report saved"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2448,7 +2459,7 @@ msgstr ""
 msgid "Sandbox menu and cheats"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Save report"
 msgstr ""
 
@@ -2466,16 +2477,15 @@ msgstr ""
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
-#, c-format
-msgid "Saved: %1$s (%2$llu KB)"
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Saves a report file on this PC. Nothing is sent."
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Saving the report..."
 msgstr ""
 
@@ -2578,7 +2588,7 @@ msgstr ""
 msgid "Show hunger"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "Show in folder"
 msgstr ""
 
@@ -3792,7 +3802,7 @@ msgstr ""
 msgid "Weather"
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "What happened"
 msgstr ""
 
@@ -3800,7 +3810,7 @@ msgstr ""
 msgid "What he writes in the chat, over the plate."
 msgstr ""
 
-#: src/ui/bug_report_pane.cpp
+#: src/ui/bug_report_window.cpp
 msgid "What you expected"
 msgstr ""
 
@@ -3887,6 +3897,10 @@ msgstr ""
 msgid "World rules"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Write a report"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp src/ui/password_catcher.cpp
 msgid "Wrong password."
 msgstr ""
@@ -3897,10 +3911,6 @@ msgstr ""
 
 #: src/coop/config/setting_words.cpp src/ui/server_browser_pane.cpp
 msgid "Yes"
-msgstr ""
-
-#: src/ui/custom_content_pane.cpp
-msgid "Yes, forget them"
 msgstr ""
 
 #: src/ui/voice_lines.cpp
@@ -4389,7 +4399,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr ""
 
-#: src/ui/boot_warning_dialog.cpp src/ui/end_reason_dialog.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr ""
@@ -4399,7 +4409,7 @@ msgctxt "key"
 msgid "Ping"
 msgstr ""
 
-#: src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/world_rules_window.cpp
 msgctxt "list separator"
 msgid ", "
 msgstr ""

@@ -6,9 +6,12 @@
 #include "coop/mod_environment/mod_environment.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
+#include "ui/bug_report_window.h"
 #include "ui/open_in_windows.h"
 
 namespace ui::mod_settings::detail::help {
+
+void OpenReport() { ui::bug_report_window::Open(); }
 
 void OpenSettingsFolder() {
     const std::wstring ini = coop::config::SettingsFilePath();

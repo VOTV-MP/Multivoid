@@ -22,7 +22,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/dev_panes.cpp
     src/ui/player_tools_pane.cpp
     src/ui/admin_panel.cpp
-    src/ui/bug_report_pane.cpp
+    src/ui/bug_report_window.cpp
     src/ui/world_rules_window.cpp
     src/ui/help_marker.cpp
     src/ui/status_label.cpp

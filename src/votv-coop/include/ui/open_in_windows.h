@@ -15,7 +15,7 @@ void ShowInFolder(const std::wstring& path);
 
 // Dev, game thread: while on, ShowInFolder records `path` and opens nothing, so a drill judges what was asked for and no
 // Explorer window stays on the screen. Turning it on or off forgets what was recorded. The stand-in is for game-thread
-// presses only: it is unguarded, so no other thread (the bug report's button draws on the render thread) may press while on.
+// presses only: it is unguarded, so no other thread may press while on.
 void DevRecordOnly(bool on);
 // The path of the last ShowInFolder while recording, empty when none.
 const std::wstring& DevAskedFolder();

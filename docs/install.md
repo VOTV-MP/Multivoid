@@ -26,7 +26,7 @@
 > deal, but it is far from finished and some game systems are untouched
 > entirely.
 >
-> If something breaks, a report genuinely helps: press F1, open Report a bug,
+> If something breaks, a report genuinely helps: open Settings > Multiplayer: Help > Report a bug,
 > describe what you were doing and press Save report. It writes a zip file in
 > the `multivoid_reports` folder beside the game's executable; open it to see
 > what is inside, then attach it to a GitHub issue. Other players' addresses,
@@ -211,4 +211,4 @@ by an earlier build is read no more (the log names it once); you can delete it.
   abort. Delete it (see [Upgrading](#upgrading-from-an-old-pre-mod-folder-install)).
 - **Slow, or something breaks, with other mods installed** — Multivoid is not tested with other mods. When you host or
   join, the game names them in a popup, once for each set of mods and versions; try without them first.
-- Still stuck? Open a [GitHub issue](https://github.com/VOTV-MP/Multivoid/issues/new) with the zip from F1 > Report a bug.
+- Still stuck? Open a [GitHub issue](https://github.com/VOTV-MP/Multivoid/issues/new) with the zip from Settings > Multiplayer: Help > Report a bug.
