@@ -177,7 +177,7 @@ ModResult BanPlayer(const PlayerToken& token, const char* reason, bool byAddress
                                     ? EnforceableAddress(*s, token.slot, token.generation)
                                     : std::string();
     // The typed reason rides the close as its text, so the banned player reads it under the code, a guest's
-    // ban led by their name. The record stores the typed reason, or the constant when none was typed.
+    // ban with their name. The record stores the typed reason, or the constant when none was typed.
     const std::string why = ReasonOr(reason, kBanDefaultReason);
     const std::string said = CloseText(MakerNick(by), reason ? reason : "", kBanDefaultReason);
     switch (coop::ban_list::Add(id.c_str(), nick, address.c_str(), why.c_str(), by)) {

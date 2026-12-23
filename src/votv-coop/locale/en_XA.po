@@ -792,6 +792,14 @@ msgstr "[[Building is done by the host for now.]]"
 msgid "Bursts of spiked balls go off at four places around the base."
 msgstr "[[Bursts of spiked balls go off at four places around the base.]]"
 
+#, c-format
+msgid "By \"%1$s\""
+msgstr "[[By \"%1$s\"]]"
+
+#, c-format
+msgid "By \"%1$s\": %2$s"
+msgstr "[[By \"%1$s\": %2$s]]"
+
 msgid "By game mode"
 msgstr "[[By game mode]]"
 

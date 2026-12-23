@@ -1007,6 +1007,16 @@ msgstr ""
 msgid "Bursts of spiked balls go off at four places around the base."
 msgstr ""
 
+#: src/ui/end_reason_dialog.cpp
+#, c-format
+msgid "By \"%1$s\""
+msgstr ""
+
+#: src/ui/end_reason_dialog.cpp
+#, c-format
+msgid "By \"%1$s\": %2$s"
+msgstr ""
+
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
 msgstr ""

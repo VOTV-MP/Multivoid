@@ -401,7 +401,7 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
     check(Said(Run<1>(reg, console, "cremate Bob"), "Sending Bob to the crematorium.") &&
               F::R().verb == "cremate" && TokenIs(F::R().token, 1, 2, 7) && F::R().order.targetNick == "Bob" &&
               F::R().order.caller.slot == 0 && F::R().order.told.size() == 1 && F::R().order.told[0].slot == 3 &&
-              F::R().order.told[0].generation == 4,
+              F::R().order.told[0].generation == 4 && !F::R().order.byGuest,
           "moderation: /cremate hands the verb the target's token, its nick, the caller and the notify seats");
     check(F::R().order.stillMay == &F::StillMay, "moderation: /cremate hands the verb the check of its caller's right");
     check(F::R().told == std::vector<Told>{{3, "Host is sending Bob to the crematorium."}},
@@ -410,7 +410,8 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
         // What the verb writes to the action log if the trip ends in the kick: the caller, the target, the command.
         Run<1>(reg, bob, "cremate Dee");
         const coop::permissions::Action& k = F::R().order.kickRecord;
-        check(F::R().order.callerNick == "Bob" && k.sourceName == "Bob" && k.targetType == "user" &&
+        check(F::R().order.callerNick == "Bob" && F::R().order.byGuest && k.sourceName == "Bob" &&
+                  k.targetType == "user" &&
                   k.targetId == Repeat("d", 32) && k.targetName == "Dee" &&
                   k.description == "/cremate " + Repeat("d", 32) + " (kicked)",
               "moderation: /cremate hands the verb its caller's nick and the action record of its kick");

@@ -1023,6 +1023,16 @@ msgstr "Пока строит только хост."
 msgid "Bursts of spiked balls go off at four places around the base."
 msgstr "В четырёх местах вокруг базы разлетаются шипастые шары."
 
+#: src/ui/end_reason_dialog.cpp
+#, c-format
+msgid "By \"%1$s\""
+msgstr "От игрока «%1$s»"
+
+#: src/ui/end_reason_dialog.cpp
+#, c-format
+msgid "By \"%1$s\": %2$s"
+msgstr "От игрока «%1$s»: %2$s"
+
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
 msgstr "По режиму игры"

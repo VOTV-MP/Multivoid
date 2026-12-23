@@ -1106,6 +1106,16 @@ msgstr "目前建造由房主负责。"
 msgid "Bursts of spiked balls go off at four places around the base."
 msgstr "基地周围四处爆开一批带刺的球。"
 
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy, c-format
+msgid "By \"%1$s\""
+msgstr "操作者：“%1$s”"
+
+#: src/ui/end_reason_dialog.cpp
+#, fuzzy, c-format
+msgid "By \"%1$s\": %2$s"
+msgstr "操作者：“%1$s”：%2$s"
+
 #: src/coop/config/setting_words.cpp
 msgid "By game mode"
 msgstr "按游戏模式"

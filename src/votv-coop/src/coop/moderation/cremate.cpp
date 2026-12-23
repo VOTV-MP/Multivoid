@@ -474,7 +474,9 @@ Result Start(const Order& order, ReplyFn reply, LogFn log, Holder* holder) {
     t.active = true;
     t.target = token;
     t.nick = order.targetNick;
-    t.kickWhy = order.callerNick + " sent you to the crematorium.";
+    // A friend's trip names its maker as a friend's kick does; the host's keeps the sentence.
+    t.kickWhy = CloseText(order.byGuest ? order.callerNick : std::string(), "",
+                          order.callerNick + " sent you to the crematorium.");
     t.caller = order.caller;
     t.told = order.told;
     t.reply = reply;

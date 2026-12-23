@@ -52,6 +52,7 @@ constexpr const char* kDoesNotLetYou = "The host does not let you: %s.";
 constexpr const char* kMay = "You may: %s.";
 constexpr const char* kMayNot = "You may not: %s.";
 constexpr const char* kKickedWords = "You were kicked.";
+constexpr const char* kByWords = "By \"%1$s\"";
 
 enum Band : int { kBandTp, kBandTphere, kBandRestore, kBandCremate, kBandKick, kBandBan, kBandStuck };
 constexpr float kBroughtWithinCm = 600.f;
@@ -288,12 +289,17 @@ Res Brought() {
 Res ThrownOut() {
     if (!ND::IsShown() || !ND::IsOpen("end_reason")) return Res::Wait;
     const bool kick = std::string_view(Arg()) == "kick";
+    char by[192];
+    if (l10n::Fmt(by, sizeof(by), l10n::T(kByWords), g_helperNick.c_str()) < 0) {
+        Invalid("the maker's words did not format");
+        return Res::Wait;
+    }
     std::string all;
     bool sentence = false, maker = false;
     for (const std::string& line : ND::BodyTexts()) {
         all += " | " + line;
         sentence = sentence || (kick && line == l10n::T(kKickedWords));
-        maker = maker || (kick ? line == "By " + g_helperNick : line.find(g_helperNick) != std::string::npos);
+        maker = maker || line == by;
     }
     UE_LOGI("pause_players_drill: rights: the end notice reads%s", ue_wrap::log::Text(all).c_str());
     if ((kick && !sentence) || !maker) {

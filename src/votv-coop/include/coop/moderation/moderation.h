@@ -15,6 +15,9 @@
 
 #pragma once
 
+#include "coop/text/utf8_codec.h"
+
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -109,14 +112,34 @@ AddressState AddressStateOfRecord(const char* id);
 // yet, or no hosted session runs. Game thread.
 std::string ProvedIdOf(int slot, uint16_t playerNo);
 
-// The text a kick's or a ban's close carries. A guest's leads with their name, since the end's own sentence names
-// nobody (MTA's KickPlayer names the admin, CStaticFunctionDefinitions.cpp:11903); with no reason typed the name stands
-// alone. `makerNick` is empty for the host, whose close keeps the typed reason, else the verb's default. PURE.
+// The text a kick's or a ban's close carries. A guest's holds their name and the typed reason apart, the reason empty
+// when none was typed, so the reader writes the line in their own language: the end's own sentence names nobody (MTA's
+// KickPlayer names the admin, CStaticFunctionDefinitions.cpp:11903). `makerNick` is empty for the host, whose close
+// keeps the typed reason, else the verb's default. Control characters leave both parts, so neither holds the
+// separator between them. PURE.
+inline constexpr char kMakerSeparator = '\x1f';
 inline std::string CloseText(std::string_view makerNick, std::string_view typed, std::string_view fallback) {
-    if (makerNick.empty()) return std::string(typed.empty() ? fallback : typed);
-    std::string out = "By " + std::string(makerNick);
-    if (!typed.empty()) out += ": " + std::string(typed);
-    return out;
+    const std::string name = coop::text::SanitizeUtf8(makerNick.data(), makerNick.size());
+    const std::string reason = coop::text::SanitizeUtf8(typed.data(), typed.size());
+    if (name.empty()) return reason.empty() ? std::string(fallback) : reason;
+    return name + kMakerSeparator + reason;
+}
+
+// A close's text as its reader takes it apart. `maker` is filled only when the text holds exactly one separator with a
+// name before it, and `reason` is then what follows. Any other text has no maker and is all `reason`. Both are filtered
+// of control characters. PURE.
+struct CloseParts {
+    std::string maker;
+    std::string reason;
+};
+inline CloseParts ReadCloseText(std::string_view text) {
+    const size_t at = text.find(kMakerSeparator);
+    if (at != std::string_view::npos && text.find(kMakerSeparator, at + 1) == std::string_view::npos) {
+        CloseParts parts{coop::text::SanitizeUtf8(text.data(), at),
+                         coop::text::SanitizeUtf8(text.data() + at + 1, text.size() - at - 1)};
+        if (!parts.maker.empty()) return parts;
+    }
+    return {std::string(), coop::text::SanitizeUtf8(text.data(), text.size())};
 }
 
 // Disconnect the captured player; CloseText of `reason` (may be null or empty) rides the close. `by`, here and on the

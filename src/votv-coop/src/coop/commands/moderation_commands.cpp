@@ -230,6 +230,7 @@ Handler CremateHandler(const Ports& p) {
         order.targetId = v->playerId;
         const PlayerView* callerView = ViewOf(ctx.players, ctx.caller.slot);
         order.callerNick = callerView != nullptr ? callerView->nick : std::string("The host");
+        order.byGuest = !ctx.caller.isOperator;
         order.caller = SeatOf(ctx.caller);
         order.stillMay = p.stillMay;
         // What the log keeps when the trip ends in the kick, where the kick command's own record is its command line.

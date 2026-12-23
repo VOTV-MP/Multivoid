@@ -43,6 +43,7 @@ struct Order {
     PlayerToken            target;
     std::string            targetNick;  // how the lines name the target, after it left too
     std::string            callerNick;  // who sent the player: the kick's detail names them
+    bool                   byGuest = false;  // a friend sent them: the kick names its maker as a kick does
     ReplySeat              caller;      // told every outcome
     std::vector<ReplySeat> told;        // the other admins, told the same outcome lines
     coop::permissions::Action kickRecord;  // written to the action log when the trip ends in the kick

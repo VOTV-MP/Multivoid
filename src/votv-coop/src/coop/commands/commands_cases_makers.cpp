@@ -144,11 +144,23 @@ void MakerCases(Checker& check) {
     check(G().calls == 1 && G().by.empty(), "makers: the console's kick names no maker");
     Run(reg, bob, "kick Cy");
     check(G().calls == 1 && G().by == Id('b'), "makers: a guest's kick hands on the guest's proved id");
-    check(coop::moderation::CloseText("", "griefing", "kicked by host") == "griefing" &&
-              coop::moderation::CloseText("", "", "kicked by host") == "kicked by host" &&
-              coop::moderation::CloseText("Ghezra", "griefing", "kicked by host") == "By Ghezra: griefing" &&
-              coop::moderation::CloseText("Ghezra", "", "kicked by host") == "By Ghezra",
-          "makers: a guest's close leads with their name, the host's keeps the reason or the default");
+    using coop::moderation::CloseText;
+    check(CloseText("", "griefing", "kicked by host") == "griefing" &&
+              CloseText("", "", "kicked by host") == "kicked by host" &&
+              CloseText("Ghezra", "griefing", "kicked by host") == "Ghezra\x1f" "griefing" &&
+              CloseText("Ghezra", "", "kicked by host") == "Ghezra\x1f" &&
+              CloseText("Ghe\x1f" "zra", "grief\x1f" "ing", "kicked by host") == "Ghezra\x1f" "griefing",
+          "makers: a guest's close holds their name and reason apart, the host's keeps the reason or the default");
+    const auto reads = [](std::string_view text, std::string_view maker, std::string_view reason) {
+        const coop::moderation::CloseParts parts = coop::moderation::ReadCloseText(text);
+        return parts.maker == maker && parts.reason == reason;
+    };
+    check(reads("Ghezra\x1f" "griefing", "Ghezra", "griefing") && reads("Ghezra\x1f", "Ghezra", "") &&
+              reads("Anna: griefing\x1f", "Anna: griefing", ""),
+          "makers: the reader takes a guest's close apart");
+    check(reads("griefing", "", "griefing") && reads("\x1f" "griefing", "", "griefing") &&
+              reads("a\x1f" "b\x1f" "c", "", "abc") && reads("\x1f", "", ""),
+          "makers: a stray or doubled separator, or an empty name, is plain text and no maker");
     G() = Got{};
 }
 
