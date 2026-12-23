@@ -48,6 +48,7 @@ constexpr int      kSlotB = 2;
 constexpr int      kFrames = 50;               // one burst
 constexpr double   kRangeCm = 1500.0;          // the voice range the host sets for the session
 constexpr float    kHeardGainMin = 0.1f;       // near: a voice inside the range plays above this
+constexpr double   kNearMaxCm = 1200.0;        // near: farther, the linear falloff nears kHeardGainMin by itself
 constexpr float    kFloorGainMax = 0.002f;     // far: a voice beyond the range plays at the volume floor
 constexpr uint32_t kStepMs = 90000;            // a step's bound: INVALID only
 constexpr uint32_t kWalkMs = 200000;           // the walk beyond the range
@@ -227,7 +228,9 @@ bool HostJudges(Leg leg) {
     const uint32_t wantCleared = leg == Leg::Marked ? kFrames : 0;
     const std::string at = std::string("leg ") + LegName(leg) + " at H: ";
     if (cleared > wantCleared) {
-        Fail(at + "the host cleared " + std::to_string(cleared) + " radio flag(s) of a speaker whose rule is off");
+        Fail(at + "the host cleared " + std::to_string(cleared) + " radio flag(s), not " +
+             std::to_string(wantCleared) + ": the speaker marked a voice its own rule forbids, or the relay kept a rule "
+             "that is on again as off");
         return false;
     }
     Why why = Why::None;
@@ -286,8 +289,8 @@ void HostRange() {
     void* const speaker = PuppetActor(kSlotA);
     double dist = 0;
     if (!self || !speaker || !Distance(self, speaker, dist)) return;
-    if (dist >= kRangeCm) {
-        Invalid("the host stands " + std::to_string(static_cast<int>(dist)) + " cm from the speaker, outside the range");
+    if (dist >= kNearMaxCm) {
+        Invalid("the host stands " + std::to_string(static_cast<int>(dist)) + " cm from the speaker, too far for the near leg");
         return;
     }
     TakeBase(kSlotA);
@@ -328,6 +331,12 @@ void HostSpeaks() {
         g.marking = false;
     }
     if (!BothFinished(Leg::HostMarked)) return;
+    const uint32_t cleared = g.session->RadioRelayState().Unflagged() - g.base[kSlotA].cleared;
+    if (cleared != kFrames) {   // the clients heard normal voices: were they normal because the host's own marks were cleared?
+        Invalid("leg " + std::string(LegName(Leg::HostMarked)) + ": the host cleared " + std::to_string(cleared) +
+                " of its own radio flags, not " + std::to_string(kFrames) + ": its marks did not reach the relay");
+        return;
+    }
     UE_LOGI("radio_rule_drill: H leg %s holds at both clients", LegName(Leg::HostMarked));
     TakeBase(kSlotA);
     coop::config::SetForSession(CR::rows::voice_radio_reach_all, "1");

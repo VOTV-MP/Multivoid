@@ -44,7 +44,8 @@ void OnCountEdge() {
     s->RadioRelayState().SetCount(n);
     if (was <= 0 && n > 0) {
         g_droppedAtStart = s->RadioRelayState().Dropped();
-        UE_LOGI("voice_jam: the radios are JAMMED (activeEvents %d): the host drops the radio frames it is sent and sends none", n);
+        UE_LOGI("voice_jam: the radios are JAMMED (activeEvents %d): the host drops the radio frames it is sent and sends none "
+                "(with voice.radio_reach_all off none is on the radio, and none is dropped)", n);
     } else if (was > 0 && n <= 0) {
         UE_LOGI("voice_jam: the radios are clear (activeEvents %d); %u radio frame(s) were dropped in the jam", n,
                 s->RadioRelayState().Dropped() - g_droppedAtStart);

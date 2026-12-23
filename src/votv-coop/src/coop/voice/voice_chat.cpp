@@ -50,7 +50,7 @@ bool g_started = false;  // devices opened this session
 // g_sendSeq, and printing "voice_chat: disabled" dozens of times a second -- the most
 // frequent line in a client log.
 bool g_installed = false;
-// The running session has had the radio's reach row applied (SeedRadioReach); a host's relay follows the row from then on.
+// The running session has had the radio's reach row applied (SeedRadioReach).
 bool g_reachSeeded = false;
 bool g_loopback = false;
 uint32_t g_sendSeq = 0;
@@ -244,17 +244,17 @@ void OnVoiceRangeRowChanged() {
 }
 
 // The server rule voice.radio_reach_all, applied at both ends this process has: its capture stops marking, and a host's relay
-// (coop/net/radio_relay) clears the mark a frame still carries. The row's subscriber, and SeedRadioReach.
+// (coop/net/radio_relay) clears the mark a frame still carries. The row's subscriber, and SeedRadioReach, which hands a
+// session that starts later its value.
 void OnVoiceRadioReachRowChanged() {
     const bool all = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all);
     g_capture.SetRadioReaches(all);
     auto* s = g_session.load(std::memory_order_acquire);
-    if (g_reachSeeded && s && s->role() == coop::net::Role::Host) s->RadioRelayState().SetReachAll(all);
+    if (s && s->running() && s->role() == coop::net::Role::Host) s->RadioRelayState().SetReachAll(all);
     UE_LOGI("voice_chat: the radio key reaches %s", all ? "everyone" : "as far as the voice range");
 }
 
-// Once per running session: the host's saved value holds from the first frame, with its own voice off too. A row's change
-// before this reaches no relay, since no session may be there to take it.
+// Once per running session: the host's saved value holds from the first frame, with its own voice off too.
 void SeedRadioReach(coop::net::Session* session) {
     if (g_reachSeeded || !session || !session->running()) return;
     g_reachSeeded = true;
