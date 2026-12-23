@@ -20,8 +20,8 @@
 // extract; PASS when the first profile poll after it sends and the host's stored profile then holds one less, FAIL when it
 // sends nothing. old (rejoin, as run): once the client has left, the host seeds its store with a profile of the old form
 // whose two bags name a slot nobody claims and a standing chest's; PASS when the rejoined client's first bag holds its
-// records, the second none and the chest still holds its own. Red arms, both on the client: carried_contents_off with
-// drift, carried_hand_off with hand.
+// records, the second none and the chest still holds its own. Red arms: carried_contents_off (the client) with drift,
+// carried_hand_off (the client) with hand, carried_claim_off (the host) with old.
 
 namespace coop::net { class Session; }
 

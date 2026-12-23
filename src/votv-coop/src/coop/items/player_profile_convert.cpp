@@ -2,6 +2,8 @@
 
 #include "player_profile_convert.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"   // the old drill's red arm
 #include "coop/items/inventory_wire.h"
 #include "coop/items/save_record_wire.h"  // SerNested, the measure of what a container holds
 #include "coop/player/player_profile_store.h"  // KeepOriginal
@@ -34,6 +36,12 @@ constexpr size_t kSlotCarried = 512;     // records of one slot a container carr
 std::unordered_set<int32_t> g_converted;
 // Per guid, the containers emptied that its guest has not been told of.
 std::unordered_map<std::string, int> g_untold;
+
+// The red arm of carried_drill=old (never set): the conversion takes no slot as claimed.
+bool RedClaimOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::carried_claim_off);
+    return off;
+}
 
 // The GObjStack index a container's record names, or -1.
 int32_t NamedBy(const SR::SaveRecord& r) {
@@ -158,6 +166,7 @@ Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied
         // A half-loaded world has not listed its containers, and a slot one of them owns would read as free.
         std::unordered_set<int32_t> claimed;
         if (!coop::host_world_settle::Settled() || !Claimed(claimed)) return Stored::NotYet;
+        if (RedClaimOff()) claimed.clear();
         size_t records = 0;
         for (auto& r : p.items.inventory) Convert(r, 0, claimed, taken, records, emptied);
         for (auto& e : p.items.equipment) Convert(e.data, 0, claimed, taken, records, emptied);

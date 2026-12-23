@@ -23,3 +23,6 @@ CFG_FLAG(carried_contents_off, "carried_contents_off", "dev", false, "VOTVCOOP_C
 CFG_FLAG(carried_hand_off, "carried_hand_off", "dev", false, "VOTVCOOP_CARRIED_HAND_OFF",
     "Developer red arm (the CLIENT) of carried_drill=hand: the poll hashes the held records as they stand, so a take out of the "
     "bag in the hand sends nothing (FAIL).")
+CFG_FLAG(carried_claim_off, "carried_claim_off", "dev", false, "VOTVCOOP_CARRIED_CLAIM_OFF",
+    "Developer red arm (the HOST) of carried_drill=old: the conversion takes every slot an old bag names as free, so the bag "
+    "that names the standing chest's comes back full (FAIL).")
