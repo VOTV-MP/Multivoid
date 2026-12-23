@@ -2,6 +2,7 @@
 
 #include "ue_wrap/engine/save_capture.h"
 
+#include "ue_wrap/actors/save_record.h"  // the gathered records' array and stride
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -131,9 +132,8 @@ EventState GameEventState() {
     return f.Get<uint8_t>(L"isEventActive") != 0 ? EventState::On : EventState::Off;
 }
 
-bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
-    UE_ASSERT_GAME_THREAD("save_capture::CaptureLiveWorldToScratchSlot");
-    if (scratchSlotName.empty()) return false;
+void* GatherLiveWorld() {
+    UE_ASSERT_GAME_THREAD("save_capture::GatherLiveWorld");
 
     // 1. The host gamemode owns the live world and the save container.
     //
@@ -150,7 +150,7 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
     if (!gm || !gmCls) {
         UE_LOGW("save_capture: no mainGamemode belonging to the CURRENT world -- refusing to "
                 "capture (a stale one would serialize an empty world)");
-        return false;
+        return nullptr;
     }
 
     // 2. The world save container the populate writes into. Read it BEFORE the populate so we
@@ -166,7 +166,7 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
         reinterpret_cast<const uint8_t*>(gm) + P::off::AmainGamemode_saveSlot);
     if (!saveSlot) {
         UE_LOGW("save_capture: mainGamemode.saveSlot is null -- nothing to serialize");
-        return false;
+        return nullptr;
     }
     // objectsData is a UE TArray {Data@0x0, Num@0x8, Max@0xC}; read its Num.
     auto objectsDataNum = [saveSlot]() -> int32_t {
@@ -190,10 +190,10 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
         if (!fn) {
             UE_LOGW("save_capture: mainGamemode.saveObjects unresolved -- abort "
                     "(serializing now would ship a stale object list)");
-            return false;
+            return nullptr;
         }
         ue_wrap::ParamFrame f(fn);
-        if (!f.valid()) return false;
+        if (!f.valid()) return nullptr;
         // saveObjects(bool quicksave): the zeroed frame leaves quicksave=false (the
         // full populate, matching a normal save) -- exactly what we want.
         //
@@ -216,7 +216,7 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
         }
         if (!called) {
             UE_LOGW("save_capture: mainGamemode.saveObjects dispatch failed -- abort");
-            return false;
+            return nullptr;
         }
         // What ran is read off the refusals, not assumed. saveObjects asks its event test on the
         // way into the world gather and nowhere else, so a refusal there IS the gather; the two it
@@ -239,7 +239,7 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
             // stale.
             UE_LOGE("save_capture: saveObjects never asked its event test -- it returned before its "
                     "world gather (the game's map test refuses this level?). Refusing this capture.");
-            return false;
+            return nullptr;
         } else {
             // No watch, so nothing could be refused and nothing forced: the game decided.
             const EventState ev = GameEventState();
@@ -248,7 +248,7 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
                         "may hold a PREVIOUS gather. Refusing this capture.",
                         ev == EventState::On ? "an event IS active: saveObjects skipped its gather"
                                              : "the game cannot be asked whether an event is active");
-                return false;
+                return nullptr;
             }
             UE_LOGW("save_capture: the event test could not be watched; the game says no event is "
                     "active, so the gathers ran -- a capture during an event will be refused");
@@ -274,8 +274,26 @@ bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
         UE_LOGW("save_capture: saveObjects produced an EMPTY objectsData (%d -> 0) -- refusing "
                 "this capture. The container serialized fine; it just describes no world.",
                 objCountBefore);
-        return false;
+        return nullptr;
     }
+    return saveSlot;
+}
+
+int CountGathered(const void* saveSlot, const void* cls) {
+    if (!saveSlot || !cls) return -1;
+    const save_record::Arr records = save_record::ReadArr(saveSlot, static_cast<int32_t>(P::off::UsaveSlot_objectsData));
+    if (!records.data) return -1;
+    int n = 0;
+    for (int32_t i = 0; i < records.num; ++i)  // an Fstruct_save's first field is its actor's class
+        if (*reinterpret_cast<const void* const*>(records.data + static_cast<size_t>(i) * save_record::kSaveStride) == cls) ++n;
+    return n;
+}
+
+bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName) {
+    UE_ASSERT_GAME_THREAD("save_capture::CaptureLiveWorldToScratchSlot");
+    if (scratchSlotName.empty()) return false;
+    void* const saveSlot = GatherLiveWorld();
+    if (!saveSlot) return false;
 
     // 4. Serialize it to a SCRATCH slot. GameplayStatics::SaveGameToSlot(obj, slot,
     //    idx): the slot NAME is our parameter, so the host's canonical slot is never

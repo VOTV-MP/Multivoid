@@ -601,6 +601,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hand_record_drill_display.cpp
     src/coop/dev/hand_record_drill_park.cpp
     src/coop/dev/hand_record_drill_wire.cpp
+    src/coop/dev/hand_copy_drill.cpp
     src/coop/dev/sleep_speedup_drill.cpp
     src/coop/dev/crowbarpry_drill.cpp
     src/coop/dev/miner_drill.cpp

@@ -34,6 +34,15 @@ namespace ue_wrap::save_capture {
 // UFunctions + the engine serializer, both ProcessEvent-dispatched.
 bool CaptureLiveWorldToScratchSlot(const std::wstring& scratchSlotName);
 
+// The capture's gather alone: the host's in-memory world save rebuilt from the live actors, nothing
+// written to disk. Returns that save object, or null when no world gather can be shown to have run.
+// Game thread.
+void* GatherLiveWorld();
+
+// The records of `saveSlot`'s object list (objectsData, as GatherLiveWorld left it) whose class is
+// exactly `cls`, or -1 when the list does not read. Game thread.
+int CountGathered(const void* saveSlot, const void* cls);
+
 // ---- the moment the world is gathered ----------------------------------------------------------
 //
 // mainGamemode::saveObjects does not always gather: while lib_C::getEvent says an event is on, it

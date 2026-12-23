@@ -94,6 +94,7 @@
 #include "coop/dev/l10n_drill.h"  // [dev] the interface language, judged on each peer
 #include "coop/dev/cheat_drill.h"  // [dev] the host's and the players' cheat tools, end to end
 #include "coop/dev/ban_drill.h"  // [dev] the host bans a joined client by the moderation verb
+#include "coop/dev/hand_copy_drill.h"  // [dev] the copies of an item in another player's hand stand, held, and are not saved
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
 #include "coop/dev/bug_report_drill.h"  // [dev] a bug report is saved and its zip judged in memory
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
@@ -583,6 +584,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::rights_drill::Tick(&session);  // [dev] the rights drill (a latched read when off)
     coop::dev::spawn_menu_drill::Tick(&session);  // [dev] the spawn menu drill (a latched read when off)
     coop::dev::ban_drill::Tick(&session);  // [dev] the host ban drill (a latched read when off)
+    coop::dev::hand_copy_drill::Tick(&session);  // [dev] the hand copy drill (a latched read when off)
     coop::dev::shots_drill::Tick(&session);  // [dev] the shots drill (a latched string compare when off)
     coop::dev::bug_report_drill::Tick(&session);  // [dev] the bug-report drill (a latched read when off)
     coop::dev::grants_drill::Tick(&session);  // [dev] the local grants drill (a latched read when off)
