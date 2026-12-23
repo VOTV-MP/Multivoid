@@ -493,8 +493,9 @@ void OnPauseFrame(void* menu) {
     if (!g_menu.Is(menu)) return;
     Validate();
     if (!g_owner.Shown() || !g_pageBuilt) return;
-    // The permission model announces no change, so the shown page compares its count and the rights', two integers. When
-    // either moved the block has repainted, and the moderator marks of the list are read again.
+    // The permission model announces no change, so the shown page compares its count and the rights', and the clock with
+    // the second a painted answer runs out. When one moved the block has repainted, and the list's moderator marks are
+    // read again.
     if (rights_block::Follow()) Redraw(M::ApplyModerators());
     ++g_seen.frames;
     if (ui::skin_thumbs::Pending() == 0) return;

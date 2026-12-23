@@ -25,10 +25,12 @@ struct Target {
 // Note(). False when a widget did not build or bind.
 bool Build(Place place, void* column, void* donorBtn, void (*repaint)());
 
-// The block shows `target`, or goes with null. The store is read only when the target or the permission answers moved.
+// The block shows `target`, or goes with null. The store is read only when the target or the permission answers moved,
+// or a timed one ran out.
 void Show(Place place, const Target* target);
 
-// A frame of the shown page: one compare; true when the permission answers moved, after both blocks were painted again.
+// A frame of the shown page: a few compares; true when the permission answers moved or a painted one ran out, after both
+// blocks were painted again.
 bool Follow();
 
 // The words the pane under the block holds, empty with no block shown.

@@ -37,6 +37,7 @@
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_state.h"
 
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -98,6 +99,7 @@ struct Block {
     std::string paintedId;
     uint64_t revision = 0;
     uint32_t moves = 0;
+    int64_t expiry = 0;  // the second past which a painted answer changes by itself, 0 for none
     V::Lines view{};
     CR::PlayerRight cheat;
 };
@@ -154,7 +156,11 @@ void PutEnabled(void* button, int& held, bool on) {
     if (held != (on ? 1 : 0) && U::SetWidgetEnabled(button, on)) held = on ? 1 : 0;
 }
 
-// The block's widgets from the store, read only when the player or the permission answers moved.
+// A timed entry of the painted player has run out since the paint. The store announces no change for it, so the clock
+// is compared with the second kept at the paint.
+bool Lapsed(const Block& b) { return b.expiry != 0 && PH::NowSeconds() > b.expiry; }
+
+// The block's widgets from the store, read only when the player or the permission answers moved or one of them ran out.
 void Paint(Block& b) {
     char text[256];
     if (l10n::Fmt(text, sizeof(text), l10n::T("What %s may do in your game"), b.target.name.c_str()) >= 0)
@@ -163,11 +169,12 @@ void Paint(Block& b) {
     const uint64_t revision = PH::Revision();
     const uint32_t moves = CR::Moves();
     const bool same = b.paintedId == b.target.id;
-    if (same && b.revision == revision && b.moves == moves) return;
+    if (same && b.revision == revision && b.moves == moves && !Lapsed(b)) return;
     if (same && dev::Red("rights_block_stale")) return;   // the drill's red: the block does not read the store again
     b.paintedId = b.target.id;
     b.revision = revision;
     b.moves = moves;
+    b.expiry = PH::NextExpiry(b.target.id);
     const bool broken = PH::StoreBroken();
     cache::PutVisible(b.body, b.bodyVis, broken ? kCollapsed : kShownVis);
     cache::PutVisible(b.broken, b.brokenVis, broken ? kShownVis : kCollapsed);
@@ -508,7 +515,9 @@ bool Follow() {
     if (!M::ViewerIsHost()) return false;
     const uint64_t revision = PH::Revision();
     const uint32_t moves = CR::Moves();
-    if (revision == g_seenRevision && moves == g_seenMoves) return false;
+    bool lapsed = false;
+    for (const Block& b : g_blocks) lapsed = lapsed || (b.has && Lapsed(b));
+    if (revision == g_seenRevision && moves == g_seenMoves && !lapsed) return false;
     g_seenRevision = revision;
     g_seenMoves = moves;
     for (Block& b : g_blocks)
