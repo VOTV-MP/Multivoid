@@ -103,7 +103,8 @@ PhaseWatch WatchFor(Phase ph, Stage st) {
     // LoadingWorld spans two things the engine load, which is opaque and blocks the game thread
     // so no watchdog here can tick through it, and the window AFTER it, where the render is alive
     // and this client is waiting on its own announce gates. The budget is on the second: it starts
-    // when the pump first names a gate, and only a gate that CHANGED renews it. 150 s clears the
+    // when the pump first names a gate, and only a gate that CHANGED renews it, or, before the engine
+    // load, a stored profile that is still arriving. 150 s clears the
     // quiescence probe's own 120 s ceiling, the gate that legitimately holds this long; a save replay
     // that never returns holds its gate until this budget ends the join.
     case Phase::LoadingWorld:
@@ -372,6 +373,10 @@ void NoteWorldReadyGate(WorldGate gate) {
     // with no frames and no ticks -- out of the budget that follows it.
     StampToken();
     UE_LOGI("join_progress: waiting on this machine -- %s", WorldGateName(g));
+}
+
+void NoteProfileBytes() {
+    if (PhaseOf() == Phase::LoadingWorld) StampToken();
 }
 
 const char* WorldGateText(WorldGate gate) { return WorldGateName(static_cast<uint8_t>(gate)); }

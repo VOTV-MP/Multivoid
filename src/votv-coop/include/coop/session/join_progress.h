@@ -134,6 +134,10 @@ enum class WorldGate : uint8_t {
 // same gate again is not, and is not logged either. Client, game thread.
 void NoteWorldReadyGate(WorldGate gate);
 
+// More bytes of this player's stored profile came while the load waits for it: progress, so the phase's wait starts
+// again. Client, any thread.
+void NoteProfileBytes();
+
 // The sentence a gate is named by, for a waiter outside a join (a re-announce after a world change).
 const char* WorldGateText(WorldGate gate);
 

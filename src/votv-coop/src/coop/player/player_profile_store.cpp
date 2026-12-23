@@ -314,6 +314,20 @@ Keep KeepAs(const fs::path& kept, const std::string& text, const std::vector<uin
     return Keep::Other;
 }
 
+// Keeps the older profile `blob` (`text` is its whole file) of `guid` in `dir` for good: as <guid>.v3.json, or beside a
+// different one there as <guid>.v3-<hash>.json. `kept` is the name it stands under, or was refused under.
+Keep KeepOriginalIn(const fs::path& dir, const std::string& guid, const std::string& text, const std::vector<uint8_t>& blob,
+                    fs::path& kept, std::string& why) {
+    const std::wstring stem(guid.begin(), guid.end());
+    kept = dir / (stem + std::wstring(kKeptSuffix));
+    const Keep done = KeepAs(kept, text, blob, why);
+    if (done != Keep::Other) return done;
+    char hex[9] = {};
+    std::snprintf(hex, sizeof(hex), "%08x", static_cast<unsigned>(coop::blob_chunks::Fnv64(blob) >> 32));
+    kept = dir / (stem + std::wstring(kKeptHashMark) + std::wstring(hex, hex + 8) + L".json");
+    return KeepAs(kept, text, blob, why);
+}
+
 // A save of this world was written to `written`, which is not where the set stands: a quicksave
 // names a new <main>_SUB_<n> file, and a plain save made after loading a subsave names the main
 // slot (saveSlot_C::saveToSlot). That file now holds THIS world, so the directory beside it has to
@@ -380,11 +394,21 @@ bool FollowWrittenSlot(const std::wstring& written) {
         std::string why = "could not read";
         if (Slurp(file, bytes)) {
             why.clear();
-            const bool original = IsKeptOriginal(file);
-            const atomic_file::Result r = atomic_file::Write(
-                to / file.filename(), bytes, original ? atomic_file::Mode::CreateOnly : atomic_file::Mode::Replace,
-                atomic_file::Sync::Cached);
-            if (!r.ok() && !(original && atomic_file::TargetExisted(r))) why = atomic_file::Describe(r);
+            std::vector<uint8_t> blob;
+            if (IsKeptOriginal(file) && ParseBlobFile(file, blob)) {
+                const std::wstring name = file.filename().wstring();  // 32 hex digits first (IsKeptOriginal)
+                std::string guid;
+                for (size_t i = 0; i < 32; ++i) guid.push_back(static_cast<char>(name[i]));
+                fs::path kept;
+                const Keep done = KeepOriginalIn(to, guid, bytes, blob, kept, why);
+                if (done == Keep::Written || done == Keep::Already) why.clear();
+            } else {
+                const bool original = IsKeptOriginal(file);  // one that does not read: copied where nothing stands
+                const atomic_file::Result r = atomic_file::Write(
+                    to / file.filename(), bytes, original ? atomic_file::Mode::CreateOnly : atomic_file::Mode::Replace,
+                    atomic_file::Sync::Cached);
+                if (!r.ok() && !(original && atomic_file::TargetExisted(r))) why = atomic_file::Describe(r);
+            }
         }
         if (!why.empty()) {
             UE_LOGE("player_profile: copying '%s' beside the slot '%s' failed (%s) -- nothing "
@@ -498,18 +522,10 @@ bool KeepOriginal(const std::string& guid) {
         if (!source.empty() && !Slurp(source, text)) text.clear();
     }
     if (!file.empty() && !text.empty()) {
-        const std::wstring stem(guid.begin(), guid.end());
-        fs::path kept = file.parent_path() / (stem + std::wstring(kKeptSuffix));
+        fs::path kept;
         std::error_code ec;
         fs::create_directories(file.parent_path(), ec);
-        Keep done = KeepAs(kept, text, blob, why);
-        if (done == Keep::Other) {
-            char hex[9] = {};
-            std::snprintf(hex, sizeof(hex), "%08x", static_cast<unsigned>(coop::blob_chunks::Fnv64(blob) >> 32));
-            kept = file.parent_path() /
-                   (stem + std::wstring(kKeptHashMark) + std::wstring(hex, hex + 8) + L".json");
-            done = KeepAs(kept, text, blob, why);
-        }
+        const Keep done = KeepOriginalIn(file.parent_path(), guid, text, blob, kept, why);
         if (done == Keep::Written || done == Keep::Already) {
             UE_LOGI("player_profile: the old profile of guid=%s is kept as '%s'%s", guid.c_str(),
                     ue_wrap::log::Text(kept.wstring()).c_str(), done == Keep::Written ? "" : " (it was already there)");

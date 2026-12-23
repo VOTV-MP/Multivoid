@@ -275,7 +275,10 @@ void DriveMenuModeJoinWorldBoot() {
             // session then reported no inventory back.
             uint64_t bytes = 0, total = 0;  // both zero with no profile stream open
             if (BK::ReceiveProgress(BK::kTypeProfile, bytes, total)) {
-                if (bytes > lastBytes) heardAt = ::GetTickCount64();
+                if (bytes > lastBytes) {
+                    heardAt = ::GetTickCount64();
+                    coop::join_progress::NoteProfileBytes();
+                }
                 sawBytes = bytes;
                 sawTotal = total;
             }
