@@ -145,10 +145,9 @@ if ($logSections.Count -gt 0) {
     Set-Content -LiteralPath (Join-Path $stage 'CHANGELOG.md') -Value ($logSections -join "`n") -Encoding utf8 -NoNewline
 }
 # LICENSE (bare MIT since 2026-08-30 -- the scope notes moved out so GitHub's
-# license detection reads it) + THIRD-PARTY-NOTICES.md (the statically-linked/
-# embedded components' verbatim license texts, the pak-assets carve-out, and
-# the FreeType/CC-BY credits the BINARY distribution owes) both ride in the
-# zip root. Fail CLOSED on either: a zip without them is a release that strips
+# license detection reads it) + THIRD-PARTY-NOTICES.md (the statically-linked
+# and ported components' verbatim license texts and the pak-assets carve-out)
+# both ride in the zip root. Fail CLOSED on either: a zip without them is a release that strips
 # the notices its own licenses require.
 foreach ($legal in 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
     $legalPath = Join-Path $repoRoot $legal

@@ -80,7 +80,7 @@ Every push and pull request runs the source gates, which need no compiler and ta
 seconds (`.github/workflows/repo-gates.yml`): the config registry, the peer-slot generation, the
 master contact (nothing tells an outside server where a player is unasked), the reliable-kind
 routing (every wire kind reaches a receiver or says why not), the MinHook free-call rule, the GC
-pin ownership, and the font atlas regime.
+pin ownership.
 
 The Windows build is run by hand (Actions -> **build** -> Run workflow), because a twenty-minute
 runner on every push buys little the source gates do not already cover. It checks out the

@@ -43,8 +43,7 @@ bool Parse(std::string_view fmt, Parsed* out, const char** why);
 // A translation's conversions against its msgid's: the same argument count, and for each
 // argument number the same type and length (`d` and `i` are one type); flags, width and precision
 // may differ. A translation numbers its conversions only when the msgid does: an unnumbered msgid may
-// be handed to the CRT's own printf (an ImGui widget's value format), which has no argument numbers.
-// False with the reason.
+// be handed to the CRT's own printf, which has no argument numbers. False with the reason.
 bool Matches(const Parsed& msgid, const Parsed& translation, const char** why);
 
 // The conversion that reads argument `arg`, or null.

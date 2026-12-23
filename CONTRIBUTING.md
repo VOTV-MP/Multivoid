@@ -68,7 +68,7 @@ script that checks it, because a rule nothing enforces is a rule that decays.
 |---|---|
 | `src/votv-coop/src/ue_wrap/` | engine wrapper: reflection, signatures, hooks, the game-thread pump |
 | `src/votv-coop/src/coop/` | gameplay and network: elements, sync lanes, sessions, players |
-| `src/votv-coop/src/ui/` | the in-game UI: native UMG screens and the ImGui overlay |
+| `src/votv-coop/src/ui/` | the in-game UI: native UMG screens and widgets, and the window's keys |
 | `src/votv-coop/src/harness/` | boot glue and the scripted test scenarios |
 | `src/votv-coop/src/loader/` | the UE4SS `start_mod()` entry |
 | `src/votv-coop/include/` | the headers, same split |
@@ -98,7 +98,7 @@ A change is not done when it compiles. Before a pull request:
    path, no allocation in the pose tick, engine functions only on the game thread.
 
 Every push and pull request runs the source gates (`.github/workflows/repo-gates.yml`): the
-config-registry gate, the peer-slot generation gate, the atlas gate, the master-contact and
+config-registry gate, the peer-slot generation gate, the master-contact and
 reliable-kind gates, the MinHook free-call and GC-pin rules, the workflow-expression gate (a
 workflow script reads its values through `env:`), the public-leak gate, and the
 commit-message and public-prose checks described below. The Windows build is run by hand

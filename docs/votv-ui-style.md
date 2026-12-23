@@ -3,10 +3,8 @@
 
 The house style every native Multivoid screen must match, measured from eleven captures of the
 game's own menus rather than judged by eye. This governs the native UMG surfaces (the server
-browser, the Host this game window, the menu inject, anything built into the game's menu switcher). It
-does not govern the Dear ImGui overlay, which is a developer surface with its own conventions and
-is not pretending to be part of the game. Read it before building or restyling any native screen,
-and before picking a colour, a border or a hover treatment by eye.
+browser, the Host this game window, the menu inject, anything built into the game's menu switcher). Read it
+before building or restyling any native screen, and before picking a colour, a border or a hover treatment by eye.
 
 ## In one sentence
 
@@ -212,8 +210,7 @@ A native screen that differs from its shape names the reason in a comment beside
 
 Hover is a text-colour change, not a background change, and selection is the reverse. So a list
 row owes two independent visual channels: per-cell text colour for hover, and row fill for
-selection. The ImGui overlay does the opposite, painting a hovered background behind unchanged
-text, which is why porting its look would be visibly foreign.
+selection.
 
 This table is the Settings shape's. A pick list's card has no hover, and its selection is the
 body tint `#4A2205` through the brush, the same dark amber as a selected row of the Settings shape.

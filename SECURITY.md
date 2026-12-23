@@ -26,14 +26,14 @@ would rather stay anonymous. If a report shows people are actively at risk, it j
 **In scope** — anything in this repository and the services it talks to:
 
 - the mod itself (`main.dll`) — the network layer, the save transfer, the message parsers,
-  the authority checks, the overlay
+  the authority checks, the in-game screens
 - the master / signaling servers (`server/`) and `master.multivoid.dev`
 - the website and the release/installer path (a malicious update channel, a tampered artifact)
 
 **Out of scope** — report these to the people who own them, not to us:
 
 - *Voices of the Void* itself, Unreal Engine 4, and anything in a vendored dependency
-  (GameNetworkingSockets, MinHook, Dear ImGui, UE4SS)
+  (GameNetworkingSockets, MinHook, UE4SS)
 - cheating in a co-op session — see below; it is a design position, not a vulnerability
 - anything that needs the attacker to already be running code on your machine
 

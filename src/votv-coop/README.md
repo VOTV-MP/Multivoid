@@ -15,19 +15,19 @@ include/
   harness/   the test harness: scenarios, config, screenshot
   ue_wrap/   the engine wrapper: one module per engine or game surface; reflection access,
              struct offsets, function thunks; no network or gameplay logic
-  ui/        the menus, the server browser, the HUD, the overlay
+  ui/        the menus, the server browser, the HUD, the window's keys
 
 src/
   bootstrap/   dllmain.cpp (the detach backstop) and boot.cpp (the boot thread)
   loader/      cppmod_entry.cpp, the UE4SS start_mod() contract, and cppmod_stubs.asm
   ue_wrap/     the engine wrapper and the MinHook ProcessEvent detour
   coop/        gameplay and network: RemotePlayer, sessions, transport, the sync lanes
-  ui/          the native screens and the ImGui overlay
+  ui/          the native screens, the HUD and the window's keys
   harness/     the scenario runner, the scenarios, sdk_check, screenshot, config
 
 third_party/
-  minhook/  GameNetworkingSockets/  imgui/  opus/   submodules, built into the DLL
-  freetype/  miniaudio/                             vendored in-tree
+  minhook/  GameNetworkingSockets/  opus/   submodules, built into the DLL
+  miniaudio/  miniz/                        vendored in-tree
 ```
 
 A file that both dereferences engine memory and owns network state is split: the engine-touching

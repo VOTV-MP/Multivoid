@@ -22,10 +22,9 @@ nothing from it ([architecture.md](architecture.md)).
 **Is the binary unpacked?** Yes. A standard shipping build with no anti-tamper; the executable is
 not encrypted at runtime. Not a blocker.
 
-**What is the rendering API?** DirectX 11 or 12, or Vulkan, selectable in the launcher. The mod's
-overlay hooks the engine's own present call with its own detour and draws through a per-API
-backend ([ui.md](ui.md)): DirectX 11 and 12 on the DXGI swap chain, Vulkan inside the
-engine's queue present.
+**What is the rendering API?** DirectX 11 or 12, or Vulkan, selectable in the launcher. The mod
+draws with the game's own UI widgets, so it has no drawing code per API; its hook on the engine's
+present functions goes in only for a developer's frame counters ([ui.md](ui.md)). `[?]`
 
 **What is the input API?** The engine's own input pipeline over the window's message pump. The
 mod reads its own hotkeys through a window-procedure subclass and the asynchronous key state, and

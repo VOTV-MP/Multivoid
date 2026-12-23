@@ -84,19 +84,14 @@ Or if you already cloned without `--recursive`:
 git submodule update --init --recursive
 ```
 
-Submodules that are **compiled into the DLL** — all five are required; a
+Submodules that are **compiled into the DLL** — all three are required; a
 missing one fails the CMake configure, not the link:
 
 - `src/votv-coop/third_party/minhook` — hook engine (MIT), v1.3.4.
 - `src/votv-coop/third_party/GameNetworkingSockets` — wire layer (BSD-3),
   pinned to **v1.5.1** (`fa489fd`).
-- `src/votv-coop/third_party/imgui` — Dear ImGui (MIT), pinned **v1.92.9**,
-  for the overlay over the game's swap chain. Our own vendored copy, never UE4SS's
-  (own-substrate rule: the mod imports nothing from its loader).
 - `src/votv-coop/third_party/opus` — libopus (BSD-3), pinned **v1.5.2**, the
   voice codec.
-- `src/votv-coop/third_party/Vulkan-Headers` — the Khronos Vulkan headers
-  (Apache-2.0 OR MIT), pinned **v1.4.365**; types only, nothing links to Vulkan.
 
 Reference-only checkouts (never built; documentation / RE inputs):
 `reference/RE-UE4SS`, `reference/mtasa-blue`. They are large; if you only
@@ -104,8 +99,8 @@ want to build, `git submodule update --init --recursive
 src/votv-coop/third_party` skips them.
 
 Two more third-party deps are **vendored in-tree**, so they need no
-submodule action: `third_party/freetype` (2.13.3, FTL) and
-`third_party/miniaudio` (0.11.22, single header).
+submodule action: `third_party/miniaudio` (0.11.22, single header) and
+`third_party/miniz` (3.0.2).
 
 **The `--recursive` is not optional and it is not cheap.** We build GNS with
 `USE_STEAMWEBRTC=ON` (the ICE / NAT-punch backend), and GNS's

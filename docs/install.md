@@ -128,9 +128,10 @@ WINEDLLOVERRIDES="dwmapi.dll,main.dll,UE4SS=n,b" %command%
 ```
 
 The names do not change between Multivoid builds, so this line survives updates. Players
-reported it working in [#4](https://github.com/VOTV-MP/Multivoid/issues/4). The overlay draws
-on DirectX 11, DirectX 12 and Vulkan; if the chat, the name tags or another part of the mod's screen are still
-missing, start the game on DirectX 11 (add `-dx11` after `%command%`) and tell us in an issue.
+reported it working in [#4](https://github.com/VOTV-MP/Multivoid/issues/4). The mod's screens
+are the game's own widgets, so they draw on whatever the game renders with, DirectX 11,
+DirectX 12 or Vulkan `[?]`; if the chat, the name tags or another part of the mod's screen are
+missing, tell us in an issue.
 
 ## Upgrading from an old (pre-mod-folder) install
 

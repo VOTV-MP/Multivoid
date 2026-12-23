@@ -87,7 +87,7 @@ reports, or two SDK dumps, and names the constant each change belongs to.
 | a name round trip or a known class fails | the name file, or the name layout | the health-check output |
 | everything resolves and one system reads garbage | a game offset moved, or a name changed | the diff against the previous report |
 | a hooked Blueprint function never fires | it was renamed, or its dispatch changed | the dispatch map and a fresh dump |
-| no chat, no F1 at all | the present-call signature, which fails closed by design | the overlay's seam |
+| a developer's frame counters read nothing | a present-call signature, which fails closed by design | the lines of `coop/dev/presented_frame` `[?]` |
 
 ## The runbook
 

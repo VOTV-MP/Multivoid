@@ -17,8 +17,8 @@ Player-facing menus are native: hand-built Unreal widgets, constructed through r
 no Blueprint, no editor and no pak, added as children of the game's own menu switcher and shown
 by writing the switcher's active index, exactly as the game shows its own sub-screens
 (`ui/native_screen` is the kit: the measured palette, a framed box, a styled text block, a real
-button cloned from a game donor). The developer's object labels are widgets of the game's UI too. The mod keeps its
-own Dear ImGui host on the game's swap chain ([The overlay](#the-overlay)), which draws no window. `[?]`
+button cloned from a game donor). The HUD, the nameplates, the chat and the developer's object labels are widgets of
+the game's UI too: the mod has no renderer of its own. `[?]`
 
 ### The main menu
 
@@ -150,25 +150,18 @@ At boot the mod reads `multivoid.ini` against the settings it knows and rewrites
 returns at a later start only when the findings differ from the ones the player last answered
 (`ui/settings_check_dialog`). `[?]`
 
-### The overlay
+### Text from other players
 
-The overlay is one Dear ImGui host over the game's swap chain: it listens on the engine's own
-present functions (`ue_wrap/engine/present_seam`, which also feeds the frame counters through
-`coop/dev/presented_frame`), hooks the engine's resize through the mod's own detour substrate,
-learns the graphics API from the present that fired, and draws on DirectX 11 and 12 alike
-(`ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`). It survives other overlays and
-capture software on the same swap chain.
-Fonts are vendored families embedded in the DLL with Cyrillic ranges, rasterised at the real
-size for the current resolution; the whole overlay scales with the window height
-(`ui/fonts`, `ui/scale`, `ui/style`). A character is rasterised the first time it is
-seen, so a message full of unfamiliar ones costs work in the frame that draws it. How much new
-alphabet a peer may introduce is therefore capped where text arrives rather than where it is
-drawn, because three surfaces draw remote text and a cap in one would miss the other two
-(`coop/text/novelty_ledger`). The cap bounds a stutter, not what anyone may eventually write:
-the budget keeps refilling, and the arithmetic says the whole character set fits the atlas at
-about 86% of it, with a detector watching for the packing failure that arithmetic would miss
-(`ui/atlas_watch`). The overlay draws no window and takes no input; a keystroke typed into a text field of
-ours never also fires a game bind (`coop/input/input_owner`). `[?]`
+A letter the process has not drawn before is rasterised when it is first drawn, so how much new alphabet a peer may
+introduce is capped where text arrives rather than where it is drawn: three surfaces draw remote text, and a cap in one
+would miss the other two (`coop/text/novelty_ledger`). The cap bounds a rate, not what anyone may eventually write: the
+budget keeps refilling. `[?]`
+
+### The keys
+
+The mod reads the game window's messages through one filter (`ui/window_filter`), and the keys it takes itself are
+named in one place (`ui/mod_keys`). A keystroke typed into a text field of ours never also fires a game bind
+(`coop/input/input_owner`). `[?]`
 
 F1 is the mod's one menu key (`ui/menu_key`). In a world it opens and closes the Tools window. In the bare main menu it
 opens the server browser, and F1 or Escape closes it, also when the Multiplayer line is hidden. Anywhere else it does
@@ -430,7 +423,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ui/native_row_list`, `ui/native_tabs`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
-| the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
+| the window's keys | `ui/window_filter`, `ui/mod_keys`, `coop/input/input_owner` |
 | F1 and the Tools window | `ui/menu_key`, the `ui/host_tools/` folder |
 | the object labels | `ui/object_labels`, `coop/dev/object_overlay` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |

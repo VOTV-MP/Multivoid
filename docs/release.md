@@ -45,7 +45,7 @@ release is fired as the last thing; its publish job waits for the maintainer's a
    being released: a Release build, deployed, and a two-peer smoke of at least thirty seconds with
    clean logs; for a stable, a play session by a person. The smoke's host log carries `config-selftest: DONE fail=0` (the
    smoke run with `VOTVCOOP_RUN_CONFIG_SELFTEST=1`), and every peer's log carries
-   `repertoire selftest: PASS` and `font selftest: DONE fail=0`. Run `.github/ci/tripwires.ps1`
+   `repertoire selftest: PASS`. Run `.github/ci/tripwires.ps1`
    and keep its output; it advises and never blocks.
 
    **The relay gate blocks.** Run

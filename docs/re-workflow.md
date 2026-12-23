@@ -67,7 +67,7 @@ probe, and leave a comment naming the file it was adapted from.
 
 Not borrowed: UE4SS's C++ mod API (the ABI fragility the zero-import contract exists to avoid),
 its pak-mounting mod loader, its Lua VM (scripting is its own roadmap phase over the mod's own
-APIs), and its UI framework (the overlay links the mod's own vendored ImGui).
+APIs), and its UI framework (the mod's screens are the game's own UMG widgets). `[?]`
 
 ## Two habits
 
