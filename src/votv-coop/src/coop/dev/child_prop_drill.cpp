@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -292,7 +293,11 @@ void HostTick(coop::net::Session* s) {
         if (rest != "1") return HostEnds(RV::Outcome::Fail, g_said + "far swing not asked WRONG");
         if (CP::DevApplied() > 0 || !Door(g_b)) return HostEnds(RV::Outcome::Fail, g_said + "far swing taken WRONG");
         if (CP::DevRefused() == g_refused0) return;   // not served yet
-        g_said += "far swing refused; ";
+        // A refusal for any other cause says nothing of the reach bound.
+        if (std::strcmp(CP::DevLastRefusal(), "out of reach") != 0)
+            return HostEnds(RV::Outcome::Invalid,
+                            g_said + "far swing refused for '" + CP::DevLastRefusal() + "', not for reach");
+        g_said += "far swing refused out of reach; ";
         Next(Step::Join);
         return;
     }

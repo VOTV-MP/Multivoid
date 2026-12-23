@@ -53,6 +53,9 @@ void OnDisconnect();
 uint32_t DevRefused();
 uint32_t DevApplied();
 
+// [dev] HOST: why the newest swing was refused, the judge's or this lane's static string; empty before the first.
+const char* DevLastRefusal();
+
 // [dev] HOST: empties the broken list, as a lane that dropped it at the last leave would: the drill's red of its alone arm.
 void DevForget();
 

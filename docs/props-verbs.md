@@ -129,8 +129,8 @@ The host replays the swing's line (`hit_judge::OnPiece`): the door must be the f
 point, so a swing at a door that stands elsewhere on the host than on the swinger's machine is refused `[?]`. Only a swing
 asks: a client's shot at such a door is lost, as before this lane. A joiner
 builds the door again from the level, so at its world-ready it is told of every one broken in this world. Drill
-`child_prop_drill` (arms `run`, `fire`, `alone`), reds `child_prop_break_off` and `child_prop_alone_wipe`. A client hears no
-break `[?]`.
+`child_prop_drill` (arms `run`, `fire`, `alone`), reds `child_prop_break_off`, `child_prop_swing_ask_off` and
+`child_prop_alone_wipe`. A client hears no break `[?]`.
 
 ## Who owns what
 

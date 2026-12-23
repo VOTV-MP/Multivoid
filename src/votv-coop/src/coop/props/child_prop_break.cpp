@@ -77,6 +77,7 @@ bool g_installed = false;
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 N::RefusalTally g_tally{"child_prop_break"};
 uint32_t g_refused = 0, g_applied = 0;
+const char* g_lastRefusal = "";  // [dev] the newest refusal's reason, a static string
 std::vector<std::pair<std::wstring, std::wstring>> g_broken;  // this world's, class and portable key; a client keeps none
 
 // [dev] The drill's red: a break is told to no one and a client's swing is asked of no one, as before this lane.
@@ -91,6 +92,7 @@ bool Keeps() { return !Off() && !(g_session && g_session->running() && g_session
 
 void Refuse(int slot, const char* why) {
     ++g_refused;
+    g_lastRefusal = why;
     g_tally.Note(static_cast<uint8_t>(slot), why, N::RefusalTally::Clock::now());
 }
 
@@ -276,6 +278,7 @@ void OnDisconnect() {
 
 uint32_t DevRefused() { return g_refused; }
 uint32_t DevApplied() { return g_applied; }
+const char* DevLastRefusal() { return g_lastRefusal; }
 void DevForget() { g_broken.clear(); }
 
 }  // namespace coop::child_prop_break
