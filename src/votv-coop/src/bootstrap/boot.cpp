@@ -148,7 +148,7 @@ std::wstring BuildsSentence() {
 }
 
 // The stand-down: the mod cannot run safely on this game, found before anything was hooked. Said on the
-// loader's own Win32 modal, never an overlay this path must not install; it names both builds, the one
+// loader's own Win32 modal, since this path installs nothing; it names both builds, the one
 // the mod is made for and the one running (docs/versioning.md, "Which game is running").
 void StandDownUnsupportedBuild() {
     ue_wrap::log::Flush();

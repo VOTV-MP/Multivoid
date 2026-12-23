@@ -235,9 +235,8 @@ View Snapshot();      // thread-safe copy of the current state
 // printing. It is deleted, and no phase inherited its job.
 //
 // Driven from harness::pump::TickWatchdogs, i.e. from the TimelineThread loops that drive the join
-// itself -- NOT from the render. An overlay that fails to install is non-fatal and the game boots
-// on without it, and a watchdog reachable only through the Present hook is dead for that whole
-// session. Cheap and idempotent; call it as often as you like.
+// itself -- NOT from the present: a player's game has no present hook, so a watchdog reachable only
+// through it would be dead. Cheap and idempotent; call it as often as you like.
 void MaybeTimeout();
 
 }  // namespace coop::join_progress

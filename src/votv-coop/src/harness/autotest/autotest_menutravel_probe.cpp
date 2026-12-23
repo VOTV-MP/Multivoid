@@ -116,9 +116,8 @@ void RunProbe() {
     UE_LOGI("menutravel: in gameplay (world='%ls') -- arming held bypass + transition", w.c_str());
 
     // VOTVCOOP_MENUTRAVEL_DWELL_S: reaching gameplay is not the same as HAVING PLAYED. Without
-    // a dwell this probe fires `transition` within ~1 s of the world coming up -- before the
-    // overlay's first present, so before `input_owner` has ever ticked and before anything has
-    // warmed `players::Registry::Local()`. The stale-cross-world-pawn window that follows a
+    // a dwell this probe fires `transition` within ~1 s of the world coming up -- before
+    // `input_owner` has ticked in it and before anything has warmed `players::Registry::Local()`. The stale-cross-world-pawn window that follows a
     // travel is GC-purge-timing dependent, i.e. a function of how much the session generated,
     // so dwelling here makes the run the same experiment as a played save.
     {
