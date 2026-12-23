@@ -12,7 +12,7 @@
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
@@ -133,7 +133,7 @@ const char* StandingNote(size_t i) {
     const auto code = static_cast<uint16_t>(vk);
     // None is free too: right after the row is written, the ping's own key still reads the old one for a frame.
     const OH::Function other = OH::FunctionOnKey(code, 0);
-    const bool held = (other != OH::Function::None && other != OH::Function::Ping) || ui::cheat_panes::EventBindOnKey(code);
+    const bool held = (other != OH::Function::None && other != OH::Function::Ping) || ui::host_tools::event_binds::EventBindOnKey(code);
     return held ? kNoteOwned : nullptr;
 }
 

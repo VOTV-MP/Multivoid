@@ -12,7 +12,7 @@
 #include "coop/voice/voice_keys.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/imgui_overlay.h"
 #include "ui/menu_key.h"
 #include "ui/native_keys.h"
@@ -70,11 +70,11 @@ bool EventModalCheckOff() {
 
 // A press of a user-bound event key is taken when no overlay surface captures input, no window or dialog of ours is up,
 // the chat's typing bar is down and the game does not own text input; its auto-repeats are taken too and fire nothing.
-// Only the press is recorded here; the event fires from a task posted to the game thread (ui/cheat_event_binds.h). It draws
+// Only the press is recorded here; the event fires from a task posted to the game thread (ui/host_tools/event_binds.h). It draws
 // nothing, so whether the overlay came up is not asked. The cheap question first: with no bound key live, nothing after it
 // is asked. The cheat drill's posted key is counted.
 bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    namespace binds = ui::cheat_panes;
+    namespace binds = ui::host_tools::event_binds;
     namespace owner = coop::input::input_owner;
     if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
     const auto vk = static_cast<uint16_t>(wParam);
@@ -88,7 +88,7 @@ bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return taken;
 }
 
-// The key a Bind click waits for (ui/cheat_event_binds). It is asked before everything that takes a key: a Modal's sink
+// The key a Bind click waits for (ui/host_tools/event_binds). It is asked before everything that takes a key: a Modal's sink
 // takes Escape and Enter, so asked after it, Escape would close the window instead of cancelling the catch. The press it
 // took keeps its auto-repeats and the characters it types until its release. Window procedure's thread.
 bool g_caughtKeyHeld = false;
@@ -98,7 +98,7 @@ bool TakeCaughtKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     switch (msg) {
         case WM_KILLFOCUS:   // the key would be pressed in another window: the catch ends
             g_caughtKeyHeld = false;
-            ui::cheat_panes::CancelEventBindCapture();
+            ui::host_tools::event_binds::CancelEventBindCapture();
             return false;
         case WM_KEYUP:
         case WM_SYSKEYUP:
@@ -115,7 +115,7 @@ bool TakeCaughtKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     }
     if ((lParam & kWasDown) == 0) g_caughtKeyHeld = false;   // a new press
     if (g_caughtKeyHeld && ScanOf(lParam) == g_caughtKeyScan) return true;
-    if (!ui::cheat_panes::HandleEventBindCapture(msg, wParam, lParam)) return false;
+    if (!ui::host_tools::event_binds::HandleEventBindCapture(msg, wParam, lParam)) return false;
     g_caughtKeyHeld = true;
     g_caughtKeyScan = ScanOf(lParam);
     return true;

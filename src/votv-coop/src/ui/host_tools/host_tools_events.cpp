@@ -7,7 +7,7 @@
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "l10n/l10n.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/host_tools_event_list.h"
 #include "ui/host_tools/host_tools_event_pane.h"
 #include "ui/host_tools/host_tools_tab.h"
@@ -105,7 +105,7 @@ void Install() {
     static bool installed = false;
     if (installed) return;
     installed = true;
-    ui::cheat_panes::bindsChanged.Add(&OnBinds);
+    event_binds::bindsChanged.Add(&OnBinds);
 }
 
 int DevCount() { return g_events.built_ ? g_events.list_.Count() : 0; }

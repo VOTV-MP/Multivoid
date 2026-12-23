@@ -12,7 +12,7 @@
 #include "coop/dev/set_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/world/weather_rain.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/host_tools/spawn_menu_tools.h"
 #include "ue_wrap/actors/vitals.h"
@@ -28,7 +28,7 @@ namespace {
 
 namespace A  = ue_wrap::atv;
 namespace CH = coop::cheats;
-namespace CP = ui::cheat_panes;
+namespace EB = ui::host_tools::event_binds;
 namespace FW = coop::dev::force_weather;
 namespace GT = ue_wrap::game_thread;
 namespace SC = coop::dev::set_clock;
@@ -38,7 +38,7 @@ void PutBack(const Saved& s) {
     if (s.food && !V::Write(V::Field::Food, *s.food)) UE_LOGW("host_tools_drill: the food could not be put back");
     int32_t points = 0;
     if (s.points && ue_wrap::economy::ReadPoints(&points) && points != *s.points) CH::AddPoints(*s.points - points);
-    if (s.binds && CP::DevSaveBinds() != *s.binds) CP::DevRestoreBinds(*s.binds);
+    if (s.binds && EB::DevSaveBinds() != *s.binds) EB::DevRestoreBinds(*s.binds);
     if (s.clock) SC::SetClock(s.clock->day, s.clock->hour, s.clock->minute);
     bool snow = false;
     if (s.snow && GameSnow(snow) && snow != *s.snow) FW::SetSnow(*s.snow);
@@ -86,7 +86,7 @@ void GiveBack() {
     if (g.menuFlipped) ui::host_tools::spawn_menu_tools::SetSwitch(g.menuWas);
     g.menuFlipped = false;
     if (g.walk && g.walk->state.load() == 0) coop::director::CancelBackgroundWalk(*g.walk);
-    CP::CancelEventBindCaptureOf(CP::CaptureOwner::Window);
+    EB::CancelEventBindCapture();
     ui::host_tools::window::DevNoFollow(false);
 }
 

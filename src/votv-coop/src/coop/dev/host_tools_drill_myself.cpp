@@ -15,7 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/local_grants.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/host_tools_myself.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ue_wrap/actors/vitals.h"
@@ -31,7 +31,7 @@
 namespace coop::dev::host_tools_drill {
 namespace {
 
-namespace CP = ui::cheat_panes;
+namespace EB = ui::host_tools::event_binds;
 namespace D  = coop::director;
 namespace DC = coop::dev::drill_chat;
 namespace E  = ue_wrap::engine;
@@ -256,9 +256,9 @@ void CatchSteps(Step step) {
     switch (step) {
     case Step::CatchBegin:
         if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0 || ::GetKeyState(VK_MENU) < 0) return;
-        if (!g.saved.binds) g.saved.binds = CP::DevSaveBinds();
-        CP::BeginEventBindCapture(kEvent, CP::CaptureOwner::Window);
-        if (CP::ReadBindView().capturing != kEvent) {
+        if (!g.saved.binds) g.saved.binds = EB::DevSaveBinds();
+        EB::BeginEventBindCapture(kEvent);
+        if (EB::ReadBindView().capturing != kEvent) {
             Finish(RV::Outcome::Invalid, "no key catch began for %s", kEvent);
             return;
         }
@@ -266,7 +266,7 @@ void CatchSteps(Step step) {
         Next();
         return;
     case Step::CatchEscape:
-        if (!Await(CP::ReadBindView().capturing.empty(), "Escape was posted and the key catch goes on")) return;
+        if (!Await(EB::ReadBindView().capturing.empty(), "Escape was posted and the key catch goes on")) return;
         Next();
         return;
     case Step::CatchKept:
@@ -278,24 +278,24 @@ void CatchSteps(Step step) {
         Next();
         return;
     case Step::CatchAgain:
-        g.acceptedBase = CP::ReadEventBindStats().accepted;
-        CP::BeginEventBindCapture(kEvent, CP::CaptureOwner::Window);
+        g.acceptedBase = EB::ReadEventBindStats().accepted;
+        EB::BeginEventBindCapture(kEvent);
         Posted(Hands::Key(VK_F8));
         Next();
         return;
     case Step::Bound: {
-        const CP::EventBindStats s = CP::ReadEventBindStats();
-        if (!Await(s.accepted == g.acceptedBase + 1 && CP::EventBindText(kEvent) == "F8",
-                   "F8 posted into a catch bound '%s' %u times", CP::EventBindText(kEvent).c_str(),
+        const EB::EventBindStats s = EB::ReadEventBindStats();
+        if (!Await(s.accepted == g.acceptedBase + 1 && EB::EventBindText(kEvent) == "F8",
+                   "F8 posted into a catch bound '%s' %u times", EB::EventBindText(kEvent).c_str(),
                    s.accepted - g.acceptedBase))
             return;
         if (++g.ticks < kFollowTicks) return;   // a second bind of the same press would have come by now
-        if (CP::ReadEventBindStats().accepted != g.acceptedBase + 1 || !W::IsOpen()) {
+        if (EB::ReadEventBindStats().accepted != g.acceptedBase + 1 || !W::IsOpen()) {
             Finish(RV::Outcome::Fail, "one F8 bound %u times, or closed the window",
-                   CP::ReadEventBindStats().accepted - g.acceptedBase);
+                   EB::ReadEventBindStats().accepted - g.acceptedBase);
             return;
         }
-        CP::ClearEventBind(kEvent);
+        EB::ClearEventBind(kEvent);
         UE_LOGI("host_tools_drill: host: Escape ended the catch, F8 bound once, the window stood");
         Next();
         return;

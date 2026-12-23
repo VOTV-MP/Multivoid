@@ -17,8 +17,8 @@
 #include "coop/dev/event_force.h"
 #include "coop/dev/event_trigger.h"
 #include "l10n/l10n.h"
-#include "ui/cheat_event_binds.h"
-#include "ui/cheat_event_words.h"
+#include "ui/host_tools/event_binds.h"
+#include "ui/host_tools/event_words.h"
 #include "ui/f1_search.h"
 #include "ui/help_marker.h"
 #include "ui/palette.h"
@@ -33,6 +33,9 @@
 #include <string>
 
 namespace ui::cheat_panes {
+
+using namespace ui::host_tools::event_binds;
+using namespace ui::host_tools::event_words;
 namespace {
 
 using ui::scale::S;
@@ -201,7 +204,7 @@ void RenderEvents() {
 
         if (ImGui::Button(bindLabel, ImVec2(S(78.f), 0))) {
             if (isCap) CancelEventBindCapture();
-            else BeginEventBindCapture(ev.name, CaptureOwner::Menu);
+            else BeginEventBindCapture(ev.name);
         }
         if (isCap || hasBind) ImGui::PopStyleColor(2);
         if (hasBind && ImGui::IsItemClicked(ImGuiMouseButton_Right)) ClearEventBind(ev.name);

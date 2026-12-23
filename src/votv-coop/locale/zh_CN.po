@@ -202,7 +202,7 @@ msgstr "%1$s 无法出售那件东西：房主的商店不收它"
 msgid "%1$s deleted an email: %2$s"
 msgstr "%1$s 删除了一封邮件：%2$s"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy, c-format
 msgid "%1$s is Multivoid's own key for %2$s."
 msgstr "%1$s 是 Multivoid 自己用于 %2$s 的按键。"
@@ -242,7 +242,7 @@ msgstr "%1$s 被设为 '%2$s'，该值不被接受。当前使用环境变量 %3
 msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
 msgstr "%1$s 被设为 '%2$s'，该值不被接受。在您修正之前，它控制的功能保持关闭。"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
 msgstr "%1$s 是游戏中“%2$s”的按键。"
@@ -334,7 +334,7 @@ msgstr "%1$s 被拒绝加入：官方版本 %2$s [%3$s]"
 msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
 msgstr "%1$s 被拒绝加入：非官方版本 %2$s [%3$s]"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy, c-format
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
 msgstr "只要你按住 %4$s（“%5$s”），%1$s 就会占用游戏的按键 %2$s（“%3$s”）。"
@@ -837,7 +837,7 @@ msgstr "同时拒绝其地址"
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "同时拒绝从同一地址连接的任何人——共用路由器或网络提供商地址的人也会被拒绝。这只对未经中继的玩家有效；经中继的玩家只按身份拒绝。"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "Alt+F4 会关闭游戏窗口，所以不能用作事件按键。"
@@ -2454,7 +2454,7 @@ msgstr "暂时不可用：房主还不能接受新的请求"
 msgid "Not available right now: the host is not ready for another request."
 msgstr "暂不可用：房主还没准备好处理下一个请求。"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
 msgstr "未绑定到 %1$s：%2$s 请换一个按键。"
@@ -3073,7 +3073,7 @@ msgstr "请将文件另存为 UTF-8，然后重新启动游戏。"
 msgid "Save: %s. Friends join with Join a game in the main menu."
 msgstr "存档：%s。好友在主菜单的「加入游戏」中加入。"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr "已移除 %1$s 的已保存按键绑定：%2$s"
@@ -3826,7 +3826,7 @@ msgstr "游戏的菜单字体或终端字体。"
 msgid "The game's own creature: every player sees it."
 msgstr "游戏自带的生物：每个玩家都能看到。"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "The game's own key list could not be read."
 msgstr "无法读取游戏自己的按键列表。"
@@ -4391,7 +4391,7 @@ msgstr "这块板子还在保存中。"
 msgid "This can wreck a save."
 msgstr "这可能会毁掉存档。"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
@@ -5200,7 +5200,7 @@ msgstr "你的世界存档太大，朋友无法下载（%1$u MB；上限为 128 
 msgid "all players"
 msgstr "所有玩家"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "ambient"
 msgstr "环境"
@@ -5226,7 +5226,7 @@ msgstr "另一个程序"
 msgid "any day"
 msgstr "任意一天"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "chat"
 msgstr "聊天"
@@ -5368,7 +5368,7 @@ msgstr "multivoid.ini 未被修改：写入失败。"
 msgid "muted for you"
 msgstr "已为你静音"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "muting the microphone"
 msgstr "静音麦克风"
@@ -5438,12 +5438,12 @@ msgstr "延迟 %1$d 毫秒  丢包 %2$d%%"
 msgid "ping %d ms"
 msgstr "延迟 %d 毫秒"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "pinging"
 msgstr "标记"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "push-to-talk"
 msgstr "按键说话"
@@ -5463,7 +5463,7 @@ msgstr "随机玩家"
 msgid "refused too"
 msgstr "同样拒绝"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "rep-gated"
 msgstr "受声望限制"
@@ -5473,7 +5473,7 @@ msgstr "受声望限制"
 msgid "talking"
 msgstr "正在说话"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "the Tools window"
 msgstr "“工具”窗口"
@@ -5483,7 +5483,7 @@ msgstr "“工具”窗口"
 msgid "the host has not allowed this"
 msgstr "房主没有允许"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "the radio"
 msgstr "收音机"
@@ -5498,7 +5498,7 @@ msgstr "这台设备"
 msgid "to the nearest safe floor"
 msgstr "到最近的安全地面"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "trigger"
 msgstr "触发"
@@ -5538,7 +5538,7 @@ msgstr "已验证"
 msgid "voice off"
 msgstr "语音关闭"
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, fuzzy
 msgid "whispering"
 msgstr "低语"

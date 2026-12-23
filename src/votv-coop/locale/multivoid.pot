@@ -198,7 +198,7 @@ msgstr ""
 msgid "%1$s deleted an email: %2$s"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "%1$s is Multivoid's own key for %2$s."
 msgstr ""
@@ -238,7 +238,7 @@ msgstr ""
 msgid "%1$s is set to '%2$s', which it does not accept. What it controls stays off until you fix it."
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "%1$s is the game's key for \"%2$s\"."
 msgstr ""
@@ -332,7 +332,7 @@ msgstr ""
 msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
 msgstr ""
@@ -776,7 +776,7 @@ msgstr ""
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr ""
 
@@ -2078,7 +2078,7 @@ msgstr ""
 msgid "Not available right now: the host is not ready for another request."
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
 msgstr ""
@@ -2576,7 +2576,7 @@ msgstr ""
 msgid "Save: %s. Friends join with Join a game in the main menu."
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr ""
@@ -3188,7 +3188,7 @@ msgstr ""
 msgid "The game's own creature: every player sees it."
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "The game's own key list could not be read."
 msgstr ""
 
@@ -3644,7 +3644,7 @@ msgstr ""
 msgid "This can wreck a save."
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr ""
 
@@ -4292,7 +4292,7 @@ msgstr ""
 msgid "all players"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "ambient"
 msgstr ""
 
@@ -4315,7 +4315,7 @@ msgstr ""
 msgid "any day"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "chat"
 msgstr ""
 
@@ -4435,7 +4435,7 @@ msgstr ""
 msgid "muted for you"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "muting the microphone"
 msgstr ""
 
@@ -4493,11 +4493,11 @@ msgstr ""
 msgid "ping %d ms"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "pinging"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr ""
 
@@ -4513,7 +4513,7 @@ msgstr ""
 msgid "refused too"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "rep-gated"
 msgstr ""
 
@@ -4521,7 +4521,7 @@ msgstr ""
 msgid "talking"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "the Tools window"
 msgstr ""
 
@@ -4529,7 +4529,7 @@ msgstr ""
 msgid "the host has not allowed this"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "the radio"
 msgstr ""
 
@@ -4541,7 +4541,7 @@ msgstr ""
 msgid "to the nearest safe floor"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "trigger"
 msgstr ""
 
@@ -4575,7 +4575,7 @@ msgstr ""
 msgid "voice off"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
+#: src/ui/host_tools/event_words.cpp
 msgid "whispering"
 msgstr ""
 

@@ -9,7 +9,7 @@
 #include "coop/dev/event_force.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "coop/world/event_fire_sync.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/host_tools_event_pane.h"
 #include "ui/host_tools/host_tools_events.h"
 #include "ui/native_row_list.h"
@@ -23,7 +23,7 @@ namespace coop::dev::host_tools_drill {
 namespace {
 
 namespace CH = coop::cheats;
-namespace CP = ui::cheat_panes;
+namespace EB = ui::host_tools::event_binds;
 namespace EF = coop::event_fire_sync;
 namespace EP = ui::host_tools::event_pane;
 namespace EV = ui::host_tools::events;
@@ -178,12 +178,12 @@ void KeySteps(Step step) {
     case Step::PaneBind:
         // A modifier the person at the machine holds would be bound with the key.
         if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0 || ::GetKeyState(VK_MENU) < 0) return;
-        if (!g.saved.binds) g.saved.binds = CP::DevSaveBinds();
+        if (!g.saved.binds) g.saved.binds = EB::DevSaveBinds();
         if (Press(EP::DevBindButton(), "the pane's Bind button")) Next();
         return;
     case Step::PaneCatching:
-        if (!Await(CP::ReadBindView().capturing == kRunEvent, "Bind was pressed and the key catch is for '%s', not '%s'",
-                   CP::ReadBindView().capturing.c_str(), kRunEvent))
+        if (!Await(EB::ReadBindView().capturing == kRunEvent, "Bind was pressed and the key catch is for '%s', not '%s'",
+                   EB::ReadBindView().capturing.c_str(), kRunEvent))
             return;
         Next();
         return;
@@ -192,8 +192,8 @@ void KeySteps(Step step) {
         Next();
         return;
     case Step::PaneBound:
-        if (!Await(CP::EventBindText(kRunEvent) == "F8" && CP::ReadBindView().capturing.empty(),
-                   "F8 posted into the pane's key catch bound '%s'", CP::EventBindText(kRunEvent).c_str()))
+        if (!Await(EB::EventBindText(kRunEvent) == "F8" && EB::ReadBindView().capturing.empty(),
+                   "F8 posted into the pane's key catch bound '%s'", EB::EventBindText(kRunEvent).c_str()))
             return;
         Next();
         return;
@@ -205,8 +205,8 @@ void KeySteps(Step step) {
         if (Press(EP::DevClearButton(), "the pane's Clear button")) Next();
         return;
     case Step::PaneCleared:
-        if (!Await(CP::EventBindText(kRunEvent).empty(), "Clear was pressed and the event keeps '%s'",
-                   CP::EventBindText(kRunEvent).c_str()))
+        if (!Await(EB::EventBindText(kRunEvent).empty(), "Clear was pressed and the event keeps '%s'",
+                   EB::EventBindText(kRunEvent).c_str()))
             return;
         UE_LOGI("host_tools_drill: host: the pane's Bind took F8 and Clear took it away");
         Next();

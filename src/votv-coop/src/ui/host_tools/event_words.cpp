@@ -1,16 +1,16 @@
-// ui/cheat_event_words.cpp -- see ui/cheat_event_words.h.
+// ui/host_tools/event_words.cpp -- see ui/host_tools/event_words.h.
 
-#include "ui/cheat_event_words.h"
+#include "ui/host_tools/event_words.h"
 
 #include "coop/input/game_key_use.h"
 #include "l10n/l10n.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/overlay_hotkeys.h"
 
 #include <cstdio>
 #include <cstring>
 
-namespace ui::cheat_panes {
+namespace ui::host_tools::event_words {
 
 namespace GK = coop::input::game_key_use;
 
@@ -21,7 +21,7 @@ const char* EventTimeText(const char* t) {
     return t;
 }
 
-std::string EventRefusalText(const BindRefusal& r) {
+std::string EventRefusalText(const event_binds::BindRefusal& r) {
     char body[320];
     if (r.ours == ui::overlay_hotkeys::Function::CloseWindow) {
         std::snprintf(body, sizeof(body), "%s", l10n::T("Alt+F4 closes the game window, so it cannot be an event key."));
@@ -68,4 +68,4 @@ std::string EventRefusalText(const BindRefusal& r) {
     return line;
 }
 
-}  // namespace ui::cheat_panes
+}  // namespace ui::host_tools::event_words

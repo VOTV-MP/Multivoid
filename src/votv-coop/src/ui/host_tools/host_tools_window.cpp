@@ -7,7 +7,7 @@
 #include "coop/session/session_ended.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/host_tools_creatures.h"
 #include "ui/host_tools/host_tools_events.h"
 #include "ui/host_tools/host_tools_items.h"
@@ -194,7 +194,7 @@ void OnStatusChanged() { WriteStatus(); }
 
 // What every way down shares; safe when the widgets are gone.
 void Forget() {
-    ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Window);
+    event_binds::CancelEventBindCapture();
     if (g_close) WC::Unbind(g_close);
     g_tabs.Forget();
     for (Slot& s : g_slots) {

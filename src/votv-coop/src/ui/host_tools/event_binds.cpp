@@ -1,10 +1,10 @@
-// ui/cheat_event_binds.cpp -- the keys bound to events in the Events pane (see ui/cheat_event_binds.h), saved in
+// ui/host_tools/event_binds.cpp -- the keys bound to events in the Events tab (see ui/host_tools/event_binds.h), saved in
 // multivoid.ini as ui.event_binds. The window procedure only records a press: it captures a key for a Bind click and
 // recognises a press of a bound key, and everything that touches the game -- judging a new bind against Multivoid's own
 // keys and the game's, and firing the event -- runs on the game thread, posted through ue_wrap/core/game_thread Post. A key
 // the game binds itself is refused (coop/input/game_key_use), so a bound key never takes the player's own control away.
 
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/cheats/cheat_run.h"
@@ -28,7 +28,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ui::cheat_panes {
+namespace ui::host_tools::event_binds {
 
 coop::subscription::SubscriberList<> bindsChanged{"event_binds::changed"};
 
@@ -60,7 +60,6 @@ struct KeyBind {
 std::mutex g_bindMutex;
 std::unordered_map<std::string, KeyBind> g_binds;  // guarded by g_bindMutex
 std::string g_captureEvent;                        // guarded by g_bindMutex
-CaptureOwner g_captureOwner = CaptureOwner::Menu;  // guarded by g_bindMutex: who began the running catch
 Refusal g_refusal;                                 // guarded by g_bindMutex
 std::atomic<bool> g_capturing{false};
 std::atomic<bool> g_hasBinds{false};
@@ -510,12 +509,11 @@ bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
 
 }  // namespace
 
-void BeginEventBindCapture(const char* eventName, CaptureOwner owner) {
+void BeginEventBindCapture(const char* eventName) {
     EnsureBindsLoaded();
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
         g_captureEvent = eventName;
-        g_captureOwner = owner;
         g_refusal = Refusal{};
         g_capturing.store(true, std::memory_order_release);
     }
@@ -548,16 +546,6 @@ void CancelEventBindCapture() {
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
         if (!g_capturing.load(std::memory_order_relaxed)) return;
-        EndCaptureLocked();
-    }
-    Changed();
-}
-
-void CancelEventBindCaptureOf(CaptureOwner owner) {
-    if (!g_capturing.load(std::memory_order_relaxed)) return;
-    {
-        std::lock_guard<std::mutex> lk(g_bindMutex);
-        if (!g_capturing.load(std::memory_order_relaxed) || g_captureOwner != owner) return;
         EndCaptureLocked();
     }
     Changed();
@@ -698,4 +686,4 @@ BindView ReadBindView() {
     return v;
 }
 
-}  // namespace ui::cheat_panes
+}  // namespace ui::host_tools::event_binds

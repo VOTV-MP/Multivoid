@@ -15,7 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/rig_ready.h"
-#include "ui/cheat_event_binds.h"
+#include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/log.h"
@@ -36,7 +36,7 @@ namespace {
 
 namespace CF = coop::config;
 namespace CH = coop::cheats;
-namespace CP = ui::cheat_panes;
+namespace EB = ui::host_tools::event_binds;
 namespace CR = ::coop::config_registry;
 namespace DC = coop::dev::drill_chat;
 namespace G  = coop::permissions::grants;
@@ -172,7 +172,7 @@ void FollowedGone() {
                "the right to cheat went and the window still shows the tabs '%s' (open: %s)", Strip().c_str(),
                CurrentTab().c_str()))
         return;
-    if (!Await(CP::ReadBindView().capturing.empty(), "the right to cheat went and the pane's key catch goes on")) return;
+    if (!Await(EB::ReadBindView().capturing.empty(), "the right to cheat went and the pane's key catch goes on")) return;
     Next();
 }
 
@@ -278,7 +278,7 @@ void Run() {
         if (Press(W::DevCloseButton(), "the Close button under a key catch")) Next();
         return;
     case Step::CatchCancelled:
-        if (!ClosedHolds() || !Await(CP::ReadBindView().capturing.empty(), "the window closed and its key catch goes on"))
+        if (!ClosedHolds() || !Await(EB::ReadBindView().capturing.empty(), "the window closed and its key catch goes on"))
             return;
         UE_LOGI("host_tools_drill: host: the window's close ended its key catch");
         Next();

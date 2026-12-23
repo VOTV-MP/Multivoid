@@ -7,8 +7,8 @@
 #include "coop/dev/event_force.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/cheat_event_binds.h"
-#include "ui/cheat_event_words.h"
+#include "ui/host_tools/event_binds.h"
+#include "ui/host_tools/event_words.h"
 #include "ui/host_tools/host_tools_rows.h"
 #include "ui/native_screen.h"
 #include "ui/native_window_frame.h"
@@ -24,7 +24,6 @@ namespace ui::host_tools::event_pane {
 namespace {
 
 namespace CH = coop::cheats;
-namespace CP = ui::cheat_panes;
 namespace E  = ue_wrap::engine;
 namespace EF = coop::dev::event_force;
 namespace ET = coop::dev::event_trigger;
@@ -125,12 +124,12 @@ void OnRunIt(void*, void*) {
 
 void OnBind(void*, void*) {
     if (!g_picked) return;
-    if (CP::ReadBindView().capturing == g_picked->name) CP::CancelEventBindCapture();
-    else CP::BeginEventBindCapture(g_picked->name, CP::CaptureOwner::Window);
+    if (event_binds::ReadBindView().capturing == g_picked->name) event_binds::CancelEventBindCapture();
+    else event_binds::BeginEventBindCapture(g_picked->name);
 }
 
 void OnClear(void*, void*) {
-    if (g_picked) CP::ClearEventBind(g_picked->name);
+    if (g_picked) event_binds::ClearEventBind(g_picked->name);
 }
 
 // ---- the build -----------------------------------------------------------------------------------------------------------
@@ -217,8 +216,8 @@ void ShowEvent() {
     RK::SetText(g_w.sentence, l10n::T(g_picked->what));
     char when[96] = {};
     if (g_picked->dayZ >= 0)
-        l10n::Fmt(when, sizeof(when), l10n::T("day %1$d, %2$s"), g_picked->dayZ, CP::EventTimeText(g_picked->time));
-    RK::SetText(g_w.timeText, g_picked->dayZ >= 0 ? std::string(when) : std::string(CP::EventTimeText(g_picked->time)));
+        l10n::Fmt(when, sizeof(when), l10n::T("day %1$d, %2$s"), g_picked->dayZ, event_words::EventTimeText(g_picked->time));
+    RK::SetText(g_w.timeText, g_picked->dayZ >= 0 ? std::string(when) : std::string(event_words::EventTimeText(g_picked->time)));
     const char* const word = g_picked->risk == ET::Risk::Dangerous ? l10n::T("Dangerous")
                              : g_picked->risk == ET::Risk::Caution ? l10n::T("Careful") : l10n::T("Safe");
     RK::SetText(g_w.riskText, word);
@@ -267,7 +266,7 @@ bool Build(void* column, void* buttonDonor) {
 void Pick(const ET::EventInfo* event) {
     if (!g_built) return;
     if (event != g_picked) {
-        CP::CancelEventBindCaptureOf(CP::CaptureOwner::Window);
+        event_binds::CancelEventBindCapture();
         g_picked = event;
         g_state.clear();
     }
@@ -278,7 +277,7 @@ void Pick(const ET::EventInfo* event) {
 
 void ShowBinds() {
     if (!g_built) return;
-    const CP::BindView binds = CP::ReadBindView();
+    const event_binds::BindView binds = event_binds::ReadBindView();
     const std::string name = g_picked ? std::string(g_picked->name) : std::string();
     const auto bound = binds.keyText.find(name);
     g_hasBind = bound != binds.keyText.end();
@@ -291,7 +290,7 @@ void ShowBinds() {
                                  : nullptr;
     if (note) RK::SetText(g_w.keyNote, note);
     RK::SetShown(g_w.keyNote, note != nullptr);
-    const std::string refusal = binds.refusal.Active() ? CP::EventRefusalText(binds.refusal) : std::string();
+    const std::string refusal = binds.refusal.Active() ? event_words::EventRefusalText(binds.refusal) : std::string();
     RK::SetText(g_w.refusal, refusal);
     RK::SetShown(g_w.refusal, !refusal.empty());
 }
@@ -312,7 +311,7 @@ bool Read(bool authority) {
 
 void Leave() {
     if (!g_built) return;
-    CP::CancelEventBindCaptureOf(CP::CaptureOwner::Window);
+    event_binds::CancelEventBindCapture();
     DropAsk();
 }
 
