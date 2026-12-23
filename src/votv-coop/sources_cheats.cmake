@@ -11,6 +11,7 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/menu_click.cpp
     src/coop/cheats/self_teleport.cpp
     src/coop/cheats/cheat_run.cpp
+    src/coop/cheats/cheat_told.cpp
     src/coop/cheats/item_catalog.cpp
     src/coop/cheats/item_spawn.cpp
     src/coop/dispatch/event_dispatch_cheat.cpp

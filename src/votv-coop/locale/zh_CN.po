@@ -88,7 +88,7 @@ msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr "%1$s —— 最新：%2$s，适用于 VOTV %3$s"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, fuzzy, c-format
 msgid "%1$s added %2$d points"
 msgstr "%1$s 增加了 %2$d 点数"
@@ -249,7 +249,7 @@ msgstr "%1$s 加入了游戏"
 msgid "%1$s left the game"
 msgstr "%1$s 离开了游戏"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, fuzzy, c-format
 msgid "%1$s removed %2$d points"
 msgstr "%1$s 扣除了 %2$d 点数"
@@ -270,7 +270,7 @@ msgid "%1$s sold it for %2$lld point (the host's price)"
 msgid_plural "%1$s sold it for %2$lld points (the host's price)"
 msgstr[0] "%1$s 以 %2$lld 点数卖掉了它（房主定的价）"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, fuzzy, c-format
 msgid "%1$s spawned %2$d x %3$s"
 msgstr "%1$s 生成了 %2$d x %3$s"
@@ -280,7 +280,7 @@ msgstr "%1$s 生成了 %2$d x %3$s"
 msgid "%1$s tried to save the game, but it cannot be saved during an event"
 msgstr "%1$s 想保存游戏，但事件期间无法保存"
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, fuzzy, c-format
 msgid "%1$s triggered the event %2$s"
 msgstr "%1$s 触发了事件 %2$s"
@@ -2827,7 +2827,7 @@ msgstr "为这个服务器记住"
 msgid "Remembered servers"
 msgstr "已记住的服务器"
 
-#: src/coop/dispatch/event_feed.cpp
+#: src/coop/cheats/cheat_told.cpp src/coop/dispatch/event_feed.cpp
 #, fuzzy
 msgid "Remote player"
 msgstr "远程玩家"

@@ -4,8 +4,8 @@
 // client never writes the world itself. A request is taken only from a sender who holds the cheats right
 // (coop/cheats/cheat_rights: the setting net.allow_player_cheats and the host's entry for that player), checked on the
 // host for every request (MTA's per-right check, reference/mtasa-blue/Server/mods/deathmatch/logic/
-// CConsoleCommands.cpp:152). The host logs every request with the player's name and what came of it, and says in its
-// chat what a player did.
+// CConsoleCommands.cpp:152). The host logs every request with the player's name and what came of it, and is told what a
+// player did (coop/cheats/cheat_told).
 //
 // The panels call SpawnItem, AddPoints and FireEvent from the render thread; every engine touch is posted to the game
 // thread. A request draws from a per-player bucket (coop/cheats/cheat_limits: ten tokens, three more a second; one
@@ -81,7 +81,7 @@ uint32_t AnsweredFor(int slot, coop::net::CheatReason reason);
 // already. The drill waits on it before an arm that needs the whole bucket. Game thread.
 uint64_t RequestBucketFullAtMs(int slot);
 
-// The session ended: the status and the observer start over.
+// The session ended: the status and the observer start over, and the open runs of told cheats are dropped.
 void OnDisconnect();
 
 }  // namespace coop::cheats

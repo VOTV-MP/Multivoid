@@ -27,10 +27,12 @@ struct Request {
     int amount = 0;        // Points, signed
 };
 
-// What came of it; `done` is how many props were spawned (SpawnItem), else 0.
+// What came of it; `done` is how many props were spawned (SpawnItem), else 0; `points` is what an Ok Points request
+// really moved, signed (a removal stops at zero), else 0.
 struct Outcome {
     coop::net::CheatReason reason = coop::net::CheatReason::Failed;
     int done = 0;
+    int points = 0;
 };
 
 // Judge and run `r` for `senderSlot` (0 = the host's own act, 1.. = a player's request, whose rights are already

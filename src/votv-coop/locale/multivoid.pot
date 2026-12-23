@@ -86,7 +86,7 @@ msgstr ""
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
 msgstr ""
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s added %2$d points"
 msgstr ""
@@ -248,7 +248,7 @@ msgstr ""
 msgid "%1$s left the game"
 msgstr ""
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s removed %2$d points"
 msgstr ""
@@ -270,7 +270,7 @@ msgid_plural "%1$s sold it for %2$lld points (the host's price)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s spawned %2$d x %3$s"
 msgstr ""
@@ -280,7 +280,7 @@ msgstr ""
 msgid "%1$s tried to save the game, but it cannot be saved during an event"
 msgstr ""
 
-#: src/coop/cheats/cheat_request.cpp
+#: src/coop/cheats/cheat_told.cpp
 #, c-format
 msgid "%1$s triggered the event %2$s"
 msgstr ""
@@ -2388,7 +2388,7 @@ msgstr ""
 msgid "Remembered servers"
 msgstr ""
 
-#: src/coop/dispatch/event_feed.cpp
+#: src/coop/cheats/cheat_told.cpp src/coop/dispatch/event_feed.cpp
 msgid "Remote player"
 msgstr ""
 

@@ -8,6 +8,7 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/bug_report/report_core.h"
 #include "coop/build_trust/build_trust.h"
+#include "coop/cheats/cheat_told.h"
 #include "coop/commands/commands_selftest.h"
 #include "coop/commands/config_scope_selftest.h"
 #include "coop/comms/chat_rate.h"
@@ -187,6 +188,8 @@ void RunAll() {
     coop::hint_feed::RunSelftest();
     // And the table of the rows that place each kind of line.
     harness::hint_feed_wiring::RunSelftest();
+    // And a guest's cheats gathered into one line a run: its bounds are met only by a hitch or a hostile rate.
+    coop::cheats::cheat_told::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

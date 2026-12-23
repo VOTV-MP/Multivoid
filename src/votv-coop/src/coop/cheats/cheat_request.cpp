@@ -5,6 +5,7 @@
 #include "coop/cheats/cheat_limits.h"
 #include "coop/cheats/cheat_rights.h"
 #include "coop/cheats/cheat_run.h"
+#include "coop/cheats/cheat_told.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -202,27 +203,6 @@ void Answer(coop::net::Session& s, uint8_t slot, const coop::net::CheatRequestPa
     s.SendReliableToSlot(slot, coop::net::ReliableKind::CheatResult, &rp, sizeof(rp));
 }
 
-// What the host says in its own chat of a request it ran, so a cheat done in its world is never silent.
-void TellHost(const std::string& nick, const Request& r, int done) {
-    char line[256];
-    switch (r.op) {
-        case CheatOp::SpawnItem:
-            l10n::Fmt(line, sizeof(line), l10n::T("%1$s spawned %2$d x %3$s"), nick.c_str(), done, r.name.c_str());
-            break;
-        case CheatOp::Points:
-            if (r.amount >= 0)
-                l10n::Fmt(line, sizeof(line), l10n::T("%1$s added %2$d points"), nick.c_str(), r.amount);
-            else
-                l10n::Fmt(line, sizeof(line), l10n::T("%1$s removed %2$d points"), nick.c_str(), -r.amount);
-            break;
-        case CheatOp::Event:
-            l10n::Fmt(line, sizeof(line), l10n::T("%1$s triggered the event %2$s"), nick.c_str(), r.name.c_str());
-            break;
-        default: return;
-    }
-    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::PlayerCheat);
-}
-
 bool PrintableAscii(const char* s, size_t n) {
     for (size_t i = 0; i < n; ++i)
         if (static_cast<unsigned char>(s[i]) < 0x20 || static_cast<unsigned char>(s[i]) > 0x7E) return false;
@@ -231,7 +211,10 @@ bool PrintableAscii(const char* s, size_t n) {
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    cheat_told::Install();
+}
 
 void SpawnItem(const std::string& name, int count, int target, HostRanFn onRun) {
     Request r;
@@ -357,7 +340,7 @@ void OnRequest(const coop::net::CheatRequestPayload& p, uint8_t senderSlot) {
                 ue_wrap::log::Name(nick()).c_str(), Describe(r).c_str(), ReasonName(o.reason));
     }
     Answer(*s, senderSlot, p, o);
-    if (o.reason == CheatReason::Ok) TellHost(nick(), r, o.done);
+    if (o.reason == CheatReason::Ok) cheat_told::Ran(senderSlot, r, o);
 }
 
 void OnResult(const coop::net::CheatResultPayload& p) {
@@ -409,6 +392,7 @@ uint64_t RequestBucketFullAtMs(int slot) {
 }
 
 void OnDisconnect() {
+    cheat_told::DropOpenRuns();
     SetStatus(Status{});
     g_observer = nullptr;
     g_pendingId.store(0, std::memory_order_release);

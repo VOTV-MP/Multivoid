@@ -2,6 +2,7 @@
 
 #include "harness/pump.h"
 
+#include "coop/cheats/cheat_told.h"
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/ping.h"
 #include "coop/config/config.h"
@@ -180,6 +181,7 @@ void TickFrameTail() {
     coop::chat_feed::Tick();
     ui::chat_bar::Tick();     // the typing bar gives way to the pause menu
     ui::chat_lines::Tick();   // the chat's lines follow the store just ticked
+    coop::cheats::cheat_told::Tick();   // the guests' cheat runs that went quiet, told before the feed's own tick
     coop::hint_feed::Tick();   // the rows our system lines wait in, for the game's hint feed
     coop::dev::hint_feed_drill::Tick();   // [dev] the hint feed drill, after the feed's own tick (a no-op when off)
     coop::dev::mods_drill::Tick();   // [dev] the other-mods drill, after the feed's own tick (a no-op when off)

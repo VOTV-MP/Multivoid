@@ -108,7 +108,10 @@ Outcome RunPoints(const Request& r, int senderSlot) {
     if (!ue_wrap::economy::ReadPoints(&now)) return Done(CheatReason::NotReady);
     if (amount < 0 && now + amount < 0) amount = -now;
     if (amount == 0) return Done(CheatReason::Failed);
-    return Done(ue_wrap::economy::AddPoints(amount) ? CheatReason::Ok : CheatReason::Failed);
+    if (!ue_wrap::economy::AddPoints(amount)) return Done(CheatReason::Failed);
+    Outcome moved = Done(CheatReason::Ok);
+    moved.points = amount;
+    return moved;
 }
 
 Outcome RunEvent(const Request& r, int senderSlot) {
