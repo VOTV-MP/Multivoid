@@ -140,7 +140,7 @@ CFG_FLAG(container_act_no_escrow, "container_act_no_escrow", "dev", false, "VOTV
 CFG_FLAG(container_act_old_pace, "container_act_old_pace", "dev", false, "VOTVCOOP_CONTAINER_ACT_OLD_PACE",
     "Red arm for the container intent drill's takes arm (HOST): a sender's container acts are served at 4 at once and 2 a "
     "second, as before Ghezra/Multivoid issue 45, so a client taking item after item waits for the budget.")
-CFG_FLAG(container_slice_accept_red,"container_slice_accept_red", "dev", false, "VOTVCOOP_CONTAINER_SLICE_ACCEPT_RED",
+CFG_FLAG(container_slice_accept_red, "container_slice_accept_red", "dev", false, "VOTVCOOP_CONTAINER_SLICE_ACCEPT_RED",
     "Red arm for the container intent drill's forge arm (HOST): a client's container slice that is not a thrown "
     "container's birth is not refused at the receive edge, so the host applies the forged record and relays it.")
 CFG_FLAG(container_act_no_hover_guard, "container_act_no_hover_guard", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_HOVER_GUARD",

@@ -16,6 +16,8 @@
 
 #include "coop/interactables/garbage_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/game_thread.h"
@@ -47,6 +49,10 @@ coop::net::Session* LoadSession() {
 // prop_garbageContainer_C itself does not: it is unloaded with a world and comes back at another address.
 std::atomic<bool> g_installed{false};
 
+// The container bodies cancelled, and the class as the install found it (read by the red garbage_match_pointer alone).
+std::atomic<uint64_t> g_containerCancels{0};
+std::atomic<void*> g_latchedClass{nullptr};
+
 // Whether `self` is of exactly the class named: by name, since a class held by pointer from one world matches nothing in the
 // next. The compare allocates nothing, and the bodies filtered run at 4 Hz a container and once a cleaner. EXACT, so a future
 // subclass would not be caught and would need a descendant test here; for the container, the garbage container is the only
@@ -65,12 +71,14 @@ bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
     // so a bare role gate keeps cancelling in solo play after a client session ends. A
     // function-body cancel self-restores once gated on running.
     if (!s || !s->running() || s->role() != coop::net::Role::Client) return false;
-    if (!IsExactly(self, L"prop_garbageContainer_C")) return false;
+    static const bool s_byPointer = coop::config::ResolveFlag(coop::config_registry::rows::garbage_match_pointer);
+    const bool isGarbage = s_byPointer ? R::ClassOf(self) == g_latchedClass.load(std::memory_order_acquire)
+                                       : IsExactly(self, L"prop_garbageContainer_C");
+    if (!isGarbage) return false;
     // A throttled cancel log, so the path proves it fires the first few times while a 4 Hz tick
     // (the class's own TickInterval is 0.25 s) over many garbage containers does not drown the
     // log. The same throttle policy as the grab observer's per-tick logs.
-    static std::atomic<uint64_t> sCount{0};
-    const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    const uint64_t n = g_containerCancels.fetch_add(1, std::memory_order_relaxed) + 1;
     if (n <= 3 || (n % 300) == 0) {
         UE_LOGI("garbage_sync[ReceiveTick PRE]: cancelling BP body on client garbage container %p (call #%llu)",
                 self, static_cast<unsigned long long>(n));
@@ -229,6 +237,8 @@ void SetSession(coop::net::Session* session) {
     g_session_ptr.store(session, std::memory_order_release);
 }
 
+uint64_t ContainerCancels() { return g_containerCancels.load(std::memory_order_relaxed); }
+
 void Install() {
     // The two halves settle independently, each on the classes the other does not resolve; a class
     // lookup is one index probe, so both run on every call until they have.
@@ -240,6 +250,7 @@ void Install() {
     void* garbageCls = ue_wrap::object_index::ClassByName(L"prop_garbageContainer_C");
     if (!garbageCls) return;
     // Settled from here, as a spawner row is above.
+    g_latchedClass.store(garbageCls, std::memory_order_release);
     g_installed.store(true, std::memory_order_release);
     const ue_wrap::facts::Resolved tickFn = ue_wrap::facts::ResolveOn(kRowReceiveTick, garbageCls);
     if (!tickFn) {

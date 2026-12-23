@@ -286,6 +286,12 @@ CFG_FLAG(pile_delta_probe, "pile_delta_probe", "dev", false, nullptr,
     "Diagnostic probe: trash pile delta events.")
 CFG_FLAG(garbage_pickup_probe, "garbage_pickup_probe", "dev", false, nullptr,
     "Diagnostic probe: garbage pickup path.")
+CFG_FLAG(garbage_rejoin_drill, "garbage_rejoin_drill", "dev", false, "VOTVCOOP_GARBAGE_REJOIN_DRILL",
+    "Drill (BOTH peers; run with mp.py --rehost): the client keeps its process across the host's restart, and in the second "
+    "world a garbage container's ReceiveTick must still be cancelled (red: garbage_match_pointer).")
+CFG_FLAG(garbage_match_pointer, "garbage_match_pointer", "dev", false, "VOTVCOOP_GARBAGE_MATCH_POINTER",
+    "Red arm for the garbage rejoin drill (CLIENT): the garbage container is known by its class's pointer as the install "
+    "found it, so after a second join its body runs again.")
 CFG_FLAG(world_actor_trace, "world_actor_trace", "dev", false, nullptr,
     "Diagnostic trace: the client-side world-actor mirror drive, once a second per mirror. Costs "
     "two extra location reads per mirror per second while on.")

@@ -409,6 +409,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/roster_token_selftest.cpp
     src/coop/dev/kerfur_census.cpp
     src/coop/dev/food_clock_probe.cpp
+    src/coop/dev/garbage_rejoin_drill.cpp
     src/coop/dev/lookat_churn_probe.cpp
     src/coop/dev/door_drill.cpp
     src/coop/dev/door_drill_aim.cpp

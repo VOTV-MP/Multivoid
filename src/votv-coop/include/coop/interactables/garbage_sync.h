@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::garbage_sync {
@@ -38,5 +40,8 @@ void Install();
 // parallel-anim-worker ProcessEvent dispatch shape per
 // ue_wrap/core/game_thread.h:118-120.
 void SetSession(coop::net::Session* session);
+
+// The garbage container bodies cancelled in this process, for coop/dev/garbage_rejoin_drill.
+uint64_t ContainerCancels();
 
 }  // namespace coop::garbage_sync
