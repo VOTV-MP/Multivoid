@@ -242,9 +242,9 @@ function, and it carries the blueprint that asked as an argument. The mod watche
 at the script-body gate and reads the author: the pause menu's own quit is allowed through,
 because the player asked to leave, and anything else in a live co-op session is refused
 (`coop/player/run_end_travel`). A peer's puppet is a player body too and its own graph runs on
-this machine, so a false death of the copy reaches the same travel: that one is refused whatever
-the revive can do, and this machine's player is not revived for it; only the black screen the
-copy's chain put up is cleared.
+this machine, so a false death of the copy reaches the same travel: that one is refused whatever the revive can do, and
+this machine's player is not revived for it; only the black screen the copy's chain put up is cleared. The game's other way
+to end a run, closing itself (`lib_C::End`, `QuitGame`: some thirty blueprints), is judged the same; a widget's quit is the player's.
 
 The pause menu's own quit needs no event running: its Main Menu and Exit buttons ask the game
 whether an event runs and do nothing when one does, and Save is greyed out. In single player an
