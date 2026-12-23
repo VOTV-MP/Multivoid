@@ -19,6 +19,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -96,6 +97,7 @@ unsigned long long g_cancelledBefore = 0;
 unsigned g_linesBefore = 0;
 uint64_t g_rowsAfter = 0;
 uint64_t g_chatBefore = 0;
+unsigned g_sleepsBefore = 0;
 void* g_puddle = nullptr;
 int32_t g_puddleIndex = -1;
 
@@ -272,6 +274,7 @@ void MarkTripAsked() {
     g_linesBefore = RET::ClosedServerLinesSaid();
     g_rowsAfter = HF::NewestSeq();
     g_chatBefore = HF::Read().toChat;
+    g_sleepsBefore = ue_wrap::game_thread::TransparentBypassesArmed();
 }
 
 void StartGuestEvent(coop::net::Session& s) {
@@ -281,8 +284,7 @@ void StartGuestEvent(coop::net::Session& s) {
     if (!CallLoadLevel(kCaves, door)) return Say(RV::Outcome::Invalid, "lib_C::loadLevel could not be called");
     if (RET::TravelsCancelled() == g_cancelledBefore)
         return Say(RV::Outcome::Fail, "the trip to sl_caves was not refused with a guest seated");
-    if (!s.running() || World() != kMain) return Say(RV::Outcome::Fail, "the refused trip still ended the session");
-    UE_LOGI("solo-trip: the trip was refused with a guest seated and the session runs; an event is started");
+    UE_LOGI("solo-trip: the trip was refused with a guest seated; an event is started");
     if (!StartEvent()) return Say(RV::Outcome::Invalid, "lib_C::setEvent did not resolve or run");
     Go(Step::EventOn);
 }
@@ -363,10 +365,15 @@ void AwaitStop(coop::net::Session& s, Arm arm) {
 void Arrive(Arm arm) {
     const wchar_t* const want = arm == Arm::Puddle ? kGoop : kCaves;
     if (World() != want || !Me()) return;
+    if (ue_wrap::game_thread::TransparentBypassesArmed() != g_sleepsBefore)
+        return Say(RV::Outcome::Fail, "the mod was put to sleep over the trip, as for the menu");
     if (arm == Arm::Puddle)
         return Say(RV::Outcome::Pass, "alone: the session stopped in the main map with the puddle standing, and "
                                       "sl_goop stands");
     g_fileThere = SlotTime("in the destination");
+    if (g_slotWrites == 0 || g_fileThere <= g_fileBefore)
+        return Say(RV::Outcome::Fail, "the game's save before the trip did not write the host's slot (writes %u)",
+                   g_slotWrites);
     Go(Step::Line);
 }
 
@@ -376,7 +383,8 @@ void AwaitLine() {
     if (said > 1) return Say(RV::Outcome::Fail, "the line about the closed server was said %u times", said);
     const bool row = HF::CountEmitted(RET::ClosedServerLine(), g_rowsAfter) >= 1;
     if (!row && HF::Read().toChat == g_chatBefore) return;  // still waiting for its row
-    UE_LOGI("solo-trip: the line was said once in sl_caves, in %s", row ? "the game's hint feed" : "our chat feed");
+    UE_LOGI("solo-trip: the line was said once in sl_caves, %s",
+            row ? "a row of the game's hint feed" : "and a line went to our chat feed");
     Go(Step::BackDoor);
 }
 
@@ -393,11 +401,6 @@ void AwaitBack(coop::net::Session& s) {
     if (s.running()) return Say(RV::Outcome::Fail, "a session runs after the way back, which nobody started");
     const unsigned said = RET::ClosedServerLinesSaid() - g_linesBefore;
     if (said != 1) return Say(RV::Outcome::Fail, "the line about the closed server was said %u times", said);
-    if (g_ourWrites != 0)
-        return Say(RV::Outcome::Fail, "%u save writes went to a slot of the mod's", g_ourWrites);
-    if (g_slotWrites == 0 || g_fileThere <= g_fileBefore)
-        return Say(RV::Outcome::Fail, "the game's save before the trip did not write the host's slot (writes %u)",
-                   g_slotWrites);
     const int errors = ErrorLinesSince(g_logFrom);
     if (errors < 0) return Say(RV::Outcome::Invalid, "the log could not be read back");
     if (errors > 0) return Say(RV::Outcome::Fail, "%d lines at ERROR since the trip was asked", errors);
@@ -408,6 +411,9 @@ void AwaitBack(coop::net::Session& s) {
 
 // ---- the event ------------------------------------------------------------------------------------------------------
 void PressMainMenu(coop::net::Session& s, Arm arm, void* menu) {
+    // The refused trip's stop and travel, had they been let through, ran while the pause menu opened.
+    if (arm == Arm::Guest && (!s.running() || World() != kMain))
+        return Say(RV::Outcome::Fail, "the refused trip still ended the session");
     void* const fn = R::FindFunction(R::ClassOf(menu), P::name::PauseMenuQuitClickFn);
     if (!fn) return Say(RV::Outcome::Invalid, "the Main menu click handler was not found on ui_menu_C");
     const unsigned long long travels = RET::MenuTravelsSeen();
@@ -456,6 +462,8 @@ void Tick(coop::net::Session* s) {
     }
     if (Clock::now() - g_since > (g_step == Step::Ready ? kReadyBound : kStepBound))
         return Say(RV::Outcome::Invalid, "no %s within the bound", StepName(g_step));
+    if (g_watching && g_ourWrites != 0)
+        return Say(RV::Outcome::Fail, "%u save writes went to a slot of the mod's", g_ourWrites);
     switch (g_step) {
     case Step::Ready:     return Ready(*s, arm);
     case Step::Stop:      return AwaitStop(*s, arm);
