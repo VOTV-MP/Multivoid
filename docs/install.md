@@ -204,9 +204,10 @@ proven through a mod manager's update in a running game.)
   way.
 - One Windows account is one player: two installs on one account use the one key beside the saves,
   which the first one started brought along; a different key in the other install's mod folder stays
-  there unused. A second account is a second player. Where two accounts share one mod folder, a key an
-  earlier build left there gives the second account a temporary identity at every start until the
-  first account has started this build once `[?]`.
+  there unused. A second account is a second player. Where two accounts share one mod folder and
+  Windows will not say whose an older key there is, the second account gets one key of its own and keeps
+  it `[?]`. If that older key opens at a later start, it was this account's after all and comes back, and
+  the one used meanwhile is kept beside the new key as `multivoid_identity.key.provisional-<time>` `[?]`.
 - The first start moves a key an earlier build left in `Mods\Multivoid` there and removes the old
   file, and every later start removes a copy of the same key found there again. It moves the stored
   inventories of each save that exists the same way; see [players.md](players.md) for what happens

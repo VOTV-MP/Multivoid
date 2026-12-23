@@ -460,14 +460,15 @@ static bool RunBindingSelftestBody() {
     return false;
 }
 
-// Pure and fast, run once at boot beside the key's load: what decides whether a key file is this
-// machine's must not wait for a session. The seal's own checks run with it.
+// Run once at boot beside the key's load: what decides whether a key file is this machine's must not wait
+// for a session. The seal's own checks run with it, and the load's over two scratch folders.
 bool RunBindingSelftest() {
     static std::once_flag ran;
     static bool verdict = false;
     std::call_once(ran, [] {
         const bool binding = RunBindingSelftestBody();
-        verdict = identity_seal::RunSelftest() && binding;
+        const bool seal = identity_seal::RunSelftest();
+        verdict = identity_key_file::RunPlacesSelftest() && seal && binding;
     });
     return verdict;
 }

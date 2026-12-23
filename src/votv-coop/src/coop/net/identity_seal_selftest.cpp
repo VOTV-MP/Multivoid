@@ -91,6 +91,10 @@ bool RunSelftestBody() {
         check(KF::Judge(sealed, std::string(), priv) == KF::ReadResult::Unjudged,
               "a sealed key with no machine id is judged");
         check(KF::Judge(sealed, otherId, priv) == KF::ReadResult::Foreign, "another machine's sealed key is not foreign");
+        KF::KeyText marked;
+        check(!sealed.provisional && KF::ParseKeyText("sealed=" + hex + "\nprovisional=1\nbound=" + bound + "\n", marked) &&
+                  marked.sealed && marked.provisional && KF::Judge(marked, id, priv) == KF::ReadResult::Loaded,
+              "a sealed key's provisional line is not read");
         KF::KeyText bentText;
         std::string bentHex = hex;
         bentHex.back() = bentHex.back() == '0' ? '1' : '0';
@@ -139,8 +143,9 @@ bool RunSelftestBody() {
         const std::vector<uint8_t> them = wellKnown(WinNetworkServiceSid);
         check(!us.empty() && !them.empty() && KF::DeniedResult(us, us) == KF::ReadResult::Denied,
               "a refused file of our own is another account's");
-        check(KF::DeniedResult({}, us) == KF::ReadResult::Denied,
-              "a refused file whose owner cannot be read is another account's");
+        check(KF::DeniedResult({}, us) == KF::ReadResult::OwnerUnread &&
+                  KF::DeniedResult(them, {}) == KF::ReadResult::Denied,
+              "a refused file whose owner cannot be read is taken for somebody's");
         check(KF::DeniedResult(wellKnown(WinBuiltinAdministratorsSid), us) == KF::ReadResult::Denied,
               "a refused file an elevated process made is another account's");
         check(KF::DeniedResult(them, us) == KF::ReadResult::Others,

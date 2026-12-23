@@ -11,6 +11,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,27 +38,36 @@ namespace coop::net::identity_key_file {
 // saves.
 using peer_identity::kPrivKeyBytes;
 
+// A PROVISIONAL key. The old folder's key file may be refused without Windows saying whose it is: this
+// account's and blocked for now, or another account's. A throwaway key each start would lose the second
+// account its place, a final new key would lose the first one its own. So this account's own key file
+// there, or a new key, is written to the new place sealed with one more line, `provisional=1`, and
+// nothing at the old place is touched. Every start with such a file looks at the old folder's key again.
+
 // What a key file's text holds. The key bytes are wiped when it goes.
 struct KeyText {
     bool sealed = false;
     uint8_t priv[kPrivKeyBytes]{};                 // the plain form
     uint8_t blob[identity_seal::kSealedBytes]{};   // the sealed form
     std::string bound;                             // the `bound=` value, "" = no such line
+    bool provisional = false;                      // a `provisional=1` line
     ~KeyText();
 };
 
-// What a file is worth. Denied is a file that is there, that the open refused, and that is not shown
-// to be another account's: it counts as ours and blocked. Others is a refused file whose owner reads
-// and is another account, which the account fallback exists for. Unreadable is any other failure to
-// open or read a file that may well be there (a sharing violation from a scanner holding it, a device
-// error). Foreign is a key that is not this machine's, Damaged a file that holds no key (empty, cut
-// short, edited) or a seal of this machine that does not verify, Unjudged a file that cannot be
-// judged (a sealed one with no machine id or a refused crypto call).
-enum class ReadResult { Loaded, Missing, Denied, Others, Unreadable, Foreign, Damaged, Unjudged };
+// What a file is worth. Denied is a file that is there, that the open refused, and whose owner is this
+// account: blocked. OwnerUnread is a refused file whose owner cannot be read, so it may be ours or
+// another account's. Others is a refused file whose owner reads and is another account, which the
+// account fallback exists for. Unreadable is any other failure to open or read a file that may well be
+// there (a sharing violation from a scanner holding it, a device error). Foreign is a key that is not
+// this machine's, Damaged a file that holds no key (empty, cut short, edited) or a seal of this machine
+// that does not verify, Unjudged a file that cannot be judged (a sealed one with no machine id or a
+// refused crypto call).
+enum class ReadResult { Loaded, Missing, Denied, OwnerUnread, Others, Unreadable, Foreign, Damaged, Unjudged };
 
 // What a refused open is worth, from the owner's SID as read ("" = it could not be read) and this
 // account's. Others only for an owner that reads and is another account: Windows' Administrators,
-// the owner of a file an elevated process made, counts as ours. Pure.
+// the owner of a file an elevated process made, counts as ours. An account that cannot be named ("")
+// compares with nothing: Denied. Pure.
 ReadResult DeniedResult(const std::vector<uint8_t>& owner, const std::vector<uint8_t>& user);
 
 // The name of the mutex one load at a time holds over a player data folder; one folder, one name,
@@ -87,7 +98,8 @@ std::wstring AccountKeyFilePath();
 std::wstring AccountKeyFileName(const uint8_t* sid, size_t n);
 
 // The file's text to what it holds: the first `key=` or `sealed=` line decides the form, the first
-// `bound=` line is `out.bound`. False when neither gives a usable value. Pure.
+// `bound=` line is `out.bound`, a `provisional=1` line sets `out.provisional`. False when neither key
+// line gives a usable value. Pure.
 bool ParseKeyText(const std::string& text, KeyText& out);
 
 // The binding's verdict. `fileBound` is the file's `bound=` value ("" = no such line), `want` this
@@ -107,6 +119,7 @@ struct KeyRead {
     bool sealed = false;       // the form on disk, when parsed
     std::string bound;         // its `bound=` value
     unsigned long error = 0;   // the OS error of a failed open or read
+    bool provisional = false;  // a sealed file that loaded carries the line; a plain one never counts
 };
 
 // Reads `path`, parses it and judges it (`boundPlainOnly` as Judge's); `priv` is filled on Loaded.
@@ -120,8 +133,9 @@ KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, ui
 // (`errorOut` = ERROR_ENCRYPTION_FAILED, nothing written) or the write fails, `errorOut` carrying the
 // OS error so the caller can tell a folder that refuses a write from a create-only that lost. CreateOnly
 // fails with ERROR_ALREADY_EXISTS when the file is there (a second copy of the game wrote first).
+// `provisional` adds the line, to the sealed form only.
 bool WriteKeyFile(const std::wstring& path, const uint8_t priv[kPrivKeyBytes], const std::string& machineGuid,
-                  unsigned long* errorOut, coop::atomic_file::Mode mode);
+                  unsigned long* errorOut, coop::atomic_file::Mode mode, bool provisional = false);
 
 // How the load ended.
 enum class Outcome {
@@ -137,19 +151,43 @@ struct Resolved {
     std::wstring at;          // the file read, written, or that failed
     unsigned long error = 0;  // the OS error of a refused write
     bool inModFolder = false; // Temporary, Unsaved: the folder that failed is the mod's own, not the new place
+    bool provisional = false; // the key stands in for one that may be this account's: nothing old is removed
 };
+
+// The files of one load.
+struct Places {
+    std::wstring newFile;  // "" = no player data folder: nothing is written or deleted
+    std::wstring oldFile;  // "" = the mod has no folder
+    std::wstring account;  // "" = cannot be named
+    bool same = false;     // the player data folder is the mod's own
+    // A selftest's: an answer here stands for a refused open of that file.
+    std::function<std::optional<ReadResult>(const std::wstring&)> refused;
+    bool quiet = false;    // a selftest's: nothing is logged
+};
+
+// The load over named files, on the machine whose id is `machine`: Resolve's order without its lock,
+// its private list re-applied and its old copies removed. For Resolve and the boot selftest.
+Resolved ResolveAt(const Places& places, const std::string& machine, uint8_t priv[kPrivKeyBytes]);
+
+// The boot checks of a load over two scratch folders of made-up keys, accounts and machine id, once per
+// process: `identity places selftest: ALL PASS (N checks)`, or one FAIL line per failing check.
+bool RunPlacesSelftest();
 
 // Finds or makes this session's seed and does what the answer asks on disk, in this order. The new
 // place opens: it is used (a plain file there is sealed in place). It cannot be read or judged:
 // temporary. It is not this machine's or damaged: set aside by name, then as if absent. Absent: the old
 // place's key is written to the new one, read back and compared; an old place that cannot be read ends
-// temporary; an old file that is not this machine's is left where it is; otherwise a key is made at the
-// new place. Any create-only write that lost to another writer reads again from the top. Once the new
-// place gave the key, every old file holding the same one is removed, with the temporaries of dead
-// games at both places. `dataDir` is the player data folder, "" when there is none to use: then the old
-// place is read and nothing is written or deleted. One load at a time over one `dataDir` (LockName);
-// a lock not got in 10 s ends temporary. When `dataDir` is the mod's own folder, the two places are one
-// file. Logs why whenever the answer is not the plain case; names a key left beside the executable.
+// temporary; an old folder key that is refused with its owner unread makes the new place's key
+// provisional; an old file that is not this machine's is left where it is; otherwise a key is made at the
+// new place. Any create-only write that lost to another writer reads again from the top. A provisional
+// key asks the old folder's key at every load: gone or another account's, the line is dropped; opened, it
+// is the player's and takes the new place, the provisional one set aside by name; else nothing changes.
+// Once the new place gave a key that is not provisional, every old file holding the same one is removed,
+// with the temporaries of dead games at both places. `dataDir` is the player data folder, "" when there
+// is none to use: then the old place is read and nothing is written or deleted. One load at a time over
+// one `dataDir` (LockName); a lock not got in 10 s ends temporary. When `dataDir` is the mod's own
+// folder, the two places are one file. Logs why whenever the answer is not the plain case; names a key
+// left beside the executable.
 Resolved Resolve(uint8_t priv[kPrivKeyBytes], const std::wstring& dataDir);
 
 // The line that ends a load, once the caller has the key's id and dial string.
