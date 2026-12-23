@@ -27,6 +27,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/interactables/notebook_sync.h"
 #include "coop/world/email_sync.h"
+#include "coop/interactables/laptop_power.h"  // the base computer's power chain, observed
 #include "coop/interactables/laptop_sync.h"  // the stationary PC lane
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
@@ -371,6 +372,8 @@ void Install(coop::net::Session& session) {
     coop::signal_catch_sync::Install(&session);  // the signal-catch consume replay (dish slew + downloader arm on every peer)
     coop::laptop_sync::Install(&session);  // the stationary PC's power and the portable PC lid's wire
     coop::laptop_tab::Install(&session);  // the PC user's tab: the three tab watches, and the receive paths' session
+    coop::laptop_power::RunSelftest();  // the power chain's two nodes and level on pinned states (un-gated, pure)
+    coop::laptop_power::Install();  // the watch that follows the base computer's power chain (observes only)
     coop::portable_pc_lid::Install(&session);  // the portable PC's lid, on its own verb
     coop::sleepingbag_sync::Install(&session);  // sleepingbag transitions use host-authored prop births
     coop::laptop_buffer_sync::Install(&session);  // the PC buffer quad

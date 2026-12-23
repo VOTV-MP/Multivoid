@@ -337,6 +337,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"kitchen_c", L"receivebeginplay", L"kitchen_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xf701ea49e6e07f7dull},
     {L"laptop_c", L"bndevt__laptop_floppyhitbox_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"laptop_c.bndevt__laptop_floppyhitbox_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xb75b1c609493ae17ull},
     {L"laptop_c", L"bndevt__laptop_ziphitbox_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"laptop_c.bndevt__laptop_ziphitbox_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x99ce19d9a335049bull},
+    {L"laptop_c", L"executeubergraph_laptop", L"laptop_c.executeubergraph_laptop", 0xd3c93c9d2749b427ull, 0xd8e63e7a1e927977ull},
     {L"laptop_c", L"timeline_0__finishedfunc", L"laptop_c.timeline_0__finishedfunc", 0x6a2d5d90ab51fa2dull, 0x80a221189bde96b8ull},
     {L"laptop_c", L"tl_floppy__finishedfunc", L"laptop_c.tl_floppy__finishedfunc", 0x6a2d5d90ab51fa2dull, 0x59de9d2f619025fcull},
     {L"lib_c", L"addgloss", L"lib_c.addgloss", 0xa0819c16a4abd248ull, 0x83ea76ca20401375ull},

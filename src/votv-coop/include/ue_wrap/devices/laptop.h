@@ -2,7 +2,7 @@
 // resolved live via reflection (version-portable); the Alpha 0.9.0-n values are logged fallbacks.
 //
 // What the wrapper reaches:
-//   - the power and boot axis: isOpened, powered, and the native power-button press
+//   - the power and boot axis: isOpened, powered, anim, beginplayTurnOn and the native power-button press
 //   - the file-buffer quad (floppyData, floppyBuffer, floppyBufferUIDs, floppyReadwrites), and the
 //     widget rebuild a write to it must be followed by
 //
@@ -38,8 +38,11 @@ struct PowerState {
     bool powered  = false;  // wall power (mirrors gamemode.powerChanged)
     bool isOpened = false;  // PC booted/ON
     bool anim     = false;  // boot/shutdown latent in progress
+    int8_t beginplayTurnOn = -1;  // BeginPlay presses the button a second later; -1: the field did not resolve
 };
-bool ReadPower(PowerState& out);
+bool ReadPower(PowerState& out);  // the placed laptop
+// A laptop_C instance the caller holds (a call's own object). False when null or unresolved. Game thread.
+bool ReadPowerOf(void* laptop, PowerState& out);
 
 // Reflected actionOptionIndex(player=null, hit={}, action=b8, lookAt=null) -- the native
 // power-button press. The hit frame is never read on this path: the game's own self-call

@@ -1,0 +1,84 @@
+// coop/interactables/laptop_power.h -- the base computer's power chain, observed on every peer.
+//
+// A press of the computer's button does not switch it: laptop_C's ubergraph runs two latent delays and the second one
+// writes isOpened. This lane follows those two nodes at the script gate, by the graph's entry numbers, and says the
+// level they give: whether a chain is in flight and what the computer is on its way to. It observes only: nothing is
+// sent, refused or changed.
+
+#pragma once
+
+#include "ue_wrap/devices/laptop.h"
+
+#include <cstdint>
+
+namespace coop::laptop_power {
+
+// The entries of ExecuteUbergraph_laptop the lane follows.
+inline constexpr int32_t kEntryFirstResume  = 15;    // the first delay ended
+inline constexpr int32_t kEntrySecondResume = 315;   // the second delay ended: isOpened is written
+inline constexpr int32_t kEntryAutoPress    = 769;   // BeginPlay's Delay: the game's own press (beginplayTurnOn)
+inline constexpr int32_t kEntryPress        = 2079;  // actionOptionIndex
+inline constexpr int32_t kEntryPowerChanged = 5925;  // the wall power changed
+
+// chain: 0 none, 1 in flight. target: 0 or 1, the value isOpened will hold once the pending chain has written it with
+// the power holding (settled: isOpened itself); kTargetUnknown when both nodes are pending.
+inline constexpr uint8_t kTargetUnknown = 2;
+struct Level {
+    uint8_t chain = 0;
+    uint8_t target = 0;
+};
+
+// The two latent nodes of a toggle, as booleans. Pure.
+struct Tracker {
+    bool p15 = false;   // the first delay is pending
+    bool p315 = false;  // the second delay is pending
+    // A call of the press entry. It was accepted exactly when it set `anim`; a retrigger is the same node.
+    void Press(bool animBefore, bool animAfter) { if (!animBefore && animAfter) p15 = true; }
+    // The first delay's resume, which starts the second one only with the power on.
+    void FirstResume(bool powered) {
+        p15 = false;
+        if (powered) p315 = true;
+    }
+    void SecondResume() { p315 = false; }
+    bool InFlight() const { return p15 || p315; }
+};
+Level LevelOf(const Tracker& tracker, bool powered, bool isOpened);
+
+// How many calls the watch has seen since the process began. `calls` is every call of the graph, the others the
+// followed entries; `armed` the presses that armed the first node.
+struct Counts {
+    uint64_t calls = 0;
+    uint32_t press = 0, armed = 0, firstResume = 0, secondResume = 0, powerChanged = 0, autoPress = 0;
+};
+
+struct View {
+    bool watching = false;                    // the watch is live
+    bool computer = false;                    // the placed computer was read into `power`
+    ue_wrap::laptop::PowerState power;
+    Tracker tracker;                          // the placed computer's; clear while the lane has followed none of it
+    Level level;
+    Counts counts;
+};
+// The placed computer as the lane holds it now. Game thread.
+View Read();
+
+// Register the watch. Idempotent: one attempt, its outcome said once. Game thread.
+void Install();
+
+// The tracker's and the level's table on pinned states, run on the first call and kept. Pure; true when all passed.
+bool RunSelftest();
+
+// [dev] One followed entry, told at its POST. `entry` was read at PRE and carried by the call's depth;
+// `frameEntryAtPost` is what the frame holds after the body, where a nested entry of the graph leaves its own.
+struct Followed {
+    int32_t entry = 0;
+    int32_t frameEntryAtPost = 0;
+    int     depth = 0;
+    ue_wrap::laptop::PowerState before, after;
+    Tracker tracker;  // after this entry
+    Level level;
+};
+using Observer = void (*)(const Followed&);
+void DevSetObserver(Observer observer);
+
+}  // namespace coop::laptop_power

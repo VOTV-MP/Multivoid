@@ -37,6 +37,7 @@ int32_t g_offWidget = -1;
 int32_t g_offFloppyBuffer = -1;     // laptop.floppyBuffer (TArray<FString>)
 int32_t g_offFloppyBufUids = -1;    // laptop.floppyBufferUIDs (TArray<int32>)
 int32_t g_offFloppyProcess = -1;   // laptop.floppyProcess (bool): the slot timeline is moving a disc
+int32_t g_offBeginplayTurnOn = -1;  // laptop.beginplayTurnOn (bool)
 
 // The widget seam is resolved from the widget and its rows where they are used: an instance's class
 // is loaded by construction, so nothing waits on a widget class by name, and its verbs go through
@@ -85,6 +86,8 @@ bool OnReady(void*, void* const* classes) {
     // No fallback: a busy flag read from a guessed offset would answer for a field it is not.
     g_offFloppyProcess = R::FindPropertyOffset(cls, L"floppyProcess");
     if (g_offFloppyProcess < 0) UE_LOGW("laptop: floppyProcess not found -- the slot reads as never busy");
+    g_offBeginplayTurnOn = R::FindPropertyOffset(cls, L"beginplayTurnOn");
+    if (g_offBeginplayTurnOn < 0) UE_LOGW("laptop: beginplayTurnOn not found -- it reads as unknown");
 
     UE_LOGI("laptop: resolved (isOpened=0x%X floppyData=0x%X readWrites=0x%X action=%d)",
             g_offIsOpened, g_offFloppyData, g_offReadWrites, action ? 1 : 0);
@@ -95,7 +98,7 @@ bool OnReady(void*, void* const* classes) {
 void OnGone(void*) {
     g_offPowered = g_offIsOpened = g_offAnim = -1;
     g_offReadWrites = g_offFloppyData = g_offWidget = -1;
-    g_offFloppyBuffer = g_offFloppyBufUids = g_offFloppyProcess = -1;
+    g_offFloppyBuffer = g_offFloppyBufUids = g_offFloppyProcess = g_offBeginplayTurnOn = -1;
 }
 
 }  // namespace
@@ -127,15 +130,17 @@ bool FloppyBusy() {
     return *(reinterpret_cast<const uint8_t*>(l) + g_offFloppyProcess) != 0;
 }
 
-bool ReadPower(PowerState& out) {
-    void* l = Instance();
-    if (!l) return false;
-    const uint8_t* p = reinterpret_cast<const uint8_t*>(l);
+bool ReadPowerOf(void* laptop, PowerState& out) {
+    if (!laptop || !class_ready::IsReady(g_group)) return false;
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(laptop);
     out.powered  = p[g_offPowered]  != 0;
     out.isOpened = p[g_offIsOpened] != 0;
     out.anim     = p[g_offAnim]     != 0;
+    out.beginplayTurnOn = g_offBeginplayTurnOn < 0 ? -1 : (p[g_offBeginplayTurnOn] != 0 ? 1 : 0);
     return true;
 }
+
+bool ReadPower(PowerState& out) { return ReadPowerOf(Instance(), out); }
 
 bool CallInsertDisc(void* disc) {
     void* l = Instance();
