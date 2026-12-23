@@ -1,5 +1,6 @@
 // coop/dev/native_dialog_drill_detail.h -- what native_dialog_drill.cpp (the dialogs, the world and the walk) shares with
-// native_dialog_drill_offer.cpp (the content offer's legs). Private to the drill.
+// native_dialog_drill_offer.cpp (the content offer's legs) and native_dialog_drill_reopen.cpp (the offer opened again). Private
+// to the drill.
 
 #pragma once
 
@@ -55,6 +56,8 @@ bool OfferLeg(int base, const wchar_t* shot);
 bool HiddenHalfLeg(int base);
 bool MergeLeg(int base);
 bool AppearanceLeg(int base);
+// The offer opened again (native_dialog_drill_reopen.cpp).
+bool ReopenLeg(int base);
 
 // Registers the observer that reads what the offer posts as its answer; once, before the offer's legs.
 void InstallOfferObserver();

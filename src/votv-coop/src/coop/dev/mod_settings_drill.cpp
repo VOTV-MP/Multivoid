@@ -725,7 +725,8 @@ RedArm RedNow() {
         return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : v == "escape" ? RedArm::Escape : v == "owned" ? RedArm::Owned
              : v == "menuline" ? RedArm::MenuLine : v == "thanks" ? RedArm::Thanks : v == "server" ? RedArm::Server
              : v == "headers" ? RedArm::Headers : v == "act_staged" ? RedArm::ActStaged
-             : v == "meter_always" ? RedArm::MeterAlways : v == "off_draws" ? RedArm::OffDraws : RedArm::Off;
+             : v == "meter_always" ? RedArm::MeterAlways : v == "off_draws" ? RedArm::OffDraws
+             : v == "red_forget_nothing" ? RedArm::ForgetNothing : RedArm::Off;
     }();
     return r;
 }

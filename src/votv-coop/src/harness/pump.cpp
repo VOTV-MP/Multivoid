@@ -19,6 +19,7 @@
 #include "coop/dev/ping_drill.h"
 #include "coop/dev/ping_perf.h"
 #include "coop/dev/world_rules_drill.h"
+#include "coop/dev/content_button_drill.h"
 #include "coop/dev/nameplate_probe.h"
 #include "coop/dev/skin_thumb_probe.h"
 #include "coop/element/class_load_wait.h"
@@ -241,6 +242,7 @@ void TickFrameTail() {
     coop::dev::mod_settings_drill::OnFrameTail(g_session.load(std::memory_order_acquire));
     coop::dev::pause_players_drill::OnFrameTail();
     coop::dev::world_rules_drill::OnFrameTail();   // [dev] the rules window's drill; a latched read when the row is off
+    coop::dev::content_button_drill::OnFrameTail();   // [dev] the Players page's Custom content button; a latched read when off
     // [dev] The settings-opener drill: presses Open Settings on the browser and the code window and judges where the row lands; a
     // latched read when the row is off.
     coop::dev::settings_opener_drill::OnFrameTail();

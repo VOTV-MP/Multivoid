@@ -2,7 +2,8 @@
 // Included by config_registry_rows_dev_siblings.inc at its end, as _dev_solo_tilde.inc is, so the row keeps its place in every
 // expansion of the list. The entry form is config_registry_rows.inc's.
 
-CFG_ENUM(native_dialog_drill, "native_dialog_drill", "dev", "off", "off|green|red_keys|red_release|red_offer_enter", "VOTVCOOP_NATIVE_DIALOG_DRILL",
+CFG_ENUM(native_dialog_drill, "native_dialog_drill", "dev", "off", "off|green|red_keys|red_release|red_offer_enter|red_reopen_answers",
+    "VOTVCOOP_NATIVE_DIALOG_DRILL",
     "Drill (solo, one peer launched to the main menu, with the save slot row naming a save it may load): opens the end-of-session "
     "dialog and the install-problem dialog through their owners and a two-button sample, and answers each by a posted click "
     "on its button and by Escape and Enter through the window, judging that it closed, that the right handler ran once and "
@@ -14,9 +15,12 @@ CFG_ENUM(native_dialog_drill, "native_dialog_drill", "dev", "off", "off|green|re
     "on the window over Download's hidden upper half (control: the window's protection off), a click in place on a Download "
     "rebuilt by a Merge (control: appearance window 0, check: 5000 ms; the untick survives the Merge and a walked click then "
     "answers), and a walked click soon after the offer appeared (control: window 0; check: 5000 ms, and the dialog says it ignored "
-    "it); every other click waits until the dialog takes clicks; then travels back to the menu with a dialog open and judges that the travel took it down and unpinned "
+    "it); every other click waits until the dialog takes clicks; then, as a client of a host with no key, answers Yes and then "
+    "No, opens the offer again after each and judges that its left button reads Back, that the Pictures tick says the answer "
+    "and that Escape leaves the answer in force; then travels back to the menu with a dialog open and judges that the travel took it down and unpinned "
     "it. One picture per dialog under coop-screenshots/. Says `rig: VERDICT native_dialog PASS`, or FAIL naming the check "
     "at the first failure. 'red_keys' (developer red arm, never set) leaves the key sink off, so Escape and Enter answer "
     "nothing and the first key answer FAILs; 'red_release' (developer red arm, never set) skips the release at a level "
     "travel, so the last leg FAILs; 'red_offer_enter' (developer red arm, never set) leaves Enter answering the offer, so "
-    "the offer's Enter check FAILs. Writes nothing.")
+    "the offer's Enter check FAILs; 'red_reopen_answers' (developer red arm, never set) makes Back in a reopened window answer "
+    "No, so the reopened offer's Escape after a Yes FAILs. Writes nothing.")

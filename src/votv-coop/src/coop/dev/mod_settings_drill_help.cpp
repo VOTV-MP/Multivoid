@@ -1,6 +1,7 @@
 // coop/dev/mod_settings_drill_help.cpp -- the headers arm's judges of the Help section: the fact row "Other mods" against the
 // census of the other mods (the drill mods_drill plants folders of its own, so a run with it judges a list), and what the press
-// of the act [Open folder] asked Windows for. The opener's stand-in records and opens nothing. See mod_settings_drill_detail.h.
+// of the act [Open folder] asked Windows for. The opener's stand-in records and opens nothing. The act [Write a report] must
+// open the report window. See mod_settings_drill_detail.h.
 
 #include "mod_settings_drill_detail.h"
 
@@ -8,6 +9,7 @@
 #include "coop/mod_environment/mod_environment.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/bug_report_window.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/open_in_windows.h"
@@ -111,9 +113,17 @@ Act JudgePress(std::string& why) {
     return Act::Holds;
 }
 
+Act JudgeReport() {
+    if (!ui::bug_report_window::DevParts()) return Act::Wait;
+    ui::bug_report_window::Close("drill");
+    UE_LOGI("%s: headers: help: [Write a report] opened the report window", kTag);
+    return Act::Holds;
+}
+
 void End() {
     OW::DevRecordOnly(false);
     MS::DevActsStage(false);
+    ui::bug_report_window::Close("drill");
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail::help_section

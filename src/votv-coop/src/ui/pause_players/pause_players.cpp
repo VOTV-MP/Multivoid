@@ -5,6 +5,7 @@
 #include "ui/pause_players/pause_players_dev.h"
 
 #include "coop/content_policy/offer.h"
+#include "coop/dev/content_button_drill.h"   // the drill's red-arm seam
 #include "coop/player/roster.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/host_code.h"
@@ -104,7 +105,8 @@ void Validate();   // identity, below: every entry starts with it
 
 // The Custom content button is on screen only while there is a window to reopen (coop/content_policy/offer.h).
 void ShowContentButton(bool can) {
-    if (g_pageBuilt) NS::SetFooterButtonShown(g_page.contentButton, can);
+    // The content_button_drill's red arm shows it whether or not there is a window to reopen.
+    if (g_pageBuilt) NS::SetFooterButtonShown(g_page.contentButton, can || coop::dev::content_button_drill::IgnoresCanReopen());
 }
 
 // What the page shows beyond the list, which follows the pick, the rows and the viewer's bits. The band first: the details'

@@ -127,7 +127,11 @@ ND::Spec Compose(const offer_prompt::Snapshot& snap) {
     left.role = ND::Role::Back;
     if (snap.reopened) {
         left.label = l10n::T("Back");
-        left.onClick = [snap] { offer_prompt::Leave(snap); };
+        // The native_dialog_drill's red arm: Back here answers No, as the first window's left button does.
+        if (coop::dev::native_dialog_drill::Disabled(coop::dev::native_dialog_drill::Fix::ReopenAnswers))
+            left.onClick = [snap] { PostChoices(snap, false); };
+        else
+            left.onClick = [snap] { offer_prompt::Leave(snap); };
     } else {
         left.label = l10n::T("Not now");
         left.onClick = [snap] { PostChoices(snap, false); };

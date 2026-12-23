@@ -61,9 +61,12 @@ Pace ToView(void* scroll, void* w, bool& requested, const char* what, const char
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
 // own setBind let through on our rows, or the hold's release on Escape taken away, or the refusal of a key the mod uses taken
 // away, for the binds arm, or the boot's return before the menu is installed, or the thanks roll left shown under its row, for
-// the menuline arm, or the state function kept off, for the server arm, or two rows of the expected order swapped, an act staged as a value or the
-// microphone row kept up, for the headers arm, or the preview drawn under the style Off, for the nameplates arm.
-enum class RedArm { Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws };
+// the menuline arm, or the state function kept off, for the server arm, or two rows of the expected order swapped, an act staged
+// as a value, the microphone row kept up or the Forget answer clearing nothing, for the headers arm, or the preview drawn under
+// the style Off, for the nameplates arm.
+enum class RedArm {
+    Off, Back, Binds, Escape, Owned, MenuLine, Thanks, Server, Headers, ActStaged, MeterAlways, OffDraws, ForgetNothing
+};
 RedArm RedNow();
 
 // The nameplates arm's judges of the preview (mod_settings_drill_preview.cpp): the style Off and the size row. False with `why`.
@@ -79,6 +82,7 @@ bool JudgeSize(std::string& why);
 
 // The headers arm's judges of the Help section (mod_settings_drill_help.cpp). Game thread.
 namespace help_section {
+inline constexpr const char* kReportBug = "help_report_bug";        // the report act's identifier in the table
 inline constexpr const char* kOpenFolder = "help_settings_folder";   // the act's identifier in the table
 // The fact row against the census of the other mods: shown with their count and names, or hidden with none. `mods` is the count.
 bool JudgeOtherMods(size_t& mods, std::string& why);
@@ -87,7 +91,27 @@ void ArmPress();
 // After the press. Wait: nothing was asked for yet. Holds: the settings file was asked for and nothing is staged.
 enum class Act { Wait, Holds, Fails };
 Act JudgePress(std::string& why);
-// On every exit: the opener opens again.
+// After the press on [Write a report]. Wait: no window yet. Holds: the report window is up, and it was closed.
+Act JudgeReport();
+// On every exit: the opener opens again and the report window is closed.
+void End();
+}
+
+// The headers arm's leg of the Custom content section's act (mod_settings_drill_content.cpp): several presses, one judge
+// asked every tick after each. Game thread.
+namespace content_section {
+inline constexpr const char* kForget = "content_forget";   // the act's identifier in the table
+// Before the first press: what is remembered is kept aside and the drill's own server is added.
+void Begin();
+// The widget the leg presses now, null while it is not there to press; whether it stands in the screen's scroll box; its name.
+void* Target();
+bool InScroll();
+const char* TargetName();
+// Wait: ask again. Press: press Target() next. Holds: every step held and the remembered servers are as before. Fails and
+// Invalid: `why`. `handled`: the last press has been handled to its end.
+enum class Leg { Wait, Press, Holds, Fails, Invalid };
+Leg Judge(bool handled, std::string& why);
+// On every exit: the dialog is closed, the red is off and the remembered servers are as before.
 void End();
 }
 

@@ -70,7 +70,7 @@ Line JoinLineInFeed(const char* msgid, const std::string& nick) {
 }
 
 // The F1 sub the drill opens, and whether it has already asked the pack if it can judge `translated`.
-constexpr const char* kSubProbe = "Report";
+constexpr const char* kSubProbe = "Myself";
 bool g_packAsked = false;
 bool g_packInvalid = false;
 
@@ -96,6 +96,9 @@ bool PackCanJudge(bool isHost) {
             "reviewed translation (a fuzzy draft, an empty entry or the English kept shows English)", locale, missing.c_str());
     return false;
 }
+
+// Where the probed sub sits for this peer.
+const char* CategoryOf(bool isHost) { return isHost ? "Host tools" : "Player tools"; }
 
 void Judge(Line join) {
     int found = 0;
@@ -147,11 +150,11 @@ void Tick(coop::net::Session* session) {
         g_step = Step::OpenPane;
         return;
     case Step::OpenPane:
-        ui::dev_menu::RequestSelect("Report a bug", "Report");
+        ui::dev_menu::RequestSelect(CategoryOf(isHost), kSubProbe);
         g_step = Step::WaitPane;
         return;
     case Step::WaitPane:
-        if (!ui::dev_menu::DrawnSelection("Report a bug", "Report")) return;
+        if (!ui::dev_menu::DrawnSelection(CategoryOf(isHost), kSubProbe)) return;
         CloseMenu();
         g_step = Step::WaitJoinLine;
         return;

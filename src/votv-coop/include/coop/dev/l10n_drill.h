@@ -5,8 +5,8 @@
 // translation of the sub's name and this peer's join line; a pack that lacks one (a fuzzy draft or an
 // empty entry shows English) cannot judge, so it prints an INVALID line tagged [L10N-DRILL] naming them
 // and stops, no menu and no wait. An English interface is not asked: it is the arm's red.
-// Once the world is up (the host: the client's) it opens F1 on Report a bug > Report, waiting until the render
-// thread DREW the pane, and waits for the join line naming the other peer. `translated`
+// Once the world is up (the host: the client's) it opens F1 on Host tools > Myself (a client: Player tools > Myself),
+// waiting until the render thread DREW the pane, and waits for the join line naming the other peer. `translated`
 // passes when the sub (l10n::WasFound) and the join line (the form the feed holds) are both translated,
 // `english` when the interface is English and none is. Each prints a DONE or FAIL line tagged
 // [L10N-DRILL]. Readiness throughout, never a clock.

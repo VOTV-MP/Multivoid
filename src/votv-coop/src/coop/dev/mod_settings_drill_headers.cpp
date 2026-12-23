@@ -6,13 +6,13 @@
 // every exit. The rows' order on the screen is held against the table's when the screen opens. The verdict is said as soon as the
 // headers are judged and names the game's language. Its red (mod_settings_drill_red=headers) swaps two rows of the expected order.
 // Before the folds it judges the microphone row (.._meter.cpp; red meter_always) and the Help section (.._help.cpp): the row of
-// other mods against the census, then a press on [Open folder], answered by the opener's stand-in (red act_staged stages a value
-// for that act). Run with mods_drill=1 for a list of planted mods; an install with no other mod judges the row hidden.
-// pictures photographs each section from its header down, a page at a time (`rig: SHOT section-<name>`, then -2 and on), and
-// judges nothing: PASS with the counts, or INVALID naming a section it could not picture or that passed the page cap.
-// Run lines (mp.py): `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers`, and
+// other mods against the census, a press on [Write a report] (the report window, closed at once) and one on [Open folder] (the
+// opener's stand-in; red act_staged stages a value for it). Run with mods_drill=1 for planted mods, else the row is judged
+// hidden. Then the [Forget] leg (.._content.cpp; red red_forget_nothing).
+// pictures photographs each section from its header down, a page at a time (`rig: SHOT section-<name>`), judging nothing: PASS
+// with the counts, or INVALID naming a section it could not picture or that passed the page cap. Run lines (mp.py):
+// `menudrill --config mod_settings_drill=headers --config drill_cursor=1 --verdict-tag mod-settings-headers` and
 // `menudrill --config mod_settings_drill=pictures --config drill_cursor=1 --verdict-tag mod-settings-pictures --shot-dir <dir>`.
-// See coop/dev/mod_settings_drill.h.
 
 #include "mod_settings_drill_detail.h"
 
@@ -78,13 +78,15 @@ constexpr const wchar_t* kLongText =
 // A tolerance of the widths, in the units the widths are read in: a laid-out text is within this of its allotment.
 constexpr float kFitSlack = 1.0f;
 
-enum class Press { Settings, Open, Fold };
+enum class Press { Settings, Report, Open, Forget, Fold };
 enum class Step { WaitReady, MenuHold, Aim, Down, Up, Effect, ScrollEnd, ProbeCut, Measure, ShotTop, ShotHold, ShotPage, Done };
 
 const char* PressName(Press p, size_t at) {
     static char buf[96];
     if (p == Press::Settings) return "the main menu's Settings button";
+    if (p == Press::Report) return "the [Write a report] button";
     if (p == Press::Open) return "the [Open folder] button";
+    if (p == Press::Forget) return content_section::TargetName();
     std::snprintf(buf, sizeof(buf), "the header of section %zu", at);
     return buf;
 }
@@ -105,7 +107,9 @@ const char* StepWaits(Step s, Press p) {
     case Step::Done:       return "nothing";
     case Step::Effect:
         return p == Press::Settings ? "the settings screen to be shown and given the sections"
+             : p == Press::Report   ? "the press on [Write a report] to open the report window"
              : p == Press::Open     ? "the press on [Open folder] to ask for the settings file"
+             : p == Press::Forget   ? "the [Forget] leg's press to take effect"
                                     : "the section's area to fold under the press on its header";
     }
     return "?";
@@ -149,6 +153,7 @@ void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     help_section::End();
     meter_row::End();
+    content_section::End();
     if (g_painted) {
         E::SetWidgetText(MS::SectionHeader(0), g_text0.c_str());
         g_painted = false;
@@ -174,7 +179,9 @@ void FinishF(RV::Outcome o, const char* fmt, ...) {
 
 void* TargetOf() {
     if (g_press == Press::Settings) return NS::DonorField(g_menu.Get(), kSettingsButton);
-    return g_press == Press::Open ? MS::NamedControl(help_section::kOpenFolder) : MS::SectionHeader(g_at);
+    if (g_press == Press::Report) return MS::NamedControl(help_section::kReportBug);
+    if (g_press == Press::Open) return MS::NamedControl(help_section::kOpenFolder);
+    return g_press == Press::Forget ? content_section::Target() : MS::SectionHeader(g_at);
 }
 
 void Next(Press p, size_t at) {
@@ -203,7 +210,8 @@ void AimStep() {
         }
         g_classChecked = true;
     }
-    if (g_press != Press::Settings) {
+    // The Settings button and the Forget dialog's buttons stand outside the scroll box.
+    if (g_press != Press::Settings && (g_press != Press::Forget || content_section::InScroll())) {
         const char* why = "";
         const Pace pace = scroll::ToTop(MS::Scroll(), w, g_scrolled, PressName(g_press, g_at), why);
         if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
@@ -281,6 +289,12 @@ void Effect() {
             Finish(RV::Outcome::Fail, bad.c_str());
             return;
         }
+        Next(Press::Report, 0);   // the areas are built open, so the act stands in its view
+        return;
+    }
+    if (g_press == Press::Report) {
+        const help_section::Act act = help_section::JudgeReport();
+        if (act != help_section::Act::Holds) return;
         help_section::ArmPress();
         Next(Press::Open, 0);   // the areas are built open, so the act stands in its view
         return;
@@ -289,7 +303,21 @@ void Effect() {
         std::string bad;
         const help_section::Act act = help_section::JudgePress(bad);
         if (act == help_section::Act::Fails) Finish(RV::Outcome::Fail, bad.c_str());
-        if (act == help_section::Act::Holds) Next(Press::Fold, 0);
+        if (act == help_section::Act::Holds) {
+            content_section::Begin();
+            Next(Press::Forget, 0);
+        }
+        return;
+    }
+    if (g_press == Press::Forget) {
+        std::string bad;
+        switch (content_section::Judge(PC::ClickHandled(g_aim), bad)) {
+        case content_section::Leg::Wait:    break;
+        case content_section::Leg::Press:   Next(Press::Forget, 0); break;
+        case content_section::Leg::Holds:   Next(Press::Fold, 0); break;
+        case content_section::Leg::Fails:   Finish(RV::Outcome::Fail, bad.c_str()); break;
+        case content_section::Leg::Invalid: Finish(RV::Outcome::Invalid, bad.c_str()); break;
+        }
         return;
     }
     // A player's press on the header: the area folds itself.
@@ -546,7 +574,8 @@ void Judge(const std::vector<Reading>& rs) {
     FinishF(RV::Outcome::Pass,
             "the %zu headers of the mod's sections start with '%s', read as built and fit the width they are painted in and the "
             "settings view; the cut check saw the probe text by its %s test; the microphone row stands in Open mic alone; Help "
-            "lists %zu other mods and [Open folder] asks for the settings file",
+            "lists %zu other mods, [Write a report] opens the report window, [Open folder] asks for the settings file; "
+            "[Forget] forgets only by its Forget",
             n, prefix.c_str(), g_sawWidth && g_sawView ? "width and view" : g_sawWidth ? "width" : "view", g_mods);
 }
 

@@ -88,6 +88,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ping_perf.cpp
     src/coop/dev/mods_drill.cpp
     src/coop/dev/world_rules_drill.cpp
+    src/coop/dev/content_button_drill.cpp
     src/coop/dev/settings_opener_drill.cpp
     src/coop/dev/world_kind_probe.cpp
     src/coop/dev/hs_drill.cpp
@@ -107,6 +108,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/solo_tilde_drill.cpp
     src/coop/dev/native_dialog_drill.cpp
     src/coop/dev/native_dialog_drill_offer.cpp
+    src/coop/dev/native_dialog_drill_reopen.cpp
     src/coop/dev/settings_check_drill.cpp
     src/coop/dev/eid_lifetime_trace.cpp
     src/coop/dev/join_window_pos_trace.cpp
@@ -232,6 +234,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/mod_settings_drill_profile_judge.cpp
     src/coop/dev/mod_settings_drill_headers.cpp
     src/coop/dev/mod_settings_drill_help.cpp
+    src/coop/dev/mod_settings_drill_content.cpp
     src/coop/dev/mod_settings_drill_meter.cpp
     src/coop/dev/mod_settings_drill_preview.cpp
     src/coop/dev/mod_settings_drill_copy.cpp

@@ -2,11 +2,13 @@
 // picture_drill.cpp holds the arm, the verdict, the words, the piece reads and the tick; picture_drill_host.cpp the host's
 // states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
 // reading of what its copies show, decided at the POST of each copy's paint; picture_drill_fixtures.cpp the host's picture files.
+// content_button_drill.cpp makes its host offer a picture with the same files, frame spawn and pick.
 // Game thread only.
 
 #pragma once
 
 #include "ue_wrap/actors/main_gamemode_pictures.h"
+#include "ue_wrap/core/types.h"
 
 #include <array>
 #include <cstdint>
@@ -55,6 +57,8 @@ struct PieceKind {
 const PieceKind& KindOf(Arm arm);
 // The frame class of size `dim` (0 h, 1 s, 2 v, 3 t): a frame's size is its class, never a value written on an instance.
 const PieceKind& FrameKind(int dim);
+// A piece of kind `k` spawned at `at` as a custom one (its `custom` flag set before its begin play); null when it did not spawn.
+void* SpawnPiece(const PieceKind& k, const ue_wrap::FVector& at);
 // The class the game's own placement of a poster makes (poster_c_C): the wall piece the cross arm paints.
 const PieceKind& WallKind();
 

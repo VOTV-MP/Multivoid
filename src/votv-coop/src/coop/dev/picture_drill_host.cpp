@@ -152,11 +152,6 @@ void PreBegin(void*, void* actor) {
     if (R::FindBoolProperty(R::ClassOf(actor), L"custom", off, mask) && off >= 0) *(static_cast<uint8_t*>(actor) + off) |= mask;
 }
 
-void* Spawn(const PieceKind& k, const ue_wrap::FVector& at) {
-    const CR::Resolved rc = CR::ResolveClass(k.cls, CR::AnyFamily(), CR::Load::Immediate);
-    return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, nullptr) : nullptr;
-}
-
 // A wall poster as the game's own placement makes it: the deferred spawn of the placed class with its picture's name (and the
 // custom flag) written before it finishes, so its own begin play paints it. prop_poster_C::put() does exactly this
 // (BeginDeferredActorSpawnFromClass of its posterClass, `filename` and `Custom` set, FinishSpawningActor); it reads the player's aim
@@ -193,7 +188,7 @@ bool SpawnPieces(float dist) {
         const float ahead = dist + 80.f * static_cast<float>(n / kPerRow);
         const ue_wrap::FVector to{at.X + fwd.X * ahead - fwd.Y * side, at.Y + fwd.Y * ahead + fwd.X * side, at.Z};
         const PieceKind& kind = spec.wall ? WallKind() : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
-        void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : Spawn(kind, to);
+        void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : SpawnPiece(kind, to);
         if (!p) return false;
         Piece pc;
         pc.kind = &kind;
@@ -261,6 +256,11 @@ bool AllPainted() {
 }
 
 }  // namespace
+
+void* SpawnPiece(const PieceKind& k, const ue_wrap::FVector& at) {
+    const CR::Resolved rc = CR::ResolveClass(k.cls, CR::AnyFamily(), CR::Load::Immediate);
+    return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, nullptr) : nullptr;
+}
 
 void HostTick(coop::net::Session& s) {
     switch (g_h) {

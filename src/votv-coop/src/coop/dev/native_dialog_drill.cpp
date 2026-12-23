@@ -61,7 +61,7 @@ constexpr const char* kTag = "native_dialog";
 constexpr uint64_t kLoadBoundMs = 300000;
 constexpr const char* kSampleTag = "drill_sample";
 
-enum class Arm { Off, Green, RedKeys, RedRelease, RedOfferEnter };
+enum class Arm { Off, Green, RedKeys, RedRelease, RedOfferEnter, RedReopenAnswers };
 
 Arm WhichArm() {
     static const Arm a = [] {
@@ -70,6 +70,7 @@ Arm WhichArm() {
         if (s == "red_keys") return Arm::RedKeys;
         if (s == "red_release") return Arm::RedRelease;
         if (s == "red_offer_enter") return Arm::RedOfferEnter;
+        if (s == "red_reopen_answers") return Arm::RedReopenAnswers;
         return Arm::Off;
     }();
     return a;
@@ -395,7 +396,7 @@ bool WorldLeg(int base) {
 bool Disabled(Fix fix) {
     const Arm a = WhichArm();
     return (fix == Fix::Keys && a == Arm::RedKeys) || (fix == Fix::Release && a == Arm::RedRelease) ||
-           (fix == Fix::OfferEnter && a == Arm::RedOfferEnter);
+           (fix == Fix::OfferEnter && a == Arm::RedOfferEnter) || (fix == Fix::ReopenAnswers && a == Arm::RedReopenAnswers);
 }
 
 bool ArmGiveBackSkip(bool on) {
@@ -450,6 +451,7 @@ DWORD WINAPI Thread(LPVOID) {
     if (!HiddenHalfLeg(base)) return 0;
     if (!MergeLeg(base)) return 0;
     if (!AppearanceLeg(base)) return 0;
+    if (!ReopenLeg(base)) return 0;
     if (!WorldLeg(base)) return 0;
     RV::Say(kTag, RV::Outcome::Pass);
     return 0;
