@@ -417,8 +417,11 @@ void SayOwedLine() {
     ++g_linesSaid;
     UE_LOGI("run_end_travel: the player stands in '%ls' after the trip -- his closed server is said",
             ue_wrap::world_identity::CurrentWorldName().c_str());
-    const char* text = l10n::T("Your server closed when you left the world. Host again from the menu.");
-    coop::hint_feed::Say(std::string(text), coop::hint_feed::Kind::HostNotice);
+    coop::hint_feed::Say(std::string(ClosedServerLine()), coop::hint_feed::Kind::HostNotice);
+}
+
+const char* ClosedServerLine() {
+    return l10n::T("Your server closed when you left the world. Host again from the menu.");
 }
 
 void OnSessionStart() {

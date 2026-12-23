@@ -109,6 +109,7 @@
 #include "coop/dev/spawn_menu_drill.h"  // [dev] the spawn menu's switch, strip and guest trim, on two peers
 #include "coop/dev/world_cheats_drill.h"  // [dev] net.cheats, every door, on two and three peers
 #include "coop/dev/pause_quit_drill.h"  // [dev] a peer quits through the pause menu's own button
+#include "coop/dev/solo_trip_drill.h"  // [dev] a host alone takes the game's trips
 #include "coop/dev/vidcam_hint_drill.h"  // [dev] a recording's start says how it stops, once
 #include "coop/dev/pause_menu_probe.h"  // [dev] the pause menu's tree, its frame time and the cost of rows in it
 #include "coop/dev/settings_drill.h"  // [dev] the host sets its own rows and the modules show they followed
@@ -406,6 +407,7 @@ void EndSession() {
     coop::dev::shots_drill::OnDisconnect();  // [dev] the steps and the guards start over
     coop::dev::bury_drill::OnDisconnect();  // [dev] the arm starts over for a rejoin's peers
     coop::dev::pause_quit_drill::OnDisconnect();  // [dev] a pending wait for the pause menu is dropped; the per-process latch stands
+    coop::dev::solo_trip_drill::OnSessionStop();  // [dev] what stood when the session stopped
     coop::dev::vidcam_hint_drill::OnDisconnect();  // [dev] a wait in progress is dropped; the per-process latch stands
     coop::dev::pause_menu_probe::OnDisconnect();  // [dev] a probe in flight ends with its session
     coop::dev::order_selftest::OnDisconnect();  // [dev] a rejoin's peers run their legs again

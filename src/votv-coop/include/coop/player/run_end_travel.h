@@ -75,7 +75,9 @@ unsigned long long TravelsSeen();
 unsigned long long MenuTravelsSeen();
 unsigned long long TravelsCancelled();
 
-// How many times this process said the closed-server line. Game thread.
+// How many times this process said the closed-server line, and the line as said, in the player's language. Game
+// thread.
 unsigned ClosedServerLinesSaid();
+const char* ClosedServerLine();
 
 }  // namespace coop::player::run_end_travel

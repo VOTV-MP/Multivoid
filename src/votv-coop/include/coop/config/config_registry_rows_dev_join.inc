@@ -54,6 +54,15 @@ CFG_FLAG(leave_in_event_red, "leave_in_event_red", "dev", false, "VOTVCOOP_LEAVE
     "lib_C::getEvent, the gate of coop/player/leave_in_event switched off, so the Main menu press during the event "
     "does nothing and the drill must say FAIL. Off = the menu's question is answered no event in a session, as "
     "designed.")
+CFG_ENUM(solo_trip_drill, "solo_trip_drill", "dev", "off", "off|caves|puddle|event|visit|guest",
+    "VOTVCOOP_SOLO_TRIP_DRILL",
+    "Developer (the host): one drill of the game's trips for a host alone, in a settled hosted world. caves = the "
+    "sl_caves door and the way back, with the save's writes watched. puddle = a puddle asks for sl_goop. event = "
+    "Main menu during an event. visit = a clip's trip to the backrooms and back. guest = the same two seams with a "
+    "seated client. The host says `rig: VERDICT solo-trip PASS|FAIL|INVALID`.")
+CFG_ENUM(solo_trip_red, "solo_trip_red", "dev", "off", "off|refuse", "VOTVCOOP_SOLO_TRIP_RED",
+    "Drill red (with solo_trip_drill): refuse = no host counts as alone, so a trip to another map is refused and the "
+    "pause menu answers no event, and the caves and event arms must say FAIL. Off = as designed.")
 CFG_FLAG(save_wait_probe, "save_wait_probe", "dev", false, "VOTVCOOP_SAVE_WAIT_PROBE",
     "Probe: the host holds each save request as if its world were still loading, for a second after it is in.")
 CFG_FLAG(join_window_pos_trace, "join_window_pos_trace", "dev", false, nullptr,

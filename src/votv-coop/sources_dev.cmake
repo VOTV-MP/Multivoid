@@ -192,6 +192,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/spawn_menu_drill.cpp
     src/coop/dev/spawn_menu_drill_acts.cpp
     src/coop/dev/pause_quit_drill.cpp
+    src/coop/dev/solo_trip_drill.cpp
     src/coop/dev/vidcam_hint_drill.cpp
     src/coop/dev/pause_menu_probe.cpp
     src/coop/dev/pause_menu_probe_rows.cpp
