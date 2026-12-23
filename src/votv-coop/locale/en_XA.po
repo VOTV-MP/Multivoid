@@ -796,6 +796,9 @@ msgstr "[[Chat bubble]]"
 msgid "Chat text size"
 msgstr "[[Chat text size]]"
 
+msgid "Cheat menu"
+msgstr "[[Cheat menu]]"
+
 msgid "Cheats"
 msgstr "[[Cheats]]"
 
@@ -2026,6 +2029,9 @@ msgstr "[[Server address]]"
 msgid "Server description"
 msgstr "[[Server description]]"
 
+msgid "Server list (main menu)"
+msgstr "[[Server list (main menu)]]"
+
 msgid "Server list unreachable: hosting by address."
 msgstr "[[Server list unreachable: hosting by address.]]"
 
@@ -2860,9 +2866,6 @@ msgstr "[[Too many tries. Wait a minute, then try again.]]"
 
 msgid "Tools"
 msgstr "[[Tools]]"
-
-msgid "Tools window and server list"
-msgstr "[[Tools window and server list]]"
 
 msgid "Try again"
 msgstr "[[Try again]]"

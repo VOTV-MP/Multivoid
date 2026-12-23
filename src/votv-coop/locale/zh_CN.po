@@ -474,7 +474,7 @@ msgstr "%s（不含密码）"
 
 # draft before the English changed: "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed." -> "HOME 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 #: src/ui/host_tools/host_tools_myself.cpp
-#, c-format, fuzzy
+#, fuzzy, c-format
 msgid "%s also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "%s 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shift 加速，滚轮调整速度。"
 
@@ -1113,6 +1113,11 @@ msgstr "聊天气泡"
 msgid "Chat text size"
 msgstr "聊天文字大小"
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
+msgid "Cheat menu"
+msgstr "作弊菜单"
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Cheats"
@@ -1670,7 +1675,7 @@ msgstr[0] "忘记你对 %d 个服务器的选择？它们会再次询问你。"
 msgid "Forgets your answers, so every server asks you again."
 msgstr "忘记你的选择，每个服务器都会再次询问你。"
 
-#: src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 #, fuzzy
 msgid "Free camera"
 msgstr "自由相机"
@@ -3112,6 +3117,11 @@ msgstr "服务器地址"
 msgid "Server description"
 msgstr "服务器描述"
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+#, fuzzy
+msgid "Server list (main menu)"
+msgstr "服务器列表（主菜单）"
+
 #: src/coop/session/host_start.cpp
 #, fuzzy
 msgid "Server list unreachable: hosting by address."
@@ -4479,10 +4489,6 @@ msgstr "尝试次数过多。请等待一分钟后再试。"
 #, fuzzy
 msgid "Tools"
 msgstr "工具"
-
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Tools window and server list"
-msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 #, fuzzy

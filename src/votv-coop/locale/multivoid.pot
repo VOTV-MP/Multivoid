@@ -1009,6 +1009,10 @@ msgstr ""
 msgid "Chat text size"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Cheat menu"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Cheats"
 msgstr ""
@@ -1462,7 +1466,7 @@ msgstr[1] ""
 msgid "Forgets your answers, so every server asks you again."
 msgstr ""
 
-#: src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr ""
 
@@ -2631,6 +2635,10 @@ msgstr ""
 msgid "Server description"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Server list (main menu)"
+msgstr ""
+
 #: src/coop/session/host_start.cpp
 msgid "Server list unreachable: hosting by address."
 msgstr ""
@@ -3737,10 +3745,6 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_window.cpp
 msgid "Tools"
-msgstr ""
-
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Tools window and server list"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp

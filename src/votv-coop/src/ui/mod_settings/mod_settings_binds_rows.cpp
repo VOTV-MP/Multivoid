@@ -1,4 +1,5 @@
-// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's keys (voice, ping, chat, the Tools window, the screenshot) as rows
+// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's keys (voice, ping, chat, the server list, the cheat menu, the
+// free camera, the screenshot) as rows
 // of the game's own Binds screen: one area of ours in the screen's list, headed like the game's own categories, over the
 // game's own key rows (uicomp_keybindSlot_C). Our rows never enter the game's save arrays (an index past them would grow the arrays and add a bogus
 // input mapping); each is a widget the screen owns and the key row's config value is what it shows. See
@@ -24,6 +25,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <string>
 
@@ -34,6 +36,7 @@ namespace R   = ue_wrap::reflection;
 namespace U   = ue_wrap::umg;
 namespace NS  = ui::native_screen;
 namespace FIO = ue_wrap::field_io;
+namespace E   = ue_wrap::engine;
 namespace CR  = coop::config_registry;
 namespace CF  = coop::config;
 namespace OH  = ui::mod_keys;
@@ -41,7 +44,7 @@ namespace OH  = ui::mod_keys;
 constexpr const char* kHeader = L10N_MARK("Multiplayer: Keys");
 
 // A key the player pressed that a row cannot hold: the row says so beside its name until the next key is given. The owned
-// note also stands on the ping's row while another function or an event holds its key.
+// note also stands on the ping's and the cheats' rows while another function or an event holds their key.
 constexpr const char* kNoteOwned    = L10N_MARK("That key is one Multivoid already uses.");
 constexpr const char* kNoteEscape   = L10N_MARK("Escape cannot be used here.");
 constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used here.");
@@ -50,16 +53,19 @@ constexpr const char* kNoteNeedsKey = L10N_MARK("This needs a key.");
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;   // ESlateVisibility, as the game's own setBind sets them
 
 bool g_noOwnedRefusal = false;   // dev red arm: a key the mod uses is taken by a row all the same
+bool g_cheatRowsStay = false;    // dev red arm: the cheats' lines stand with cheats off
 
-// What each row is: its config row, the label's msgid, the mod function the key it holds is, and whether an empty key is allowed
-// (whisper, radio, mute, ping and the screenshot are off without one; push to talk, chat and the Tools window fall back to their
-// default key, since an empty token would show None while the default still acts).
+// What each row is: its config row, the label's msgid, the mod function the key it holds is, whether an empty key is allowed
+// (whisper, radio, mute, ping, the free camera and the screenshot are off without one; push to talk, chat, the server list
+// and the cheat menu fall back to their default key, since an empty token would show None while the default still acts),
+// the label's context, and for a line that stands only under a condition, the condition.
 struct Def {
     const CR::StringRow* row;
     const char*          label;
     OH::Function         owner;
     bool                 mayBeEmpty;
     const char*          context = nullptr;   // the label's message context, when the word alone means something else
+    bool (*shown)() = nullptr;                // whether the line stands now; null: always
 };
 
 const Def* Defs() {
@@ -70,22 +76,28 @@ const Def* Defs() {
         {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute,    true},
         {&CR::rows::ping_key,            L10N_MARK_C("key", "Ping"),      OH::Function::Ping,       true, "key"},
         {&CR::rows::chat_key,            L10N_MARK_C("key", "Chat"),      OH::Function::Chat,       false, "key"},
-        {&CR::rows::ui_menu_key,         L10N_MARK("Tools window and server list"), OH::Function::Menu, false},
+        {&CR::rows::ui_menu_key,         L10N_MARK("Server list (main menu)"), OH::Function::Menu, false},
+        {&CR::rows::cheats_menu_key,     L10N_MARK("Cheat menu"),         OH::Function::CheatMenu,  false, nullptr,
+         &OH::CheatKeysShown},
+        {&CR::rows::cheats_camera_key,   L10N_MARK("Free camera"),        OH::Function::Freecam,    true, nullptr,
+         &OH::CheatKeysShown},
         {&CR::rows::ui_screenshot_key,   L10N_MARK("Screenshot"),         OH::Function::Screenshot, true},
     };
     return kDefs;
 }
 
-// Chat and the Tools window swallow the press they take, so a mouse button, which would swallow a click, is no key of
-// theirs. A code of the key table: the mouse buttons come first in it.
+// Chat, the two menus and the free camera swallow the press they take, so a mouse button, which would swallow a click, is
+// no key of theirs. A code of the key table: the mouse buttons come first in it.
 bool NotForMouse(OH::Function owner, int vk) {
-    return (owner == OH::Function::Chat || owner == OH::Function::Menu) && vk <= 0x06;
+    const bool takes = owner == OH::Function::Chat || owner == OH::Function::Menu || owner == OH::Function::CheatMenu ||
+                       owner == OH::Function::Freecam;
+    return takes && vk <= 0x06;
 }
 
 // Who holds `vk` against a row of `owner`, in words for the log, or null: another function of the mod's, or an event bound to
 // it. The ping's row alone gives way to an event, and says so beside its name.
 const char* HolderOf(uint16_t vk, OH::Function owner) {
-    const OH::Function other = OH::FunctionOnKey(vk, 0);
+    const OH::Function other = OH::FunctionOnKey(vk, 0, owner);
     if (other != OH::Function::None && other != owner) return OH::Name(other);
     return owner != OH::Function::Ping && ui::event_binds::SavedBindOnKey(vk) ? "event" : nullptr;
 }
@@ -102,6 +114,7 @@ struct State {
     ue_wrap::CachedObjRef area;
     ue_wrap::CachedObjRef body;
     ue_wrap::CachedObjRef row[kRowCount];   // the uicomp_keybindSlot_C of each row
+    uint8_t ownVis[kRowCount] = {};          // each row widget's own visibility as made, given back when its line stands
 };
 State& St() {
     static State s;
@@ -143,17 +156,27 @@ void ShowName(size_t i, const char* note) {
     calls::SetText(text, L"TextBlock", L"SetText", L"InText", s.c_str());  // deslop: allow raw-string -- the label's and the note's translations from the catalogue
 }
 
-// What stands beside a row's name with no key just refused. The ping's key gives way to any other function of ours and to an
-// event bound to it, and its row says so.
+// What stands beside a row's name with no key just refused. The ping's and the cheats' keys give way to any other function
+// of ours and to an event bound to them, and their rows say so.
 const char* StandingNote(size_t i) {
-    if (Defs()[i].owner != OH::Function::Ping) return nullptr;
+    const OH::Function owner = Defs()[i].owner;
+    if (owner != OH::Function::Ping && owner != OH::Function::CheatMenu && owner != OH::Function::Freecam) return nullptr;
     const int vk = coop::input::key_token::KeyOfToken(TokenOf(i));
     if (vk == 0) return nullptr;
     const auto code = static_cast<uint16_t>(vk);
     // None is free too: right after the row is written, the ping's own key still reads the old one for a frame.
-    const OH::Function other = OH::FunctionOnKey(code, 0);
-    const bool held = (other != OH::Function::None && other != OH::Function::Ping) || ui::event_binds::EventBindOnKey(code);
+    const OH::Function other = OH::FunctionOnKey(code, 0, owner);
+    const bool held = (other != OH::Function::None && other != owner) || ui::event_binds::EventBindOnKey(code);
     return held ? kNoteOwned : nullptr;
+}
+
+// A line that stands only under a condition is shown, or collapsed, as the condition says now.
+void ShowShownRows() {
+    for (size_t i = 0; i < kRowCount; ++i) {
+        const Def& d = Defs()[i];
+        void* const w = St().row[i].Get();
+        if (w && d.shown) E::SetWidgetVisibility(w, d.shown() || g_cheatRowsStay ? St().ownVis[i] : kCollapsed);
+    }
 }
 
 void ShowStandingNotes() {
@@ -198,6 +221,7 @@ bool MakeRow(size_t i, void* keybinds, void* body, const char** why) {
         return false;
     }
     St().row[i].Set(slot);
+    St().ownVis[i] = U::WidgetVisibility(slot).value_or(kSelfHitTestInvisible);
     return true;
 }
 
@@ -216,6 +240,7 @@ bool EnsureRows(void* keybinds, const char** why) {
     if (!ExpectClass(scroll, L"ScrollBox", L"ScrollBox_slots", why)) return false;
     if (s.screen.Is(keybinds) && IsListedIn(scroll)) {
         for (size_t i = 0; i < kRowCount; ++i) ShowKey(i);   // listed already: only the values may have moved
+        ShowShownRows();
         ShowStandingNotes();
         return true;
     }
@@ -237,6 +262,7 @@ bool EnsureRows(void* keybinds, const char** why) {
     s.area.Set(a.area);
     s.body.Set(a.body);
     for (size_t i = 0; i < kRowCount; ++i) ShowKey(i);
+    ShowShownRows();
     ShowStandingNotes();
     UE_LOGI("%s: binds: BUILT %zu key rows in the Binds screen %p", kTag, kRowCount, keybinds);
     return true;
@@ -340,6 +366,17 @@ int IndexOfConfigRow(const coop::config_registry::Row* row) {
     return -1;
 }
 
+void RefreshShown() {
+    if (!Listed()) return;
+    ShowShownRows();
+    ShowStandingNotes();
+}
+
+bool RowShown(size_t row) {
+    const auto vis = U::WidgetVisibility(St().row[row].Get());
+    return vis && *vis != kCollapsed;
+}
+
 void OnListRebuilt(void* keybinds) {
     const char* why = "";
     if (!EnsureRows(keybinds, &why)) UE_LOGE("%s: binds: the key rows were not listed again after the game's gen(): %s", kTag, why);
@@ -369,4 +406,5 @@ void* ScreenWidget() { return St().screen.Get(); }
 
 namespace ui::mod_settings {
 void DevBindsNoOwnedRefusal(bool on) { detail::binds::g_noOwnedRefusal = on; }
+void DevBindsCheatRowsStay(bool on) { detail::binds::g_cheatRowsStay = on; }
 }  // namespace ui::mod_settings

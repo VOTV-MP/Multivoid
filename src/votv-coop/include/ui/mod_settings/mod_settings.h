@@ -199,6 +199,10 @@ void*       BindsResetButton(const coop::config_registry::Row* row);   // the ro
 bool        BindsShownKey(const coop::config_registry::Row* row, std::wstring& out);   // the key the row's button shows
 // The row's name as it stands, with the reason of a refused key beside it.
 bool BindsShownName(const coop::config_registry::Row* row, std::wstring& out);
+// Whether the row stands in the list: a line that stands only under a condition is collapsed otherwise.
+bool BindsRowShown(const coop::config_registry::Row* row);
+// Dev: while on, the cheats' lines stand with cheats off (the keys drill's red arm).
+void DevBindsCheatRowsStay(bool on);
 
 // ---- the Nameplates section, for the drill ----
 

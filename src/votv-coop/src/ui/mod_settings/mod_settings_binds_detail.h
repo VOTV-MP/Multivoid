@@ -14,7 +14,7 @@
 
 namespace ui::mod_settings::detail::binds {
 
-inline constexpr size_t kRowCount = 8;
+inline constexpr size_t kRowCount = 10;
 
 // The key table (mod_settings_binds_keys.cpp): the engine's key names against the Windows key codes the key rows hold, one
 // table read both ways.
@@ -46,7 +46,10 @@ const char* RowKeyOf(size_t row);
 void ApplyKey(size_t row, const std::string& keyName, bool fromCapture);
 // A row's own reset: its config row goes back to its default, through the writer.
 void ResetKey(size_t row);         // one row's reset: refused when another function or a bound event holds the default
-void ResetKeyOfPage(size_t row);   // the row's part of the game's Reset of the whole page: the defaults are distinct
+void ResetKeyOfPage(size_t row);   // the row's part of the game's Reset of the whole page: no two defaults listen together alike
+// The lines that stand only under a condition, and the notes, judged again while the rows are listed.
+void RefreshShown();
+bool RowShown(size_t row);         // the row stands in the list, not collapsed; for the drill
 // What the game's own ui_keybinds::setBind does after a capture and its cancelled body leaves undone: the row's selection image and
 // capture overlay put back, the focus cleared.
 void EndCapture(void* slot);

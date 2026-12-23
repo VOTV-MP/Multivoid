@@ -1,8 +1,10 @@
 // ui/mod_settings/mod_settings_cheats.cpp -- see mod_settings_cheats.h.
 
 #include "mod_settings_cheats.h"
+#include "mod_settings_binds_detail.h"
 #include "ui/mod_settings/mod_settings.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -49,7 +51,11 @@ void OnStaged(size_t index) {
 
 namespace ui::mod_settings {
 
-void InstallCheatKeys() { ui::mod_keys::SetSwitchProbe(&detail::cheats_row::SwitchShownOn); }
+void InstallCheatKeys() {
+    ui::mod_keys::SetSwitchProbe(&detail::cheats_row::SwitchShownOn);
+    // The Binds screen may stand while the switch moves (a guest's, under the host's hand): its cheat lines follow.
+    coop::cheats::world_cheats::AddChangeListener([](bool) { detail::binds::RefreshShown(); });
+}
 
 bool CheatRowShown(const coop::config_registry::Row* row, bool cheatsOn) {
     namespace CR = coop::config_registry;

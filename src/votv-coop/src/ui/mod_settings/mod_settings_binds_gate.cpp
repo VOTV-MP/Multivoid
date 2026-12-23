@@ -351,6 +351,10 @@ bool BindsShownKey(const coop::config_registry::Row* row, std::wstring& out) {
     const int i = detail::binds::IndexOfConfigRow(row);
     return i >= 0 && detail::binds::ShownKey(static_cast<size_t>(i), out);
 }
+bool BindsRowShown(const coop::config_registry::Row* row) {
+    const int i = detail::binds::IndexOfConfigRow(row);
+    return i >= 0 && detail::binds::RowShown(static_cast<size_t>(i));
+}
 bool BindsShownName(const coop::config_registry::Row* row, std::wstring& out) {
     const int i = detail::binds::IndexOfConfigRow(row);
     return i >= 0 && detail::binds::ShownName(static_cast<size_t>(i), out);

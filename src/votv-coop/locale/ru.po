@@ -1028,6 +1028,10 @@ msgstr "Облачко чата"
 msgid "Chat text size"
 msgstr "Размер текста чата"
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Cheat menu"
+msgstr "Меню читов"
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Cheats"
 msgstr "Читы"
@@ -1482,7 +1486,7 @@ msgstr[2] "Забыть ваши ответы для %d серверов? Каж
 msgid "Forgets your answers, so every server asks you again."
 msgstr "Забывает ваши ответы, и каждый сервер спросит вас снова."
 
-#: src/ui/host_tools/host_tools_myself.cpp
+#: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr "Свободная камера"
 
@@ -2659,6 +2663,10 @@ msgstr "Адрес сервера"
 msgid "Server description"
 msgstr "Описание сервера"
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Server list (main menu)"
+msgstr "Список серверов (в меню)"
+
 #: src/coop/session/host_start.cpp
 msgid "Server list unreachable: hosting by address."
 msgstr "Список серверов недоступен: к игре можно подключиться по IP."
@@ -3766,10 +3774,6 @@ msgstr "Слишком много попыток. Подождите минут�
 #: src/ui/host_tools/host_tools_window.cpp
 msgid "Tools"
 msgstr "Инструменты"
-
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp
-msgid "Tools window and server list"
-msgstr "Инструменты и серверы"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Try again"

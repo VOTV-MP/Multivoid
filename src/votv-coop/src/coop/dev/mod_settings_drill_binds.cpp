@@ -145,7 +145,8 @@ struct KeyRow {
 KeyRow g_keys[] = {{&CR::rows::voice_ptt_key, {}}, {&CR::rows::voice_radio_ptt_key, {}}, {&CR::rows::voice_whisper_key, {}},
                    {&CR::rows::voice_mute_key, {}}, {&CR::rows::ping_key, {}},
                    // The game's Reset, which the drill presses, puts these to their defaults too.
-                   {&CR::rows::chat_key, {}}, {&CR::rows::ui_menu_key, {}}, {&CR::rows::ui_screenshot_key, {}}};
+                   {&CR::rows::chat_key, {}}, {&CR::rows::ui_menu_key, {}}, {&CR::rows::cheats_menu_key, {}},
+                   {&CR::rows::cheats_camera_key, {}}, {&CR::rows::ui_screenshot_key, {}}};
 
 // Game thread only: OnFrameTail is the pump's.
 Step      g_step = Step::WaitReady;
