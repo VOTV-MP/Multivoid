@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/engine_physics.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -235,6 +236,21 @@ int StopActorSimulating(void* actor) {
         ++stopped;
     }
     return stopped;
+}
+
+bool GrabWithPhysicsHandle(void* handle, void* component, const FVector& location, const FRotator& rotation) {
+    if (!handle || !R::IsLive(handle) || !IsPrimitiveComponent(component)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(handle), L"GrabComponentAtLocationWithRotation");
+    ParamFrame f(fn);
+    return fn && f.valid() && f.Set<void*>(L"Component", component) && f.Set<R::FName>(L"InBoneName", R::FName{0, 0}) &&
+           f.Set<FVector>(L"Location", location) && f.Set<FRotator>(L"Rotation", rotation) && Call(handle, f);
+}
+
+bool ReleasePhysicsHandle(void* handle) {
+    if (!handle || !R::IsLive(handle)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(handle), L"ReleaseComponent");
+    ParamFrame f(fn);
+    return fn && f.valid() && Call(handle, f);
 }
 
 }  // namespace ue_wrap::engine

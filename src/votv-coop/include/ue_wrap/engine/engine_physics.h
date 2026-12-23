@@ -1,5 +1,5 @@
 // ue_wrap/engine/engine_physics.h -- a primitive component's rigid body: simulation on or off,
-// whether it simulates, its linear and angular velocity, and its centre of mass. Engine-wrapper layer (principle 7):
+// whether it simulates, its linear and angular velocity, its centre of mass and a physics handle's hold. Engine-wrapper layer (principle 7):
 // each call is one reflected UFunction call on the component, with a stack parameter frame and no
 // allocation, so the held-prop drive can make one every tick. Each UFunction resolves once; one
 // that does not resolve is said once and its call is a no-op from then on. Game thread.
@@ -58,5 +58,10 @@ bool ConstraintActorsOf(void* constraint, void*& a1, void*& a2);
 // simulate. The members are found once per class name, a Blueprint's layout being the same in every world.
 // Null-safe.
 int StopActorSimulating(void* actor);
+
+// UPhysicsHandleComponent::GrabComponentAtLocationWithRotation on the whole body (bone None), and ReleaseComponent. `handle`
+// is a physics handle component and `component` a primitive component; true when the call ran.
+bool GrabWithPhysicsHandle(void* handle, void* component, const FVector& location, const FRotator& rotation);
+bool ReleasePhysicsHandle(void* handle);
 
 }  // namespace ue_wrap::engine

@@ -165,6 +165,7 @@
 #include "coop/dev/pyramid_drill.h"   // [dev] the walking pyramid's brain is the host's and its gather reaches the client
 #include "coop/dev/soltomia_drill.h"   // [dev] the garage Soltomia on every machine: show, join
 #include "coop/dev/printer_drill.h"   // [dev] a 3D print is the host's job and every peer draws it: host-print, client-print, stand-in, join-mid
+#include "coop/dev/model_import_probe.h"  // [dev] probe: what the game's importer does with a printer model
 #include "coop/dev/basedmove_drill.h"   // [dev] what a client riding the cargo lift does to the host's lift, measured
 #include "coop/dev/kdress_drill.h"   // [dev] an Omega's outfit and its pat: put-on, take-off, pat, birth and join judged on both peers
 #include "coop/dev/sound_drill.h"   // [dev] the sound relay's drill: a melee hit, the vent knock, and sounds the host must refuse
@@ -452,6 +453,7 @@ void EndSession() {
     coop::dev::pyramid_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::soltomia_drill::OnDisconnect();  // [dev] back to the first step (the join arm remembers its first life)
     coop::dev::printer_drill::OnDisconnect();  // [dev] back to the first step (the join arm remembers its first life)
+    coop::dev::model_import_probe::OnDisconnect();  // [dev] its files removed, the probe over
     coop::dev::kdress_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bucket_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::ragdoll_body_drill::OnDisconnect();  // [dev] back to the first step, the auto get-up given back
@@ -669,6 +671,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pyramid_drill::Tick(&session);  // [dev] the walking pyramid drill (a latched enum read when off)
     coop::dev::soltomia_drill::Tick(&session);  // [dev] the garage Soltomia drill (a latched enum read when off)
     coop::dev::printer_drill::Tick(&session);  // [dev] the 3D printer drill (a latched enum read when off)
+    coop::dev::model_import_probe::Tick(&session);  // [dev] the model import probe (a latched enum read when off)
     coop::dev::basedmove_drill::Tick(&session);  // [dev] the based-movement drill (a latched bool read when off)
     coop::dev::kdress_drill::Tick(&session);  // [dev] the Omega outfit drill (a latched enum read when off)
     coop::dev::sound_drill::Tick(&session);  // [dev] the sound relay's drill (a latched read when off)

@@ -30,3 +30,8 @@ CFG_FLAG(printer_job_off, "printer_job_off", "dev", false, "VOTVCOOP_PRINTER_JOB
 CFG_FLAG(printer_job_join_off, "printer_job_join_off", "dev", false, "VOTVCOOP_PRINTER_JOB_JOIN_OFF",
     "Developer red arm of the printer drill (host): never set. A joiner is handed no running job at its world-ready, so its "
     "mirror is empty five samples on and join-mid must say FAIL.")
+CFG_ENUM(model_import_probe, "model_import_probe", "dev", "off", "off|on", "VOTVCOOP_MODEL_IMPORT_PROBE",
+    "Developer probe (the host alone, default off; a fresh game with new_game_rules=customContent=1 and rig_asset_folder "
+    "set): measures what the game's model importer does with models it writes under the mod's own folder, dev/import_probe, "
+    "which the game is told is its asset folder for the length of one load. It removes what it wrote and ends on rig: VERDICT "
+    "model_import_probe PASS, or INVALID naming the unmeasured cases. It MUTATES the world (printed objects, then destroyed).")

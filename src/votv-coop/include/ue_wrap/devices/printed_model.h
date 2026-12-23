@@ -1,0 +1,65 @@
+// ue_wrap/devices/printed_model.h -- a printedObject_C and the model it builds: its spawn and `load`, what the built
+// object holds, the mesh importer's own answer for one file, and the printer screen's current model. Engine-wrapper
+// layer (principle 7): reflected calls and reads, no gameplay or network state. Game thread only.
+
+#pragma once
+
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace ue_wrap::printed_model {
+
+// The class, loaded from its asset path when the world has not loaded it. Null when it does not load.
+void* Class();
+
+// A printed object of the model `name`, spawned deferred with the name written before it finishes. Not loaded. Null when
+// the spawn failed.
+void* Spawn(const std::wstring& name, const FVector& location, const FRotator& rotation);
+
+// The object's ProceduralMesh component, or null.
+void* Mesh(void* actor);
+
+// The object's own `load(configInfo)`. False when the call did not run.
+bool Load(void* actor, bool configInfo);
+
+// What the object holds after a load, read from its fields.
+struct State {
+    bool loaded = false;
+    int32_t sections = -1;       // ProceduralMesh GetNumSections
+    int32_t hulls = -1;          // ProceduralMesh CollisionConvexElems
+    std::vector<std::wstring> sectionNames;
+    std::vector<int32_t> diffuseSizes;     // per diffuse texture its width, 0 for none
+    std::vector<int32_t> diffuseFilters;   // per diffuse texture its Filter, -1 for none
+    std::vector<int32_t> filtersDiffuse;   // the model data's own filter list
+    bool isLamp = false, lightToggleData = false;
+    float lampIntensity = 0.f;
+    int32_t physicalMaterial = -1;
+    bool edible = false, toggleLight = false, hasLight = false;
+    int32_t bites = 0;
+};
+// False when `actor` is not a live object whose fields resolve.
+bool Read(void* actor, State& out);
+
+// One mesh of one model of a file, as RealTimeImport answers it.
+struct Section {
+    std::wstring model, geometry, material, texture;
+    uint8_t diffuse[4] = {};   // r, g, b, a
+    int32_t vertices = 0, triangles = 0;
+};
+struct Imported {
+    bool success = false;
+    std::wstring message;
+    std::vector<Section> sections;
+};
+// LoadMeshFile on `path` with the arguments the game's loadPrinterMesh passes. False when the call did not run or the
+// answer's layout does not resolve. The answer's engine arrays are left to the process: for a probe, not a lane.
+bool Import(const std::wstring& path, Imported& out);
+
+// The model name the printer's screen holds (mainGamemode_C.printer.currentName). False when there is no screen.
+bool ScreenModel(std::wstring& name);
+bool SetScreenModel(const std::wstring& name);
+
+}  // namespace ue_wrap::printed_model
