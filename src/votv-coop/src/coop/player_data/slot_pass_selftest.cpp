@@ -4,17 +4,10 @@
 
 #include "coop/player_data/slot_pass.h"
 
-#include "coop/atomic_file/atomic_file.h"
+#include "coop/player_data/scratch_tree.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-
-#include <algorithm>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -25,55 +18,11 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr const wchar_t* kScratchPrefix = L"multivoid.selftest-slotpass.";
-
-// Scratch folders of runs that are gone (a kill inside a selftest) are removed whole.
-void SweepDeadScratch(const std::wstring& dir) {
-    const std::wstring prefix = kScratchPrefix;
-    WIN32_FIND_DATAW fd{};
-    HANDLE h = ::FindFirstFileW((dir + L"\\" + prefix + L"*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
-        const std::wstring digits = std::wstring(fd.cFileName).substr(prefix.size());
-        if (digits.empty() || digits.size() > 10 || digits.find_first_not_of(L"0123456789") != std::wstring::npos)
-            continue;
-        if (atomic_file::ProcessRunning(static_cast<unsigned long>(std::stoull(digits)))) continue;
-        std::error_code ec;
-        fs::remove_all(fs::path(dir) / fd.cFileName, ec);
-    } while (::FindNextFileW(h, &fd));
-    ::FindClose(h);
-}
+using scratch::Put;
+using scratch::Tree;
 
 // The made-up profile files of the cases.
 bool IsMadeUpProfile(const fs::path& file) { return file.extension() == L".json"; }
-
-void Put(const fs::path& file, const char* text) {
-    std::error_code ec;
-    fs::create_directories(file.parent_path(), ec);
-    std::ofstream out(file, std::ios::binary);
-    out << text;
-}
-
-// Every file under `root` as `path=bytes`, sorted; a kept folder's time stamp is cut off its name.
-std::vector<std::string> Tree(const fs::path& root) {
-    std::vector<std::string> found;
-    std::error_code ec;
-    for (auto it = fs::recursive_directory_iterator(root, ec);
-         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        std::error_code fec;
-        if (!it->is_regular_file(fec)) continue;
-        std::string name = it->path().lexically_relative(root).generic_string();
-        const std::string mark = ".kept-";
-        const size_t kept = name.find(mark);
-        if (kept != std::string::npos) name.erase(kept + mark.size(), name.find('/', kept) - kept - mark.size());
-        std::ifstream in(it->path(), std::ios::binary);
-        name += "=" + std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        found.push_back(std::move(name));
-    }
-    std::sort(found.begin(), found.end());
-    return found;
-}
 
 struct Case {
     fs::path root;
@@ -93,15 +42,7 @@ Case Make(const fs::path& scratch, const wchar_t* name) {
     return c;
 }
 
-// Refuses the rename of anything under the old place into the new one, as Windows does across drives.
-void OtherDrive(Case& c) {
-    const std::wstring old = c.Old(L"").native(), there = c.New(L"").native();
-    c.input.seams.rename = [old, there](const fs::path& from, const fs::path& to) -> unsigned long {
-        if (from.native().compare(0, old.size(), old) == 0 && to.native().compare(0, there.size(), there) == 0)
-            return ERROR_NOT_SAME_DEVICE;
-        return RenameThrough(from, to);
-    };
-}
+void OtherDrive(Case& c) { c.input.seams = scratch::OtherDrive(c.Old(L""), c.New(L"")); }
 
 bool Run(Case& c) {
     Latch latch;
@@ -117,10 +58,8 @@ bool RunPassSelftest() {
         UE_LOGI("player_data selftest: skipped -- no data folder");
         return true;
     }
-    SweepDeadScratch(dataDir);
-    const fs::path scratch = fs::path(dataDir) / (std::wstring(kScratchPrefix) + std::to_wstring(::GetCurrentProcessId()));
+    const fs::path scratch = scratch::Make(dataDir, L"multivoid.selftest-slotpass.");
     std::error_code ec;
-    fs::remove_all(scratch, ec);
     int total = 0, passed = 0;
     const auto check = [&](bool ok, const char* what) {
         ++total;
@@ -171,9 +110,40 @@ bool RunPassSelftest() {
         Case c = Make(scratch, L"both");
         Put(c.Old(L"slots/s1/a.json"), "older");
         Put(c.New(L"slots/s1/a.json"), "newer");
+        check(Run(c) && Tree(c.New(L"slots")) == Files{"s1.kept-/a.json=older", "s1/a.json=newer"} &&
+                  Tree(c.Old(L"slots")).empty(),
+              "where both hold profiles the new one wins and the old one is kept beside it");
+    }
+    {
+        Case c = Make(scratch, L"both-across");
+        OtherDrive(c);
+        Put(c.Old(L"slots/s1/a.json"), "older");
+        Put(c.New(L"slots/s1/a.json"), "newer");
+        check(Run(c) && Tree(c.New(L"slots")) == Files{"s1.kept-/a.json=older", "s1/a.json=newer"} &&
+                  Tree(c.Old(L"slots")) == Files{"s1.moved/a.json=older"},
+              "across drives the old set is copied beside the new one and its source waits");
+    }
+    {
+        Case c = Make(scratch, L"both-held");
+        const std::wstring there = c.New(L"").native();
+        c.input.seams.rename = [there](const fs::path& from, const fs::path& to) -> unsigned long {
+            if (to.native().compare(0, there.size(), there) == 0) return ERROR_SHARING_VIOLATION;
+            return RenameThrough(from, to);
+        };
+        Put(c.Old(L"slots/s1/a.json"), "older");
+        Put(c.New(L"slots/s1/a.json"), "newer");
         check(Run(c) && Tree(c.New(L"slots")) == Files{"s1/a.json=newer"} &&
                   Tree(c.Old(L"slots")) == Files{"s1.kept-/a.json=older"},
-              "where both hold profiles the new one wins and the old one is kept");
+              "an old set that cannot go to the new place is set aside where it stands");
+    }
+    {
+        Case c = Make(scratch, L"marked");
+        Put(c.Old(L"slots/s1/a.json"), "stranger");
+        fs::create_directories(c.New(L"slots/s1"), ec);
+        check(MarkSettled(c.New(L"slots/s1")) &&
+                  RootRule(c.Old(L"slots/s1"), c.New(L"slots/s1"), &IsMadeUpProfile) == c.New(L"slots/s1") && Run(c) &&
+                  Tree(c.New(L"slots")) == Files{"s1.kept-/a.json=stranger", "s1/.settled=settled\n"},
+              "a marked name never takes the old set back");
     }
     {
         Case c = Make(scratch, L"stranded");

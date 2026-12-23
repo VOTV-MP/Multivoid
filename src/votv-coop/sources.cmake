@@ -40,8 +40,6 @@ set(VOTVCOOP_SOURCES
     src/coop/player/skin_registry.cpp
     src/coop/player/local_body.cpp
     src/coop/requester_feedback/requester_feedback.cpp
-    src/coop/save/save_guard.cpp
-    src/coop/save/save_guard_selftest.cpp
     src/coop/save/save_block.cpp
     src/coop/save/save_button_disable.cpp
     src/coop/save/save_notice.cpp

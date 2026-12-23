@@ -80,9 +80,9 @@ void Step(const MoveSeams& seams, char done, const fs::path& at) {
     if (seams.after) seams.after(done, at);
 }
 
-// Renames `unit` to `<unit>.kept-<UTC>`, `-<n>` appended while that name is taken. Returns the new
-// path, empty when the rename failed: the unit stays where it was.
-fs::path SetAside(const MoveSeams& seams, const fs::path& unit) {
+// Renames `unit` to the first free `<base>.kept-<UTC>` name, `-<n>` appended while one is taken: 0 or the
+// Win32 error, `to` the name of the last try.
+unsigned long RenameKept(const MoveSeams& seams, const fs::path& unit, const fs::path& base, fs::path& to) {
     SYSTEMTIME t{};
     ::GetSystemTime(&t);
     wchar_t stamp[32];
@@ -90,14 +90,15 @@ fs::path SetAside(const MoveSeams& seams, const fs::path& unit) {
                   static_cast<unsigned>(t.wMonth), static_cast<unsigned>(t.wDay),
                   static_cast<unsigned>(t.wHour), static_cast<unsigned>(t.wMinute),
                   static_cast<unsigned>(t.wSecond), static_cast<unsigned>(t.wMilliseconds));
-    const fs::path base = Suffixed(unit, std::wstring(kKept) + stamp);
+    const fs::path stamped = Suffixed(base, std::wstring(kKept) + stamp);
     for (unsigned n = 0; n < 100; ++n) {
-        const fs::path to = n == 0 ? base : Suffixed(base, L"-" + std::to_wstring(n));
+        to = n == 0 ? stamped : Suffixed(stamped, L"-" + std::to_wstring(n));
+        std::error_code ec;
+        if (fs::exists(to, ec)) continue;
         const unsigned long error = Rename(seams, unit, to);
-        if (error == 0) return to;
-        if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
+        if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) return error;
     }
-    return {};
+    return ERROR_ALREADY_EXISTS;
 }
 
 // What a move a dead game left half made. A file in it goes only when the source holds the same bytes
@@ -125,13 +126,20 @@ void ClearLeftovers(const MoveItem& item, const fs::path& oldUnit, const fs::pat
 
 // The new place of a unit that holds no content is freed for the move: an empty folder is removed, one
 // that holds anything is set aside whole.
-bool MakeRoom(const fs::path& newUnit, const MoveSeams& seams, bool quiet) {
+bool MakeRoom(const MoveItem& item, const fs::path& newUnit, const MoveSeams& seams, bool quiet) {
     std::error_code ec;
     if (!fs::exists(newUnit, ec)) return !ec;
     if (fs::remove(newUnit, ec)) return true;
-    const fs::path aside = SetAside(seams, newUnit);
+    const fs::path aside = PutAside(item, newUnit, newUnit, seams, quiet);
     if (!quiet && !aside.empty()) UE_LOGI("player_data: set aside to make room: %s", Shown(aside).c_str());
     return !aside.empty();
+}
+
+// The new place's answer: a marked folder counts as holding a set.
+Holds HoldsNew(const fs::path& unit, FileTest isContent) {
+    std::error_code ec;
+    if (isContent && fs::exists(unit / kSettledMark, ec)) return Holds::Yes;
+    return HoldsContent(unit, isContent);
 }
 
 // The old unit beside a new one that holds content: the new one wins. An old one that holds nothing the
@@ -146,7 +154,7 @@ void SetOldAside(const MoveItem& item, const fs::path& oldUnit, const fs::path& 
         const fs::path moved = Suffixed(oldUnit, kMoved);
         if (Rename(seams, oldUnit, moved) == 0) aside = moved;
     }
-    if (aside.empty()) aside = SetAside(seams, oldUnit);
+    if (aside.empty()) aside = PutAside(item, oldUnit, newUnit, seams, quiet);
     if (quiet) return;
     if (aside.empty())
         UE_LOGW("player_data: %s is used; %s could not be renamed and stays, tried again at the next start",
@@ -156,35 +164,42 @@ void SetOldAside(const MoveItem& item, const fs::path& oldUnit, const fs::path& 
                 Shown(newUnit).c_str(), Shown(aside).c_str());
 }
 
-// Onto another drive. `failed` says why the old place stays in use.
-void CopyAcross(const MoveItem& item, const fs::path& oldUnit, const fs::path& newUnit, const MoveSeams& seams,
-                bool quiet) {
-    const auto failed = [&](const char* why) {
-        if (!quiet)
-            UE_LOGW("player_data: %s is not moved (%s) -- it stays in use for this session",
-                    Shown(oldUnit).c_str(), why);
-    };
+// The unit's files copied into `<target>.moving-<pid>`, compared with their source, and that renamed
+// `target`: null, or why not. The source is left as it is.
+const char* CopyInto(const MoveItem& item, const fs::path& unit, const fs::path& target, const MoveSeams& seams) {
     std::vector<fs::path> names;
-    if (!FileNames(oldUnit, item.folderOfSlots, names)) return failed("it cannot be listed, or holds a folder");
-    const fs::path moving = Suffixed(newUnit, kMoving + std::to_wstring(::GetCurrentProcessId()));
+    if (!FileNames(unit, item.folderOfSlots, names)) return "it cannot be listed, or holds a folder";
+    const fs::path moving = Suffixed(target, kMoving + std::to_wstring(::GetCurrentProcessId()));
     std::error_code ec;
-    if (item.folderOfSlots && !fs::create_directory(moving, ec)) return failed("the copy's folder cannot be made");
+    if (item.folderOfSlots && !fs::create_directory(moving, ec)) return "the copy's folder cannot be made";
     for (const fs::path& name : names) {
         std::string bytes;
-        if (!Slurp(At(oldUnit, name), bytes)) return failed("a file cannot be read");
+        if (!Slurp(At(unit, name), bytes)) return "a file cannot be read";
         if (!atomic_file::Write(At(moving, name), bytes, atomic_file::Mode::CreateOnly, atomic_file::Sync::ToDisk).ok())
-            return failed("a copy cannot be written");
+            return "a copy cannot be written";
     }
     Step(seams, 'a', moving);
     std::vector<fs::path> now, copied;
-    if (!FileNames(oldUnit, item.folderOfSlots, now) || !FileNames(moving, item.folderOfSlots, copied) ||
+    if (!FileNames(unit, item.folderOfSlots, now) || !FileNames(moving, item.folderOfSlots, copied) ||
         now != names || copied != names)
-        return failed("the copy does not hold the same files");
+        return "the copy does not hold the same files";
     for (const fs::path& name : names)
-        if (!SameBytes(At(oldUnit, name), At(moving, name))) return failed("a copy differs from its source");
+        if (!SameBytes(At(unit, name), At(moving, name))) return "a copy differs from its source";
     Step(seams, 'b', moving);
-    if (Rename(seams, moving, newUnit) != 0) return failed("the copy cannot be renamed into place");
-    Step(seams, 'c', newUnit);
+    if (Rename(seams, moving, target) != 0) return "the copy cannot be renamed into place";
+    Step(seams, 'c', target);
+    return nullptr;
+}
+
+// Onto another drive.
+void CopyAcross(const MoveItem& item, const fs::path& oldUnit, const fs::path& newUnit, const MoveSeams& seams,
+                bool quiet) {
+    if (const char* why = CopyInto(item, oldUnit, newUnit, seams)) {
+        if (!quiet)
+            UE_LOGW("player_data: %s is not moved (%s) -- it stays in use for this session",
+                    Shown(oldUnit).c_str(), why);
+        return;
+    }
     const fs::path moved = Suffixed(oldUnit, kMoved);
     if (Rename(seams, oldUnit, moved) != 0) {
         if (!quiet)
@@ -215,8 +230,37 @@ Holds HoldsContent(const fs::path& unit, FileTest isContent) {
 }
 
 fs::path RootRule(const fs::path& oldSlot, const fs::path& newSlot, FileTest isContent) {
-    if (HoldsContent(newSlot, isContent) != Holds::No) return newSlot;
+    if (HoldsNew(newSlot, isContent) != Holds::No) return newSlot;
     return HoldsContent(oldSlot, isContent) != Holds::No ? oldSlot : newSlot;
+}
+
+bool MarkSettled(const fs::path& newSlot) {
+    const atomic_file::Result r = atomic_file::Write(newSlot / kSettledMark, "settled\n",
+                                                     atomic_file::Mode::CreateOnly, atomic_file::Sync::ToDisk);
+    return r.ok() || atomic_file::TargetExisted(r);
+}
+
+fs::path PutAside(const MoveItem& item, const fs::path& unit, const fs::path& newUnit, const MoveSeams& seams,
+                  bool quiet) {
+    if (!newUnit.empty()) {
+        std::error_code ec;
+        fs::create_directories(newUnit.parent_path(), ec);
+        fs::path to;
+        const unsigned long error = RenameKept(seams, unit, newUnit, to);
+        if (error == 0) return to;
+        if (error == ERROR_NOT_SAME_DEVICE && !CopyInto(item, unit, to, seams)) {
+            // The copy stands; the source still has to leave its name.
+            fs::path here;
+            if (Rename(seams, unit, Suffixed(unit, kMoved)) == 0 || RenameKept(seams, unit, unit, here) == 0) return to;
+            return {};
+        }
+    }
+    fs::path here;
+    if (RenameKept(seams, unit, unit, here) != 0) return {};
+    if (!quiet && unit != newUnit)
+        UE_LOGW("player_data: %s is set aside in the mod's folder, where a mod update will remove it",
+                Shown(here).c_str());
+    return here;
 }
 
 unsigned long RenameThrough(const fs::path& from, const fs::path& to) {
@@ -227,7 +271,7 @@ void MoveUnit(const MoveItem& item, const fs::path& oldUnit, const fs::path& new
               bool quiet) {
     const Holds old = HoldsContent(oldUnit, item.isContent);
     if (old == Holds::No) return;
-    const Holds there = HoldsContent(newUnit, item.isContent);
+    const Holds there = HoldsNew(newUnit, item.isContent);
     if (old == Holds::Unknown || there == Holds::Unknown) {
         if (!quiet)
             UE_LOGW("player_data: %s is not moved: it or %s cannot be read", Shown(oldUnit).c_str(),
@@ -238,7 +282,7 @@ void MoveUnit(const MoveItem& item, const fs::path& oldUnit, const fs::path& new
     std::error_code ec;
     fs::create_directories(newUnit.parent_path(), ec);
     ClearLeftovers(item, oldUnit, newUnit, quiet);
-    if (!MakeRoom(newUnit, seams, quiet)) {
+    if (!MakeRoom(item, newUnit, seams, quiet)) {
         if (!quiet) UE_LOGW("player_data: %s is not moved: %s is in the way", Shown(oldUnit).c_str(), Shown(newUnit).c_str());
         return;
     }

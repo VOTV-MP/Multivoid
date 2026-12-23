@@ -42,8 +42,18 @@ void RunPass(const PassInput& input, Latch& latch, const std::wstring* only = nu
 // The boot's pass, once per process, on a worker of its own.
 void StartPass(PassInput input);
 
-// Any thread: the boot's pass has ended.
+// Any thread: the boot's pass has ended, or will never run.
 bool SlotsSettled();
+
+// Held by the task that starts the pass: when it ends with no pass started, a fault or an exception
+// included, the latch is published, so no host start waits for a pass that never runs. Every root is then
+// answered as after a pass that moved nothing (coop/player_data/slot_move.h RootRule).
+struct SettleOnExit {
+    SettleOnExit() = default;
+    ~SettleOnExit();
+    SettleOnExit(const SettleOnExit&) = delete;
+    SettleOnExit& operator=(const SettleOnExit&) = delete;
+};
 
 // The red arm's move of one slot as a host opens it; a no-op otherwise. After SlotsSettled, with the
 // slot's lock held by the caller's thread.

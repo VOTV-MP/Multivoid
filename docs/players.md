@@ -414,11 +414,11 @@ is written is the one taken when the game gathered the world into its save objec
 a game event is not the moment of the save (see [join.md](join.md), the save transfer). The
 profiles are keyed by the file the world is in, under `multivoid\coop_players\<save>\` in the game's `SaveGames`; one world is written under more than one name (a
 quicksave writes a new subsave file, a plain save after loading one writes the main slot), so a save to another slot first copies the whole set beside that file. A New
-game under an old name clears its profiles. A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind. Every
+game under an old name clears its profiles (and sets them aside instead while another game hosts that name). A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind. Every
 start moves what an earlier build left in `Mods\Multivoid\coop_players` there, for each save that exists (the rest stays); one that cannot be moved is used where it is
-and tried again; across drives the source waits as `<save>.moved` for a later start. Where both places hold a set the new one is used and the old is renamed `<save>.kept-<time>`
-in `Mods\Multivoid\coop_players`: to use it, close the game, rename the save's new folder to `<save>.old` and the kept one to `<save>`.
-Two games cannot host one save, and two Windows accounts sharing one mod folder share the old folder, where a key left by the first keeps the second on a temporary identity until the first has started this build `[?]` (`coop/player_data`). That identity is a key in the game's `SaveGames\multivoid`, sealed to the
+and tried again; across drives the source waits as `<save>.moved` for a later start. Where both places hold a set the new one is used and the old one is set aside as `<save>.kept-<time>`, as is what the mod's folder holds under a name a save is newly written to.
+A kept folder lies in `SaveGames\multivoid\coop_players` (one that could not be put there stays in `Mods\Multivoid\coop_players`, which the next mod update empties): to use it, close the game, rename the save's folder there to `<save>.old` and the kept one to `<save>`.
+Two games cannot start hosting the same save; a save written under another save's name while that one is hosted elsewhere replaces it, as in the game itself. Two Windows accounts sharing one mod folder share the old folder, where a key left by the first keeps the second on a temporary identity until the first has started this build `[?]` (`coop/player_data`). That identity is a key in the game's `SaveGames\multivoid`, sealed to the
 Windows install: a sent folder is useless on another PC (a running program is not stopped), and one account is one player, two installs included, the first started
 bringing its key `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 

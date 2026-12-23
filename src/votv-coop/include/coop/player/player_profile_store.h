@@ -95,7 +95,9 @@ coop::player_data::MoveItem MoveRow();
 // A save was just CREATED under `slot`. Its name was free, which the name of a deleted save is as
 // well, and the profile files such a save left behind belong to no world: they are removed, at both
 // places a set may stand, so a returning player is a first joiner of the new world and not the owner of
-// items it never held. Returns how many files went. File work under the slot's lock, any thread.
+// items it never held. Returns how many files went. File work under the slot's lock, any thread. With the
+// lock held elsewhere (another game hosts the name) nothing is removed: both folders are set aside. The
+// lock is waited for only while the boot's pass still runs, five seconds at most.
 size_t ForgetSlot(const std::wstring& slot);
 
 // The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data
@@ -119,9 +121,14 @@ void MarkWorldGathered();
 // stays for the next cut; a profile that is on disk and unchanged since is let go of, because Get
 // gives it back from its file. One world is written under more than one name: a quicksave writes
 // a new <main>_SUB_<n> file, and a plain save made after loading a subsave writes the main slot.
-// So a cut to another slot first makes that slot's directory a copy of the set -- every player's
-// file, held or not, and nothing of what it held before -- and the set stands there from then on.
-// Nothing is removed until every copy has landed, and with no slot known nothing is removed.
+// So a cut to another slot first makes that slot's directory in the player data folder a copy of the
+// set -- every player's file, held or not, and nothing of what it held before -- and the set stands
+// there from then on. What the mod's folder holds under that name is set aside whole. Nothing is removed
+// until every copy has landed, and with no slot known nothing is removed.
 size_t CutToDisk(const std::wstring& writtenSlot);
+
+// Boot selftest: a set meeting a save name again, on scratch folders of made-up files in the mod's data
+// folder.
+bool RunSetSelftest();
 
 }  // namespace coop::player_profile_store

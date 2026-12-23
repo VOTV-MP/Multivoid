@@ -25,6 +25,7 @@ namespace fs = std::filesystem;
 
 PassInput g_input;  // written once, before the worker starts
 Latch g_settled;
+bool g_started = false;  // the worker runs, and it publishes the latch: the starting task's thread
 
 std::mutex g_hostedMu;
 std::wstring g_hosted;  // under g_hostedMu
@@ -130,6 +131,7 @@ void StartPass(PassInput input) {
     }
     try {
         std::thread([] { RunPass(g_input, g_settled); }).detach();
+        g_started = true;
     } catch (const std::system_error& e) {
         UE_LOGW("player_data: the pass got no thread (%s) -- the mod's folder stays in use", e.what());
         g_settled.Publish();
@@ -137,6 +139,12 @@ void StartPass(PassInput input) {
 }
 
 bool SlotsSettled() { return g_settled.Settled(); }
+
+SettleOnExit::~SettleOnExit() {
+    if (g_started || g_settled.Settled()) return;
+    UE_LOGW("player_data: the pass was never started -- nothing was moved");
+    g_settled.Publish();
+}
 
 void MoveOnOpen(const std::wstring& slot) {
     if (g_input.onOpenOnly) RunPass(g_input, g_settled, &slot);

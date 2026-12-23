@@ -216,6 +216,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The store of downloaded files, on a store of its own in a scratch folder.
     coop::content_store::RunSelftest(&coop::net::Sha256);
     coop::player_data::RunPassSelftest();  // the move of the players' files, on scratch folders
+    coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
     // to know the bytes it is measuring (dl2: what the mod keeps for itself is in the mod folder, except
     // the player key and the players' saved data, which `multivoid` in SaveGames holds; beside the exe
@@ -609,6 +610,7 @@ void Start() {
     // The player data folder is published from that answer, and the identity's load waits for it. The pass over the
     // players' files starts on its own worker behind it, and a host start waits for its end.
     ue_wrap::game_thread::Post([] {
+        const coop::player_data::SettleOnExit settled;    // a host start's wait ends however this task does
         const coop::player_data::PublishOnExit answered;  // the load's wait ends however this task does
         coop::player_data::Publish(cfg::ResolveString(coop::config_registry::rows::player_data_dir),
                                    ue_wrap::save_browser::SaveGamesDir());
