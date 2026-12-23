@@ -192,6 +192,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // (npc_mirror.cpp), so on the host alone: enrolled here as the gun's are
     L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
                                    // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
+    L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

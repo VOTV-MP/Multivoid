@@ -21,6 +21,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/world/ufo_sync.h"  // a UFO copy flies again; one the host ends gives back its event
+#include "coop/world/cookier_sync.h"
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers: the mothership's tick, its event given back
 
 #include "ue_wrap/core/call.h"
@@ -273,6 +274,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     // dead-reckoning model).
     E::SetActorTickEnabled(spawned, false);
     coop::ufo_sync::OnMirrorMaterialized(spawned);  // an ambient UFO animates its own parts and flies again
+    coop::cookier_sync::OnMirrorMaterialized(spawned);  // the Cookier shows and steps
     coop::flyover_sync::OnMirrorMaterialized(spawned);  // the mothership flies its ships on its own tick
     coop::piramid_sync::OnMirrorMaterialized(spawned);  // the pyramid's beams, look-at and hover run on its own tick
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the

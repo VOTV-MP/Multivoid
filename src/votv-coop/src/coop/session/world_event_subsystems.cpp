@@ -12,6 +12,7 @@
 #include "coop/world/event_box_authority.h"  // a shared event box fires on the host alone
 #include "coop/world/event_cue_sync.h"
 #include "coop/world/event_fire_sync.h"
+#include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/host_event_presence.h"  // a host-only event counts on every client
 #include "coop/world/obelisk_sync.h"  // the warning obelisk falls on every machine
@@ -34,6 +35,7 @@ void Install(coop::net::Session& session) {
     coop::arir_tower_ship_sync::Install(&session);  // the tower's Ariral ship is the host's
     coop::obelisk_sync::Install(&session);  // the warning obelisk falls on every machine
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
+    coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player

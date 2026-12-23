@@ -76,6 +76,11 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload);
 // reverse map. Returns the element id, or 0 if not enrolled. Game thread.
 unsigned int HostEnrollExSpawn(void* actor);
 
+// The host lets go of a tracked actor: its element is retired and its destroy broadcast, so every copy ends. The destroy
+// observer's own step, and an owner's whose actor lives on unseen (the Cookier after its walk, coop/world/cookier_sync).
+// False when the actor was not tracked. Any thread.
+bool HostRelease(void* actor);
+
 // Who is a mirror, and when one is being born. Added for the coin-gun sync, which must decide,
 // inside a component-overlap delegate, whether the coin it is looking at is a host-owned
 // mirror (suppress: a client never credits) or genuine local content (leave native: two

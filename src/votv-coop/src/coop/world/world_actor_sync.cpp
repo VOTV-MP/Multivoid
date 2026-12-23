@@ -240,27 +240,31 @@ void WorldActorSpawn_POST(void* /*self*/, void* /*function*/, void* params) {
             spawnedActor, eid, el->GetTypeName().c_str());
 }
 
-// The K2_DestroyActor PRE observer: an O(1) hash gate on the reverse map; a hit releases the
-// Element and broadcasts the destroy.
-void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) {
-    if (!self) return;
+// Releases the tracked actor's Element and broadcasts the destroy, by an O(1) hash gate on the reverse map; `why` names the
+// caller in the log. False when the actor is not tracked.
+bool ReleaseActor(void* self, const char* why) {
+    if (!self) return false;
     coop::element::ElementId eid = coop::element::kInvalidId;
     {
         std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
         auto it = g_actorToWaId.find(self);
-        if (it == g_actorToWaId.end()) return;  // not a WA we track
+        if (it == g_actorToWaId.end()) return false;  // not a WA we track
         eid = it->second;
         g_actorToWaId.erase(it);
     }
     coop::element::RetireMirror(eid);
-    if (WaLineSaid()) UE_LOGI("world-actor[host destroy PRE]: actor=%p WorldActor eid=%u released (deferred)", self, eid);
+    if (WaLineSaid()) UE_LOGI("world-actor[host %s]: actor=%p WorldActor eid=%u released (deferred)", why, self, eid);
     auto* s = LoadSession();
-    if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
+    if (!s || !s->connected() || s->role() != coop::net::Role::Host) return true;
     coop::net::EntityDestroyPayload p{};
     p.elementId = static_cast<uint32_t>(eid);
     if (!s->SendReliable(coop::net::ReliableKind::WorldActorDestroy, &p, sizeof(p)))
-        UE_LOGW("world-actor[host destroy PRE]: SendReliable(WorldActorDestroy) failed for eid=%u", eid);
+        UE_LOGW("world-actor[host %s]: SendReliable(WorldActorDestroy) failed for eid=%u", why, eid);
+    return true;
 }
+
+// The K2_DestroyActor PRE observer.
+void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) { ReleaseActor(self, "destroy PRE"); }
 
 bool WorldActorSuppress_Interceptor(void* self, void* params) {
     (void)self;  // self = the UGameplayStatics CDO
@@ -693,6 +697,8 @@ unsigned int HostEnrollExSpawn(void* actor) {
     }
     return static_cast<unsigned int>(eid);
 }
+
+bool HostRelease(void* actor) { return ReleaseActor(actor, "release"); }
 
 // The client half (the spawn and destroy receivers and the client tick) lives in
 // world_actor_mirror.cpp; the shared internals are in world_actor_detail.h, implemented
