@@ -2,7 +2,7 @@
 // (coop/dev/pause_players_drill.h). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
+CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red|cheats|cheats_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
     "Drill of the pause menu's Players page, in a session, with drill_cursor on and "
     "menu_autoload into a fresh world: it opens the pause menu as the player does, presses the Players button and the page's "
     "buttons with posted mouse messages and judges each arm on the event it names. Verdict lines `rig: VERDICT "
@@ -18,7 +18,10 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "hides and re-lists the game. 'highlight': at each of 20 changes of Help & Info's label colour after the pause menu opens, the Players label and the button tint equal Help & Info's, read in the same call as the change; the verdict line prints all four values. 'ownmic' (with voice.test_tone=1): on the player's own row the mute check mutes and unmutes the microphone, and with no microphone the card and the hint feed say so. "
     "'port': the port line, read from its widget, names the port the hosted session "
     "listens on (the run sets it off the default), and its Copy puts the number alone on the clipboard. The arms above run on the "
-    "host (`rig: READY hosting`). Two peers run the rest, each reading the same value, and the lobby chat sequences them: "
+    "host (`rig: READY hosting`), and so does 'cheats', with net.cheats off: nothing of the cheats stands on the page, I am "
+    "stuck stands on the own row alone, moves the player and says so, and the host's own command turns cheats on under the "
+    "standing page, which brings the buttons back. Two peers run the rest, each reading the same value, and the lobby chat "
+    "sequences them: "
     "'restore' (the host presses Restore on the client's row, the client's receiver refills its vitals, read at that apply), "
     "'volume' (client: a drag sets the host's volume, a rebind never writes, Mute sets 0 and back, the card says 'muted for you' "
     "and the row's value box stays collapsed; 'valuebox' is its script with a red that leaves the box as the game's row shows it), 'perm' (client: a Teleport grant made mid-session shows "
@@ -39,4 +42,5 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "keeps a card per row, the band resolves by the window's first row, the reconcile is skipped, "
     "the resume hook is skipped, a join does not re-rank, Copy writes nothing, the toggle writes nothing, the tint is "
     "not copied, the own card leaves the missing microphone out, the client's receiver skips the refill, a ping change drops an armed button, the crematorium's first press acts, the volume row's value box is left as the game's row shows it, a rebind writes the volume, the page's bits observer is skipped, the "
-    "session end skips the hand-back, the menu drops are skipped, the port line is never drawn, the store observers are not set, the ban window leaves the typed reason out. Writes nothing.")
+    "session end skips the hand-back, the menu drops are skipped, the port line is never drawn, the store observers are not set, the ban window leaves the typed reason out, Restore vitals stands with cheats off. Writes nothing, but that 'cheats' turns "
+    "net.cheats on by command and off again at its end.")

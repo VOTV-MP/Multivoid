@@ -451,6 +451,8 @@ const WR::CoopLine* LongestLine() {
     const WR::CoopLine* best = nullptr;
     size_t length = 0;
     for (const WR::CoopLine& c : WR::DevCoopLines()) {
+        const auto shown = U::WidgetVisibility(c.box);
+        if (shown && *shown == 1) continue;   // a hidden line, as a cheat's with cheats off, has no place to point at
         const size_t n = Wide(l10n::T(c.row->desc)).size();
         if (n > length) {
             length = n;

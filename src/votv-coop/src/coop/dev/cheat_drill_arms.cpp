@@ -306,7 +306,7 @@ void ClientArmTick(coop::net::Session& s) {
             Step();
             return;
         }
-        if (g.sub == 2) {   // the lift read back, then Unstuck on the next game-thread task
+        if (g.sub == 2) {   // the lift read back a tick after it was made, then Unstuck
             void* const local = coop::players::Registry::Get().Local();
             ue_wrap::FVector at{};
             if (!local || !ue_wrap::engine::TryGetActorLocation(local, at)) { ClientInvalid(A, "this player's place does not read"); return; }

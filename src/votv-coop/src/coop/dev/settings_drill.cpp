@@ -82,11 +82,11 @@ constexpr const char* kRedLine = "set net.nick x";
 constexpr const char* kSetReply = "voice.distance_cm is now 6000.";
 constexpr const char* kResetReply = "voice.distance_cm is back to 4800.";
 // The respell between the set and the reset: the same value in another spelling, which the
-// command's reply echoes as typed and which announces nothing. The red arm respells to a value
+// command answers as the parsed value, writing nothing, and which announces nothing. The red arm respells to a value
 // that really changes, so the client announces it. Source's string path would call back on this
 // respell (convar.cpp:845); ours compares the resolved value.
 constexpr const char* kRespellLine = "set voice.distance_cm 6000.0";
-constexpr const char* kRespellReply = "voice.distance_cm is now 6000.0.";
+constexpr const char* kRespellReply = "voice.distance_cm is now 6000.";
 constexpr const char* kRespellRedLine = "set voice.distance_cm 6001";
 constexpr const char* kRespellRedReply = "voice.distance_cm is now 6001.";
 

@@ -35,8 +35,8 @@ enum class Step {
     AmountType, AmountAdd, AmountAdded, AmountRemove, AmountRemoved,
     ClockHour, ClockMinute, ClockSet, ClockStands, ClockGuest, BackHour, BackMinute, BackSet, BackStands,
     SnowPress, SnowOn, SnowBack, SnowOff,
-    PressMyself, DrawnMyselfTab, Unstuck, UnstuckLanded, Hurt, HealPress, Healed,
-    CamPress, CamOn, CamBack, CamOff, ReadoutPress, ReadoutOn, ReadoutBack, ReadoutOff,
+    PressMyself, DrawnMyselfTab, Hurt, HealPress, Healed,
+    CamPress, CamOn, CamBack, CamOff, PressDeveloper, DrawnDeveloperTab, ReadoutPress, ReadoutOn, ReadoutBack, ReadoutOff,
     CatchBegin, CatchEscape, CatchKept, CatchAgain, Bound,
     Grant, AwaitSpawned, Revoke, AwaitHeld, OnEvents, AwaitRevoke, FollowedGone, Escape, Closed, Reopen, PressClose,
     ClosedAgain, Done
@@ -129,6 +129,8 @@ bool Retype(void* box, const std::string& now, const char* text, const char* wha
 void GiveBack();
 // The window's tabs by their msgids, in order, and the open one ("none" while closed).
 std::string Strip();
+// What Strip() reads for the tabs of the rights in `base`: the Developer tab follows them while the developer's switch is on.
+std::string Tabs(const char* base);
 std::string CurrentTab();
 void* TabButton(const char* name);
 // The live actors of a class, and the number of them.

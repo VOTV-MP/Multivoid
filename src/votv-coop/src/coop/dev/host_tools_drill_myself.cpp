@@ -1,10 +1,11 @@
-// coop/dev/host_tools_drill_myself.cpp -- see coop/dev/host_tools_drill_shared.h. The Myself tab: the guest's walk away
-// from the host and its Teleport back, the host's Unstuck and Restore, the free camera and the position readout on and off,
-// and the key catch that Escape ends without closing the window.
+// coop/dev/host_tools_drill_myself.cpp -- see coop/dev/host_tools_drill_shared.h. The Myself and Developer tabs: the
+// guest's walk away from the host and its Teleport back, the host's Restore, the free camera and the position readout on
+// and off, and the key catch that Escape ends without closing the window.
 
 #include "host_tools_drill_shared.h"
 
 #include "coop/cheats/self_teleport.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_chat.h"
@@ -16,6 +17,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/session/local_grants.h"
 #include "ui/event_binds.h"
+#include "ui/host_tools/host_tools_developer.h"
 #include "ui/host_tools/host_tools_myself.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ue_wrap/actors/vitals.h"
@@ -140,26 +142,6 @@ void Teleported() {
     Next();
 }
 
-void UnstuckLanded() {
-    if (!Landed("Unstuck")) return;
-    void* const local = coop::players::Registry::Get().Local();
-    const ue_wrap::FVector target = SL::Outcomes().target;
-    ue_wrap::FVector at{};
-    const float half = local ? E::GetActorCharacterHalfHeight(local) : 0.f;
-    if (!local || !(half > 0.f) || !E::TryGetActorLocation(local, at)) {
-        Finish(RV::Outcome::Invalid, "this player's place or capsule does not read");
-        return;
-    }
-    const float off = std::sqrt((at.X - target.X) * (at.X - target.X) + (at.Y - target.Y) * (at.Y - target.Y) +
-                                (at.Z - target.Z) * (at.Z - target.Z));
-    if (off > half) {
-        Finish(RV::Outcome::Fail, "after Unstuck the body stands %.0f cm from the landing point", off);
-        return;
-    }
-    UE_LOGI("host_tools_drill: host: Unstuck moved the body to its landing point, %.0f cm off", off);
-    Next();
-}
-
 // ---- the vitals -------------------------------------------------------------------------------------------------------------
 
 void VitalSteps(Step step) {
@@ -233,7 +215,7 @@ void SwitchSteps(Step step) {
         return;
     case Step::ReadoutPress:
     case Step::ReadoutBack:
-        PressSwitch(G::Projected::Hud, MY::DevReadoutButton(), readout, g.saved.readout, kRead);
+        PressSwitch(G::Projected::Hud, ui::host_tools::developer::DevReadoutButton(), readout, g.saved.readout, kRead);
         return;
     case Step::ReadoutOn:
         if (SwitchReads(true, readout, g.saved.readout, kRead)) Next();
@@ -321,8 +303,14 @@ bool MyselfStep(Step step) {
         if (Press(TabButton("Myself"), "the Myself tab")) Next();
         return true;
     case Step::DrawnMyselfTab: DrawnStep("Myself"); return true;
-    case Step::Unstuck: PressMove(MY::DevUnstuckButton(), "the Unstuck button"); return true;
-    case Step::UnstuckLanded: UnstuckLanded(); return true;
+    case Step::PressDeveloper:
+        if (!coop::cheats::world_cheats::Developer()) {
+            Finish(RV::Outcome::Invalid, "the developer's switch is off here, so the window has no Developer tab");
+            return true;
+        }
+        if (Press(TabButton("Developer"), "the Developer tab")) Next();
+        return true;
+    case Step::DrawnDeveloperTab: DrawnStep("Developer"); return true;
     case Step::Hurt:
     case Step::HealPress:
     case Step::Healed: VitalSteps(step); return true;

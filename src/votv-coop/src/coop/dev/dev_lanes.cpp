@@ -104,6 +104,7 @@
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
 #include "coop/dev/spawn_menu_drill.h"  // [dev] the spawn menu's switch, strip and guest trim, on two peers
+#include "coop/dev/world_cheats_drill.h"  // [dev] net.cheats, every door, on two and three peers
 #include "coop/dev/pause_quit_drill.h"  // [dev] a peer quits through the pause menu's own button
 #include "coop/dev/vidcam_hint_drill.h"  // [dev] a recording's start says how it stops, once
 #include "coop/dev/pause_menu_probe.h"  // [dev] the pause menu's tree, its frame time and the cost of rows in it
@@ -393,6 +394,7 @@ void EndSession() {
     coop::dev::cheat_drill::OnDisconnect();  // [dev] the drill starts over, a menu it opened is closed
     coop::dev::rights_drill::OnDisconnect();  // [dev] the drill starts over
     coop::dev::spawn_menu_drill::OnDisconnect();  // [dev] the drill starts over
+    coop::dev::world_cheats_drill::OnDisconnect();  // [dev] the drill starts over, what it set is put back
     coop::dev::ban_drill::OnSessionEnd();  // [dev] empty by design: its one state, the step, stands
     coop::dev::message_places_drill::OnSessionEnd();  // [dev] an unended run says INVALID and puts its rows back
     coop::dev::hint_row_probe::OnSessionEnd();  // [dev] the watched rows are summed up and the totals said

@@ -183,6 +183,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/report_zip.cpp
     src/coop/dev/grants_drill.cpp
     src/coop/dev/rights_drill.cpp
+    src/coop/dev/world_cheats_drill.cpp
+    src/coop/dev/world_cheats_drill_acts.cpp
+    src/coop/dev/world_cheats_drill_arms.cpp
     src/coop/dev/spawn_menu_drill.cpp
     src/coop/dev/spawn_menu_drill_acts.cpp
     src/coop/dev/pause_quit_drill.cpp

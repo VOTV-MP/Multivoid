@@ -2,6 +2,7 @@
 
 #include "coop/dev/object_labels_drill.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/dev_gate.h"
@@ -14,7 +15,7 @@
 #include "coop/session/rig_ready.h"
 #include "coop/session/rig_verdict.h"
 #include "harness/screenshot.h"
-#include "ui/host_tools/host_tools_myself.h"
+#include "ui/host_tools/host_tools_developer.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_tabs.h"
@@ -67,7 +68,7 @@ constexpr float kLookDegrees = 0.5f;      // the yaw it has to move
 constexpr uint64_t kLookFrames = 10;      // presented frames it has to move it in
 
 enum class Step {
-    Start, Stands, NetOff, NetOn, Cost, CostTurning, OpenTools, PressMyself, PressOff, ReadOff, PressOn, ReadOn, Look, Picture, Done
+    Start, Stands, NetOff, NetOn, Cost, CostTurning, OpenTools, PressDeveloper, PressOff, ReadOff, PressOn, ReadOn, Look, Picture, Done
 };
 
 std::atomic<bool> g_hosting{false};
@@ -207,8 +208,9 @@ void Start() {
         Finish(RV::Outcome::Invalid, "[dev] enabled=0 turns every dev feature off");
         return;
     }
-    if (!coop::dev_gate::DevKeysOn() || !CF::ResolveFlag(CR::rows::drill_cursor)) {
-        Finish(RV::Outcome::Invalid, "the Tools window's row needs [dev] devkeys=1, and its clicks drill_cursor=1");
+    if (!coop::cheats::world_cheats::Developer() || !CF::ResolveFlag(CR::rows::drill_cursor)) {
+        Finish(RV::Outcome::Invalid,
+               "the Developer tab needs cheats on and [dev] devkeys=1, and its clicks drill_cursor=1");
         return;
     }
     if (!coop::players::Registry::Get().Local() || ui::pause_menu_state::IsPauseMenuOpen() ||
@@ -377,18 +379,18 @@ void OpenTools() {
         Finish(RV::Outcome::Invalid, "the Tools window did not open");
         return;
     }
-    Go(Step::PressMyself);
+    Go(Step::PressDeveloper);
 }
 
-void PressMyself() {
+void PressDeveloper() {
     void* button = nullptr;
     for (int place = 0; const char* const name = W::DevStripName(place); ++place)
-        if (std::strcmp(name, "Myself") == 0) button = W::DevStrip().Button(place);
-    if (Click(button, "the Myself tab")) Go(Step::PressOff);
+        if (std::strcmp(name, "Developer") == 0) button = W::DevStrip().Button(place);
+    if (Click(button, "the Developer tab")) Go(Step::PressOff);
 }
 
 void PressOff() {
-    if (Click(ui::host_tools::myself::DevLabelsButton(), "the row's On check")) Go(Step::ReadOff);
+    if (Click(ui::host_tools::developer::DevLabelsButton(), "the row's On check")) Go(Step::ReadOff);
 }
 
 // Step 3, after the first press.
@@ -409,7 +411,7 @@ void ReadOff() {
 }
 
 void PressOn() {
-    if (Click(ui::host_tools::myself::DevLabelsButton(), "the row's On check again")) Go(Step::ReadOn);
+    if (Click(ui::host_tools::developer::DevLabelsButton(), "the row's On check again")) Go(Step::ReadOn);
 }
 
 // Step 3, after the second press.
@@ -506,7 +508,7 @@ void Tick() {
     case Step::Cost: CostStanding(); return;
     case Step::CostTurning: CostTurning(); return;
     case Step::OpenTools: OpenTools(); return;
-    case Step::PressMyself: PressMyself(); return;
+    case Step::PressDeveloper: PressDeveloper(); return;
     case Step::PressOff: PressOff(); return;
     case Step::ReadOff: ReadOff(); return;
     case Step::PressOn: PressOn(); return;

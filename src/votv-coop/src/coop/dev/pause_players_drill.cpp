@@ -1,6 +1,6 @@
 // coop/dev/pause_players_drill.cpp -- the Players page drill's runner, its verdict, the posted press and the steps every arm
-// starts with. The arms are in pause_players_drill_solo.cpp, pause_players_drill_peers.cpp,
-// pause_players_drill_tabs.cpp and pause_players_drill_admin.cpp. See coop/dev/pause_players_drill.h.
+// starts with. The arms are in pause_players_drill_solo.cpp, pause_players_drill_peers.cpp, pause_players_drill_tabs.cpp,
+// pause_players_drill_admin.cpp and pause_players_drill_cheats.cpp. See coop/dev/pause_players_drill.h.
 
 #include "coop/dev/pause_players_drill.h"
 

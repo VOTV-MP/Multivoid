@@ -4,6 +4,7 @@
 
 #include "host_tools_drill_shared.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/native_tabs.h"
@@ -27,6 +28,10 @@ std::string Strip() {
         out += W::DevStripName(i);
     }
     return out;
+}
+
+std::string Tabs(const char* base) {
+    return coop::cheats::world_cheats::Developer() ? std::string(base) + " Developer" : std::string(base);
 }
 
 std::string CurrentTab() { return W::DevCurrent() ? W::DevCurrent() : "none"; }

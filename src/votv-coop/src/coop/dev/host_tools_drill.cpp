@@ -81,10 +81,11 @@ constexpr Step kHostScript[] = {
     Step::AmountType, Step::AmountAdd, Step::AmountAdded, Step::AmountRemove, Step::AmountRemoved, Step::ClockHour,
     Step::ClockMinute, Step::ClockSet, Step::ClockStands, Step::ClockGuest, Step::BackHour, Step::BackMinute, Step::BackSet,
     Step::BackStands, Step::SnowPress, Step::SnowOn, Step::SnowBack, Step::SnowOff,
-    // Myself.
-    Step::PressMyself, Step::DrawnMyselfTab, Step::Unstuck, Step::UnstuckLanded, Step::Hurt, Step::HealPress, Step::Healed,
-    Step::CamPress, Step::CamOn, Step::CamBack, Step::CamOff, Step::ReadoutPress, Step::ReadoutOn, Step::ReadoutBack,
-    Step::ReadoutOff, Step::CatchBegin, Step::CatchEscape, Step::CatchKept, Step::CatchAgain, Step::Bound,
+    // Myself, then the Developer tab's readout, and the key catch.
+    Step::PressMyself, Step::DrawnMyselfTab, Step::Hurt, Step::HealPress, Step::Healed,
+    Step::CamPress, Step::CamOn, Step::CamBack, Step::CamOff, Step::PressDeveloper, Step::DrawnDeveloperTab,
+    Step::ReadoutPress, Step::ReadoutOn, Step::ReadoutBack, Step::ReadoutOff, Step::CatchBegin, Step::CatchEscape,
+    Step::CatchKept, Step::CatchAgain, Step::Bound,
     // The guest's right, then Run it on a dangerous event, the host's last act before the closes.
     Step::Grant, Step::AwaitSpawned, Step::Revoke, Step::AwaitHeld, Step::PressEvents, Step::DangerPick, Step::DangerPicked,
     Step::DangerRun, Step::DangerAsked, Step::DangerRunIt, Step::DangerRan, Step::Escape, Step::Closed, Step::Reopen,
@@ -155,7 +156,7 @@ void Ready() {
 }
 
 void TabsAtOpen() {
-    const std::string wanted = IsHost() ? "Items Events Creatures World Myself" : "Myself";
+    const std::string wanted = Tabs(IsHost() ? "Items Events Creatures World Myself" : "Myself");
     const std::string first = IsHost() ? "Items" : "Myself";
     if (!Await(Strip() == wanted && CurrentTab() == first, "the window shows the tabs '%s' (open: %s), not '%s' (open: %s)",
                Strip().c_str(), CurrentTab().c_str(), wanted.c_str(), first.c_str()))
@@ -165,7 +166,7 @@ void TabsAtOpen() {
 
 // The open window after the right arrives: the guest's tabs join and the open one stays.
 void Followed() {
-    if (!Await(Strip() == "Items Events World Myself" && CurrentTab() == "Myself",
+    if (!Await(Strip() == Tabs("Items Events World Myself") && CurrentTab() == "Myself",
                "the right to cheat arrived and the window shows the tabs '%s' (open: %s)", Strip().c_str(),
                CurrentTab().c_str()))
         return;
@@ -175,7 +176,7 @@ void Followed() {
 // The open window after the right goes: the tabs of the right leave, Myself takes the open one's place, and the key catch
 // the guest began on the Events tab ends with it.
 void FollowedGone() {
-    if (!Await(Strip() == "Myself" && CurrentTab() == "Myself",
+    if (!Await(Strip() == Tabs("Myself") && CurrentTab() == "Myself",
                "the right to cheat went and the window still shows the tabs '%s' (open: %s)", Strip().c_str(),
                CurrentTab().c_str()))
         return;
@@ -198,7 +199,7 @@ void ClosedAgain() {
         RV::Say(kTag, RV::Outcome::Pass, "host and guest: F1, all tabs, Escape out of boxes, the talk key typed, spawns, the "
                                          "Sandbox switch, events "
                                          "(run, ask, Run it, Complete now, header, Bind, Clear, close under a catch), a "
-                                         "creature, points, the clock, snow, Unstuck, Restore, free camera, readout, "
+                                         "creature, points, the clock, snow, Restore, free camera, readout, "
                                          "Teleport, key catch, rights followed, closes");
     } else {
         DC::Say(kHeld);

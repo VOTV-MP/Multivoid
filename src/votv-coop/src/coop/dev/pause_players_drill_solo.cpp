@@ -676,6 +676,7 @@ const Arm kArms[] = {ARM("open", kOpen), ARM("perf", kPerf), ARM("stale", kStale
 
 Script SoloScript(const std::string& arm) {
     if (arm == "tabs") return TabsScript();
+    if (arm == "cheats") return CheatsScript();
     for (const Arm& a : kArms)
         if (arm == a.name) return {a.steps, a.count};
     return {};

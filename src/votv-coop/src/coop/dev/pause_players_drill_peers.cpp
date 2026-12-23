@@ -684,6 +684,7 @@ void PeersCleanup() {
         g_rightTouched = false;
     }
     AdminCleanup();
+    CheatsCleanup();
     CS::RemoveReplyObserver(&OnReply);
     RVit::DevSetReceivedObserver(nullptr);
     RVit::DevSkipApply(false);

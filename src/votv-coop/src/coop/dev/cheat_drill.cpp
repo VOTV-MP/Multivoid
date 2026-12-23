@@ -453,17 +453,17 @@ void ClientTick(coop::net::Session& session) {
         if (OpenTabs("client", kClientTabsOff, 1)) Next();
         return;
     case C::Shut: {
-        // Without the right the strip holds Myself alone.
+        // Without the right the strip holds Myself, and the Developer tab while that switch is on.
         if (!WindowUp()) {
             if (Timed(kTabBoundMs)) Invalid("client", "the Tools window did not open");
             return;
         }
         const std::string strip = HTD::Strip();
-        if (strip != "Myself") {
+        if (strip != HTD::Tabs("Myself")) {
             Verdict("client", false, "without the right the window offers the tabs '" + strip + "'");
             return;
         }
-        UE_LOGI("%s client was offered the Myself tab alone", kTag);
+        UE_LOGI("%s client was offered no tab of the cheats right", kTag);
         CloseWindow();
         Next();
         return;
