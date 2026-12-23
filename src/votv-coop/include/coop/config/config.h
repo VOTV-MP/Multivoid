@@ -106,6 +106,11 @@ SetResult ResetValue(const config_registry::StringRow& row);
 // in the table, or a row that is not server-scope -- so a local row cannot be set by name.
 SetResult SetServerRow(const config_registry::Row* row, const char* value);
 SetResult ResetServerRow(const config_registry::Row* row);
+// SetForSession for such a row, and its undo: the session's value goes back to what this install gives under it
+// (BelowSessionText, sanitised), with no line of the ini written or removed. Host in a session only; a later SetValue or
+// ResetValue of the row replaces it. HeldNotSaved when taken.
+SetResult SetServerRowForSession(const config_registry::Row* row, const char* value);
+SetResult ResetServerRowForSession(const config_registry::Row* row);
 
 // Call `onChange` after each SetValue or ResetValue of `row` that was not Refused; it re-resolves
 // what it needs. It runs through the notifier (below): on the game thread in the game. Registering

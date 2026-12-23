@@ -1,5 +1,6 @@
 // coop/cheats/cheat_rights.h -- who may use the Sandbox menu and the cheat tools: the host's answer for each player.
-// The host's setting net.allow_player_cheats is the rule for a player it has said nothing about, and the player's own
+// net.cheats is asked first (coop/cheats/world_cheats): off, nobody has the tools. Then the host's setting
+// net.allow_player_cheats is the rule for a player it has said nothing about, and the player's own
 // permission entry multivoid.dev.local.cheats is what it said about one (coop/permissions/grants_core holds the
 // table). The host alone computes this: a client is sent the two answers as bits of its grants word and reads those
 // (coop/session/local_grants), never the setting. Game thread, on the host.
@@ -41,7 +42,7 @@ bool SenderMayCheat(const coop::net::Session& s, uint8_t slot);
 bool SenderMayUseMenu(const coop::net::Session& s, uint8_t slot);
 
 // Each pass of the host's grants tick: true when an answer may differ from the last pass for a reason the permission
-// model's revision does not carry, which is the host's setting or the running world's mode. It reads the mode.
+// model's revision does not carry, which is net.cheats, the host's setting or the running world's mode. It reads the mode.
 bool Moved();
 
 // How many of those passes answered true: a shown page compares it beside the model's revision.

@@ -80,6 +80,9 @@ struct Context {
 // definition, used by every domain's handlers.
 inline constexpr const char* kNoSession = "There is no hosted session.";
 
+// The reply of a command that net.cheats holds back. Marked for translation: each peer shows it in its own language.
+inline constexpr std::string_view kCheatsOff = L10N_MARK("Cheats are off in this game.");
+
 // The node every permission change's Notify qualifier names: its holders are told of each change.
 // RegisterBuiltins declares it; this is its one spelling.
 inline constexpr const char* kAdminLogNode = "multivoid.admin.log";

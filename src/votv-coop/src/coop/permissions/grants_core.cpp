@@ -38,11 +38,16 @@ CheatRow CheatRowOfToken(std::string_view token) {
 // answers a player's own grant over a default (reference/mtasa-blue/Server/mods/deathmatch/logic/
 // CAccessControlListManager.cpp:363-392). Ours is a switch with a per-player answer over it, and a default that follows
 // the world's mode, as single player gives the Sandbox menu in Sandbox alone.
-CheatRights DecideCheatRights(bool owner, OwnAnswer own, CheatRow row, bool sandboxWorld) {
-    if (owner || own == OwnAnswer::Allowed) return {true, true};
-    if (own == OwnAnswer::Denied) return {};
-    const bool yes = row == CheatRow::Yes;
-    return {yes || (row == CheatRow::ByMode && sandboxWorld), yes};
+CheatRights DecideCheatRights(bool on, bool owner, OwnAnswer own, CheatRow row, bool sandboxWorld) {
+    CheatRights r;
+    if (owner || own == OwnAnswer::Allowed) {
+        r = {true, true};
+    } else if (own == OwnAnswer::Unset) {
+        const bool yes = row == CheatRow::Yes;
+        r = {yes || (row == CheatRow::ByMode && sandboxWorld), yes};
+    }
+    if (!on) r = {r.sandboxMenu && sandboxWorld, false};
+    return r;
 }
 
 uint64_t Pack(uint32_t serial, uint32_t bits) {

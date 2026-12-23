@@ -2,7 +2,7 @@
 //
 // A debugging tool to fly around the coop scene. Toggle from EITHER the Tools window
 // (Myself > "Free camera") OR the HOME key -- an exception to the rule that a tool is reached from a
-// window. Controls while flying:
+// window. Both need net.cheats on (coop/cheats/world_cheats), and it turning off ends the flight. Controls while flying:
 //   HOME  -- toggle freecam on/off (also the Tools window's switch).
 //   WASD  -- move; Space / Ctrl -- up / down; Shift -- move faster.
 //   mouse -- look (uses the game's own look, so it's as smooth as the game).
@@ -30,5 +30,8 @@ void SetActive(bool on);
 // Freecam currently on? (for the Tools window's switch; reflects HOME-driven toggles
 // too). Lock-free.
 bool IsActive();
+
+// [dev] The camera's middle click, for a drill: brings the player to the camera, or refuses as the click does. Game thread.
+void DevTeleport();
 
 }  // namespace coop::dev::freecam

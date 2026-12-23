@@ -284,6 +284,35 @@ SetResult SetForSession(const config_registry::EnumRow& row, const char* value) 
 SetResult SetForSession(const config_registry::FailClosedEnumRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 SetResult SetForSession(const config_registry::StringRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 
+SetResult SetServerRowForSession(const config_registry::Row* row, const char* value) {
+    if (!config_registry::IsServerScope(row)) return SetResult::Refused;
+    return SetForSessionAt(row, value);
+}
+
+SetResult ResetServerRowForSession(const config_registry::Row* row) {
+    if (!config_registry::IsServerScope(row)) return SetResult::Refused;
+    if (t_notifying) {
+        UE_LOGW("config: SESSION-RESET %s REFUSED -- called from inside a change notification", row->key);
+        return SetResult::Refused;
+    }
+    std::string v;
+    {
+        std::lock_guard<std::mutex> setLock(g_setMutex);
+        if (internal::SessionRole() != 1) {
+            UE_LOGW("config: SESSION-RESET %s REFUSED -- no host session is running", row->key);
+            return SetResult::Refused;
+        }
+        std::string raw;
+        internal::RawBelowSession(internal::LiveIniPath(), row, raw);
+        v = ResolvedText(*row, internal::SessionSafe(row, raw, "session reset"));
+        internal::SessionLayerPutNoNotify(row, v);
+    }
+    UE_LOGI("config: SESSION-RESET %s=%s (this install's value again; no file line touched)", row->key,
+            config_registry::ValueForLog(row, v).c_str());
+    internal::PostNotify(row);
+    return SetResult::HeldNotSaved;
+}
+
 SetResult SetValue(const config_registry::FlagRow& row, const char* value) {
     return internal::SetValueAt(internal::LiveIniPath(), row.row, value);
 }

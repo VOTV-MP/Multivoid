@@ -31,6 +31,9 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/game_rules.h"
 
 #include "miniz.h"
@@ -41,6 +44,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -108,6 +112,7 @@ struct Capture {
     int slot = -1;              // -1 = none (solo, or not yet assigned)
     int players = 0;
     std::string gameMode, selfId, selfKey;
+    std::string position;                // where this player stands, as report.txt says it
     std::vector<std::string> selfNames;  // this player's name in every form the process used
     bool controlRun = false;             // the drill's second zip: the name, text and path rules off
     std::string utc, stamp;     // ISO 8601 Z, and yyyymmdd-hhmmss for the zip's name
@@ -127,8 +132,20 @@ std::vector<std::string> SelfNames(int slot) {
     return names;
 }
 
+// Where this player stands, in whole metres; "no world" outside a game world (the main menu), "unread" when the player's
+// place does not read. Game thread.
+std::string PositionLine() {
+    if (ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay) return "no world";
+    void* const local = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    if (!local || !ue_wrap::engine::TryGetActorLocation(local, at)) return "unread";
+    const auto metres = [](float cm) { return std::to_string(std::lround(cm / 100.f)); };
+    return "X " + metres(at.X) + " Y " + metres(at.Y) + " Z " + metres(at.Z) + " (metres)";
+}
+
 Capture CaptureOnGameThread() {
     Capture c;
+    c.position = PositionLine();
     coop::roster::Snapshot snap;
     coop::roster::GetSnapshot(snap);
     if (coop::roster::LocalIsHost()) c.role = "host";
@@ -402,7 +419,7 @@ Status Build(const Form& form, const Capture& cap) {
     if (!entries[0].leftOut.empty())
         return Fail(L10N_MARK("Could not find the log."), "multivoid.log is " + entries[0].leftOut);
     Redactor redactor(std::move(ctx));
-    const std::string reportText = ReportText(form);
+    const std::string reportText = ReportText(form, cap.position);
 
     // Pass 1: every player id of every entry, and the bytes of each that pass 2 reads.
     FeedText(reportText, [&](std::string_view line) { redactor.Learn(line); });

@@ -93,6 +93,7 @@ enum RowFlag : unsigned {
     kRowNotify = 1u << 4,
     kRowPersonName = 1u << 5,  // its value is a player's name: ValueForLog marks it unless it is the row's default
     kRowPersonText = 1u << 6,  // its value is text a person wrote or named: marked the same way, as text
+    kRowGrantsCheats = 1u << 7,  // its value opens or closes cheats: of all callers, the operator alone sets it by command
 };
 
 // The limits of a replicated row, the registry's facts so that this file needs no other header.

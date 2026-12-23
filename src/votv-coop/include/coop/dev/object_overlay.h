@@ -53,7 +53,8 @@ void Update();
 // The snapshot Update built.
 const Snapshot& Current();
 
-// The object_overlay row, the host's grant for this machine and the mod's master switch.
+// The object_overlay row, net.cheats with the developer keys, the host's grant for this machine and the mod's master
+// switch.
 bool IsEnabled();
 
 }  // namespace coop::dev::object_overlay

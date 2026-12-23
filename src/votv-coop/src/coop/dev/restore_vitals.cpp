@@ -1,6 +1,7 @@
 #include "coop/dev/restore_vitals.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/game_thread.h"
@@ -65,6 +66,10 @@ void DevSetReceivedObserver(ReceivedFn fn) { g_receivedObserver = fn; }
 void Restore() {
     // Strict client lockout: a joined client refilling its own vitals is a
     // survival cheat in someone else's game (coop::dev_gate).
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("the vitals restore");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("restore_vitals: REFUSED -- dev features are disabled while connected as a client");
         return;
@@ -83,6 +88,10 @@ void Restore() {
 }
 
 void RestoreFor(int slot) {
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("one player's vitals restore");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("restore_vitals: REFUSED -- dev features are disabled while connected as a client");
         return;

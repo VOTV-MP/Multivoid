@@ -5,6 +5,7 @@
 
 #include "coop/session/server_settings_sync.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -232,7 +233,8 @@ void HandleServerSetting(const Session::ReliableMessage& msg) {
     // any other row reaches no line.
     if (accepted && (p.flags & net::kServerSettingAnnounced) && reg::IsNotify(row)) {
         const uint32_t n = g_announcedCount.fetch_add(1) + 1;
-        PushAnnouncementLine(row);
+        // A guest still joining reads the state of the cheats in one line at the end of its join, not here.
+        if (row != reg::rows::net_cheats.row || coop::cheats::world_cheats::SayChangeLine()) PushAnnouncementLine(row);
         UE_LOGI("server_settings: announced #%u %s=%s", n, row->key, ShownText(row).c_str());
     }
 }

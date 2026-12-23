@@ -33,6 +33,7 @@
 #include "coop/dev/ping_drill.h"
 #include "coop/dev/ping_perf.h"
 #include "coop/dev/world_rules_drill.h"
+#include "coop/dev/world_cheats_drill.h"
 #include "coop/dev/content_button_drill.h"
 #include "coop/dev/offline_drill.h"
 #include "coop/dev/pause_players_drill.h"
@@ -53,7 +54,8 @@ namespace coop::rig_ready {
 // coop::dev::presented_frame at its first ask, which judges the present hook at the first of hosting, world-ready and
 // solo-world with the window not minimized, reading only atomics and the window's state, so a call off the game thread
 // is safe; ui::pause_players::Install, whose OnMilestone acts on hosting and joined only, as do the first two; then
-// coop::plate_right::Install, on joined only. Every Say comes after those, so no replay is owed.
+// coop::plate_right::Install and coop::cheats::world_cheats::Install, both on joined only. Every Say comes after those,
+// so no replay is owed.
 extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {
@@ -81,6 +83,7 @@ inline void Say(const char* milestone) {
     coop::dev::mute_drill::OnMilestone(milestone);
     coop::dev::radio_rule_drill::OnMilestone(milestone);
     coop::dev::language_drill::OnMilestone(milestone);
+    coop::dev::world_cheats_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -108,6 +111,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::mute_drill::OnMilestone(milestone);
     coop::dev::radio_rule_drill::OnMilestone(milestone);
     coop::dev::language_drill::OnMilestone(milestone);
+    coop::dev::world_cheats_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

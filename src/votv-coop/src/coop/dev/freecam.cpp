@@ -1,6 +1,7 @@
 #include "coop/dev/freecam.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
@@ -129,6 +130,10 @@ void UnfreezePlayerControl() {
 }
 
 void Enable() {
+    if (!::coop::cheats::world_cheats::On()) {
+        ::coop::cheats::world_cheats::Refuse("the free camera");
+        return;
+    }
     if (!::coop::session::local_grants::Has(::coop::permissions::grants::Projected::Freecam)) {
         UE_LOGW("freecam: REFUSED -- multivoid.dev.local.freecam is not granted to this machine");
         return;
@@ -188,6 +193,10 @@ void Disable() {
 
 void Teleport() {
     // The self-teleport moves the pawn in the shared world: host authority, not a grant.
+    if (!::coop::cheats::world_cheats::On()) {
+        ::coop::cheats::world_cheats::Refuse("the free camera's teleport");
+        return;
+    }
     if (!::coop::dev_gate::Allowed()) {
         UE_LOGW("freecam: teleport refused -- only the host moves a pawn by the free camera");
         return;
@@ -202,8 +211,13 @@ void Teleport() {
 // below discards anything delivered faster and blocks re-entrant UFunction calls.
 void MovementTick() {
     if (!g_active.load() || !g_camActor.Raw() || !g_pc.Raw()) return;
-    // The host's grant (coop/session/local_grants) decides; a revoke turns the camera off.
-    // Runs on the game thread -- Disable() restores the view target directly.
+    // Cheats off, or the host's grant (coop/session/local_grants) revoked, turns the camera off. Runs on the game
+    // thread -- Disable() restores the view target directly.
+    if (!::coop::cheats::world_cheats::On()) {
+        UE_LOGI("freecam: auto-off -- cheats are off");
+        Disable();
+        return;
+    }
     if (!::coop::session::local_grants::Has(::coop::permissions::grants::Projected::Freecam)) {
         UE_LOGW("freecam: auto-off -- multivoid.dev.local.freecam is not granted to this machine");
         Disable();
@@ -398,5 +412,7 @@ void SetActive(bool on) {
 }
 
 bool IsActive() { return g_active.load(std::memory_order_acquire); }
+
+void DevTeleport() { Teleport(); }
 
 }  // namespace coop::dev::freecam

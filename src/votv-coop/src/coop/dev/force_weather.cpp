@@ -1,6 +1,7 @@
 #include "coop/dev/force_weather.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/net/protocol.h"
 #include "coop/world/weather_rain.h"
 #include "ue_wrap/core/log.h"
@@ -8,6 +9,10 @@
 namespace coop::dev::force_weather {
 
 void SetSnow(bool on) {
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("the snow");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGI("force_weather: SetSnow ignored -- the weather is the host's in a session");
         return;

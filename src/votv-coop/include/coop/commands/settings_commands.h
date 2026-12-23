@@ -7,7 +7,9 @@
 // dispatcher has already decided who may run a command: a handler here never asks the permission
 // system. A setting is named by its key, as Source finds a cvar by its name
 // (reference/source-sdk-2013/src/tier1/convar.cpp:1269), and only a server-scope row can be named:
-// the real ports answer no row for a local one, so no command changes a player's own setting.
+// the real ports answer no row for a local one, so no command changes a player's own setting. Of the server's rows
+// a caller who is not the operator changes only the rules of the game, and none that opens cheats; what he changes holds
+// for this game alone and no line of the host's file is written or removed. A typed row is given the parsed value.
 //
 // Engine-free like the model files: it reaches coop/config only for the row and result types, and
 // coop/permissions for the action record.
@@ -34,6 +36,11 @@ struct Ports {
     bool (*valid)(const config_registry::Row* row, const std::string& value, std::string* why) = nullptr;
     config::SetResult (*set)(const config_registry::Row* row, const char* value) = nullptr;
     config::SetResult (*reset)(const config_registry::Row* row) = nullptr;
+    // For a caller who is not the operator: this game's value alone, never a line of the file.
+    config::SetResult (*setForSession)(const config_registry::Row* row, const char* value) = nullptr;
+    config::SetResult (*resetForSession)(const config_registry::Row* row) = nullptr;
+    // The text the host's own install gives the row, under whatever this game holds.
+    std::string (*own)(const config_registry::Row* row) = nullptr;
     // The text the row resolves to now, read before and after a set or a reset.
     std::string (*current)(const config_registry::Row* row) = nullptr;
     // Records an admin action the verb carried out; null records nothing.

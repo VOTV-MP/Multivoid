@@ -268,7 +268,8 @@ void FormCases(Checker& check) {
     g.happened = "a";
     g.expected = "b";
     g.contact = "c";
-    check(ReportText(g) == "What happened:\na\n\nWhat you expected:\nb\n\nContact: c\n", "the report's text");
+    check(ReportText(g, "no world") == "What happened:\na\n\nWhat you expected:\nb\n\nContact: c\nPosition: no world\n",
+          "the report's text");
 
     check(IsReadableLogFormat("log format 2") && IsReadableLogFormat("log format 2\r"),
           "this build's log format");

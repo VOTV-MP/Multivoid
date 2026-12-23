@@ -3,6 +3,7 @@
 #include "coop/dev/event_force.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
@@ -169,6 +170,10 @@ void RequestRefresh() {
 }
 
 bool ForceNow(const char* eventName) {
+    if (!::coop::cheats::world_cheats::On()) {
+        ::coop::cheats::world_cheats::Refuse("the forced event");
+        return false;
+    }
     if (!::coop::dev_gate::Allowed()) {
         UE_LOGW("event_force: REFUSED -- dev features are disabled while connected as a client");
         return false;

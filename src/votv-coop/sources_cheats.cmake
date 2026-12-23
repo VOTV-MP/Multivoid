@@ -6,6 +6,7 @@
 
 set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/cheat_request.cpp
+    src/coop/cheats/world_cheats.cpp
     src/coop/cheats/cheat_rights.cpp
     src/coop/cheats/sandbox_gate.cpp
     src/coop/cheats/menu_click.cpp
@@ -23,6 +24,7 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/ui/host_tools/host_tools_window.cpp
     src/ui/host_tools/dev_creature_entries.cpp
     src/ui/host_tools/host_tools_creatures.cpp
+    src/ui/host_tools/host_tools_developer.cpp
     src/ui/host_tools/host_tools_events.cpp
     src/ui/host_tools/host_tools_event_list.cpp
     src/ui/host_tools/host_tools_event_pane.cpp

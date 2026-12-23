@@ -632,6 +632,15 @@ CFG_SCOPE(world_ragdoll_plush, Server)
 CFG_PLACE(world_ragdoll_plush, Settings)
 CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players look like the plush Kel"))
+// The one switch of every cheat, for this install as for a session: the game's own sv_cheats (Source's FCVAR_CHEAT
+// gate). coop/cheats/world_cheats answers it.
+CFG_FLAG(net_cheats, "net.cheats", "net", false, "VOTVCOOP_NET_CHEATS",
+    L10N_MARK("Items, money, creatures, events and the free camera, in one menu on F1. Works in every mode and with every "
+              "save, also when you play alone. In a co-op game every player is told."))
+CFG_SCOPE(net_cheats, Server)
+CFG_PLACE(net_cheats, Settings)
+CFG_ROWFLAGS(net_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify | kRowGrantsCheats)
+CFG_LABEL(net_cheats, L10N_MARK("Cheats"))
 CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "by_mode", "by_mode|yes|no", "no",
     "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("By game mode: players get the Sandbox menu in Sandbox games only. Yes: the Sandbox menu, items, points, "
@@ -639,7 +648,7 @@ CFG_ENUM_FAILCLOSED(net_allow_player_cheats, "net.allow_player_cheats", "net", "
               "for one player on the Players page."))
 CFG_SCOPE(net_allow_player_cheats, Server)
 CFG_PLACE(net_allow_player_cheats, Settings)
-CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify | kRowGrantsCheats)
 CFG_LABEL(net_allow_player_cheats, L10N_MARK("Let players use cheats"))
 CFG_INT(voice_jitter_threshold, "voice.jitter_threshold", "voice", 3, 0, 60, nullptr,
     "Jitter buffer: late-packet tolerance in frames before a reset.")

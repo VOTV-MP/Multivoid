@@ -1,5 +1,5 @@
-// coop/bug_report/report_bundle.h -- the bug-report bundle: a zip of the logs, the ini's report
-// form and the player's own words, redacted on the way in, written next to the game as
+// coop/bug_report/report_bundle.h -- the bug-report bundle: a zip of the logs, the ini's report form, the player's own
+// words and where he stands, redacted on the way in, written next to the game as
 // <game folder>\multivoid_reports\report-<UTC yyyymmdd-hhmmss>.zip. Nothing is sent.
 //
 // Request is called from any thread; the part that reads game state runs on the game thread, the

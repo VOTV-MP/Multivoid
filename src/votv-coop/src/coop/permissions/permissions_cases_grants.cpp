@@ -26,12 +26,19 @@ void RunCheatRightsCases(CheckSink& sink) {
         {Row::Yes, true, true, true},     {Row::Yes, false, true, true},
         {Row::No, true, false, false},    {Row::No, false, false, false},
     };
-    bool unset = true, allowed = true, denied = true, owner = true, oneOutside = true;
+    bool unset = true, allowed = true, denied = true, owner = true, oneOutside = true, off = true;
     for (const Unset& c : kUnset) {
-        const G::CheatRights u = G::DecideCheatRights(false, Own::Unset, c.row, c.sandbox);
-        const G::CheatRights a = G::DecideCheatRights(false, Own::Allowed, c.row, c.sandbox);
-        const G::CheatRights d = G::DecideCheatRights(false, Own::Denied, c.row, c.sandbox);
-        const G::CheatRights o = G::DecideCheatRights(true, Own::Denied, c.row, c.sandbox);
+        const G::CheatRights u = G::DecideCheatRights(true, false, Own::Unset, c.row, c.sandbox);
+        const G::CheatRights a = G::DecideCheatRights(true, false, Own::Allowed, c.row, c.sandbox);
+        const G::CheatRights d = G::DecideCheatRights(true, false, Own::Denied, c.row, c.sandbox);
+        const G::CheatRights o = G::DecideCheatRights(true, true, Own::Denied, c.row, c.sandbox);
+        // With net.cheats off: no cheat tools for anyone, the menu only as far as the same player has it on, in a Sandbox.
+        const struct { bool owner; Own own; G::CheatRights on; } kWho[] = {
+            {false, Own::Unset, u}, {false, Own::Allowed, a}, {false, Own::Denied, d}, {true, Own::Denied, o}};
+        for (const auto& w : kWho) {
+            const G::CheatRights x = G::DecideCheatRights(false, w.owner, w.own, c.row, c.sandbox);
+            off = off && !x.cheats && x.sandboxMenu == (c.sandbox && w.on.sandboxMenu);
+        }
         unset = unset && u.sandboxMenu == c.menu && u.cheats == c.cheats;
         allowed = allowed && a.sandboxMenu && a.cheats;
         denied = denied && !d.sandboxMenu && !d.cheats;
@@ -45,6 +52,7 @@ void RunCheatRightsCases(CheckSink& sink) {
     sink.Check(denied, "grants: a player the host refused has neither cheats right, whatever the row and the world");
     sink.Check(owner, "grants: the host has both cheats rights whatever is set");
     sink.Check(oneOutside, "grants: outside a Sandbox world the two cheats rights are one");
+    sink.Check(off, "grants: with net.cheats off nobody has the cheat tools, and the menu stands in a Sandbox world alone");
     sink.Check(G::CheatRowOfToken("yes") == Row::Yes && G::CheatRowOfToken("by_mode") == Row::ByMode &&
                    G::CheatRowOfToken("no") == Row::No && G::CheatRowOfToken("1") == Row::No &&
                    G::CheatRowOfToken("") == Row::No,

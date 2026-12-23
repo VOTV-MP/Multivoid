@@ -3,6 +3,7 @@
 #include "coop/dev/set_clock.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "ue_wrap/world/daynightcycle.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -79,6 +80,10 @@ bool ReadCurrent(int& hourOut, int& minuteOut, int& dayOut, float& sunFracOut) {
 }
 
 void SetClock(int day, int hour, int minute) {
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("the clock set");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("set_clock: SetClock REFUSED -- dev features are disabled while connected as a client");
         return;
@@ -124,6 +129,7 @@ void SetClock(int day, int hour, int minute) {
     });
 }
 
+// A drill's door alone, so net.cheats is not asked here: no player path calls it or SetTimeFraction.
 bool ApplyTimeFraction(float frac) {
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("set_clock: SetTimeFraction REFUSED -- dev features disabled while a client");

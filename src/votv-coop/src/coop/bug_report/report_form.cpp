@@ -35,9 +35,9 @@ const char* ValidateForm(const Form& f) {
     return nullptr;
 }
 
-std::string ReportText(const Form& f) {
+std::string ReportText(const Form& f, const std::string& position) {
     return "What happened:\n" + f.happened + "\n\nWhat you expected:\n" + f.expected +
-           "\n\nContact: " + f.contact + "\n";
+           "\n\nContact: " + f.contact + "\nPosition: " + position + "\n";
 }
 
 bool IsReadableLogFormat(std::string_view line2) {

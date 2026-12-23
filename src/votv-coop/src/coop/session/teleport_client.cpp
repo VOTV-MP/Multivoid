@@ -1,5 +1,6 @@
 #include "coop/session/teleport_client.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_passenger.h"
@@ -225,6 +226,10 @@ void TeleportClientsToHost() {
     // Sender-gates to Role::Host only -- on a client this is a no-op (per scope:
     // "teleport clients to the host when the host triggers it"). The snapshot runs
     // on the game thread; the client applies on receive.
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("bringing everyone to the host");
+        return;
+    }
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) {
         UE_LOGI("teleport_client: ignored -- this action is host-only (local role is not Host)");

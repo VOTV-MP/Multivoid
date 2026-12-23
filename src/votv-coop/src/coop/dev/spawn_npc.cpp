@@ -3,6 +3,7 @@
 #include "coop/dev/spawn_npc.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/creatures/npc_sync.h"
 #include "coop/player/players_registry.h"
@@ -163,6 +164,10 @@ void PostSpawnKerfur() {
     // pipeline never registers it) -- a ghost entity + a cheat (coop::dev_gate).
     // Gating here covers both entries: the Tools window's button and the autonomous
     // file trigger.
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("the creature spawn");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("spawn_npc: REFUSED -- dev features are disabled while connected as a client");
         return;
@@ -181,6 +186,10 @@ void PostSpawnKerfur() {
 // EntitySpawn -> the client mirrors it. Client-locked (dev_gate); game thread.
 // className is a static string-literal constant (sdk_profile) -> safe to capture.
 void PostSpawnClass(const wchar_t* className) {
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("the creature spawn");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("spawn_npc: REFUSED -- dev features are disabled while connected as a client");
         return;
@@ -212,6 +221,7 @@ DWORD WINAPI FileTriggerThread(LPVOID) {
 
 }  // namespace
 
+// A drill's door alone, so net.cheats is not asked here: no player path calls it.
 void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at) {
     ue_wrap::FTransform xform{};
     xform.TX = at.X;
@@ -234,6 +244,10 @@ void SpawnEyer()        { PostSpawnClass(L"eyer_C"); }
 void SpawnKillerWispOnClient() {
     // Killer Wisp cross-peer-kill test: spawn the wisp ON the first client puppet so it
     // grabs the PUPPET (routes the kill to that client) rather than the host. Host-side only.
+    if (!coop::cheats::world_cheats::On()) {
+        coop::cheats::world_cheats::Refuse("the killer wisp on a client");
+        return;
+    }
     if (!coop::dev_gate::Allowed()) {
         UE_LOGW("spawn_npc: REFUSED -- dev features are disabled while connected as a client");
         return;

@@ -35,6 +35,10 @@ struct Rec {
     std::vector<coop::permissions::Action> logged;
     int sets = 0;
     int resets = 0;
+    int sessionSets = 0;
+    int sessionResets = 0;
+    // The text the host's own install gives the row, as the fake answers it.
+    std::string own;
     std::string setKey;
     std::string setValue;
     std::string resetKey;
@@ -74,7 +78,21 @@ struct Fakes {
         R().changed = true;
         return R().result;
     }
+    static SetResult SetForSession(const reg_ns::Row* row, const char* value) {
+        R().sessionSets++;
+        R().setKey = row->key;
+        R().setValue = value;
+        R().changed = true;
+        return SetResult::HeldNotSaved;
+    }
+    static SetResult ResetForSession(const reg_ns::Row* row) {
+        R().sessionResets++;
+        R().resetKey = row->key;
+        R().changed = true;
+        return SetResult::HeldNotSaved;
+    }
     static std::string Current(const reg_ns::Row*) { return R().changed ? R().after : R().before; }
+    static std::string Own(const reg_ns::Row*) { return R().own; }
     static void Log(const coop::permissions::Action& a) { R().logged.push_back(a); }
     static Ports MakePorts() {
         Ports p;
@@ -83,6 +101,9 @@ struct Fakes {
         p.valid = &Valid;
         p.set = &Set;
         p.reset = &Reset;
+        p.setForSession = &SetForSession;
+        p.resetForSession = &ResetForSession;
+        p.own = &Own;
         p.current = &Current;
         p.log = &Log;
         return p;
@@ -107,12 +128,13 @@ bool Said(const DispatchResult& r, const char* line) {
 template <int Id>
 DispatchResult RunAs(const Registry& reg, const char* line, SetResult result, const char* after = "",
                      const char* before = "", const Caller& caller = Caller{0, 0, true},
-                     const reg_ns::Row* found = nullptr) {
+                     const reg_ns::Row* found = nullptr, const char* own = "") {
     Fakes<Id>::R() = Rec{};
     Fakes<Id>::R().result = result;
     Fakes<Id>::R().after = after;
     Fakes<Id>::R().before = before;
     Fakes<Id>::R().found = found;
+    Fakes<Id>::R().own = own;
     return Dispatch(reg, caller, line, {}, PolicyWith(&AllowAll));
 }
 
@@ -183,10 +205,11 @@ void SetCases(Checker& check, const Registry& reg, bool breakActionLog) {
                "voice.distance_cm was not changed.") &&
               F::R().sets == 1,
           "settings: /set answers a set the setter refused");
-    check(Said(RunAs<1>(reg, "set voice.distance_cm 1 2", SetResult::Saved, "1 2"),
-               "voice.distance_cm is now 1 2.") &&
-              F::R().setValue == "1 2",
-          "settings: /set passes the raw remainder of the line as the value");
+    check(Said(RunAs<1>(reg, "set net.description two words", SetResult::Saved, "two words", "", Caller{0, 0, true},
+                        reg_ns::rows::net_description.row),
+               "net.description is now two words.") &&
+              F::R().setValue == "two words",
+          "settings: /set passes the raw remainder of the line as a string row's value");
     {
         Fakes<1>::R() = Rec{};
         F::R().validOk = false;
@@ -261,6 +284,121 @@ void RefusalCases(Checker& check, const Registry& reg) {
     check(F::R().logged.empty(), "settings action log: /reset of a credential row records nothing");
 }
 
+// A value the row reads as something other than its default, so a set of it is a change.
+std::string OtherValue(const reg_ns::Row* row) {
+    switch (row->kind) {
+        case reg_ns::Kind::Flag: return row->defB ? "0" : "1";
+        case reg_ns::Kind::Int: {
+            const long lo = static_cast<long>(row->lo);
+            return std::to_string(row->defI == lo ? lo + 1 : lo);
+        }
+        case reg_ns::Kind::Float: return std::to_string(row->defF + 1.0f);
+        case reg_ns::Kind::Enum: {
+            const std::string tokens = row->tokens;
+            const std::string first = tokens.substr(0, tokens.find('|'));
+            if (!row->defS || first != row->defS) return first;
+            const size_t from = first.size() + 1;
+            return tokens.substr(from, tokens.find('|', from) - from);
+        }
+        default: return "x";
+    }
+}
+
+// Who changes what, over the real table: a guest holding the node changes a row declared Server that grants no cheats,
+// and nothing else, through the session's setters alone; the operator changes every server row through the file's. The
+// two cheat rows are named here, not read from their flag.
+void CallerRowCases(Checker& check, const Registry& reg) {
+    using F = Fakes<1>;
+    const Caller guest{1, 7, false};
+    const Caller host{0, 0, true};
+    size_t count = 0;
+    const reg_ns::Row* rows = reg_ns::Rows(count);
+    int rules = 0, hosts = 0, cheats = 0;
+    bool rulesPass = true, hostsRefused = true, cheatsRefused = true, operatorPasses = true;
+    for (size_t i = 0; i < count; ++i) {
+        const reg_ns::Row* row = &rows[i];
+        if (!reg_ns::IsServerScope(row) || reg_ns::IsCredentialKey(row->key)) continue;
+        reg_ns::RowScope scope = reg_ns::RowScope::Dev;
+        reg_ns::ScopeOf(row, scope);
+        const bool cheat = row == reg_ns::rows::net_cheats.row || row == reg_ns::rows::net_allow_player_cheats.row;
+        const bool open = !cheat && scope == reg_ns::RowScope::Server;
+        const std::string key = row->key;
+        const std::string refusal = "Only the host can change " + key + ".";
+        bool ran = true, refused = true;
+        const std::string value = OtherValue(row);
+        // A set finds the default in force; a reset finds `value` in force over a file that gives the default.
+        for (const bool reset : {false, true}) {
+            const std::string line = reset ? "reset " + key : "set " + key + " " + value;
+            const char* after = reset ? "" : value.c_str();
+            const char* before = reset ? value.c_str() : "";
+            const DispatchResult g = RunAs<1>(reg, line.c_str(), SetResult::Saved, after, before, guest, row);
+            const int file = F::R().sets + F::R().resets;
+            const int session = F::R().sessionSets + F::R().sessionResets;
+            ran = ran && session == 1 && file == 0;
+            refused = refused && session == 0 && file == 0 && F::R().logged.empty() && Said(g, refusal.c_str());
+            RunAs<1>(reg, line.c_str(), SetResult::Saved, after, before, host, row);
+            operatorPasses = operatorPasses && F::R().sets + F::R().resets == 1 &&
+                             F::R().sessionSets + F::R().sessionResets == 0;
+        }
+        if (cheat) {
+            ++cheats;
+            cheatsRefused = cheatsRefused && refused;
+        } else if (open) {
+            ++rules;
+            rulesPass = rulesPass && ran;
+        } else {
+            ++hosts;
+            hostsRefused = hostsRefused && refused;
+        }
+    }
+    check(rules > 0 && rulesPass, "settings: a guest holding the node sets and resets every co-op rule");
+    check(hosts > 0 && hostsRefused, "settings: a guest holding the node changes no host setting, by /set or /reset");
+    check(cheats == 2 && cheatsRefused, "settings: a guest holding the node changes neither cheat row, by /set or /reset");
+    check(!reg_ns::rows::net_cheats.row->defB, "settings: net.cheats is off by default");
+    check(operatorPasses, "settings: the operator sets and resets every server row");
+}
+
+// What a guest changes and what a value equal to the one in force does, on the voice range (a Server row), and the
+// parsed value a typed row is given.
+void GuestValueCases(Checker& check, const Registry& reg) {
+    using F = Fakes<1>;
+    const Caller guest{1, 7, false};
+    const Caller host{0, 0, true};
+    DispatchResult r = RunAs<1>(reg, "set voice.distance_cm 6000", SetResult::Saved, "6000", "4800", guest, nullptr,
+                                "4800");
+    check(Said(r, "voice.distance_cm is now 6000.") && F::R().sessionSets == 1 && F::R().sets == 0 &&
+              F::R().logged.size() == 1,
+          "settings: a guest's /set holds for this game and never reaches the file's setter");
+    r = RunAs<1>(reg, "reset voice.distance_cm", SetResult::Saved, "4800", "6000", guest, nullptr, "4800");
+    check(Said(r, "voice.distance_cm is back to 4800.") && F::R().sessionResets == 1 && F::R().resets == 0,
+          "settings: a guest's /reset takes the row back to the file's value, not through the file's resetter");
+    r = RunAs<1>(reg, "set voice.distance_cm 6000.0", SetResult::Saved, "6000", "6000", guest, nullptr, "4800");
+    check(Said(r, "voice.distance_cm is now 6000.") && F::R().sessionSets == 0 && F::R().sets == 0 &&
+              F::R().logged.empty(),
+          "settings: a guest's /set of the value in force changes and records nothing");
+    r = RunAs<1>(reg, "reset voice.distance_cm", SetResult::Saved, "4800", "4800", guest, nullptr, "4800");
+    check(Said(r, "voice.distance_cm is back to 4800.") && F::R().sessionResets == 0 && F::R().resets == 0 &&
+              F::R().logged.empty(),
+          "settings: a guest's /reset of a row already at the file's value changes and records nothing");
+    RunAs<1>(reg, "set voice.distance_cm 6000", SetResult::Saved, "6000", "6000", host, nullptr, "4800");
+    check(F::R().sets == 1 && F::R().sessionSets == 0,
+          "settings: the operator's /set of a value held for this game alone writes his file");
+    r = RunAs<1>(reg, "set voice.distance_cm 6000", SetResult::Saved, "6000", "6000", host, nullptr, "6000");
+    check(Said(r, "voice.distance_cm is now 6000.") && F::R().sets == 0 && F::R().logged.empty(),
+          "settings: the operator's /set of the value in force and in his file writes nothing");
+
+    const reg_ns::Row* sleep = reg_ns::rows::world_sleep_speedup.row;
+    for (const Caller& caller : {guest, host}) {
+        r = RunAs<1>(reg, "set world.sleep_speedup never ;any text", SetResult::Saved, "never", "everyone", caller,
+                     sleep);
+        check(F::R().setValue == "never" && Said(r, "world.sleep_speedup is now never.") &&
+                  F::R().logged.size() == 1 && F::R().logged[0].description == "/set world.sleep_speedup never",
+              "settings: a typed row is given, told and recorded as the parsed value, never the typed text");
+    }
+    RunAs<1>(reg, "set world.backrooms off", SetResult::Saved, "0", "1", host, reg_ns::rows::world_backrooms.row);
+    check(F::R().setValue == "0", "settings: a flag is given as 0 or 1");
+}
+
 }  // namespace
 
 void SettingsCases(Checker& check) {
@@ -286,6 +424,8 @@ void SettingsCases(Checker& check) {
     SetCases(check, reg, breakActionLog);
     ResetCases(check, reg);
     RefusalCases(check, reg);
+    CallerRowCases(check, reg);
+    GuestValueCases(check, reg);
 
     {
         Fakes<1>::R() = Rec{};

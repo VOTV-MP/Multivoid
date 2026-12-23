@@ -135,6 +135,7 @@ bool TeleportPair(Context& ctx, const PlayerView** named, const PlayerView** cal
 Handler TpHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        if (!p.cheatsOn()) { ctx.Reply(std::string(kCheatsOff)); return; }
         const PlayerView *v = nullptr, *caller = nullptr;
         if (!TeleportPair(ctx, &v, &caller)) return;
         const ModResult r = p.teleport(EndOf(*caller), EndOf(*v));
@@ -153,7 +154,8 @@ Handler TpHandler(const Ports& p) {
     };
 }
 
-// /tphere: the player named comes to the caller, and is told who brought them.
+// /tphere: the player named comes to the caller. They are told who brought them, and every other player reads of it,
+// as anyone moved by another is never moved silently.
 Handler TphereHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
@@ -167,6 +169,13 @@ Handler TphereHandler(const Ports& p) {
                 to.slot = v->slot;
                 to.generation = v->generation;
                 p.notify(to, caller->nick + " brought you to them.");
+                for (const PlayerView& other : ctx.players) {
+                    if (other.slot == v->slot || other.slot == caller->slot) continue;
+                    Caller also;
+                    also.slot = other.slot;
+                    also.generation = other.generation;
+                    p.notify(also, caller->nick + " brought " + v->nick + " to them.");
+                }
                 Record(p.log, ctx, v->playerId, v->nick, "/tphere " + IdOrUnproved(v->playerId));
                 break;
             }

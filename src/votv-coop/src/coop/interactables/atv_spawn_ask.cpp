@@ -4,6 +4,7 @@
 
 #include "coop/cheats/cheat_rights.h"   // SenderMayUseMenu
 #include "coop/cheats/menu_click.h"     // the row the menu takes, and whether it is a vehicle
+#include "coop/cheats/world_cheats.h"   // the refusal's log says when the switch is why
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/intent_bucket.h"
@@ -222,7 +223,9 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
         hint = l10n::T("Wait a moment before placing another.");
     } else if (!HostCheatCheckOff() && !coop::cheats::rights::SenderMayUseMenu(session, static_cast<uint8_t>(slot))) {
         ++g_refusedCheat;
-        why = "the host has not given it the Sandbox menu";
+        // With net.cheats off the right itself is false outside a Sandbox game (coop/permissions/grants_core).
+        why = coop::cheats::world_cheats::On() ? "the host has not given it the Sandbox menu"
+                                               : "cheats are off and the host has not given it the Sandbox menu";
         hint = l10n::T("The host has not given you the Sandbox menu.");
     } else if (!Finite(p)) {
         why = "the place is not finite";

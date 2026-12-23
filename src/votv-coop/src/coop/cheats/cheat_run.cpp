@@ -3,6 +3,7 @@
 #include "coop/cheats/cheat_run.h"
 
 #include "coop/cheats/item_spawn.h"
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/event_trigger.h"
@@ -131,6 +132,11 @@ Outcome RunEvent(const Request& r, int senderSlot) {
 
 Outcome Run(const Request& r, int senderSlot) {
     UE_ASSERT_GAME_THREAD("cheat_run::Run");
+    // The host's own run. A guest's request is judged where it arrives, by his rights, which ask the switch.
+    if (senderSlot == 0 && !world_cheats::On()) {
+        world_cheats::Refuse("the host's own cheat");
+        return Done(CheatReason::Off);
+    }
     switch (r.op) {
         case CheatOp::SpawnItem: return RunSpawn(r, senderSlot);
         case CheatOp::Points:    return RunPoints(r, senderSlot);

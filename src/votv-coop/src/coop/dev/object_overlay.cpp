@@ -2,6 +2,7 @@
 
 #include "coop/dev/object_overlay.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/element/registry.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -495,7 +496,9 @@ const Snapshot& Current() { return g_snap; }
 
 bool IsEnabled() {
     static const bool sMaster = CF::MasterEnabled();
-    return g_rows.on && sMaster && coop::session::local_grants::Has(coop::permissions::grants::Projected::Overlay);
+    // The rows keep what the ini says; they draw only with cheats and the developer keys on, and the node granted.
+    return g_rows.on && sMaster && coop::cheats::world_cheats::Developer() &&
+           coop::session::local_grants::Has(coop::permissions::grants::Projected::Overlay);
 }
 
 }  // namespace coop::dev::object_overlay

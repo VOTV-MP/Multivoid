@@ -3,6 +3,7 @@
 #include "coop/dev/event_trigger.h"
 
 #include "coop/dev/dev_gate.h"
+#include "coop/cheats/world_cheats.h"
 #include "l10n/mark.h"
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/core/call.h"
@@ -191,6 +192,10 @@ const std::vector<EventInfo>& Events() {
 }
 
 bool Trigger(const EventInfo& ev) {
+    if (!::coop::cheats::world_cheats::On()) {
+        ::coop::cheats::world_cheats::Refuse("the event");
+        return false;
+    }
     if (!::coop::dev_gate::Allowed()) {
         UE_LOGW("event_trigger: REFUSED -- dev features are disabled while connected as a client");
         return false;

@@ -55,8 +55,10 @@ struct CheatRights {
 };
 
 // The whole table. The owner has both. A player's own answer wins over the row. Without one, Yes gives both in every
-// world, No neither, and ByMode the Sandbox menu alone, in a Sandbox world.
-CheatRights DecideCheatRights(bool owner, OwnAnswer own, CheatRow row, bool sandboxWorld);
+// world, No neither, and ByMode the Sandbox menu alone, in a Sandbox world. `on` is net.cheats, asked first: off, nobody,
+// the owner included, has the cheat tools, and the Sandbox menu stands only as the game itself gives it, in a Sandbox
+// world.
+CheatRights DecideCheatRights(bool on, bool owner, OwnAnswer own, CheatRow row, bool sandboxWorld);
 
 // The serial in the high half, the bits in the low half: one word is one atomic store, so a reader
 // never pairs one session's serial with another's bits.

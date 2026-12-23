@@ -40,6 +40,8 @@ struct Ports {
     bool (*stillMay)(const mod::cremate::ReplySeat& caller) = nullptr;
     // A running hosted session: the verbs act only inside one.
     bool (*hosted)() = nullptr;
+    // net.cheats: /tp asks it before it looks for anyone.
+    bool (*cheatsOn)() = nullptr;
     // The banned ids that start with a prefix of an id.
     std::vector<std::string> (*idsWithPrefix)(std::string_view hexPrefix) = nullptr;
     // The nick a seen-players record holds for an id, to name an offline target in the reply;

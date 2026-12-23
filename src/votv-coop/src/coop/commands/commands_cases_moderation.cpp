@@ -37,6 +37,7 @@ std::string Repeat(const char* s, int times) {
 // What one set of fake ports received and what it answers.
 struct Rec {
     bool hosted = true;
+    bool cheatsOn = true;
     ModResult result = ModResult::Done;
     int calls = 0;
     std::string verb;
@@ -92,6 +93,7 @@ struct Fakes {
     }
     static bool StillMay(const coop::moderation::cremate::ReplySeat&) { return true; }
     static bool Hosted() { return R().hosted; }
+    static bool CheatsOn() { return R().cheatsOn; }
     static std::vector<std::string> IdsWithPrefix(std::string_view prefix) {
         R().prefixAsked = std::string(prefix);
         return R().prefixIds;
@@ -113,6 +115,7 @@ struct Fakes {
         p.cremate = &Cremate;
         p.stillMay = &StillMay;
         p.hosted = &Hosted;
+        p.cheatsOn = &CheatsOn;
         p.idsWithPrefix = &IdsWithPrefix;
         p.recordNick = &RecordNick;
         p.notify = &Notify;
@@ -458,6 +461,10 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
     check(Said(Run<1>(reg, console, "tp Bob"), "Teleported you to Bob.") &&
               EndIs(F::R().subject, 0, 1, 0) && EndIs(F::R().dest, 1, 2, 7),
           "moderation: the operator's /tp builds the host's end as the subject");
+    F::R() = Rec{};
+    F::R().cheatsOn = false;
+    check(Said(Dispatch(reg, bob, "tp Dee", Seated(), MakePolicy()), "Cheats are off in this game.") && F::R().calls == 0,
+          "moderation: /tp with net.cheats off moves nobody and says so");
     for (const char* line : {"goto Dee", "tele Dee", "teleport Dee", "tp2p Dee"})
         check(Said(Run<1>(reg, bob, line), "Teleported you to Dee.") && F::R().calls == 1,
               "moderation: /tp answers to goto, tele, teleport and tp2p");
@@ -507,12 +514,16 @@ void TpCases(Checker& check, const Registry& reg, const Caller& console, const C
           "moderation: /tp names a result it does not map");
 
     check(Said(Run<1>(reg, console, "tphere Dee"), "Teleported Dee to you.") &&
-              F::R().told == std::vector<Told>{{3, "Host brought you to them."}} &&
-              F::R().toldGeneration == std::vector<uint32_t>{4},
-          "moderation: /tphere tells the moved player who brought them, at their generation");
+              F::R().told == std::vector<Told>{{3, "Host brought you to them."},
+                                               {1, "Host brought Dee to them."},
+                                               {2, "Host brought Dee to them."}} &&
+              F::R().toldGeneration == std::vector<uint32_t>{4, 7, 9},
+          "moderation: /tphere tells the moved player who brought them, and every other player, at their generations");
     check(Said(Run<1>(reg, bob, "tphere Dee"), "Teleported Dee to you.") &&
               EndIs(F::R().subject, 3, 6, 4) && EndIs(F::R().dest, 1, 2, 7) &&
-              F::R().told == std::vector<Told>{{3, "Bob brought you to them."}},
+              F::R().told == std::vector<Told>{{3, "Bob brought you to them."},
+                                               {0, "Bob brought Dee to them."},
+                                               {2, "Bob brought Dee to them."}},
           "moderation: a client's /tphere brings the player to the client's end");
     check(Said(RunAs<1>(reg, console, "tphere Dee", ModResult::Gone), "Dee already left.") &&
               F::R().told.empty(),

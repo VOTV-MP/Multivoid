@@ -2,6 +2,7 @@
 
 #include "coop/cheats/cheat_rights.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
@@ -22,6 +23,7 @@ namespace PH = coop::permissions::host;
 // also answers for a flying player.
 std::atomic<bool> g_sandbox{false};
 std::atomic<bool> g_rowMoved{true};
+std::atomic<bool> g_on{false};   // net.cheats as the last Moved() read it
 std::atomic<coop::net::Session*> g_session{nullptr};
 uint32_t g_moves = 0;   // the passes on which Moved() answered true (game thread)
 
@@ -61,11 +63,13 @@ G::OwnAnswer PageEntryOf(const std::string& id) {
 }
 
 G::CheatRights Decide(const std::string& id, bool owner, bool askNode) {
+    const bool on = world_cheats::On();
+    const bool sandbox = g_sandbox.load(std::memory_order_acquire);
     // The host is answered before any entry is read: neither the setting nor a group's deny binds him.
-    if (owner) return G::DecideCheatRights(true, G::OwnAnswer::Unset, G::CheatRow::No, false);
+    if (owner) return G::DecideCheatRights(on, true, G::OwnAnswer::Unset, G::CheatRow::No, sandbox);
     if (id.empty()) return {};
     const G::OwnAnswer own = askNode ? OwnAnswerOf(id) : G::OwnAnswer::Unset;
-    return G::DecideCheatRights(false, own, Row(), g_sandbox.load(std::memory_order_acquire));
+    return G::DecideCheatRights(on, false, own, Row(), sandbox);
 }
 
 G::CheatRights OfSender(const coop::net::Session& s, uint8_t slot) {
@@ -88,8 +92,9 @@ bool ReadPlayerRight(int slot, PlayerRight& out) {
     const G::CheatRow row = Row();
     const bool sandbox = g_sandbox.load(std::memory_order_acquire);
     out.entry = PageEntryOf(id);
-    out.ofEntry = G::DecideCheatRights(false, out.entry, row, sandbox);
-    out.inForce = G::DecideCheatRights(false, OwnAnswerOf(id), row, sandbox);
+    const bool on = world_cheats::On();
+    out.ofEntry = G::DecideCheatRights(on, false, out.entry, row, sandbox);
+    out.inForce = G::DecideCheatRights(on, false, OwnAnswerOf(id), row, sandbox);
     return true;
 }
 
@@ -110,8 +115,10 @@ bool Moved() {
     const bool sandbox = ue_wrap::game_mode::ReadLocal() == ue_wrap::game_mode::kSandbox;
     const bool modeMoved = g_sandbox.exchange(sandbox, std::memory_order_acq_rel) != sandbox;
     const bool rowMoved = g_rowMoved.exchange(false, std::memory_order_acq_rel);
-    if (modeMoved || rowMoved) ++g_moves;
-    return modeMoved || rowMoved;
+    const bool on = world_cheats::On();
+    const bool onMoved = g_on.exchange(on, std::memory_order_acq_rel) != on;
+    if (modeMoved || rowMoved || onMoved) ++g_moves;
+    return modeMoved || rowMoved || onMoved;
 }
 
 uint32_t Moves() { return g_moves; }

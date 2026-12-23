@@ -85,8 +85,8 @@ inline constexpr size_t kHappenedMinChars = 20, kFieldMaxBytes = 4000, kContactM
 // nullptr = the form is fine; else the sentence the window shows.
 const char* ValidateForm(const Form& f);
 
-// The report.txt body.
-std::string ReportText(const Form& f);
+// The report.txt body. `position` is where the player stood when the report was asked for, as one line says it.
+std::string ReportText(const Form& f, const std::string& position);
 
 // line 2 of a log, a trailing '\r' removed, is what this build writes there
 // (ue_wrap::log::kLogFormatLine): the marks in an older log cannot be trusted.

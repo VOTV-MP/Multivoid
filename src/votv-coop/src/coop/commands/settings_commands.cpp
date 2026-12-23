@@ -21,7 +21,15 @@ std::string NotChangedHere(const char* key) {
     return std::string(key) + " holds a credential; it is not set by a command.";
 }
 
-// The row the first argument names, or null with the reply already made.
+// What a caller who is not the operator may change: a rule of the game (a row declared Server), never one that opens
+// cheats. The host's own settings are the operator's.
+bool OpenToGuests(const config_registry::Row* row) {
+    config_registry::RowScope scope{};
+    return config_registry::ScopeOf(row, scope) && scope == config_registry::RowScope::Server &&
+           (config_registry::RowFlags(row) & config_registry::kRowGrantsCheats) == 0;
+}
+
+// The row the first argument names, when this caller may change it; else null with the reply already made.
 const config_registry::Row* NamedRow(const Ports& p, Context& ctx) {
     const std::string& word = ctx.texts[0];
     if (const char* credential = p.credentialKey(word)) {
@@ -29,7 +37,14 @@ const config_registry::Row* NamedRow(const Ports& p, Context& ctx) {
         return nullptr;
     }
     const config_registry::Row* row = p.findServerRow(word);
-    if (row == nullptr) ctx.Reply("No server setting is named " + word + ".");
+    if (row == nullptr) {
+        ctx.Reply("No server setting is named " + word + ".");
+        return nullptr;
+    }
+    if (!ctx.caller.isOperator && !OpenToGuests(row)) {
+        ctx.Reply("Only the host can change " + std::string(row->key) + ".");
+        return nullptr;
+    }
     return row;
 }
 
@@ -47,54 +62,58 @@ void Record(const Ports& p, const Context& ctx, const config_registry::Row* row,
     p.log(a);
 }
 
+// The value as the row reads it, which is what is kept, sent and printed: no byte a caller typed past a typed row's
+// value reaches the file, the wire or a log. A string row's bytes are its value.
+std::string Parsed(const config_registry::Row* row, const std::string& text) {
+    return config::ResolvedText(*row, text);
+}
+
+// The operator writes his file; any other caller changes this game's value alone.
 Handler SetHandler(const Ports& p) {
     return [p](Context& ctx) {
         const config_registry::Row* row = NamedRow(p, ctx);
         if (row == nullptr) return;
-        const std::string& value = ctx.texts[1];
         std::string why;
-        if (!p.valid(row, value, &why)) { ctx.Reply(std::string(row->key) + ": " + why); return; }
-        const std::string before = p.current(row);
-        switch (p.set(row, value.c_str())) {
-            case SetResult::Saved: {
-                const std::string after = p.current(row);
-                ctx.Reply(std::string(row->key) + " is now " + after + ".");
-                if (after != before) Record(p, ctx, row, "/set " + std::string(row->key) + " " + after);
-                break;
-            }
-            case SetResult::HeldNotSaved: {
-                const std::string after = p.current(row);
-                ctx.Reply(std::string(row->key) + " is now " + after +
-                          " for this game; the settings file could not be written.");
-                if (after != before) Record(p, ctx, row, "/set " + std::string(row->key) + " " + after);
-                break;
-            }
-            case SetResult::Refused: ctx.Reply(std::string(row->key) + " was not changed."); break;
+        if (!p.valid(row, ctx.texts[1], &why)) { ctx.Reply(std::string(row->key) + ": " + why); return; }
+        const std::string value = Parsed(row, ctx.texts[1]);
+        const std::string before = Parsed(row, p.current(row));
+        const bool op = ctx.caller.isOperator;
+        // A guest's value equal to the one in force changes nothing. The operator's changes nothing only where his own file
+        // gives it too; otherwise it is written, and a value a guest set for this game alone ends with it.
+        if (value == before && (!op || value == Parsed(row, p.own(row)))) {
+            ctx.Reply(std::string(row->key) + " is now " + value + ".");
+            return;
         }
+        const SetResult result = op ? p.set(row, value.c_str()) : p.setForSession(row, value.c_str());
+        if (result == SetResult::Refused) { ctx.Reply(std::string(row->key) + " was not changed."); return; }
+        const std::string after = Parsed(row, p.current(row));
+        const bool unwritten = op && result == SetResult::HeldNotSaved;
+        ctx.Reply(std::string(row->key) + " is now " + after +
+                  (unwritten ? " for this game; the settings file could not be written." : "."));
+        if (after != before) Record(p, ctx, row, "/set " + std::string(row->key) + " " + after);
     };
 }
 
+// The operator takes his line out of the file; any other caller takes this game's value back to what that file gives.
 Handler ResetHandler(const Ports& p) {
     return [p](Context& ctx) {
         const config_registry::Row* row = NamedRow(p, ctx);
         if (row == nullptr) return;
-        const std::string before = p.current(row);
-        switch (p.reset(row)) {
-            case SetResult::Saved: {
-                const std::string after = p.current(row);
-                ctx.Reply(std::string(row->key) + " is back to " + after + ".");
-                if (after != before) Record(p, ctx, row, "/reset " + std::string(row->key));
-                break;
-            }
-            case SetResult::HeldNotSaved: {
-                ctx.Reply(std::string(row->key) +
-                          " could not be reset: the settings file could not be written, so its "
-                          "stored value still answers.");
-                if (p.current(row) != before) Record(p, ctx, row, "/reset " + std::string(row->key));
-                break;
-            }
-            case SetResult::Refused: ctx.Reply(std::string(row->key) + " was not changed."); break;
+        const std::string before = Parsed(row, p.current(row));
+        const bool op = ctx.caller.isOperator;
+        if (!op && before == Parsed(row, p.own(row))) {
+            ctx.Reply(std::string(row->key) + " is back to " + before + ".");
+            return;
         }
+        const SetResult result = op ? p.reset(row) : p.resetForSession(row);
+        if (result == SetResult::Refused) { ctx.Reply(std::string(row->key) + " was not changed."); return; }
+        const std::string after = Parsed(row, p.current(row));
+        if (op && result == SetResult::HeldNotSaved)
+            ctx.Reply(std::string(row->key) +
+                      " could not be reset: the settings file could not be written, so its stored value still answers.");
+        else
+            ctx.Reply(std::string(row->key) + " is back to " + after + ".");
+        if (after != before) Record(p, ctx, row, "/reset " + std::string(row->key));
     };
 }
 
