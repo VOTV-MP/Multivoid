@@ -99,6 +99,7 @@ bool IsLeaveSeq(uint8_t seq) {
 struct Owed {
     std::wstring key;
     uint8_t seat = 0;
+    uint8_t seq = 0;   // the number it was first sent with: a leave tried every tick must not run the 1..255 counter around
 };
 Owed g_owed;
 
@@ -176,15 +177,15 @@ void ReleaseBody() {
 // This machine tells the host it leaves passenger seat `seat` of `key`. The host clears the row only when this slot owns it,
 // so a leave for a row that is not ours is harmless. The host's own player has no connection to itself: its leave is judged in
 // this call, the verdict has nothing to say to it, and the row change is this module's own and not news to OnSeatChange. A leave
-// the transport refuses is owed, and Tick sends it again.
-void SendLeave(const std::wstring& key, uint8_t seat) {
+// the transport refuses is owed, and Tick sends it again under the same `seq` (0: a new one).
+void SendLeave(const std::wstring& key, uint8_t seat, uint8_t seq = 0) {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     coop::net::AtvSeatPayload p{};
     WireKeyFromString(key, p.key);
     p.seat = seat;
     p.action = 0;
-    p.seq = coop::atv_sync::NextRequestSeq();
+    p.seq = seq != 0 ? seq : coop::atv_sync::NextRequestSeq();
     if (s->role() == coop::net::Role::Host) {
         coop::atv_sync::AtvEntry* const e = coop::atv_sync::FindEntryMutable(key);
         if (!e) return;   // the ATV's entry is gone, and its end cleared every row
@@ -195,7 +196,7 @@ void SendLeave(const std::wstring& key, uint8_t seat) {
             if (g_owed.seat == 0)
                 UE_LOGW("atv_passenger: the leave for seat %u of '%ls' was not sent -- owed", static_cast<unsigned>(seat),
                         key.c_str());
-            g_owed = {key, seat};
+            g_owed = {key, seat, p.seq};
             return;
         }
         NoteLeaveSeq(p.seq);
@@ -529,7 +530,7 @@ void OnAnswer(const coop::net::AtvAnswerPayload& a) {
 void Tick() {
     if (g_owed.seat == 0) return;
     const Owed owed = g_owed;   // a copy: the send writes the record
-    SendLeave(owed.key, owed.seat);
+    SendLeave(owed.key, owed.seat, owed.seq);
 }
 
 void Leave(const char* why) {
