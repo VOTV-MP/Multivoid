@@ -217,8 +217,14 @@ const char* KickFailure(ModResult r) {
     }
 }
 
+// The drill's red arm: neither question about the caller's right is asked.
+bool RightsOff() {
+    static const bool sOff = coop::config::ResolveFlag(coop::config_registry::rows::cremate_rights_off);
+    return sOff;
+}
+
 // Whether the caller may still send the target.
-bool MayStill(const Trip& t) { return !t.stillMay || t.stillMay(t.caller); }
+bool MayStill(const Trip& t) { return RightsOff() || !t.stillMay || t.stillMay(t.caller); }
 
 // Ends a trip with its one line: to the caller, then to the told seats; for a cremation, then the kick (the order is the
 // death edge, the line, the kick, so the kick lands well before the game's own revive). The trip is cleared first, so

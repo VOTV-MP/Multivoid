@@ -4,6 +4,7 @@
 
 #include "cremator_dev_support.h"  // co-located private header (src tree, not include/)
 #include "cremator_drill_g2.h"     // the G2 arms' file, and what it shares with this one
+#include "cremator_drill_rights.h"  // the cremate-rights arms' file
 
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/autotest/peer_signal.h"
@@ -765,6 +766,7 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
     if (!PS::Begin("cremator-drill")) return 0;
     // `g3`, `g3low` and `g5` run the burn arms alone; `g2*` a client's handle press; `1` runs the lever arms.
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::cremator_drill);
+    if (arm.rfind("cremate-rights", 0) == 0) { RunRights(arm == "cremate-rights-burn"); return 0; }
     if (arm.rfind("cremate", 0) == 0) {
         const bool refusal = arm == "cremate-exempt" || arm == "cremate-self" || arm == "cremate-host";
         const bool client = harness::autotest::IsClientRole();
