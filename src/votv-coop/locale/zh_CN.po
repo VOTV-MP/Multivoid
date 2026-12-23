@@ -1794,12 +1794,12 @@ msgstr "它的光束和爆炸在房主那边运行。"
 msgid "Join a game"
 msgstr "加入游戏"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Join by IP"
 msgstr "通过 IP 加入"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Join by code"
 msgstr "通过加入码加入"
@@ -2412,7 +2412,7 @@ msgstr "在线服务：服务器列表、房间列表、中继"
 msgid "Only the host sleeping"
 msgstr "仅房主睡觉"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Open Settings"
 msgstr "打开设置"
@@ -5194,6 +5194,24 @@ msgstr "你自己"
 msgctxt "button"
 msgid "Host"
 msgstr "创建游戏"
+
+#: src/ui/server_browser_actions.cpp
+#, fuzzy
+msgctxt "button"
+msgid "Join by IP"
+msgstr "通过 IP 加入"
+
+#: src/ui/server_browser_actions.cpp
+#, fuzzy
+msgctxt "button"
+msgid "Join by code"
+msgstr "通过加入码加入"
+
+#: src/ui/server_browser_actions.cpp
+#, fuzzy
+msgctxt "button"
+msgid "Open Settings"
+msgstr "打开设置"
 
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy

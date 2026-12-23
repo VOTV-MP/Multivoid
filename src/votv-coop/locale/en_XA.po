@@ -3281,6 +3281,18 @@ msgctxt "button"
 msgid "Host"
 msgstr "[[Host]]"
 
+msgctxt "button"
+msgid "Join by IP"
+msgstr "[[Join by IP]]"
+
+msgctxt "button"
+msgid "Join by code"
+msgstr "[[Join by code]]"
+
+msgctxt "button"
+msgid "Open Settings"
+msgstr "[[Open Settings]]"
+
 msgctxt "field hint"
 msgid "(none)"
 msgstr "[[(none)]]"

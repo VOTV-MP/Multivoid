@@ -1540,11 +1540,11 @@ msgstr ""
 msgid "Join a game"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgid "Join by IP"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgid "Join by code"
 msgstr ""
 
@@ -2036,7 +2036,7 @@ msgstr ""
 msgid "Only the host sleeping"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgid "Open Settings"
 msgstr ""
 
@@ -4286,6 +4286,21 @@ msgstr ""
 #: src/ui/host_session_settings_build.cpp
 msgctxt "button"
 msgid "Host"
+msgstr ""
+
+#: src/ui/server_browser_actions.cpp
+msgctxt "button"
+msgid "Join by IP"
+msgstr ""
+
+#: src/ui/server_browser_actions.cpp
+msgctxt "button"
+msgid "Join by code"
+msgstr ""
+
+#: src/ui/server_browser_actions.cpp
+msgctxt "button"
+msgid "Open Settings"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp

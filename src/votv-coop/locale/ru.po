@@ -1084,7 +1084,7 @@ msgstr "Не удалось получить новый код"
 
 #: src/coop/session/host_state.cpp
 msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
-msgstr "Не удалось добавить игру в список -- список серверов недоступен. Друзья всё равно могут воспользоваться пунктом «Подключиться по IP»."
+msgstr "Не удалось добавить игру в список -- список серверов недоступен. Друзья всё равно могут воспользоваться пунктом «По IP»."
 
 #: src/ui/server_browser_pane.cpp
 msgid "Could not load the players"
@@ -1556,11 +1556,11 @@ msgstr "Его луч и взрыв обрабатываются на хосте
 msgid "Join a game"
 msgstr "Присоединиться к игре"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgid "Join by IP"
 msgstr "Подключиться по IP"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgid "Join by code"
 msgstr "Подключиться по коду"
 
@@ -1846,7 +1846,7 @@ msgstr "Забаненных игроков нет."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "No code yet: the server list is unreachable (retrying)"
-msgstr "Кода пока нет: список серверов недоступен (идут повторные попытки)"
+msgstr "Кода нет: список серверов недоступен (повторяем)"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "No code: Online services are off"
@@ -2028,7 +2028,7 @@ msgid ""
 "\n"
 "A game you host is registered there with its address, name, version and player count. A game you hide is registered too, so that its code works, but is not listed and sends no player names. Turned off during a game, it takes effect when that game ends."
 msgstr ""
-"Вкл.: общий список игр, коды для входа, подключение через интернет без открытия порта, проверка обновлений. Выкл.: только ваша сеть, «Подключиться по IP» или VPN и ваш собственный список серверов, если он задан.\n"
+"Вкл.: общий список игр, коды для входа, подключение через интернет без открытия порта, проверка обновлений. Выкл.: только ваша сеть, «По IP» или VPN и ваш собственный список серверов, если он задан.\n"
 "\n"
 "Ваша игра регистрируется там с адресом, названием, версией и числом игроков. Скрытая игра тоже регистрируется, чтобы работал её код, но не попадает в список и не отправляет имён игроков. Если выключить во время игры, это подействует после её окончания."
 
@@ -2056,7 +2056,7 @@ msgstr "Онлайн-сервисы: список серверов, публик
 msgid "Only the host sleeping"
 msgstr "Спит только хост"
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgid "Open Settings"
 msgstr "Открыть настройки"
 
@@ -2821,7 +2821,7 @@ msgstr "Эта строка слишком длинная."
 
 #: src/ui/browser_input_screens.cpp
 msgid "That looks like a game code: use Join by code. For a computer with this name, add its port, as NAME:port."
-msgstr "Это похоже на код игры: используйте «Подключиться по коду». Если это имя компьютера, добавьте к нему порт: NAME:port."
+msgstr "Это похоже на код игры: используйте «По коду». Если это имя компьютера, добавьте к нему порт: NAME:port."
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "That player is not here."
@@ -3734,7 +3734,7 @@ msgstr "При ранении"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
-msgstr "Когда включено, Multivoid связывается со своим списком серверов (открытые игры, проверка обновлений, список благодарностей) и со своим ретранслятором (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков). Когда выключено, новые соединения не открываются: играйте в своей сети, через «Подключиться по IP» или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет соединения до конца."
+msgstr "Когда включено, Multivoid связывается со своим списком серверов (открытые игры, проверка обновлений, список благодарностей) и со своим ретранслятором (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш адрес, название и версию игры и число играющих (без имён игроков). Когда выключено, новые соединения не открываются: играйте в своей сети, через «По IP» или через VPN-сеть вроде Radmin. Уже идущая игра сохраняет соединения до конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
@@ -4316,6 +4316,21 @@ msgstr "вы сами"
 msgctxt "button"
 msgid "Host"
 msgstr "Открыть игру"
+
+#: src/ui/server_browser_actions.cpp
+msgctxt "button"
+msgid "Join by IP"
+msgstr "По IP"
+
+#: src/ui/server_browser_actions.cpp
+msgctxt "button"
+msgid "Join by code"
+msgstr "По коду"
+
+#: src/ui/server_browser_actions.cpp
+msgctxt "button"
+msgid "Open Settings"
+msgstr "Настройки"
 
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"

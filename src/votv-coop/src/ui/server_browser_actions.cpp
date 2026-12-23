@@ -112,11 +112,13 @@ bool BuildRefresh(void* strip, void* donorBtn) {
 
 bool BuildFooter(void* footer, void* donorBtn) {
     if (!footer) return false;
-    g_direct = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by IP")).c_str());
+    // A row of five: the three in the middle have the context "button", so a language can name them shorter than the windows
+    // they open, whose titles say the whole phrase.
+    g_direct = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("button", "Join by IP")).c_str());
     if (!g_direct) return false;
-    g_code = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Join by code")).c_str());
+    g_code = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("button", "Join by code")).c_str());
     if (!g_code) return false;
-    g_settings = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::T("Open Settings")).c_str());
+    g_settings = NS::BuildFooterSecondary(footer, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("button", "Open Settings")).c_str());
     if (!g_settings) return false;
     void* status = NS::BuildFooterStatus(footer);
     if (!status || !ui::server_browser_panels::BuildStatus(status)) return false;
