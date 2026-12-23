@@ -58,8 +58,8 @@ const char* VerdictOf(coop::net::WorldSaveOutcome o) {
                                           : "did not take: an event is running";
 }
 
-// HOST: one save attempt reaches every player. The line goes out Direct, past the peer-actions toggle: a save is
-// the host's word to every player, and on a client this line is the only sign of it, not one peer's action to mute.
+// HOST: one save attempt reaches every player. On a client this line is the only sign of the save, so a save that failed is a
+// Notice, which no setting hides.
 void Report(coop::net::Session& s, coop::net::WorldSaveOutcome outcome) {
     coop::net::WorldSavedPayload p{};
     CountOf(outcome, g_counts.savedOk, g_counts.savedFailed, g_counts.savedUnknown)++;
@@ -67,7 +67,7 @@ void Report(coop::net::Session& s, coop::net::WorldSaveOutcome outcome) {
     p.saveNumber = saves;
     p.outcome = static_cast<uint8_t>(outcome);
     const bool sent = s.SendReliable(coop::net::ReliableKind::WorldSaved, &p, sizeof(p));
-    coop::peer_action_feed::AnnounceDirect(0, LineFor(outcome));
+    coop::peer_action_feed::Announce(0, LineFor(outcome));
     UE_LOGI("save_notice: the host's save (#%u) %s -- WorldSaved %s", saves, VerdictOf(outcome),
             sent ? "sent" : "had no peer");
 }
@@ -140,7 +140,7 @@ void OnWorldSaved(const coop::net::WorldSavedPayload& p) {
     const auto outcome = static_cast<coop::net::WorldSaveOutcome>(p.outcome);
     CountOf(outcome, g_counts.heardOk, g_counts.heardFailed, g_counts.heardUnknown)++;
     const uint32_t heard = g_counts.heardOk + g_counts.heardFailed + g_counts.heardUnknown;
-    coop::peer_action_feed::AnnounceDirect(0, LineFor(outcome));  // Direct for the reason Report gives
+    coop::peer_action_feed::Announce(0, LineFor(outcome));
     UE_LOGI("save_notice: the host's save %s (its #%u, heard #%u)", VerdictOf(outcome), p.saveNumber, heard);
 }
 

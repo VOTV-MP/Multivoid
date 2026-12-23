@@ -210,7 +210,7 @@ sg::Verdict OnUsedPre(const sg::Call& c) {
         Clock::time_point& nextNotice = g_noticeAt[key];
         if (Clock::now() >= nextNotice) {
             nextNotice = Clock::now() + std::chrono::seconds(3);
-            coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, L"the notebook");
+            coop::peer_action_feed::Announce(holder, coop::peer_action_feed::Action::UsingDevice, L"the notebook");
             if (void* local = coop::players::Registry::Get().Local()) coop::prop_sound::PlayDenyClick(local);
             UE_LOGI("notebook_sync: a page was not added to notebook '%ls': slot %u has it open",
                     key.c_str(), static_cast<unsigned>(holder));

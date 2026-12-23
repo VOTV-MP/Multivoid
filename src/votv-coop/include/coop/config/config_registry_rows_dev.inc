@@ -242,7 +242,7 @@ CFG_ENUM(settings_drill, "settings_drill", "dev", "off", "off|nameplate|nickcolo
     "serverjoin, serverred, servercmd, servercmdred, servercmdspellred) exercise the host's voice range, each red by a designed failure. "
     "nameplate: the "
     "nameplate row to hidden (the client logs both announces). nickcolor: the nick colour to the "
-    "per-surface default. flags: the chat peer-actions flag off and the netstats flag on. "
+    "per-surface default. flags: the shared-work lines' row to off and the netstats flag on. "
     "voicemode: voice.mode to activation. voicevolume: voice.volume to 0.50. "
     "server: after the client's world is up the host sets voice.distance_cm to 6000, then resets it; "
     "the client's log shows each value arrive. serverjoin: the host sets it before any client "

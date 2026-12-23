@@ -111,8 +111,8 @@ rows are not listed one by one here.
   - Custom content: what you take of a host's pictures and printed models.
   - Voice chat: voice chat on or off, the other players' volume, talk mode, activation level, the microphone and its
     boost, the speakers, Voice range (the host's), and voices through the game's sound.
-  - Interface: popups, other players' actions, skin changes, network stats, language, the two Hide
-    rows and the chat's text size.
+  - Interface: network stats, language, the two Hide rows and the chat's text size.
+  - Messages: where each kind of system line shows (popup, chat or not at all).
   - Nameplates: the style of the plate over another player (or none at all), its parts and size, and
     whether your own name shows above your head. `[?]`
   - Help: the other mods running beside Multivoid, and a button that opens the folder with the

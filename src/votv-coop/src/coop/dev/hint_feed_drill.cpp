@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -34,7 +35,27 @@ constexpr const char* kTag = "hint_feed";
 constexpr uint64_t kRowBoundMs = 20000;
 constexpr uint64_t kClearBoundMs = 40000;
 
-enum class Step { WaitWorld, Burst, WaitBurst, Switch, WaitSwitchOff, WaitSwitchOn, Popups, WaitClear, Cap, WaitCap, Done };
+enum class Step { WaitWorld, Burst, WaitBurst, Switch, WaitChoice, WaitDefault, Popups, KindSet, KindWait, KindRow, WaitClear, Cap,
+                  WaitCap, Done };
+
+constexpr size_t kKindCount = static_cast<size_t>(HF::Kind::kCount);
+// Each kind's name and its player's row as this drill expects the wiring to read them, in the Kind's order.
+constexpr const char* kKindNames[] = {"Join",       "Leave",       "Connecting", "Skin",       "SharedWork", "HostRest",
+                                      "RuleChange", "PlayerCheat", "Refusal",    "HostNotice", "Confirm",    "Notice"};
+constexpr const CR::EnumRow* kRowOfKind[] = {
+    &CR::rows::ui_messages_joins,     &CR::rows::ui_messages_joins,       &CR::rows::ui_messages_connecting,
+    &CR::rows::ui_messages_skins,     &CR::rows::ui_messages_shared_work, &CR::rows::ui_messages_host_rest,
+    &CR::rows::ui_messages_rules,     &CR::rows::ui_messages_cheats,      &CR::rows::ui_messages_answers,
+    &CR::rows::ui_messages_answers,   &CR::rows::ui_messages_answers,     &CR::rows::ui_messages_answers};
+static_assert(std::size(kKindNames) == kKindCount && std::size(kRowOfKind) == kKindCount, "one of each per Kind");
+
+// The kinds arm's choices, the popup last: the two that need no row are judged first.
+struct Choice {
+    const char* token;
+    HF::Place   place;
+};
+constexpr Choice kChoices[] = {{"chat", HF::Place::Chat}, {"off", HF::Place::Hidden}, {"popup", HF::Place::Popup}};
+constexpr size_t kLegCount = std::size(kChoices) * kKindCount;
 
 // The cap arm's lines all start with this, so its rows are told from the rows of any other line.
 constexpr std::string_view kCapPrefix = "hint-feed-drill cap ";
@@ -46,6 +67,9 @@ Step              g_step = Step::WaitWorld;
 uint64_t          g_stepMs = 0;
 HF::Totals        g_base;
 uint64_t          g_baseSeq = 0;
+size_t            g_leg = 0;       // the kinds arm's leg: the choice is g_leg / kKindCount, the kind g_leg % kKindCount
+std::string       g_legText;       // the line the leg said
+uint64_t          g_legSeq = 0;    // the newest row when it said it
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(CR::rows::hint_feed_drill);
@@ -57,10 +81,25 @@ void Go(Step s) {
     g_stepMs = ::GetTickCount64();
 }
 
-// The two settings go back whatever the verdict says: the switch to its default (ResetValue), the game's own to on (the drill
+// The answers' row offers no way to hide them, so they have no `off` leg.
+bool IsAnswer(HF::Kind k) {
+    return k == HF::Kind::Refusal || k == HF::Kind::HostNotice || k == HF::Kind::Confirm || k == HF::Kind::Notice;
+}
+
+void ResetKindRows() {
+    for (size_t i = 0; i < kKindCount; ++i) coop::config::ResetValue(*kRowOfKind[i]);
+}
+
+bool AllPopup() {
+    for (size_t i = 0; i < kKindCount; ++i)
+        if (HF::PlaceNow(static_cast<HF::Kind>(i)) != HF::Place::Popup) return false;
+    return true;
+}
+
+// The settings go back whatever the verdict says: the rows to their default (ResetValue), the game's own to on (the drill
 // started only with it on).
 void Restore() {
-    coop::config::ResetValue(CR::rows::ui_events_as_popups);
+    ResetKindRows();
     ue_wrap::profile::SetSettingsEnablePopups(true);
 }
 
@@ -126,9 +165,9 @@ void JudgeBurst() {
 
 // An arm that sends the line to the chat: said while the settings route it there, judged at once, since the route is chosen at
 // the call: the chat feed holds it, the hint feed was given nothing.
-bool JudgeChatRoute(const char* arm, const std::string& text) {
+bool JudgeChatRoute(const char* arm, const std::string& text, HF::Kind kind) {
     const HF::Totals before = HF::Read();
-    HF::Say(text, HF::Kind::Notice);
+    HF::Say(text, kind);
     const HF::Totals after = HF::Read();
     const bool inChat = ChatHas(text);
     if (after.toChat == before.toChat + 1 && after.queued == before.queued && inChat) {
@@ -139,6 +178,72 @@ bool JudgeChatRoute(const char* arm, const std::string& text) {
            arm, static_cast<unsigned long long>(after.toChat - before.toChat),
            static_cast<unsigned long long>(after.queued - before.queued), inChat ? "" : "NOT ");
     return false;
+}
+
+// Sets the leg's row to its choice; when no leg is left the rows go back and the feed is waited clear.
+void SetKindLeg() {
+    while (g_leg < kLegCount && kChoices[g_leg / kKindCount].place == HF::Place::Hidden &&
+           IsAnswer(static_cast<HF::Kind>(g_leg % kKindCount)))
+        ++g_leg;
+    if (g_leg >= kLegCount) {
+        ResetKindRows();
+        UE_LOGI("[HINT-FEED-DRILL] kinds: each kind went where each choice of its row says");
+        Go(Step::WaitClear);
+        return;
+    }
+    coop::config::SetValue(*kRowOfKind[g_leg % kKindCount], kChoices[g_leg / kKindCount].token);
+    Go(Step::KindWait);
+}
+
+// Says the leg's line once the wiring holds the choice, and judges at the call where it was counted to have gone. A popup's
+// row is raised later (KindRow).
+void JudgeKindLeg() {
+    const size_t i = g_leg % kKindCount;
+    const HF::Kind kind = static_cast<HF::Kind>(i);
+    const Choice& choice = kChoices[g_leg / kKindCount];
+    if (HF::PlaceNow(kind) != choice.place) {
+        if (Past(kRowBoundMs))
+            Finish(RV::Outcome::Invalid, "the wiring did not learn %s's choice '%s' within the bound", kKindNames[i], choice.token);
+        return;
+    }
+    g_legText = "hint-feed-drill kind " + std::to_string(i + 1) + " " + choice.token;
+    const HF::Totals before = HF::Read();
+    g_legSeq = HF::NewestSeq();
+    HF::Say(g_legText, kind);
+    const HF::Totals after = HF::Read();
+    const uint64_t popup = after.byKind[i].popup - before.byKind[i].popup;
+    const uint64_t chat = after.byKind[i].chat - before.byKind[i].chat;
+    const uint64_t hidden = after.byKind[i].hidden - before.byKind[i].hidden;
+    const uint64_t silenced = after.byKind[i].silenced - before.byKind[i].silenced;
+    const uint64_t queued = after.queued - before.queued;
+    const bool inChat = ChatHas(g_legText);
+    const bool right = popup == (choice.place == HF::Place::Popup ? 1u : 0u) && chat == (choice.place == HF::Place::Chat ? 1u : 0u) &&
+                       hidden == (choice.place == HF::Place::Hidden ? 1u : 0u) && silenced == 0 && queued == popup &&
+                       inChat == (choice.place == HF::Place::Chat);
+    if (!right) {
+        Finish(RV::Outcome::Fail, "%s under '%s': counted popup %llu, chat %llu, hidden %llu, silenced %llu, queued %llu, %sin the chat",
+               kKindNames[i], choice.token, static_cast<unsigned long long>(popup), static_cast<unsigned long long>(chat),
+               static_cast<unsigned long long>(hidden), static_cast<unsigned long long>(silenced),
+               static_cast<unsigned long long>(queued), inChat ? "" : "not ");
+        return;
+    }
+    if (choice.place == HF::Place::Popup) {
+        Go(Step::KindRow);
+        return;
+    }
+    ++g_leg;
+    Go(Step::KindSet);
+}
+
+// The popup leg's row, raised when the pacing gives it a place.
+void JudgeKindRow() {
+    if (HF::CountEmitted(g_legText, g_legSeq) == 0) {
+        if (Past(kRowBoundMs))
+            Finish(RV::Outcome::Invalid, "%s's popup row was not raised within the bound", kKindNames[g_leg % kKindCount]);
+        return;
+    }
+    ++g_leg;
+    Go(Step::KindSet);
 }
 
 void SayCap() {
@@ -168,7 +273,9 @@ void JudgeCap() {
         return;
     }
     if (raised == 3 && t.standing == 3 && t.waiting >= 2) {
-        Finish(RV::Outcome::Pass, "a burst joins one row, both settings route to the chat, five lines leave three standing and two waiting");
+        Finish(RV::Outcome::Pass,
+               "a burst joins one row, both settings route to the chat, each kind goes where its choice says, five lines leave three "
+               "standing and two waiting");
     } else {
         Finish(RV::Outcome::Fail, "five lines left %d raised, %d standing and %d waiting, expected 3, 3 and at least 2", raised,
                t.standing, t.waiting);
@@ -194,8 +301,8 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the profile's enablePopups cannot be read here");
             return;
         }
-        if (!popups || !coop::config::ResolveFlag(CR::rows::ui_events_as_popups)) {
-            Finish(RV::Outcome::Invalid, "a setting the drill needs on is off at the start (popups %d)", popups ? 1 : 0);
+        if (!popups || !AllPopup()) {
+            Finish(RV::Outcome::Invalid, "a setting the drill needs is not at its default at the start (popups %d)", popups ? 1 : 0);
             return;
         }
         Go(Step::Burst);
@@ -203,39 +310,42 @@ void Tick() {
     }
     case Step::Burst:     SayBurst(); return;
     case Step::WaitBurst: JudgeBurst(); return;
-    // The wiring holds the switch's value and learns of a change on a later tick (the config layer's notification), so each change
-    // is waited for on the value the wiring reports, not read off the ini and not timed.
+    // The wiring holds each kind's place and learns of a change on a later tick (the config layer's notification), so each change
+    // is waited for on the place the wiring reports, not read off the ini and not timed.
     case Step::Switch:
-        coop::config::SetValue(CR::rows::ui_events_as_popups, "0");
-        Go(Step::WaitSwitchOff);
+        coop::config::SetValue(CR::rows::ui_messages_joins, "chat");
+        Go(Step::WaitChoice);
         return;
-    case Step::WaitSwitchOff: {
-        if (HF::ReadPolicy().switchOn) {
-            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the switch was turned off within the bound");
+    case Step::WaitChoice: {
+        if (HF::PlaceNow(HF::Kind::Join) != HF::Place::Chat) {
+            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the join lines go to the chat within the bound");
             return;
         }
-        const bool ok = JudgeChatRoute("switch", "hint-feed-drill switch off");
-        coop::config::ResetValue(CR::rows::ui_events_as_popups);
-        if (ok) Go(Step::WaitSwitchOn);
+        const bool ok = JudgeChatRoute("switch", "hint-feed-drill switch chat", HF::Kind::Join);
+        coop::config::ResetValue(CR::rows::ui_messages_joins);
+        if (ok) Go(Step::WaitDefault);
         return;
     }
-    case Step::WaitSwitchOn:
-        if (!HF::ReadPolicy().switchOn) {
-            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the switch was put back within the bound");
+    case Step::WaitDefault:
+        if (HF::PlaceNow(HF::Kind::Join) != HF::Place::Popup) {
+            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the wiring did not learn the join lines are popups again within the bound");
             return;
         }
         Go(Step::Popups);
         return;
     case Step::Popups: {
         ue_wrap::profile::SetSettingsEnablePopups(false);
-        const bool ok = JudgeChatRoute("popups", "hint-feed-drill popups off");
+        const bool ok = JudgeChatRoute("popups", "hint-feed-drill popups off", HF::Kind::Notice);
         ue_wrap::profile::SetSettingsEnablePopups(true);
-        if (ok) Go(Step::WaitClear);
+        if (ok) Go(Step::KindSet);
         return;
     }
+    case Step::KindSet:  SetKindLeg(); return;
+    case Step::KindWait: JudgeKindLeg(); return;
+    case Step::KindRow:  JudgeKindRow(); return;
     case Step::WaitClear: {
         const HF::Totals t = HF::Read();
-        if (t.standing == 0 && t.waiting == 0) {
+        if (t.standing == 0 && t.waiting == 0 && AllPopup()) {
             Go(Step::Cap);
         } else if (Past(kClearBoundMs)) {
             Finish(RV::Outcome::Invalid, "the hint feed did not clear within the bound (%d standing, %d waiting)", t.standing,

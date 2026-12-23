@@ -348,22 +348,40 @@ CFG_FLOAT(ui_chat_size, "ui.chat.size", "ui", 1.0f, 0.75, 2.0, nullptr,
     "The size of the chat's text, for this player only: 1 is the base size.")
 CFG_SCOPE(ui_chat_size, Machine)
 CFG_PLACE(ui_chat_size, Settings)
-CFG_FLAG(ui_chat_peer_actions, "ui.chat.peer_actions", "ui", true, nullptr,
-    "Show peer action lines (joins, pickups, device use) as the game's own popups, or in the chat feed when "
-    "ui.events_as_popups is off.")
-CFG_SCOPE(ui_chat_peer_actions, Machine)
-CFG_PLACE(ui_chat_peer_actions, Settings)
-CFG_FLAG(ui_chat_skin_changes, "ui.chat.skin_changes", "ui", true, nullptr,
-    "Show a line when another player changes their skin, as the game's own popup or in the chat feed when "
-    "ui.events_as_popups is off. This player's own view; the host's chat.skin_changes turns the lines off for everyone.")
-CFG_SCOPE(ui_chat_skin_changes, Machine)
-CFG_PLACE(ui_chat_skin_changes, Settings)
-CFG_FLAG(ui_events_as_popups, "ui.events_as_popups", "ui", true, nullptr,
-    "Show other players' joins and leaves, the host's notices and the game's refusals of your own actions as the game's own "
-    "popups. Off, or while the game's own popups setting is off, they appear in the chat instead.")
-CFG_SCOPE(ui_events_as_popups, Player)
-CFG_PLACE(ui_events_as_popups, Settings)
-CFG_BOUND(ui_events_as_popups, Unbounded, "none by design: it changes only where this player is shown the lines")
+// Which system lines this player sees, and where: popup = the game's own popup (the chat while the game's popups setting is off),
+// chat = the chat feed, off = not shown. coop/notice/hint_feed's wiring reads them; a host's chat.* row can silence a kind.
+CFG_ENUM(ui_messages_connecting, "ui.messages.connecting", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the line saying somebody is connecting goes; only the host gets it.")
+CFG_SCOPE(ui_messages_connecting, Machine)
+CFG_PLACE(ui_messages_connecting, Settings)
+CFG_ENUM(ui_messages_joins, "ui.messages.joins", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the lines of players joining and leaving go.")
+CFG_SCOPE(ui_messages_joins, Machine)
+CFG_PLACE(ui_messages_joins, Settings)
+CFG_ENUM(ui_messages_skins, "ui.messages.skins", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the line of a player changing their skin goes.")
+CFG_SCOPE(ui_messages_skins, Machine)
+CFG_PLACE(ui_messages_skins, Settings)
+CFG_ENUM(ui_messages_shared_work, "ui.messages.shared_work", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the lines of a deleted email or a caught signal go.")
+CFG_SCOPE(ui_messages_shared_work, Machine)
+CFG_PLACE(ui_messages_shared_work, Settings)
+CFG_ENUM(ui_messages_host_rest, "ui.messages.host_rest", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the lines of the host sleeping or saving go; a save that failed is not one.")
+CFG_SCOPE(ui_messages_host_rest, Machine)
+CFG_PLACE(ui_messages_host_rest, Settings)
+CFG_ENUM(ui_messages_rules, "ui.messages.rules", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the lines of a changed co-op rule go.")
+CFG_SCOPE(ui_messages_rules, Machine)
+CFG_PLACE(ui_messages_rules, Settings)
+CFG_ENUM(ui_messages_cheats, "ui.messages.cheats", "ui", "popup", "popup|chat|off", nullptr,
+    "Where the lines of cheats players use go.")
+CFG_SCOPE(ui_messages_cheats, Machine)
+CFG_PLACE(ui_messages_cheats, Settings)
+CFG_ENUM(ui_messages_answers, "ui.messages.answers", "ui", "popup", "popup|chat", nullptr,
+    "Where the answers and warnings go (why something was refused, what the player needs to know); they always show.")
+CFG_SCOPE(ui_messages_answers, Machine)
+CFG_PLACE(ui_messages_answers, Settings)
 CFG_STRING(ui_language, "ui.language", "ui", "auto", "VOTVCOOP_UI_LANGUAGE", false,
     "The language of the mod's own interface: auto follows the Windows display language, or name "
     "a locale such as zh_CN. A language without a catalogue shows English. Takes effect at the "

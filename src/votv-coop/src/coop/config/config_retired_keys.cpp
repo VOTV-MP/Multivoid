@@ -13,6 +13,18 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "ui.events_as_popups",
+          "retired because each kind of message has a row of its own now, in Settings, Multiplayer: "
+          "Messages (ui.messages.*), each popup, chat or not shown. This line does nothing now and is "
+          "safe to remove." },
+        { "ui.chat.peer_actions",
+          "retired because the lines of shared work have a row of their own now, in Settings, "
+          "Multiplayer: Messages (ui.messages.shared_work). This line does nothing now and is safe to "
+          "remove." },
+        { "ui.chat.skin_changes",
+          "retired because the lines of changed skins have a row of their own now, in Settings, "
+          "Multiplayer: Messages (ui.messages.skins). This line does nothing now and is safe to "
+          "remove." },
         { "dev_menu_key",
           "retired together with the developer's menu it opened; the Tools window (F1) has the developer "
           "switches. This line does nothing now and is safe to remove." },

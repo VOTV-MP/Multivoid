@@ -4,7 +4,7 @@
 
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
-#include "coop/comms/peer_action_feed.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/player/nameplate.h"
@@ -118,13 +118,13 @@ void Done() {
 // Game thread, after the subscriber of the reset (FIFO).
 void ProbeAfterReset() {
     if (g_token == Token::Flags) {
-        const bool peerActions = coop::peer_action_feed::Enabled();
-        const bool netstats    = ui::net_stats_panel::Enabled();
-        if (peerActions && !netstats)
-            UE_LOGI("[SETTINGS-DRILL] host: flags followed back (peer_actions=1 netstats=0)");
+        const coop::hint_feed::Place work = coop::hint_feed::PlaceNow(coop::hint_feed::Kind::SharedWork);
+        const bool netstats = ui::net_stats_panel::Enabled();
+        if (work == coop::hint_feed::Place::Popup && !netstats)
+            UE_LOGI("[SETTINGS-DRILL] host: flags followed back (shared_work=popup netstats=0)");
         else
-            UE_LOGW("[SETTINGS-DRILL] FAIL: flags did not follow back (peer_actions=%d netstats=%d)",
-                    peerActions ? 1 : 0, netstats ? 1 : 0);
+            UE_LOGW("[SETTINGS-DRILL] FAIL: flags did not follow back (shared_work place=%d netstats=%d)",
+                    static_cast<int>(work), netstats ? 1 : 0);
     } else if (g_token == Token::NickColor) {
         const uint32_t packed = coop::nick_color::LocalPacked();
         if (packed == coop::nick_color::Pack(255, 255, 255))
@@ -175,10 +175,10 @@ void Reset() {
         return;
     }
     if (g_token == Token::Flags) {
-        UE_LOGI("[SETTINGS-DRILL] host: ResetValue ui.chat.peer_actions");
+        UE_LOGI("[SETTINGS-DRILL] host: ResetValue ui.messages.shared_work");
         const coop::config::SetResult r1 =
-            coop::config::ResetValue(::coop::config_registry::rows::ui_chat_peer_actions);
-        UE_LOGI("[SETTINGS-DRILL] host: ResetValue ui.chat.peer_actions returned %s",
+            coop::config::ResetValue(::coop::config_registry::rows::ui_messages_shared_work);
+        UE_LOGI("[SETTINGS-DRILL] host: ResetValue ui.messages.shared_work returned %s",
                 SetResultName(r1));
         UE_LOGI("[SETTINGS-DRILL] host: ResetValue ui.netstats");
         const coop::config::SetResult r2 =
@@ -219,12 +219,12 @@ void Respell() {
 void ProbeAfterSet() {
     bool followed = false;
     if (g_token == Token::Flags) {
-        const bool peerActions = coop::peer_action_feed::Enabled();
-        const bool netstats    = ui::net_stats_panel::Enabled();
-        followed = !peerActions && netstats;
-        if (followed) UE_LOGI("[SETTINGS-DRILL] host: flags followed (peer_actions=0 netstats=1)");
-        else UE_LOGW("[SETTINGS-DRILL] FAIL: flags did not follow (peer_actions=%d netstats=%d)",
-                     peerActions ? 1 : 0, netstats ? 1 : 0);
+        const coop::hint_feed::Place work = coop::hint_feed::PlaceNow(coop::hint_feed::Kind::SharedWork);
+        const bool netstats = ui::net_stats_panel::Enabled();
+        followed = work == coop::hint_feed::Place::Hidden && netstats;
+        if (followed) UE_LOGI("[SETTINGS-DRILL] host: flags followed (shared_work=hidden netstats=1)");
+        else UE_LOGW("[SETTINGS-DRILL] FAIL: flags did not follow (shared_work place=%d netstats=%d)",
+                     static_cast<int>(work), netstats ? 1 : 0);
     } else if (g_token == Token::NickColor) {
         const uint32_t packed = coop::nick_color::LocalPacked();
         followed = (packed == 0);
@@ -337,10 +337,10 @@ void Set() {
     }
     const bool skipSet = (g_token == Token::Red || g_token == Token::ServerRed);
     if (g_token == Token::Flags) {
-        UE_LOGI("[SETTINGS-DRILL] host: SetValue ui.chat.peer_actions=0");
+        UE_LOGI("[SETTINGS-DRILL] host: SetValue ui.messages.shared_work=off");
         const coop::config::SetResult r1 =
-            coop::config::SetValue(::coop::config_registry::rows::ui_chat_peer_actions, "0");
-        UE_LOGI("[SETTINGS-DRILL] host: SetValue ui.chat.peer_actions=0 returned %s",
+            coop::config::SetValue(::coop::config_registry::rows::ui_messages_shared_work, "off");
+        UE_LOGI("[SETTINGS-DRILL] host: SetValue ui.messages.shared_work=off returned %s",
                 SetResultName(r1));
         UE_LOGI("[SETTINGS-DRILL] host: SetValue ui.netstats=1");
         const coop::config::SetResult r2 =

@@ -475,20 +475,19 @@ void OnReliableResult(const uint8_t* payload, int len) {
     std::memcpy(&r, payload, sizeof(r));
     const auto code = static_cast<coop::net::CoinGunResultCode>(r.code);
 
-    // AnnounceDirect, not Announce: functional feedback about the player's own action, which the
-    // peer-actions toggle must not be able to hide.
+    // Feedback about the player's own action: a confirmation or a refusal, which no setting hides.
     const auto local = static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId());
     if (code == coop::net::CoinGunResultCode::Sold) {
         // The price, not a bare acknowledgement: the price multiplier is per instance and can
         // diverge (a battery by its charge, food by its uses), so the toast the player's own local
         // sell printed can name a different number than the host minted, and saying the host's
         // makes that visible.
-        coop::peer_action_feed::AnnounceDirectCount(local, coop::peer_action_feed::Action::SoldFor, r.points);
+        coop::peer_action_feed::AnnounceCount(local, coop::peer_action_feed::Action::SoldFor, r.points);
         UE_LOGI("coingun[client]: CoinGunResult code=%u points=%d -- sold", static_cast<unsigned>(r.code),
                 r.points);
     } else {
         const auto action = RefusalAction(code);
-        coop::peer_action_feed::AnnounceDirect(local, action);
+        coop::peer_action_feed::Announce(local, action);
         UE_LOGI("coingun[client]: CoinGunResult code=%u points=%d -- refused", static_cast<unsigned>(r.code),
                 r.points);
     }

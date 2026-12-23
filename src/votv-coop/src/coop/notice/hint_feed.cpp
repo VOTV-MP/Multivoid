@@ -11,6 +11,7 @@
 #include <chrono>
 #include <deque>
 #include <intrin.h>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -33,6 +34,7 @@ uint64_t         g_nextSeq = 1;
 uint64_t         g_said = 0;
 uint64_t         g_toChat = 0;
 uint64_t         g_queued = 0;
+KindTally        g_byKind[static_cast<size_t>(Kind::kCount)];
 
 uint64_t NowMs() {
     using namespace std::chrono;
@@ -118,7 +120,7 @@ void Late(void* /*ctx*/, const Row& row) {
 }  // namespace
 
 void Wire(const Wiring& wiring) {
-    if (!wiring.chat || !wiring.canRaise || !wiring.raise || !wiring.policy) {
+    if (!wiring.chat || !wiring.canRaise || !wiring.raise || !wiring.policy || !wiring.placeOf || !wiring.chosen) {
         UE_LOGE("hint_feed: Wire with a missing function; the feed stays unwired");
         return;
     }
@@ -141,19 +143,30 @@ bool Say(const std::string& utf8, Kind kind, const Style& style) {
         UE_LOGW("hint_feed: not wired yet -- the line is in the log only (%s): %s", KindName(kind), ue_wrap::log::Text(utf8).c_str());
         return false;
     }
+    KindTally& tally = g_byKind[static_cast<size_t>(kind)];
+    const Place place = g_wiring.placeOf(kind);
+    if (place == Place::Hidden || place == Place::Silenced) {
+        ++(place == Place::Silenced ? tally.silenced : tally.hidden);
+        UE_LOGI("hint_feed: held kind=%s (%s): %s", KindName(kind),
+                place == Place::Silenced ? "the host's rule" : "this player's choice", ue_wrap::log::Text(utf8).c_str());
+        return true;
+    }
     const Policy policy = g_wiring.policy();
-    if (!policy.popups || !GamePopupsOn(policy)) {
+    if (place == Place::Chat || !GamePopupsOn(policy)) {
+        ++tally.chat;
         UE_LOGI("hint_feed: say kind=%s, in the chat by the settings: %s", KindName(kind), ue_wrap::log::Text(utf8).c_str());
         ToChat(utf8, kind, style);
         return true;
     }
     if (!g_wiring.canRaise()) {
+        ++tally.chat;
         UE_LOGI("hint_feed: say kind=%s, no hint context (no local player and no menu), in the chat: %s", KindName(kind),
                 ue_wrap::log::Text(utf8).c_str());
         ToChat(utf8, kind, style);
         return true;
     }
     l10n::sink_log::ObserveFeed(utf8.c_str(), _ReturnAddress());
+    ++tally.popup;
     ++g_queued;
     g_queue->Add(utf8, kind, LevelOf(style, kind), style, NowMs());
     return true;
@@ -171,13 +184,14 @@ void Reset() {
     if (g_wired) g_queue->Clear();
 }
 
-Policy ReadPolicy() { return g_wired ? g_wiring.policy() : Policy{}; }
+Place PlaceNow(Kind kind) { return g_wired && kind < Kind::kCount ? g_wiring.chosen(kind) : Place::Popup; }
 
 Totals Read() {
     Totals out;
     out.said = g_said;
     out.toChat = g_toChat;
     out.queued = g_queued;
+    std::copy(std::begin(g_byKind), std::end(g_byKind), std::begin(out.byKind));
     if (!g_wired) return out;
     const QueueTally& t = g_queue->Tally();
     out.emitted = t.emitted;

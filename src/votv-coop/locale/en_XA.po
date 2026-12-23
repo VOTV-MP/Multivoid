@@ -631,6 +631,9 @@ msgstr "[[Another player is using that item.]]"
 msgid "Another program is using the UDP port this game hosts on."
 msgstr "[[Another program is using the UDP port this game hosts on.]]"
 
+msgid "Answers and warnings"
+msgstr "[[Answers and warnings]]"
+
 msgid "Anyone"
 msgstr "[[Anyone]]"
 
@@ -750,15 +753,24 @@ msgstr "[[Cannot reach the %s server list. Try another list above, or check your
 msgid "Careful"
 msgstr "[[Careful]]"
 
+msgid "Changed co-op rules"
+msgstr "[[Changed co-op rules]]"
+
 #, c-format
 msgid "Changed from the game's defaults: %s."
 msgstr "[[Changed from the game's defaults: %s.]]"
+
+msgid "Chat"
+msgstr "[[Chat]]"
 
 msgid "Chat bubble"
 msgstr "[[Chat bubble]]"
 
 msgid "Chat text size"
 msgstr "[[Chat text size]]"
+
+msgid "Cheats players use"
+msgstr "[[Cheats players use]]"
 
 msgid "Check for an update"
 msgstr "[[Check for an update]]"
@@ -973,6 +985,9 @@ msgstr "[[Direct]]"
 msgid "Disconnected"
 msgstr "[[Disconnected]]"
 
+msgid "Don't show"
+msgstr "[[Don't show]]"
+
 msgid "Don't show custom content"
 msgstr "[[Don't show custom content]]"
 
@@ -993,6 +1008,9 @@ msgstr "[[Dream]]"
 
 msgid "Easter"
 msgstr "[[Easter]]"
+
+msgid "Emails and signals"
+msgstr "[[Emails and signals]]"
 
 msgid "Emoji: click one to add it, or type : and a name"
 msgstr "[[Emoji: click one to add it, or type : and a name]]"
@@ -1172,6 +1190,9 @@ msgstr "[[Host]]"
 msgid "Host key"
 msgstr "[[Host key]]"
 
+msgid "Host sleeping or saving"
+msgstr "[[Host sleeping or saving]]"
+
 msgid "Host this game"
 msgstr "[[Host this game]]"
 
@@ -1240,11 +1261,11 @@ msgstr "[[Joining %s]]"
 msgid "Joining a game"
 msgstr "[[Joining a game]]"
 
+msgid "Joining and leaving"
+msgstr "[[Joining and leaving]]"
+
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "[[Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP.]]"
-
-msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
-msgstr "[[Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat.]]"
 
 msgid "Jumping the day forward runs every event scheduled in between at once."
 msgstr "[[Jumping the day forward runs every event scheduled in between at once.]]"
@@ -1611,6 +1632,9 @@ msgstr "[[Online services are off. Turn them on in Settings > Multiplayer: Conne
 msgid "Online services: server list, hosting list, relay"
 msgstr "[[Online services: server list, hosting list, relay]]"
 
+msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
+msgstr "[[Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat.]]"
+
 msgid "Only the host sleeping"
 msgstr "[[Only the host sleeping]]"
 
@@ -1725,6 +1749,9 @@ msgstr "[[Point at a rule to read what it does.]]"
 
 msgid "Points"
 msgstr "[[Points]]"
+
+msgid "Popup"
+msgstr "[[Popup]]"
 
 msgid "Port (UDP)"
 msgstr "[[Port (UDP)]]"
@@ -1973,14 +2000,8 @@ msgstr "[[Show network stats]]"
 msgid "Show only what I already have"
 msgstr "[[Show only what I already have]]"
 
-msgid "Show other players' actions"
-msgstr "[[Show other players' actions]]"
-
 msgid "Show ping"
 msgstr "[[Show ping]]"
-
-msgid "Show player events as popups"
-msgstr "[[Show player events as popups]]"
 
 msgid "Show sleep"
 msgstr "[[Show sleep]]"
@@ -2030,11 +2051,17 @@ msgstr "[[Skin '%s' is not installed here -- keeping your current one]]"
 msgid "Skin change messages"
 msgstr "[[Skin change messages]]"
 
+msgid "Skin changes"
+msgstr "[[Skin changes]]"
+
 msgid "Slower hunger in larger groups"
 msgstr "[[Slower hunger in larger groups]]"
 
 msgid "Snow"
 msgstr "[[Snow]]"
+
+msgid "Somebody is connecting"
+msgstr "[[Somebody is connecting]]"
 
 msgid "Someone else has that item."
 msgstr "[[Someone else has that item.]]"
@@ -2120,15 +2147,6 @@ msgstr "[[Teleport to them]]"
 
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "[[Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
-
-msgid "Tell me about skin changes"
-msgstr "[[Tell me about skin changes]]"
-
-msgid "Tells you when somebody changes their skin, if the host allows these messages."
-msgstr "[[Tells you when somebody changes their skin, if the host allows these messages.]]"
-
-msgid "Tells you when somebody does something shared, such as deleting an email."
-msgstr "[[Tells you when somebody does something shared, such as deleting an email.]]"
 
 msgid "Terminal"
 msgstr "[[Terminal]]"
@@ -2895,6 +2913,21 @@ msgstr "[[When hurt]]"
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends.]]"
 
+msgid "When somebody changes their skin. The host can turn these off for everyone."
+msgstr "[[When somebody changes their skin. The host can turn these off for everyone.]]"
+
+msgid "When somebody comes into the game or leaves it."
+msgstr "[[When somebody comes into the game or leaves it.]]"
+
+msgid "When somebody deletes an email or catches a signal."
+msgstr "[[When somebody deletes an email or catches a signal.]]"
+
+msgid "When the host changes a rule of the game."
+msgstr "[[When the host changes a rule of the game.]]"
+
+msgid "When the host sleeps or saves the game. A save that failed always shows."
+msgstr "[[When the host sleeps or saves the game. A save that failed always shows.]]"
+
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
 msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host.]]"
 
@@ -2933,6 +2966,12 @@ msgstr ""
 "[[Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
 "\n"
 "If you host with an open port, everyone who joins sees your address either way. Applies to your next connection.]]"
+
+msgid "Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it."
+msgstr "[[Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it.]]"
+
+msgid "Why something you did was refused, and what you need to know. These always show."
+msgstr "[[Why something you did was refused, and what you need to know. These always show.]]"
 
 msgid "With stats"
 msgstr "[[With stats]]"
@@ -3519,6 +3558,10 @@ msgstr "[[Multiplayer: Hosting]]"
 msgctxt "settings section"
 msgid "Multiplayer: Interface"
 msgstr "[[Multiplayer: Interface]]"
+
+msgctxt "settings section"
+msgid "Multiplayer: Messages"
+msgstr "[[Multiplayer: Messages]]"
 
 msgctxt "settings section"
 msgid "Multiplayer: Nameplates"

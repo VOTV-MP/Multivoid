@@ -7,7 +7,7 @@
 
 #include "coop/comms/chat_feed.h"          // ToUtf8 of the device's name
 #include "coop/notice/hint_feed.h"          // the host-ended and refused notices
-#include "coop/comms/peer_action_feed.h"  // the busy-notice chat line (AnnounceDirect)
+#include "coop/comms/peer_action_feed.h"  // the busy-notice line
 #include "coop/interactables/atv_passenger.h"  // IsRiderPress, TryBoard: a rider's press, and the press at a driven ATV with a free passenger seat
 #include "coop/interactables/atv_sync.h"  // IsOccupiedByOther -> ATV seating deny gate
 #include "coop/net/session.h"
@@ -174,9 +174,9 @@ bool g_observersInstalled = false;
 
 }  // namespace
 
-// Push the local-only deny notice. A lost race says "<nick> is using <device>", through the feed's direct
-// announce, ungated by the cosmetic peer-actions chat toggle: deny feedback is functional, since without it the
-// deny is a bare click. The host's end and its refusal name no peer, so they are this peer's own transient notice.
+// Push the local-only deny notice. A lost race says "<nick> is using <device>", through the peer-action feed: a refusal,
+// which no setting hides, since without it the deny is a bare click. The host's end and its refusal name no peer, so they are
+// this peer's own transient notice.
 // An empty device name falls back to the claim key in a lost race, and to "this device" in the other two.
 void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& deviceName, uint8_t holder) {
     const auto now = std::chrono::steady_clock::now();
@@ -187,7 +187,7 @@ void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& devi
     const std::wstring fallback = key.rfind(L"sat_", 0) == 0 ? std::wstring(L"a SAT console") : key;
     const std::wstring& name = deviceName.empty() ? fallback : deviceName;
     if (why == LoseWhy::Race) {
-        coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, name);
+        coop::peer_action_feed::Announce(holder, coop::peer_action_feed::Action::UsingDevice, name);
         return;
     }
     const std::string utf8 = deviceName.empty() ? std::string(l10n::T("this device")) : coop::chat_feed::ToUtf8(deviceName);

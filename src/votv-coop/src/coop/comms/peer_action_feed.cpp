@@ -8,37 +8,14 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/player_handshake.h"
 
-#include "coop/config/config.h"
-
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 
 #include <atomic>
-#include <mutex>
 #include <string>
 
 namespace coop::peer_action_feed {
 namespace {
-
-// Default ON; the persisted value (multivoid.ini ui.chat.peer_actions) is loaded on
-// first access (Enabled/Announce) via g_loadOnce -- no session-install hook needed.
-std::atomic<bool> g_enabled{true};
-std::once_flag    g_loadOnce;
-
-void EnsureLoaded() {
-    std::call_once(g_loadOnce, [] {
-        g_enabled.store(coop::config::ResolveFlag(coop::config_registry::rows::ui_chat_peer_actions),
-                        std::memory_order_relaxed);
-    });
-}
-
-// The row's subscriber. The lazy load runs first so a call_once still resolving on another
-// thread cannot store an older read after this one.
-void OnPeerActionsRowChanged() {
-    EnsureLoaded();
-    g_enabled.store(coop::config::ResolveFlag(::coop::config_registry::rows::ui_chat_peer_actions),
-                    std::memory_order_relaxed);
-}
 
 // The sentences, one per Action and in its order: the actor is %1$s, a name %2$s, a count %2$lld.
 // What argument each takes is the row's kind.
@@ -201,17 +178,7 @@ bool Fits(const Row* row, Kind want) {
 
 }  // namespace
 
-void SubscribeRow() {
-    coop::config::Subscribe(::coop::config_registry::rows::ui_chat_peer_actions,
-                            &OnPeerActionsRowChanged);
-}
-
-bool Enabled() {
-    EnsureLoaded();
-    return g_enabled.load(std::memory_order_relaxed);
-}
-
-void AnnounceDirect(uint8_t slot, Action action, const std::wstring& arg) {
+void Announce(uint8_t slot, Action action, const std::wstring& arg) {
     const Row* row = RowOf(action);
     if (!row || row->kind == Kind::Count) {
         Fits(row, Kind::None);
@@ -220,16 +187,10 @@ void AnnounceDirect(uint8_t slot, Action action, const std::wstring& arg) {
     Say(slot, *row, arg, 0);
 }
 
-void Announce(uint8_t slot, Action action, const std::wstring& arg) {
-    if (!Enabled()) return;
-    AnnounceDirect(slot, action, arg);
-}
-
-void AnnounceDirectCount(uint8_t slot, Action action, long long n) {
+void AnnounceCount(uint8_t slot, Action action, long long n) {
     const Row* row = RowOf(action);
     if (!Fits(row, Kind::Count)) return;
     Say(slot, *row, std::wstring(), n);
 }
-
 
 }  // namespace coop::peer_action_feed

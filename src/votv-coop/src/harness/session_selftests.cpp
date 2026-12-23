@@ -3,6 +3,8 @@
 
 #include "harness/session_selftests.h"
 
+#include "harness/hint_feed_wiring.h"
+
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/bug_report/report_core.h"
 #include "coop/build_trust/build_trust.h"
@@ -183,6 +185,8 @@ void RunAll() {
     // And the pacing of our rows in the game's hint feed: a burst is one row, a standing text is not repeated, three stand at once
     // and the rest wait. Pure arithmetic over a clock the test moves; a wrong rule floods the screen without crashing.
     coop::hint_feed::RunSelftest();
+    // And the table of the rows that place each kind of line.
+    harness::hint_feed_wiring::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

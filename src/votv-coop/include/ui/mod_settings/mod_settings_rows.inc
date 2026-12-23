@@ -106,13 +106,6 @@ MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's s
                    "play on a separate device."))
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Multiplayer: Interface"))
-MS_CHECK(ui_events_as_popups, kInterface, L10N_MARK("Show player events as popups"),
-         L10N_MARK("Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable "
-                   "info popups off in the game's settings, they go to the chat."))
-MS_CHECK(ui_chat_peer_actions, kInterface, L10N_MARK("Show other players' actions"),
-         L10N_MARK("Tells you when somebody does something shared, such as deleting an email."))
-MS_CHECK(ui_chat_skin_changes, kInterface, L10N_MARK("Tell me about skin changes"),
-         L10N_MARK("Tells you when somebody changes their skin, if the host allows these messages."))
 MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
          L10N_MARK("While you are connected to other players: your ping and how much data the game sends and receives, in "
                    "the lower right corner."))
@@ -126,6 +119,34 @@ MS_CHECK(ui_hide_thanks, kInterface, L10N_MARK("Hide the thanks list in the main
 MS_FLOAT(ui_chat_size, kInterface, L10N_MARK("Chat text size"),
          L10N_MARK("Makes the text of the chat bigger or smaller, on your screen only."),
          0.75, 2.0, 2)
+
+MS_SECTION(kMessages, L10N_MARK_C("settings section", "Multiplayer: Messages"))
+MS_ENUM(ui_messages_connecting, kMessages, L10N_MARK("Somebody is connecting"),
+        L10N_MARK("Only the host gets these. With Enable info popups off in the game's own settings, popups go to the "
+                  "chat."),
+        OptionsMessage)
+MS_ENUM(ui_messages_joins, kMessages, L10N_MARK("Joining and leaving"),
+        L10N_MARK("When somebody comes into the game or leaves it."),
+        OptionsMessage)
+MS_ENUM(ui_messages_skins, kMessages, L10N_MARK("Skin changes"),
+        L10N_MARK("When somebody changes their skin. The host can turn these off for everyone."),
+        OptionsMessage)
+MS_ENUM(ui_messages_shared_work, kMessages, L10N_MARK("Emails and signals"),
+        L10N_MARK("When somebody deletes an email or catches a signal."),
+        OptionsMessage)
+MS_ENUM(ui_messages_host_rest, kMessages, L10N_MARK("Host sleeping or saving"),
+        L10N_MARK("When the host sleeps or saves the game. A save that failed always shows."),
+        OptionsMessage)
+MS_ENUM(ui_messages_rules, kMessages, L10N_MARK("Changed co-op rules"),
+        L10N_MARK("When the host changes a rule of the game."),
+        OptionsMessage)
+MS_ENUM(ui_messages_cheats, kMessages, L10N_MARK("Cheats players use"),
+        L10N_MARK("Who spawned what, added points or started an event. The host gets these, and the other players do if "
+                  "he allows it."),
+        OptionsMessage)
+MS_ENUM(ui_messages_answers, kMessages, L10N_MARK("Answers and warnings"),
+        L10N_MARK("Why something you did was refused, and what you need to know. These always show."),
+        OptionsAnswer)
 
 MS_SECTION(kNameplates, L10N_MARK_C("settings section", "Multiplayer: Nameplates"))
 MS_FAILCLOSED(ui_plate_preset, kNameplates, L10N_MARK("Style"),

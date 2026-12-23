@@ -167,9 +167,11 @@ F1 is the mod's one menu key (`ui/menu_key`). In a world it opens and closes the
 opens the server browser, and F1 or Escape closes it, also when the Multiplayer line is hidden. Anywhere else it does
 nothing: with the pause menu up, under a dialog or window of the mod, during a join. `[?]`
 
-The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer: Interface, beside the peer
-action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
-Joins, leaves, the host's notices, server-setting changes and the game's refusals of your own actions show as the game's own hint popups, a burst of joins as one row and at most three standing at once; `ui.events_as_popups` (Settings > Multiplayer: Interface, "Show player events as popups") off, or the game's own popups setting off, sends them to the chat instead. Chat itself stays in the chat. `[?]`
+Each system line is of a kind, and each player chooses in Settings > Multiplayer: Messages (`ui.messages.*`) where each kind shows:
+as the game's own popup, in the chat, or not at all; the answers and warnings cannot be hidden. The host's `chat.skin_changes` (a
+server setting) silences the skin lines for everyone and wins over a player's choice (Ghezra/Multivoid issue 56). `[?]`
+As popups, a burst of joins is one row and at most three stand at once; a row that found no place within ten seconds goes to the chat,
+and so does every popup while the game's own popups setting is off. Chat itself stays in the chat. `[?]`
 
 The Tools window is drawn with the game's widgets (`ui/host_tools`) and shows the tabs this player has by the rights as
 they stand, following a change while it is open. The host, and a solo player, have Items (every prop the game lists, from
@@ -280,12 +282,12 @@ closes the screen `[V]`.
 
 ### The mod's settings, in the game's Settings screen
 
-The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), in nine sections after the game's, by
+The mod's own settings are rows of the game's own Settings screen (`ui/mod_settings`), in ten sections after the game's, by
 subject `[?]`: Multiplayer: Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex,
 whether server lists show your name), Multiplayer: Connection (online services, your address, custom server list), Multiplayer:
 Hosting and Multiplayer: Co-op rules (the host's rows, each opened by a line on what they are for; a joined player sees neither),
-Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (popups, other
-players' actions, skin changes, the chat's text size, network stats, language, the two Hide rows), and Multiplayer:
+Multiplayer: Custom content (with a button that forgets the remembered servers, after a dialog asks), Multiplayer: Voice chat (with the host's voice range), Multiplayer: Interface (the chat's
+text size, network stats, language, the two Hide rows), Multiplayer: Messages (where each kind of system line shows), and Multiplayer:
 Nameplates (a style: Off, Minimal, HUD stats,
 Terminal, Classic bar or Custom `[?]`; the eleven Custom rows (name font, name colour, ping, health, health position, health
 colours, hunger, sleep, voice icon, chat bubble, backdrop) open only while the style is Custom and show the shown style's

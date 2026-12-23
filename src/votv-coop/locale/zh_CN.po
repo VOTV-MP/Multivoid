@@ -861,6 +861,10 @@ msgstr "另一名玩家正在使用那件物品。"
 msgid "Another program is using the UDP port this game hosts on."
 msgstr "另一个程序正在占用本游戏的 UDP 端口。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Answers and warnings"
+msgstr ""
+
 #: src/ui/host_session_settings.cpp
 #, fuzzy
 msgid "Anyone"
@@ -1052,10 +1056,18 @@ msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或�
 msgid "Careful"
 msgstr "小心"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Changed co-op rules"
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 #, fuzzy, c-format
 msgid "Changed from the game's defaults: %s."
 msgstr "与游戏默认值不同：%s。"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Chat"
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -1066,6 +1078,10 @@ msgstr "聊天气泡"
 #, fuzzy
 msgid "Chat text size"
 msgstr "聊天文字大小"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Cheats players use"
+msgstr ""
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy
@@ -1413,6 +1429,10 @@ msgid "Disconnected"
 msgstr "已断开连接"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Don't show"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
 msgid "Don't show custom content"
 msgstr "不显示自定义内容"
@@ -1446,6 +1466,10 @@ msgstr "梦境"
 #, fuzzy
 msgid "Easter"
 msgstr "复活节"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Emails and signals"
+msgstr ""
 
 #: src/ui/chat/chat_bar.cpp
 #, fuzzy
@@ -1744,6 +1768,10 @@ msgstr "房主"
 msgid "Host key"
 msgstr "房主密钥"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Host sleeping or saving"
+msgstr ""
+
 #: src/ui/host_session_settings_build.cpp
 #, fuzzy
 msgid "Host this game"
@@ -1857,17 +1885,15 @@ msgstr "正在加入 %s"
 msgid "Joining a game"
 msgstr "正在加入游戏"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Joining and leaving"
+msgstr ""
+
 #: include/ui/browser_code_window.h
 #, fuzzy
 #| msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: General, or join by IP."
 msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr "通过加入码加入需要使用服务器列表，但在线服务已关闭。请在 设置 > 多人游戏：连接 中开启，或通过 IP 加入。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-#| msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat."
-msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
-msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
 
 #: src/ui/host_tools/host_tools_world.cpp
 #, fuzzy
@@ -2465,6 +2491,12 @@ msgstr "在线服务已关闭。要使用中继，请在 设置 > 多人游戏�
 msgid "Online services: server list, hosting list, relay"
 msgstr "在线服务：服务器列表、房间列表、中继"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
+msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
+msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。关闭：显示在聊天中。如果游戏设置中的 Enable info popups 已关闭，它们会显示在聊天中。"
+
 #: src/coop/config/setting_words.cpp
 #, fuzzy
 msgid "Only the host sleeping"
@@ -2648,6 +2680,10 @@ msgstr "将鼠标指向某条规则可查看其作用。"
 #, fuzzy
 msgid "Points"
 msgstr "点数"
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Popup"
+msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
@@ -3053,18 +3089,8 @@ msgstr "只显示我已有的"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-msgid "Show other players' actions"
-msgstr "在聊天中显示其他玩家的操作"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
 msgid "Show ping"
 msgstr "显示延迟"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Show player events as popups"
-msgstr "以弹出提示显示玩家事件"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
@@ -3142,6 +3168,10 @@ msgstr "这里没有安装皮肤「%s」——继续使用你当前的皮肤"
 msgid "Skin change messages"
 msgstr "皮肤更换消息"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Skin changes"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 msgid "Slower hunger in larger groups"
@@ -3151,6 +3181,10 @@ msgstr "人多时饥饿变慢"
 #, fuzzy
 msgid "Snow"
 msgstr "雪"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Somebody is connecting"
+msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
 #, fuzzy
@@ -3290,22 +3324,6 @@ msgstr "传送到我这里"
 #, fuzzy
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr "「传送」「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-#| msgid "Show skin changes"
-msgid "Tell me about skin changes"
-msgstr "告诉我皮肤更换"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Tells you when somebody changes their skin, if the host allows these messages."
-msgstr "当有人更换皮肤时通知你，前提是房主允许这类消息。"
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-#, fuzzy
-msgid "Tells you when somebody does something shared, such as deleting an email."
-msgstr "当有人执行共享操作（例如删除邮件）时通知你。"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -4565,6 +4583,28 @@ msgstr "受伤时"
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr "开启时，Multivoid 会联系它的服务器列表（获取公开游戏，以及更新和鸣谢检查），并使用它的中继，让你无需端口转发即可通过互联网加入。你创建的游戏会列在其中；你隐藏的游戏仍会登记你的地址、游戏名称和版本以及正在游玩的人数（不含玩家名）。关闭时，不会建立任何新的连接：在你自己的网络中游玩，使用通过 IP 加入，或使用像 Radmin 这样的 VPN 组网。正在进行的游戏会保持连接直到结束。"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+#, fuzzy
+#| msgid "Tells you when somebody changes their skin, if the host allows these messages."
+msgid "When somebody changes their skin. The host can turn these off for everyone."
+msgstr "当有人更换皮肤时通知你，前提是房主允许这类消息。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When somebody comes into the game or leaves it."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When somebody deletes an email or catches a signal."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When the host changes a rule of the game."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When the host sleeps or saves the game. A save that failed always shows."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy
 #| msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join."
@@ -4633,6 +4673,14 @@ msgstr ""
 "你加入游戏时谁能看到你的互联网地址。“尽可能直接连接”：房主能看到。“始终使用中继”：房主看不到，只有我们的中继和服务器列表能看到；此时无法加入开放端口的游戏。\n"
 "\n"
 "如果你以开放端口创建游戏，所有加入者无论如何都能看到你的地址。下次连接时生效。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Why something you did was refused, and what you need to know. These always show."
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -5545,6 +5593,11 @@ msgstr "多人游戏：创建游戏"
 msgctxt "settings section"
 msgid "Multiplayer: Interface"
 msgstr "多人游戏：界面"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Messages"
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

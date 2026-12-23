@@ -624,7 +624,6 @@ void Start() {
     // session start on the TimelineThread reads them.
     coop::nameplate::SubscribeRow();
     coop::nick_color::SubscribeRow();
-    coop::peer_action_feed::SubscribeRow();
     coop::content_policy::Init();  // the servers this client answered for, and the row that decides what it takes of their content
     ui::net_stats_panel::SubscribeRow();
     coop::voice_chat::SubscribeRows();

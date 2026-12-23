@@ -797,6 +797,10 @@ msgstr ""
 msgid "Another program is using the UDP port this game hosts on."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Answers and warnings"
+msgstr ""
+
 #: src/ui/host_session_settings.cpp
 msgid "Anyone"
 msgstr ""
@@ -950,9 +954,17 @@ msgstr ""
 msgid "Careful"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Changed co-op rules"
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Changed from the game's defaults: %s."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Chat"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -961,6 +973,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Chat text size"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Cheats players use"
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -1246,6 +1262,10 @@ msgid "Disconnected"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Don't show"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show custom content"
 msgstr ""
 
@@ -1271,6 +1291,10 @@ msgstr ""
 
 #: src/coop/config/setting_words.cpp
 msgid "Easter"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Emails and signals"
 msgstr ""
 
 #: src/ui/chat/chat_bar.cpp
@@ -1509,6 +1533,10 @@ msgstr ""
 msgid "Host key"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Host sleeping or saving"
+msgstr ""
+
 #: src/ui/host_session_settings_build.cpp
 msgid "Host this game"
 msgstr ""
@@ -1599,12 +1627,12 @@ msgstr ""
 msgid "Joining a game"
 msgstr ""
 
-#: include/ui/browser_code_window.h
-msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Joining and leaving"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Joins, leaves and the host's messages appear as the game's own popups. Off: in the chat. With Enable info popups off in the game's settings, they go to the chat."
+#: include/ui/browser_code_window.h
+msgid "Joining by code uses the server list, and Online services are off. Turn them on in Settings > Multiplayer: Connection, or join by IP."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
@@ -2086,6 +2114,10 @@ msgstr ""
 msgid "Online services: server list, hosting list, relay"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Only the host gets these. With Enable info popups off in the game's own settings, popups go to the chat."
+msgstr ""
+
 #: src/coop/config/setting_words.cpp
 msgid "Only the host sleeping"
 msgstr ""
@@ -2233,6 +2265,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Points"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Popup"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2563,15 +2599,7 @@ msgid "Show only what I already have"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Show other players' actions"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show ping"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Show player events as popups"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2637,12 +2665,20 @@ msgstr ""
 msgid "Skin change messages"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Skin changes"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Slower hunger in larger groups"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Snow"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Somebody is connecting"
 msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
@@ -2756,18 +2792,6 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Tell me about skin changes"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Tells you when somebody changes their skin, if the host allows these messages."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Tells you when somebody does something shared, such as deleting an email."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -3782,6 +3806,26 @@ msgstr ""
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your address, the game's name and version, and how many are playing (no player names). When off, no new contact starts: play on your own network, with Join by IP, or over a VPN LAN such as Radmin. A game already in progress keeps its connections until it ends."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When somebody changes their skin. The host can turn these off for everyone."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When somebody comes into the game or leaves it."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When somebody deletes an email or catches a signal."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When the host changes a rule of the game."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "When the host sleeps or saves the game. A save that failed always shows."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change applies from your next join, and at once when you host."
 msgstr ""
@@ -3827,6 +3871,14 @@ msgid ""
 "Who sees your internet address when you join a game. Connect directly when possible: the host sees it. Always use the relay: the host does not, only our relay and the server list; you cannot join games with an open port then.\n"
 "\n"
 "If you host with an open port, everyone who joins sees your address either way. Applies to your next connection."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Who spawned what, added points or started an event. The host gets these, and the other players do if he allows it."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Why something you did was refused, and what you need to know. These always show."
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -4587,6 +4639,11 @@ msgstr ""
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer: Interface"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer: Messages"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

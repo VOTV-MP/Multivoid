@@ -329,7 +329,7 @@ void PollDials(coop::net::Session* s) {
             if (NowMs() >= g_lastDenyLineMs + kDialDenyLineMs) {
                 g_lastDenyLineMs = NowMs();
                 if (void* local = coop::players::Registry::Get().Local()) coop::prop_sound::PlayDenyClick(local);
-                coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, DialName(k));
+                coop::peer_action_feed::Announce(holder, coop::peer_action_feed::Action::UsingDevice, DialName(k));
             }
             continue;
         }

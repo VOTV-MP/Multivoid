@@ -61,7 +61,7 @@ void Notice(int holderSlot, void* localPlayer) {
     const Clock::time_point now = Clock::now();
     if (now < g_nextNotice) return;
     g_nextNotice = now + kNoticeInterval;
-    coop::peer_action_feed::AnnounceDirect(static_cast<uint8_t>(holderSlot),
+    coop::peer_action_feed::Announce(static_cast<uint8_t>(holderSlot),
                                            coop::peer_action_feed::Action::UsingDevice, L"it");
 }
 

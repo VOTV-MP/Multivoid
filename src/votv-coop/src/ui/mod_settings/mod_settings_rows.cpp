@@ -123,6 +123,18 @@ void OptionsRoute(std::vector<Option>& out) {
     out.push_back({"relay", Wide(l10n::T("Always use the relay"))});
 }
 
+// Where a kind of message goes; the answers offer no way to hide them (coop/notice/hint_feed).
+void OptionsMessage(std::vector<Option>& out) {
+    out.push_back({"popup", Wide(l10n::T("Popup"))});
+    out.push_back({"chat", Wide(l10n::T("Chat"))});
+    out.push_back({"off", Wide(l10n::T("Don't show"))});
+}
+
+void OptionsAnswer(std::vector<Option>& out) {
+    out.push_back({"popup", Wide(l10n::T("Popup"))});
+    out.push_back({"chat", Wide(l10n::T("Chat"))});
+}
+
 void OptionsTalkMode(std::vector<Option>& out) {
     out.push_back({"ptt", Wide(l10n::T("Push to talk"))});
     out.push_back({"activation", Wide(l10n::T("Open mic"))});

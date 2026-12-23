@@ -130,7 +130,7 @@ void ForwardOrder(net::Session* s, const OE::OrderData& od) {
         UE_LOGW("order_sync: an order of %zu items > cap %d -- NOT forwarding (a partial basket "
                 "would be priced and delivered differently from the one that was paid for)",
                 total, net::kMaxOrderItems);
-        coop::peer_action_feed::AnnounceDirect(
+        coop::peer_action_feed::Announce(
             static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()),
             coop::peer_action_feed::Action::OrderTooMany);
         return;
@@ -388,7 +388,7 @@ void OnRefused(const void* payload, int len) {
     // the cart, so a refused purchase leaves the cart intact; our refusal arrives after the local
     // run already cleared it, and not restoring would invent a punishment single-player lacks.
     const auto action = RefusalAction(p.reason);
-    coop::peer_action_feed::AnnounceDirect(
+    coop::peer_action_feed::Announce(
         static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()), action);
     const int32_t restored = OE::RestoreCartItems(rows);
     UE_LOGW("order_sync: order id=%u REFUSED by the host (reason %u); %d of %zu item(s) restored to the "

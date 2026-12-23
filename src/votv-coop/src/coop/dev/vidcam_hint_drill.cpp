@@ -127,8 +127,8 @@ bool Ready(coop::net::Session& s) {
 bool Prepare() {
     bool popups = true;
     if (!ue_wrap::profile::ReadSettingsEnablePopups(popups)) popups = true;  // as the feed reads it
-    if (!popups || !HF::ReadPolicy().popups) {
-        Invalid("hint rows are off on this machine (the game's popups or ui.events_as_popups)");
+    if (!popups || HF::PlaceNow(HF::Kind::Notice) != HF::Place::Popup) {
+        Invalid("hint rows are off on this machine (the game's popups or ui.messages.answers)");
         return false;
     }
     g_needle = coop::text::ToUtf8(ue_wrap::input_settings::KeyLabelOf("rotate"));

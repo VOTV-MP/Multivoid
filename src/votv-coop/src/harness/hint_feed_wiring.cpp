@@ -9,10 +9,13 @@
 #include "coop/player/players_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/engine/save_slots_screen.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/world/votv_lib.h"
 
 #include <atomic>
+#include <iterator>
 #include <string>
+#include <string_view>
 
 namespace harness::hint_feed_wiring {
 namespace {
@@ -57,21 +60,59 @@ bool Raise(const std::string& utf8, uint8_t level) {
     return ue_wrap::votv_lib::AddHint(wide, level, context);
 }
 
-// The player's switch, kept here and refreshed when its row changes (the config layer's notification, which Settings' write and a
-// reset both send): a Say never reads the ini. The drill's reds are fixed for the process and read once at Install.
-std::atomic<bool> g_switchOn{true};
-bool              g_ignoreSwitch = false;
-bool              g_ignorePopups = false;
-bool              g_noCoalesce = false;
+constexpr size_t kKindCount = static_cast<size_t>(hf::Kind::kCount);
 
-void OnSwitchChanged() {
-    g_switchOn.store(coop::config::ResolveFlag(CR::rows::ui_events_as_popups), std::memory_order_relaxed);
+// One entry per Kind, in its order: the player's row for it, and the host's row that can silence it (null: none).
+struct KindRows {
+    const CR::EnumRow* player;
+    const CR::FlagRow* host;
+};
+constexpr KindRows kKinds[] = {
+    {&CR::rows::ui_messages_joins, nullptr},                        // Join
+    {&CR::rows::ui_messages_joins, nullptr},                        // Leave
+    {&CR::rows::ui_messages_connecting, nullptr},                   // Connecting
+    {&CR::rows::ui_messages_skins, &CR::rows::chat_skin_changes},   // Skin
+    {&CR::rows::ui_messages_shared_work, nullptr},                  // SharedWork
+    {&CR::rows::ui_messages_host_rest, nullptr},                    // HostRest
+    {&CR::rows::ui_messages_rules, nullptr},                        // RuleChange
+    {&CR::rows::ui_messages_cheats, nullptr},                       // PlayerCheat
+    {&CR::rows::ui_messages_answers, nullptr},                      // Refusal
+    {&CR::rows::ui_messages_answers, nullptr},                      // HostNotice
+    {&CR::rows::ui_messages_answers, nullptr},                      // Confirm
+    {&CR::rows::ui_messages_answers, nullptr},                      // Notice
+};
+static_assert(std::size(kKinds) == kKindCount, "one entry per Kind, in its order");
+
+// The place the two columns give: the host's rule wins over the player's choice.
+hf::Place PlaceFrom(bool hostOn, std::string_view choice) {
+    if (!hostOn) return hf::Place::Silenced;
+    if (choice == "off") return hf::Place::Hidden;
+    return choice == "chat" ? hf::Place::Chat : hf::Place::Popup;
 }
+
+// Each Kind's place, kept here and refreshed when one of its rows changes (the config layer's notification, which Settings' write,
+// a reset and a host's value arriving all send): a Say never reads the ini. The drill's reds are fixed for the process and read
+// once at Install.
+std::atomic<hf::Place> g_places[kKindCount];
+bool                   g_ignoreChoice = false;
+bool                   g_ignorePopups = false;
+bool                   g_noCoalesce = false;
+
+void RefreshPlaces() {
+    for (size_t i = 0; i < kKindCount; ++i) {
+        const KindRows& k = kKinds[i];
+        const bool hostOn = !k.host || coop::config::ResolveFlag(*k.host);
+        g_places[i].store(PlaceFrom(hostOn, coop::config::ResolveEnum(*k.player)), std::memory_order_relaxed);
+    }
+}
+
+hf::Place ChosenPlace(hf::Kind kind) { return g_places[static_cast<size_t>(kind)].load(std::memory_order_relaxed); }
+
+// What a Say takes: the drill's red that ignores both columns folded in.
+hf::Place PlaceOf(hf::Kind kind) { return g_ignoreChoice ? hf::Place::Popup : ChosenPlace(kind); }
 
 hf::Policy PolicyNow() {
     hf::Policy p;
-    p.switchOn = g_switchOn.load(std::memory_order_relaxed);
-    p.popups = g_ignoreSwitch || p.switchOn;
     p.ignoreGamePopups = g_ignorePopups;
     p.noCoalesce = g_noCoalesce;
     return p;
@@ -79,17 +120,54 @@ hf::Policy PolicyNow() {
 
 }  // namespace
 
+bool RunSelftest() {
+    static const bool s_passed = [] {
+        int checks = 0, failed = 0;
+        auto ok = [&](bool cond, const char* what) {
+            ++checks;
+            if (!cond) {
+                ++failed;
+                UE_LOGE("hint_places selftest: FAIL -- %s", what);
+            }
+        };
+        for (const KindRows& k : kKinds) ok(k.player != nullptr, "every kind has a player's row");
+        // The answers: no host row, and whatever their row is given, it reads as a popup or a chat line.
+        for (const hf::Kind kind : {hf::Kind::Refusal, hf::Kind::HostNotice, hf::Kind::Confirm, hf::Kind::Notice}) {
+            const KindRows& k = kKinds[static_cast<size_t>(kind)];
+            ok(k.host == nullptr, "an answer kind has no host's rule");
+            for (const char* token : {"popup", "chat", "off", "", "nonsense"}) {
+                const hf::Place p = PlaceFrom(true, coop::config::ResolvedText(*k.player->row, token));
+                ok(p == hf::Place::Popup || p == hf::Place::Chat, "an answer kind is never hidden or silenced");
+            }
+        }
+        const KindRows& join = kKinds[static_cast<size_t>(hf::Kind::Join)];
+        ok(PlaceFrom(true, coop::config::ResolvedText(*join.player->row, "off")) == hf::Place::Hidden, "off hides");
+        ok(PlaceFrom(true, coop::config::ResolvedText(*join.player->row, "chat")) == hf::Place::Chat, "chat is the chat");
+        ok(PlaceFrom(false, "popup") == hf::Place::Silenced && PlaceFrom(false, "off") == hf::Place::Silenced,
+           "the host's rule wins over the choice");
+        if (failed == 0) UE_LOGI("hint_places selftest: ALL PASS (%d checks)", checks);
+        else UE_LOGE("hint_places selftest: %d/%d checks FAILED", failed, checks);
+        return failed == 0;
+    }();
+    return s_passed;
+}
+
 void Install() {
-    g_ignoreSwitch = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_switch);
+    g_ignoreChoice = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_choice);
     g_ignorePopups = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_popups);
     g_noCoalesce = coop::config::ResolveFlag(CR::rows::hint_feed_no_coalesce);
-    coop::config::Subscribe(CR::rows::ui_events_as_popups, &OnSwitchChanged);   // before the first read, so a set in between is delivered
-    OnSwitchChanged();
+    for (const KindRows& k : kKinds) {   // before the first read, so a set in between is delivered; a repeat is a no-op
+        coop::config::Subscribe(*k.player, &RefreshPlaces);
+        if (k.host) coop::config::Subscribe(*k.host, &RefreshPlaces);
+    }
+    RefreshPlaces();
     hf::Wiring w;
     w.chat = &Chat;
     w.canRaise = &CanRaise;
     w.raise = &Raise;
     w.policy = &PolicyNow;
+    w.placeOf = &PlaceOf;
+    w.chosen = &ChosenPlace;
     hf::Wire(w);
 }
 

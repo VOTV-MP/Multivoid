@@ -18,7 +18,7 @@
 
 #include "coop/object_content/content_detail.h"  // IsHost, Sess: the role and the session of the lane
 
-#include "coop/comms/peer_action_feed.h"  // AnnounceDirect: the busy line
+#include "coop/comms/peer_action_feed.h"  // Announce: the busy line
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/protocol.h"  // claim_refusal
 #include "coop/net/session.h"
@@ -116,7 +116,7 @@ void SayBusy(uint8_t holder) {
         SayHint(Say::SomeoneElse);
         return;
     }
-    coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, L"the whiteboard");
+    coop::peer_action_feed::Announce(holder, coop::peer_action_feed::Action::UsingDevice, L"the whiteboard");
 }
 
 // The host's op 4 reason (claim_refusal::k*) said to the player. 0 is a lost race (the table names the holder: busy) or

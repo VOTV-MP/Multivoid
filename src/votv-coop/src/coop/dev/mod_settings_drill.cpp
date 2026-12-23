@@ -67,7 +67,7 @@ constexpr float kSliderLow = 0.2f, kSliderHigh = 0.8f;
 enum Slot : int { kCheck = 0, kSlider, kCombo, kText, kSlots };
 const CR::Row* RowOfSlot(int s) {
     switch (s) {
-    case kCheck:  return CR::rows::ui_chat_skin_changes.row;
+    case kCheck:  return CR::rows::ui_hide_thanks.row;
     case kSlider: return CR::rows::voice_volume.row;
     case kCombo:  return CR::rows::net_ice.row;
     default:      return CR::rows::net_nick.row;
@@ -79,7 +79,7 @@ std::string ConfigToken(int s) {
     char buf[32];
     switch (s) {
     case kCheck:
-        return CF::ResolveFlag(CR::rows::ui_chat_skin_changes) ? "1" : "0";
+        return CF::ResolveFlag(CR::rows::ui_hide_thanks) ? "1" : "0";
     case kSlider:
         std::snprintf(buf, sizeof(buf), "%.2f", static_cast<double>(CF::ResolveFloat(CR::rows::voice_volume)));
         return buf;
@@ -430,7 +430,7 @@ void Tick() {
         if (ue_wrap::field_io::ArrayPropertyNum(settings, L"sliders") <= 0) return;
         if (!g_subscribed) {
             g_subscribed = true;
-            CF::Subscribe(CR::rows::ui_chat_skin_changes, &OnCheck);
+            CF::Subscribe(CR::rows::ui_hide_thanks, &OnCheck);
             CF::Subscribe(CR::rows::voice_volume, &OnSlider);
             CF::Subscribe(CR::rows::net_ice, &OnCombo);
             CF::Subscribe(CR::rows::net_nick, &OnText);

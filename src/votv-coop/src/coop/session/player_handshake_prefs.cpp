@@ -76,24 +76,10 @@ std::vector<uint8_t> BuildNickColorChangePayload(uint8_t slot, uint32_t packed) 
 
 namespace {
 
-// The "<nick> changed skin to <skin>" line, History: something a PEER did, the same family as a
-// peer-action line. The skin is its registry token, shown as the name it is. Shown only while both the
-// host's chat.skin_changes (for the whole session) and this player's own ui.chat.skin_changes are on
-// (Ghezra/Multivoid issue 56); the skin itself changes either way.
-uint32_t g_devSkinShown = 0;    // [dev] the a1 drill's read: the lines said, and the ones a setting held back
-uint32_t g_devSkinHidden = 0;
-
+// The "<nick> changed skin to <skin>" line: something a PEER did. The skin is its registry token, shown as the name it is.
+// Whether it shows, and where, is the player's row and the host's chat.skin_changes (coop/notice/hint_feed, Ghezra/Multivoid
+// issue 56); the skin itself changes either way.
 void PushSkinChangedLine(uint8_t describedSlot, const std::string& skin) {
-    const bool session = coop::config::ResolveFlag(::coop::config_registry::rows::chat_skin_changes);
-    // skin_line_filter_off, the a1 drill's red arm (skin): never set; both settings are ignored, as before they existed.
-    static const bool filterOff = coop::config::ResolveFlag(::coop::config_registry::rows::skin_line_filter_off);
-    if (!filterOff && (!session || !coop::config::ResolveFlag(::coop::config_registry::rows::ui_chat_skin_changes))) {
-        ++g_devSkinHidden;
-        UE_LOGI("handshake: slot %u's skin change to '%s' not shown (%s)", static_cast<unsigned>(describedSlot),
-                skin.c_str(), session ? "this player's setting" : "the host's setting");
-        return;
-    }
-    ++g_devSkinShown;
     const std::string nickUtf8 = coop::chat_feed::ToUtf8(NicknameForSlot(describedSlot));
     char line[256];
     if (l10n::Fmt(line, sizeof(line), l10n::T("%1$s changed skin to %2$s"), nickUtf8.c_str(),
@@ -294,7 +280,6 @@ uint32_t PrefAnswers(int slot, net::ReliableKind kind) {
     return fam < 0 || slot < 0 || slot >= net::kMaxPeers ? 0 : g_prefAnswered[slot][fam];
 }
 
-SkinLineCounts DevSkinLines() { return {g_devSkinShown, g_devSkinHidden}; }
 
 void AnnounceLocalSkin(net::Session& session, const std::string& name) {
     UE_ASSERT_GAME_THREAD("AnnounceLocalSkin");
