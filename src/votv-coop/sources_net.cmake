@@ -1,0 +1,108 @@
+# votv-coop/sources_net.cmake -- the net library's translation units (coop-net), one per line.
+# Split from sources.cmake when that list passed the 800-line cap. sources.cmake includes this; the list stays
+# its own variable, VOTVCOOP_NET_SOURCES, which CMakeLists.txt builds coop-net from.
+
+# The net library's translation units (coop-net, CMakeLists.txt): the session and what its closure stands on,
+# which reaches no engine object -- the game-side calls of the session are NetHooks the DLL sets
+# (coop/net/net_hooks.h). The DLL links the library; a program with no game behind it (the load peer,
+# src/votv-coop/loadpeer) links the same one. Files keep their folders: the library is a link unit, not a
+# folder. A file joins when nothing it includes or calls reaches the engine.
+set(VOTVCOOP_NET_SOURCES
+    src/coop/net/peer_admission.cpp
+    src/coop/net/peer_admission_selftest.cpp
+    src/coop/net/end_reason.cpp
+    src/coop/net/connect_history.cpp
+    src/coop/net/connection_tuning.cpp
+    src/coop/net/lobby_password.cpp
+    src/coop/net/identity_crypto.cpp
+    src/coop/net/identity_key_file.cpp
+    src/coop/net/peer_identity.cpp
+    src/coop/net/session.cpp
+    src/coop/net/session_receive.cpp
+    src/coop/net/session_streams.cpp
+    src/coop/net/net_stats.cpp
+    src/coop/net/session_npc.cpp
+    src/coop/net/session_worldactor.cpp
+    src/coop/net/session_trashcarry.cpp
+    src/coop/net/session_propdrive.cpp
+    src/coop/net/session_start.cpp
+    src/coop/net/session_serial.cpp
+    src/coop/net/session_status.cpp
+    src/coop/net/session_teardown.cpp
+    src/coop/net/session_bulk.cpp
+    src/coop/net/link_kind.cpp
+    src/coop/net/session_relay.cpp
+    src/coop/net/radio_relay_selftest.cpp
+    src/coop/net/origin_context.cpp
+    src/coop/net/ragdoll_pose_clamp.cpp
+    src/coop/net/stream_refusals.cpp
+    src/coop/net/stream_slot_selftest.cpp
+    src/coop/net/apply_pause_selftest.cpp
+    src/coop/net/intent_queue_selftest.cpp
+    src/coop/net/latest_wins.cpp
+    src/coop/net/receive_budget.cpp
+    src/coop/net/refusal_tally.cpp
+    src/coop/net/send_admission.cpp
+    src/coop/net/send_backlog.cpp
+    src/coop/net/snapshot_send_scope.cpp
+    src/coop/net/send_rate_control.cpp
+    src/coop/net/fake_link_steps.cpp
+    src/coop/net/ice_config.cpp
+    src/coop/net/ice_policy.cpp
+    src/coop/net/player_limit.cpp
+    src/coop/net/signaling_client.cpp
+    src/coop/net/signaling_resolve.cpp
+    src/coop/net/signaling_proof.cpp
+    src/coop/net/lobby_proof.cpp
+    src/coop/net/http_client.cpp
+    src/coop/net/lobby_client.cpp
+    src/coop/net/lobby_code.cpp
+    src/coop/net/lobby_detail.cpp
+    src/coop/net/lobby_find.cpp
+    src/coop/net/lobby_announcer.cpp
+    src/coop/net/lobby_announcer_code.cpp
+    src/coop/net/lobby_announcer_events.cpp
+    src/coop/net/announce_body.cpp
+    src/coop/net/endpoint_log.cpp
+    src/coop/net/master_slots.cpp
+    src/coop/net/online_services.cpp
+    src/coop/net/blob_chunks.cpp
+    src/coop/net/crc32.cpp
+    src/coop/net/sha256.cpp
+    src/coop/net/bulk/bulk_types.cpp
+    src/coop/net/bulk/picture_type.cpp
+    src/coop/net/bulk/file_type.cpp
+    src/coop/net/bulk/bulk_receive.cpp
+    src/coop/net/bulk/bulk_receive_drain.cpp
+    src/coop/net/bulk/bulk_send.cpp
+    src/coop/net/bulk/bulk_worker.cpp
+    src/coop/net/bulk/picture_encode.cpp
+    src/coop/net/bulk/bulk_selftest.cpp
+    src/coop/net/bulk/bulk_selftest_send.cpp
+    src/coop/net/bulk/bulk_selftest_encode.cpp
+    src/coop/net/session_voice.cpp
+    src/coop/net/join_wire.cpp
+    src/ue_wrap/core/log.cpp
+    src/ue_wrap/core/paths.cpp
+    src/ue_wrap/core/hot_path_guard.cpp
+    src/ue_wrap/core/game_thread_id.cpp
+    src/coop/atomic_file/atomic_file.cpp
+    src/coop/mod_data/legacy_note.cpp
+    src/coop/text/utf8_codec.cpp
+    src/coop/text/case_fold.cpp
+    src/coop/text/repertoire.cpp
+    src/coop/text/drawn_set.cpp
+    src/coop/text/name_filter.cpp
+    src/coop/config/config.cpp
+    src/coop/config/config_census.cpp
+    src/coop/config/config_ini_read.cpp
+    src/coop/config/config_ini_write.cpp
+    src/coop/config/config_example.cpp
+    src/coop/config/config_registry.cpp
+    src/coop/config/config_registry_annotations.cpp
+    src/coop/config/config_retired_keys.cpp
+    src/coop/config/config_runtime.cpp
+    src/coop/config/config_session.cpp
+    src/coop/dev/traffic_census.cpp
+    src/coop/dev/wire_census.cpp
+)

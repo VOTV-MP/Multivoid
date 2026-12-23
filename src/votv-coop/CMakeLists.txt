@@ -241,7 +241,7 @@ endif()
 # minhook: our inline-hook substrate (game-thread dispatcher).
 # ws2_32: Winsock for the UDP coop transport (src/coop/net).
 target_link_libraries(votv-coop PRIVATE
-    coop-net   # the session, its config core and what they stand on (sources.cmake: VOTVCOOP_NET_SOURCES)
+    coop-net   # the session, its config core and what they stand on (sources_net.cmake: VOTVCOOP_NET_SOURCES)
     version
     minhook
     nlohmann_json::nlohmann_json   # header-only; master-server JSON (coop/net/lobby_*)
