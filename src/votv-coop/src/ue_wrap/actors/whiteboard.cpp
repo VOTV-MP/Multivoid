@@ -446,6 +446,20 @@ bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32
     return true;
 }
 
+bool ReadTargetPixel(void* worldContext, void* rt, int32_t x, int32_t y, Pixel& out) {
+    static_assert(sizeof(Pixel) == 4, "FColor");
+    if (!ResolveEngine() || !worldContext || !rt || !R::IsLive(rt)) return false;
+    void* const krl = R::FindClass(L"KismetRenderingLibrary");
+    void* const fn = krl ? R::FindFunction(krl, L"ReadRenderTargetPixel") : nullptr;
+    if (!fn) return false;
+    ParamFrame f(fn);
+    if (!f.valid() || !f.Set(L"WorldContextObject", worldContext) || !f.Set(L"TextureRenderTarget", rt) || !f.Set(L"X", x) ||
+        !f.Set(L"Y", y) || !Call(e.krlCdo, f))
+        return false;
+    out = f.Get<Pixel>(L"ReturnValue");
+    return true;
+}
+
 void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why) {
     if (!bgra || width <= 0 || height <= 0) return Why(why, "no pixels or no size"), nullptr;
     if (!ResolveEngine()) return Why(why, "the canvas calls do not resolve"), nullptr;

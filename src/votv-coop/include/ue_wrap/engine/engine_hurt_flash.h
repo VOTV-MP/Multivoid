@@ -31,6 +31,24 @@ void DiscardHurtTint(std::vector<SavedMaterial>& saved);
 // [dev] How long the last apply took, in microseconds. Game thread.
 long long HurtTintLastBuildUs();
 
+// [dev] What one slot of a puppet's body shows, for coop/dev/hurt_tint_drill, which judges the tint by it.
+struct HurtSlot {
+    bool playerVisible = false;  // mesh_playerVisible, else the native character mesh
+    int32_t slot = 0;
+    void* material = nullptr;     // what shows there
+    void* ownOverride = nullptr;  // the component's own override, null where the mesh's material shows
+    void* parent = nullptr;       // the material's parent, when it is a dynamic instance
+    void* picture = nullptr;      // the picture parameter's texture; an asset material's is read through a throwaway instance
+    bool renderTarget = false;    // the picture is a render target
+};
+
+// [dev] Every slot of both body meshes, the character mesh first. False when the puppet or the calls do not resolve.
+// Game thread.
+bool ReadHurtSlots(void* puppet, std::vector<HurtSlot>& out);
+
+// [dev] The drill's red arm: an apply makes its targets and leaves every picture parameter as it was. Game thread.
+void SetHurtTintLeavesPicture(bool leaves);
+
 // The material in `slot` of one of the puppet's two visible body meshes (the native character mesh when
 // `playerVisible` is false, mesh_playerVisible when true) -- the override when one is set, else the mesh's own --
 // or null. Game thread.

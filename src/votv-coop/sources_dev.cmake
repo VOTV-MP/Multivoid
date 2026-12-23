@@ -71,6 +71,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hint_feed_drill.cpp
     src/coop/dev/picture_drill_line.cpp
     src/coop/dev/voice_lines_drill.cpp
+    src/coop/dev/hurt_tint_drill.cpp
+    src/coop/dev/hurt_tint_drill_checks.cpp
     src/coop/dev/voice_key_drill.cpp
     src/coop/dev/ping_drill.cpp
     src/coop/dev/ping_key_drill.cpp

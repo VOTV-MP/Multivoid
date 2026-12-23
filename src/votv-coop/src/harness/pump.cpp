@@ -19,6 +19,7 @@
 #include "coop/dev/netstats_drill.h"
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
+#include "coop/dev/hurt_tint_drill.h"
 #include "coop/dev/ping_drill.h"
 #include "coop/dev/voice_key_drill.h"
 #include "coop/dev/ping_perf.h"
@@ -180,6 +181,7 @@ void TickFrameTail() {
     coop::dev::mods_drill::Tick();   // [dev] the other-mods drill, after the feed's own tick (a no-op when off)
     coop::dev::netstats_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the stats lines' own tick (a no-op when off)
     coop::dev::voice_lines_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the voice lines own tick (a no-op when off)
+    coop::dev::hurt_tint_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the puppets' own drive (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
     coop::dev::voice_key_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::ping_perf::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off

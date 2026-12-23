@@ -82,6 +82,18 @@ bool FindSpot(void* walker, const FVector& around, float halfCm, const wchar_t* 
     return coop::dev::level_ground::FindFrom(walker, around, spot, &AcceptSpot, &a);
 }
 
+bool ClearFloorAt(void* walker, const FVector& at, float halfCm, const char* tag, FVector& floor) {
+    ue_wrap::trace::Hit h;
+    if (!ue_wrap::trace::LineHitStatDyn(walker, FVector{at.X, at.Y, at.Z + 100.f}, FVector{at.X, at.Y, at.Z - 300.f}, &h) ||
+        !h.blocked) {
+        UE_LOGI("[%s] no floor under (%.0f, %.0f)", tag, at.X, at.Y);
+        return false;
+    }
+    if (!FootprintClear(walker, h.point, halfCm, tag)) return false;
+    floor = h.point;
+    return true;
+}
+
 bool Quiet(void* actor) {
     const PR::VelocityState v = PR::GetPhysicsVelocity(actor, /*linearOnly=*/true);
     return v.ok && std::sqrt(v.linearCmS.X * v.linearCmS.X + v.linearCmS.Y * v.linearCmS.Y +

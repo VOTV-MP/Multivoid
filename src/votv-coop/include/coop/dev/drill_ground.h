@@ -21,6 +21,11 @@ constexpr float kQuietCmS = 2.f;   // a body moving slower than this reads as qu
 bool FindSpot(void* walker, const ue_wrap::FVector& around, float halfCm, const wchar_t* crowdClass, float crowdCm,
               const char* tag, ue_wrap::FVector& spot, const ue_wrap::FVector* avoid = nullptr, int avoidN = 0);
 
+// The floor under `at`, traced from 100 cm above it to 300 cm below, with a square `halfCm` clear of it by FindSpot's own
+// footprint test: for a caller that needs a spot beside a body, nearer than FindSpot's nearest ring at 30 m. `floor` is
+// written when true. Logs a refusal under `tag`. Game thread.
+bool ClearFloorAt(void* walker, const ue_wrap::FVector& at, float halfCm, const char* tag, ue_wrap::FVector& floor);
+
 // True when `actor`'s body moves slower than kQuietCmS: a body can stay awake with a rotation that never settles, so the
 // engine's at-rest flag is not the test.
 bool Quiet(void* actor);

@@ -93,6 +93,12 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding);
 // the array's element struct). `out` is the FColor bytes in memory order B, G, R, A, `width` x `height` read from the call's
 // own int outputs (0 when it has none). False with `*why` set, one reason per ending, when a step did not run.
 bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32_t& height, const char** why = nullptr);
+// One pixel of the target with its own alpha (KismetRenderingLibrary::ReadRenderTargetPixel; ReadTargetPixels answers every
+// pixel opaque). Each call waits for the render thread: a drill's read. False when the target is not live or it did not run.
+struct Pixel {
+    uint8_t b = 0, g = 0, r = 0, a = 0;
+};
+bool ReadTargetPixel(void* worldContext, void* rt, int32_t x, int32_t y, Pixel& out);
 // LowEntry's PixelsToTexture2D: a texture made from `width` x `height` FColor pixels (B, G, R, A in memory), `bgra` read and
 // not kept. Null with `*why` set when a step did not run. The texture is referenced by nothing afterwards.
 void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why = nullptr);

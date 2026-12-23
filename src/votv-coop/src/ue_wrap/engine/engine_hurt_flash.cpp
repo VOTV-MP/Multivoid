@@ -44,6 +44,7 @@ void* g_getNumMatFn = nullptr, *g_getMatFn = nullptr, *g_setMatFn = nullptr;
 int32_t g_offOverrides = -1;  // UMeshComponent::OverrideMaterials
 
 long long g_lastBuildUs = 0;
+bool g_leavePicture = false;  // [dev] the drill's red
 
 void ResolveMatFns() {
     if (g_offOverrides < 0)
@@ -114,18 +115,22 @@ std::shared_ptr<GcPin> PicturePin(void* picture) {
 
 enum class Tinted { Done, NoPicture, NoTarget };
 
+// The texture a dynamic instance shows under a picture parameter, `param` set to that parameter's name; null for none.
+void* PictureOf(void* instance, const wchar_t*& param) {
+    for (const PictureParam& p : g_pictureParams) {
+        if (void* const picture = GetTextureParameterValue(instance, p.name)) {
+            param = p.text;
+            return picture;
+        }
+    }
+    return nullptr;
+}
+
 // Paint `instance`'s picture, reddened, into a target of ours and set it in the picture's place; `entry` takes
 // the target and, for an instance the slot keeps, the picture to put back. The instance is unchanged unless Done.
 Tinted TintInstance(void* instance, void* world, bool kept, SavedMaterial& entry) {
-    void* picture = nullptr;
     const wchar_t* param = nullptr;
-    for (const PictureParam& p : g_pictureParams) {
-        picture = GetTextureParameterValue(instance, p.name);
-        if (picture) {
-            param = p.text;
-            break;
-        }
-    }
+    void* const picture = PictureOf(instance, param);
     if (!picture) return Tinted::NoPicture;
     int32_t width = 0, height = 0;
     TargetSizeOf(picture, width, height);
@@ -139,7 +144,7 @@ Tinted TintInstance(void* instance, void* world, bool kept, SavedMaterial& entry
         entry.picturePin = PicturePin(picture);
     }
     if (WB::DrawTextureTinted(world, target, picture, width, height, kKeep, kAdd) != WB::DrawResult::Drawn ||
-        !SetTextureParameterValue(instance, param, target)) {
+        (!g_leavePicture && !SetTextureParameterValue(instance, param, target))) {
         WB::ReleaseTarget(target);
         return Tinted::NoTarget;
     }
@@ -226,6 +231,55 @@ void* PuppetVisibleMesh(void* puppet, size_t off) {
     return (c && R::IsLive(c)) ? c : nullptr;
 }
 
+// [dev] The picture a material shows. Only a dynamic instance answers, so an asset's material is asked through a
+// throwaway instance of itself, which is put on no slot.
+void* ShownPicture(void* material, void* world) {
+    void* instance = material;
+    if (!IsDynamicInstance(material)) {
+        static void* sFn = nullptr, *sLibrary = nullptr;
+        if (!sFn) {
+            if (void* cls = R::FindClass(L"KismetMaterialLibrary")) {
+                sLibrary = R::FindClassDefaultObject(L"KismetMaterialLibrary");
+                sFn = R::FindFunction(cls, L"CreateDynamicMaterialInstance");
+            }
+        }
+        ParamFrame f(sFn);
+        if (!f.valid() || !sLibrary) return nullptr;
+        f.Set<void*>(L"WorldContextObject", world);
+        f.Set<void*>(L"Parent", material);
+        if (!Call(sLibrary, f)) return nullptr;
+        instance = f.Get<void*>(L"ReturnValue");
+    }
+    const wchar_t* param = nullptr;
+    return instance ? PictureOf(instance, param) : nullptr;
+}
+
+// [dev] One mesh's slots, appended to `out`.
+void ReadComponent(void* comp, bool playerVisible, void* world, std::vector<HurtSlot>& out) {
+    static void* sTarget = nullptr;
+    static int32_t sParent = -1;
+    if (!sTarget) sTarget = R::FindClass(L"TextureRenderTarget2D");
+    if (sParent < 0)
+        if (void* cls = R::FindClass(L"MaterialInstance")) sParent = R::FindPropertyOffset(cls, L"Parent");
+    int32_t num = 0;
+    { ParamFrame f(g_getNumMatFn); if (Call(comp, f)) num = f.Get<int32_t>(L"ReturnValue"); }
+    for (int32_t i = 0; i < num && i < 16; ++i) {
+        HurtSlot s;
+        s.playerVisible = playerVisible;
+        s.slot = i;
+        { ParamFrame f(g_getMatFn); f.Set<int32_t>(L"ElementIndex", i); if (Call(comp, f)) s.material = f.Get<void*>(L"ReturnValue"); }
+        s.ownOverride = OwnOverride(comp, i);
+        if (s.material) {
+            if (sParent >= 0 && IsDynamicInstance(s.material))
+                std::memcpy(&s.parent, static_cast<const uint8_t*>(s.material) + sParent, sizeof(s.parent));
+            s.picture = ShownPicture(s.material, world);
+            void* const cls = s.picture ? R::ClassOf(s.picture) : nullptr;
+            s.renderTarget = cls && sTarget && R::IsDescendantOfAny(cls, &sTarget, 1);
+        }
+        out.push_back(s);
+    }
+}
+
 }  // namespace
 
 void* ResolveMaterialByName(const wchar_t* name) {
@@ -298,6 +352,21 @@ void DiscardHurtTint(std::vector<SavedMaterial>& saved) {
 }
 
 long long HurtTintLastBuildUs() { return g_lastBuildUs; }
+
+bool ReadHurtSlots(void* puppet, std::vector<HurtSlot>& out) {
+    out.clear();
+    ResolveMatFns();
+    ResolvePictureNames();
+    void* const world = GetWorldContext();
+    void* const native = PuppetVisibleMesh(puppet, P::off::ACharacter_Mesh);
+    void* const visible = PuppetVisibleMesh(puppet, P::off::AmainPlayer_mesh_playerVisible);
+    if (!world || !native || !visible || !MatsResolved()) return false;
+    ReadComponent(native, false, world, out);
+    ReadComponent(visible, true, world, out);
+    return true;
+}
+
+void SetHurtTintLeavesPicture(bool leaves) { g_leavePicture = leaves; }
 
 void ResolveHurtTintCalls() {
     ResolveMatFns();

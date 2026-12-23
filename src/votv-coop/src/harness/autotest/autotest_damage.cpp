@@ -3,40 +3,31 @@
 //
 // The client lowers its own saveSlot.health in steps, the vitals stream carries the fraction, and
 // the host confirms its slot-1 puppet's nameplate flashes red (RemotePlayer::IsHurtFlashing), with
-// no new wire. Both peers; the host observes, the client drives.
+// no new wire. Both peers; the host observes, the client drives. What the body shows meanwhile is
+// coop/dev/hurt_tint_drill's to judge.
 
 #include "harness/autotest.h"
-#include "harness/screenshot.h"
 
 #include "coop/config/config.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
-#include "coop/session/teleport_client.h"
-#include "ue_wrap/core/call.h"
-#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/actors/puppet.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/actors/vitals.h"
 
 #include <atomic>
 #include <memory>
-#include <string>
 
 namespace harness::autotest {
 namespace {
 
-namespace R = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
-namespace E = ue_wrap::engine;
 namespace cfg = coop::config;
 
 // Bounded spin-wait on a game-thread task's completion flag. Returns true if the task signalled,
 // false if it never completed within timeoutMs -- which means the task faulted and the SEH firewall
 // ate the access violation before the flag was set. The bound is mandatory: these tasks touch the
-// save, the puppet's mesh and the local view, so an unbounded wait on a faulted one would hang the
-// whole run.
+// save and the puppet, so an unbounded wait on a faulted one would hang the whole run.
 bool WaitDone(const std::shared_ptr<std::atomic<int>>& d, int timeoutMs) {
     for (int i = 0; i < timeoutMs / 5 && d->load() == 0; ++i) ::Sleep(5);
     return d->load() != 0;
@@ -71,90 +62,10 @@ void ObserveDamageOnHost() {
         }
         if (phase == 1 && s == 1) {
             UE_LOGI("damage_test[host]: observed HURT FLASH ON -- puppet nameplate red, driven by the wire-streamed health drop (the flash lane works)");
-            // Log the BODY's slot-0 material (under the tint a MaterialInstanceDynamic) +
-            // capture a screenshot for the visual check.
-            {
-                auto d2 = std::make_shared<std::atomic<int>>(0);
-                GT::Post([d2] {
-                    void* puppet = coop::puppet_drive::Puppet(1).GetActor();
-                    if (!puppet || !R::IsLive(puppet)) { d2->store(1); return; }
-                    ue_wrap::FVector P{};
-                    if (!E::TryGetActorLocation(puppet, P)) {
-                        UE_LOGW("damage_test[host]: not framed -- the puppet's location could not be read");
-                        d2->store(1);
-                        return;
-                    }
-                    // Frame the puppet DYNAMICALLY: teleport the host 2.8 m along +X from the
-                    // puppet, yawed 180 to look back at it, so the tinted body is in the
-                    // screenshot wherever the puppet stands (a fixed test-pose teleport desyncs the
-                    // puppet on a big jump).
-                    coop::teleport_client::ApplyLocally({P.X + 280.f, P.Y, P.Z + 20.f,
-                                                              /*pitch*/ -2.f, /*yaw*/ 180.f, /*roll*/ 0.f});
-                    void* mesh = ue_wrap::puppet::GetSkeletalMeshComponent(puppet);
-                    std::wstring matName = L"<?>";
-                    if (mesh && R::IsLive(mesh)) {
-                        if (void* gm = R::FindFunction(R::FindClass(L"PrimitiveComponent"), L"GetMaterial")) {
-                            ue_wrap::ParamFrame f(gm); f.Set<int32_t>(L"ElementIndex", 0);
-                            if (ue_wrap::Call(mesh, f)) { void* m = f.Get<void*>(L"ReturnValue");
-                                if (m) matName = R::ToString(R::NameOf(m)); }
-                        }
-                    }
-                    UE_LOGI("damage_test[host]: framed puppet@(%.0f,%.0f,%.0f); body slot-0 material = '%ls' (expect a MaterialInstanceDynamic, the tint)",
-                            P.X, P.Y, P.Z, matName.c_str());
-                    d2->store(1);
-                });
-                WaitDone(d2, 8000);
-                ::Sleep(300);  // let the host teleport + render settle before the grab
-                // Re-confirm the body is STILL red at capture time (the sustained
-                // drive keeps the flash open ~4 s, so it should be).
-                {
-                    auto d4 = std::make_shared<std::atomic<int>>(0);
-                    GT::Post([d4] {
-                        void* puppet = coop::puppet_drive::Puppet(1).GetActor();
-                        if (puppet && R::IsLive(puppet)) {
-                            void* mesh = ue_wrap::puppet::GetSkeletalMeshComponent(puppet);
-                            if (mesh && R::IsLive(mesh)) {
-                                if (void* gm = R::FindFunction(R::FindClass(L"PrimitiveComponent"), L"GetMaterial")) {
-                                    ue_wrap::ParamFrame f(gm); f.Set<int32_t>(L"ElementIndex", 0);
-                                    if (ue_wrap::Call(mesh, f)) { void* m = f.Get<void*>(L"ReturnValue");
-                                        UE_LOGI("damage_test[host]: AT CAPTURE body slot-0 = '%ls' (must still be the tint's instance)",
-                                                m ? R::ToString(R::NameOf(m)).c_str() : L"<null>"); }
-                                }
-                            }
-                        }
-                        d4->store(1);
-                    });
-                    WaitDone(d4, 8000);
-                }
-                // Capture the red body while the flash window is still open.
-                // Pure GDI PrintWindow of the host window -- any thread, no toast.
-                const bool shot = harness::screenshot::Capture(L"damage-flash-on");
-                UE_LOGI("damage_test[host]: screenshot 'damage-flash-on' saved=%d", shot ? 1 : 0);
-            }
             phase = 2;
         }
         if (phase == 2 && s == 0) {
             UE_LOGI("damage_test[host]: observed HURT FLASH OFF -- nameplate restored");
-            // Confirm the BODY material restored to the skin (NOT stuck red).
-            auto d3 = std::make_shared<std::atomic<int>>(0);
-            GT::Post([d3] {
-                void* puppet = coop::puppet_drive::Puppet(1).GetActor();
-                if (puppet && R::IsLive(puppet)) {
-                    void* mesh = ue_wrap::puppet::GetSkeletalMeshComponent(puppet);
-                    if (mesh && R::IsLive(mesh)) {
-                        if (void* gm = R::FindFunction(R::FindClass(L"PrimitiveComponent"), L"GetMaterial")) {
-                            ue_wrap::ParamFrame f(gm); f.Set<int32_t>(L"ElementIndex", 0);
-                            if (ue_wrap::Call(mesh, f)) {
-                                void* m = f.Get<void*>(L"ReturnValue");
-                                UE_LOGI("damage_test[host]: puppet body slot-0 material after flash = '%ls' (expect the kel skin, NOT the tint's instance)",
-                                        m ? R::ToString(R::NameOf(m)).c_str() : L"<null>");
-                            }
-                        }
-                    }
-                }
-                d3->store(1);
-            });
-            WaitDone(d3, 8000);
             phase = 3;
         }
         ::Sleep(200);
@@ -202,8 +113,7 @@ void DriveDamageOnClient() {
 
     // SUSTAINED drop: twelve small monotonic writes (0.92 -> 0.48 of max) 300 ms apart. Each is a
     // fresh drop edge that re-arms the 500 ms flash, so the puppet flashes CONTINUOUSLY for about
-    // four seconds -- ample for the host to detect, frame and screenshot the hurt body mid-flash.
-    // Stays well above 0 (no death).
+    // four seconds -- ample for the host to observe it. Stays well above 0 (no death).
     for (int i = 0; i < 12; ++i) {
         auto done = std::make_shared<std::atomic<int>>(0);
         const float target = *maxH * (0.92f - 0.04f * i);
