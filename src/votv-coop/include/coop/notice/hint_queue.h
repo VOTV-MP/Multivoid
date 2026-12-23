@@ -3,8 +3,8 @@
 // seconds (lib.cpp:1616-1640), so what we add to that feed is ours to pace. Join lines arriving inside a window become one row,
 // and Leave lines another; every other line is its own row at once. Only a
 // Refusal is deduped: the same refusal is not said again for refusalDedupeMs, and no other line is ever eaten. At most `cap` rows
-// stand at once and the rest wait, a waiting row older than its bound being dropped and counted. The glue that owns the engine
-// side is coop/notice/hint_feed.
+// stand at once and the rest wait; a waiting row older than its bound is handed to the late callback instead of the feed, and
+// counted. The glue that owns the engine side is coop/notice/hint_feed.
 
 #pragma once
 
@@ -63,7 +63,7 @@ struct QueueConfig {
     uint64_t windowMs = 1000;    // Join lines this close to the first one become one row, and Leave lines another; 0 = every line its own row
     uint64_t lifeMs = 10000;     // a row's life in the feed
     uint64_t refusalDedupeMs = 5000;   // a Refusal text is not said again this long after its row was raised
-    uint64_t maxWaitMs = 10000;  // a waiting row older than this is dropped
+    uint64_t maxWaitMs = 10000;  // a waiting row older than this goes to the late callback
     int      cap = 3;            // rows standing at once
 };
 
@@ -71,12 +71,14 @@ struct QueueTally {
     uint64_t emitted = 0;      // rows handed to the emit callback and taken
     uint64_t merged = 0;       // lines folded into another row of the same window
     uint64_t deduped = 0;      // refusals not said because the same refusal stood or waited
-    uint64_t dropped = 0;      // waiting rows past their bound
+    uint64_t late = 0;         // waiting rows past their bound, handed to the late callback
     uint64_t refused = 0;      // rows the emit callback could not show
 };
 
 // Returns true when the row was shown. A row it did not show is gone from the queue, so the callback hands it elsewhere.
 using EmitFn = bool (*)(void* ctx, const Row& row);
+// A row that waited past its bound for a place: the queue forgets it, so the callback tells it elsewhere.
+using LateFn = void (*)(void* ctx, const Row& row);
 
 class Queue {
 public:
@@ -87,9 +89,9 @@ public:
     void Add(std::string text, Kind kind, uint8_t level, const Style& style, uint64_t nowMs);
 
     // Promotes the delayed lines that are due (a delayed line other than a Join or Leave is a row on its due tick), closes the
-    // windows that are over, retires the rows whose life is up, drops the waiting rows past their bound and emits while fewer than
-    // `cap` stand. Emitted rows stand from `nowMs`.
-    void Tick(uint64_t nowMs, EmitFn emit, void* ctx);
+    // windows that are over, retires the rows whose life is up, emits while fewer than `cap` stand, and hands the waiting rows past
+    // their bound to `late`. Emitted rows stand from `nowMs`; a late row never goes to `emit`.
+    void Tick(uint64_t nowMs, EmitFn emit, LateFn late, void* ctx);
 
     int  Standing() const { return static_cast<int>(standing_.size()); }
     int  Waiting() const { return static_cast<int>(waiting_.size()); }

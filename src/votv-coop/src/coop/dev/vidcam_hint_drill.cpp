@@ -70,7 +70,7 @@ PC::Aim g_aim;
 int g_clickStep = 0;       // the world click's: 0 move, 1 button down, 2 button up, 3 the release leaves the queue
 int g_press = 0;           // a widget click's: 0 aim, 1 button down, 2 the button reads pressed, 3 handled
 uint64_t g_afterRow = 0;   // the newest hint row before the first click
-uint64_t g_dropped = 0;    // the feed's dropped rows then
+uint64_t g_late = 0;       // the feed's late rows then
 std::string g_needle;      // the "rotate" key's label, as the row spells it
 bool g_second = false;     // the record click that follows starts the second take
 
@@ -180,8 +180,8 @@ void ClickStep() {
 bool RowsRaised(int& rows) {
     const HF::Totals t = HF::Read();
     if (t.waiting > 0) return false;
-    if (t.dropped != g_dropped) {
-        Invalid("the hint feed dropped a waiting row, so the count cannot be judged");
+    if (t.late != g_late) {
+        Invalid("a row waited past its bound and went to the chat, so the count cannot be judged");
         return false;
     }
     rows = HF::CountEmitted(g_needle, g_afterRow);
@@ -319,7 +319,7 @@ void Tick(coop::net::Session* s) {
             return;
         }
         g_afterRow = HF::NewestSeq();
-        g_dropped = HF::Read().dropped;
+        g_late = HF::Read().late;
         UE_LOGI("[VIDCAM-HINT-DRILL] %s: the viewfinder shows; left click", Me());
         StartClick();
         return;

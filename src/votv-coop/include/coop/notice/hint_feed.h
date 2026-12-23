@@ -9,7 +9,8 @@
 // This module includes nothing of coop/: the four things it needs from the rest of the mod are registered once at boot with
 // Wire (harness/hint_feed_wiring.cpp): the chat feed's sink, the hint's world context, the hint call and the player's switches.
 // Until then every Say is logged and answers false. A line that has no hint context (no player and no menu, at Say or at its
-// turn) goes to the chat sink as the chat line it would have been, so a line is never lost.
+// turn), and a row that waited past its bound for a place, goes to the chat sink as the chat line it would have been, so a line
+// is never lost.
 //
 // A hint raised inside a requester_feedback::Scope is the exception, and does not come through here: the scope sends that call to
 // the asker, and a paced row would leave the scope before it is made.
@@ -75,7 +76,7 @@ struct Totals {
     uint64_t emitted = 0;    // rows raised
     uint64_t merged = 0;     // lines folded into another row
     uint64_t deduped = 0;    // refusals repeated within their dedupe time
-    uint64_t dropped = 0;
+    uint64_t late = 0;       // rows that waited past their bound and went to the chat feed
     uint64_t refused = 0;    // rows with no hint context when their turn came (each went to the chat feed)
     int      standing = 0;   // rows in the feed now
     int      waiting = 0;    // rows with no place yet

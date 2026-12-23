@@ -417,9 +417,9 @@ void HostReserved() {
             // run's state and not the product's defect, so a time bound says INVALID, with the feed's state.
             const coop::hint_feed::Totals t = coop::hint_feed::Read();
             Invalid("the busy line was said at the press but its row is not up %llu ms after the grant (the feed: %d standing, %d waiting, "
-                    "%llu deduped, %llu dropped)",
+                    "%llu deduped, %llu late)",
                     static_cast<unsigned long long>(now - g_hSubMs), t.standing, t.waiting,
-                    static_cast<unsigned long long>(t.deduped), static_cast<unsigned long long>(t.dropped));
+                    static_cast<unsigned long long>(t.deduped), static_cast<unsigned long long>(t.late));
             return;
         }
         UE_LOGI("[CI-DRILL] host putreserved: the busy line is up %llu ms after the grant", static_cast<unsigned long long>(now - g_hSubMs));

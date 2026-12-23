@@ -3,7 +3,6 @@
 #include "coop/notice/hint_queue.h"
 
 #include "l10n/l10n.h"
-#include "ue_wrap/core/log.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -121,7 +120,7 @@ void Queue::Enqueue(Row row, uint64_t nowMs) {
     waiting_.push_back(WaitRow{std::move(row), nowMs});
 }
 
-void Queue::Tick(uint64_t nowMs, EmitFn emit, void* ctx) {
+void Queue::Tick(uint64_t nowMs, EmitFn emit, LateFn late, void* ctx) {
     standing_.erase(std::remove_if(standing_.begin(), standing_.end(),
                                    [&](const StandRow& s) { return nowMs - s.atMs >= cfg_.lifeMs; }),
                     standing_.end());
@@ -137,7 +136,7 @@ void Queue::Tick(uint64_t nowMs, EmitFn emit, void* ctx) {
     for (Window& w : windows_)
         if (w.open && nowMs - w.openedMs >= cfg_.windowMs) Close(w, nowMs);
     // The places that freed are filled first, so a row that waited exactly for a row's life still stands; only a row that found
-    // no place within its bound is dropped.
+    // no place within its bound is late.
     while (!waiting_.empty() && standing_.size() < static_cast<size_t>(cfg_.cap)) {
         Row row = std::move(waiting_.front().row);
         waiting_.pop_front();
@@ -148,15 +147,11 @@ void Queue::Tick(uint64_t nowMs, EmitFn emit, void* ctx) {
             ++tally_.refused;
         }
     }
-    uint64_t dropped = 0;
     while (!waiting_.empty() && nowMs - waiting_.front().queuedMs > cfg_.maxWaitMs) {
+        Row row = std::move(waiting_.front().row);
         waiting_.pop_front();
-        ++dropped;
-    }
-    if (dropped > 0) {
-        tally_.dropped += dropped;
-        UE_LOGI("hint_feed: %llu waiting row(s) dropped after %llu ms without a free place in the feed",
-                static_cast<unsigned long long>(dropped), static_cast<unsigned long long>(cfg_.maxWaitMs));
+        ++tally_.late;
+        if (late) late(ctx, row);
     }
 }
 

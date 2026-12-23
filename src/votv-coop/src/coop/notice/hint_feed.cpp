@@ -106,6 +106,15 @@ bool Raise(void* /*ctx*/, const Row& row) {
     return true;
 }
 
+// A row that waited past its bound without a free place: the chat line it would have been, so a line is never lost.
+void Late(void* /*ctx*/, const Row& row) {
+    UE_LOGI("hint_feed: a row waited past its bound without a free place, in the chat instead, kind=%s: %s", KindName(row.kind),
+            ue_wrap::log::Text(row.text).c_str());
+    Style style = row.style;
+    style.delayMs = 0;
+    ToChat(row.text, row.kind, style);
+}
+
 }  // namespace
 
 void Wire(const Wiring& wiring) {
@@ -151,7 +160,7 @@ bool Say(const std::string& utf8, Kind kind, const Style& style) {
 }
 
 void Tick() {
-    if (g_wired) g_queue->Tick(NowMs(), &Raise, nullptr);
+    if (g_wired) g_queue->Tick(NowMs(), &Raise, &Late, nullptr);
 }
 
 void Reset() {
@@ -174,7 +183,7 @@ Totals Read() {
     out.emitted = t.emitted;
     out.merged = t.merged;
     out.deduped = t.deduped;
-    out.dropped = t.dropped;
+    out.late = t.late;
     out.refused = t.refused;
     out.standing = g_queue->Standing();
     out.waiting = g_queue->Waiting();
