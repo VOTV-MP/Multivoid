@@ -187,6 +187,9 @@ void Register(const KindRow& row) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    static bool installed = false;   // game thread: the subsystems' install pass comes every tick
+    if (installed) return;
+    installed = true;
     if (!B::RegisterType(B::FileSpec(&g_sink))) UE_LOGE("content_fetch: the File type did not register -- no file can cross");
     g_serve.SetCalls(HostCalls());
     // The picture drill's reds (never set in play), read here on the game thread before the net thread and the worker ask.
