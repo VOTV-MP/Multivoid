@@ -1,16 +1,18 @@
-// coop/creatures/npc_world_enum.cpp -- see the header. The host-side off-interceptor NPC
-// enrolment: the level-load object-array walk and the EX_CallMath deferred-spawn catch, both
-// funnelled into one enrol body that reaches the same end state as the interceptor and POST
-// pair. The two pieces of host-side npc_sync state this needs (the host-sync-disabled gate
-// and the actor-to-eid reverse-map insert) go through npc_sync's public accessors; the NPC
-// Element store is the shared mirror manager singleton. The walk's log strings are unchanged
-// so existing diagnostics keep matching.
+// coop/creatures/npc_world_enum.cpp -- see the header. The host's enrolment of creatures and
+// sourced world actors: the deferred-spawn catch and the level-load object-array walk, both
+// funnelled into one enrol body for creatures (an Npc Element, the bound actor, the reverse map,
+// the spawn's broadcast). The two pieces of host-side npc_sync state this needs (the
+// host-sync-disabled gate and the actor-to-eid reverse-map insert) go through npc_sync's public
+// accessors; the NPC Element store is the shared mirror manager singleton.
 
 #include "coop/creatures/npc_world_enum.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_class.h"
+#include "coop/creatures/creature_births.h"  // OwnOf: the births each player's game makes for itself
+#include "coop/dev/rng_roll_census.h"        // channel (a): the spawns the lane does not enrol
+#include "coop/player/level_visit.h"         // InVisitedMap: a visitor's creature is its own
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -25,8 +27,8 @@
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/sdk_profile.h"      // the world actors' allowlist; NpcClass_Wisp (the walk's red)
-#include "ue_wrap/core/ufunction_hook.h"   // the EX_CallMath spawn-catch thunk
+#include "ue_wrap/core/sdk_profile.h"      // the world actors' allowlist; creature class names (the red arms)
+#include "ue_wrap/core/ufunction_hook.h"   // the spawn-catch thunk
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
@@ -48,11 +50,10 @@ UE_FACT_FN(kRowBeginDeferredSpawn, "npc_world_enum", L"GameplayStatics", L"Begin
 using coop::element::NpcMirrors;   // canonical accessor (coop/element/mirror_managers.h)
 
 // The one enrol body: allocate, bind, reverse-map, reserve a kerfur id where applicable, and
-// broadcast the spawn when connected, for an untracked live NPC actor; the same end state the
-// interceptor and POST reach for a fresh spawn. `skipSlot` is the peer slot the broadcast leaves
-// out (the joiner whose connect broadcast carries the spawn), -1 for none. Returns the eid, or
-// the invalid id on failure (logged). The caller has verified live, allowlisted and untracked.
-// Game thread.
+// broadcast the spawn when connected, for an untracked live NPC actor. `skipSlot` is the peer slot
+// the broadcast leaves out (the joiner whose connect broadcast carries the spawn), -1 for none.
+// Returns the eid, or the invalid id on failure (logged). The caller has verified live,
+// allowlisted and untracked. Game thread.
 coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& clsName,
                                                  bool savePersisted, const char* logTag,
                                                  int skipSlot,
@@ -84,9 +85,9 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
                 logTag, clsName.c_str());
         return coop::element::kInvalidId;
     }
-    // Bind through a null-checked lookup, the POST observer's pattern: if the freshly allocated
-    // Element is not retrievable, drain it back out and leave no reverse-map entry pointing at an
-    // unbound Element, which the pose stream and the connect broadcast would iterate forever.
+    // Bind through a null-checked lookup: if the freshly allocated Element is not retrievable,
+    // drain it back out and leave no reverse-map entry pointing at an unbound Element, which the
+    // pose stream and the connect broadcast would iterate forever.
     coop::element::Npc* el = NpcMirrors().Get(eid);
     if (!el) {
         UE_LOGW("npc-sync[%s]: eid=%u not retrievable after AllocAndInstall -- draining (no bind)",
@@ -109,7 +110,7 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
     // Nothing is sent, and nothing logged, when no other peer is world-ready: the sender asks the
     // fan-out's own gate first, where MTA filters inside its fan-out (CPlayerManager.cpp:162-170).
     // MTA registers an element at its creation (reference/mtasa-blue/Server/mods/deathmatch/logic/CElement.cpp:39);
-    // a creature that loaded with the level, or that no watched spawn source made, is enrolled here.
+    // every creature born here or loaded with the level is enrolled by this body.
     bool spawnSent = false;
     if (s->connected() && s->AnyWorldReadyPeer(skipSlot)) {
         coop::net::EntitySpawnPayload p{};
@@ -141,34 +142,28 @@ coop::element::ElementId EnrollUntrackedNpcActor(void* obj, const std::wstring& 
     return eid;
 }
 
-// The EX_CallMath spawn catch: the spawners whose deferred-spawn output is host-authoritative and
-// mirrored, each because its BeginDeferred is bytecode-internal (a CallFunc in its ubergraph, never
-// ProcessEvent-dispatched) and no interceptor sees it: the wisps event swarm (up to 32), the piramid
-// chain (four killer wisps and a pyramid on the world-actor lane), the ambient sky wisps and night
-// eggs (world-anchored, so the host rolls them and a client's ticker is refused in the spawn
-// authority), the sell gun's coin mint (the host's own sale and the re-commit of a client's alike;
-// without its row the coin allowlist entry is inert), the jellyfish path's seven, the story-event
-// spawners' creatures, and the gamemode's night roll (an Octa or an egg). Outputs still pass the allowlist gates in the queue branch below (NPC, else
-// world-actor), so no arbitrary EX spawn enrolls. `outputs` narrows a source to the outputs whose
-// client copies the spawn authority makes inert: the eventer also mints world actors whose BeginPlay
-// plays gameplay on a mirror (soltomiaCleaning_C writes the client's ATV and mints a sponge), so they
-// stay unmirrored, as before this source, until they have refusal rows.
+// The world actors the spawn catch mirrors, each source with its outputs. A creature needs no row: every
+// creature's birth is enrolled, whoever bore it (coop/creatures/creature_births says which are each player's
+// own). A world actor is told by its source, since BeginDeferred is bytecode-internal in these (a CallFunc in
+// their ubergraph, never ProcessEvent-dispatched) and no interceptor sees it: the piramid chain's pyramid, the
+// sell gun's coin mint (the host's own sale and the re-commit of a client's alike; without its row the coin
+// allowlist entry is inert), the jellyfish path's seven and the story-event spawners' craft. `outputs` narrows
+// a source to the outputs whose client copies the spawn authority makes inert: the eventer also mints world
+// actors whose BeginPlay plays gameplay on a mirror (soltomiaCleaning_C writes the client's ATV and mints a
+// sponge), so they stay unmirrored until they have refusal rows. Outputs still pass the world-actor allowlist.
 struct ExSpawnSource {
     const wchar_t* cls;
     const wchar_t* const* outputs;   // null-terminated; null: any allowlisted output
 };
 // The sixth week's flyovers are mirrored with a lane for what their actor pose does not carry (coop/world/flyover_sync).
-constexpr const wchar_t* kEventerOutputs[] = {L"ventCrawler_C",     L"superEgger_C",     L"morningUfo_C", L"rozitBorg_C",
+constexpr const wchar_t* kEventerOutputs[] = {L"superEgger_C", L"morningUfo_C",     L"rozitBorg_C",
                                               L"ufoDropper_body_C", L"ufoDropper_car_C", nullptr};
-// The lantern prank's notepad mints the Ariral that bashes the door (a follower child) when it is used, on the host.
-constexpr const wchar_t* kBusterNoteOutputs[] = {L"arirSlapper_C", nullptr};
+constexpr const wchar_t* kPiramidOutputs[] = {L"piramid2_C", nullptr};
 // The gamemode mints many classes besides these, and most of its other spawners are not refused on a client yet,
-// so its source is narrowed to the outputs whose client roll the spawn authority refuses: the night roll's
-// (mainGamemode_C::CustomEvent_5, an Octa or a night egg), the four ambient UFO timers' (coop/world/ufo_sync), and
-// The Body's and the Mushroom Duende's timers (tickerBody, tickerFunguy).
-constexpr const wchar_t* kGamemodeOutputs[] = {L"geomOcta_C",   L"eg_C",       L"ufo_ballfo_C", L"ufo_boofo_spawn1_C",
-                                               L"ufo_pillfo_C", L"ufo_joel_C", L"theBody_C",    L"npc_funguy_C",
-                                               nullptr};
+// so its source is narrowed to the outputs whose client roll the spawn authority refuses: the four ambient UFO
+// timers' (coop/world/ufo_sync) and The Body's (tickerBody).
+constexpr const wchar_t* kGamemodeOutputs[] = {L"ufo_ballfo_C", L"ufo_boofo_spawn1_C", L"ufo_pillfo_C",
+                                               L"ufo_joel_C",   L"theBody_C",          nullptr};
 // The super fog mints its Thunder Wisp; the signal screen, among its other births, the TriFO.
 constexpr const wchar_t* kSuperFogOutputs[] = {L"HoelUfo_C", nullptr};
 constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
@@ -198,26 +193,16 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
     {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
     {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores
-    {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
-    {L"piramidSpawner_C",        nullptr},          // the piramid event chain
-    {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps
-    {L"ticker_egSpawner_C",      nullptr},          // the ambient night eggs, one eg_C per roll
-    {L"ticker_deerSpawner_C",    nullptr},          // the ambient deer
-    {L"ticker_treeSpawner_C",    nullptr},          // the walking trees
-    {L"prop_coingun_C",          nullptr},          // the sell gun's coin mint
-    {L"jellyfishPath_C",         nullptr},          // the space jellyfish's seven (world-actor lane)
-    {L"trigger_eventer_C",       kEventerOutputs},  // the scheduler's dispatcher
-    {L"mainGamemode_C",          kGamemodeOutputs}, // the night roll's Octa or egg, the spawn menu's Octa, the UFOs
-    {L"grayEventController_C",   nullptr},          // graysforest: spawn() mints the grayTest_C pack
-    {L"superEgger_C",            nullptr},          // eggvasion: spwn() mints the eg_C children
-    {L"tentacleBallsFollower_C", nullptr},          // tentacleBalls: runTrigger() mints the pack
-    {L"superFog_C",              kSuperFogOutputs}, // the super fog: its spawnUfo mints the Thunder Wisp
+    {L"piramidSpawner_C",        kPiramidOutputs},    // the piramid event chain's pyramid
+    {L"prop_coingun_C",          nullptr},            // the sell gun's coin mint
+    {L"jellyfishPath_C",         nullptr},            // the space jellyfish's seven
+    {L"trigger_eventer_C",       kEventerOutputs},    // the scheduler's dispatcher
+    {L"mainGamemode_C",          kGamemodeOutputs},   // the UFOs and The Body
+    {L"superFog_C",              kSuperFogOutputs},   // the super fog: its spawnUfo mints the Thunder Wisp
     {L"analogDScreenTest_C",     kSignalScreenOutputs},  // the signal screen: spawn_trifo mints the TriFO
-    {L"blackballSpawner_C",      nullptr},          // the orb event: its ubergraph mints npc_orborb_C
-    {L"prop_notebook_busterSpawner_C", kBusterNoteOutputs},  // the lantern prank's notepad: arirSlapper_C
     {L"prop_funGun_fireballgun_C", kFireballGunOutputs},  // the fireball gun's fireball
-    {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
-    {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
+    {L"prop_erieHold_evil_C",    kEvilErieOutputs},   // the evil Erie hold's drag-off at its 100th hit
+    {L"prop_plunger_C",          kPlungerOutputs},    // a thrown plunger's flight
 };
 
 // Whether `cls`'s own name is one of `names` (null-terminated). One render, then plain compares.
@@ -228,17 +213,42 @@ bool NamesOneOf(void* cls, const wchar_t* const* names) {
     return false;
 }
 
-// A source's output may be a world-actor-lane class (the pyramid): the same catch seam,
-// drained to the world-actor sync's own enrol instead of the NPC one. The same name-equality
-// walk the world-actor sync uses (allocation-free; each compare renders the name through the
-// engine scratch), and it sits strictly behind the source-class match, so ambient spawns
-// never reach it.
+// A world-actor-lane class (the pyramid): the same catch seam, drained to the world-actor sync's
+// own enrol instead of the NPC one. The same name-equality walk the world-actor sync uses
+// (allocation-free; each compare renders the name through the engine scratch), and it sits
+// strictly behind the source-class match, so ambient spawns never reach it.
 bool IsWaAllowlistedClass(void* cls) {
     if (!cls) return false;
     const auto& nm = R::NameOf(cls);
     for (size_t i = 0; i < P::name::kWorldActorAllowlistSize; ++i)
         if (R::NameEquals(nm, P::name::kWorldActorAllowlist[i])) return true;
     return false;
+}
+
+// Whether `spawned`'s class `cls` is a world actor one of the sources bore.
+bool IsSourcedWorldActor(void* srcObj, void* cls) {
+    void* srcCls = R::ClassOf(srcObj);
+    if (!srcCls) return false;
+    // One render of the source's name, then plain compares: every host deferred spawn that bears no creature
+    // reaches here.
+    const std::wstring srcName = R::ToString(R::NameOf(srcCls));
+    for (const ExSpawnSource& e : kExSpawnSources) {
+        if (_wcsicmp(srcName.c_str(), e.cls) != 0) continue;
+        // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.
+        if (e.outputs && !NamesOneOf(cls, e.outputs)) return false;
+        return IsWaAllowlistedClass(cls);
+    }
+    return false;
+}
+
+// Two drills' red arms leave one creature class out of the enrolment: [dev] octa_red=no_source the Geom Octa,
+// [dev] prop_act_ariral_off the Arir Slapper.
+bool LeftOutByRed(void* cls) {
+    static const bool s_noOcta = coop::config::ResolveEnum(::coop::config_registry::rows::octa_red) == "no_source";
+    static const bool s_noAriral = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
+    const R::FName& name = R::NameOf(cls);
+    return (s_noOcta && R::NameEquals(name, P::name::NpcClass_GeomOcta)) ||
+           (s_noAriral && R::NameEquals(name, L"arirSlapper_C"));
 }
 
 // Queue entries carry the internal index captured at catch time, so the drain validates with
@@ -249,44 +259,8 @@ std::mutex g_pendingMx;
 std::vector<PendingExSpawn> g_pendingExSpawns;        // queued actors awaiting the GT drain
 constexpr size_t kMaxPendingExSpawns = 256;           // sanity cap (a swarm is 32)
 
-// The Func-thunk post-native callback: fires for every deferred-spawn dispatch, visible or
-// EX_CallMath, deep inside the engine spawn, so it stays cheap. Cheapest gates first: the
-// atomic session, role and lifecycle gates run before the source-class name compare, so a
-// client exits in nanoseconds for every ambient spawn in the game. It fires before the finish,
-// so it only queues; the drain reads the real transform next pump tick. Hosting-gated, not
-// connected-gated: an event that fires while the host is alone (the pyramid walking before
-// the first client joins) must still enrol its actors, since identity and tracking are
-// connection-independent and only the send is peer-dependent, with the join snapshot
-// replaying tracked state. A connected gate here silently dropped the pyramid and killer-wisp
-// catches, and the joiner saw an empty world mid-event.
-void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
-    if (!spawned || !srcObj) return;
-    auto* s = coop::npc_sync::GetSession();
-    if (!s || s->role() != coop::net::Role::Host) return;
-    // IsInstalled is the lifecycle-armed proxy for both lanes (they install together at session
-    // start). The NPC-specific disabled gate lives in the drain's NPC branch, so a degraded NPC
-    // lifecycle cannot silently drop world-actor catches.
-    if (!coop::npc_sync::IsInstalled()) return;
-    void* srcCls = R::ClassOf(srcObj);
-    if (!srcCls) return;
-    // One render of the source's name, then plain compares: every host deferred spawn reaches here.
-    const std::wstring srcName = R::ToString(R::NameOf(srcCls));
-    const ExSpawnSource* source = nullptr;
-    for (const ExSpawnSource& e : kExSpawnSources)
-        if (_wcsicmp(srcName.c_str(), e.cls) == 0) { source = &e; break; }
-    if (!source) return;
-    // [dev] octa_red=no_source, the Octa drill's red arm: the gamemode's row is left out of the catch.
-    static const bool s_noGamemodeSource =
-        coop::config::ResolveEnum(::coop::config_registry::rows::octa_red) == "no_source";
-    if (s_noGamemodeSource && _wcsicmp(srcName.c_str(), L"mainGamemode_C") == 0) return;
-    // [dev] prop_act_ariral_off, the act drill's red arm: the notepad's row is left out of the catch.
-    static const bool s_noNotepadSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
-    if (s_noNotepadSource && _wcsicmp(srcName.c_str(), L"prop_notebook_busterSpawner_C") == 0) return;
-    void* cls = R::ClassOf(spawned);
-    if (!cls) return;
-    // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.
-    if (source->outputs && !NamesOneOf(cls, source->outputs)) return;
-    if (!coop::creature_class::IsCreature(cls) && !IsWaAllowlistedClass(cls)) return;
+// Queues a caught spawn for the next pump's drain.
+void Queue(void* spawned) {
     const int32_t idx = R::InternalIndexOf(spawned);
     std::lock_guard<std::mutex> lk(g_pendingMx);
     if (g_pendingExSpawns.size() >= kMaxPendingExSpawns) {
@@ -295,13 +269,45 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
         static bool s_overflowSaid = false;
         if (!s_overflowSaid) {
             s_overflowSaid = true;
-            UE_LOGW("npc-sync[ex-spawn]: pending queue FULL at %zu -- dropping catches until the "
+            UE_LOGW("npc-sync[births]: pending queue FULL at %zu -- dropping catches until the "
                     "drain runs (a full queue mirrors nothing more this burst)",
                     g_pendingExSpawns.size());
         }
         return;
     }
     g_pendingExSpawns.push_back({spawned, idx});
+}
+
+// The Func-thunk post-native callback: fires for every deferred-spawn dispatch, visible or
+// EX_CallMath, deep inside the engine spawn, so it stays cheap. The session, role and lifecycle
+// gates first, so a client exits in nanoseconds for every ambient spawn in the game; then the
+// creature's class walk (integers), and only a birth that is no creature renders names. It fires
+// before the finish, so it only queues; the drain reads the real transform next pump tick.
+// Hosting-gated, not connected-gated: an event that fires while the host is alone (the pyramid
+// walking before the first client joins) must still enrol its actors, since identity and tracking
+// are connection-independent and only the send is peer-dependent, with the join snapshot replaying
+// tracked state. A connected gate here would drop them, and the joiner would see an empty world
+// mid-event.
+void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
+    if (!spawned) return;
+    auto* s = coop::npc_sync::GetSession();
+    // A stopped session keeps its role, and nothing drains the queue without a running one.
+    if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
+    // IsInstalled is the lifecycle-armed proxy for both lanes (they install together at session
+    // start). The NPC-specific disabled gate lives in the drain's NPC branch, so a degraded NPC
+    // lifecycle cannot silently drop world-actor catches.
+    if (!coop::npc_sync::IsInstalled()) return;
+    void* cls = R::ClassOf(spawned);
+    if (!cls) return;
+    if (coop::creature_class::IsCreature(cls)) {
+        // Every creature's birth, but the ones each player's game makes for itself.
+        const auto own = coop::creature_births::OwnOf(srcObj, cls, ue_wrap::ufunction_hook::CurrentCallerFrame());
+        if (own == coop::creature_births::Own::EachPlayers || LeftOutByRed(cls)) return;
+    } else {
+        coop::dev::rng_roll_census::NotePassThrough(cls, /*isHostRole=*/true);
+        if (!srcObj || !IsSourcedWorldActor(srcObj, cls)) return;
+    }
+    Queue(spawned);
 }
 
 }  // namespace
@@ -311,18 +317,11 @@ void InstallExSpawnCatch() {
     // Func thunk on the same UFunction (the trash collect's ambient-prop observer), and both fire.
     if (ue_wrap::ufunction_hook::InstallPostHook(ue_wrap::facts::Resolve(kRowBeginDeferredSpawn),
                                                  &OnBeginDeferredExSpawn)) {
-        UE_LOGI("npc-sync[ex-spawn]: Func-thunk catch installed on BeginDeferred (source-gated: "
-                "trigger_wispSwarm_C -> wisp_C, piramidSpawner_C -> killerwisp_C + piramid2_C, "
-                "jellyfishPath_C -> jellyfish_C, trigger_eventer_C -> ventCrawler_C + superEgger_C, "
-                "grayEventController_C -> grayTest_C, superEgger_C + ticker_egSpawner_C -> eg_C, "
-                "mainGamemode_C -> geomOcta_C + eg_C + the four ambient UFOs, ticker_deerSpawner_C -> deer_C, "
-                "ticker_treeSpawner_C -> walkingTree_C, "
-                "tentacleBallsFollower_C -> tentacleBall_C, superFog_C -> HoelUfo_C, analogDScreenTest_C -> ufo_trifo_C, "
-                "blackballSpawner_C -> npc_orborb_C, prop_notebook_busterSpawner_C -> arirSlapper_C; EX_CallMath spawns "
-                "now enroll)");
+        UE_LOGI("npc-sync[births]: live -- every creature born in the host's game is enrolled at the next pump, "
+                "world actors by their source");
     } else {
-        UE_LOGW("npc-sync[ex-spawn]: InstallPostHook FAILED -- EX_CallMath creature spawns will "
-                "NOT mirror this session (event-swarm wisps host-only)");
+        UE_LOGW("npc-sync[births]: InstallPostHook FAILED -- a creature born this session is not mirrored until "
+                "a guest's join finds it");
     }
 }
 
@@ -353,19 +352,18 @@ void DrainPendingExSpawns() {
         // The NPC-specific lifecycle gate: without a working destroy observer an NPC Element would
         // leak, so the enrol is skipped, not the world-actor branch above.
         if (coop::npc_sync::IsHostNpcSyncDisabled()) continue;
-        // Dedup against the interceptor and POST path: a dispatched spawn that also matched a
-        // source class was already allocated by the PRE and bound by the POST, both before this
-        // drain.
+        // A visited map's creature is the visitor's alone. The actor is asked, placed by now.
+        if (coop::level_visit::InVisitedMap(obj)) continue;
+        // Already tracked: a kerfur the conversion registered at its verb's return.
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) continue;
         const std::wstring clsName = R::ToString(R::NameOf(cls));
-        // Not save-persisted: an event-swarm spawn happens after any join, so no peer has a local
+        // Not save-persisted: a birth in play happens after any join's load, so no peer has a local
         // twin.
         ue_wrap::FVector loc{};
         const coop::element::ElementId eid =
-            EnrollUntrackedNpcActor(obj, clsName, /*savePersisted=*/false, "ex-spawn", /*skipSlot=*/-1, &loc);
+            EnrollUntrackedNpcActor(obj, clsName, /*savePersisted=*/false, "births", /*skipSlot=*/-1, &loc);
         if (eid != coop::element::kInvalidId) {
-            UE_LOGI("npc-sync[ex-spawn]: enrolled '%ls' eid=%u at (%.0f, %.0f, %.0f) "
-                    "(EX_CallMath BeginDeferred, source-gated catch)",
+            UE_LOGI("npc-sync[births]: enrolled '%ls' eid=%u at (%.0f, %.0f, %.0f)",
                     clsName.c_str(), eid, loc.X, loc.Y, loc.Z);
         }
     }
@@ -386,16 +384,13 @@ void ClearPendingExSpawns() {
 
 int RegisterExistingWorldNpcs(int joiningSlot) {
     // Host only: register the pre-existing and level-load NPC actors so the connect snapshot
-    // mirrors them. See the header. The same end state as the interceptor and POST for a fresh
-    // spawn (the Element allocated, the live actor bound, the reverse-map entry), for an actor
-    // that loaded with the level.
+    // mirrors them. See the header. The same end state as a caught birth's, for an actor that
+    // loaded with the level.
     auto* s = coop::npc_sync::GetSession();
     if (!s || s->role() != coop::net::Role::Host) return 0;
-    // Only when the host NPC lifecycle is fully armed: the interceptor, the POST and the destroy
-    // PRE observers installed, and the host broadcast path not disabled (set when the observer
-    // table is full). The same gate the interceptor uses: allocating an NPC Element without a
-    // guaranteed destroy observer would leak it and drain the host-id free stack. Before the
-    // install completes the allowlist is unresolved too, so this would no-op anyway.
+    // Only when the host NPC lifecycle is fully armed: the destroy observer installed and the
+    // lifecycle not disabled (set when the observer table is full). Allocating an NPC Element
+    // without a guaranteed destroy observer would leak it and drain the host-id free stack.
     if (!coop::npc_sync::IsInstalled() || coop::npc_sync::IsHostNpcSyncDisabled()) return 0;
 
     // [dev] join_walk_red=nowisp: the walk leaves an untracked plain wisp out, the drill's red.
@@ -419,10 +414,12 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         const std::wstring objName = R::ToString(R::NameOf(obj));
         if (objName.rfind(L"Default__", 0) == 0) continue;
         ++found;
-        // Skip actors already tracked (spawned through the interceptor or the dev path this
-        // session, or a prior connect re-scan). The reverse map is the constant-time gate; without
-        // it every NPC would be double-registered.
+        // Skip actors already tracked (enrolled by the drain or the kerfur conversion this session,
+        // or a prior connect re-scan). The reverse map is the constant-time gate; without it every
+        // NPC would be double-registered.
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) { ++alreadyTracked; continue; }
+        // A visited map's creature is the visitor's alone.
+        if (coop::level_visit::InVisitedMap(obj)) continue;
         const std::wstring clsName = R::ToString(R::NameOf(cls));
         if (s_redNoWisp && clsName == P::name::NpcClass_Wisp) continue;
         const coop::element::ElementId eid = EnrollUntrackedNpcActor(

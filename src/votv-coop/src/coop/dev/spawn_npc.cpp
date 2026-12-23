@@ -32,12 +32,12 @@ namespace E  = ue_wrap::engine;
 namespace {
 
 // Spawn an allowlisted NPC at `xform` via BeginDeferredActorSpawnFromClass +
-// FinishSpawningActor. The spawn goes through the very UFunction npc_sync's interceptor
-// hooks, so on the HOST the interceptor runs the full sync path (AllocAndInstall an Npc
-// Element + broadcast EntitySpawn + let the spawn proceed) and connected clients
-// materialize a mirror. This is the ONLY programmatic NPC-spawn trigger (VOTV NPCs spawn
-// only from purchase/scripted events). Game thread only. The spawn refs come from
-// npc_sync::GetDevSpawnRefs.
+// FinishSpawningActor. The spawn goes through the very UFunction the birth catch patches,
+// so on the HOST the creature is enrolled at the next pump's drain (an Npc Element and an
+// EntitySpawn broadcast) and connected clients materialize a mirror. A caller that needs the
+// element in the same call drains after it (npc_world_enum::DrainPendingExSpawns). This is
+// the ONLY programmatic NPC-spawn trigger (VOTV NPCs spawn only from purchase/scripted
+// events). Game thread only. The spawn refs come from npc_sync::GetDevSpawnRefs.
 void* SpawnNpcAt(const wchar_t* className, const ue_wrap::FTransform& xform) {
     using ue_wrap::ParamFrame;
     using ue_wrap::Call;
@@ -69,9 +69,7 @@ void* SpawnNpcAt(const wchar_t* className, const ue_wrap::FTransform& xform) {
         begin.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         begin.Set<uint8_t>(L"CollisionHandlingOverride", kAlwaysSpawn);
         begin.Set<void*>(L"Owner", nullptr);
-        // Dispatches through ProcessEvent -> npc_sync's NpcSuppress_Interceptor.
-        // HOST: allocs the Npc Element (AllocAndInstall) + broadcasts EntitySpawn +
-        // returns false (lets the spawn proceed). (Dev spawns are host-side.)
+        // The birth catch queues the new creature as this returns. (Dev spawns are host-side.)
         if (!Call(refs.gsCdo, begin)) {
             UE_LOGE("spawn_npc: BeginDeferred call failed for '%ls'", className);
             return nullptr;
@@ -179,11 +177,9 @@ void PostSpawnKerfur() {
 
 // Generic dev test-spawn of an allowlisted class in front of the host player.
 // THE reliable way to test a new npc_sync allowlist entry: the game's EVENTS are a poor
-// test (wisps only arms an overlap box; ventCrawler's eventer spawn uses
-// EX_CallMath -> bypasses our ProcessEvent interceptor + lands ~10 m away in a
-// vent). This Call->reflection::CallFunction->ProcessEvent path re-enters the
-// SAME detoured pointer, so NpcSuppress_Interceptor fires and the host broadcasts
-// EntitySpawn -> the client mirrors it. Client-locked (dev_gate); game thread.
+// test (wisps only arms an overlap box; ventCrawler's eventer spawn lands ~10 m away
+// in a vent). This spawn is caught like any birth: the drain broadcasts EntitySpawn
+// and the client mirrors it. Client-locked (dev_gate); game thread.
 // className is a static string-literal constant (sdk_profile) -> safe to capture.
 void PostSpawnClass(const wchar_t* className) {
     if (!coop::cheats::world_cheats::On()) {
@@ -235,7 +231,7 @@ void SpawnKillerWisp()  { PostSpawnClass(P::name::NpcClass_KillerWisp); }
 void SpawnVentCrawler() { PostSpawnClass(P::name::NpcClass_VentCrawler); }
 void SpawnGeomOcta()    { PostSpawnClass(P::name::NpcClass_GeomOcta); }
 // OWNER-ENTITY test: eyer_C is NOT in the npc allowlist by design -- the
-// interceptor passes the spawn through and owner_entity_sync's own BeginDeferred
+// birth catch leaves it out and owner_entity_sync's own BeginDeferred
 // POST observer catches it as a LOCALLY-OWNED entity + announces it to peers
 // (the per-peer-owned + cross-peer-visible lane). Spawning it here is the
 // end-to-end test of that lane.

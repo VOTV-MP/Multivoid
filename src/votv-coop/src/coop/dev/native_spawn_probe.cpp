@@ -113,7 +113,7 @@ void OnSpawnPost(void*, void* source, void* result) {
     if (!GT::IsGameThread()) return;
     if (!g_session || !g_session->running()) return;  // no session: not a measurement
     CountCall();
-    if (!result || !source || source == g_gsCdo) return;  // a ProcessEvent-dispatched spawn: the interceptor's or ours
+    if (!result || !source || source == g_gsCdo) return;  // a ProcessEvent-dispatched spawn: a library's or ours
     void* const cls = R::ClassOf(result);
     void* const srcCls = R::ClassOf(source);
     if (!cls || !srcCls || !coop::creature_class::IsCreature(cls)) return;

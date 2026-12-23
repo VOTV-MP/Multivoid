@@ -8,6 +8,7 @@
 #include "kdress_drill_detail.h"
 
 #include "coop/creatures/kerfur_dress_sync.h"
+#include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the spawn's call
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
@@ -133,6 +134,7 @@ void BornHost(coop::net::Session& s) {
         // type and a sentient flag), so the game's own turn-on makes a naked Omega and no route of the game dresses one
         // before it registers.
         g_k.Set(SpawnOmega(rp.actor(), kCAheadCm, 0.f));
+        coop::npc_world_enum::DrainPendingExSpawns();
         if (!g_k.Get()) return Invalid("the world refused the Omega's spawn");
         const int eidAtDress = OmegaEid(g_k.Get());
         if (!DressOmega(me, g_k.Get())) return;

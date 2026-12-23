@@ -93,7 +93,7 @@ extern std::shared_ptr<D::BackgroundWalk> g_walk;
 extern GS::Counters g_base;          // the lane's counters when the Octa stood
 extern uint64_t g_spawnMs;           // the Octa was spawned; the aggro bound counts from here
 extern bool     g_aggroSaid;
-extern bool     g_eidSaid;           // the Octa's NPC element id has been said (the gamemode route enrols it a tick late)
+extern bool     g_eidSaid;           // the Octa's NPC element id has been said (it is enrolled a tick late)
 extern uint8_t  g_walkerSlot;        // the slot the Octa must aggro: the host's own (0), or the client's puppet's
 extern FVector  g_puppetLast;        // the client puppet's place at the last poll, and since when it has not moved
 extern uint64_t g_puppetStillAt;

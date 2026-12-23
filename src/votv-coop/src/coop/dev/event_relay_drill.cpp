@@ -20,6 +20,7 @@
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the spawn's call
 #include "coop/dev/spawn_npc.h"
 #include "coop/element/mirror_managers.h"
 #include "coop/element/registry.h"
@@ -133,6 +134,7 @@ void HostSpawn() {
     }
     at.Z += kSpawnAboveCm;
     void* krampus = coop::dev::spawn_npc::SpawnAt(kKrampus, at);
+    coop::npc_world_enum::DrainPendingExSpawns();
     if (!krampus) {
         Verdict(false, "spawn", true, "SpawnAt returned null");
         HostFinish();

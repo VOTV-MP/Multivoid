@@ -177,8 +177,7 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
 }
 
 // The FTransform spawn param into the payload: the quaternion at 0, the translation at 0x10,
-// the scale at 0x20, the same math as npc_sync's interceptor. The piramid spawner passes scale
-// 2, and losing it half-sizes the mirror.
+// the scale at 0x20. The piramid spawner passes scale 2, and losing it half-sizes the mirror.
 void ReadSpawnXform(const void* params, coop::net::WorldActorSpawnPayload& p) {
     if (g_spawnXformParamOff < 0) return;
     const uint8_t* xf = reinterpret_cast<const uint8_t*>(params) + g_spawnXformParamOff;
@@ -432,8 +431,8 @@ void Install(coop::net::Session* session) {
         UE_LOGW("world-actor: lifecycle observer install FAILED -- skipping interceptor registration");
         return;
     }
-    // A second interceptor on BeginDeferred, conflict-free with npc_sync's: disjoint allowlists,
-    // each fires, the matching one acts, and both return false on the host so the spawn proceeds.
+    // The interceptor on BeginDeferred: it acts on this lane's allowlist only, and returns false on
+    // the host so the spawn proceeds.
     GT::RegisterInterceptor(spawn, &WorldActorSuppress_Interceptor);
     UE_LOGI("world-actor: installed interceptor + observers on %ls.%ls (ActorClass@%d Return@%d Xform@%d; "
             "%zu allowlisted names; NAME-matched, lazy-load-safe)",

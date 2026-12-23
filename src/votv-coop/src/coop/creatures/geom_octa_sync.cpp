@@ -176,8 +176,8 @@ void TargetText(const WireTarget& t, char (&out)[40]) {
 //
 // The host never sends a GeomOctaEvent before that Octa's EntitySpawn has been sent: the event rides Default behind the spawn
 // and the client's mirror must exist. The Octa's first aggro runs inside its own spawn's finish, on both spawn routes,
-// before the NPC lane's send (the dev route sends at the interceptor's PRE, the gamemode's at the drain), so an Aggro
-// that finds no sent spawn is kept, one per Octa, and goes out from OnNpcSpawnSent.
+// before the NPC lane's send (the drain's, a tick later), so an Aggro that finds no sent spawn is kept, one per Octa,
+// and goes out from OnNpcSpawnSent.
 // Divergence from MTA, whose server never holds a message for an element: an element exists from its creation
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CElement.cpp:39), so what is said of it can be sent at once. Here the
 // Octa's first decision is made inside the spawn, before the NPC lane has made it an element a peer knows of.
@@ -489,7 +489,7 @@ void OnNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t cla
     constexpr char kOctaName[] = "geomOcta_C";
     if (!className || classLen != sizeof(kOctaName) - 1 || std::memcmp(className, kOctaName, classLen) != 0 || !IsHost())
         return;
-    KeptAggro* kept = actor ? FindKept(actor) : nullptr;
+    KeptAggro* kept = FindKept(actor);
     if (!sent) {
         // No peer was world-ready, so the spawn went nowhere and neither does its Aggro: a peer that becomes ready later
         // is served by the join's re-send.
@@ -507,7 +507,7 @@ void OnNpcSpawnSent(uint32_t eid, void* actor, const char* className, size_t cla
     // MTA joins a ped by a phase snapshot (animation block, elapsed time):
     // reference/mtasa-blue/Server/mods/deathmatch/logic/CEntityAddPacket.cpp:954-975. A Blueprint timeline cannot be
     // seeked, so the decision is replayed here and the joiner's own graph runs it from its start.
-    if (slot >= 0 && actor) {
+    if (slot >= 0) {
         void* target = GO::TargetActor(actor);
         const WireTarget wt = WireTargetOf(target);
         if (target && wt.kind != N::kGeomOctaTargetNone) {

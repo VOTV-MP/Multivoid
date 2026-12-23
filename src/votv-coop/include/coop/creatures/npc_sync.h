@@ -1,12 +1,11 @@
-// coop/creatures/npc_sync.h -- the NPC sync foundation: an interceptor on the engine's
-// deferred-spawn function that, on the host, broadcasts an entity spawn for allowlisted NPC
-// classes (matched by class name along the chain). The install is idempotent and called every pump
-// tick: the first call caches the session pointer, resolves the function and sets the interceptor;
-// no class has to be loaded for it (coop/creatures/creature_class). A guest's own births are refused by
-// coop/creatures/creature_births. The client-side receivers live in npc_mirror.h and consume the
-// resolved function references through SetClientRefs, plus the allowlist and the session pointer
-// through the accessors here; this file owns the host-side observers, the interceptor, resolution
-// and the lifecycle.
+// coop/creatures/npc_sync.h -- the NPC sync foundation: the host's creatures, each an Npc Element
+// told by class name along the chain, with its broadcast spawn and destroy. The install is idempotent
+// and called every pump tick: the first call caches the session pointer, resolves the function, sets
+// the destroy observer and the spawn catch (npc_world_enum); no class has to be loaded for it
+// (coop/creatures/creature_class). A guest's own births are refused by coop/creatures/creature_births.
+// The client-side receivers live in npc_mirror.h and consume the resolved function references through
+// SetClientRefs, plus the session pointer through the accessor here; this file owns the destroy
+// observer, the reverse map and the lifecycle.
 
 #pragma once
 
@@ -21,28 +20,28 @@ class Session;
 
 namespace coop::npc_sync {
 
-// Cache the session pointer, once at boot, before the interceptor is installed, so the live
-// interceptor reads through a stable pointer from its first fire.
+// Cache the session pointer, once at boot, before the destroy observer is installed, so it reads
+// through a stable pointer from its first fire.
 void SetSession(coop::net::Session* session);
 
 // The cached session pointer, for the client receivers, so they do not mirror a second atomic.
 coop::net::Session* GetSession();
 
-// Try to install the NPC spawn interceptor: resolves the gameplay-statics class and the
-// deferred-spawn function; logs and permanently disables if the engine function is missing.
-// `session` must outlive the install; it lives for the process.
+// Try to install the NPC seam: resolves the gameplay-statics class and the deferred-spawn
+// function; logs and permanently disables if the engine function is missing. `session` must
+// outlive the install; it lives for the process.
 void Install(coop::net::Session* session);
 
 // True once the install's attempt has completed and stopped retrying, while the host lifecycle may
 // still be disabled separately. On a broken build (the deferred-spawn function or its params
-// unresolvable) it latches true with nothing hooked. The creature test (creature_class) does not depend on it.
-// Broader world-ready logic must never gate on the interceptor being live. Game thread.
+// unresolvable) it latches true with nothing hooked. The creature test (creature_class) does not
+// depend on it. Broader world-ready logic must never gate on the NPC seam being live. Game thread.
 bool IsInstalled();
 
 // True iff the install permanently disabled the host NPC lifecycle this process (the observer
-// table was full, so no guaranteed POST or destroy observer). The world enumeration gates on
-// this and IsInstalled before allocating an Npc Element, the same gate the interceptor uses,
-// so it never leaks an Element no destroy observer can close. Atomic; any thread.
+// table was full, so no guaranteed destroy observer). The enrolment gates on this and
+// IsInstalled before allocating an Npc Element, so it never leaks an Element no destroy observer
+// can close. Atomic; any thread.
 bool IsHostNpcSyncDisabled();
 
 // The reverse lookup, a live or just-destroyed NPC actor to its eid, from the map the destroy
@@ -51,9 +50,8 @@ bool IsHostNpcSyncDisabled();
 coop::element::ElementId GetNpcIdForActor(void* actor);
 
 // Insert or overwrite the reverse-map entry GetNpcIdForActor reads. The world enumeration
-// publishes a pre-existing NPC it registered into the same host map the observers use, so the
-// destroy observer closes its lifecycle like a fresh spawn's. Mutex-guarded; game thread. A
-// no-op for a null actor.
+// publishes the NPC it registered into this host map, so the destroy observer closes its
+// lifecycle. Mutex-guarded; game thread. A no-op for a null actor.
 void MapActorToNpcId(void* actor, coop::element::ElementId eid);
 
 // The explicit destroy sync for an NPC actor whose K2_DestroyActor the PRE observer cannot see
@@ -76,10 +74,10 @@ void SyncDestroyedNpcByEid(coop::element::ElementId eid, void* actorKey);
 // a listener runs on whichever thread retired the NPC and only posts; registration may come from any thread.
 bool OnHostNpcRetired(void (*fn)(uint32_t eid));
 
-// The host kerfur conversion: register a blueprint-internally spawned NPC (the turn-on output,
-// spawned through a math call, so no spawn POST fires for it) as a host Npc Element without
-// broadcasting a spawn; the sole wire signal for a conversion is KerfurConvert. Allocates,
-// binds the actor and maps it. The host-range eid, or kInvalidId. Game thread.
+// The host kerfur conversion: register the turn-on output as a host Npc Element at its verb's
+// return, ahead of the drain, without broadcasting a spawn; the sole wire signal for a
+// conversion is KerfurConvert. Allocates, binds the actor and maps it. The host-range eid, or
+// kInvalidId. Game thread.
 coop::element::ElementId RegisterHostNpcSilent(void* actor, const std::wstring& className);
 
 // The host kerfur conversion: release the dying NPC form's Element by eid without
@@ -91,7 +89,7 @@ void ReleaseNpcElementSilent(coop::element::ElementId eid);
 // when creature_class::IsCreature holds for it.
 const ue_wrap::class_resolve::Family& NpcFamily();
 
-// Clear the per-session state: the tracked-NPC map and the counter. The interceptor stays
+// Clear the per-session state: the tracked-NPC map and the queued catches. The hooks stay
 // installed; the made names and the function pointer remain valid across a disconnect.
 void OnDisconnect();
 
@@ -111,9 +109,9 @@ void QueueConnectBroadcastForSlot(int peerSlot);
 void TickPoseStream();
 
 // The resolved spawn references, valid after the install completes and the classes resolve,
-// exposed so the dev spawn tool can drive a host NPC spawn through the same function the
-// interceptor hooks, so the host alloc-and-broadcast path runs exactly as for a real spawn.
-// False if not yet resolved.
+// exposed so the dev spawn tool can drive a host NPC spawn through the same function the spawn
+// catch watches, so the host enrolment path runs exactly as for a real spawn. False if not yet
+// resolved.
 struct DevSpawnRefs {
     void* beginDeferredFn = nullptr;  // GameplayStatics.BeginDeferredActorSpawnFromClass
     void* finishSpawnFn   = nullptr;  // GameplayStatics.FinishSpawningActor

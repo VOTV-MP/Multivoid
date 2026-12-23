@@ -194,8 +194,8 @@ Laps& LapsOf(void* spawner, uint8_t slot, float now) {
     return l;
 }
 
-// The orb the spawner mints, minted by the host for a client: through GameplayStatics' deferred spawn, the call
-// npc_sync's interceptor sees, so the orb is enrolled and sent to every client; stamped as the spawner stamps it.
+// The orb the spawner mints, minted by the host for a client: through GameplayStatics' deferred spawn, the call the
+// birth catch sees, so the orb is enrolled and sent to every client; stamped as the spawner stamps it.
 void* MintOrb(const ue_wrap::FVector& at) {
     coop::npc_sync::DevSpawnRefs refs;
     void* const cls = R::FindClass(L"npc_orborb_C");

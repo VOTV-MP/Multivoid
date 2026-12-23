@@ -29,13 +29,6 @@ namespace UH = ue_wrap::ufunction_hook;
 
 UE_FACT_FN(kRowBeginDeferred, "creature_births", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass", Declared);
 
-// Whose a birth is. A guest's game refuses the host's and keeps the two others.
-enum class Own {
-    Hosts,          // the host's
-    EachPlayers,    // each player's game makes its own
-    EachAndShared,  // each player's game makes its own, and the host's is one the guests see
-};
-
 // The births that are one player's own, each told by the class of the object whose code bears it, the class born and, where
 // that object bears it elsewhere too, the calling function. Each runs for one machine's own player: its camera, its sleep
 // roll, its punch.
@@ -57,16 +50,6 @@ bool    g_hooked = false;
 
 // The guest's refusals by the creature's class name, packed; each is said at its 1st, 2nd, 4th, 8th... Game thread.
 std::unordered_map<uint64_t, uint32_t> g_refused;
-
-Own OwnOf(void* source, void* creatureClass, const UH::CallerFrame& frame) {
-    if (!source) return Own::Hosts;
-    const R::FName& creature = R::NameOf(creatureClass);
-    for (const Each& e : kEach) {
-        if (!R::NameEquals(creature, e.creature) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
-        if (!e.within || (frame.function && R::NameEquals(R::NameOf(frame.function), e.within))) return e.own;
-    }
-    return Own::Hosts;
-}
 
 // The save load bears the saved followers from these two functions of the gamemode, and the join adopts them.
 bool IsSaveLoad(void* function) {
@@ -137,6 +120,16 @@ bool OnStaticsReady(void* /*ctx*/, void* const* /*classes*/) {
 }
 
 }  // namespace
+
+Own OwnOf(void* source, void* creatureClass, const UH::CallerFrame& frame) {
+    if (!source) return Own::Hosts;
+    const R::FName& creature = R::NameOf(creatureClass);
+    for (const Each& e : kEach) {
+        if (!R::NameEquals(creature, e.creature) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
+        if (!e.within || (frame.function && R::NameEquals(R::NameOf(frame.function), e.within))) return e.own;
+    }
+    return Own::Hosts;
+}
 
 void Install() {
     static ue_wrap::class_ready::Group* s_group = nullptr;

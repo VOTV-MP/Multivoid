@@ -7,11 +7,24 @@
 // mirror spawn (a mirror scope is open), the save load (mainGamemode_C::loadObjects and loadTriggers, whose twins the join
 // adopts), a visited map's (the source actor, or a component's owner, is in one), and the births that are each player's own
 // (the module's table: the Arir Slapper of the treehouse, of the gamemode's wake and of a stolen thing, and Wolfgang's egg).
-// Single player and a host pay the hook's step over the parameters and one session flag.
+// Single player and a host pay the hook's step over the parameters and one session flag. The host's enrolment reads the same table (OwnOf).
 
 #pragma once
 
+#include "ue_wrap/core/ufunction_hook.h"  // CallerFrame
+
 namespace coop::creature_births {
+
+// Whose a birth is. A guest's game refuses the host's and keeps the two others.
+enum class Own {
+    Hosts,          // the host's
+    EachPlayers,    // each player's game makes its own, and the host's is not enrolled
+    EachAndShared,  // each player's game makes its own, and the host's is one the guests see
+};
+
+// Whose the birth of `creatureClass` by `source`'s code in `frame` is, from the table of births that
+// are one player's own. A null source is the host's. Game thread.
+Own OwnOf(void* source, void* creatureClass, const ue_wrap::ufunction_hook::CallerFrame& frame);
 
 // The refusal's hook, once for the process, installed when GameplayStatics is listed. Safe every tick. Game thread.
 void Install();

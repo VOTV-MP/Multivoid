@@ -32,8 +32,7 @@ void* SpawnAt(const wchar_t* className, const ue_wrap::FVector& at);
 
 // Test-spawn the classes the npc_sync allowlist added, in front of the host -- THE reliable mirror
 // test. The game's wisps and ventCrawler events do not reliably produce a creature in front of the
-// player: wisps arms an overlap box, and the eventer's ventCrawler lands in a far vent (its
-// EX_CallMath spawn is caught by the npc lane's EX source, not by the interceptor). See
+// player: wisps arms an overlap box, and the eventer's ventCrawler lands in a far vent. See
 // spawn_npc.cpp PostSpawnClass. Host-only (dev_gate); safe off the game thread.
 void SpawnKillerWisp();
 void SpawnVentCrawler();

@@ -3,7 +3,7 @@
 //   1. T+55s  ForceNow("wisps") through HostFire, plus TB_event_wispSwarm's own overlap --
 //             the events Complete now seam -- so trigger_wispSwarm_2's ubergraph spawns up to 32
 //             wisp_C by EX_CallMath BeginDeferred. Each spawn must be CAUGHT by the
-//             Func-thunk (host log "npc-sync[ex-spawn]: enrolled 'wisp_C' eid=N") and
+//             Func-thunk (host log "npc-sync[births]: enrolled 'wisp_C' eid=N") and
 //             MIRRORED (client log "materialized mirror ... class='wisp_C'"). Pose streams
 //             as they descend; the fade-in fires on the landing edge (DriveWispLanding).
 //   2. T+130s SetTimeFraction(0.5) -- midday sun. A LANDED wisp's next tick fails the
@@ -40,7 +40,7 @@ void RunAutonomousWispLaneTest() {
         return;
     }
     UE_LOGI("wisplane_test: wisps FORCED -- swarm spawn window open (~32 wisp_C over <=32 s); "
-            "expect host [ex-spawn] enrolled lines + client materialized wisp_C mirrors");
+            "expect host [births] enrolled lines + client materialized wisp_C mirrors");
     ::Sleep(75000);  // 32 spawns x <=1 s + enroll drains + landing margin
 
     UE_LOGI("wisplane_test: spawn window over -- forcing MIDDAY sun (despawn leg: landed wisps "

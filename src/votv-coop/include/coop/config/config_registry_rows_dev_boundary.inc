@@ -180,9 +180,9 @@ CFG_STRING(prop_act_convert_rows, "prop_act_convert_rows", "dev", "", "VOTVCOOP_
     "filtered run has no joiner finale: the host's PASS ends it. A name that is no row makes the phase INVALID. With "
     "prop_act_convert_off=1 and bomb box alone, the phase must FAIL at the bomb box's row.")
 CFG_FLAG(prop_act_ariral_off, "prop_act_ariral_off", "dev", false, "VOTVCOOP_PROP_ACT_ARIRAL_OFF",
-    "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the lantern prank's notepad out of the "
-    "NPC spawn catch, so the Ariral its use mints is never mirrored and the notepad step must FAIL with \"has no "
-    "element after the spawn catch drained\".")
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the Arir Slapper out of the "
+    "enrolment, so the Ariral the lantern prank's notepad mints is never mirrored and the notepad step must FAIL with "
+    "\"has no element after the spawn catch drained\".")
 CFG_FLAG(prop_act_convert_join_red, "prop_act_convert_join_red", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_JOIN_RED",
     "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the props the conversions made out of the "
     "rejoiner's join snapshot, so the rejoined client must FAIL with \"no mirror of converted eid N after the snapshot\".")

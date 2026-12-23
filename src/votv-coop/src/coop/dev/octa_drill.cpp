@@ -93,7 +93,7 @@ std::shared_ptr<D::BackgroundWalk> g_walk;
 GS::Counters g_base{};            // the lane's counters when the Octa stood
 uint64_t g_spawnMs = 0;           // the Octa was spawned; the aggro bound counts from here
 bool     g_aggroSaid = false;
-bool     g_eidSaid = false;       // the Octa's NPC element id has been said (the gamemode route enrols it a tick late)
+bool     g_eidSaid = false;       // the Octa's NPC element id has been said (it is enrolled a tick late)
 uint8_t  g_walkerSlot = 0;        // the slot the Octa must aggro: the host's own (0), or the client's puppet's
 FVector  g_puppetLast{};          // the client puppet's place at the last poll, and since when it has not moved
 uint64_t g_puppetStillAt = 0;

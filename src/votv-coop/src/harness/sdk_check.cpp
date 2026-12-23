@@ -140,7 +140,7 @@ const ClassCheck kClasses[] = {
     {P::name::ActorComponentClass,           Severity::Critical,  "component destroy + tick toggle"},
     {P::name::SceneComponentClass,           Severity::Critical,  "component location + visibility"},
     {P::name::KismetSystemLibraryClass,      Severity::Critical,  "ExecuteConsoleCommand (perf probes + autotest harness)"},
-    {P::name::GameplayStaticsClass,          Severity::Critical,  "deferred spawn + LoadGameFromSlot + NPC interceptor"},
+    {P::name::GameplayStaticsClass,          Severity::Critical,  "deferred spawn + LoadGameFromSlot + creature births"},
     {P::name::GameInstanceClass,             Severity::Critical,  "persistent world context + save registration"},
     {P::name::MainPlayerClass,               Severity::Critical,  "puppet hijack + observer install + autotest"},
     {P::name::GamemodeClass,                 Severity::Important, "puppet spawn world-context lookup (puppet.cpp)"},

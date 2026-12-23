@@ -1,24 +1,19 @@
-// coop/creatures/npc_sync.cpp -- the host side of NPC sync: the BeginDeferredSpawnFromClass
-// interceptor that enrols an allowlisted NPC as an Npc Element and broadcasts EntitySpawn, the POST
-// observer that binds the spawned actor, the K2_DestroyActor PRE that broadcasts EntityDestroy, and
-// the silent register and release the kerfur conversion uses. The receivers live in npc_mirror.cpp,
-// the pose egress in npc_pose_host.cpp, the install in npc_sync_install.cpp, the world walk in
-// npc_world_enum.cpp, a guest's refusal of its own births in creature_births.cpp.
+// coop/creatures/npc_sync.cpp -- the host side of NPC sync: the reverse map, the K2_DestroyActor
+// PRE that broadcasts EntityDestroy, and the silent register and release the kerfur conversion
+// uses. Creatures are enrolled by npc_world_enum.cpp (the spawn catch and the level
+// walk); the receivers live in npc_mirror.cpp, the pose egress in npc_pose_host.cpp, the install in
+// npc_sync_install.cpp, a guest's refusal of its own births in creature_births.cpp.
 
 #include "coop/creatures/npc_sync.h"
-#include "npc_sync_internal.h"  // install/state seam (impl-private, src-local): shared globals + callback decls
+#include "npc_sync_internal.h"  // the callback the install registers (impl-private, src-local)
 
-#include "coop/dev/rng_roll_census.h"       // channel (a): BeginDeferred pass-through census
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
 #include "coop/element/identity_destroy.h"   // RetireMirror, the single destroy funnel
 #include "coop/element/npc.h"
 #include "coop/creatures/creature_class.h"  // IsCreature, the family's test
-#include "coop/element/registry.h"
-#include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
-#include "coop/creatures/kerfur_entity.h"   // AllocKerfurId and ReleaseKerfurForEid, the id's two ends
-#include "coop/net/protocol.h"
+#include "coop/creatures/kerfur_entity.h"   // ReleaseKerfurForEid: a dead kerfur's id is released
 #include "coop/net/session.h"
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/npc_world_enum.h"  // ClearPendingExSpawns at disconnect
@@ -28,7 +23,6 @@
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <atomic>
-#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -41,9 +35,8 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
-// The session pointer the interceptor reads role() and Send*() through; an atomic, since the
-// interceptor fires from parallel-anim workers while the harness may SetSession(nullptr) at
-// shutdown.
+// The session pointer the destroy observer reads role() and Send*() through; an atomic, since it
+// fires from parallel-anim workers while the harness may SetSession(nullptr) at shutdown.
 std::atomic<coop::net::Session*> g_session_ptr{nullptr};
 
 inline coop::net::Session* LoadSession() {
@@ -55,11 +48,10 @@ inline coop::net::Session* LoadSession() {
 // IsMirror() is the discriminator the drain uses.
 using coop::element::NpcMirrors;   // canonical accessor (coop/element/mirror_managers.h)
 
-// The reverse map, live actor to ElementId, filled by the POST observer; the K2_DestroyActor
-// PRE's O(1) lookup is the gate for "an NPC we own". Host bookkeeping, not identity, so not the
-// manager's. Guarded: the POST and the PRE run on parallel-anim workers. A leaf lock: the destroy
-// paths release it before NpcMirrors().Take or an Npc destructor, and AllocAndInstall never
-// touches it.
+// The reverse map, live actor to ElementId, filled at enrolment; the K2_DestroyActor PRE's O(1)
+// lookup is the gate for "an NPC we own". Host bookkeeping, not identity, so not the manager's.
+// Guarded: the PRE runs on parallel-anim workers. A leaf lock: the destroy paths release it before
+// NpcMirrors().Take or an Npc destructor, and AllocAndInstall never touches it.
 std::mutex g_actorToNpcIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToNpcId;
 
@@ -77,91 +69,7 @@ void NotifyHostNpcRetired(coop::element::ElementId eid) {
     }
 }
 
-// The thread-local pending-spawn slot: the PRE writes the allocated ElementId and the
-// params-frame pointer, and the POST consumes only when its own params pointer matches. PRE and
-// POST run on one thread for one call, and the engine allocates a fresh frame per call, so the
-// pointer is the correlation token; a class match short-circuited on a failed non-NPC spawn
-// nested inside an NPC's constructor and let the inner POST drain the outer Element.
-struct PendingNpcSpawn {
-    coop::element::ElementId eid;
-    const void* paramsPtr;
-};
-thread_local PendingNpcSpawn t_pendingNpc{coop::element::kInvalidId, nullptr};
-
-}  // namespace; the callbacks below are named, registered by npc_sync_install.cpp
-
-// The POST observer on BeginDeferredSpawnFromClass: when the PRE enrolled an Npc Element and
-// stashed (eid, params), this reads the returned AActor* off the params frame, binds it into the
-// Element and publishes the reverse-map entry. It fires for every caller of the function, so the
-// params pointer gates it: an inner non-NPC call has different params and leaves the slot alone.
-void NpcSpawn_POST(void* /*self*/, void* /*function*/, void* params) {
-    if (!params || g_npcSpawnReturnParamOff < 0) return;
-    // Only consume t_pendingNpc when the params pointer matches the PRE's.
-    if (t_pendingNpc.paramsPtr != params) {
-        // A pending eid with a non-matching params pointer means an inner NPC POST stole the slot
-        // from an outer PRE, and the outer Element is orphaned; believed unreachable in VOTV's
-        // spawn paths, logged so it would show.
-        if (t_pendingNpc.eid != coop::element::kInvalidId &&
-            t_pendingNpc.paramsPtr != nullptr) {
-            UE_LOGW("npc-sync[host POST]: params mismatch with pending eid=%u "
-                    "(pending params=%p, this POST params=%p) -- outer NPC's "
-                    "Element will be ORPHANED if its own POST never fires",
-                    t_pendingNpc.eid, t_pendingNpc.paramsPtr, params);
-        }
-        return;
-    }
-    const coop::element::ElementId eid = t_pendingNpc.eid;
-    t_pendingNpc = {coop::element::kInvalidId, nullptr};  // consume
-    if (eid == coop::element::kInvalidId) return;  // defensive; shouldn't happen with matching params
-    void* spawnedActor = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_npcSpawnReturnParamOff);
-    if (!spawnedActor) {
-        // The spawn failed: drain the Element and defer its destruction to the game-thread
-        // ElementDeleter flush (this POST fires on a worker). Take returns null if already drained;
-        // Enqueue(null) is a no-op.
-        coop::element::RetireMirror(eid);
-        UE_LOGW("npc-sync[host POST]: BeginDeferredSpawn returned null for eid=%u; "
-                "released Element back to Registry (deferred to ElementDeleter)", eid);
-        return;
-    }
-    auto* el = coop::element::Registry::Get().Get(eid);
-    if (!el) {
-        // OnDisconnect drained the manager between this thread's PRE and POST: the actor is an
-        // orphan (live, no Element, never in the reverse map, so no EntityDestroy on death).
-        // Acceptable at disconnect, since the client's own handler tears its mirrors down; logged
-        // loudly.
-        UE_LOGW("npc-sync[host POST]: eid=%u not in Registry (disconnect-race?) -- "
-                "actor %p is ORPHANED (will not broadcast EntityDestroy on death)",
-                eid, spawnedActor);
-        return;
-    }
-    // Registry::Get can return an element a K2_DestroyActor PRE already Took and Enqueued (out of
-    // the manager, still in the Registry until the deferred FreeId); binding an actor to it would
-    // resurrect a half-dead Element, so the deleter's IsBeingDeleted flag is honoured.
-    if (el->IsBeingDeleted()) {
-        UE_LOGW("npc-sync[host POST]: eid=%u is being-deleted (Take+Enqueued by a "
-                "destroy race) -- skipping bind; actor %p left to its own lifecycle",
-                eid, spawnedActor);
-        return;
-    }
-    el->SetActor(spawnedActor, R::InternalIndexOf(spawnedActor));
-    {
-        std::lock_guard<std::mutex> lk(g_actorToNpcIdMutex);
-        g_actorToNpcId[spawnedActor] = eid;
-    }
-    UE_LOGI("npc-sync[host POST]: bound actor=%p to Npc eid=%u typeName='%s'",
-            spawnedActor, eid, el->GetTypeName().c_str());
-    // A fresh kerfur NPC (a dev spawn or a purchase) gets its stable KerfurId reserved at first
-    // sighting, idempotent per actor. A conversion's turn-on NPC spawns via EX_CallMath and never
-    // fires this POST; RegisterHostNpcSilent and BindFormActor own those. The leaf lock is released
-    // above, so AllocKerfurId's lock order never nests with it.
-    if (void* spawnedCls = R::ClassOf(spawnedActor)) {
-        if (coop::kerfur_entity::IsKerfurClass(spawnedCls)) {
-            coop::kerfur_entity::AllocKerfurId(spawnedActor, eid, coop::kerfur_entity::Form::Npc,
-                                               R::ToString(R::NameOf(spawnedCls)));
-        }
-    }
-}
+}  // namespace; the callback below is named, registered by npc_sync_install.cpp
 
 // The K2_DestroyActor PRE, fired for every actor destroy: the reverse-map lookup is the gate (a
 // non-NPC touches the lock and returns); a hit Takes the Element from the manager, defers its
@@ -196,119 +104,6 @@ void NpcDestroy_PRE(void* self, void* /*function*/, void* /*params*/) {
     }
 }
 
-bool NpcSuppress_Interceptor(void* self, void* params) {
-    (void)self;  // self = the UGameplayStatics CDO; we don't use it
-    // Cheapest checks first.
-    if (!params || g_npcSpawnActorClassParamOff < 0) return false;
-    auto* s = LoadSession();
-    // The host tracks with or without peers: an event creature spawned while the host is alone must
-    // be enrolled so the join snapshot can deliver it. Only the broadcast is connected-gated. A
-    // guest's births are the birth rule's (coop/creatures/creature_births).
-    if (!s || s->role() != coop::net::Role::Host) return false;
-
-    // An allowlisted class gets an Npc Element and an EntitySpawn broadcast, and the spawn proceeds
-    // (the interceptor runs before the original, reading SpawnTransform from the params; false lets
-    // the original run). The POST binds the actor and the K2_DestroyActor PRE sends EntityDestroy.
-    // If either lifecycle observer failed to register, the whole path is skipped: an Element with no
-    // POST to bind it or no PRE to release it would leak and leave clients with orphan mirrors. The
-    // NPC still spawns locally.
-    if (g_npcSyncDisabledThisProcess.load(std::memory_order_acquire)) return false;
-
-    void* actorClass = *reinterpret_cast<void**>(
-        reinterpret_cast<uint8_t*>(params) + g_npcSpawnActorClassParamOff);
-    if (!actorClass || !coop::creature_class::IsCreature(actorClass)) {
-        // The roll census, host half: a BP deferred spawn we do not track.
-        coop::dev::rng_roll_census::NotePassThrough(actorClass, /*isHostRole=*/true);
-        return false;  // not an NPC; let it run, no broadcast
-    }
-    // The SpawnTransform param; the offset is resolved once at Install (a function-local static
-    // here was a data race on worker threads).
-    coop::net::EntitySpawnPayload p{};
-    // A runtime spawn fires after the client's save load, so the client has no local twin:
-    // savePersisted 0 makes it fresh-spawn a mirror (save-persisted NPCs reach the client via the
-    // world walk and the snapshot, which set 1).
-    p.savePersisted = 0;
-    if (g_npcSpawnXformParamOff >= 0) {
-        // FTransform: FQuat Rotation (16 bytes), FVector Translation, FVector Scale3D, 16-aligned.
-        const uint8_t* xform = reinterpret_cast<const uint8_t*>(params) + g_npcSpawnXformParamOff;
-        // FQuat (XYZW).
-        const float qx = *reinterpret_cast<const float*>(xform + 0);
-        const float qy = *reinterpret_cast<const float*>(xform + 4);
-        const float qz = *reinterpret_cast<const float*>(xform + 8);
-        const float qw = *reinterpret_cast<const float*>(xform + 12);
-        // Translation at +0x10.
-        p.locX = *reinterpret_cast<const float*>(xform + 0x10);
-        p.locY = *reinterpret_cast<const float*>(xform + 0x14);
-        p.locZ = *reinterpret_cast<const float*>(xform + 0x18);
-        // Scale3D at +0x20, carried so a scaled spawn mirrors at true size; NPC spawners pass 1.0
-        // today.
-        p.scaleX = *reinterpret_cast<const float*>(xform + 0x20);
-        p.scaleY = *reinterpret_cast<const float*>(xform + 0x24);
-        p.scaleZ = *reinterpret_cast<const float*>(xform + 0x28);
-        // FQuat to FRotator in degrees for the FRotator-based pose pipeline (the standard UE4
-        // conversion; the asin input is clamped).
-        const float sinp = 2.f * (qw * qy - qz * qx);
-        const float sinp_clamped = sinp >  1.f ?  1.f
-                                 : sinp < -1.f ? -1.f : sinp;
-        const float pitchRad = std::asin(sinp_clamped);
-        const float yawRad   = std::atan2(2.f * (qw * qz + qx * qy),
-                                          1.f - 2.f * (qy * qy + qz * qz));
-        const float rollRad  = std::atan2(2.f * (qw * qx + qy * qz),
-                                          1.f - 2.f * (qx * qx + qy * qy));
-        constexpr float kRadToDeg = 57.29577951308232f;
-        p.rotPitch = pitchRad * kRadToDeg;
-        p.rotYaw   = yawRad   * kRadToDeg;
-        p.rotRoll  = rollRad  * kRadToDeg;
-    }
-    // The class name for the wire: actorClass is a UClass*, so NameOf gives "npc_zombie_C"
-    // (ClassNameOf would give "Class").
-    const std::wstring cls = R::ToString(R::NameOf(actorClass));
-    p.className.len = 0;
-    for (size_t i = 0; i < cls.size() && i < 63; ++i) {
-        p.className.data[p.className.len++] = static_cast<char>(cls[i]);
-    }
-    // Allocate an Npc Element from the unified Registry (the host range).
-    auto npc = std::make_unique<coop::element::Npc>();
-    std::string typeName8;
-    for (size_t i = 0; i < cls.size() && i < 63; ++i) {
-        typeName8.push_back(static_cast<char>(cls[i]));
-    }
-    npc->SetTypeName(std::move(typeName8));
-    // AllocAndInstall into the one manager (host range, not a mirror); it takes the Registry mutex,
-    // then its own. On failure the Npc is dropped.
-    const coop::element::ElementId eid =
-        NpcMirrors().AllocAndInstall(std::move(npc), /*isHost=*/true);
-    if (eid == coop::element::kInvalidId) {
-        // The Registry is exhausted (32768 active elements) or an id collided: no broadcast.
-        UE_LOGW("npc-sync[host]: NpcMirrors().AllocAndInstall returned kInvalidId for '%ls' "
-                "-- skipping EntitySpawn broadcast (Registry exhausted / lifecycle bug?)",
-                cls.c_str());
-        return false;
-    }
-    p.elementId = static_cast<uint32_t>(eid);
-    // Stash (eid, params) for the matching POST on this thread; the params pointer disambiguates
-    // nested calls.
-    t_pendingNpc = {eid, params};
-    UE_LOGI("npc-sync[host]: tracked EntitySpawn class='%ls' elementId=%u loc=(%.0f, %.0f, %.0f) rot=(p=%.1f y=%.1f r=%.1f)",
-            cls.c_str(), p.elementId, p.locX, p.locY, p.locZ,
-            p.rotPitch, p.rotYaw, p.rotRoll);
-    // An alone host's spawns, and those made while every client is still loading, are delivered by
-    // the join snapshot (the connect broadcast) instead: MTA's broadcast skips a player not yet
-    // joined (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayerManager.cpp:167).
-    bool spawnSent = false;
-    if (s->connected() && s->AnyWorldReadyPeer()) {
-        spawnSent = s->SendEntitySpawn(p);
-        if (!spawnSent)
-            UE_LOGW("npc-sync[host]: SendEntitySpawn failed (reliable channel busy?) -- NPC elementId=%u not broadcast",
-                    p.elementId);
-    }
-    // The Geom Octa's lane sends none of its events before the spawn's send; this is before the actor
-    // exists. When no peer was world-ready nothing was sent, and the join's snapshot carries the spawn.
-    coop::geom_octa_sync::OnNpcSpawnSent(p.elementId, nullptr, p.className.data, p.className.len, spawnSent, -1);
-    // The original spawn always proceeds (false = pass-through).
-    return false;
-}
-
 void SetSession(coop::net::Session* session) {
     g_session_ptr.store(session, std::memory_order_release);
 }
@@ -316,23 +111,17 @@ void SetSession(coop::net::Session* session) {
 void OnDisconnect() {
     // One drain for both roles: npc_mirror::DrainClientMirrors empties the manager, destroying only
     // the IsMirror() elements (client mirrors) and releasing the host's real Elements (their actors
-    // stay in the world). Drain first, then clear the reverse map: a POST racing on a worker can
-    // bind an in-flight eid and re-insert, and clearing after the drain removes it, while a POST
-    // landing after the drain hits its null-Registry guard. K2_DestroyActor inside the drain is
-    // game thread only; the caller is on it.
+    // stay in the world); then the reverse map is cleared. K2_DestroyActor inside the drain is game
+    // thread only; the caller is on it.
     coop::npc_mirror::DrainClientMirrors();
     {
         std::lock_guard<std::mutex> lk(g_actorToNpcIdMutex);
         g_actorToNpcId.clear();
     }
 
-    // Drop queued, undrained EX-spawn catches: a stale address must never drain into the next
-    // session.
+    // Drop queued, undrained spawn catches: a stale address must never drain into the next session.
     coop::npc_world_enum::ClearPendingExSpawns();
 }
-
-// The install-owned state (the param offsets, the disabled flag) is defined in
-// npc_sync_install.cpp and declared in npc_sync_internal.h.
 
 // The accessors npc_mirror reads through, each wrapping one internal global, so there is no
 // second copy.
@@ -401,9 +190,9 @@ bool OnHostNpcRetired(void (*fn)(uint32_t eid)) {
 }
 
 coop::element::ElementId RegisterHostNpcSilent(void* actor, const std::wstring& className) {
-    // NpcSpawn_POST's end state (an Npc Element, the bound actor, the reverse-map entry) for an
-    // EX_CallMath-spawned turn-on kerfur that never passed the interceptor, without the
-    // EntitySpawn: the conversion's sole signal is KerfurConvert. Game thread.
+    // An enrolment (an Npc Element, the bound actor, the reverse-map entry) for the turn-on kerfur
+    // at its verb's return, ahead of the drain, without the EntitySpawn: the conversion's sole
+    // signal is KerfurConvert. Game thread.
     if (!actor) return coop::element::kInvalidId;
     auto npc = std::make_unique<coop::element::Npc>();
     std::string typeName8;
@@ -455,9 +244,8 @@ void ReleaseNpcElementSilent(coop::element::ElementId eid) {
 }
 
 void MapActorToNpcId(void* actor, coop::element::ElementId eid) {
-    // Insert or overwrite the reverse-map entry; the world walk uses it to register a pre-existing
-    // NPC after binding its Element, the POST observer's end state. The leaf lock never nests under
-    // the Registry or type mutex.
+    // Insert or overwrite the reverse-map entry, published once an enrolment has bound its Element.
+    // The leaf lock never nests under the Registry or type mutex.
     if (!actor) return;
     {
         std::lock_guard<std::mutex> lk(g_actorToNpcIdMutex);

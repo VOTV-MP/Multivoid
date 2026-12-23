@@ -9,7 +9,7 @@
 //                                  it joined.
 // Both iterate MirrorManager<Npc> with the same actor-bind + liveness guard and
 // run on the game thread (net_pump::Tick asserts GT). Receiver-side mirror drive
-// is npc_mirror.cpp; host PRE/POST/interceptor + lifecycle stay in npc_sync.cpp.
+// is npc_mirror.cpp; the destroy observer and lifecycle stay in npc_sync.cpp.
 
 #include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
 #include "coop/creatures/npc_sync.h"

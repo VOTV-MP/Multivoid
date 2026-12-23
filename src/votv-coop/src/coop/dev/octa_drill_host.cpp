@@ -156,9 +156,8 @@ void SpawnOctaBeside(void* me, const FVector& walker, const Others& others) {
     // The baseline is read before the spawn: the sphere reports the walker standing inside it as it registers, inside
     // the spawn's finish, so the first aggro lands before SpawnAt returns.
     g_base = GS::GetCounters();
-    // The dev tool's NPC spawn is enrolled at its interceptor, which also sends the spawn; the gamemode's spawn verb is
-    // caught at the EX catch and enrolled, and sent, at the drain a tick later: the Octa's first aggro, inside the
-    // spawn's finish, then precedes both, and the lane keeps it until the spawn has been sent.
+    // Either route's spawn is caught and enrolled, and sent, at the drain a tick later: the Octa's first aggro, inside
+    // the spawn's finish, precedes the send, and the lane keeps it until the spawn has been sent.
     void* octa = nullptr;
     if (SpawnByGamemode()) {
         // The gamemode's verb spawns through a deferred spawn the engine finishes after the call returns, so the new
@@ -197,7 +196,7 @@ void OctaSpawned(void* octa, const FVector& at, float walkerD, float otherD) {
     g_spawnMs = g_stepMs = coop::net::NowMs();
     g_hstep = HStep::Watch;
     const uint32_t eid = NpcEidOf(octa);
-    g_eidSaid = eid != 0;   // the gamemode's Octa is enrolled at the drain, a tick on: its id is said then
+    g_eidSaid = eid != 0;   // an Octa is enrolled at the drain, a tick on: its id is said then
     char eidText[24];
     if (eid) std::snprintf(eidText, sizeof(eidText), "%u", eid);
     else std::snprintf(eidText, sizeof(eidText), "pending");

@@ -5,6 +5,7 @@
 
 #include "harness/session_runtime.h"
 
+#include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the spawn's call
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/set_clock.h"
 #include "coop/dev/spawn_npc.h"
@@ -256,6 +257,7 @@ bool Spawn(const Kind& kind, const FVector& at, Wisp& w) {
     OnGT([&] {
         ue_wrap::asset_load::LoadObjectByPath(kind.path);
         if (void* const actor = coop::dev::spawn_npc::SpawnAt(kind.cls, at)) {
+            coop::npc_world_enum::DrainPendingExSpawns();
             const auto eid = coop::element::Registry::Get().EidForActor(actor);
             if (eid != coop::element::kInvalidId) {
                 w.ref.Set(actor);

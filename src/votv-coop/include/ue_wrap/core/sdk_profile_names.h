@@ -69,8 +69,8 @@ inline constexpr const wchar_t* NpcClass_AriralPigBeater = L"npc_ariral_pigBeate
 // killerwisp_C (Akillerwisp_C : ACharacter, the lethal yellow Killer Wisp, not the base wisp_C
 // swarm nor the coloured per-player wisps; AIPerception plus a Target APawn; spawned by
 // ticker_yellowWispSpawner_C late in the game) and ventCrawler_C (AventCrawler_C : ACharacter, the
-// ventCrawler event). Both ride the BeginDeferred interceptor and the pose stream; the vent
-// crawler's wall crawl is a known yaw-only gap.
+// ventCrawler event). Both ride the npc lane's spawn catch and pose stream; the vent crawler's
+// wall crawl is a known yaw-only gap.
 inline constexpr const wchar_t* NpcClass_KillerWisp   = L"killerwisp_C";
 inline constexpr const wchar_t* NpcClass_VentCrawler  = L"ventCrawler_C";
 // The other story-event creatures. Their packages are hard imports of the eventer and of the
@@ -83,8 +83,7 @@ inline constexpr const wchar_t* NpcClass_TentacleBall = L"tentacleBall_C";  // t
 // wisp_C (Awisp_C : ACharacter): the wispSwarm-event wisp and the ambient sky wisp
 // (ticker_wispSpawner_C spawns at absolute map coordinates, world-anchored, so host-authoritative
 // too). Both spawn paths are EX_CallMath, caught by the ufunction_hook Func thunk on
-// BeginDeferred, source-gated by FFrame::Object's class. A mirror spawns invisible and fades in
-// at the tick-driven landing edge, so it keeps its actor tick (CMC parked) and the pose lane
+// BeginDeferred. A mirror spawns invisible and fades in at the tick-driven landing edge, so it keeps its actor tick (CMC parked) and the pose lane
 // drives the landing (ue_wrap::wisp::DriveWispLanding). The 8 colour variants are direct
 // ACharacter subclasses, not wisp_C children, so each is listed.
 inline constexpr const wchar_t* NpcClass_Wisp         = L"wisp_C";
@@ -141,7 +140,7 @@ inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcA
 
 // The non-Character event actors the Character-only NPC mirror cannot replicate: npc_pose_drive
 // drives position, yaw and the CMC, so these AActor/APawn ships and saucers get a transform-only
-// full-rotation mirror (coop::element::WorldActor, coop/world_actor_sync). A second BeginDeferred
+// full-rotation mirror (coop::element::WorldActor, coop/world_actor_sync). Its BeginDeferred
 // interceptor consumes this list, disjoint from kNpcAllowlist. Verified AActor/APawn in the CXX
 // header dump; matched by name and kept curated.
 inline constexpr const wchar_t* kWorldActorAllowlist[] = {

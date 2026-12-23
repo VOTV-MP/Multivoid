@@ -17,6 +17,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the spawn's call
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/spawn_npc.h"
 #include "coop/element/registry.h"
@@ -185,6 +186,7 @@ bool SpawnTarget(const Spec& sp) {
     at.X += std::cos(yaw) * kTargetAheadCm;
     at.Y += std::sin(yaw) * kTargetAheadCm;
     void* creature = coop::dev::spawn_npc::SpawnAt(P::name::NpcClass_Zombie, at);
+    coop::npc_world_enum::DrainPendingExSpawns();
     const coop::element::ElementId eid =
         creature ? coop::element::Registry::Get().EidForActor(creature) : coop::element::kInvalidId;
     if (eid == coop::element::kInvalidId) {

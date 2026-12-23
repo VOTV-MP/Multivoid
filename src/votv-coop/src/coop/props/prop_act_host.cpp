@@ -137,7 +137,7 @@ ue_wrap::script_gate::Verdict OnUnpackAchievementPre(const ue_wrap::script_gate:
 // client's granted use the host runs that conversion on its copy, so what it makes is host-born and reaches every peer,
 // and the client only removes its copy (prop_act_request's kConvert).
 // The lantern prank's notepad converts the same way, whatever the action: a plain notebook and the door-bashing Ariral
-// (arirSlapper_C, a follower the npc lane mirrors through its spawn source) are the host's. So does the Arirals' bomb box on
+// (arirSlapper_C, a follower the npc lane enrols as any creature) are the host's. So does the Arirals' bomb box on
 // action 4: its explosion is the host's, which the explosion lane sends to every peer (Ghezra/Multivoid issue 64). A cookie
 // tray and a bread mold bread convert on action 4 as well, into what they hold; neither body reads a player.
 constexpr const wchar_t* kConverts[] = {L"prop_cookingFood_rawPatty_C", L"prop_cookingFood_rawSausage_C",

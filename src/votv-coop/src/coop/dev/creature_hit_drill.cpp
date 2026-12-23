@@ -23,6 +23,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns: the element, in the spawn's call
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/dev/restore_vitals.h"
@@ -193,6 +194,7 @@ void HostSpawn(const Arm& arm, void* puppet) {
     at.X += std::cos(yaw) * kSpawnAheadCm;
     at.Y += std::sin(yaw) * kSpawnAheadCm;
     void* creature = coop::dev::spawn_npc::SpawnAt(arm.cls, at);
+    coop::npc_world_enum::DrainPendingExSpawns();
     const EL::ElementId eid = creature ? EL::Registry::Get().EidForActor(creature) : EL::kInvalidId;
     if (eid == EL::kInvalidId) {
         Verdict(false, "spawn", true, "spawned=%d reason=the creature was not made or not enrolled as an Npc element",

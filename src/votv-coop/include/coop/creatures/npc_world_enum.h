@@ -1,14 +1,10 @@
-// coop/creatures/npc_world_enum.h -- HOST-side OFF-INTERCEPTOR NPC enrollment.
+// coop/creatures/npc_world_enum.h -- HOST-side enrolment of creatures (and sourced world actors).
 //
-// ONE domain concept: enrolling host NPCs the PE interceptor can NEVER see,
-// through the SAME end state the interceptor and its POST reach for a fresh spawn
-// (Npc Element alloc + bound live actor + reverse-map entry, plus the EntitySpawn
-// broadcast). Two members: the GUObjectArray WALK, for actors that loaded WITH the
-// level before the interceptor installed, and the EX_CALLMATH SPAWN CATCH, for
-// actors a Blueprint ubergraph spawns via EX_CallMath BeginDeferred -- which
-// routes UFunction::Func one layer BELOW ProcessEvent
-// (docs/coop-dispatch-visibility.md), so the interceptor and its POST register but
-// never fire.
+// ONE domain concept: enrolling the host's creatures (Npc Element alloc + bound live actor +
+// reverse-map entry, plus the EntitySpawn broadcast). Two members: the GUObjectArray WALK, for
+// actors that loaded WITH the level before the catch installed, and the SPAWN CATCH, a Func patch
+// on the deferred spawn, which every birth passes on every route, EX_CallMath included
+// (docs/coop-dispatch-visibility.md).
 //
 // Consumes npc_sync's host-side lifecycle state through its public accessors only,
 // plus the shared MirrorManager<Npc> singleton; it owns no private npc_sync state.
@@ -21,11 +17,10 @@
 namespace coop::npc_world_enum {
 
 // HOST-only PRE-EXISTING world-NPC enumeration: a kerfur already in the loaded save was never
-// synced, because it loaded with the level BEFORE the interceptor installed and so never went
-// through the intercepted BeginDeferred. Walk GUObjectArray for allowlisted-NPC actors that
-// EXIST but are NOT yet coop-tracked, and register each as a host Npc Element (alloc + bind the
-// live actor + reverse-map) -- the same end state the interceptor and its POST reach for a fresh
-// spawn. Each one's EntitySpawn goes to the peers already connected and NOT to `joiningSlot`:
+// synced, because it loaded with the level before the catch installed. Walk GUObjectArray for
+// allowlisted-NPC actors that EXIST but are NOT yet coop-tracked, and register each as a host Npc
+// Element (alloc + bind the live actor + reverse-map), but one in a visited map. Each one's
+// EntitySpawn goes to the peers already connected and NOT to `joiningSlot`:
 // npc_sync::QueueConnectBroadcastForSlot then mirrors every tracked NPC to the joiner, so the
 // joiner gets the spawn once, from there; TickPoseStream streams them after. Idempotent (skips
 // already-tracked actors). Called at the host connect edge, the one caller, with the joiner's
@@ -34,34 +29,30 @@ namespace coop::npc_world_enum {
 int RegisterExistingWorldNpcs(int joiningSlot);
 
 // Patch the ufunction_hook Func-thunk onto the (already-resolved)
-// BeginDeferredActorSpawnFromClass UFunction so EX_CallMath spawns of allowlisted classes
-// are CAUGHT (queued; see DrainPendingExSpawns). SOURCE-GATED by the spawning actor's class
-// (FFrame::Object) to the spawners whose output is host-authoritative and mirrored: the
-// wisp event swarm, the piramid chain, the ambient sky-wisp ticker -- which anchors at
-// absolute map coordinates rather than around a player, so the host rolls it and the
-// client's own ticker is cancelled in the spawn authority -- the sell gun's coin mint,
-// whose deferred spawn is bytecode-internal and invisible to the world-actor interceptor,
-// and the story-event spawners (the eventer, the gray controller, the super egger and the
-// balls follower) whose event-creature output mints inside their own graphs.
-// The catch fires PRE-Finish, with the transform still unset, which is why it only QUEUES;
-// the drain enrolls next pump tick, when FinishSpawningActor has run and the transform is
-// real. Called by npc_sync::Install once the UFunction and the allowlist resolve and the
-// lifecycle observers are live (the same gate as the interceptor -- an Element enrolled
-// here gets the same K2_DestroyActor close). Idempotent. Game thread.
+// BeginDeferredActorSpawnFromClass UFunction so births are CAUGHT (queued; see
+// DrainPendingExSpawns). Every creature's birth is queued but the ones each player's game makes
+// for itself (coop/creatures/creature_births); a world actor is queued when its source is in the
+// table of npc_world_enum.cpp. The catch fires PRE-Finish, with the transform still unset, which
+// is why it only QUEUES; the drain enrolls next pump tick, when FinishSpawningActor has run and
+// the transform is real. Called by npc_sync::Install once the UFunction resolves and the destroy
+// observer is live, so an Element enrolled here gets its K2_DestroyActor close. Idempotent.
+// Game thread.
 void InstallExSpawnCatch();
 
-// Drain the EX-spawn catch queue: enroll each still-live, still-untracked queued actor as a host
-// Npc Element + broadcast EntitySpawn with its CURRENT (post-Finish) transform, savePersisted=0
-// (an event-swarm spawn happens after any join; no peer has a local twin). Host-only; call once
-// per net-pump tick (TickPoseStream head). Cheap no-op when the queue is empty. Game thread.
+// Drain the catch queue: enrol each still-live, still-untracked queued creature as a host Npc
+// Element + broadcast EntitySpawn with its CURRENT (post-Finish) transform, savePersisted=0 (a
+// birth in play happens after any join's load; no peer has a local twin), and hand a world actor
+// to the world-actor sync. A creature in a visited map is left to its visitor. Host-only; called
+// once per net-pump tick (TickPoseStream head), and by a drill that reads the eid in the call it
+// spawned in. Cheap no-op when the queue is empty. Game thread.
 void DrainPendingExSpawns();
 
-// Drop any queued-but-undrained EX-spawn entries. Disconnect edge (npc_sync::OnDisconnect):
-// a stale queued address must never survive into the next session. Any thread.
+// Drop any queued-but-undrained entries. Disconnect edge (npc_sync::OnDisconnect): a stale
+// queued address must never survive into the next session. Any thread.
 void ClearPendingExSpawns();
 
-// The queued-but-undrained EX-spawn entries, for the act drill: a caught spawn is enrolled by the drain that empties this, so a
-// born NPC with no element once it reads 0 was never caught. Any thread.
+// The queued-but-undrained entries, for the act drill: a caught spawn is enrolled by the drain
+// that empties this, so a born NPC with no element once it reads 0 was never caught. Any thread.
 size_t PendingExSpawnCount();
 
 }  // namespace coop::npc_world_enum

@@ -20,7 +20,7 @@ CFG_ENUM(octa_drill, "octa_drill", "dev", "off", "off|births|measure|attack|join
     "then says so in the lobby chat; the host walks out on that line and prints join DONE. The firing arms need "
     "damage_probe=1, and every player holds startInvinc for the arm's span.")
 CFG_ENUM(octa_red, "octa_red", "dev", "off", "off|no_source|no_verdict|no_join", "VOTVCOOP_OCTA_RED",
-    "Developer red arm: never set. no_source (HOST): the gamemode's row of the EX spawn catch is skipped, so the "
+    "Developer red arm: never set. no_source (HOST): the Geom Octa is left out of the enrolment, so the "
     "births arm must fail: the host enrols nothing and the client sees no mirror. no_verdict (HOST): the host counts its fire verdicts and sends none, so "
     "the attack arm's client waits for a verdict that never comes (the client logs `[OCTA] verdict timeout`). "
     "no_join (HOST): a joiner's snapshot of an Octa mid-attack sends it no Aggro, so the join arm's joiner gets host "
@@ -33,6 +33,6 @@ CFG_ENUM(octa_measure_target, "octa_measure_target", "dev", "client", "client|ho
     "never aggros from one that never sees a puppet.")
 CFG_ENUM(octa_spawn_route, "octa_spawn_route", "dev", "sat", "sat|gamemode", "VOTVCOOP_OCTA_SPAWN_ROUTE",
     "Control for the Octa drill's firing arms, set on the HOST: how the Octa is spawned. sat (the default): the dev "
-    "NPC spawn, enrolled and sent at its interceptor. gamemode: the gamemode's own spawn verb with the spawn menu's "
-    "Octa row, caught at the EX catch and enrolled and sent at the drain a tick later, so the Octa's first aggro, "
-    "inside the spawn, finds its spawn unsent and is kept until it is.")
+    "NPC spawn. gamemode: the gamemode's own spawn verb with the spawn menu's Octa row. Both are enrolled and sent "
+    "at the drain a tick later, so the Octa's first aggro, inside the spawn, finds its spawn unsent and is kept until "
+    "it is.")

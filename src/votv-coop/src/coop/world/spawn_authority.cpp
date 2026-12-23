@@ -5,7 +5,7 @@
 // spawn refused the lifespan reaps it; the yellow-wisp ticker spawns at a navmesh random-walk point,
 // not around the player, and its product is host-mirrored, so the client must not run its own
 // spawner; the sky-wisp ticker spawns the sky wisps at absolute map coordinates, so the host rolls
-// and clients mirror through the source-gated catch and the variant allowlist; the roach master's
+// and clients mirror through the birth catch and the variant allowlist; the roach master's
 // summon and its three looping timer entries fire independently of its tick. The tick rows: the
 // fossilhound ticker rolls in its tick, so refusing it stops the roll, and the product is host-mirrored
 // (the insomniac's is each player's own, run on every peer: sdk_profile_names, kNpcAllowlist). The roach
@@ -142,7 +142,7 @@ constexpr Row kRows[] = {
     {&kRowSpawnMushroomSpawner,           "mushroomSpawner.Spawn"},
     // A late-game class: keyed by name, the watch holds from the class's first body, whenever it loads.
     {&kRowReceiveTickTickerYellowWispSpawner, "yellowWispSpawner.ReceiveTick"},
-    // Sky wisps: world-anchored, so the host rolls; the source-gated catch and the variant
+    // Sky wisps: world-anchored, so the host rolls; the birth catch and the variant
     // allowlist mirror the products.
     {&kRowReceiveTickTickerWispSpawner,   "wispSpawner.ReceiveTick"},
     // The night-egg ticker: the same world-anchored shape -- its tick re-arms a 60-300 s
@@ -231,7 +231,7 @@ constexpr Row kRows[] = {
     {&kRowSpwnSuperEgger,                 "superEgger.spwn"},
     // mainGamemode_C: the night roll. CustomEvent_5 is a one-shot timer's body, and the body is the roll AND its
     // own re-arm (eleven blocks of the graph: the 3 % night roll that mints a Geom Octa or a night egg, and the next
-    // 120-300 s timer), so a client's timer simply ends here. The host rolls and the source-gated catch mirrors the
+    // 120-300 s timer), so a client's timer simply ends here. The host rolls and the birth catch mirrors the
     // Octa and the egg; the level-placed egg roller is already a row above.
     {&kRowCustomEvent5Gamemode,           "gamemode.CustomEvent_5"},
     // The ambient UFOs: five timers of the gamemode, each a body that rolls, mints its UFO (or runs the Midas UFO)
@@ -243,7 +243,7 @@ constexpr Row kRows[] = {
     {&kRowUfoJoelGamemode,                "gamemode.ufo_joel"},
     {&kRowUfoMidasGamemode,               "gamemode.ufo_midas"},
     // The Body and the Mushroom Duende: two more timers of the gamemode, each rolling a random map point, minting there
-    // and re-arming itself. The host's cross by the source-gated catch.
+    // and re-arming itself. The host's cross by the spawn catch.
     {&kRowTickerBodyGamemode,             "gamemode.tickerBody"},
     {&kRowTickerFunguyGamemode,           "gamemode.tickerFunguy"},
     // The Mimic: the level's impostor master mints a prop_impostor_C at a random map point on its looping timer's
@@ -291,7 +291,7 @@ constexpr Row kRows[] = {
     {&kRowReceiveTickTickerMannequinSpawner, "mannequinSpawner.ReceiveTick"},
     // The orb event's spawner: its tick counts player 0's laps around it, and past maxlaps mints an npc_orborb_C on the
     // navmesh 200 m from that camera. On a client player 0 is the client, so its own tick would mint a private orb the
-    // host never saw. The host's orb crosses by the source-gated catch and its encounter is the host's
+    // host never saw. The host's orb crosses by the birth catch and its encounter is the host's
     // (coop/creatures/orb_authority).
     {&kRowReceiveTickBlackballSpawner,       "blackballSpawner.ReceiveTick"},
     // The gore slithers' spawner: spawn() puts a dirt hole and props beside the slither it births, so
