@@ -115,6 +115,12 @@ nothing. On the host's list a moderator's card reads "Moderator". `[?]`
 A guest is told in their chat what they hold, at the join and at each change, in words of the same table
 (`coop/permissions/rights_told`); a command they are refused names the right the host has not given. `[?]`
 
+A guest's Players page follows their grant bits. Their own row says "The host lets you: ..." for what they were given
+beyond the usual and "The host does not let you: ..." for what was taken, and neither with nothing changed. A guest with
+a right has its button on another guest's row, the crematorium's with the same second press as the host's; the host's
+row offers a guest Teleport to them alone. The line under the details names the acts the guest has, and says that a ban
+and the crematorium ask to confirm; the host reads that last sentence alone. `[?]`
+
 ## Who owns what
 
 | State | Owner | Shape |

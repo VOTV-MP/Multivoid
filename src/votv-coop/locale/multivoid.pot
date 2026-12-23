@@ -48,7 +48,7 @@ msgid_plural "%1$llu players left the game"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/coop/permissions/rights_told.cpp
+#: src/coop/permissions/rights_told.cpp src/ui/pause_players/pause_players_details.cpp
 #, c-format
 msgid "%1$s %2$s"
 msgstr ""
@@ -939,6 +939,10 @@ msgstr ""
 msgid "Ban %s?"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Ban and the crematorium ask to confirm."
+msgstr ""
+
 #: include/coop/permissions/rights_lines.h
 msgid "Ban players"
 msgstr ""
@@ -1818,10 +1822,6 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Kick"
-msgstr ""
-
-#: src/ui/pause_players/pause_players_details.cpp
-msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
 msgstr ""
 
 #: include/coop/permissions/rights_lines.h
@@ -3053,10 +3053,6 @@ msgstr ""
 msgid "Teleport to them"
 msgstr ""
 
-#: src/ui/pause_players/pause_players_details.cpp
-msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
 msgstr ""
@@ -3374,6 +3370,11 @@ msgstr ""
 msgid "The host does not know that printer."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_details.cpp
+#, c-format
+msgid "The host does not let you: %s."
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "The host does not offer that to players."
 msgstr ""
@@ -3430,6 +3431,11 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The host kicked you."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+#, c-format
+msgid "The host lets you: %s."
 msgstr ""
 
 #: src/ui/join_cover.cpp
@@ -4836,6 +4842,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "teleport to players"
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp

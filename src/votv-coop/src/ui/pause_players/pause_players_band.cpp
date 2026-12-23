@@ -126,16 +126,16 @@ const char* LabelOf(Btn b, bool armed) {
 
 // Whether `b` is offered for the picked row. I am stuck: on the viewer's own row alone, to every player of a co-op game.
 // Any other: the viewer holds the bit (a bit is display only; the host judges), the row is not the viewer's own, on the
-// host the target is world-ready, and the host's own row is never a Kick or Ban target.
+// host the target is world-ready. The host's own row is never brought, kicked, banned or sent to the crematorium.
 bool Offered(Btn b, const M::Entry& e, bool hostViewer) {
     if (b == kStuck) return e.isLocal;
     if (e.isLocal) return false;
     if (hostViewer && !e.worldReady) return false;
     switch (b) {
     case kTp:      return LG::Has(Projected::Tp);
-    case kTphere:  return LG::Has(Projected::Tphere);
+    case kTphere:  return LG::Has(Projected::Tphere) && !e.isHost;
     case kRestore: return hostViewer && RestoreStands();
-    case kCremate: return hostViewer;
+    case kCremate: return (hostViewer || LG::Has(Projected::Cremate)) && !e.isHost;
     case kKick:    return LG::Has(Projected::Kick) && !e.isHost;
     case kBan:     return LG::Has(Projected::Ban) && !e.isHost;
     default:       return false;

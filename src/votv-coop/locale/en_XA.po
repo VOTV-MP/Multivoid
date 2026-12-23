@@ -741,6 +741,9 @@ msgstr "[[Ban]]"
 msgid "Ban %s?"
 msgstr "[[Ban %s?]]"
 
+msgid "Ban and the crematorium ask to confirm."
+msgstr "[[Ban and the crematorium ask to confirm.]]"
+
 msgid "Ban players"
 msgstr "[[Ban players]]"
 
@@ -1408,9 +1411,6 @@ msgstr "[[Key]]"
 
 msgid "Kick"
 msgstr "[[Kick]]"
-
-msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr "[[Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
 
 msgid "Kick players"
 msgstr "[[Kick players]]"
@@ -2346,9 +2346,6 @@ msgstr "[[Teleport to the host]]"
 msgid "Teleport to them"
 msgstr "[[Teleport to them]]"
 
-msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr "[[Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.]]"
-
 msgid "Tell everyone when a player uses cheats"
 msgstr "[[Tell everyone when a player uses cheats]]"
 
@@ -2587,6 +2584,10 @@ msgstr "[[The host does not have that model.]]"
 msgid "The host does not know that printer."
 msgstr "[[The host does not know that printer.]]"
 
+#, c-format
+msgid "The host does not let you: %s."
+msgstr "[[The host does not let you: %s.]]"
+
 msgid "The host does not offer that to players."
 msgstr "[[The host does not offer that to players.]]"
 
@@ -2630,6 +2631,10 @@ msgstr "[[The host is still busy with your last use.]]"
 
 msgid "The host kicked you."
 msgstr "[[The host kicked you.]]"
+
+#, c-format
+msgid "The host lets you: %s."
+msgstr "[[The host lets you: %s.]]"
 
 msgid "The host may have a large world. You can cancel at any time."
 msgstr "[[The host may have a large world. You can cancel at any time.]]"
@@ -3703,6 +3708,9 @@ msgstr "[[send players to the crematorium]]"
 
 msgid "talking"
 msgstr "[[talking]]"
+
+msgid "teleport to players"
+msgstr "[[teleport to players]]"
 
 msgid "the cheat menu"
 msgstr "[[the cheat menu]]"

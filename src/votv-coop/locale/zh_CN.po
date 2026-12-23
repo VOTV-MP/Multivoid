@@ -49,7 +49,7 @@ msgid "%1$llu player left the game"
 msgid_plural "%1$llu players left the game"
 msgstr[0] "%1$llu 名玩家离开了游戏"
 
-#: src/coop/permissions/rights_told.cpp
+#: src/coop/permissions/rights_told.cpp src/ui/pause_players/pause_players_details.cpp
 #, fuzzy, c-format
 msgid "%1$s %2$s"
 msgstr "%1$s%2$s"
@@ -1020,6 +1020,11 @@ msgstr "封禁"
 #, fuzzy, c-format
 msgid "Ban %s?"
 msgstr "封禁 %s？"
+
+#: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
+msgid "Ban and the crematorium ask to confirm."
+msgstr "封禁和焚化炉需要确认。"
 
 #: include/coop/permissions/rights_lines.h
 #, fuzzy
@@ -2107,11 +2112,6 @@ msgstr "按键"
 #, fuzzy
 msgid "Kick"
 msgstr "踢出"
-
-#: src/ui/pause_players/pause_players_details.cpp
-#, fuzzy
-msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr "「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
 
 #: include/coop/permissions/rights_lines.h
 #, fuzzy
@@ -3616,11 +3616,6 @@ msgstr "传送到房主身边"
 msgid "Teleport to them"
 msgstr "传送到我这里"
 
-#: src/ui/pause_players/pause_players_details.cpp
-#, fuzzy
-msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr "「传送」「踢出」「封禁」按你的权限显示。封禁和焚化炉需要确认。"
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
 msgstr ""
@@ -4019,6 +4014,11 @@ msgstr "房主没有那个模型。"
 msgid "The host does not know that printer."
 msgstr "房主不认识那台打印机。"
 
+#: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy, c-format
+msgid "The host does not let you: %s."
+msgstr "房主不允许你：%s。"
+
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
 msgid "The host does not offer that to players."
@@ -4088,6 +4088,11 @@ msgstr "房主还在处理你上一次的操作。"
 #, fuzzy
 msgid "The host kicked you."
 msgstr "房主把你踢出了。"
+
+#: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy, c-format
+msgid "The host lets you: %s."
+msgstr "房主允许你：%s。"
 
 #: src/ui/join_cover.cpp
 #, fuzzy
@@ -5792,6 +5797,11 @@ msgstr "把玩家送进焚化炉"
 #, fuzzy
 msgid "talking"
 msgstr "正在说话"
+
+#: src/ui/pause_players/pause_players_details.cpp
+#, fuzzy
+msgid "teleport to players"
+msgstr "传送到玩家身边"
 
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy

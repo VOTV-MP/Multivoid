@@ -52,7 +52,7 @@ msgstr[0] "%1$llu игрок вышел из игры"
 msgstr[1] "%1$llu игрока вышли из игры"
 msgstr[2] "%1$llu игроков вышли из игры"
 
-#: src/coop/permissions/rights_told.cpp
+#: src/coop/permissions/rights_told.cpp src/ui/pause_players/pause_players_details.cpp
 #, c-format
 msgid "%1$s %2$s"
 msgstr "%1$s %2$s"
@@ -955,6 +955,10 @@ msgstr "Забанить"
 msgid "Ban %s?"
 msgstr "Забанить %s?"
 
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "Ban and the crematorium ask to confirm."
+msgstr "Бан и крематорий требуют подтверждения."
+
 #: include/coop/permissions/rights_lines.h
 msgid "Ban players"
 msgstr "Банить игроков"
@@ -1841,10 +1845,6 @@ msgstr "Клавиша"
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Kick"
 msgstr "Исключить"
-
-#: src/ui/pause_players/pause_players_details.cpp
-msgid "Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr "«Исключить» и «Забанить» видны в зависимости от ваших прав. Бан и крематорий требуют подтверждения."
 
 #: include/coop/permissions/rights_lines.h
 msgid "Kick players"
@@ -3081,10 +3081,6 @@ msgstr "Телепортироваться к хосту"
 msgid "Teleport to them"
 msgstr "Телепорт к игроку"
 
-#: src/ui/pause_players/pause_players_details.cpp
-msgid "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm."
-msgstr "«Телепорт», «Исключить» и «Забанить» видны в зависимости от ваших прав. Бан и крематорий требуют подтверждения."
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Tell everyone when a player uses cheats"
 msgstr "Сообщать всем о читах игроков"
@@ -3402,6 +3398,11 @@ msgstr "У хоста нет этой модели."
 msgid "The host does not know that printer."
 msgstr "Хост не знает этот принтер."
 
+#: src/ui/pause_players/pause_players_details.cpp
+#, c-format
+msgid "The host does not let you: %s."
+msgstr "Хост не разрешает вам: %s."
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "The host does not offer that to players."
 msgstr "Хост не разрешает это игрокам."
@@ -3459,6 +3460,11 @@ msgstr "Хост ещё обрабатывает ваше прошлое дей�
 #: src/coop/net/end_reason.cpp
 msgid "The host kicked you."
 msgstr "Хост исключил вас."
+
+#: src/ui/pause_players/pause_players_details.cpp
+#, c-format
+msgid "The host lets you: %s."
+msgstr "Хост разрешает вам: %s."
 
 #: src/ui/join_cover.cpp
 msgid "The host may have a large world. You can cancel at any time."
@@ -4872,6 +4878,10 @@ msgstr "отправлять игроков в крематорий"
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
 msgstr "говорит"
+
+#: src/ui/pause_players/pause_players_details.cpp
+msgid "teleport to players"
+msgstr "перемещаться к игрокам"
 
 #: src/ui/host_tools/event_words.cpp
 msgid "the cheat menu"

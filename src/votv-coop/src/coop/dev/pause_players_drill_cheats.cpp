@@ -38,9 +38,8 @@ enum Band { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck };
 constexpr const char* kNames[] = {"Teleport to them", "Bring them here", "Restore vitals",  "Send to the crematorium",
                                   "Kick",             "Ban",             "I am stuck"};
 constexpr const char* kMovedMsg = "You were moved to the nearest safe floor.";
-// The details column's line about the buttons, with cheats on and off.
-constexpr const char* kRightsMsgOn = "Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.";
-constexpr const char* kRightsMsgOff = "Kick and Ban show by your permission. Ban and the crematorium ask to confirm.";
+// The details column's line about the buttons on the host's own screen, with cheats on or off.
+constexpr const char* kConfirmMsg = "Ban and the crematorium ask to confirm.";
 constexpr int kShotFrames = 4;   // a picture is of what has been painted
 
 bool          g_switched = false;   // this run turned net.cheats on, and turns it off at its end
@@ -161,9 +160,8 @@ bool Says(const char* msgid) { return Dev::DescLine().find(Wide(l10n::T(msgid)))
 Res OtherOff() {
     const char* const when = "cheats off, another player's row picked";
     if (!Stand(when, {kTphere, kCremate, kKick, kBan}, {kTp, kRestore, kStuck}) || !Everyone(when, false)) return Res::Wait;
-    // The line with Teleport holds the other one inside it in English, so both are asked.
-    if (!Says(kRightsMsgOff) || Says(kRightsMsgOn)) {
-        Fail("cheats off: the details line is not the one that leaves Teleport out");
+    if (!Says(kConfirmMsg)) {
+        Fail("cheats off: the details line does not say what asks to confirm");
         return Res::Wait;
     }
     return Res::Done;
@@ -181,8 +179,8 @@ Res OnJudge() {
     if (!WCh::On() || !LG::Has(G::Projected::Tp)) return Res::Wait;
     const char* const when = "cheats turned on under the standing page";
     if (!Stand(when, {kTp, kTphere, kRestore, kCremate, kKick, kBan}, {kStuck}) || !Everyone(when, true)) return Res::Wait;
-    if (!Says(kRightsMsgOn)) {
-        Fail("cheats on: the details line does not name Teleport");
+    if (!Says(kConfirmMsg)) {
+        Fail("cheats on: the details line does not say what asks to confirm");
         return Res::Wait;
     }
     return Res::Done;
