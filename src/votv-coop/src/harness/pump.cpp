@@ -19,6 +19,7 @@
 #include "coop/dev/netstats_drill.h"
 #include "coop/dev/voice_lines_drill.h"
 #include "coop/dev/ping_drill.h"
+#include "coop/dev/voice_key_drill.h"
 #include "coop/dev/ping_perf.h"
 #include "coop/dev/world_rules_drill.h"
 #include "coop/dev/content_button_drill.h"
@@ -176,6 +177,7 @@ void TickFrameTail() {
     coop::dev::netstats_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the stats lines' own tick (a no-op when off)
     coop::dev::voice_lines_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the voice lines own tick (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
+    coop::dev::voice_key_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::ping_perf::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::bug_report_drill::TickFrame(g_session.load(std::memory_order_acquire));   // [dev] the names arm, at the menu too
     // The prop key index's watches' names, driven to resolve (the install itself is harness::Start's first

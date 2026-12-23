@@ -83,6 +83,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hint_feed_drill.cpp
     src/coop/dev/netstats_drill.cpp
     src/coop/dev/voice_lines_drill.cpp
+    src/coop/dev/voice_key_drill.cpp
     src/coop/dev/ping_drill.cpp
     src/coop/dev/ping_key_drill.cpp
     src/coop/dev/ping_perf.cpp

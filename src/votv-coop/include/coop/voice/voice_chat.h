@@ -4,12 +4,10 @@
 // session rather than opening a second port -- the way MTA's CVoiceDataPacket rides the main
 // connection -- and push-to-talk defaults to 'G', since 'X' clashes with the game's own binds.
 //
-// Wiring (the subsystems registry shape): Install reads voice.* config, opens capture and
-// playback and resets state. Tick runs the tone-mode synth, seq-stamps encoded mic frames into
-// Session::SendVoiceFrame, drains the voice inbox into per-slot jitter buffers, decodes, snaps
-// listener and speaker positions for the mixer, and walks the VoiceState edges. The keys' presses come from
-// coop/voice/voice_keys.
-// The rest of the surface is the wire and teardown entries declared below.
+// Wiring (the subsystems registry shape): Install reads voice.* config, opens capture and playback and resets state. Tick
+// runs the tone-mode synth, seq-stamps encoded mic frames into Session::SendVoiceFrame, drains the voice inbox into
+// per-slot jitter buffers, decodes, snaps listener and speaker positions for the mixer, and walks the VoiceState edges.
+// The keys' presses come from coop/voice/voice_keys. The rest of the surface is the wire and teardown entries below.
 //
 // The nameplates and the Players page read PeerVoiceStateFor, the HUD's voice lines the answers
 // beside it, all derived client-side from decoded frames. Game thread throughout: the

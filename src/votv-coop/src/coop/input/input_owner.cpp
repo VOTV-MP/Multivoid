@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <string>
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/player/players_registry.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -602,6 +604,8 @@ bool TextFieldTakes(unsigned vk) {
     void* const iface = ActiveInterfaceCached();
     bool gameOnly = false;
     if (GameInputModeSeen(gameOnly) && gameOnly && !iface) return false;
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::voice_text_gate_off);   // [dev] red
+    if (s_off) return false;
     return ue_wrap::umg::TextFieldFocused(iface);
 }
 

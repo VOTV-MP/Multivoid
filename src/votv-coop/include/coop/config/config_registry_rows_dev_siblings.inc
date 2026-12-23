@@ -200,3 +200,5 @@
 #include "coop/config/config_registry_rows_dev_report_window.inc"
 // The Players page's Custom content button drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_content_button.inc"
+// The voice keys' drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_voice_keys.inc"
