@@ -527,7 +527,6 @@ set(VOTVCOOP_SOURCES
     src/harness/join_leave.cpp
     src/harness/pump.cpp
     src/harness/hint_feed_wiring.cpp
-    src/harness/boot_language.cpp
     src/harness/world_boot.cpp
     src/harness/harness_diag.cpp
     src/harness/browser_click_arm.cpp

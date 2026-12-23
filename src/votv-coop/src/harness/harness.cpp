@@ -4,7 +4,6 @@
 // or runs an autonomous derisk. The session lifecycle lives in harness/session_runtime.cpp.
 
 #include "harness/harness.h"
-#include "harness/boot_language.h"
 #include "harness/hint_feed_wiring.h"
 #include "harness/browser_click_arm.h"
 
@@ -111,6 +110,7 @@
 #include "coop/dev/native_ui_probe.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/game_language.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/save_level.h"
@@ -647,18 +647,20 @@ void Start() {
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
     // The interface language, chosen before the first native screen is built and fixed for the process: the selftest
-    // first, pure, then the catalogue built once from the ui.language row. A named tag asks nothing. auto waits here for
-    // the game thread's first drain to say what language the game runs in, so all below starts after it and misses the
-    // boot's first frames (join_minimized_drill::OnBoot no longer runs before the first one), and the tasks posted above
-    // run before l10n::Init, none of which reads a text.
+    // first, pure, then the catalogue built once from the ui.language row. A named tag is loaded here. auto follows the
+    // game, which answers on the game thread alone: that task loads the catalogue, ahead of every task and tick that
+    // builds a screen, and nothing waits for it. What this thread reads before then is English.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_bare_zh_red)) l10n::DevKeepBareZh();
     const std::string uiLanguage = cfg::ResolveString(coop::config_registry::rows::ui_language);
-    l10n::Init(uiLanguage.c_str(), l10n::FollowsGame(uiLanguage.c_str()) ? boot_language::Ask() : std::string());
+    if (l10n::FollowsGame(uiLanguage.c_str()))
+        GT::Post([uiLanguage] { l10n::Init(uiLanguage.c_str(), ue_wrap::game_language::Current()); });
+    else
+        l10n::Init(uiLanguage.c_str(), std::string());
     ui::language_notice::Install();        // a pick in the game's language menu is told: it takes effect at a restart
     coop::dev::language_probe::AtBoot();   // [dev] the game's language on the game thread, beside the choice just made
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_sink_log)) {
-        l10n::sink_log::Enable();
+        GT::Post([] { l10n::sink_log::Enable(); });   // it names the locale in force, so behind the catalogue
         ue_wrap::engine::SetTextSinkObserver(&l10n::sink_log::ObserveWide);
     }
     ui::screenshot_key::SetShooter(&screenshot::CaptureInBackground);  // the screenshot key's picture is taken here
