@@ -2,7 +2,7 @@
 // the visit it takes and its red arms. Included by config_registry_rows_dev.inc after the nightmare rows, so each row
 // keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(level_visit_drill, "level_visit_drill", "dev", "off", "off|client|host|close|join", "VOTVCOOP_RUN_LEVEL_VISIT",
+CFG_ENUM(level_visit_drill, "level_visit_drill", "dev", "off", "off|client|host|close|join|alone", "VOTVCOOP_RUN_LEVEL_VISIT",
     "Drill, the level-visit lane (a clip's trip to another map is the clipping player's alone); set on BOTH peers, with "
     "the peers' folder VOTVCOOP_CAN_DIR. client -- the client is the visitor and the host the watcher; host -- the roles "
     "swapped. The visitor takes the trip (level_visit_start), stays until the watcher has judged its copy of the "
@@ -11,7 +11,10 @@ CFG_ENUM(level_visit_drill, "level_visit_drill", "dev", "off", "off|client|host|
     "closes the backrooms: the client's clip is answered no, and after the host opens them again a clip takes a trip. "
     "join -- "
     "the host takes the trip and stays; the client, launched to join later, must find the host's copy hidden at the "
-    "first pose it applies (INVALID when the host was not yet in the map). The host prints 'rig: VERDICT level-visit "
+    "first pose it applies (INVALID when the host was not yet in the map). alone -- the host takes the trip, the client "
+    "judges its copy hidden and leaves for good to the main menu; ten ticks past the teardown the host must still be in "
+    "the map (else FAIL, the expected answer today), and then level_visit_end ends the visit and it must come back. "
+    "The host prints 'rig: VERDICT level-visit "
     "PASS|FAIL|INVALID' and 'level-visit: DONE <role>'; each peer prints 'level-visit: ARM <step> <role> "
     "PASS|FAIL|INVALID'. Red arms: level_visit_hide_off, backrooms_close_off and visit_sky_all (the visitor's sky check). It "
     "MUTATES the world (the visit loads a map, the host's setting changes).")

@@ -7,13 +7,15 @@
 // against the value the world meant for it (`ARM sky`); the day-night cycle's own writes in the visit are held and meant.
 // close: the host closes the backrooms, the client's clip check is answered no, and after
 // the host opens them again it takes a trip. join: the host takes the trip and stays; a client that joins later must
-// find the host's copy hidden at the first pose it applies.
+// find the host's copy hidden at the first pose it applies. alone: the host takes the trip, the client judges its copy
+// hidden and leaves for good; ten ticks on, the host must still be in the map, and the visit's end brings it back.
 // Every step ends on the other peer's signal (peer_signal) or on the state it waits for, never a clock. A check's
 // outcome is said where it is decided (`level-visit: ARM <name> <role> PASS|FAIL|INVALID`, a failure also
 // `rig: VERDICT level-visit`), no later leg runs, and a bound that runs out says INVALID only. The host says the PASS.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"   // co-located private header (src tree, not include/)
+#include "level_visit_dump.h"
 #include "harness/autotest/peer_signal.h"
 
 #include "coop/config/config.h"
@@ -33,7 +35,6 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
-#include "ue_wrap/core/script_fingerprint.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -45,8 +46,6 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
-#include <fstream>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -248,33 +247,6 @@ void* LevelScriptActor() {
     if (!level) return nullptr;
     const int32_t off = R::FindPropertyOffset(R::ClassOf(level), L"LevelScriptActor");
     return off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(level) + off) : nullptr;
-}
-
-void DumpLevelClasses(const std::string& dir) {
-    OnGameThread([&dir] {
-        void* level = LV::CurrentLevel();
-        if (!level) return;
-        struct Ctx { void* level; std::map<std::wstring, void*> cls; } c{level, {}};
-        OI::ForEachClass([](void* ctx, void* cls, void*) {
-            OI::ForEachInstance(cls, [](void* ctx2, void* o, int32_t) {
-                auto* k = static_cast<Ctx*>(ctx2);
-                if (R::IsLive(o) && R::OuterOf(o) == k->level) k->cls[R::ClassNameOf(o)] = R::ClassOf(o);
-            }, ctx);
-        }, &c);
-        std::wstring names;
-        for (auto& [n, cls] : c.cls) {
-            names += L" " + n;
-            if (n.size() < 3 || n.substr(n.size() - 2) != L"_C") continue;
-            const std::string file = dir + "/" + std::string(n.begin(), n.end()) + "_script.txt";
-            std::ofstream out(file, std::ios::binary | std::ios::trunc);
-            for (const R::ObjectRef& o : R::ChildObjectsOf(cls)) {
-                if (o.className != L"Function") continue;
-                out << "=== " << std::string(o.name.begin(), o.name.end()) << '\n'
-                    << ue_wrap::script_fingerprint::Of(o.object).text << '\n';
-            }
-        }
-        UE_LOGI("level-visit: the map's classes:%ls", names.c_str());
-    });
 }
 
 // ---- what the visit's rows ask for ---------------------------------------------------------------------------------
@@ -760,6 +732,47 @@ void RunJoinClient() {
         UE_LOGI("level-visit: DONE client");
 }
 
+// The last client leaves while the host is in the visited map: the visit is the host's own, and only its end ends it.
+void RunAloneHost() {
+    const Plan p = PlanFromRows();
+    if (!disc_drill::HostWorldUp() || !PS::Await("client_ready", 480)) return;
+    const Now before = Read();
+    Log("before", before);
+    if (!Arrive(p) || !Heard("hid")) return;
+    uint64_t edge = 0;
+    const auto gone = [&edge] {
+        bool left = false;
+        OnGameThread([&] {
+            left = harness::session_runtime::Session().state() != coop::net::ConnState::Connected;
+            edge = coop::net_pump::TickSerial();
+        });
+        return left;
+    };
+    uint64_t at = 0;
+    const auto ticked = [&] { OnGameThread([&at] { at = coop::net_pump::TickSerial(); }); return at >= edge + 10; };
+    if (!PS::WaitFor("the client gone", kStepSec, gone, false) ||
+        !PS::WaitFor("ten ticks past the teardown", kSettleSec, ticked, false))
+        { Emit("alone", Res::Invalid, "the last client never left, or the host stopped ticking"); return; }
+    const Now n = Read();
+    Log("alone", n);
+    const bool stayed = n.visiting && n.at.Z < kFloorZ;
+    if (!Emit("alone", stayed ? Res::Pass : Res::Fail, stayed ? "the host is in the map after the last client left"
+                                                              : "the last client left and the host was taken out of the map"))
+        return;
+    EndVisit(p.end);
+    if (!Return(p, before)) return;
+    UE_LOGI("level-visit: DONE host");
+    RV::Say(kTag, RV::Outcome::Pass, "the host stayed in its visit after the last client left, and its end brought it back");
+}
+
+void RunAloneClient() {
+    if (!disc_drill::ClientJoined()) return;
+    PS::Mark("client_ready");
+    if (!JudgeCopy("hid", 0, true, kStepSec)) return;
+    UE_LOGI("level-visit: DONE client");
+    OnGameThread([] { coop::net_pump::FleeToMainMenuOnDeath(harness::session_runtime::Session(), "level-visit: leaving"); });
+}
+
 }  // namespace
 
 DWORD WINAPI LevelVisitThread(LPVOID /*arg*/) {
@@ -770,6 +783,9 @@ DWORD WINAPI LevelVisitThread(LPVOID /*arg*/) {
     if (arm == "close") {
         if (IsClientRole()) RunCloseClient();
         else RunCloseHost();
+    } else if (arm == "alone") {
+        if (IsClientRole()) RunAloneClient();
+        else RunAloneHost();
     } else if (arm == "join") {
         if (IsClientRole()) RunJoinClient();
         else RunJoinHost();

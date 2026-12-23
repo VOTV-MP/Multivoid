@@ -377,7 +377,7 @@ host, the game's own clip on both roles, each end (the map's end, its quit, a re
 backrooms' real ten-minute end; the visitor's controller held its player and its view was in the
 map and then back with it, the other player saw the copy hidden by its pose and shown again, and
 the visitor came back with its hand item every time. The drill is `level_visit_drill`
-(`client`, `host`, `close`, `join`).
+(`client`, `host`, `close`, `join`, `alone`).
 
 ### Inventory
 
