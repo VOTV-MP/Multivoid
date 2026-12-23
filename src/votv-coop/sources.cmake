@@ -208,7 +208,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/npc_adoption.cpp
     src/coop/creatures/npc_mirror.cpp
     src/coop/creatures/npc_mirror_brain.cpp
-    src/coop/creatures/npc_mirror_brain_table.cpp
+    src/coop/creatures/npc_mirror_families.cpp
     src/coop/creatures/walker_brain.cpp
     src/coop/creatures/walker_gaze.cpp
     src/coop/creatures/walker_gaze_host.cpp

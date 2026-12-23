@@ -3,6 +3,7 @@
 #include "coop/creatures/geom_octa_relay.h"
 
 #include "coop/creatures/npc_mirror_brain.h"
+#include "npc_mirror_families.h"  // src-local: the Octa's row
 #include "coop/creatures/npc_sync.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -180,8 +181,8 @@ void TargetText(uint8_t kind, uint32_t v, char (&out)[40]) {
 
 // Is `actor` a live, marked mirror of the Octa class, by the class chain's names?
 bool IsOctaMirror(void* actor) {
-    static const B::EntryTable* const table = B::TableNamed(ue_wrap::profile::name::NpcClass_GeomOcta);
-    return actor && table && B::IsMarkedMirror(actor) && B::ChainHasTable(R::ClassOf(actor), *table);
+    static const B::Family* const family = B::FamilyNamed(ue_wrap::profile::name::NpcClass_GeomOcta);
+    return actor && family && B::IsMarkedMirror(actor) && B::ChainHasFamily(R::ClassOf(actor), *family);
 }
 
 // The Octa mirror of host element `eid`, or null.

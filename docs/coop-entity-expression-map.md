@@ -295,9 +295,9 @@ dissolved (GO-3, owed). `[V]` (`octa_drill` births, measure)
 
 *The mirror.* It is marked between the two halves of its spawn (`coop/creatures/npc_mirror_brain`) and runs
 the game's Blueprint for the eye, with the twelve entries that decide refused (the wander, the target, the
-leave, the fire verdict); its actor tick is kept for the turn toward its target. The mirror tick is a table by
-class in `npc_mirror`: the wisp and the Octa keep the actor tick, every other character loses it, and the
-movement tick is always off. `[V]` (the refusals: `octa_drill` measure; the kept tick `[RD]`)
+leave, the fire verdict); its actor tick is kept for the turn toward its target. The mirror tick is a column of the
+family table (`npc_mirror_families`): the wisp, the Octa and the deer keep the actor tick, every other character loses
+it, and the movement tick is always off. `[V]` (the refusals: `octa_drill` measure; the kept tick `[RD]`)
 
 *The attack.* The host's two decisions cross as `GeomOctaEvent` (`coop/creatures/geom_octa_sync`, the default lane,
 behind the Octa's `EntitySpawn`): an Aggro (the target as a player slot, an element or none, and the Octa's count

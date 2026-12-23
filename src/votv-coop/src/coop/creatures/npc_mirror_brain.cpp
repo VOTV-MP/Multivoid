@@ -1,6 +1,6 @@
 // coop/creatures/npc_mirror_brain.cpp -- see coop/creatures/npc_mirror_brain.h. The mark, the watches, the death
-// seam's end of a mirror and the dispatch to a class's presentation setup; the tables of allowed entries are
-// npc_mirror_brain_table.cpp.
+// seam's end of a mirror and the dispatch to a family's presentation setup; the families' rows, with their lists of
+// allowed entries, are npc_mirror_families.cpp.
 
 #include "coop/creatures/npc_mirror_brain.h"
 
@@ -9,15 +9,13 @@
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/net/net_clock.h"
+#include "npc_mirror_families.h"  // src-local: the families' rows and the lookups over them
 
-#include "ue_wrap/actors/fossilhound.h"
-#include "ue_wrap/actors/zombie.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/obj_keyed_cache.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstddef>
@@ -28,32 +26,9 @@
 namespace coop::npc_mirror_brain {
 namespace {
 
-namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
-
-// One row per class that OWNS an event graph. A class below one of these with no graph of its own runs its parent's
-// graph, which that parent's row matches (the gate compares the class that owns the function).
-UE_FACT_FN(kRowZombie, "npc_mirror_brain", L"npc_zombie_C", L"ExecuteUbergraph_npc_zombie", Declared);
-UE_FACT_FN(kRowSummoner, "npc_mirror_brain", L"npc_zombie_alienSummoner_C",
-           L"ExecuteUbergraph_npc_zombie_alienSummoner", Declared);
-UE_FACT_FN(kRowCorpse, "npc_mirror_brain", L"npc_zombie_corpse_C", L"ExecuteUbergraph_npc_zombie_corpse", Declared);
-UE_FACT_FN(kRowSkerfuro, "npc_mirror_brain", L"npc_zombie_skerfuro_C", L"ExecuteUbergraph_npc_zombie_skerfuro",
-           Declared);
-UE_FACT_FN(kRowHound, "npc_mirror_brain", L"fossilhound_C", L"ExecuteUbergraph_fossilhound", Declared);
-UE_FACT_FN(kRowGeomOcta, "npc_mirror_brain", L"geomOcta_C", L"ExecuteUbergraph_geomOcta", Declared);
-UE_FACT_FN(kRowWispW, "npc_mirror_brain", L"wisp_w_C", L"ExecuteUbergraph_wisp_w", Declared);
-UE_FACT_FN(kRowWispBl, "npc_mirror_brain", L"wisp_bl_C", L"ExecuteUbergraph_wisp_bl", Declared);
-
-constexpr int kTagZombie   = 0x4D505A30;  // 'MPZ0'
-constexpr int kTagSummoner = 0x4D505A41;  // 'MPZA'
-constexpr int kTagCorpse   = 0x4D505A43;  // 'MPZC'
-constexpr int kTagSkerfuro = 0x4D505A53;  // 'MPZS'
-constexpr int kTagHound    = 0x4D504630;  // 'MPF0'
-constexpr int kTagGeomOcta = 0x4D504730;  // 'MPG0'
-constexpr int kTagWispW    = 0x4D505757;  // 'MPWW'
-constexpr int kTagWispBl   = 0x4D505742;  // 'MPWB'
 
 // ---- The mark ----
 
@@ -128,51 +103,28 @@ void DropStale() {
 
 // ---- The watches ----
 
+// A watch's tag is this base plus the row of its family, so a call names its row at once.
+constexpr int kTagBase = 0x4D504D00;  // 'MPM' and the row
+
+// What changes at run time of the watch on a family's graph, by the family's row; a row with no graph has no watch.
 struct Watch {
-    const ue_wrap::facts::Function* row;
-    int                             tag;
-    R::ParamOffset                  entryParam;  // EntryPoint in this graph's frame
-    bool                            liveSeen = false;    // the gate has the name resolved and the watch enabled
-    bool                            liveWarned = false;
-    bool                            tableResolved = false;
-    const EntryTable*               table = nullptr;
-    const EntryTable*               classTable = nullptr;  // the table of the row's own class, found once
+    R::ParamOffset entryParam{L"EntryPoint"};  // EntryPoint in this graph's frame
+    bool           liveSeen = false;           // the gate has the name resolved and the watch enabled
+    bool           liveWarned = false;
 };
-Watch g_watches[] = {
-    {&kRowZombie, kTagZombie, R::ParamOffset{L"EntryPoint"}},
-    {&kRowSummoner, kTagSummoner, R::ParamOffset{L"EntryPoint"}},
-    {&kRowCorpse, kTagCorpse, R::ParamOffset{L"EntryPoint"}},
-    {&kRowSkerfuro, kTagSkerfuro, R::ParamOffset{L"EntryPoint"}},
-    {&kRowHound, kTagHound, R::ParamOffset{L"EntryPoint"}},
-    {&kRowGeomOcta, kTagGeomOcta, R::ParamOffset{L"EntryPoint"}},
-    {&kRowWispW, kTagWispW, R::ParamOffset{L"EntryPoint"}},
-    {&kRowWispBl, kTagWispBl, R::ParamOffset{L"EntryPoint"}},
-};
-constexpr size_t kWatches = sizeof(g_watches) / sizeof(g_watches[0]);
+Watch g_watches[kFamilyCount];
 
 // [dev] mirror_brain_red names the one class whose graph watch a run leaves unregistered, so that class's mirror keeps
 // every decision and its drill must see it act on its own.
-bool LeftOutByRedArm(const Watch& w, const std::string& red) {
-    if (red.empty() || std::wstring(red.begin(), red.end()) != w.row->Class()) return false;
-    UE_LOGW("npc_mirror_brain: [dev] mirror_brain_red -- the %ls graph watch is left out", w.row->Class());
+bool LeftOutByRedArm(const ue_wrap::facts::Function& graph, const std::string& red) {
+    if (red.empty() || std::wstring(red.begin(), red.end()) != graph.Class()) return false;
+    UE_LOGW("npc_mirror_brain: [dev] mirror_brain_red -- the %ls graph watch is left out", graph.Class());
     return true;
-}
-
-Watch* WatchOf(int tag) {
-    for (Watch& w : g_watches)
-        if (w.tag == tag) return &w;
-    return nullptr;
-}
-
-// Is `cls`, or a class above it, the class the watch's row names? Told by FName index through the class's table.
-bool ChainHasWatchClass(void* cls, Watch& w) {
-    if (!w.classTable) w.classTable = TableNamed(w.row->Class());
-    return w.classTable && ChainHasTable(cls, *w.classTable);
 }
 
 // What the watches refused: each (graph, entry) pair counted, and said once.
 struct Refusal {
-    size_t   watch;
+    size_t   row;
     int32_t  entry;
     uint32_t count;
 };
@@ -182,17 +134,16 @@ size_t   g_refusalCount = 0;
 uint32_t g_refusalsUnlisted = 0;
 bool     g_unlistedSaid = false;
 
-void NoteRefused(const Watch& w, int32_t entry) {
-    const size_t which = static_cast<size_t>(&w - g_watches);
+void NoteRefused(size_t row, int32_t entry) {
     for (size_t i = 0; i < g_refusalCount; ++i) {
-        if (g_refusals[i].watch == which && g_refusals[i].entry == entry) {
+        if (g_refusals[i].row == row && g_refusals[i].entry == entry) {
             ++g_refusals[i].count;
             return;
         }
     }
     if (g_refusalCount < kMaxRefusals) {
-        g_refusals[g_refusalCount++] = Refusal{which, entry, 1};
-        UE_LOGI("npc_mirror_brain: %ls mirror entry %d refused", w.row->Class(), entry);
+        g_refusals[g_refusalCount++] = Refusal{row, entry, 1};
+        UE_LOGI("npc_mirror_brain: %ls mirror entry %d refused", kFamilies[row].graph->Class(), entry);
         return;
     }
     ++g_refusalsUnlisted;
@@ -210,9 +161,9 @@ int32_t EntryOf(Watch& w, const sg::Call& call) {
     return entry;
 }
 
-bool Allowed(const EntryTable& t, int32_t entry) {
-    for (size_t i = 0; i < t.count; ++i)
-        if (t.allowed[i] == entry) return true;
+bool Allowed(const Family& f, int32_t entry) {
+    for (size_t i = 0; i < f.count; ++i)
+        if (f.allowed[i] == entry) return true;
     return false;
 }
 
@@ -243,27 +194,16 @@ bool PassTakes(void* actor, int32_t entry, const uint8_t* locals) {
     return false;
 }
 
-// Before a parked class's graph runs: a marked mirror's entry runs when its graph's table names it, and is refused
+// Before a parked class's graph runs: a marked mirror's entry runs when its family's row lists it, and is refused
 // otherwise. No session test: a mirror world can outlive its session, and the mark alone says what the body is.
 sg::Verdict OnGraphPre(const sg::Call& call) {
     if (!IsMarkedMirror(call.object)) return sg::Verdict::Run;
-    Watch* w = WatchOf(call.tag);
-    if (!w) return sg::Verdict::Run;
-    if (t_pass.open && PassTakes(call.object, EntryOf(*w, call), call.locals)) return sg::Verdict::Run;
-    if (!w->tableResolved) {
-        // A table not found before the class names resolve is not latched: the next call asks again.
-        const EntryTable* found = TableFor(R::OuterOf(call.function));
-        if (found || ResolveClassNames()) {
-            w->tableResolved = true;
-            w->table = found;
-            if (!w->table)
-                UE_LOGE("npc_mirror_brain: %ls has a watch and no table -- every entry of its mirrors is refused",
-                        w->row->Class());
-        }
-    }
-    const int32_t entry = EntryOf(*w, call);
-    if (w->table && Allowed(*w->table, entry)) return sg::Verdict::Run;
-    NoteRefused(*w, entry);
+    const size_t row = static_cast<size_t>(call.tag - kTagBase);
+    if (row >= kFamilyCount) return sg::Verdict::Run;
+    const int32_t entry = EntryOf(g_watches[row], call);
+    if (t_pass.open && PassTakes(call.object, entry, call.locals)) return sg::Verdict::Run;
+    if (Allowed(kFamilies[row], entry)) return sg::Verdict::Run;
+    NoteRefused(row, entry);
     return sg::Verdict::Cancel;
 }
 
@@ -274,7 +214,6 @@ bool g_installWarned = false;
 uint64_t g_installRetryAtMs = 0;
 bool g_announced = false;
 bool g_notLiveSaid = false;                         // a mirror that was not live has been said
-uint32_t g_adoptedKickSkips = 0;                    // the per-viewer kicks left out for a twin whose BeginPlay ran
 
 // An Npc mirror's end, after the engine's own: its mark goes by the record's own slot and serial.
 void OnNpcEnd(const EL::death_seam::Death& death) {
@@ -282,21 +221,20 @@ void OnNpcEnd(const EL::death_seam::Death& death) {
     if (death.mirror) UnmarkMirror(death.actorIndex, death.actorSerial);
 }
 
-// The rows whose class `cls` is or derives from must be live by the time a mirror is born: a Declared watch is
+// The watches of the families `cls` is or derives from must be live by the time a mirror is born: a Declared watch is
 // live at its registration, and a class that lacks the function kills it once the class loads. A watch seen live is
 // never asked again (a watch matches every incarnation of its class).
 void CheckWatchesLive(void* cls) {
-    bool unproven = false;
-    for (Watch& w : g_watches)
-        if (!w.liveSeen && ChainHasWatchClass(cls, w)) unproven = true;
-    if (!unproven) return;
-    for (Watch& w : g_watches) {
-        if (w.liveSeen || !ChainHasWatchClass(cls, w)) continue;
-        if (sg::NameWatchLive(*w.row, w.tag)) {
+    for (size_t i = 0; i < kFamilyCount; ++i) {
+        const Family& f = kFamilies[i];
+        Watch& w = g_watches[i];
+        if (!f.graph || w.liveSeen || !ChainHasFamily(cls, f)) continue;
+        if (sg::NameWatchLive(*f.graph, kTagBase + static_cast<int>(i))) {
             w.liveSeen = true;
         } else if (!w.liveWarned) {
             w.liveWarned = true;
-            UE_LOGW("npc_mirror_brain: %ls watch not live at a mirror's birth -- its BeginPlay runs", w.row->Class());
+            UE_LOGW("npc_mirror_brain: %ls watch not live at a mirror's birth -- its BeginPlay runs",
+                    f.graph->Class());
         }
     }
 }
@@ -361,12 +299,7 @@ void UnmarkMirror(int32_t index, int32_t serial) {
     if (m && m->serial == serial) EraseAt(static_cast<size_t>(m - g_marks));
 }
 
-bool IsParkedClass(void* cls) {
-    int hops = 0;
-    for (; cls && hops < 16; cls = R::SuperStructOf(cls), ++hops)
-        if (TableFor(cls)) return true;
-    return false;
-}
+bool IsParkedClass(void* cls) { return ParkedFamilyOf(cls) != nullptr; }
 
 void PrepareBirth(void* actor) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::PrepareBirth");
@@ -379,32 +312,19 @@ void PrepareBirth(void* actor) {
 void SetUpPresentation(void* actor, Origin origin) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::SetUpPresentation");
     if (!actor || !R::IsLive(actor) || !IsMarkedMirror(actor)) return;
-    void* const cls = R::ClassOf(actor);
-    static const EntryTable* const zombieTable = TableNamed(P::name::NpcClass_Zombie);
-    static const EntryTable* const houndTable = TableNamed(P::name::NpcClass_Fossilhound);
-    static const EntryTable* const octaTable = TableNamed(P::name::NpcClass_GeomOcta);
-    // The Octa's BeginPlay runs whole, so nothing is set up and nothing is said.
-    if (octaTable && ChainHasTable(cls, *octaTable)) return;
-    bool ok = true;
-    if (zombieTable && ChainHasTable(cls, *zombieTable)) {
-        ok = ue_wrap::zombie::ApplyBeginPlayPresentation(actor);
-    } else if (houndTable && ChainHasTable(cls, *houndTable)) {
-        // An adopted twin's own BeginPlay ran as the client's creature and already started the per-viewer loop.
-        const bool ownBeginPlayRan = origin == Origin::Adopted;
-        ok = ue_wrap::fossilhound::ApplyBeginPlayPresentation(actor, ownBeginPlayRan);
-        if (ownBeginPlayRan) ++g_adoptedKickSkips;
-    }
-    UE_LOGI("npc_mirror_brain: %ls mirror brain off, presentation %s", R::ClassNameOf(actor).c_str(),
-            ok ? "set up" : "incomplete");
+    const Family* const family = ParkedFamilyOf(R::ClassOf(actor));
+    const char* presentation = "none";
+    if (family && family->setUp)
+        presentation = family->setUp(actor, origin == Origin::Adopted) ? "set up" : "incomplete";
+    UE_LOGI("npc_mirror_brain: %ls mirror brain off, presentation %s", R::ClassNameOf(actor).c_str(), presentation);
 }
-
-uint32_t AdoptedKickSkips() { return g_adoptedKickSkips; }
 
 bool GraphWatchLive(void* cls) {
     bool covered = false;
-    for (Watch& w : g_watches) {
-        if (!ChainHasWatchClass(cls, w)) continue;
-        if (!sg::NameWatchLive(*w.row, w.tag)) return false;
+    for (size_t i = 0; i < kFamilyCount; ++i) {
+        const Family& f = kFamilies[i];
+        if (!f.graph || !ChainHasFamily(cls, f)) continue;
+        if (!sg::NameWatchLive(*f.graph, kTagBase + static_cast<int>(i))) return false;
         covered = true;
     }
     return covered;
@@ -413,20 +333,24 @@ bool GraphWatchLive(void* cls) {
 void Install() {
     ResolveClassNames();   // a latch; the lookups also ask for it
     static bool s_watchesTried = false, s_watchesTaken = true;
+    static size_t s_graphs = 0;  // the families with a graph to watch
     if (!s_watchesTried) {
         s_watchesTried = true;
         const std::string red = coop::config::ResolveString(::coop::config_registry::rows::mirror_brain_red);
         bool leftOut = false;
         // A refusal is final for this game build: one attempt, said once.
-        for (const Watch& w : g_watches) {
-            if (LeftOutByRedArm(w, red)) {
+        for (size_t i = 0; i < kFamilyCount; ++i) {
+            const ue_wrap::facts::Function* const graph = kFamilies[i].graph;
+            if (!graph) continue;
+            ++s_graphs;
+            if (LeftOutByRedArm(*graph, red)) {
                 leftOut = true;
                 continue;
             }
-            if (sg::WatchName(*w.row, w.tag, &OnGraphPre, nullptr)) continue;
+            if (sg::WatchName(*graph, kTagBase + static_cast<int>(i), &OnGraphPre, nullptr)) continue;
             s_watchesTaken = false;
             UE_LOGE("npc_mirror_brain: the graph watch on %ls::%ls was refused -- its mirrors keep their own decisions",
-                    w.row->Class(), w.row->Name());
+                    graph->Class(), graph->Name());
         }
         if (!red.empty() && !leftOut)
             UE_LOGE("npc_mirror_brain: [dev] mirror_brain_red='%s' names no class with a graph watch", red.c_str());
@@ -447,7 +371,7 @@ void Install() {
     if (s_watchesTaken && g_subscribed && !g_announced) {
         g_announced = true;
         UE_LOGI("npc_mirror_brain: %zu graph watches registered and every mirror's "
-                "end is heard (the death seam)", kWatches);
+                "end is heard (the death seam)", s_graphs);
     }
 }
 
@@ -455,7 +379,7 @@ void OnDisconnect() {
     for (size_t i = 0; i < g_refusalCount; ++i) {
         const Refusal& r = g_refusals[i];
         UE_LOGI("npc_mirror_brain: %ls entry %d: %u calls refused over the session",
-                g_watches[r.watch].row->Class(), r.entry, r.count);
+                kFamilies[r.row].graph->Class(), r.entry, r.count);
     }
     if (g_refusalsUnlisted > 0)
         UE_LOGI("npc_mirror_brain: %u calls of entries past the list refused over the session", g_refusalsUnlisted);

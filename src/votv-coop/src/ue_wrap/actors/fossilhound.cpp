@@ -96,7 +96,7 @@ bool EnterPerViewerLoop(void* hound) {
 }
 
 // The hound's mesh when `actor` is a fossilhound_C or a descendant, else null. The class chain is compared by name (the
-// name resolved once, as npc_mirror_brain's table does), so no class is looked up per call and an unloaded class is
+// name resolved once), so no class is looked up per call and an unloaded class is
 // never held: the host asks this for every NPC on every pose send.
 void* HoundMesh(void* actor) {
     if (!actor || !R::IsLive(actor)) return nullptr;
