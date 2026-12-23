@@ -568,9 +568,8 @@ void Start() {
     // The other dev features (restore vitals, teleport clients, the position and camera overlay,
     // spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
 
-    // The ImGui overlay, the F1 menu's host: dev_menu::Init reads the dev switch off the render
-    // thread, and the overlay's Init hooks the engine's present. Visible to all players; the dev
-    // categories gate on [dev] devkeys inside the menu.
+    // The ImGui overlay, the developer menu's host: dev_menu::Init reads the dev switch off the render
+    // thread, and the overlay's Init hooks the engine's present. The dev categories gate on [dev] devkeys inside the menu.
     ui::dev_menu::Init();
     // The object-overlay labels: menu-toggled normally, force-enabled at boot by [dev]
     // object_overlay=1 so the smoke exercises the draw path.
@@ -651,7 +650,7 @@ void Start() {
         coop::voice_chat::DrillNoMicrophone(true);   // [dev] before the voice devices first start
     coop::dev::presented_frame::Install();  // first on the present, so it counts every present whatever the overlay does
     if (!ui::imgui_overlay::Init()) {
-        UE_LOGW("harness: imgui_overlay::Init failed -- F1 menu unavailable this run");
+        UE_LOGW("harness: imgui_overlay::Init failed -- the developer menu and the HUD are unavailable this run");
     }
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,

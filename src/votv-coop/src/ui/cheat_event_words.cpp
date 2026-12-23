@@ -28,7 +28,7 @@ std::string EventRefusalText(const BindRefusal& r) {
     } else if (r.ours != ui::overlay_hotkeys::Function::None) {
         const char* what = "";
         switch (r.ours) {
-            case ui::overlay_hotkeys::Function::Menu: what = l10n::T("opening this menu"); break;
+            case ui::overlay_hotkeys::Function::Menu: what = l10n::T("the Tools window"); break;
             case ui::overlay_hotkeys::Function::Chat: what = l10n::T("chat"); break;
             case ui::overlay_hotkeys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
             case ui::overlay_hotkeys::Function::Radio: what = l10n::T("the radio"); break;

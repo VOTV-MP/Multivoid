@@ -5448,11 +5448,6 @@ msgstr "не запрещён"
 msgid "not set"
 msgstr "не задано"
 
-#: src/ui/cheat_event_words.cpp
-#, fuzzy
-msgid "opening this menu"
-msgstr "открытие этого меню"
-
 #: src/ui/server_browser_table.cpp
 #, fuzzy
 msgid "other version"
@@ -5507,6 +5502,11 @@ msgstr "по репутации"
 #, fuzzy
 msgid "talking"
 msgstr "говорит"
+
+#: src/ui/cheat_event_words.cpp
+#, fuzzy
+msgid "the Tools window"
+msgstr "окно «Инструменты»"
 
 #: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy

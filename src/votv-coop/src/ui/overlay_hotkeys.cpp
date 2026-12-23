@@ -29,7 +29,7 @@ Function FunctionOnKey(uint16_t vk, uint8_t mods) {
 
 const char* Name(Function f) {
     switch (f) {
-        case Function::Menu: return "menu";
+        case Function::Menu: return "tools";
         case Function::Chat: return "chat";
         case Function::PushToTalk: return "push-to-talk";
         case Function::Radio: return "radio";

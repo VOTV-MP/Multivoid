@@ -14,6 +14,7 @@
 #include "ui/chat/chat_lines.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/imgui_overlay.h"
+#include "ui/menu_key.h"
 #include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/native_surface.h"
@@ -178,10 +179,11 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
         result = 0;
         return true;
     }
+    if (ui::menu_key::OnWindowMessage(msg, wParam, lParam)) {
+        result = 0;
+        return true;
+    }
     ui::ping_key::OnWindowMessage(msg, wParam, lParam, &OpenGate);
-    // F1 closes the typing bar and goes on to the overlay, which opens its menu.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kMenuVk && (lParam & kWasDown) == 0 && ui::chat_bar::IsOpen())
-        ui::chat_bar::Close();
     return ui::imgui_overlay::HandleWindowMessage(hwnd, msg, wParam, lParam, result);
 }
 

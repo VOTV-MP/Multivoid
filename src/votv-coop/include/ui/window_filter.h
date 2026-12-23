@@ -6,9 +6,10 @@
 //   2. ui/native_keys: a modal surface takes its keys whole, so one Escape or Enter never also fires something below;
 //   3. a key bound to a game event (ui/cheat_event_binds), while nothing of ours is up, the pause menu is closed and no text
 //      field would type it. The overlay's own keys cannot be bound;
-//   4. the chat key, which opens the typing bar (ui/chat/chat_bar) and takes the repeats and characters of that press; the
-//      ping key (ui/ping_key) then looks at what 3 and 4 leave and takes nothing. F1 closes the bar here and is passed on;
-//   5. ui/imgui_overlay: its keys, ImGui's input, and the swallow while one of its surfaces is up. Last, since it takes
+//   4. the chat key, which opens the typing bar (ui/chat/chat_bar) and takes the repeats and characters of that press;
+//   5. F1 (ui/menu_key), which opens and closes the Tools window and closes the typing bar; the ping key (ui/ping_key)
+//      then looks at what 3 and 4 leave and takes nothing;
+//   6. ui/imgui_overlay: its keys, ImGui's input, and the swallow while one of its surfaces is up. Last, since it takes
 //      everything while it captures.
 
 #pragma once

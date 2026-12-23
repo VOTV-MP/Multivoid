@@ -3426,9 +3426,6 @@ msgstr "[[not refused]]"
 msgid "not set"
 msgstr "[[not set]]"
 
-msgid "opening this menu"
-msgstr "[[opening this menu]]"
-
 msgid "other version"
 msgstr "[[other version]]"
 
@@ -3463,6 +3460,9 @@ msgstr "[[rep-gated]]"
 
 msgid "talking"
 msgstr "[[talking]]"
+
+msgid "the Tools window"
+msgstr "[[the Tools window]]"
 
 msgid "the host has not allowed this"
 msgstr "[[the host has not allowed this]]"

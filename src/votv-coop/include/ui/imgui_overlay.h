@@ -4,8 +4,8 @@
 // categorized ImGui menu; future: a main-menu MP server browser on this same host).
 // It listens on the engine's present (ue_wrap/engine/present_seam), hooks its resize, auto-detects the RHI
 // at the swapchain (DX11, DX12 and Vulkan draw -- the per-RHI half lives behind ui/overlay_backend.h),
-// runs the ImGui frame, and calls the active UI surface's Render(). F1 toggles visibility. Input is
-// captured only while visible. The window's messages are routed in by ui/window_filter
+// runs the ImGui frame, and calls the active UI surface's Render(). The developer menu's key ([dev] dev_menu_key)
+// toggles it. Input is captured only while visible. The window's messages are routed in by ui/window_filter
 // through HandleWindowMessage.
 //
 // Principle 7: pure engine substrate + presentation -- NO gameplay/network logic.
@@ -30,8 +30,8 @@ namespace ui::imgui_overlay {
 // render thread the first time the game presents a frame.
 bool Init();
 
-// The overlay's share of one game-window message: the key a Bind click waits for, the F1, T, V and ESC
-// hotkeys and the ImGui input feed and capture swallow, all only once ImGui is up. True means the message is consumed and
+// The overlay's share of one game-window message: the developer menu's key and the ImGui input feed and capture
+// swallow, all only once ImGui is up. True means the message is consumed and
 // `result` is the window procedure's return; false means it goes on to the game. Called by
 // ui/window_filter, on the window procedure's thread, for every message nothing before it took.
 // The parameters are the window procedure's (HWND, UINT, WPARAM, LPARAM, LRESULT) in plain integer

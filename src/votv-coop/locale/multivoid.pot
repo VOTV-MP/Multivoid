@@ -4475,10 +4475,6 @@ msgstr ""
 msgid "not set"
 msgstr ""
 
-#: src/ui/cheat_event_words.cpp
-msgid "opening this menu"
-msgstr ""
-
 #: src/ui/server_browser_table.cpp
 msgid "other version"
 msgstr ""
@@ -4523,6 +4519,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
+msgstr ""
+
+#: src/ui/cheat_event_words.cpp
+msgid "the Tools window"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_myself.cpp

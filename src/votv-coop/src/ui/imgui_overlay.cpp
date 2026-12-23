@@ -16,6 +16,9 @@
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "coop/session/rig_ready.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/input/key_token.h"
 #include "ui/hud.h"
 #include "ui/atlas_watch.h"
 #include "ui/chat/chat_bar.h"
@@ -67,10 +70,11 @@ bool    g_passFaulted = false;
 
 std::atomic<bool> g_installed{false};   // hooks installed
 std::atomic<bool> g_imguiReady{false};  // first-present init done (backend live)
-std::atomic<bool> g_visible{false};        // F1 dev menu shown
+std::atomic<bool> g_visible{false};        // the developer menu shown
+unsigned g_devKey = 0;                     // [dev] dev_menu_key, read once in Init(); 0 = no key
 
 // ---- surface state ----
-// The F1 dev menu is always interactive. Capture = the cursor, the input swallow and the recentre no-op, on whenever an
+// The developer menu is always interactive. Capture = the cursor, the input swallow and the recentre no-op, on whenever an
 // interactive surface is up.
 // Under a join's cover nothing of the overlay shows: a surface that was open waits and comes back with the world.
 inline bool CoverUp()     { return coop::input::input_owner::CoverUp(); }
@@ -154,8 +158,7 @@ bool BringUp(const overlay_backend::FrameTarget& t) {
     ui::fonts::Load();
 
     g_hwnd = t.hwnd;
-    UE_LOGI("imgui_overlay: %s bring-up OK (hwnd=%p) -- F1 toggles the menu",
-            overlay_backend::Kind(), g_hwnd);
+    UE_LOGI("imgui_overlay: %s bring-up OK (hwnd=%p)", overlay_backend::Kind(), g_hwnd);
     return true;
 }
 
@@ -285,10 +288,11 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     const bool imguiUp = g_imguiReady.load(std::memory_order_acquire);
     // A catch the menu began ends once the menu is not up (the catch itself is ui/window_filter's to run).
     if (!MenuOpen()) ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Menu);
-    // F1 toggles the menu; the key is consumed. State, not the ShowCursor counter, drives the
-    // cursor: VOTV shows the OS cursor during play, and the SetCursorPos no-op lets it track.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kMenuVk && imguiUp &&
-        (MenuOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kMenuVk))) {
+    // The developer menu's key opens it while the dev switch is on and closes it; the key is consumed (F1 is the Tools
+    // window's, ui/menu_key). State, not the ShowCursor counter, drives the cursor: VOTV shows the OS cursor during
+    // play, and the SetCursorPos no-op lets it track.
+    if (g_devKey != 0 && msg == WM_KEYDOWN && wParam == g_devKey && imguiUp &&
+        (MenuOpen() || (ui::dev_menu::DevMode() && coop::input::input_owner::MayTakeKey(g_devKey)))) {
         const bool next = !g_visible.load(std::memory_order_relaxed);
         g_visible.store(next, std::memory_order_relaxed);
         if (!next) ui::cheat_panes::CancelEventBindCaptureOf(ui::cheat_panes::CaptureOwner::Menu);
@@ -341,6 +345,8 @@ bool Init() {
     // The overlay judges its draw seams at the first world milestone (coop::rig_ready) that can judge them.
     coop::rig_ready::milestones.Add(&OnMilestone);
     if (g_installed.load(std::memory_order_acquire)) return true;
+    g_devKey = static_cast<unsigned>(
+        coop::input::key_token::KeyOfToken(coop::config::ResolveString(::coop::config_registry::rows::dev_menu_key)));
     if (!ue_wrap::hook::Init()) { UE_LOGE("imgui_overlay: hook::Init failed"); return false; }
     // The backend and the seams under it reach this host only through these four hooks, set before any seam is armed.
     ui::overlay_backend::SetOverlayHooks({&ImguiReady, &OverlayFrame, &BringUpFromSeam, &OverlayDown});
@@ -368,8 +374,7 @@ bool Init() {
     // ui/overlay_test_arm.cpp; inert unless a VOTVCOOP_* test variable is set.
     ui::overlay_test_arm::ArmFromEnv();
     UE_LOGI("imgui_overlay: draw seam installed on the ENGINE present path (%d of %d "
-            "engine seams armed) -- ImGui brings up on the first frame; press F1 "
-            "in-game for the menu", seamsArmed, seamsTotal);
+            "engine seams armed) -- ImGui brings up on the first frame", seamsArmed, seamsTotal);
     return true;
 }
 
@@ -395,7 +400,7 @@ std::string CaptureOwners() {
         if (!buf.empty()) buf += '+';
         buf += n;
     };
-    if (MenuOpen())          add("devMenu(F1)");
+    if (MenuOpen())          add("devMenu");
     return buf.empty() ? std::string("none") : buf;
 }
 

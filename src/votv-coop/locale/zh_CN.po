@@ -5418,11 +5418,6 @@ msgstr "未拒绝"
 msgid "not set"
 msgstr "未设置"
 
-#: src/ui/cheat_event_words.cpp
-#, fuzzy
-msgid "opening this menu"
-msgstr "打开此菜单"
-
 #: src/ui/server_browser_table.cpp
 #, fuzzy
 msgid "other version"
@@ -5477,6 +5472,11 @@ msgstr "受声望限制"
 #, fuzzy
 msgid "talking"
 msgstr "正在说话"
+
+#: src/ui/cheat_event_words.cpp
+#, fuzzy
+msgid "the Tools window"
+msgstr "“工具”窗口"
 
 #: src/ui/host_tools/host_tools_myself.cpp
 #, fuzzy
