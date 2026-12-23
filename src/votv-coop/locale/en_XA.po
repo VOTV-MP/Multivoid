@@ -567,6 +567,12 @@ msgstr "[[A transformer breaks and a UFO drops a tank or a boar-like creature.]]
 msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
 msgstr "[[A visitor washes the ATV, unjams doors and leaves a sponge behind.]]"
 
+msgid "A wisp closed the host's game."
+msgstr "[[A wisp closed the host's game.]]"
+
+msgid "A wisp threw you out of the game. You can join again."
+msgstr "[[A wisp threw you out of the game. You can join again.]]"
+
 msgid "ABCD-2345"
 msgstr "[[ABCD-2345]]"
 

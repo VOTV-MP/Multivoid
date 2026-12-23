@@ -267,7 +267,7 @@ their own per peer. `[RD]`
 
 **A parked creature's brain.** A mirror of the zombie family, the fossilhound or a coloured wisp runs none of its
 Blueprint's event graph but what a table names, what a viewer sees: the footstep notify, the fossilhound's per-viewer
-loop, a wisp's fade and look (a wisp's touch would move, quit or save the client's own game). It is marked when it is
+loop, a wisp's fade and look (a wisp's touch would move, quit or save the client's own game; the touch a guest does get runs on the host's word, `coop/creatures/wisp_touch`). It is marked when it is
 born (between the two halves of its spawn, or at the bind of a client's own save-loaded twin), and the graph watches
 (`coop/creatures/npc_mirror_brain`) refuse every other entry of a marked mirror. What its BeginPlay set up for the eye
 is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's mesh parent,

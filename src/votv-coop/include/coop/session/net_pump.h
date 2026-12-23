@@ -54,11 +54,11 @@ void OnSessionStart();
 using SlotDepartedFn = void (*)(int slot, const std::string& guid);
 bool SubscribeSlotDeparted(SlotDepartedFn fn);
 
-// The public entry for a death the revive watchdog gave up on (the user must always know the session
-// ended): it ends the session -- the stop, then the full coop teardown -- and travels to the menu.
+// The public entry for a death the revive watchdog gave up on, and for a wisp that had this player (the user must
+// always know the session ended): it ends the session -- the stop, then the full coop teardown -- and travels to the menu.
 // Idempotent (one travel per session, through the flee latch); reuses the validated
 // transparent-bypass + transition("/Game/menu") path. Game thread only.
-void FleeToMainMenuOnDeath(coop::net::Session& session, const char* why);
+void LeaveToMainMenu(coop::net::Session& session, const char* why);
 
 // The session's whole coop-state teardown, run once per end on the game thread whatever stopped the
 // session: every slot's puppet and DisconnectSlot, DisconnectAll (which ends the script-gate hold),

@@ -532,7 +532,7 @@ void GiveUpAndLeave(coop::net::Session& session, const char* why) {
     g_revivePending.store(false, std::memory_order_release);
     g_cancelAtMsAtomic.store(0, std::memory_order_release);
     UE_LOGW("death_revive: %s -- falling back to the main-menu flee", why);
-    coop::net_pump::FleeToMainMenuOnDeath(session, why);
+    coop::net_pump::LeaveToMainMenu(session, why);
 }
 
 }  // namespace
@@ -783,7 +783,7 @@ void Watchdog() {
             static_cast<unsigned long long>(kWatchdogDeadlineMs));
     ue_wrap::game_thread::Post([] {
         if (coop::net::Session* s = g_session.load(std::memory_order_acquire))
-            coop::net_pump::FleeToMainMenuOnDeath(*s, "revive never ran after a cancelled travel");
+            coop::net_pump::LeaveToMainMenu(*s, "revive never ran after a cancelled travel");
     });
 }
 

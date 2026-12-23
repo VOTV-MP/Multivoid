@@ -248,6 +248,7 @@
 #include "coop/creatures/owner_entity_sync.h"
 #include "coop/creatures/npc_mirror_brain.h"  // a parked family's mirror runs none of its Blueprint graph
 #include "coop/creatures/wisp_field.h"  // the blue wisp's field takes a machine's own player alone
+#include "coop/creatures/wisp_touch.h"  // a coloured wisp's touch of a guest
 #include "coop/creatures/walker_lanes.h"  // the walking mannequin: its brain refused on a client, its claim, state and gaze
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_sync.h"  // the hook lane: owner-phase stream, mirrors, the tick park
@@ -313,6 +314,7 @@ void Install(coop::net::Session& session) {
     coop::subsystems::world_events::Install(session);  // the ambient births, creatures and fixtures, the event cues, the scheduled and active events, the creature events
     coop::npc_mirror_brain::Install();  // a parked family's mirrors: the graph watches and the end of a mirror's mark
     coop::wisp_field::Install(&session);  // the blue wisp's field: each machine lifts its own player
+    coop::wisp_touch::Install(&session);  // the other wisps' touch of a guest: the host sees it, the guest runs it
     coop::alarm_sync::Install(&session);  // base radar alarm shared-world toggle (a 1 Hz active poll on both roles)
     coop::serverbox_sync::Install(&session);  // the server boxes' break state: the verbs run on the host, a client's repair sent there
     coop::server_upgrade_sync::Install(&session);  // the servers' upgrades: ops at the box's two verbs + host canonical
@@ -328,7 +330,7 @@ void Install(coop::net::Session& session) {
     coop::custom_picture::Install(&session);  // a custom picture's file name is the host's
     coop::content_fetch::Install(&session);  // the files asked for by hash: the File type and the host's queues
     coop::roomba_sync::Install(&session);  // the robot cleaner: a client refuses its tick and pickup, its switch is the host's
-    coop::puppet_identity::Install(&session);  // a puppet's touch of a wisp, a grunt, a trigger box or a dream box acts on no machine's player
+    coop::puppet_identity::Install();  // a puppet's touch of a grunt, a trigger box or a dream box acts on no machine's player
     coop::chip_scrap_sync::Install(&session);  // a shovel's or rake's scoop of a trash pile is the host's
     coop::roach_sync::Install(&session);  // roach infestation: host paged snapshots, client ordinal apply + consumption intents
     coop::owner_entity_sync::Install(&session);  // owner-entity lane: eyer per-peer owned + cross-peer display mirrors

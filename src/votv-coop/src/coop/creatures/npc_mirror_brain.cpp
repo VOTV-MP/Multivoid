@@ -194,6 +194,8 @@ bool PassTakes(void* actor, int32_t entry, const uint8_t* locals) {
     return false;
 }
 
+RefusedListener g_refusedListener = nullptr;
+
 // Before a parked class's graph runs: a marked mirror's entry runs when its family's row lists it, and is refused
 // otherwise. No session test: a mirror world can outlive its session, and the mark alone says what the body is.
 sg::Verdict OnGraphPre(const sg::Call& call) {
@@ -204,6 +206,7 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
     if (t_pass.open && PassTakes(call.object, entry, call.locals)) return sg::Verdict::Run;
     if (Allowed(kFamilies[row], entry)) return sg::Verdict::Run;
     NoteRefused(row, entry);
+    if (g_refusedListener) g_refusedListener(call.object, entry);
     return sg::Verdict::Cancel;
 }
 
@@ -260,6 +263,8 @@ ScopedEntryPass::~ScopedEntryPass() {
 }
 
 const uint8_t* ScopedEntryPass::Frame() { return t_pass.open ? t_pass.frame : nullptr; }
+
+void SetRefusedListener(RefusedListener listener) { g_refusedListener = listener; }
 
 void MarkMirror(void* actor) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::MarkMirror");

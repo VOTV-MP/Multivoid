@@ -376,7 +376,7 @@ void TravelTick(coop::net::Session& session) {
     g_phase = Phase::ToMenu;
     g_phaseAt = ::GetTickCount64();
     UE_LOGI("class-ready-travel: the world is ready -- travelling to the menu");
-    coop::net_pump::FleeToMainMenuOnDeath(session, "class_ready_drill=travel");
+    coop::net_pump::LeaveToMainMenu(session, "class_ready_drill=travel");
 }
 
 }  // namespace

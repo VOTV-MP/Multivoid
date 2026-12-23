@@ -166,6 +166,7 @@
 #include "coop/creatures/owner_entity_sync.h"
 #include "coop/creatures/npc_mirror_brain.h"  // a parked family's mirror runs none of its Blueprint graph
 #include "coop/creatures/wisp_field.h"  // the blue wisp's field takes a machine's own player alone
+#include "coop/creatures/wisp_touch.h"  // a coloured wisp's touch of a guest
 #include "coop/creatures/walker_lanes.h"  // the walking mannequin: its brain refused on a client, its claim, state and gaze
 #include "coop/items/hook_sync.h"  // the hook lane: owner-phase stream, mirrors, the tick park
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
@@ -190,6 +191,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     if (edge == DisconnectEdge::LastPeerLeft) coop::element::death_seam::Drain();
     // First: the teardown's reveals (mirror_defer::Reset, below) then find no row to apply.
     coop::npc_ride::OnDisconnect();
+    coop::wisp_touch::OnDisconnect();  // the pending touches and the scene here, before any mirror goes
     // The trash mirrors first, before ForceRelease, which can consume a carried one without
     // releasing its GC pin -- and a rooted pending-kill actor anchors its world's whole Outer
     // chain. Retiring them here un-roots, destroys and evicts each drive, so ForceRelease sees no
@@ -283,7 +285,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::mirror_slot_entry::OnDisconnect();
     coop::orb_authority::OnDisconnect(edge);  // the encounters the host was judging; on LastPeerLeft it keeps them
     coop::ufo_sync::OnDisconnect();  // the paths sent and pending
-    coop::puppet_identity::OnDisconnect();  // the resolved classes and stubs, the grunt and wisp_p windows
+    coop::puppet_identity::OnDisconnect();  // the resolved classes and stubs, the grunt window
     coop::chip_scrap_sync::OnDisconnect();
     coop::roach_sync::OnDisconnect();  // drop snapshot assembly + tracked set + baselines
     coop::owner_entity_sync::OnDisconnect(edge);  // destroy ALL owner-entity mirrors (our spawned actors must not linger into SP)

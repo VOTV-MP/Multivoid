@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 378;
+inline constexpr uint16_t kProtocolVersion = 379;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1834,6 +1834,11 @@ enum class ReliableKind : uint16_t {
     // language. Sent while chat.player_cheats is on, to every world-ready client but the one who cheated; a joiner gets no
     // earlier one. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     CheatNotice = 451,
+    // HOST->ONE CLIENT: a coloured wisp touched this player's puppet (WispTouchPayload): the client runs the touch of
+    // its own copy of that wisp on itself (coop/creatures/wisp_touch). An event, never re-sent: a joiner's puppet is
+    // served only once its world is ready. Host authored: a client's copy is refused at the host's receive edge; never
+    // relayed; not pre-world.
+    WispTouch = 452,
 };
 
 #pragma pack(push, 1)
@@ -5074,6 +5079,13 @@ static_assert(sizeof(PlayerHitPayload) == 52,
               "PlayerHitPayload must be exactly 52 bytes");
 static_assert(sizeof(PlayerHitPayload) <= 256 - 20 - 8,
               "PlayerHitPayload must fit in one reliable datagram");
+
+// A wisp's touch of a player (WispTouch), host to the victim's own machine: the Npc element id of the wisp, whose
+// copy there runs the touch.
+struct WispTouchPayload {
+    uint32_t wispEid;
+};
+static_assert(sizeof(WispTouchPayload) == 4, "WispTouchPayload must be exactly 4 bytes");
 
 // A cremator's hit on a player (CrematorHit), host to the victim's own machine. `key` is the cremator's lane key as
 // KeyedTogglePayload carries it; `verb` is kCrematorHitVerb*; `igniteSeconds` is read for the ignite verb alone.

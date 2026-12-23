@@ -1,8 +1,7 @@
-// coop/player/puppet_identity_scan.cpp -- the six native seams of coop/player/puppet_identity: the three scans a
+// coop/player/puppet_identity_scan.cpp -- the four native seams of coop/player/puppet_identity: the three scans a
 // Blueprint reads the result of (birch's overlap loop, the angry erie's sphere, the shower's trace), which drop a
-// puppet from what the Blueprint is about to read, and the three natives a touch ends in that belong to the
-// toucher's own machine alone (the grunt's camera turn, the purple wisp's 2D sound and flashbang), refused while a
-// puppet's touch of that creature is running.
+// puppet from what the Blueprint is about to read, and the native the grunt's touch ends in that belongs to the
+// toucher's own machine alone (its camera turn), refused while a puppet's touch of the grunt is running.
 
 #include "puppet_identity_internal.h"  // the rows and seams shared with the main file (src-local)
 
@@ -38,15 +37,11 @@ UE_FACT_FN(kRowPuppetSphereOverlapActors, "puppet_identity", L"KismetSystemLibra
 UE_FACT_FN(kRowPuppetLineTraceSingleForObjects, "puppet_identity", L"KismetSystemLibrary",
            L"LineTraceSingleForObjects", Declared);
 UE_FACT_FN(kRowPuppetSetControlRotation, "puppet_identity", L"Controller", L"SetControlRotation", Declared);
-UE_FACT_FN(kRowPuppetPlaySound2D, "puppet_identity", L"GameplayStatics", L"PlaySound2D", Declared);
-UE_FACT_FN(kRowPuppetAddToViewport, "puppet_identity", L"UserWidget", L"AddToViewport", Declared);
 
 void OnOverlapPost(void* context, void* sourceObject, void* result);
 void OnSpherePost(void* context, void* sourceObject, void* result);
 void OnTracePost(void* context, void* sourceObject, void* result);
 sg::Verdict OnSetRotationPre(void* context, void* sourceObject, const uint8_t* parms);
-sg::Verdict OnPlaySoundPre(void* context, void* sourceObject, const uint8_t* parms);
-sg::Verdict OnAddToViewportPre(void* context, void* sourceObject, const uint8_t* parms);
 
 // One native: a post hook that watches the scan, or a pre hook armed only while its window is open (`window`).
 struct Seam {
@@ -59,14 +54,12 @@ struct Seam {
     bool                            armed;  // a pre hook's last arming
     int                             triedGen;
 };
-enum SeamIndex : int { kOverlap, kSphere, kTrace, kSetRotation, kPlaySound, kAddViewport, kSeamCount };
+enum SeamIndex : int { kOverlap, kSphere, kTrace, kSetRotation, kSeamCount };
 Seam g_seams[kSeamCount] = {
     {&kRowPuppetGetOverlappingActors, &OnOverlapPost, nullptr, -1, nullptr, false, false, -1},
     {&kRowPuppetSphereOverlapActors, &OnSpherePost, nullptr, -1, nullptr, false, false, -1},
     {&kRowPuppetLineTraceSingleForObjects, &OnTracePost, nullptr, -1, nullptr, false, false, -1},
     {&kRowPuppetSetControlRotation, nullptr, &OnSetRotationPre, kGruntWindow, nullptr, false, false, -1},
-    {&kRowPuppetPlaySound2D, nullptr, &OnPlaySoundPre, kWispPWindow, nullptr, false, false, -1},
-    {&kRowPuppetAddToViewport, nullptr, &OnAddToViewportPre, kWispPWindow, nullptr, false, false, -1},
 };
 
 // One scan: the Blueprint function whose pinned calls of the native write the out local, and where that local
@@ -166,20 +159,6 @@ sg::Verdict OnSetRotationPre(void* context, void*, const uint8_t*) {
     if (!s_pcClass) s_pcClass = OI::ClassByName(P::name::PlayerControllerClassName);
     if (!s_pcClass || !R::IsDescendantOfAny(R::ClassOf(context), &s_pcClass, 1)) return sg::Verdict::Run;
     NoteRefused(kGrunt, nullptr);
-    return sg::Verdict::Cancel;
-}
-
-// The purple wisp's 2D sound and flashbang are heard and seen on this machine alone: refused while a puppet's
-// touch of a wisp_p runs on the host. The touch's world half (the clock's rewind) runs on.
-sg::Verdict OnPlaySoundPre(void*, void*, const uint8_t*) {
-    if (!InWispPScope()) return sg::Verdict::Run;
-    NoteRefused(kWispP, nullptr);
-    return sg::Verdict::Cancel;
-}
-
-sg::Verdict OnAddToViewportPre(void*, void*, const uint8_t*) {
-    if (!InWispPScope()) return sg::Verdict::Run;
-    NoteRefused(kWispP, nullptr);
     return sg::Verdict::Cancel;
 }
 
@@ -303,7 +282,6 @@ void Clear() {
     }
     g_scanVer = kNoVersion;
     ArmWindow(kGruntWindow, false);
-    ArmWindow(kWispPWindow, false);
 }
 
 }  // namespace coop::puppet_identity::scan

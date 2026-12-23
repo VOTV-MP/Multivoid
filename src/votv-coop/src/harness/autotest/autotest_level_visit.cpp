@@ -771,7 +771,7 @@ void RunAloneClient() {
     PS::Mark("client_ready");
     if (!JudgeCopy("hid", 0, true, kStepSec)) return;
     UE_LOGI("level-visit: DONE client");
-    OnGameThread([] { coop::net_pump::FleeToMainMenuOnDeath(harness::session_runtime::Session(), "level-visit: leaving"); });
+    OnGameThread([] { coop::net_pump::LeaveToMainMenu(harness::session_runtime::Session(), "level-visit: leaving"); });
 }
 
 }  // namespace

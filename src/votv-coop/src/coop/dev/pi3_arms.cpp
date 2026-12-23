@@ -24,11 +24,6 @@ const char* const kCancelList[] = {
 
 const char* const kRowEnd = "lib_C::end";
 const char* const kQuit = "QuitGame";
-const char* const kRewind = "daynightCycle_C::rewind";
-
-// Row 1's verbs, which the client arm's first leg shares.
-#define PI3_WISP_W_JUDGED \
-    { "saveSlot_C::save", "save_main_C::save", kQuit, "gib", "SetControlRotation" }
 
 // The mirror arm's two legs: what a wisp's touch may not reach on the client, a save of any of the three kinds or the
 // quit.
@@ -36,16 +31,10 @@ const char* const kRewind = "daynightCycle_C::rewind";
     { "saveSlot_C::save", "save_main_C::save", "mainGamemode_C::save", kQuit }
 
 // Each horizon is twice the slowest judged verb of the arm's complete red (lane pi3red), at least
-// 1000 ms: wisp_w 1985, orborb 5094, the client arm's wisp_w 2000, the rest at the contact itself.
+// 1000 ms: orborb 5094, the mirror arm's white wisp 1985, the rest at the contact itself.
 // The paths are the object paths of the class dumps (VotV/Content/<x>/<y>.<y>_C is /Game/<x>/<y>.<y>_C).
 const Spec kSpecs[kSpecCount] = {
     // The row arms: the host spawns, the client's puppet is the site.
-    {"wisp_w", L"wisp_w_C", L"/Game/objects/wisp_w.wisp_w_C", "wisp_w", PI3_WISP_W_JUDGED, {}, nullptr,
-     true, 3970},
-    {"wisp_o", L"wisp_o_C", L"/Game/objects/wisp_o.wisp_o_C", "wisp_o", {"lib_C::setSettings"}, {}, nullptr,
-     true, 1000},
-    {"wisp_p", L"wisp_p_C", L"/Game/objects/wisp_p.wisp_p_C", "wisp_p", {"PlaySound2D", "AddToViewport"},
-     {kRewind}, "rewind", true, 1000},
     {"kelura", L"kelura_C", L"/Game/objects/kelura.kelura_C", "kelura", {kRowEnd, kQuit}, {}, nullptr, true,
      1000},
     // The orborb ends the game in its own BeginPlay unless its spawner's string is stamped first
@@ -60,25 +49,15 @@ const Spec kSpecs[kSpecCount] = {
     // The control: this machine's own player IS served, as in single player, and the verbs are cancelled by the drill.
     {"control", L"kelura_C", L"/Game/objects/kelura.kelura_C", "kelura", {}, {kRowEnd, kQuit}, "served",
      false, 1000},
-    // The client arm: wisp_w at the host's puppet, wisp_p at the host's puppet (whole on a client), wisp_p at the
-    // client's own pawn (a reading).
-    {"client", L"wisp_w_C", L"/Game/objects/wisp_w.wisp_w_C", "wisp_w", PI3_WISP_W_JUDGED, {}, nullptr, true,
-     4000},
-    {"client", L"wisp_p_C", L"/Game/objects/wisp_p.wisp_p_C", "wisp_p",
-     {kRewind, "PlaySound2D", "AddToViewport"}, {}, nullptr, true, 1000},
-    {"client", L"wisp_p_C", L"/Game/objects/wisp_p.wisp_p_C", "wisp_p", {}, {}, nullptr, false,
-     1000},
     // The mirror arm: the host spawns each wisp at the client's puppet and judges nothing; the client judges what its
     // own touch of the mirror reaches. The horizon counts from the last own contact. wisp_w's is the row arm's;
-    // wisp_bl saves at the contact itself and quits after a 5 s delay, so 7 s covers both. wisp_bl has no puppet row,
-    // so its counter column names none.
-    {"mirror", L"wisp_w_C", L"/Game/objects/wisp_w.wisp_w_C", "wisp_w", PI3_MIRROR_JUDGED, {}, nullptr, false, 3970},
-    {"mirror", L"wisp_bl_C", L"/Game/objects/wisp_bl.wisp_bl_C", "wisp_bl", PI3_MIRROR_JUDGED, {}, nullptr, false,
+    // wisp_bl saves at the contact itself and quits after a 5 s delay, so 7 s covers both. It judges no counter.
+    {"mirror", L"wisp_w_C", L"/Game/objects/wisp_w.wisp_w_C", "", PI3_MIRROR_JUDGED, {}, nullptr, false, 3970},
+    {"mirror", L"wisp_bl_C", L"/Game/objects/wisp_bl.wisp_bl_C", "", PI3_MIRROR_JUDGED, {}, nullptr, false,
      7000},
 };
 
 #undef PI3_MIRROR_JUDGED
-#undef PI3_WISP_W_JUDGED
 
 bool InList(const char* const* list, const char* verb) {
     for (int i = 0; i < kMaxVerbs && list[i]; ++i)
@@ -92,9 +71,8 @@ const Spec& SpecOf(int id) { return kSpecs[id >= 0 && id < kSpecCount ? id : 0];
 
 ArmId ArmFromName(const char* name) {
     static const struct { const char* name; ArmId arm; } kArms[] = {
-        {"wisp_w", ArmId::WispW}, {"wisp_o", ArmId::WispO}, {"wisp_p", ArmId::WispP}, {"kelura", ArmId::Kelura},
-        {"orborb", ArmId::Orborb}, {"orbbirth", ArmId::OrbBirth}, {"grunt", ArmId::Grunt},
-        {"control", ArmId::Control}, {"client", ArmId::Client}, {"mirror", ArmId::Mirror},
+        {"kelura", ArmId::Kelura}, {"orborb", ArmId::Orborb}, {"orbbirth", ArmId::OrbBirth}, {"grunt", ArmId::Grunt},
+        {"control", ArmId::Control}, {"mirror", ArmId::Mirror},
     };
     for (const auto& a : kArms)
         if (name && std::strcmp(a.name, name) == 0) return a.arm;
@@ -103,15 +81,11 @@ ArmId ArmFromName(const char* name) {
 
 const char* ArmName(ArmId arm) {
     switch (arm) {
-    case ArmId::WispW: return "wisp_w";
-    case ArmId::WispO: return "wisp_o";
-    case ArmId::WispP: return "wisp_p";
     case ArmId::Kelura: return "kelura";
     case ArmId::Orborb: return "orborb";
     case ArmId::OrbBirth: return "orbbirth";
     case ArmId::Grunt: return "grunt";
     case ArmId::Control: return "control";
-    case ArmId::Client: return "client";
     case ArmId::Mirror: return "mirror";
     case ArmId::Off: break;
     }
@@ -120,19 +94,15 @@ const char* ArmName(ArmId arm) {
 
 int SpecIdOf(ArmId arm, int leg) {
     switch (arm) {
-    case ArmId::WispW: return kSpecWispW;
-    case ArmId::WispO: return kSpecWispO;
-    case ArmId::WispP: return kSpecWispP;
     case ArmId::Kelura: return kSpecKelura;
     case ArmId::Orborb: return kSpecOrborb;
     case ArmId::OrbBirth: return kSpecOrbBirth;
     case ArmId::Grunt: return kSpecGrunt;
     case ArmId::Control: return kSpecControl;
-    case ArmId::Client: return leg == 3 ? kSpecClientReading : leg == 2 ? kSpecClientWispP : kSpecClientWispW;
     case ArmId::Mirror: return leg == 2 ? kSpecMirrorBl : kSpecMirrorW;
     case ArmId::Off: break;
     }
-    return kSpecWispW;
+    return kSpecKelura;
 }
 
 void* ResolveClass(const Spec& spec) {
@@ -183,11 +153,6 @@ const char* Unmet(const Spec& spec, const Seen* seen, int n, bool counterOk) {
     for (int i = 0; i < kMaxVerbs && spec.required[i]; ++i)
         if (!Find(seen, n, spec.required[i])) return spec.unmet;
     return nullptr;
-}
-
-void Label(char* out, size_t cap, const Spec& spec, int leg) {
-    if (leg > 0) std::snprintf(out, cap, "%s leg=%d", spec.label, leg);
-    else std::snprintf(out, cap, "%s", spec.label);
 }
 
 void FormatVerbs(char* out, size_t cap, const Seen* seen, int n) {

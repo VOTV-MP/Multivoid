@@ -133,6 +133,8 @@ enum class EndReason : uint8_t {
     MalformedPicture,        // sent the host a third picture an honest sender never makes (a layout, a size or a meta that is wrong)
     MalformedJoin,           // sent the host a Join this build cannot read (a field missing, or a value it does not know)
     HostsOwnIdentity,        // proved the very key the host runs on: a second game on the host's key file or a copy of it
+    WispThrewYouOut,         // a white or black wisp had this player; the guest's own machine leaves on the host's touch
+    HostWispQuit,            // a white or black wisp ended the host's game
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -146,7 +148,7 @@ enum class EndReason : uint8_t {
     kJoinerFirst = MasterUnreachable,
     kJoinerLast = UdpPortInUse,
     kHostFirst = WrongPassword,
-    kHostLast = HostsOwnIdentity,
+    kHostLast = HostWispQuit,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

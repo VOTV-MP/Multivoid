@@ -1,14 +1,13 @@
 // coop/dev/pi3_drill.h -- [dev] the PI-3 drill: a creature or prop spawned at a still peer's puppet is not served as
 // this machine's player, and the machine-global verbs it would run (a save, a quit, a travel, a camera turn, a 2D
-// sound) are not reached. One arm per run, set on BOTH peers by pi3_drill (wisp_w, wisp_o, wisp_p, kelura, orborb,
-// orbbirth, grunt, control, client, mirror), which makes one peer the spawner and the other the still peer.
+// sound) are not reached. One arm per run, set on BOTH peers by pi3_drill (kelura, orborb, orbbirth, grunt,
+// control, mirror), which makes the host the spawner and the client the still peer.
 
 // The spawner walks away from the still puppet with the bot director, turns its camera to it, waits for it to stand
 // still, spawns the site AT it with the observer armed (pi3_observer.h) and judges the records against the arm's table
 // once the arm's horizon has passed since the first contact; the still peer arms first and reports. Every verb that
 // would save, quit or travel is cancelled by the observer. `control` spawns at the spawner's OWN pawn (served);
-// `client` has the client spawn at the host's puppet, then at its own pawn (a reading). `orbbirth`: the host holds an
-// orb far from both, and the client's mirror of it must not end the client's game at its birth (its verdict and DONE).
+// `orbbirth`: the host holds an orb far from both, and the client's mirror of it must not end the client's game at its birth (its verdict and DONE).
 // `mirror`: the host spawns the white, then the black wisp on the client, whose own player touches its mirror of each;
 // the client judges that no save and no quit is reached (pi3_mirror_arm.cpp).
 

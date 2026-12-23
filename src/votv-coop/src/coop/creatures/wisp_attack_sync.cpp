@@ -83,7 +83,7 @@ Counters g_counts;  // [dev] what Read() answers; no session's end clears it
 // then the host lifts it, the native kill's signature rise; the pose stream carries the lift
 // to every peer, and the attached victim and the held puppet ride.
 // The entry holds the actor, not only its eid: the last client's leave drains the elements, and the wisp still has to go.
-struct PendingDestroy { ue_wrap::CachedObjRef wisp; uint32_t eid; uint64_t deadlineMs; uint64_t lastLiftMs; };
+struct PendingDestroy { ue_wrap::CachedObjRef wisp; uint32_t eid; uint8_t victimSlot; uint64_t deadlineMs; uint64_t lastLiftMs; };
 std::vector<PendingDestroy> g_pendingDestroy;
 
 // The aggro selector, the host-authoritative owner of the wisp's Target. While at least one
@@ -210,7 +210,7 @@ void RelayGrab(coop::net::Session* s, void* wispActor, uint32_t wispEid, void* v
     const uint64_t now = NowMs();
     ue_wrap::CachedObjRef wisp;
     wisp.Set(wispActor);
-    g_pendingDestroy.push_back({wisp, wispEid, now + kKillDelayMs, now});
+    g_pendingDestroy.push_back({wisp, wispEid, victimSlot, now + kKillDelayMs, now});
     ++g_counts.grabsRelayed;
     UE_LOGI("wisp_attack: RELAYED grab -- wispEid=%u victimSlot=%u victimEid=%u (WispGrab->slot, "
             "WispTear->all, local tear+hold, lift armed, wisp despawn scheduled +%ums)",
@@ -548,6 +548,12 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_lastNativeGrab.clear();
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) g_pendingDestroy.clear();
     g_npcKillWatch.clear();
+}
+
+bool HoldsSlot(uint8_t slot) {
+    for (const PendingDestroy& p : g_pendingDestroy)
+        if (p.victimSlot == slot) return true;
+    return false;
 }
 
 Counters Read() { return g_counts; }

@@ -141,4 +141,8 @@ bool DriveWispLanding(void* wispActor);
 // a mirror whose BeginPlay did not run. False when either could not be set. Game thread.
 bool DarkenUnlandedWisp(void* wispActor);
 
+// The white wisp's `consume`, which its capture of a player sets as it begins. False when `wispActor` is not live or
+// declares no such member. Game thread.
+bool ReadConsume(void* wispActor, bool& consume);
+
 }  // namespace ue_wrap::wisp

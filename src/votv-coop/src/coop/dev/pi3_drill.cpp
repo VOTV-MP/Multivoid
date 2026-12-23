@@ -7,8 +7,6 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/creatures/npc_adoption.h"
-#include "coop/creatures/npc_sync.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/pi3_observer.h"
 #include "coop/dev/director/director.h"
@@ -82,7 +80,7 @@ bool     g_spawner = false;
 bool     g_obsArmed = false;
 bool     g_brokenSaid = false;
 Phase    g_phase = Phase::Wait;
-int      g_leg = 1;          // the client arm's leg
+int      g_leg = 1;          // the mirror arm's leg
 uint64_t g_worldUpAt = 0;
 const char* g_waitWhat = nullptr;  // the spawner's current wait, and since when it holds the arm
 uint64_t g_waitSince = 0;
@@ -90,7 +88,6 @@ uint64_t g_phaseAt = 0;
 uint64_t g_spawnAt = 0;
 uint64_t g_anchorAt = 0;     // the drill's sight of the first contact: the horizon counts from it
 bool     g_failSaid = false;
-bool     g_legsOk = true;    // the client arm: every leg so far passed
 bool     g_stamped = true;   // the spawn's stamp took (false: the spawn is abandoned, orbbirth's goes on)
 bool     g_holdLostSaid = false;  // orbbirth's Hold: the site died, said once
 bool     g_birthSaid = false;     // orbbirth's still peer: the first birth was judged and DONE said
@@ -120,9 +117,9 @@ float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b, bool flat = fal
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// The remote player's puppet actor the site is made at: the client's for a host spawner, the host's for a client.
-void* StillBody(bool spawnerIsHost) {
-    coop::RemotePlayer* rp = PL::Registry::Get().Puppet(spawnerIsHost ? 1 : PL::kPeerIdHost);
+// The client's puppet actor the site is made at.
+void* StillBody() {
+    coop::RemotePlayer* rp = PL::Registry::Get().Puppet(1);
     void* actor = rp ? rp->GetActor() : nullptr;
     return actor && R::IsLive(actor) ? actor : nullptr;
 }
@@ -140,10 +137,7 @@ void CheckContacts(ArmId arm, bool now = false) {
     if (OB::ContactWatchLive()) return;
     g_brokenSaid = true;
     const Spec& first = SpecOf(SpecIdOf(arm, 1));
-    if (arm == ArmId::Client)
-        UE_LOGI("[PI-3] BROKEN %s unwatched %ls,%ls", ArmName(arm), first.cls, SpecOf(kSpecClientWispP).cls);
-    else
-        UE_LOGI("[PI-3] BROKEN %s unwatched %ls", ArmName(arm), first.cls);
+    UE_LOGI("[PI-3] BROKEN %s unwatched %ls", ArmName(arm), first.cls);
 }
 
 // A still peer's last change, coalesced and not yet said, is said before its records are let go.
@@ -184,16 +178,12 @@ void AbandonWait(ArmId arm, const char* what) {
     Abandon(arm, why);
 }
 
-// The specs whose classes an arm waits on: the still peer's (the arm's first row, and the client arm's wisp_p) or
-// the spawner's (every leg's). Returns how many, into `ids`.
-int WaitSpecs(ArmId arm, bool spawner, int* ids) {
+// The specs whose classes an arm waits on: the arm's first row, and the mirror arm's second. Returns how many, into
+// `ids`.
+int WaitSpecs(ArmId arm, int* ids) {
     int n = 0;
     ids[n++] = SpecIdOf(arm, 1);
     if (arm == ArmId::Mirror) ids[n++] = SpecIdOf(arm, 2);
-    if (arm == ArmId::Client) {
-        ids[n++] = kSpecClientWispP;
-        if (spawner) ids[n++] = kSpecClientReading;
-    }
     return n;
 }
 
@@ -240,8 +230,8 @@ void StillTick(coop::net::Session* session, ArmId arm) {
             return;
         }
         void* classes[2] = {};
-        int ids[3];
-        const int n = WaitSpecs(arm, /*spawner=*/false, ids);
+        int ids[2];
+        const int n = WaitSpecs(arm, ids);
         bool resolved = true;
         for (int i = 0; i < n; ++i) {
             classes[i] = ClassOfSpec(ids[i]);
@@ -283,19 +273,16 @@ void StillTick(coop::net::Session* session, ArmId arm) {
 }
 
 // What stands between the spawner and its arm, or null when it is ready.
-// This machine's own readiness first, then the other peer's: its join (the host waiting on the client), its puppet,
-// the client's sweep.
+// This machine's own readiness first, then the client's: its join and its puppet.
 const char* NotReady(coop::net::Session* session, ArmId arm) {
-    const bool host = session->role() == coop::net::Role::Host;
     if (!OB::Live()) return "observer";
     if (PI::WatchesLive() != PI::WatchCount()) return "pi";  // settled, every watch live
-    int ids[3];
-    const int n = WaitSpecs(arm, /*spawner=*/true, ids);
+    int ids[2];
+    const int n = WaitSpecs(arm, ids);
     for (int i = 0; i < n; ++i)
         if (!ClassOfSpec(ids[i])) return "class";
-    if (host && !session->IsSlotWorldReady(1)) return kWaitPeer;
-    if (!StillBody(host)) return "puppet";
-    if (!host && !coop::npc_adoption::GhostSweepDone()) return "sweep";
+    if (!session->IsSlotWorldReady(1)) return kWaitPeer;
+    if (!StillBody()) return "puppet";
     return nullptr;
 }
 
@@ -316,11 +303,10 @@ void BeforeFinish(void* ctx, void* actor) {
 
 void DoSpawn(ArmId arm) {
     const Spec& spec = SpecOf(SpecIdOf(arm, g_leg));
-    const bool reading = arm == ArmId::Client && g_leg == 3;
     void* cls = ClassOfSpec(SpecIdOf(arm, g_leg));
     ue_wrap::FVector at = g_spawnPos;
     bool placed = true;
-    if (arm == ArmId::Control || reading) {
+    if (arm == ArmId::Control) {
         void* pawn = PL::Registry::Get().Local();
         placed = pawn && E::TryGetActorLocation(pawn, at);
     }
@@ -329,14 +315,12 @@ void DoSpawn(ArmId arm) {
         return;
     }
     void* classes[1] = {cls};
-    OB::Arm(classes, 1, reading ? OB::Mode::Reading : OB::Mode::Spawner);
+    OB::Arm(classes, 1, OB::Mode::Spawner);
     g_obsArmed = true;
     g_baseline = Counter(spec.counter);
     g_stamped = true;
-    if (arm == ArmId::Client) coop::npc_sync::MarkIncomingNpcSpawn(cls);
     SpawnCtx ctx{arm, cls};
     void* site = E::SpawnActor(cls, at, /*inertPawn=*/false, &BeforeFinish, &ctx);
-    if (arm == ArmId::Client) coop::npc_sync::ClearIncomingNpcSpawn();
     if (site) g_site.Set(site);
     if (!site || (!g_stamped && arm != ArmId::OrbBirth)) {
         Abandon(arm, "spawn");
@@ -385,15 +369,10 @@ void HoldTick(void* pawn) {
         E::SetControlRotation(E::GetController(pawn), DR::LookAt(E::GetCameraLocation(), at));
 }
 
-// The leg ends: the next leg of the client arm or of the mirror arm, else the arm.
+// The leg ends: the next leg of the mirror arm, else the arm.
 void EndLeg(ArmId arm) {
     DestroySite();
     Disarm();
-    if (arm == ArmId::Client && g_leg < 3) {
-        ++g_leg;
-        Go(Phase::Spawn);
-        return;
-    }
     if (arm == ArmId::Mirror && g_leg < kMirrorLegs) {
         ++g_leg;
         g_restRef = g_spawnPos;  // the next site is where the still body rests now
@@ -406,27 +385,17 @@ void EndLeg(ArmId arm) {
     Go(Phase::Done);
 }
 
-void FinishLeg(ArmId arm, const Spec& spec, const char* label, const Seen* seen, int n) {
-    const bool reading = arm == ArmId::Client && g_leg == 3;
+void FinishLeg(ArmId arm, const Spec& spec, const Seen* seen, int n) {
     CheckContacts(arm, /*now=*/true);
-    LogSeen(label, Complete(spec, seen, n), seen, n, OB::PuppetContacts(), OB::OwnContacts());
-    if (reading) {
-        char verbs[512];
-        FormatVerbs(verbs, sizeof verbs, seen, n);
-        UE_LOGI("[PI-3] MP-1 reading own-touch wisp_p %s", verbs);
-    } else if (g_failSaid) {
-        g_legsOk = false;
-    } else {
+    LogSeen(spec.label, Complete(spec, seen, n), seen, n, OB::PuppetContacts(), OB::OwnContacts());
+    if (!g_failSaid) {
         const uint32_t now = Counter(spec.counter);
         const char* unmet = Unmet(spec, seen, n, spec.counterMoves ? now > g_baseline : now == g_baseline);
-        if (unmet) {
-            g_legsOk = false;
-            UE_LOGI("[PI-3] FAIL %s unmet %s", label, unmet);
-        } else {
-            UE_LOGI("[PI-3] PASS %s", label);
-        }
+        if (unmet)
+            UE_LOGI("[PI-3] FAIL %s unmet %s", spec.label, unmet);
+        else
+            UE_LOGI("[PI-3] PASS %s", spec.label);
     }
-    if (arm == ArmId::Client && g_leg == 2 && g_legsOk) UE_LOGI("[PI-3] PASS client");
     EndLeg(arm);
 }
 
@@ -437,10 +406,7 @@ void ObserveTick(ArmId arm) {
         return;
     }
     const Spec& spec = SpecOf(SpecIdOf(arm, g_leg));
-    const bool reading = arm == ArmId::Client && g_leg == 3;
-    const bool puppetArm = arm != ArmId::Control && !reading;
-    char label[40];
-    Label(label, sizeof label, spec, arm == ArmId::Client ? g_leg : 0);
+    const bool puppetArm = arm != ArmId::Control;
     int n = 0;
     const Seen* seen = OB::Report(n);
     const char* judged = FirstJudged(spec, seen, n);
@@ -451,26 +417,19 @@ void ObserveTick(ArmId arm) {
     if (judged && !g_failSaid) {
         g_failSaid = true;
         CheckContacts(arm, /*now=*/true);
-        UE_LOGI("[PI-3] FAIL %s %s %d", label, judged, Find(seen, n, judged)->firstMs);
+        UE_LOGI("[PI-3] FAIL %s %s %d", spec.label, judged, Find(seen, n, judged)->firstMs);
     }
     const bool anchored = puppetArm ? OB::PuppetContacts() > 0 : OB::OwnContacts() > 0;
     if (anchored && !g_anchorAt) g_anchorAt = Now();
     if (!g_anchorAt) {
         if (Now() - g_spawnAt < kNoContactMs) return;
-        if (reading) {
-            CheckContacts(arm, /*now=*/true);
-            UE_LOGI("[PI-3] MP-1 reading own-touch wisp_p none");
-            EndLeg(arm);
-        } else {
-            Abandon(arm, "no-contact");
-        }
+        Abandon(arm, "no-contact");
         return;
     }
-    if (Now() - g_anchorAt >= static_cast<uint64_t>(spec.horizonMs)) FinishLeg(arm, spec, label, seen, n);
+    if (Now() - g_anchorAt >= static_cast<uint64_t>(spec.horizonMs)) FinishLeg(arm, spec, seen, n);
 }
 
 void SpawnerTick(coop::net::Session* session, ArmId arm) {
-    const bool host = session->role() == coop::net::Role::Host;
     if (g_phase == Phase::Wait) {
         if (const char* what = NotReady(session, arm)) {
             // Each wait has its own bound, counted from when it became the one holding the arm, so a long join never
@@ -489,9 +448,9 @@ void SpawnerTick(coop::net::Session* session, ArmId arm) {
     if (g_phase == Phase::Done || !g_active) return;
     CheckContacts(arm);
     void* pawn = PL::Registry::Get().Local();
-    void* body = StillBody(host);
-    // The control's site and the client arm's last leg are made at the spawner's own pawn, once it stands apart.
-    const bool ownSite = arm == ArmId::Control || (arm == ArmId::Client && g_leg == 3);
+    void* body = StillBody();
+    // The control's site is made at the spawner's own pawn, once it stands apart.
+    const bool ownSite = arm == ArmId::Control;
     if ((g_phase <= Phase::Rest || !ownSite) && !body && g_phase != Phase::Hold) {
         Abandon(arm, "peer-lost");
         return;
@@ -599,8 +558,8 @@ void Tick(coop::net::Session* session) {
         g_worldUpAt = Now();
     }
     const bool host = session->role() == coop::net::Role::Host;
-    // The client arm has the client spawn; every other arm has the host spawn.
-    if ((arm == ArmId::Client) == !host) SpawnerTick(session, arm);
+    // The host spawns; the client is the still peer.
+    if (host) SpawnerTick(session, arm);
     else StillTick(session, arm);
 }
 

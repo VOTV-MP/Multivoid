@@ -6,6 +6,7 @@
 
 #include "ue_wrap/world/daynightcycle.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -131,6 +132,14 @@ void WriteTimeScaleOf(void* cycle, float scale) {
 }
 
 void WriteTimeScale(float scale) { WriteTimeScaleOf(Cycle(), scale); }
+
+bool Rewind() {
+    void* const cycle = Cycle();
+    void* const fn = cycle ? R::FindDispatchFunctionCached(R::ClassOf(cycle), L"rewind") : nullptr;
+    if (!fn) return false;
+    ParamFrame frame(fn);
+    return frame.valid() && Call(cycle, frame);
+}
 
 bool ReadTimeZ(int32_t& hour, int32_t& minute, int32_t& day) {
     void* cyc = Cycle();

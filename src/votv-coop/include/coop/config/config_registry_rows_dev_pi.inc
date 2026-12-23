@@ -13,7 +13,7 @@ CFG_FLAG(pi2_selftest, "pi2_selftest", "dev", false, "VOTVCOOP_PI2_SELFTEST",
     "then [PI-2] DONE. Registers and clears a test puppet on a spare peer slot; reads the bytecode of "
     "three classes, loading any that is not yet loaded.")
 CFG_ENUM(pi3_drill, "pi3_drill", "dev", "off",
-    "off|wisp_w|wisp_o|wisp_p|kelura|orborb|orbbirth|grunt|control|client|mirror",
+    "off|kelura|orborb|orbbirth|grunt|control|mirror",
     "VOTVCOOP_PI3_DRILL",
     "Autonomous drill (BOTH peers): a creature or prop spawned at a still peer's puppet is not served as this "
     "machine's player, and the verbs it reaches are cancelled; [PI-3] PASS or FAIL then [PI-3] DONE, or "

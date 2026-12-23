@@ -70,6 +70,11 @@ void OnPeerLeft(uint8_t slot);
 // on the same state lives by the same rule.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
+// One listener offered the caller of each QuitGame before this module judges it (a lane that must act before the game
+// ends); it refuses nothing. Game thread.
+using QuitListener = void (*)(void* caller);
+void SetQuitListener(QuitListener listener);
+
 // One of the maps a clip sends a player to (the case of the name does not matter): the visit's, which no other
 // seam refuses. Any thread.
 bool IsVisitMap(const std::wstring& level);

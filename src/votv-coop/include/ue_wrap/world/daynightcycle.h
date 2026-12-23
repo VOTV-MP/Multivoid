@@ -105,6 +105,10 @@ bool ReadRates(Rates& out);
 // that write, on the loaded `day`, below maxTime too. The hour pulse still runs, and func_newHour
 // would place the automatic 6 am drone order while dailyDelivery is false, so that is latched too.
 
+// The cycle's own `rewind` event, which the purple wisp's touch calls: the clock runs back for an hour. False while
+// the cycle or the event is unresolved. Game thread.
+bool Rewind();
+
 // Write timeScale alone: 0 to park a client's clock, 1.0f -- the game's own running value, the
 // one its rewind restores after the hour it spends at -1 -- to hand it back. No-op if unresolved.
 void WriteTimeScale(float scale);

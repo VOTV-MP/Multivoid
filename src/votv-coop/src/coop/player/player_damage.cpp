@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_hit.h"
+#include "coop/creatures/wisp_touch.h"  // InReplay: the leak watch learns a wisp's touch run here
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/interactable_sync.h"  // the cremator lane's key
@@ -174,7 +175,7 @@ sg::Verdict OnIgnitePre(const sg::Call& c) {
 //     (reference/source-sdk-2013/src/game/server/hl2/npc_BaseZombie.cpp:1267), MTA's player owns its health
 //     on its own client (reference/mtasa-blue/Client/mods/deathmatch/logic/CNetAPI.cpp:1189).
 //   - CLIENT, a call on this machine's own player whose caller is a parked creature's mirror, outside the
-//     delivery's own apply, is counted and said once per class: the brain-off leaked. A tripwire; it runs.
+//     delivery's own apply and a wisp's touch run on the host's word, is counted and said once per class: the brain-off leaked. A tripwire; it runs.
 constexpr int kAddDamageTag = 0x50444144;  // 'PDAD'
 constexpr int kPunchTag     = 0x50445055;  // 'PDPU'
 constexpr int kRagdollTag   = 0x50445247;  // 'PDRG'
@@ -446,7 +447,7 @@ void DeliverWalkerDamage(const sg::Call& c) {
 // this only counts. A refusal here would hide a leaked brain-off instead of showing it, and the mark table fails open:
 // a mirror left unmarked would hit here and again through the delivery, and the count is what shows that double.
 void WatchMirrorHit(const sg::Call& c) {
-    if (!c.callerObject || coop::player_hit::InApply()) return;
+    if (!c.callerObject || coop::player_hit::InApply() || coop::wisp_touch::InReplay()) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Client) return;
     if (!coop::players::Registry::Get().IsLocal(c.object)) return;

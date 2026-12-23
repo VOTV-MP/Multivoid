@@ -61,6 +61,12 @@ bool SetSettingsAutoscreenshot(bool on);
 bool ReadSettingsEnablePopups(bool& on);
 bool SetSettingsEnablePopups(bool on);
 
+// save_main.settings' mirrorMode, which the orange wisp's touch sets before it applies the settings (the screen is
+// mirrored). A write is memory only, as autoGetup's is: a caller that wants the player's own value kept gives it back.
+// False when there is no profile or a member does not resolve (said once). Game thread.
+bool ReadSettingsMirrorMode(bool& on);
+bool SetSettingsMirrorMode(bool on);
+
 // save_main_C::progressAchievement(name, popup = true, autosave), which lib_C's own entry forwards to:
 // the achievement progresses on this machine's profile, with its popup. False when it does not resolve.
 // Game thread.

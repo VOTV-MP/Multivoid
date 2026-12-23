@@ -41,6 +41,10 @@ void Tick();
 // client left, the pending despawns stay and Tick completes them with the host alone.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
+// HOST: a killer wisp holds the guest in `slot`: its grab was relayed there and the wisp is not yet despawned. Game
+// thread.
+bool HoldsSlot(uint8_t slot);
+
 // [dev] What the lane has done on this host, for the orb drill: grabs relayed to a client, and wisps despawned at
 // their deadline. Counted for the life of the process. Game thread.
 struct Counters {

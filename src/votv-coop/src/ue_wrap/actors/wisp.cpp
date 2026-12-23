@@ -444,6 +444,16 @@ bool DarkenUnlandedWisp(void* wispActor) {
     return dimmed && clear;
 }
 
+bool ReadConsume(void* wispActor, bool& consume) {
+    if (!wispActor || !R::IsLive(wispActor)) return false;
+    static R::BoolOffset sConsume{L"consume"};
+    int32_t byte = -1;
+    uint8_t mask = 0;
+    if (!sConsume.Of(wispActor, byte, mask)) return false;
+    consume = (*(reinterpret_cast<const uint8_t*>(wispActor) + byte) & mask) != 0;
+    return true;
+}
+
 bool PlayFatalityMontage(void* wisp) {
     void* anim = BodyAnimInstance(wisp);
     if (!anim) { UE_LOGW("wisp: PlayFatalityMontage -- no live body AnimInstance"); return false; }

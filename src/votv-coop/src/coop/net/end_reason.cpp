@@ -105,6 +105,8 @@ constexpr Row kRows[] = {
     {EndReason::MalformedPicture,        {"MV-H39", L10N_MARK("This machine sent the host pictures an honest sender never makes.")}},
     {EndReason::MalformedJoin,           {"MV-H40", L10N_MARK("Your game sent join data this server could not read. Make sure you both run the same Multivoid build.")}},
     {EndReason::HostsOwnIdentity,        {"MV-H41", L10N_MARK("This game has the same player identity as the host, so it cannot join as another player. Two games started from one folder share an identity, and so does a copied Multivoid folder. To join, start the second game from a folder of its own with Multivoid freshly installed.")}},
+    {EndReason::WispThrewYouOut,         {"MV-H42", L10N_MARK("A wisp threw you out of the game. You can join again.")}},
+    {EndReason::HostWispQuit,            {"MV-H43", L10N_MARK("A wisp closed the host's game.")}},
     // T -- the transport decided
     {EndReason::Timeout,            {"MV-T01", L10N_MARK("No answer from the host.")}},
     {EndReason::NoRoute,            {"MV-T02", L10N_MARK("No route to the host through its firewall or router.")}},

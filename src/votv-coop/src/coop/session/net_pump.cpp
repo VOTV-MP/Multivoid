@@ -270,9 +270,8 @@ void FleeAfterNativeMenuTravel(coop::net::Session& session, const char* why) {
     FleeToMainMenu(session, why, /*travel=*/false);
 }
 
-void FleeToMainMenuOnDeath(coop::net::Session& session, const char* why) {
-    // The public entry for a death the revive gave up on; FleeToMainMenu ends the session before it
-    // travels. Idempotent through g_fleeing. Game thread.
+void LeaveToMainMenu(coop::net::Session& session, const char* why) {
+    // The public entry; FleeToMainMenu ends the session before it travels. Idempotent through g_fleeing. Game thread.
     FleeToMainMenu(session, why);
 }
 

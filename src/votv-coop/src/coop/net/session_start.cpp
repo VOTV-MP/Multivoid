@@ -509,16 +509,16 @@ void Session::SetStopListener(void (*onStopped)()) {
         UE_LOGE("session: a second stop listener was refused -- one owner");
 }
 
-void Session::Stop() {
+void Session::Stop(EndReason hostCode) {
     std::lock_guard<std::mutex> lifecycle(lifecycleMutex_);
-    DoStop_();
+    DoStop_(hostCode);
 }
 
 // The stop body. The caller guarantees exclusive access to running_: Stop() via the lifecycle mutex,
 // ~Session via process-exit quiescence (the slot is cleared first, so no Start or Stop runs
 // concurrently). The destructor cannot take the mutex -- blocking there on a lock a dying thread may
 // still hold would hang the DLL unload -- so the body lives here, reachable both ways.
-void Session::DoStop_() {
+void Session::DoStop_(EndReason hostCode) {
     // Exclusive access to running_ (above). Bump the count BEFORE clearing running_, so a lock-free
     // reader (net_pump::EndOwed) that sees running()==false also sees the new StopCount -- an end in
     // flight is visible from its first instruction, never "stopped, old count" (which would let a start
@@ -590,9 +590,8 @@ void Session::DoStop_() {
                 // The code names who stopped: a host ending the session, or a client leaving
                 // it (the leaver never sees its own code; the host logs it).
                 sockets->CloseConnection(hConn,
-                                         ToTransportEnd(cfg_.role == Role::Host
-                                                            ? EndReason::HostStopped
-                                                            : EndReason::LeftSession),
+                                         ToTransportEnd(cfg_.role == Role::Host ? hostCode
+                                                                                : EndReason::LeftSession),
                                          "session stop", true);
             }
         }

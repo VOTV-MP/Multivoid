@@ -746,6 +746,14 @@ msgstr "一个变压器损坏，UFO 扔下一辆坦克或一只像野猪的生�
 msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
 msgstr "一位访客清洗 ATV，修好卡住的门，并留下一块海绵。"
 
+#: src/coop/net/end_reason.cpp
+msgid "A wisp closed the host's game."
+msgstr "一团幽火关闭了房主的游戏。"
+
+#: src/coop/net/end_reason.cpp
+msgid "A wisp threw you out of the game. You can join again."
+msgstr "一团幽火把你赶出了游戏。你可以重新加入。"
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "ABCD-2345"

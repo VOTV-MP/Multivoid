@@ -72,7 +72,7 @@ public:
     // Returns once the session is stopped: a second caller, on any thread, waits for the first stop
     // to finish rather than returning while it still lingers. Start and Stop share one lock, which no
     // holder keeps while it waits on another thread that would need it.
-    void Stop();
+    void Stop(EndReason hostCode = EndReason::HostStopped);  // the code a host's peers read
     // How many times Stop has stopped a running session, counted as the stop begins, so an end in
     // flight is visible to every thread before its teardown runs (coop/session/net_pump's
     // TearDownSession latches on it). Thread-safe.
@@ -506,7 +506,7 @@ private:
     // destructor calls it directly, because at process exit no Start or Stop runs concurrently (the
     // slot is cleared first) and blocking there on a mutex a dying thread may hold would hang the
     // DLL unload. The caller guarantees exclusive access to running_, either way.
-    void DoStop_();
+    void DoStop_(EndReason hostCode = EndReason::HostStopped);
 
     Config cfg_;
     std::thread thread_;

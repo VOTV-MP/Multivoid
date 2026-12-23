@@ -710,6 +710,14 @@ msgstr ""
 msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
 msgstr ""
 
+#: src/coop/net/end_reason.cpp
+msgid "A wisp closed the host's game."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "A wisp threw you out of the game. You can join again."
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "ABCD-2345"
 msgstr ""

@@ -409,7 +409,10 @@ sg::Verdict OnEndPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
+QuitListener g_quitListener = nullptr;
+
 sg::Verdict OnQuitGamePre(void* context, void* sourceObject, const uint8_t* parms) {
+    if (g_quitListener) g_quitListener(sourceObject);
     if (g_phase == Phase::None) return sg::Verdict::Run;
     void* worldContext = (parms && g_quitCtxOff >= 0) ? *reinterpret_cast<void* const*>(parms + g_quitCtxOff) : nullptr;
     if (!FromVisitedMap(sourceObject) && !FromVisitedMap(context) && !FromVisitedMap(worldContext))
@@ -678,6 +681,8 @@ void Install(coop::net::Session* session) {
         coop::puppet_events::AddPoseListener(&OnPose);
     }
 }
+
+void SetQuitListener(QuitListener listener) { g_quitListener = listener; }
 
 void OnPeerLeft(uint8_t slot) {
     if (slot < coop::players::kMaxPeers) g_below[slot] = false;

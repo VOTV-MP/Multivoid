@@ -725,6 +725,14 @@ msgstr "Трансформатор ломается, и НЛО сбрасыва�
 msgid "A visitor washes the ATV, unjams doors and leaves a sponge behind."
 msgstr "Гость моет квадроцикл, чинит заклинившие двери и оставляет губку."
 
+#: src/coop/net/end_reason.cpp
+msgid "A wisp closed the host's game."
+msgstr "Огонёк закрыл игру хоста."
+
+#: src/coop/net/end_reason.cpp
+msgid "A wisp threw you out of the game. You can join again."
+msgstr "Огонёк выбросил вас из игры. Можно зайти снова."
+
 #: src/ui/browser_input_screens.cpp
 msgid "ABCD-2345"
 msgstr "ABCD-2345"

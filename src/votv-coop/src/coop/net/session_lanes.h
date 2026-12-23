@@ -111,10 +111,11 @@ inline Lane LaneForKind(ReliableKind k) {
     case ReliableKind::BulkEnd:           return Lane::Transfer;
     case ReliableKind::DevLoadFiller:     return Lane::Transfer;
     // These four rode High and now name an element, so they ride Default behind its spawn: a player
-    // (ItemActivate, TeleportClient), a creature's Npc eid (PlayerHit) and an ignoreId (ExplosionSpawn).
+    // (ItemActivate, TeleportClient), a creature's Npc eid (PlayerHit, WispTouch) and an ignoreId (ExplosionSpawn).
     case ReliableKind::TeleportClient: return Lane::Default;
     case ReliableKind::ItemActivate:   return Lane::Default;
     case ReliableKind::PlayerHit:      return Lane::Default;
+    case ReliableKind::WispTouch:      return Lane::Default;
     case ReliableKind::ExplosionSpawn: return Lane::Default;
     // A mound's row, its end and its pull-out are one ordered stream: an end must not pass its row, nor a prop's birth on
     // this lane pass the row that names its eid.

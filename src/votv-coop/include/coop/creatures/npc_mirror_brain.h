@@ -80,6 +80,12 @@ void Install();
 // Teardown: say what the watches refused, drop every mark.
 void OnDisconnect();
 
+// One listener, told of each entry the graph watches refuse, with the mirror it was refused on: for a lane whose
+// replay ends at a refused entry. It runs before the body it was refused would have, so it only records or posts.
+// Game thread.
+using RefusedListener = void (*)(void* mirror, int32_t entry);
+void SetRefusedListener(RefusedListener listener);
+
 // A one-shot pass for a lane's own replay into a marked mirror: for the life of the object, each of `entries` of
 // `actor`'s event graph that its family's row refuses runs ONCE, the first time it is entered on this thread, and is
 // then consumed. The lane arms it around one synchronous reflected call and it ends with that call, so nothing

@@ -1,5 +1,5 @@
 // coop/player/puppet_identity_internal.h -- what puppet_identity.cpp (the stub rows, the arming, the per-world
-// resolve) and puppet_identity_scan.cpp (the six native seams) share.
+// resolve) and puppet_identity_scan.cpp (the four native seams) share.
 
 #pragma once
 
@@ -9,7 +9,7 @@ namespace coop::puppet_identity {
 
 // A row's index in Counters(), and the refusal count and log line it owns.
 enum Row : uint8_t {
-    kWispW, kWispO, kWispP, kKelura, kOrborb, kWellTpBegin, kWellTpEnd, kDreamBoulder, kMapTransition,
+    kKelura, kOrborb, kWellTpBegin, kWellTpEnd, kDreamBoulder, kMapTransition,
     kTriggerOpenLevel, kTriggerSpikes, kDreamClimb, kDreamJump, kDreamRunFin, kDreamRunWok, kDreamfillDoor,
     kGrunt, kShower, kBirch, kErie, kSkullzone,
     kRowCount
@@ -30,9 +30,6 @@ bool ClassStands(void* cls, uint64_t listing);
 // Is the grunt stub's marked scope on this thread's chain, and its class not unloaded since the resolve.
 bool InGruntScope();
 
-// The same for the wisp_p stub: a puppet's touch of a purple wisp is running on the host.
-bool InWispPScope();
-
 namespace scan {
 
 // Install each native seam not yet installed, at most once per `generation` (it moves with each per-world
@@ -47,13 +44,13 @@ void Rearm(int puppets);
 // whose class stands is not decoded again whatever else unloaded. True when any row was looked at again.
 bool Resolve(uint64_t unlistVersion);
 
-// A window is the stretch of one creature's touch by a puppet in which its native pre hooks are armed: the
-// grunt's (SetControlRotation) and the purple wisp's (PlaySound2D, AddToViewport).
-enum Window : uint8_t { kGruntWindow, kWispPWindow };
+// A window is the stretch of one creature's touch by a puppet in which its native pre hook is armed: the
+// grunt's (SetControlRotation).
+enum Window : uint8_t { kGruntWindow };
 void ArmWindow(Window window, bool on);
 bool WindowArmed(Window window);
 
-// Forget every resolved pointer and disarm both windows.
+// Forget every resolved pointer and disarm the window.
 void Clear();
 
 }  // namespace scan

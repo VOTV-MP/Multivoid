@@ -220,6 +220,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::AssignPeerSlot:
     case ReliableKind::RosterRow:
     case ReliableKind::PlayerHit:
+    case ReliableKind::WispTouch:
     case ReliableKind::BalanceSync:
     case ReliableKind::KeypadState:
     case ReliableKind::SnapshotBegin:

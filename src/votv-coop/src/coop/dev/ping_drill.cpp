@@ -362,7 +362,7 @@ void TickClient(N::Session& session) {
             Within(kStepBoundMs, "the leaver's ping did not come back");
             return;
         }
-        coop::net_pump::FleeToMainMenuOnDeath(session, "ping drill: the leaver");
+        coop::net_pump::LeaveToMainMenu(session, "ping drill: the leaver");
         if (EndedBy(1, "session")) {
             UE_LOGI("[PING-DRILL] client: steps done, all held");
             key::Restore();
