@@ -28,8 +28,6 @@ enum class Scan : uint8_t {
     ActorEndPlay,    // actor_end_play::Patch, by code
     VulkanPresent,   // vulkan_rhi::ResolvePresent, when a frame reader hooks the present: FVulkanViewport::Present, by a
                      // stretch of its body
-    VulkanPixelFormats,  // vulkan_rhi::ResolvePixelFormatTable: GPixelFormats, by the swapchain constructor's read of
-                         // it
     kCount
 };
 

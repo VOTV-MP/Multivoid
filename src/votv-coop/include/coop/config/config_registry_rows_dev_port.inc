@@ -24,7 +24,7 @@ CFG_STRING(game_build_force, "game_build_force", "dev", "", "VOTVCOOP_GAME_BUILD
     "Changes what the mod believes, never the game. Empty: the build as read.")
 CFG_STRING(scan_ledger_red, "scan_ledger_red", "dev", "", "VOTVCOOP_SCAN_LEDGER_RED", false,
     "The scan ledger's red arm: a scan row's name (GUObjectArray, FNameToString, FNameCtor, ProcessEvent, FMemoryRealloc, "
-    "ScriptGate, SaveGameToSlot, ActorEndPlay, VulkanPresent, VulkanPixelFormats) the compat report reads as missed, so "
+    "ScriptGate, SaveGameToSlot, ActorEndPlay, VulkanPresent) the compat report reads as missed, so "
     "it must name what that miss takes away and read DEGRADED; it prints 'scan-ledger: RED ARM <row> reported "
     "missed', or 'RED ARM FAILED'. The report only, except FNameCtor, whose resolve is refused as well, so the boot "
     "stands the mod down. Empty: no red arm.")

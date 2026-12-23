@@ -18,7 +18,6 @@ constexpr const char* kNames[] = {
     "SaveGameToSlot",
     "AActor::EndPlay (by code)",
     "the Vulkan renderer's Present (FVulkanViewport::Present, by a stretch of its body)",
-    "the Vulkan renderer's pixel-format table (GPixelFormats)",
 };
 static_assert(sizeof kNames / sizeof kNames[0] == static_cast<size_t>(Scan::kCount), "a name per Scan");
 
