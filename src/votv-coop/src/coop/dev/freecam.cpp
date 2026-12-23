@@ -5,7 +5,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/shutdown.h"
-#include "ui/native_text_field.h"
 #include "coop/config/config.h"
 #include "coop/input/input_owner.h"
 
@@ -259,7 +258,7 @@ void MovementTick() {
 
     const float len = std::sqrt(mx * mx + my * my + mz * mz);
     // A movement key typed into a native text box of ours is that box's: asked only while one is held.
-    if (len > 0.001f && !ui::native_text_field::AnyFocused()) {
+    if (len > 0.001f && !::coop::input::input_owner::BoxHoldsKeyboard()) {
         const float speed = (KeyDown(VK_SHIFT) ? g_speed * kFastMul : g_speed) * dt / len;
         g_camPos.X += mx * speed;
         g_camPos.Y += my * speed;
@@ -327,7 +326,7 @@ DWORD WINAPI InputDriverThread(LPVOID) {
         if (home && !prevHome) {
             GT::Post([] {
                 // HOME moves the caret in a native text box of ours; only the game thread can ask whether one has it.
-                if (ui::native_text_field::AnyFocused()) return;
+                if (::coop::input::input_owner::BoxHoldsKeyboard()) return;
                 g_active.load() ? Disable() : Enable();
             });
         }

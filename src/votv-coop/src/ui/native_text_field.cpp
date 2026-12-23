@@ -6,6 +6,7 @@
 #include "ui/native_screen.h"
 
 #include "coop/dev/text_field_drill.h"
+#include "coop/input/input_owner.h"
 #include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -89,6 +90,13 @@ Field* ById(uint64_t id) {
     for (Field* f : g_live)
         if (f->id == id) return f;
     return nullptr;
+}
+
+// Whether any field holds the keyboard: coop/input/input_owner's BoxHoldsKeyboard asks it.
+bool AnyFocused() {
+    for (const Field* f : g_live)
+        if (Focused(f)) return true;
+    return false;
 }
 
 // ---- the engine's box, called by name ------------------------------------------------------------------------------
@@ -283,6 +291,7 @@ Field* Finish(void* parent, void* sizer, void* edit, int32_t maxLen, bool multiL
     f->maxLen    = maxLen > 0 ? maxLen : 64;
     f->textOff   = R::FindPropertyOffset(R::ClassOf(edit), L"Text");
     f->multiLine = multiLine;
+    coop::input::input_owner::SetBoxProbe(&AnyFocused);
     g_live.push_back(f);
     const bool changed = WC::BindDelegate(edit, L"OnTextChanged", &OnChanged);
     // The text-field drill's red arm leaves the commit unbound: a dev probe's switch on the production path, as the
@@ -419,12 +428,6 @@ void Blur(Field* f) {
     ue_wrap::ParamFrame frame(fn);
     ue_wrap::Call(cdo, frame);
     f->ourBlur = false;
-}
-
-bool AnyFocused() {
-    for (const Field* f : g_live)
-        if (Focused(f)) return true;
-    return false;
 }
 
 bool LeaveFocused() {

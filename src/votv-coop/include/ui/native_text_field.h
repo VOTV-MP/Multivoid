@@ -1,20 +1,16 @@
 // ui/native_text_field.h -- a text field for the native screens: the game's own EditableTextBox, or its
 // MultiLineEditableTextBox for a text of several lines. The engine edits the box (caret, selection, Ctrl+V, the password
-// mask, IME); it takes keys once it holds user focus, and a click focuses it. The look is the game's settings box
-// (`textbox_search` of ui_settings_C), resolved once; when it is not found one error is logged and the default is kept.
-//
+// mask, IME); a click focuses it. The look is the game's settings box (`textbox_search` of ui_settings_C); when it is not
+// found one error is logged and the default is kept.
 // The owner hears an EVENT, not a latch to poll: the box's OnTextCommitted is caught as a call (ue_wrap/engine/widget_click)
-// and, by its commit method, becomes the submit callback (Enter) or an Escape taken. Escape in a focused box ONLY leaves the
-// box: the text is kept, and the field records the id of that press (ui/native_keys), so the screen that reads the same
-// press's release (TookEscapePress) skips it and stays open. A commit that only moves focus (a click elsewhere, Tab) becomes
-// the focus-moved callback, and one that follows our own Blur is neither that nor an Escape. The submit callback runs on the
-// game thread outside the delegate's dispatch, so a screen that closes and releases its field never frees a widget whose
-// delegate is still being broadcast. A box of several lines writes a new line with Enter and submits nothing; a modal
-// surface that holds one lets Enter through while the box has the keyboard (Callbacks::enterPasses). A field may take digits
-// only, held to bounds (SetDigits).
-// A field outlives its box when the box's tree dies with a menu. Every engine call on such a field is refused here, so a
-// caller does not have to know: it reads not focused, empty text, number 0 and a null Box, and nothing is written.
-// Game thread only.
+// and becomes the submit callback (Enter), an Escape taken or the focus-moved callback (a click elsewhere, Tab); one that
+// follows our own Blur is none of them. Escape in a focused box ONLY leaves the box: the text is kept, and the screen that
+// reads the same press's release (TookEscapePress) skips it and stays open. The submit callback runs outside the delegate's
+// dispatch, so a screen that releases its field never frees a widget whose delegate is still being broadcast.
+// A box of several lines writes a new line with Enter and submits nothing; a modal surface that holds one lets Enter through
+// while the box has the keyboard (Callbacks::enterPasses). A field may take digits only, held to bounds (SetDigits).
+// A field outlives its box when the box's tree dies with a menu. Every engine call on such a field is refused here: it
+// reads not focused, empty text, number 0 and a null Box, and nothing is written. Game thread only.
 
 #pragma once
 
@@ -81,9 +77,6 @@ bool TookEscapePress(uint32_t pressId);
 void Focus(Field* f);
 void Blur(Field* f);
 bool Focused(const Field* f);
-// Whether any field holds the keyboard. A reader of keys asks it where it would act on one, so that what is typed into a
-// box is not also a command.
-bool AnyFocused();
 // Blurs the living field that holds the keyboard; false when none does. For a modal window: the surface hands it
 // Escape, so a box of its own never sees the key, and the window leaves the box first and closes on the next press.
 bool LeaveFocused();

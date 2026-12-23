@@ -56,6 +56,12 @@ void PublishCoverUp(bool up);
 // A join's cover is held. Any thread.
 bool CoverUp();
 
+// Game thread. Whether a native text box of ours holds the keyboard now, asked of the engine where a key would be acted
+// on; false until a box was built. The boxes' module is above this one, so it hands its question in with SetBoxProbe.
+using BoxProbe = bool (*)();
+void SetBoxProbe(BoxProbe probe);
+bool BoxHoldsKeyboard();
+
 // Readers, any thread, lock-free.
 
 // A game UI holds keyboard focus: the console, the notebook, the laptop, the inventory search,

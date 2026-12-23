@@ -40,6 +40,7 @@ std::atomic<bool> g_scanOwnsText{false};
 std::atomic<bool> g_overlayOwnsText{false};
 std::atomic<bool> g_nativeOwnsText{false};
 std::atomic<bool> g_coverUp{false};   // a join's cover is held: it owns every key
+std::atomic<BoxProbe> g_boxProbe{nullptr};   // ui/native_text_field's question, once it has built a box
 // The game thread has not been observed yet, so nothing is known and MayTakeKey says no.
 std::atomic<bool> g_everTicked{false};
 
@@ -518,6 +519,13 @@ void PublishNativeOwnsText(bool owns) {
 
 void PublishCoverUp(bool up) { g_coverUp.store(up, std::memory_order_relaxed); }
 bool CoverUp() { return g_coverUp.load(std::memory_order_relaxed); }
+
+void SetBoxProbe(BoxProbe probe) { g_boxProbe.store(probe, std::memory_order_relaxed); }
+
+bool BoxHoldsKeyboard() {
+    const BoxProbe probe = g_boxProbe.load(std::memory_order_relaxed);
+    return probe && probe();
+}
 
 bool GameOwnsText() {
     return g_ifaceOwnsText.load(std::memory_order_relaxed) ||
