@@ -325,7 +325,7 @@ Res OtherEnd() {
 }
 
 #define PPR_SAY(line) {"its line to be said", &Say, kBoundMs, line, true}
-#define PPR_WAIT(line) {"the line " line, &WaitSeen, kPeerBoundMs, line, true}
+#define PPR_WAIT(line) {"the other peer's line", &WaitSeen, kPeerBoundMs, line, true}
 #define PPR_TOLD(token) {"the told line of " token, &Told, kBoundMs, token}
 #define PPR_PICK(slot) {"a card to take a press", &Pick, kBoundMs, slot}
 #define PPR_REOPEN {"the player's Escape event", &Escape, kBoundMs, nullptr, true},                              \

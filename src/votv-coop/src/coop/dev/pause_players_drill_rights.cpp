@@ -258,7 +258,7 @@ Res AloneVerdict() {
 }
 
 #define PPR_SAY(line) {"its line to be said", &Say, kBoundMs, line, true}
-#define PPR_WAIT(line) {"a guest's line " line, &WaitSeen, kPeerBoundMs, line, true}
+#define PPR_WAIT(line) {"a guest's line", &WaitSeen, kPeerBoundMs, line, true}
 #define PPR_JUDGE(arg) {"the check " arg " at a frame of the page", &JudgeLine, kBoundMs, arg}
 #define PPR_PRESS(token) {"the check " token " to take a press", &PressLine, kBoundMs, token}
 
