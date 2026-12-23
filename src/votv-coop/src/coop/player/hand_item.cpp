@@ -16,6 +16,7 @@
 #include "coop/props/prop_lifecycle.h"  // the prop family never on the wire (ResolveHandClass)
 #include "coop/props/trash_collect_sync.h"  // EnsureHeldItemBroadcast (hand-edge world release)
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"  // the copy attached to its puppet (HoldCopy)
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -45,9 +46,9 @@ namespace {
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 
-// The per-slot display mirror. A spawn that failed keeps the item and the puppet it was tried for and
-// is not tried again until either changes: a begin or a finish that failed for them fails the same way
-// on the next tick, and each attempt is a spawn.
+// The per-slot display mirror. A spawn that failed, and a mirror that destroyed itself, keep the item and the puppet
+// tried and are not tried again until either changes: they would go the same way on the next tick, and each attempt
+// is a spawn.
 struct Mirror {
     void*        actor = nullptr;
     int32_t      idx   = -1;  // GUObjectArray index (IsLiveByIndex validation)
@@ -55,9 +56,30 @@ struct Mirror {
     std::wstring name;
     int32_t      puppetIdx = -1;     // the puppet we attached to (re-attach on respawn)...
     int32_t      puppetSerial = 0;   // ...and its slot's serial: a successor in the slot is a new puppet
-    bool         failed = false;     // the spawn of cls/name on this puppet failed; actor is null
+    bool         failed = false;     // cls/name on this puppet is not built again (its spawn failed, or it destroyed itself); actor is null
+    bool         holdSaid = false;   // a step of HoldCopy that failed for this copy was said
 };
 Mirror g_mirrors[coop::players::kMaxPeers];  // GT-only
+CopyTally g_copies[coop::players::kMaxPeers];  // GT-only; per process, never reset
+
+// [dev] the red arms of the held copy (config rows hand_copy_as_before, hand_copy_loose), read once.
+bool CopyAsBefore() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::hand_copy_as_before);
+    return on;
+}
+bool CopyLoose() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::hand_copy_loose);
+    return on;
+}
+
+// The copy attached to the puppet's root, as the game attaches its held item to its player; one already there is left.
+// Read back, since the engine's attach answers nothing.
+bool AttachToPuppet(void* copy, void* puppet) {
+    void* parent = nullptr;
+    if (E::GetAttachParentActor(copy, parent) && parent == puppet) return true;
+    E::AttachActorToActorKeepWorld(copy, puppet, /*weld=*/false);
+    return E::GetAttachParentActor(copy, parent) && parent == puppet;
+}
 
 // Owner-side change detection.
 uint32_t     g_ownLookSeq = 0;  // owner ticks that read the hand; the latch below is its class at the last one
@@ -256,7 +278,6 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
         NoteSpawnFailed(slot, want, puppetActor);
         return;
     }
-    MakeDisplay(actor);
     Mirror& m = g_mirrors[slot];
     m = Mirror{};
     m.actor = actor;
@@ -265,16 +286,40 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
     m.name = want.name;
     m.puppetIdx = R::InternalIndexOf(puppetActor);
     m.puppetSerial = R::AllocateSlotSerial(m.puppetIdx);
+    ++g_copies[slot].built;
+    // In this call: a class that looks for its attach parent does so a frame after its begin play, inside the finish.
+    HoldCopy(actor, puppetActor);
     UE_LOGI("hand_item: slot %u mirror SPAWNED cls='%ls' name='%ls' (display-only, view-anchored)",
             static_cast<unsigned>(slot), want.cls.c_str(), want.name.c_str());
 }
 
 }  // namespace
 
-void MakeDisplay(void* mirror) {
-    E::SetActorSimulatePhysics(mirror, false);
-    E::SetActorEnableCollision(mirror, false);
+bool MakeDisplay(void* mirror) {
+    const bool still = E::SetActorSimulatePhysics(mirror, false);
+    const bool open = E::SetActorEnableCollision(mirror, false);
+    return still && open;
 }
+
+void HoldCopy(void* copy, void* puppet) {
+    // A copy that destroyed itself as it was built is TickMirrors' to end.
+    if (!copy || !R::IsLive(copy)) return;
+    // Physics off first: a root that simulates does not stay attached.
+    const bool display = MakeDisplay(copy);
+    // The game's own switch for a held item: no world save, a joiner's capture among them, lists the copy.
+    const bool unsaved = CopyAsBefore() || ue_wrap::prop::CallSetIgnoreSave(copy, true);
+    const bool attached = CopyAsBefore() || CopyLoose() || !puppet || AttachToPuppet(copy, puppet);
+    if (display && unsaved && attached) return;
+    for (Mirror& m : g_mirrors) {
+        if (m.actor != copy || m.holdSaid) continue;
+        m.holdSaid = true;
+        UE_LOGW("hand_item: the copy of '%ls' is not held as the game holds its item (%s%s%s) -- it stays a display",
+                m.cls.c_str(), display ? "" : "physics or collision left on; ", unsaved ? "" : "not kept out of the save; ",
+                attached ? "" : "not attached to the puppet");
+    }
+}
+
+CopyTally CopiesFor(uint8_t slot) { return slot < coop::players::kMaxPeers ? g_copies[slot] : CopyTally{}; }
 
 // The owner's announce as one tick makes it: a change of the hand, sent on the edge. `look` says the call is the owner tick
 // that read the hand (OwnHandLookSeq counts it); AnnounceHeldNow reads nothing new and counts none.
@@ -474,11 +519,24 @@ void TickMirrors() {
         const bool sameWant = ::_wcsicmp(m.cls.c_str(), want.cls.c_str()) == 0 && m.name == want.name &&
                               m.puppetIdx == pupIdx &&
                               R::SlotSerial(pupIdx) == m.puppetSerial;
+        // A copy that is dead here destroyed itself, or a verb the host ran for its holder consumed it (a torch put into
+        // a holder), and the hand's own announce follows; a puppet gone or a new world was taken above. Built again it
+        // could do the same each tick, with whatever it does on the way out.
+        if (m.actor && !mirrorLive && sameWant) {
+            ++g_copies[slot].destroyedThemselves;
+            if (!CopyAsBefore()) {
+                UE_LOGW("hand_item: slot %u's copy of '%ls' is gone by itself or a verb -- not built again until the item or the "
+                        "puppet changes", static_cast<unsigned>(slot), m.cls.c_str());
+                m.actor = nullptr;
+                m.idx = -1;
+                m.failed = true;
+            }
+        }
         if (mirrorLive && sameWant) {
             coop::hand_item_pose::DriveMirror(m.actor, pup, want.relPos, want.relRot);  // steady state: re-command the view hold
             continue;
         }
-        if (m.failed && sameWant) continue;  // this item failed to spawn on this puppet (see Mirror)
+        if (m.failed && sameWant) continue;  // not built again for this item on this puppet (see Mirror)
         if (mirrorLive || m.actor) DestroyMirror(slot, "state/puppet changed");
         SpawnMirror(slot, puppetActor);
         Mirror& nm = g_mirrors[slot];

@@ -85,9 +85,9 @@ The receive check scales a pose's velocity down, keeping the pose, when its line
 
 The item in a player's hand is player state, not a world entity: the game destroys and respawns
 the held actor on every hotbar switch. The owner polls its own holding actor and broadcasts the
-class and name on change, and every peer keeps a display-only mirror, physics and collision off,
-attached to the puppet's weapon component at the native hold transform
-(`coop/player/hand_item`). The flashlight rides the item-activation kind: the receiver toggles
+class and name on change, and every peer keeps a display-only mirror, placed each tick at the native hold transform and held as the game holds its item: physics
+and collision off, `ignoreSave` on so no world save lists it, attached to the puppet's body (`coop/player/hand_item`, `HoldCopy`). Unattached, a held Erie's mirror spawns a live Erie
+and destroys itself; a mirror that does is not built again until the item or the puppet changes `[?]` (drill: `coop/dev/hand_copy_drill`). The flashlight rides the item-activation kind: the receiver toggles
 the puppet's own light and plays a positional click (`coop/player/item_activate`,
 `coop/player/flashlight_click_sound`). The cone starts inside the head, so a body casting shadows from it cuts its own silhouette out of the beam,
 which flickers as the body animates. The game leaves a real player's two body meshes
@@ -119,8 +119,8 @@ to it); the host clears a
 record when the hand empties or changes class and sends an empty one, so the next item is not shown it. Each peer
 writes it into its mirror through the item's own `loadData`, the leaf state only (a client waits for a class the
 record names to load, inside the per-tick budget), and again when the mirror is made anew (`coop/player/hand_record_sync`) `[?]` (a state changed in the hand of another class, an
-extinguisher's charge, is not announced and shows the record of the hold). A prop's own `loadData` turns its physics back on, so
-each write leaves the mirror a display again (`hand_item::MakeDisplay`, the one definition the mirror's spawn uses too) `[V]`.
+extinguisher's charge, is not announced and shows the record of the hold). A prop's own `loadData` turns its physics back on,
+which also detaches it, so each write leaves the mirror held again (`hand_item::HoldCopy`, the one the mirror's spawn uses too) `[?]`.
 The two-peer drill is `coop/dev/hand_record_drill`
 (`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box|display`, the host's one verdict, four
 red arms: `display`'s is `hand_display_redo_off`).

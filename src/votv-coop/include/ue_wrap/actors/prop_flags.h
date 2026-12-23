@@ -50,4 +50,9 @@ bool ReadRemoveWOrespawn(void* prop);
 // not resolve or dispatch. Game thread.
 bool CallSetPropProps(void* prop, bool isStatic, bool frozen, bool active, bool sleeping);
 
+// The game's own setIgnoreSave(ignore), as updateHold runs it on the item it puts into a hand: the prop's ignoreSave
+// then answers true and no world save lists it. Resolved on the prop's own class. False if the verb did not resolve or
+// dispatch. Game thread.
+bool CallSetIgnoreSave(void* prop, bool ignore);
+
 }  // namespace ue_wrap::prop

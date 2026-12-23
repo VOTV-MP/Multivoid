@@ -74,4 +74,12 @@ bool CallSetPropProps(void* prop, bool isStatic, bool frozen, bool active, bool 
            f.Set<bool>(L"active", active) && f.Set<bool>(L"sleeping", sleeping) && Call(prop, f);
 }
 
+bool CallSetIgnoreSave(void* prop, bool ignore) {
+    if (!prop) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(prop), L"setIgnoreSave");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && f.Set<bool>(L"ignore", ignore) && Call(prop, f);
+}
+
 }  // namespace ue_wrap::prop

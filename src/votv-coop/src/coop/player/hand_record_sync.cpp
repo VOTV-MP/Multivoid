@@ -14,6 +14,7 @@
 #include "coop/player/hand_history.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_record_claims.h"
 #include "ue_wrap/actors/container_inventory.h"
@@ -531,10 +532,13 @@ void TickMirrors() {
             }
         }
         const bool ok = SR::ApplyRecord(mirror, h.rec, load, keep.fields.empty() ? nullptr : &keep);
-        // A prop's loadData runs its init, which turns its physics back on: the mirror falls out of the hand between the
-        // view's placings and hangs in the air when it is put back. The write leaves it a display again.
+        // A prop's loadData runs its init, which turns its physics back on: the mirror is detached, falls out of the hand
+        // between the view's placings and hangs in the air when it is put back. The write leaves it held again.
         static const bool redoOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_display_redo_off);  // [dev] red arm
-        if (!redoOff) coop::hand_item::MakeDisplay(mirror);
+        if (!redoOff) {
+            coop::RemotePlayer* const pup = coop::players::Registry::Get().Puppet(s);
+            coop::hand_item::HoldCopy(mirror, pup && pup->valid() ? pup->GetActor() : nullptr);
+        }
         // A food mirror's tick is refused, so nothing paints what the record's temperature means: its steam stayed off in
         // another player's hand until the holder's next FoodHand (the food drill's steps 12 and 16, three peers). The
         // looks are painted from the record as the tick would.

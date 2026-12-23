@@ -48,6 +48,7 @@
 #include "coop/config/config_registry_rows_dev_prop_props.inc"
 // The held item's record drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_hand_record.inc"
+#include "coop/config/config_registry_rows_dev_hand_copy.inc"
 // The held-subclass arms' red: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_held_class.inc"
 // The disc drills' rows: their own file, one concept.
