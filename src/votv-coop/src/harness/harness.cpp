@@ -4,6 +4,7 @@
 // or runs an autonomous derisk. The session lifecycle lives in harness/session_runtime.cpp.
 
 #include "harness/harness.h"
+#include "harness/boot_language.h"
 #include "harness/hint_feed_wiring.h"
 #include "harness/browser_click_arm.h"
 
@@ -91,6 +92,7 @@
 #include "ui/chat/chat_bar.h"
 #include "coop/session/session_ended.h"
 #include "ui/mod_settings/settings_opener.h"
+#include "ui/language_notice.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/mod_keys.h"
 #include "ui/screenshot_key.h"
@@ -644,10 +646,14 @@ void Start() {
     GT::Post([] { harness::hint_feed_wiring::Install(); });   // the hint feed's chat sink, world context and switches: game-thread state, wired before its first line
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
-    // The interface language, chosen before the first native screen is built and fixed for the process:
-    // the selftest first, pure, then the catalogue built once from the ui.language row.
+    // The interface language, chosen before the first native screen is built and fixed for the process: the selftest
+    // first, pure, then the catalogue built once from the ui.language row. auto waits here for the game thread to say
+    // what language the game runs in; a named tag asks nothing.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
-    l10n::Init(cfg::ResolveString(coop::config_registry::rows::ui_language).c_str());
+    if (cfg::ResolveFlag(coop::config_registry::rows::l10n_bare_zh_red)) l10n::DevKeepBareZh();
+    const std::string uiLanguage = cfg::ResolveString(coop::config_registry::rows::ui_language);
+    l10n::Init(uiLanguage.c_str(), l10n::FollowsGame(uiLanguage.c_str()) ? boot_language::Ask() : std::string());
+    ui::language_notice::Install();        // a pick in the game's language menu is told: it takes effect at a restart
     coop::dev::language_probe::AtBoot();   // [dev] the game's language on the game thread, beside the choice just made
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_sink_log)) {
         l10n::sink_log::Enable();

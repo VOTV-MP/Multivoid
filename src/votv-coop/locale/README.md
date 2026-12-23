@@ -23,10 +23,12 @@ The files are gettext catalogues (`.po`), the format MTA and most open-source pr
 ## How your file is chosen
 
 At start-up the mod takes the language from `ui.language` in `multivoid.ini` -- `auto` (the default) is the language
-Windows itself is displayed in -- and looks, from most to least specific, for `multivoid_locale/<ll_CC>.po`, the pack
-the mod ships for `<ll_CC>`, `multivoid_locale/<ll>.po`, the pack for `<ll>`, and English. Your file overrides the
-shipped pack line by line: a line you leave empty shows the pack's (or the English). To see what it settled on, open
-`multivoid.log` and search for `l10n:` -- one line names the language, why it was chosen, and every file it read.
+the game runs in, the one its own language menu picks (a `zh` of that menu is `zh_CN`) -- and looks, from most to least
+specific, for `multivoid_locale/<ll_CC>.po`, the pack the mod ships for `<ll_CC>`, `multivoid_locale/<ll>.po`, the pack
+for `<ll>`, and English. Your file overrides the shipped pack line by line: a line you leave empty shows the pack's (or
+the English). A language picked in the game while it runs is the mod's from the next start, and the mod says so. To see
+what it settled on, open `multivoid.log` and search for `l10n:` -- one line names the language, why it was chosen, and
+every file it read.
 
 ## What must stay exactly as it is
 

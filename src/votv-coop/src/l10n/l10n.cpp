@@ -28,6 +28,7 @@ using detail::Entry;
 // Published once by Init and never freed: every pointer a lookup returned stays valid for the process.
 std::atomic<const Catalog*> g_cat{nullptr};
 std::string g_locale;   // written before g_cat's release store, read after its acquire load
+std::string g_source;   // CatalogueOf of the chosen tag, "" in English; written once by Init, before any reader of it
 
 const Entry* Lookup(const char* ctx, const char* msgid) {
     const Catalog* c = g_cat.load(std::memory_order_acquire);
@@ -94,6 +95,26 @@ std::string ResourceName(const std::string& level) {
     std::string n = "L10N_";
     for (char c : level) n.push_back((c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c);
     return n;
+}
+
+// The player's override folder, with its separator. An exe dir that could not be read would put it at the drive's root:
+// no overrides then.
+std::wstring OverrideDir() {
+    const std::wstring exeDir = ue_wrap::paths::ExeDir();
+    return exeDir.empty() ? std::wstring() : exeDir + L"\\multivoid_locale\\";
+}
+
+// The most specific level of `tag` that has a pack or an override file, "" for none: two tags with one answer load one
+// catalogue.
+std::string CatalogueOf(const std::string& tag) {
+    const std::wstring dir = OverrideDir();
+    for (const std::string& level : {tag, tag.substr(0, tag.find('_'))}) {
+        if (level.empty()) continue;
+        if (!Resource(Widen(ResourceName(level))).empty()) return level;
+        if (!dir.empty() && ::GetFileAttributesW((dir + Widen(level) + L".po").c_str()) != INVALID_FILE_ATTRIBUTES)
+            return level;
+    }
+    return {};
 }
 
 // One source into the catalogue, its outcome logged. Returns the rule its plural entries use.
@@ -213,22 +234,35 @@ size_t FoundCount() {
     return c ? c->FoundCount() : 0;
 }
 
-std::string WindowsLanguage() { return detail::WindowsDisplayLanguage(); }
+bool FollowsGame(const char* language) {
+    if (!language || !*language) return true;
+    std::string lower;
+    for (const char* c = language; *c; ++c)
+        lower.push_back((*c >= 'A' && *c <= 'Z') ? static_cast<char>(*c - 'A' + 'a') : *c);
+    return lower == "auto";
+}
 
-void Init(const char* language) {
+bool ChangesCatalogue(const std::string& gameLanguage) {
+    return !gameLanguage.empty() && CatalogueOf(detail::ChoiceTag(gameLanguage)) != g_source;
+}
+
+void Init(const char* language, const std::string& gameLanguage) {
     static std::atomic<bool> s_done{false};
     if (s_done.exchange(true)) return;
-    std::string requested = (language && *language) ? language : "auto";
-    std::string lower;
-    for (char ch : requested) lower.push_back((ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch);
     std::string why, tag;
-    if (lower == "auto") {
-        const std::string win = detail::WindowsDisplayLanguage();
-        tag = detail::NormaliseTag(win);
-        why = "auto: Windows display language " + (win.empty() ? std::string("unknown") : win);
+    if (FollowsGame(language)) {
+        const std::string windows = WindowsLanguage();
+        const std::string win = windows.empty() ? "unknown" : windows;
+        if (gameLanguage.empty()) {
+            UE_LOGW("l10n: language English (auto: the game did not say its language, Windows display language %s) -- no "
+                    "catalogue", win.c_str());
+            return;
+        }
+        tag = detail::ChoiceTag(gameLanguage);
+        why = "auto: the game's language " + gameLanguage + ", Windows display language " + win;
     } else {
-        tag = detail::NormaliseTag(requested);
-        why = "ui.language=" + requested;
+        tag = detail::ChoiceTag(language);
+        why = std::string("ui.language=") + language;
     }
     if (tag.empty()) {
         UE_LOGI("l10n: language English (%s) -- not a language tag, no catalogue", why.c_str());
@@ -244,9 +278,7 @@ void Init(const char* language) {
     auto* cat = new Catalog();   // immortal: see g_cat
     size_t refused = 0;
     std::string summary;
-    // An exe dir that could not be read would put the folder at the drive's root: no overrides then.
-    const std::wstring exeDir = ue_wrap::paths::ExeDir();
-    const std::wstring dir = exeDir.empty() ? std::wstring() : exeDir + L"\\multivoid_locale\\";
+    const std::wstring dir = OverrideDir();
     for (int i = 0; i < nLevels; ++i) {
         const std::string& level = levels[i];
         int packRule = -1;
@@ -267,6 +299,7 @@ void Init(const char* language) {
         return;
     }
     g_locale = tag;
+    g_source = CatalogueOf(tag);
     g_cat.store(cat, std::memory_order_release);
     UE_LOGI("l10n: language %s (%s) -- %s, %zu refused", tag.c_str(), why.c_str(), sources, refused);
 }

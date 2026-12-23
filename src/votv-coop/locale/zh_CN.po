@@ -2142,6 +2142,11 @@ msgstr "Multivoid"
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
+#: src/ui/language_notice.cpp
+#, fuzzy
+msgid "Multivoid changes to the new language when you restart the game."
+msgstr "重启游戏后，Multivoid 将切换到新语言。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
@@ -3972,9 +3977,9 @@ msgstr "加入在开始之前就失败了。日志里有错误信息。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
-#| msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
-msgid "The language of the mod's texts. Automatic follows Windows. Applies when you restart the game."
-msgstr "模组文字的语言。“自动”跟随 Windows。重启游戏后生效。"
+#| msgid "The language of the mod's texts. Automatic follows Windows. Applies when you restart the game."
+msgid "The language of the mod's texts. Automatic follows the game's language. Applies when you restart the game."
+msgstr "模组文字的语言。“自动”跟随游戏语言。重启游戏后生效。"
 
 #: include/coop/config/config_registry_rows.inc
 #, fuzzy

@@ -383,9 +383,8 @@ CFG_ENUM(ui_messages_answers, "ui.messages.answers", "ui", "popup", "popup|chat"
 CFG_SCOPE(ui_messages_answers, Machine)
 CFG_PLACE(ui_messages_answers, Settings)
 CFG_STRING(ui_language, "ui.language", "ui", "auto", "VOTVCOOP_UI_LANGUAGE", false,
-    "The language of the mod's own interface: auto follows the Windows display language, or name "
-    "a locale such as zh_CN. A language without a catalogue shows English. Takes effect at the "
-    "next start.")
+    "The language of the mod's own interface: auto follows the game's language, or name a locale "
+    "such as zh_CN. A language without a catalogue shows English. Takes effect at the next start.")
 CFG_SCOPE(ui_language, Machine)
 CFG_PLACE(ui_language, Settings)
 CFG_STRING(browser_lastdirect, "browser.lastdirect", "ui", ::coop::net::kDefaultDirectAddr, nullptr, false,

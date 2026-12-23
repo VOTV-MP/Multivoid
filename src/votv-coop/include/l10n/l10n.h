@@ -53,10 +53,22 @@ std::vector<std::string> AvailableLocales();
 // caller shows the tag. Not a lookup: the name is the same in every interface language.
 const wchar_t* LanguageName(const char* tag);
 
-// Once, from the harness, before the first native screen is built: `language` is the ui.language row's value,
-// "auto" for the Windows display language. Builds the one merged catalogue (embedded pack and override
-// files) and says what it chose and why.
-void Init(const char* language);
+// Whether `language`, the ui.language row's value, is "auto" (or empty): the game's language then picks the catalogue.
+bool FollowsGame(const char* language);
+
+// Once, from the harness, before the first native screen is built: `language` is the ui.language row's value and
+// `gameLanguage` the engine's current language, which the caller reads on the game thread when `language` follows the
+// game ("" otherwise, or when the engine did not say: English, with a warning). Builds the one merged catalogue
+// (embedded pack and override files) and says what it chose and why.
+void Init(const char* language, const std::string& gameLanguage);
+
+// Whether `auto`, with the game in `gameLanguage`, would load another catalogue than the one this process loaded: what a
+// pick in the game's language menu changes at the next start. False for "". Reads the resources and the locale folder,
+// so it is for an event, not a frame. After Init.
+bool ChangesCatalogue(const std::string& gameLanguage);
+
+// Dev, the red of the rule that a bare "zh" is "zh_CN": from the harness before Init.
+void DevKeepBareZh();
 
 // The pure selftest, from the harness before Init: prints "l10n selftest: ALL PASS (N checks)" or each
 // failing case. `injectRed` (the dev row l10n_selftest_red) makes one expected plural form wrong, so the
@@ -72,7 +84,8 @@ size_t FoundCount();
 // the table a lookup reads. Marks nothing, so WasFound still reflects only what was drawn.
 bool   HasTranslation(const char* ctx, const char* msgid);
 
-// Dev, for the language probe: the Windows display language that `auto` reads ("zh-CN"), or "" when Windows gives none.
+// The first of the user's preferred display languages, as Windows names it ("zh-CN"), or "" when Windows gives none. It
+// picks nothing: Init's line and the language probe say it.
 std::string WindowsLanguage();
 
 }  // namespace l10n

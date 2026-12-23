@@ -2,13 +2,18 @@
 
 #include "locale_choice.h"
 
+#include "l10n/l10n.h"
+
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <atomic>
 #include <vector>
 
 namespace l10n::detail {
 namespace {
+
+std::atomic<bool> g_keepBareZh{false};   // [dev] the red of ChoiceTag's zh rule
 
 bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 bool IsDigit(char c) { return c >= '0' && c <= '9'; }
@@ -59,7 +64,19 @@ std::string NormaliseTag(std::string_view tag) {
     return region.empty() ? lang : lang + "_" + region;
 }
 
-std::string WindowsDisplayLanguage() {
+std::string ChoiceTag(std::string_view tag) {
+    std::string out = NormaliseTag(tag);
+    if (out == "zh" && !g_keepBareZh.load(std::memory_order_relaxed)) out = "zh_CN";
+    return out;
+}
+
+}  // namespace l10n::detail
+
+namespace l10n {
+
+void DevKeepBareZh() { detail::g_keepBareZh.store(true, std::memory_order_relaxed); }
+
+std::string WindowsLanguage() {
     ULONG count = 0, chars = 0;
     if (!::GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &chars) || chars == 0) return {};
     std::vector<wchar_t> buf(chars);
@@ -73,4 +90,4 @@ std::string WindowsDisplayLanguage() {
     return out;
 }
 
-}  // namespace l10n::detail
+}  // namespace l10n

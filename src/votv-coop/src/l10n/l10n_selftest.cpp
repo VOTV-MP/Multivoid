@@ -123,6 +123,10 @@ void Formatter(Checks& c) {
     c.Ok(Fmt(buf, sizeof(buf), "%s and %1$s", "x") == -1 && buf[0] == '\0', "a refused format writes nothing");
 }
 
+// The tags of the game's own language menu, as its slots and the engine spell them.
+constexpr const char* kGameTags[] = {"en", "de", "zh", "da", "fr", "nl", "pl", "ca", "tr", "sv", "cs", "ru", "be",
+                                     "hu", "it", "sr", "es", "uk", "bg", "ja", "ro", "pt", "et", "fi", "ko", "sk"};
+
 void Tags(Checks& c) {
     using detail::NormaliseTag;
     c.Ok(NormaliseTag("zh-CN") == "zh_CN" && NormaliseTag("zh_CN.UTF-8") == "zh_CN", "zh-CN is zh_CN");
@@ -134,6 +138,11 @@ void Tags(Checks& c) {
          NormaliseTag("auto!").empty(), "garbage is no tag");
     c.Ok(NormaliseTag("en-u-ca-gregory") == "en" && NormaliseTag(" zh_CN ") == "zh_CN",
          "an extension is no region, and blanks are trimmed");
+    using detail::ChoiceTag;
+    c.Ok(ChoiceTag("zh") == "zh_CN" && ChoiceTag("zh-Hant") == "zh_TW" && NormaliseTag("zh") == "zh",
+         "a bare zh chosen is zh_CN, and a file named zh stays zh");
+    for (const char* t : kGameTags)
+        c.Ok(ChoiceTag(t) == (std::strcmp(t, "zh") == 0 ? "zh_CN" : t), "a language of the game's menu is chosen");
 }
 
 void Reader(Checks& c) {
@@ -284,6 +293,17 @@ void Embedded(Checks& c) {
     };
     c.Ok(has(L"L10N_ZH_CN") && has(L"L10N_RU") && has(L"L10N_EN_XA"),
          "the build embeds the zh_CN and ru packs and the en_XA pseudo-locale");
+    for (const char* t : kGameTags) {
+        const std::string tag = detail::ChoiceTag(t);
+        bool reaches = false;
+        for (const std::string& level : {tag, tag.substr(0, tag.find('_'))}) {
+            std::wstring n = L"L10N_";
+            for (const char ch : level) n.push_back(static_cast<wchar_t>(ch));
+            reaches = reaches || has(n.c_str());
+        }
+        c.Ok(reaches == (std::strcmp(t, "ru") == 0 || std::strcmp(t, "zh") == 0),
+             "of the game's languages only ru and zh reach an embedded pack");
+    }
     for (const std::wstring& name : names) {
         HRSRC res = ::FindResourceW(self, name.c_str(), reinterpret_cast<LPCWSTR>(RT_RCDATA));
         HGLOBAL glob = res ? ::LoadResource(self, res) : nullptr;

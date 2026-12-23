@@ -137,6 +137,7 @@ ALLOWLIST = [
     "src/ui/host_session_settings_build.cpp",
     "src/ui/host_session_settings_state.h",
     "src/ui/join_cover.cpp",
+    "src/ui/language_notice.cpp",
     "src/ui/link_format.cpp",
     "src/ui/mod_settings/mod_settings_binds_rows.cpp",
     "src/ui/mod_settings/mod_settings_content.cpp",

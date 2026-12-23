@@ -160,7 +160,7 @@ void ReadyTick(void* menu) {
     // The button is part of the way a player opens the browser, so it must exist before the browser opens.
     if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
     // The expected strings are literal English. The active locale is empty for English, whether the language row says it or
-    // follows the Windows display language.
+    // follows the game's language.
     if (l10n::ActiveLocale()[0] != '\0') {
         Finish(RV::Outcome::Invalid, (std::string("the interface is not English (locale ") + l10n::ActiveLocale() +
                                       "): the words this drill judges are English").c_str());

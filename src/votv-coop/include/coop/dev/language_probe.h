@@ -3,8 +3,9 @@
 // Ini ui_language_probe=1 (VOTVCOOP_UI_LANGUAGE_PROBE): one line at boot, on the first game-thread drain after the mod's
 // own language is chosen, and one at the first main menu:
 //   language_probe: <boot|menu> language=<> locale=<> culture=<> windows=<> catalogue=<>
-// The first three are the engine's (ue_wrap/engine/game_language), windows is the Windows display language and catalogue
-// the locale of the mod's interface ("none" for English). The language drill reads the same values through here.
+// The first three are the engine's (ue_wrap/engine/game_language), windows is the Windows display language, which picks
+// nothing, and catalogue the locale of the mod's interface ("none" for English). The language drill reads the same values
+// through here.
 #pragma once
 
 #include <string>

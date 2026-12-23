@@ -1,6 +1,7 @@
 // coop/config/config_registry_rows_dev_language.inc -- the [dev] rows of the game's-language probe
-// (coop/dev/language_probe.h) and drill (coop/dev/language_drill.h). Included by config_registry_rows_dev_siblings.inc at
-// its end, so each row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
+// (coop/dev/language_probe.h), drill (coop/dev/language_drill.h) and the red of the language choice. Included by
+// config_registry_rows_dev_siblings.inc at its end, so each row keeps its place in every expansion of the list. The entry
+// forms are config_registry_rows.inc's.
 
 CFG_FLAG(ui_language_probe, "ui_language_probe", "dev", false, "VOTVCOOP_UI_LANGUAGE_PROBE",
     "Measure probe (any peer): two lines of what language the game runs in, at boot beside the mod's own language "
@@ -14,3 +15,6 @@ CFG_STRING(language_drill, "language_drill", "dev", "", "VOTVCOOP_LANGUAGE_DRILL
     "screen's language button and the slot of <tag> with posted mouse messages, waits for the game's language to "
     "change, and reads all of it again. A pick is written to the player's own GameUserSettings.ini and the drill does "
     "not put it back: save the file before the run and restore it after.")
+CFG_FLAG(l10n_bare_zh_red, "l10n_bare_zh_red", "dev", false, "VOTVCOOP_L10N_BARE_ZH_RED",
+    "The red arm of the language choice: a bare zh is not made zh_CN, so the game's Chinese reaches no catalogue and the "
+    "language drill fails on it. Changes nothing else.")

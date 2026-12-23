@@ -118,7 +118,7 @@ MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
          L10N_MARK("While you are connected to other players: your ping and how much data the game sends and receives, in "
                    "the lower right corner."))
 MS_PICK(ui_language, kInterface, L10N_MARK("Mod language"),
-        L10N_MARK("The language of the mod's texts. Automatic follows Windows. Applies when you restart the game."),
+        L10N_MARK("The language of the mod's texts. Automatic follows the game's language. Applies when you restart the game."),
         OptionsLanguage)
 MS_CHECK(multiplayer_menu_off, kInterface, L10N_MARK("Hide Join a game in the main menu"),
          L10N_MARK("Takes our line off the main menu. Untick it to join a game. Hosting from Start game stays."))
