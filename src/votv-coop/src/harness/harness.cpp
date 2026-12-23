@@ -17,6 +17,7 @@
 #include "coop/config/config.h"
 #include "harness/harness_diag.h"
 #include "harness/screenshot.h"
+#include "coop/dev/drill_cursor.h"
 #include "coop/dev/freecam.h"
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
@@ -547,6 +548,10 @@ void Start() {
     // The dev free camera: HOME toggles it under [dev] freecam=1, and the Tools window's Myself tab
     // toggles it; a no-op at boot otherwise.
     coop::dev::freecam::Init();
+
+    // The drills' pointer detours (a no-op unless [dev] drill_cursor=1), at boot: a detour goes in with every thread of the
+    // process stopped, which has taken up to 18 s, and inside a session that drops the connection.
+    GT::Post([] { coop::dev::drill_cursor::EnsureInstalled(); });
 
     // The spawn menu on its own key where the game does not open it (the Tools window's switch).
     ui::host_tools::spawn_menu_tools::Install();

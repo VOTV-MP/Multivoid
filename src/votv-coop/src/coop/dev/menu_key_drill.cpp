@@ -187,6 +187,8 @@ void Tick(void* menu) {
     switch (g_step) {
     case Step::Ready:
         if (!MM::IsInjectedInto(menu) || BS::IsOpen() || ui::server_browser_native::BuildCount() == 0) return;
+        // The key finds the menu through the gamemode, which the object index lists a few batches after the menu ticks.
+        if (UM::GamemodeMenu() != menu) return;
         if (UM::MainPageBlocker(menu) || ui::native_surface::ModalShown()) return;
         ui::window_filter::SetDrillForeground(true);   // the rig's window need not have the focus
         Press(Step::Opened);

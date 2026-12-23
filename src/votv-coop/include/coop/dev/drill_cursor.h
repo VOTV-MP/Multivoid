@@ -13,7 +13,7 @@
 namespace coop::dev::drill_cursor {
 
 // Installs the detour once per process when `drill_cursor=1`; idempotent and latched, a failed install is not retried.
-// Game thread (a drill arms it where it takes the pointer).
+// Game thread. Called at boot (harness), so no drill pays for it in a session; a later call finds it in place.
 void EnsureInstalled();
 
 // Whether the detour is in place: a verdict that depends on the game seeing the held point says which it had.
