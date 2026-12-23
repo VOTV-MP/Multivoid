@@ -43,7 +43,7 @@ public:
     void Settle();
 
 private:
-    struct Shared;   // what the thread holds on to
+    class Shared;   // what the thread holds on to
     std::shared_ptr<Shared> s_;
 };
 

@@ -46,9 +46,27 @@ struct Job {
 
 }  // namespace
 
-struct Store::Shared {
+class Store::Shared : public std::enable_shared_from_this<Store::Shared> {
+public:
     Shared(bool saysLines, uint64_t waitingLimit) : says(saysLines), waitingMax(waitingLimit) {}
 
+    void Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hashOf);
+    void SetBound(std::optional<uint64_t> bytes);
+    bool Ready() const;
+    bool Has(const Id& id, uint32_t bytes) const;
+    void Read(uint64_t ticket, const Id& id, uint32_t bytes, CheckFn check);
+    bool TakeDone(Done& out);
+    void Keep(const Id& id, std::vector<uint8_t> bytes);
+    void Clear();
+    Now Current() const;
+    uint32_t Revision() const;
+    void Stop();
+    std::filesystem::path KeptFile(const Id& id) const;
+    void DevBlind(bool on);
+    void DevSkipHash(bool on);
+    void Settle();
+
+private:
     const bool     says;
     const uint64_t waitingMax;
     HashFn     hash = nullptr;   // set by Start, before the thread
@@ -422,169 +440,190 @@ void Store::Shared::WriteKept(const Job& job) {
     ++revision;
 }
 
-// ---- one store ----
+// ---- what the store is asked, from any thread ----
 
-Store::Store(bool says, uint64_t waitingMax) : s_(std::make_shared<Shared>(says, waitingMax)) {}
-
-Store::~Store() { Stop(); }
-
-void Store::Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash) {
+void Store::Shared::Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hashOf) {
     bool noFolder = false;
     std::optional<std::string> noThread;
     {
-        std::lock_guard<std::mutex> lk(s_->mu);
-        if (s_->started || s_->stop.load()) return;
-        s_->started = true;
-        s_->hash = hash;   // before the thread that reads it
-        s_->bound = bytes;
-        ++s_->revision;
-        if (!modData.empty()) s_->root = files::LongPath(modData / L"content");
-        noFolder = s_->root.empty();
+        std::lock_guard<std::mutex> lk(mu);
+        if (started || stop.load()) return;
+        started = true;
+        hash = hashOf;   // before the thread that reads it
+        bound = bytes;
+        ++revision;
+        if (!modData.empty()) root = files::LongPath(modData / L"content");
+        noFolder = root.empty();
         if (!noFolder) {
             Job scan;
             scan.what = Job::What::Scan;
-            s_->jobs.push_back(std::move(scan));
-            s_->state = State::Scanning;
+            jobs.push_back(std::move(scan));
+            state = State::Scanning;
             try {
-                std::thread thread([shared = s_] { shared->Run(); });
+                std::thread thread([self = shared_from_this()] { self->Run(); });
                 ::SetThreadPriority(thread.native_handle(), THREAD_PRIORITY_BELOW_NORMAL);
                 thread.detach();
             } catch (const std::system_error& e) {
-                s_->jobs.clear();
-                s_->state = State::Off;
+                jobs.clear();
+                state = State::Off;
                 noThread = e.what();
             }
         }
     }
-    if (!s_->says) return;
+    if (!says) return;
     if (noFolder) UE_LOGI("content_store: no folder to keep files in");
     if (noThread) UE_LOGE("content_store: the thread did not start (%s) -- no file is kept", noThread->c_str());
 }
 
-void Store::SetBound(std::optional<uint64_t> bytes) {
+void Store::Shared::SetBound(std::optional<uint64_t> bytes) {
     {
-        std::lock_guard<std::mutex> lk(s_->mu);
-        if (s_->bound == bytes) return;
-        s_->bound = bytes;
-        ++s_->revision;
-        if (s_->state == State::Off || s_->stop.load()) return;
-        s_->QueueNext(Job::What::Trim);
+        std::lock_guard<std::mutex> lk(mu);
+        if (bound == bytes) return;
+        bound = bytes;
+        ++revision;
+        if (state == State::Off || stop.load()) return;
+        QueueNext(Job::What::Trim);
     }
-    s_->wake.notify_one();
+    wake.notify_one();
 }
 
-bool Store::Ready() const {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    return s_->state != State::Scanning || s_->stop.load();
+bool Store::Shared::Ready() const {
+    std::lock_guard<std::mutex> lk(mu);
+    return state != State::Scanning || stop.load();
 }
 
-bool Store::Has(const Id& id, uint32_t bytes) const {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    return s_->state == State::On && !s_->stop.load() && !s_->Zero() && !s_->blind.load() && s_->index.Holds(id, bytes);
+bool Store::Shared::Has(const Id& id, uint32_t bytes) const {
+    std::lock_guard<std::mutex> lk(mu);
+    return state == State::On && !stop.load() && !Zero() && !blind.load() && index.Holds(id, bytes);
 }
 
-void Store::Read(uint64_t ticket, const Id& id, uint32_t bytes, CheckFn check) {
+void Store::Shared::Read(uint64_t ticket, const Id& id, uint32_t bytes, CheckFn check) {
     {
-        std::lock_guard<std::mutex> lk(s_->mu);
-        if (s_->state == State::Off || s_->stop.load() || s_->Zero() || s_->blind.load()) return s_->AnswerMiss(ticket);
+        std::lock_guard<std::mutex> lk(mu);
+        if (state == State::Off || stop.load() || Zero() || blind.load()) return AnswerMiss(ticket);
         Job job;
         job.what = Job::What::Read;
         job.ticket = ticket;
         job.id = id;
         job.bytes = bytes;
         job.check = std::move(check);
-        s_->jobs.push_back(std::move(job));
+        jobs.push_back(std::move(job));
     }
-    s_->wake.notify_one();
+    wake.notify_one();
 }
 
-bool Store::TakeDone(Done& out) {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    if (s_->done.empty()) return false;
-    out = std::move(s_->done.front());
-    s_->done.pop_front();
+bool Store::Shared::TakeDone(Done& out) {
+    std::lock_guard<std::mutex> lk(mu);
+    if (done.empty()) return false;
+    out = std::move(done.front());
+    done.pop_front();
     return true;
 }
 
-void Store::Keep(const Id& id, std::vector<uint8_t> bytes) {
+void Store::Shared::Keep(const Id& id, std::vector<uint8_t> bytes) {
     bool firstDrop = false;
     {
-        std::lock_guard<std::mutex> lk(s_->mu);
-        if (s_->state == State::Off || s_->stop.load() || !s_->bound || *s_->bound == 0) return;
-        if (s_->waitingBytes + bytes.size() > s_->waitingMax) {
-            firstDrop = s_->dropped++ == 0;
+        std::lock_guard<std::mutex> lk(mu);
+        if (state == State::Off || stop.load() || !bound || *bound == 0) return;
+        if (waitingBytes + bytes.size() > waitingMax) {
+            firstDrop = dropped++ == 0;
         } else {
             Job job;
             job.what = Job::What::Write;
             job.id = id;
             job.data = std::move(bytes);
             const size_t size = job.data.size();
-            s_->jobs.push_back(std::move(job));
-            s_->waitingBytes += size;
-            ++s_->writes;
+            jobs.push_back(std::move(job));
+            waitingBytes += size;
+            ++writes;
         }
     }
-    if (firstDrop && s_->says) UE_LOGW("content_store: too much waits to be written -- not every file is kept");
-    s_->wake.notify_one();
+    if (firstDrop && says) UE_LOGW("content_store: too much waits to be written -- not every file is kept");
+    wake.notify_one();
 }
 
-void Store::Clear() {
+void Store::Shared::Clear() {
     {
-        std::lock_guard<std::mutex> lk(s_->mu);
-        if (s_->state == State::Off || s_->stop.load()) return;
-        s_->DropWaiting(true);
-        s_->QueueNext(Job::What::Clear);
+        std::lock_guard<std::mutex> lk(mu);
+        if (state == State::Off || stop.load()) return;
+        DropWaiting(true);
+        QueueNext(Job::What::Clear);
     }
-    s_->wake.notify_one();
+    wake.notify_one();
 }
 
-Now Store::Current() const {
-    std::lock_guard<std::mutex> lk(s_->mu);
+Now Store::Shared::Current() const {
+    std::lock_guard<std::mutex> lk(mu);
     Now now;
-    now.files = s_->index.Files();
-    now.bytes = s_->index.Bytes();
-    now.bound = s_->bound;
-    now.state = s_->state;
-    now.writes = s_->writes;
-    now.dropped = s_->dropped;
-    now.hashMisses = s_->hashMisses;
+    now.files = index.Files();
+    now.bytes = index.Bytes();
+    now.bound = bound;
+    now.state = state;
+    now.writes = writes;
+    now.dropped = dropped;
+    now.hashMisses = hashMisses;
     return now;
 }
 
-uint32_t Store::Revision() const {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    return s_->revision;
+uint32_t Store::Shared::Revision() const {
+    std::lock_guard<std::mutex> lk(mu);
+    return revision;
 }
 
-void Store::Stop() {
+void Store::Shared::Stop() {
     {
-        std::lock_guard<std::mutex> lk(s_->mu);
-        if (s_->stop.exchange(true)) return;
-        s_->DropWaiting(true);
-        s_->jobs.clear();
-        ++s_->revision;
+        std::lock_guard<std::mutex> lk(mu);
+        if (stop.exchange(true)) return;
+        DropWaiting(true);
+        jobs.clear();
+        ++revision;
     }
-    s_->wake.notify_all();
-    s_->idle.notify_all();
+    wake.notify_all();
+    idle.notify_all();
 }
 
-std::filesystem::path Store::KeptFile(const Id& id) const {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    if (s_->state != State::On || !s_->index.Has(id)) return {};
-    return s_->FilePath(id);
+std::filesystem::path Store::Shared::KeptFile(const Id& id) const {
+    std::lock_guard<std::mutex> lk(mu);
+    if (state != State::On || !index.Has(id)) return {};
+    return FilePath(id);
 }
 
-void Store::DevBlind(bool on) {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    s_->blind.store(on);
-    ++s_->revision;
+void Store::Shared::DevBlind(bool on) {
+    std::lock_guard<std::mutex> lk(mu);
+    blind.store(on);
+    ++revision;
 }
 
-void Store::DevSkipHash(bool on) { s_->skipHash.store(on); }
+void Store::Shared::DevSkipHash(bool on) { skipHash.store(on); }
 
-void Store::Settle() {
-    std::unique_lock<std::mutex> lk(s_->mu);
-    s_->idle.wait(lk, [this] { return s_->jobs.empty() && !s_->busy; });
+void Store::Shared::Settle() {
+    std::unique_lock<std::mutex> lk(mu);
+    idle.wait(lk, [this] { return jobs.empty() && !busy; });
 }
+
+// ---- the store itself: its thread may outlive it, so all it has is in Shared ----
+
+Store::Store(bool says, uint64_t waitingMax) : s_(std::make_shared<Shared>(says, waitingMax)) {}
+Store::~Store() { s_->Stop(); }
+
+void Store::Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash) {
+    s_->Start(modData, bytes, hash);
+}
+void Store::SetBound(std::optional<uint64_t> bytes) { s_->SetBound(bytes); }
+bool Store::Ready() const { return s_->Ready(); }
+bool Store::Has(const Id& id, uint32_t bytes) const { return s_->Has(id, bytes); }
+void Store::Read(uint64_t ticket, const Id& id, uint32_t bytes, CheckFn check) {
+    s_->Read(ticket, id, bytes, std::move(check));
+}
+bool Store::TakeDone(Done& out) { return s_->TakeDone(out); }
+void Store::Keep(const Id& id, std::vector<uint8_t> bytes) { s_->Keep(id, std::move(bytes)); }
+void Store::Clear() { s_->Clear(); }
+Now Store::Current() const { return s_->Current(); }
+uint32_t Store::Revision() const { return s_->Revision(); }
+void Store::Stop() { s_->Stop(); }
+std::filesystem::path Store::KeptFile(const Id& id) const { return s_->KeptFile(id); }
+void Store::DevBlind(bool on) { s_->DevBlind(on); }
+void Store::DevSkipHash(bool on) { s_->DevSkipHash(on); }
+void Store::Settle() { s_->Settle(); }
 
 }  // namespace coop::content_store
