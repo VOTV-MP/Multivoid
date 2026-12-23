@@ -37,7 +37,7 @@ sg::EntryReader g_entry;
 
 bool Followable(int32_t entry) {
     return entry == kEntryPress || entry == kEntryFirstResume || entry == kEntrySecondResume ||
-           entry == kEntryPowerChanged || entry == kEntryAutoPress;
+           entry == kEntryPowerChanged || entry == kEntryAutoPress || entry == kEntryHit;
 }
 
 // Hot: the graph runs every frame while a disc slides. An entry the lane does not follow costs the entry compare.
@@ -80,6 +80,10 @@ void OnPost(const sg::Call& c) {
         break;
     case kEntryPowerChanged: ++g_counts.powerChanged; break;  // a chain cut by a blackout still resumes
     case kEntryAutoPress:    ++g_counts.autoPress; break;
+    case kEntryHit:
+        ++g_counts.hit;
+        g_tracker.Hit(b.power.anim);  // read at the PRE: the hit runs nested in the game's damage entry
+        break;
     }
     if (!g_observer) return;
     Followed f;
@@ -163,6 +167,35 @@ bool RunChecks() {
         t.Press(false, true);
         t.FirstResume(true);
         check(!t.p15 && t.p315, "a press on a pending first delay is the same node: one resume ends it");
+    }
+    {
+        Tracker t;
+        t.Press(false, true);
+        t.Hit(true);
+        check(t.p15 && !t.p315 && is(t, true, false, 1, 1), "a hit in the first delay changes nothing");
+    }
+    {
+        Tracker t;
+        t.Press(false, true);
+        t.FirstResume(true);
+        t.Hit(true);
+        check(t.p15 && t.p315 && is(t, true, false, 1, kTargetUnknown),
+              "a hit in the second delay arms the first one again");
+        t.FirstResume(true);
+        check(!t.p15 && t.p315 && is(t, true, false, 1, 1), "the hit's resume leaves the second delay pending");
+        t.SecondResume();
+        check(!t.InFlight(), "one second resume then settles the chain");
+    }
+    {
+        Tracker t;
+        t.Press(false, true);
+        t.FirstResume(true);
+        t.Hit(true);
+        t.SecondResume();
+        check(t.p15 && !t.p315 && is(t, true, true, 1, 0), "a second resume ahead of the hit's leaves the hit's node");
+        t.FirstResume(true);
+        t.SecondResume();
+        check(!t.InFlight(), "its two resumes settle it");
     }
     if (pass == total) {
         UE_LOGI("laptop_power selftest: ALL PASS (%d checks)", total);

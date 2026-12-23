@@ -19,6 +19,7 @@ inline constexpr int32_t kEntrySecondResume = 315;   // the second delay ended: 
 inline constexpr int32_t kEntryAutoPress    = 769;   // BeginPlay's Delay: the game's own press (beginplayTurnOn)
 inline constexpr int32_t kEntryPress        = 2079;  // actionOptionIndex
 inline constexpr int32_t kEntryPowerChanged = 5925;  // the wall power changed
+inline constexpr int32_t kEntryHit          = 10135;  // pcHit: the game's hit on the computer
 
 // chain: 0 none, 1 in flight. target: 0 or 1, the value isOpened will hold once the pending chain has written it with
 // the power holding (settled: isOpened itself); kTargetUnknown when both nodes are pending.
@@ -34,6 +35,9 @@ struct Tracker {
     bool p315 = false;  // the second delay is pending
     // A call of the press entry. It was accepted exactly when it set `anim`; a retrigger is the same node.
     void Press(bool animBefore, bool animAfter) { if (!animBefore && animAfter) p15 = true; }
+    // The game's hit. With `anim` set it arms the first delay for a tenth of a second, also while the second one is
+    // pending: that resume then only shortens the second delay, so one write of isOpened still comes, sooner.
+    void Hit(bool animBefore) { if (animBefore) p15 = true; }
     // The first delay's resume, which starts the second one only with the power on.
     void FirstResume(bool powered) {
         p15 = false;
@@ -48,7 +52,7 @@ Level LevelOf(const Tracker& tracker, bool powered, bool isOpened);
 // followed entries; `armed` the presses that armed the first node.
 struct Counts {
     uint64_t calls = 0;
-    uint32_t press = 0, armed = 0, firstResume = 0, secondResume = 0, powerChanged = 0, autoPress = 0;
+    uint32_t press = 0, armed = 0, firstResume = 0, secondResume = 0, powerChanged = 0, autoPress = 0, hit = 0;
 };
 
 struct View {
