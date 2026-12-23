@@ -190,7 +190,7 @@ coop::commands::mute::Ports RealMutePorts() {
     p.muteOffline = &coop::moderation::mute::MuteOffline;
     p.unmute = &coop::moderation::mute::Unmute;
     p.muted = &coop::mute_list::List;
-    p.storeReadOnly = &coop::mute_list::IsReadOnly;
+    p.persisted = &coop::mute_list::Persisted;
     p.now = &coop::permissions::host::NowSeconds;
     p.hosted = &coop::moderation::HostedSessionRunning;
     p.recordNick = &RecordNick;

@@ -430,6 +430,7 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
             SuggestPlayers(activeWord, true, false, players, res.candidates);
             break;
         case ArgKind::Muted:
+            res.mutedWord = true;
             SuggestPlayers(activeWord, false, true, players, res.candidates);
             break;
         case ArgKind::Boolean:

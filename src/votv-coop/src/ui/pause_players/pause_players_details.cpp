@@ -215,7 +215,7 @@ void OnEveryoneClicked(void*, void*) {
     BandRefresh();
 }
 
-// The row's value box takes a typed number,and its commit moves the slider with SetValue, which does not broadcast: a typed volume
+// The row's value box takes a typed number, and its commit moves the slider with SetValue, which does not broadcast: a typed volume
 // would never reach the voice, so the box stays collapsed. The row shows it from beginCalc only (uicomp_settingsSlot.cpp:2246, the
 // one SetVisibility in the class: visible for variableType 0 or 2), and beginCalc is also the row's Construct, which runs when the
 // page's Slate tree is first built, after our build-time collapse. upd and the hover and commit handlers never touch the

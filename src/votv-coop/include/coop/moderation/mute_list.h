@@ -49,6 +49,7 @@ class Store {
 public:
     void Load(const std::wstring& serverDir);
     bool IsReadOnly() const { return readOnly_.load(std::memory_order_acquire); }
+    bool Persisted() const { return !IsReadOnly() && !unwritten_.load(std::memory_order_acquire); }
     bool AnyMuted() const { return count_.load(std::memory_order_relaxed) != 0; }
     bool Find(std::string_view playerId, long long nowUnix, Entry* out) const;
     bool Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix, long long untilUnix);
@@ -58,12 +59,13 @@ public:
     size_t DropEnded(long long nowUnix);
 
 private:
-    void WriteFile(const std::vector<Entry>& copy) const;
+    void WriteFile(const std::vector<Entry>& copy);
     void PublishLocked();
 
     std::mutex writeMutex_;
     std::wstring serverDir_;                  // guarded by writeMutex_
     std::atomic<bool> readOnly_{false};       // written under writeMutex_
+    std::atomic<bool> unwritten_{false};      // the last change did not reach the file; written under writeMutex_
     mutable std::mutex setMutex_;
     std::vector<Entry> set_;                  // guarded by setMutex_
     std::atomic<size_t> count_{0};            // set_.size(), written under setMutex_
@@ -76,8 +78,9 @@ private:
 // the session.
 void Load(const std::wstring& serverDir);
 
-// Any thread: the file is not being written this session (see Load).
-bool IsReadOnly();
+// Any thread: whether the set as it stands will be there after a restart. False while the store is read-only (see
+// Load), and after a change the file did not take.
+bool Persisted();
 
 // Any thread, one relaxed load: whether the set holds anybody. A caller on a hot path asks this first.
 bool AnyMuted();

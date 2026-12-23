@@ -1,8 +1,9 @@
 // coop/moderation/mute.cpp -- see coop/moderation/mute.h.
 //
-// MTA's mute is a flag on the player object, read where a line or a voice packet arrives
-// (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayer.h:103, CGame.cpp:3934). Ours is a record that
-// outlives the connection, so both gates ask the store by id.
+// MTA's mute flag stops TEXT only (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayer.h:103,
+// CConsoleCommands.cpp:357); its voice is stopped by an empty broadcast list (CPlayer.h:317, CGame.cpp:3934).
+// Ours is one mute for both, a divergence: a host who silences somebody means both, and a player cannot be
+// left half silenced. The record outlives the connection, so both gates ask the store by id.
 
 #include "coop/moderation/mute.h"
 

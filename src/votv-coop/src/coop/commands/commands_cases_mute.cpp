@@ -36,7 +36,7 @@ std::string Repeat(const char* s, int times) {
 // What the fake ports received and what they answer.
 struct MuteRec {
     bool hosted = true;
-    bool readOnly = false;
+    bool persisted = true;
     ModResult result = ModResult::Done;
     std::vector<Entry> muted;
     std::string recordNick;  // what recordNick answers
@@ -73,7 +73,7 @@ mute::Ports FakePorts() {
     p.muteOffline = &FakeMuteOffline;
     p.unmute = &FakeUnmute;
     p.muted = [] { return Rec().muted; };
-    p.storeReadOnly = [] { return Rec().readOnly; };
+    p.persisted = [] { return Rec().persisted; };
     p.now = [] { return kNow; };
     p.hosted = [] { return Rec().hosted; };
     p.recordNick = [](std::string_view) { return Rec().recordNick; };
@@ -160,7 +160,7 @@ void MuteVerbCases(Checker& check, const Registry& reg, const Caller& console, c
           "mute: a length is worded as the player's notice words it");
     {
         MuteRec set;
-        set.readOnly = true;
+        set.persisted = false;
         check(Said(Run(reg, console, "mute Cy 10m", set),
                    "Muted Cy for 10 min (for this session only: the mute file cannot be written)."),
               "mute: an unwritable mute file is said in the reply");
@@ -218,11 +218,28 @@ void UnmuteCases(Checker& check, const Registry& reg, const Caller& console, con
               Said(Run(reg, console, "unmute Cy", two), "Cy is not muted.") &&
               Said(Run(reg, console, "unmute #5", two), "Cy is not muted.") && Rec().calls == 0,
           "mute: /unmute of a player who is not muted says so");
+    check(Said(Run(reg, console, "unmute nn", two), "Unmuted Ann.") && Rec().id == Repeat("5", 32) &&
+              Said(Run(reg, console, "unmute ob", two), "Unmuted Bob.") && Rec().id == bobId &&
+              Said(Run(reg, console, "unmute ld", two), "ld is not muted.") && Rec().calls == 0,
+          "mute: /unmute takes part of a muted nick, and not of one that ended");
+    {
+        MuteRec set;
+        set.muted = {Record(Repeat("1", 32), "Bo", 0), Record(Repeat("2", 32), "Bobby", 0),
+                     Record(Repeat("3", 32), "x44444444", 0), Record(Repeat("4", 32), "Zed", 0)};
+        check(Said(Run(reg, console, "unmute Bo", set), "Unmuted Bo.") && Rec().id == Repeat("1", 32) &&
+                  Said(Run(reg, console, "unmute 44444444", set), "Unmuted Zed.") && Rec().id == Repeat("4", 32),
+              "mute: a whole nick and then the start of an id come before part of a nick");
+        check(Said(Run(reg, console, "unmute obb", set), "Unmuted Bobby.") && Rec().id == Repeat("2", 32) &&
+                  Said(Run(reg, console, "unmute b", set),
+                       "'b' names several muted players, give more of an id: Bo (11111111), Bobby (22222222)") &&
+                  Rec().calls == 0,
+              "mute: part of a nick that names two lifts neither");
+    }
     check(Said(Run(reg, bob, "unmute Bob", two), "You cannot unmute yourself.") && Rec().calls == 0,
           "mute: nobody unmutes themselves");
     {
         MuteRec set = two;
-        set.readOnly = true;
+        set.persisted = false;
         check(Said(Run(reg, console, "unmute Bob", set),
                    "Unmuted Bob (for this session only: the mute file cannot be written)."),
               "mute: an unwritable mute file is said when a mute is lifted too");
@@ -306,6 +323,10 @@ void CompletionCases(Checker& check, const Registry& reg) {
     check(Offered(*catalog, "mute ", players) == seatedOnly && Offered(*catalog, "kick ", players) == seatedOnly,
           "mute: no other argument completes a player who is away");
     check(Offered(*catalog, "unmute #", players) == "[#3]", "mute: /unmute completes a muted player's number");
+    check(CompleteCommandLine(*catalog, "unmute ", players).mutedWord &&
+              !CompleteCommandLine(*catalog, "mute ", players).mutedWord &&
+              !CompleteCommandLine(*catalog, "unm", players).mutedWord,
+          "mute: completion says when the word is a muted one");
     check(Offered(*catalog, "mute Bob ", players) == "[5m][30m][1h][1d][forever]",
           "mute: /mute completes the durations and forever");
 }

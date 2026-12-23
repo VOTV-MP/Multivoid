@@ -100,6 +100,7 @@ std::vector<uint8_t> BuildRowForSlot(int slot) {
             coop::players::Registry::Get().GetPlayerElement(static_cast<uint8_t>(slot));
         if (el && el->IsMirror()) eid = el->GetId();
     }
+    // Every peer's row carries the mute, so a card can say it; MTA keeps its flag on the server.
     const uint8_t prefs = static_cast<uint8_t>(PrefsFlagsForSlot(slot) |
                                                (row.mutedOnServer ? coop::player_prefs_wire::kRowMuted : 0));
     return BuildRosterRowPayload(static_cast<uint8_t>(slot), row.playerNo, eid,

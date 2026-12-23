@@ -265,8 +265,7 @@ void RefreshEmoji(const std::string& line, size_t caret) {
     g_emojiLen = caret - static_cast<size_t>(colon);
 }
 
-// The players completion may name: everyone seated, and on the host, which holds the mute records, the muted
-// players who are away, so /unmute can offer them.
+// The seated players completion may name.
 std::vector<coop::commands::PlayerHint> PlayersOf(const coop::roster::Snapshot& snapshot) {
     std::vector<coop::commands::PlayerHint> players;
     players.reserve(static_cast<size_t>(std::max(0, snapshot.count)));
@@ -277,7 +276,11 @@ std::vector<coop::commands::PlayerHint> PlayersOf(const coop::roster::Snapshot& 
         hint.muted = row.muted;
         players.push_back(std::move(hint));
     }
-    if (!snapshot.localIsHost) return players;
+    return players;
+}
+
+// The muted players who are away, added on the host, which holds the mute records, so /unmute can offer them.
+void AddAway(const coop::roster::Snapshot& snapshot, std::vector<coop::commands::PlayerHint>& players) {
     for (const coop::mute_list::Entry& e : coop::mute_list::List()) {
         bool seated = false;
         for (int i = 0; i < snapshot.count && !seated; ++i)
@@ -289,7 +292,6 @@ std::vector<coop::commands::PlayerHint> PlayersOf(const coop::roster::Snapshot& 
         hint.shortId = std::string(e.id).substr(0, 8);
         players.push_back(std::move(hint));
     }
-    return players;
 }
 
 void RefreshCommand(const std::string& line, size_t caret) {
@@ -314,7 +316,13 @@ void RefreshCommand(const std::string& line, size_t caret) {
     }
     coop::roster::Snapshot snapshot;
     coop::roster::GetSnapshot(snapshot);
-    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, PlayersOf(snapshot));
+    std::vector<coop::commands::PlayerHint> players = PlayersOf(snapshot);
+    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, players);
+    // The store is copied and sorted only for a word it can complete.
+    if (g_comp.mutedWord && snapshot.localIsHost) {
+        AddAway(snapshot, players);
+        g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, players);
+    }
 }
 
 }  // namespace

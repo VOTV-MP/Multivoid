@@ -23,7 +23,7 @@ public:
 
     // Whether the jam drops this frame (one with a voice in it, while the count is above zero); counts the drop.
     bool Drops(const VoiceFramePayload& frame) {
-        if (frame.opusLen == 0 || (frame.flags & kVoiceFlagStop) != 0) return false;
+        if (frame.opusLen == 0) return false;  // the stop marker: the flag alone, with audio, is no marker
         if (count_.load(std::memory_order_relaxed) <= 0) return false;
         if ((frame.flags & kVoiceFlagRadio) == 0 && !dropsAll_.load(std::memory_order_relaxed)) return false;
         dropped_.fetch_add(1, std::memory_order_relaxed);

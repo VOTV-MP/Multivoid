@@ -62,6 +62,7 @@ struct CompletionResult {
     std::string usageLine;    // e.g. "/kick <player> [reason...]"
     std::string usageDesc;    // command/verb description
     std::vector<CompletionCandidate> candidates;
+    bool mutedWord = false;   // the word is a Muted argument, which alone may name an away player
 };
 
 // Build an immutable snapshot from `reg` and the server config registry. Safe to hand to the

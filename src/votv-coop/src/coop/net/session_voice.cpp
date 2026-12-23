@@ -76,10 +76,10 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
         kVoiceFrameHeadBytes + vm.frame.opusLen > bodyLen)
         return;  // truncated/poisoned datagram
     if (cfg_.role == Role::Host && voiceJam_.Drops(vm.frame)) return;   // a jammed radio frame: neither stored nor relayed
-    // A muted player's frame is neither stored nor relayed, so the host does not hear it either. A stop marker (no
-    // voice in it) passes, as the jam's does.
-    if (cfg_.role == Role::Host && hooks_.voiceMuted &&
-        hooks_.voiceMuted(*this, peerSlot, vm.frame.opusLen == 0 || (vm.frame.flags & kVoiceFlagStop) != 0))
+    // A muted player's frame is neither stored nor relayed, so the host does not hear it either. A stop marker,
+    // a frame with no audio bytes, passes so that a receiver ends a burst it began; the stop FLAG is the sender's
+    // word and does not count. MTA relays nothing of a voice-muted player, its end packet included (CGame.cpp:3934).
+    if (cfg_.role == Role::Host && hooks_.voiceMuted && hooks_.voiceMuted(*this, peerSlot, vm.frame.opusLen == 0))
         return;
     {
         std::lock_guard<std::mutex> lk(voiceInboxMutex_);

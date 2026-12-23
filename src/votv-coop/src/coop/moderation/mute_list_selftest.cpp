@@ -139,8 +139,20 @@ bool RunBody() {
             Put(file, foreign);
             Store store;
             store.Load(scratch.wstring());
-            check(store.IsReadOnly() && !store.AnyMuted() && store.Add(kIdA, "", "", 1, 0) && Holds(file, foreign),
-                  "an unreadable file holds nobody and is never rewritten");
+            check(store.IsReadOnly() && !store.AnyMuted() && store.Add(kIdA, "", "", 1, 0) && Holds(file, foreign) &&
+                      !store.Persisted(),
+                  "an unreadable file holds nobody, is never rewritten, and what is changed is not kept");
+        }
+        {
+            Store store;
+            store.Load((scratch / L"gone").wstring());   // no such folder: the write has nowhere to go
+            check(store.Persisted() && store.Add(kIdA, "Ann", "", 1, 0) && store.Find(kIdA, 1, nullptr) &&
+                      !store.Persisted(),
+                  "a write that fails leaves the mute in memory and says it is not kept");
+            Put(file, Doc({}));
+            store.Load(scratch.wstring());
+            check(store.Persisted() && store.Add(kIdB, "Bob", "", 1, 0) && store.Persisted(),
+                  "a write that succeeds is kept");
         }
         fs::remove_all(scratch, ec);
     }

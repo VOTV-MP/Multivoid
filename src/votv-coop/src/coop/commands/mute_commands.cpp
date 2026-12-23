@@ -48,9 +48,9 @@ std::vector<Entry> Held(const Ports& p, long long now) {
     return all;
 }
 
-// What a reply that changed a mute adds while the mute file is not being written: the change lasts this session only.
+// What a reply that changed a mute adds when the file did not take the change: it lasts this session only.
 std::string SessionOnly(const Ports& p) {
-    return p.storeReadOnly() ? " (for this session only: the mute file cannot be written)" : "";
+    return p.persisted() ? "" : " (for this session only: the mute file cannot be written)";
 }
 
 std::string NameOf(const Entry& e) { return e.nick[0] != '\0' ? std::string(e.nick) : ShortId(e.id); }
@@ -137,34 +137,47 @@ void SayMuted(Context& ctx, const Ports& p) {
     SayList(ctx, "Muted: ", items);
 }
 
-// The records `word` names: by a seated player's `#<n>` or nick, or by the nick on the record; when none is
-// named so, by 8 or more characters of a muted id. `seatedName` takes the nick of a seated player the word names.
-std::vector<Entry> Matches(const Context& ctx, const std::vector<Entry>& held, const std::string& word,
-                           std::string* seatedName) {
+// The records of the players `word` names by nick: a seated player's nick or the one on the record, whole or
+// (`part`) in part; a whole word may also be a seated player's `#<n>`. `seatedName`, when given, takes the nick of
+// a seated player so named.
+std::vector<Entry> ByName(const Context& ctx, const std::vector<Entry>& held, const std::string& word, bool part,
+                          std::string* seatedName) {
     const std::u32string needle = coop::text::FoldForMatch(word);
+    const auto names = [&](std::string_view nick) {
+        if (needle.empty()) return false;  // a failed fold would match every nick that failed too
+        const std::u32string folded = coop::text::FoldForMatch(nick);
+        return part ? folded.find(needle) != std::u32string::npos : folded == needle;
+    };
     std::vector<std::string> seated;
     for (const PlayerView& v : ctx.players) {
-        const bool named = word == "#" + std::to_string(v.playerNo) ||
-                           (!needle.empty() && coop::text::FoldForMatch(v.nick) == needle);
-        if (!named) continue;
-        *seatedName = v.nick;
+        const bool numbered = !part && word == "#" + std::to_string(v.playerNo);
+        if (!numbered && !names(v.nick)) continue;
+        if (seatedName) *seatedName = v.nick;
         if (!v.playerId.empty()) seated.push_back(v.playerId);
     }
     std::vector<Entry> out;
     for (const Entry& e : held) {
         const bool bySeat = std::find(seated.begin(), seated.end(), std::string(e.id)) != seated.end();
-        // A nick that failed to fold would match every other that did.
-        if (bySeat || (!needle.empty() && coop::text::FoldForMatch(e.nick) == needle)) out.push_back(e);
+        if (bySeat || names(e.nick)) out.push_back(e);
     }
+    return out;
+}
+
+// The records `word` names, by the first of these rules that names any: a whole nick (or a `#<n>`); 8 or more
+// characters of a muted id; part of a nick, as /mute finds its player.
+std::vector<Entry> Matches(const Context& ctx, const std::vector<Entry>& held, const std::string& word,
+                           std::string* seatedName) {
+    std::vector<Entry> out = ByName(ctx, held, word, false, seatedName);
     if (!out.empty()) return out;
 
     std::string prefix = word;
     for (char& c : prefix)
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
-    if (!moderation::IsHexPrefix(prefix)) return out;
-    for (const Entry& e : held)
-        if (std::string_view(e.id).substr(0, prefix.size()) == prefix) out.push_back(e);
-    return out;
+    if (moderation::IsHexPrefix(prefix))
+        for (const Entry& e : held)
+            if (std::string_view(e.id).substr(0, prefix.size()) == prefix) out.push_back(e);
+    if (!out.empty() || word.rfind('#', 0) == 0) return out;  // a `#` word is a player number and nothing else
+    return ByName(ctx, held, word, true, nullptr);
 }
 
 Handler UnmuteHandler(const Ports& p) {

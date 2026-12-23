@@ -126,15 +126,19 @@ void Store::PublishLocked() {
 
 // Write the whole set to mutes.json. Caller holds writeMutex_ and NOT setMutex_: the set was copied under it
 // and released, so the copy order is the write order and a Find never waits on the disk.
-void Store::WriteFile(const std::vector<Entry>& copy) const {
+void Store::WriteFile(const std::vector<Entry>& copy) {
     if (IsReadOnly()) {
         UE_LOGW("mute_list: the file is read-only this session -- this change holds until the host stops");
         return;
     }
-    if (serverDir_.empty()) return;
+    if (serverDir_.empty()) {
+        unwritten_.store(true, std::memory_order_release);
+        return;
+    }
     const fs::path path = fs::path(serverDir_) / L"mutes.json";
     const atomic_file::Result r = atomic_file::Write(path, SerializeMutes(copy), atomic_file::Mode::Replace,
                                                      atomic_file::Sync::ToDisk);
+    unwritten_.store(!r.ok(), std::memory_order_release);
     if (!r.ok())
         UE_LOGE("mute_list: could not write %s (%s) -- the change holds for this session only",
                 ue_wrap::log::Text(path.wstring()).c_str(), atomic_file::Describe(r).c_str());
@@ -144,6 +148,7 @@ void Store::Load(const std::wstring& serverDir) {
     std::lock_guard<std::mutex> w(writeMutex_);
     serverDir_ = serverDir;
     readOnly_.store(false, std::memory_order_release);
+    unwritten_.store(false, std::memory_order_release);
 
     std::vector<Entry> loaded;
     if (!serverDir.empty()) {
@@ -256,7 +261,7 @@ size_t Store::DropEnded(long long nowUnix) {
 }
 
 void Load(const std::wstring& serverDir) { Session().Load(serverDir); }
-bool IsReadOnly() { return Session().IsReadOnly(); }
+bool Persisted() { return Session().Persisted(); }
 bool AnyMuted() { return Session().AnyMuted(); }
 bool Find(std::string_view playerId, long long nowUnix, Entry* out) { return Session().Find(playerId, nowUnix, out); }
 bool Add(const char* playerId, const char* nick, const char* reason, long long mutedUnix, long long untilUnix) {

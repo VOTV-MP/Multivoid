@@ -32,8 +32,8 @@ struct Ports {
     mod::ModResult (*unmute)(const char* playerId) = nullptr;
     // Every mute record, the newest first (coop::mute_list::List): an ended one may still be in it.
     std::vector<coop::mute_list::Entry> (*muted)() = nullptr;
-    // The mute file is not being written this session, so a mute or a lift holds only until the host stops.
-    bool (*storeReadOnly)() = nullptr;
+    // Whether a mute or a lift will be there after a restart; asked after the verb (coop::mute_list::Persisted).
+    bool (*persisted)() = nullptr;
     // The clock a command's duration is read against, unix seconds.
     long long (*now)() = nullptr;
     // A running hosted session: the verbs act only inside one.

@@ -144,19 +144,20 @@ A host, or a friend who holds `multivoid.mute`, can also mute from the Players p
 Two commands run it, for the host and for a friend who holds `multivoid.mute`.
 `/mute <who> [duration] [reason...]` takes a name, a number or a player id; a full 32-character id reaches a player who
 is away, which a friend may do only with `multivoid.mute.offline` and only for a player the host has seen. With no
-duration, or `forever`, the mute holds until someone lifts it. `/unmute <who>` lifts one by name, number or the first
-8 characters of the id, whether the player is here or away, and `/unmute` alone lists who is muted. Nobody can mute or
-unmute themselves, the host cannot be muted, and `multivoid.mute.exempt` protects a player from a friend
-(`coop/commands/mute_commands`).
+duration, or `forever`, the mute holds until someone lifts it. `/unmute <who>` lifts one by name or part of it, number
+or the first 8 characters of the id, whether the player is here or away; a word that names several muted players lifts
+none, and `/unmute` alone lists who is muted. Nobody can mute or unmute themselves, the host cannot be muted, and
+`multivoid.mute.exempt` protects a player from a friend (`coop/commands/mute_commands`).
 
 The mute is the host's. It is kept in the hosted server's folder as `mutes.json`, by the player's proved id and with
 its end, so leaving and joining again does not lift it and it survives a restart of the host
-(`coop/moderation/mute_list`). If that file cannot be read, it mutes nobody and the host does not rewrite it, and
-`/mute` and `/unmute` then say that what they did holds for this session only.
+(`coop/moderation/mute_list`). If that file cannot be read, it mutes nobody and the host does not rewrite it. Then, and
+when writing the file fails, `/mute` and `/unmute` say that what they did holds for this session only.
 
 Both gates are on the host and ask the store each time (`coop/moderation/mute`). A muted client's chat line is
 refused after the rate check and before the text is read, so it enters no record. The net thread drops a muted
-speaker's voice frames before they are stored or relayed; a burst's stop marker passes, since it is never decoded.
+speaker's voice frames before they are stored or relayed; a burst's stop marker, a frame with no audio, passes, so
+that a receiver ends a burst it began.
 With nobody muted the voice gate costs one atomic load a frame. While anybody is muted, a seat whose player id is
 not proved is refused by both gates.
 
