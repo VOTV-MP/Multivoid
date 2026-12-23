@@ -31,7 +31,6 @@
 #include "ue_wrap/devices/cremator.h"
 
 #include <array>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <utility>
@@ -81,7 +80,6 @@ struct Trip {
 
 std::array<Trip, coop::players::kMaxPeers> g_trips;
 int g_active = 0;
-std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_listenTried = false;
 
 // What the listeners recorded, in arrival order. Two buffers swap at the drain, so a handler that starts or ends a trip
@@ -176,11 +174,6 @@ void OnHostRun(void* cremator, bool active) {
     e.flag = active;
     e.cremator = cremator;
     Record(e);
-}
-
-coop::net::Session* HostedSession() {
-    auto* s = g_session.load(std::memory_order_acquire);
-    return (s && s->running() && s->role() == coop::net::Role::Host) ? s : nullptr;
 }
 
 // The drill's red arm: the verb never listens to the burn volume, so a player it took in is never seen to land.
@@ -463,9 +456,8 @@ Result Start(const Order& order, ReplyFn reply, LogFn log) {
     return Result::Started;
 }
 
-void Install(coop::net::Session* session) {
+void Install() {
     UE_ASSERT_GAME_THREAD("moderation::cremate::Install");
-    g_session.store(session, std::memory_order_release);
     coop::puppet_events::AddLifeListener(&OnLife);
     coop::puppet_events::AddPoseListener(&OnPose);
     coop::cremator_state::AddHostRunListener(&OnHostRun);

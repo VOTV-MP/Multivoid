@@ -334,7 +334,7 @@ void Install(coop::net::Session& session) {
     coop::chat_sync::Install(&session);  // T-chat (the ui/chat/chat_bar send path)
     coop::ping::Install(&session);       // the marks a player sets on the world
     coop::command_sync::Install(&session);  // the chat input's `/` route: the host's own line, a client's request
-    coop::moderation::cremate::Install(&session);  // /cremate: the session its order goes through, the pose, burn-volume and lever listeners
+    coop::moderation::cremate::Install();  // /cremate: the pose, burn-volume and lever listeners
     coop::puppet_events::RunSelftest();  // the life edges' truth table on pinned poses (un-gated, pure)
     coop::stat_orders::Install(&session);  // an admin's orders and queries of a player's stats: the session they are sent through
     coop::local_body::Install(&session);  // skins: local first-person body + SkinChange announce

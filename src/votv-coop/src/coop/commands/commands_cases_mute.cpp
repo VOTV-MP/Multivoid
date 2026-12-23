@@ -222,6 +222,13 @@ void UnmuteCases(Checker& check, const Registry& reg, const Caller& console, con
           "mute: nobody unmutes themselves");
     {
         MuteRec set = two;
+        set.readOnly = true;
+        check(Said(Run(reg, console, "unmute Bob", set),
+                   "Unmuted Bob (for this session only: the mute file cannot be written)."),
+              "mute: an unwritable mute file is said when a mute is lifted too");
+    }
+    {
+        MuteRec set = two;
         set.result = ModResult::NotMuted;
         check(Said(Run(reg, console, "unmute Bob", set), "Bob is not muted."), "mute: /unmute answers NotMuted");
     }

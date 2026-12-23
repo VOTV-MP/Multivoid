@@ -57,9 +57,9 @@ enum class Result : uint8_t {
 // when the trip ends in the kick (null records nothing).
 Result Start(const Order& order, ReplyFn reply, LogFn log);
 
-// Takes the session the order is sent through and registers the listeners (the pose receive's life edge and fresh pose,
-// the burn volume's begin-overlap, the host's lever run), once per session start. Game thread.
-void Install(coop::net::Session* session);
+// Registers the listeners (the pose receive's life edge and fresh pose, the burn volume's begin-overlap, the host's
+// lever run), once per session start. Game thread.
+void Install();
 
 // Retries the begin-overlap watch until it is registered, ends a trip whose cremator is gone, then drains what the
 // listeners recorded and moves each trip. Game thread, once per pump tick.

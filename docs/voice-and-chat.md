@@ -148,7 +148,7 @@ unmute themselves, the host cannot be muted, and `multivoid.mute.exempt` protect
 The mute is the host's. It is kept in the hosted server's folder as `mutes.json`, by the player's proved id and with
 its end, so leaving and joining again does not lift it and it survives a restart of the host
 (`coop/moderation/mute_list`). If that file cannot be read, it mutes nobody and the host does not rewrite it, and
-`/mute` then says that its mute holds for this session only.
+`/mute` and `/unmute` then say that what they did holds for this session only.
 
 Both gates are on the host and ask the store each time (`coop/moderation/mute`). A muted client's chat line is
 refused after the rate check and before the text is read, so it enters no record. The net thread drops a muted

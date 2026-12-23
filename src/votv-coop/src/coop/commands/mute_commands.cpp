@@ -48,6 +48,11 @@ std::vector<Entry> Held(const Ports& p, long long now) {
     return all;
 }
 
+// What a reply that changed a mute adds while the mute file is not being written: the change lasts this session only.
+std::string SessionOnly(const Ports& p) {
+    return p.storeReadOnly() ? " (for this session only: the mute file cannot be written)" : "";
+}
+
 std::string NameOf(const Entry& e) { return e.nick[0] != '\0' ? std::string(e.nick) : ShortId(e.id); }
 
 // "Bob (1a2b3c4d)"; a record with no nick is its short id alone.
@@ -99,11 +104,10 @@ Handler MuteHandler(const Ports& p) {
                                          : p.mute(moderation::TokenOf(*v), until, reason.c_str());
         switch (r) {
             case ModResult::Done: {
-                std::string line = "Muted " + who +
-                                   (until == 0 ? std::string(" until someone lifts it")
-                                               : " for " + SpanWords(until - p.now()));
-                if (p.storeReadOnly()) line += " (for this session only: the mute file cannot be written)";
-                ctx.Reply(line + ".");
+                const std::string line = "Muted " + who +
+                                         (until == 0 ? std::string(" until someone lifts it")
+                                                     : " for " + SpanWords(until - p.now()));
+                ctx.Reply(line + SessionOnly(p) + ".");
                 moderation::NotifyOthers(p.notify, ctx, "muted", who, reason);
                 // The command line that does the same: the end as its epoch second.
                 std::string record = "/mute " + IdOrUnproved(id) + " " +
@@ -187,7 +191,7 @@ Handler UnmuteHandler(const Ports& p) {
         const ModResult r = p.unmute(id.c_str());
         switch (r) {
             case ModResult::Done:
-                ctx.Reply("Unmuted " + who + ".");
+                ctx.Reply("Unmuted " + who + SessionOnly(p) + ".");
                 moderation::Record(p.log, ctx, id, e.nick, "/unmute " + id);
                 break;
             case ModResult::NotMuted: ctx.Reply(who + " is not muted."); break;
