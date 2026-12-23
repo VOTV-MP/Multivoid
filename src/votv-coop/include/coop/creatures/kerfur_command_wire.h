@@ -4,11 +4,11 @@
 // A command is one chunked blob (blob_chunks, its sequence the command's requestId): the 12-byte
 // KerfurCommandPayload head, then iff head.flags bit 0 is set
 //   `[u16 n][n bytes]`   one prop record in coop/props/prop_record_wire's form: the floppy disc the client holds, for a
-//                        get_reports and for no other command
+//                        get_reports, or the item, for a take_object, and for no other command
 // A bare command is a blob of the head alone: every command takes one path.
 //
 // HOSTILE-INPUT CONTRACT: the peer is not trusted. A blob past kMaxBlobBytes is refused when it completes, before any
-// parse; the head's pad bytes and the flag bits no build sets must be zero; a record on any command but get_reports,
+// parse; the head's pad bytes and the flag bits no build sets must be zero; a record on any command but those two,
 // a record that does not fill the blob exactly, and any byte after the head of a command that carries none are
 // Malformed. The record's own bounds are prop_record_wire's.
 
@@ -38,11 +38,11 @@ inline constexpr size_t kMaxChunks = (kMaxBlobBytes + kChunkBytes - 1) / kChunkB
 struct Request {
     coop::net::KerfurCommandPayload head{};
     bool hasRecord = false;                      // head.flags bit 0, parsed
-    ue_wrap::save_record::SaveRecord record{};   // the held disc, when hasRecord
+    ue_wrap::save_record::SaveRecord record{};   // the held item, when hasRecord
 };
 
 // The blob of `r`: the head with its flag set from `hasRecord`, then the record. Empty when the record is past its cap
-// or a record rides a command that is not get_reports: a blob the parser would refuse is never built.
+// or a record rides a command that takes none: a blob the parser would refuse is never built.
 std::vector<uint8_t> Pack(const Request& r);
 
 // Ok, or Malformed with `why` naming the first check that failed. `out` is overwritten.

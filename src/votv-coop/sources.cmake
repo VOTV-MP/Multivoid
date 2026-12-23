@@ -97,6 +97,8 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/turbine_sync.cpp
     src/coop/interactables/woodchipper_sync.cpp
     src/coop/creatures/kerfur_dress_sync.cpp
+    src/coop/creatures/kerfur_hold_sync.cpp
+    src/coop/creatures/kerfur_object_carry.cpp
     src/coop/props/chip_scrap_sync.cpp
     src/coop/interactables/generator_sync.cpp
     src/coop/interactables/woodchipper_gate.cpp

@@ -10,7 +10,7 @@
 // its requester_feedback scope, so its hint, gloss or sound goes to that client, and a command refused before it runs,
 // or waiting, is answered to it (kerfur_command_answer). A get_reports reads the hand, which the host cannot see for a
 // client: the press carries the held disc's record (kerfur_command_wire) and the host runs the verb with a copy of it in
-// the puppet's hand (coop/player/hand_carry). turn_off stays in kerfur_convert. Page: docs/npcs-and-kerfur.md.
+// the puppet's hand (coop/player/hand_carry); a take_object does the same with any item (kerfur_object_carry). turn_off stays in kerfur_convert. Page: docs/npcs-and-kerfur.md.
 //
 // Principle 7: gameplay/network module; engine access through ue_wrap/kerfur and game_thread only.
 
@@ -42,12 +42,13 @@ enum class Command : uint8_t {
     FixServers = 3,
     GetReports = 4,
     FixTransformers = 5,
+    TakeObject = 6,   // changes no State: hands the Omega a thing or takes it back (kerfur_object_carry); a client's only
     Invalid = 0xFF,
 };
 
 // Map a radial actionName verb string, without regard to case (the radial and a reflected call differ), to a relayed
 // Command (Invalid if it is not one we relay -- the seat then lets that dispatch run). turn_off maps to Invalid here
-// (handled by kerfur_convert); take_object/equipment/pat are Invalid (per-player / UI / montage, out of scope).
+// (handled by kerfur_convert); equipment/pat are Invalid (UI / montage, kerfur_dress_sync's).
 Command CommandFromActionName(const std::wstring& name);
 
 // Record a menu verb and cancel its local dispatch. One seam calls it: the actionName watch in

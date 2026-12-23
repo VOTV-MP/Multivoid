@@ -56,6 +56,7 @@
 #include "coop/world/sirenpost_sync.h"
 #include "coop/world/wanderer_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
+#include "coop/creatures/kerfur_hold_sync.h"
 #include "coop/interactables/generator_sync.h"
 #include "coop/props/printer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
@@ -222,6 +223,7 @@ void ConnectReplayForSlot(int slot) {
     coop::building_snapshot::SendPiecesToSlot(slot);  // and every piece with a row goes to the joiner, then the replay's end: held behind the prop snapshot's spawns
     coop::npc_sync::QueueConnectBroadcastForSlot(slot);  // existing NPCs -> joiner
     coop::kerfur_dress_sync::SendJoin(slot);  // and every Omega's outfit, dressed or not: its copies are told by eid first, and a copy not bound yet holds the word
+    coop::kerfur_hold_sync::SendJoin(slot);  // and what each carries: its prop went with the prop snapshot
     coop::world_actor_sync::QueueConnectBroadcastForSlot(slot);  // existing event WorldActors -> joiner
     coop::balance_sync::SendCurrentToSlot(slot);  // host's current balance
     coop::upgrade_sync::SendCurrentToSlot(slot);  // and the upgrade levels: the joiner's save was taken at the handshake

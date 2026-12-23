@@ -3,6 +3,8 @@
 #include "coop/creatures/kerfur_command_answer.h"
 
 #include "coop/creatures/kerfur_command.h"
+#include "coop/creatures/kerfur_object_carry.h"
+#include "coop/element/registry.h"
 #include "coop/player/hand_carry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -44,7 +46,7 @@ std::vector<Held> g_held;
 
 struct Counts {
     uint64_t refusedSent = 0, waitsSent = 0, refusedShown = 0, waitsShown = 0, local = 0, foreign = 0, lost = 0;
-    uint64_t consumedSent = 0, consumed = 0, consumeMiss = 0;
+    uint64_t consumedSent = 0, consumed = 0, consumeMiss = 0, returnedSent = 0;
 };
 Counts g_counts;
 
@@ -87,12 +89,14 @@ bool ShowLine(const char* line, std::wstring& text) {
 }
 
 // True when the answer was accepted, or none was owed (no id, not a client's slot); false when the link refused it.
-bool Send(coop::net::Session* session, uint8_t slot, uint32_t requestId, uint8_t result, uint8_t reason) {
+bool Send(coop::net::Session* session, uint8_t slot, uint32_t requestId, uint8_t result, uint8_t reason,
+          uint32_t propEid = 0) {
     if (!session || requestId == 0 || slot == 0 || slot >= coop::net::kMaxPeers) return true;
     KerfurCommandAnswerPayload p{};
     p.requestId = requestId;
     p.result = result;
     p.reason = reason;
+    p.propEid = propEid;
     if (!session->connected() ||
         !session->SendReliableToSlot(slot, coop::net::ReliableKind::KerfurCommandAnswer, &p,
                                      static_cast<int>(sizeof(p)))) {
@@ -100,14 +104,18 @@ bool Send(coop::net::Session* session, uint8_t slot, uint32_t requestId, uint8_t
     }
     const uint64_t n = result == KA::kResultWaits          ? ++g_counts.waitsSent
                        : result == KA::kResultConsumedHeld ? ++g_counts.consumedSent
+                       : result == KA::kResultReturned     ? ++g_counts.returnedSent
                                                            : ++g_counts.refusedSent;
     if (n > kLinesPerKind) return true;
     if (result == KA::kResultWaits)
         UE_LOGI("kerfur_command_answer: HOST told slot %u its command #%u waits", static_cast<unsigned>(slot),
                 requestId);
     else if (result == KA::kResultConsumedHeld)
-        UE_LOGI("kerfur_command_answer: HOST told slot %u its command #%u took the disc it carried",
+        UE_LOGI("kerfur_command_answer: HOST told slot %u its command #%u took the item it carried",
                 static_cast<unsigned>(slot), requestId);
+    else if (result == KA::kResultReturned)
+        UE_LOGI("kerfur_command_answer: HOST told slot %u its command #%u gave back eid=%u", static_cast<unsigned>(slot),
+                requestId, propEid);
     else
         UE_LOGI("kerfur_command_answer: HOST told slot %u its command #%u is refused: %s", static_cast<unsigned>(slot),
                 requestId, ReasonName(reason));
@@ -148,6 +156,10 @@ void SendConsumed(coop::net::Session* session, uint8_t slot, uint32_t requestId)
             static_cast<unsigned>(slot), requestId);
 }
 
+void SendReturned(coop::net::Session* session, uint8_t slot, uint32_t requestId, uint32_t propEid) {
+    if (!Send(session, slot, requestId, KA::kResultReturned, 0, propEid)) ++g_counts.lost;
+}
+
 void TickOwed(coop::net::Session* session) {
     for (size_t i = 0; i < g_owed.size();) {
         const OwedConsumed o = g_owed[i];
@@ -186,12 +198,19 @@ void ShowLocal(uint8_t reason) {
 void OnAnswer(const KerfurCommandAnswerPayload& p) {
     const auto held = std::find_if(g_held.begin(), g_held.end(), [&](const Held& h) { return h.id == p.requestId; });
     const bool consumedHeld = p.result == KA::kResultConsumedHeld && p.reason == 0;
+    const bool returned = p.result == KA::kResultReturned && p.reason == 0 &&
+                          coop::element::Registry::IsAllowedHostAllocatedEid(static_cast<coop::element::ElementId>(p.propEid));
     const char* line = LineFor(p.result, p.reason);
-    if (held == g_held.end() || (!line && !consumedHeld)) {
+    if (held == g_held.end() || (!line && !consumedHeld && !returned)) {
         ++g_counts.foreign;
         UE_LOGW("kerfur_command_answer: the host's answer for command #%u (result %u, reason %u) names no command sent "
                 "here, or a value this build does not send -- dropped", p.requestId, static_cast<unsigned>(p.result),
                 static_cast<unsigned>(p.reason));
+        return;
+    }
+    if (returned) {   // whatever this command pledged stays in the hand: the Omega's hands were full
+        g_held.erase(held);
+        coop::kerfur_object_carry::OnReturned(p.propEid);
         return;
     }
     if (consumedHeld) {

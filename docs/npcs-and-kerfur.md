@@ -178,7 +178,20 @@ inside the requester's scope). A command the host refuses before running it, or 
 `KerfurCommandAnswer` (`coop/creatures/kerfur_command_answer`), worded there in the player's language. A player's pick, and a
 drill's reflected call, are caught at one seat, the script gate's watch on the Omega's `actionName`
 (`coop/creatures/kerfur_command_seat`): a client cancels a relayed
-verb there and asks the host, the host hands the kerfur back to its own player there. At a join a save-loaded kerfur prop is adopted by class and
+verb there and asks the host, the host hands the kerfur back to its own player there.
+
+What an Omega carries is the host's. A client's take-object is a command like the others and carries the record of the
+item in its hand (`coop/creatures/kerfur_object_carry`). When the Omega's hands are empty the host runs the game's own
+verb on a copy of that item in the puppet's hand and answers that it was taken, on which the client's own item ends. When
+they are full the host runs the game's `dropObject`, which makes the carried thing an ordinary prop again, and, once it lies at rest,
+answers with that prop's id; the client pockets it through the pocket's own ask, so a full inventory leaves it at the Omega's feet. The
+host's own press runs where it was picked. After each change of the hold the host names the carried prop and its place on
+`grabPivot` to every client (`KerfurHoldState`, `coop/creatures/kerfur_hold_sync`), and each hangs its copy of the prop on
+its copy of the Omega, raises the arms and keeps the pivot between the hands, which the Omega's own tick does and a copy's,
+being off, does not. A word whose Omega or prop has no copy yet waits for the bind. `[V]`
+(`kerfur_hold_drill`: a disc given to the Omega hangs on both peers' copies and comes back to the client's inventory).
+
+At a join a save-loaded kerfur prop is adopted by class and
 nearest pose once the load tail settles (`coop/creatures/kerfur_prop_adoption`), and a kerfur
 that was off in the save but on by the time the joiner is ready has its stale off-prop retired by
 an id the character's spawn carries (`coop/creatures/kerfur_reconcile`). The robot's thirty skins
@@ -257,7 +270,8 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `DingusReport` | a client to the host | the save key of a dingus the client's own `touch` found; the host judges the sender and the key |
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
-| `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
+| `KerfurHoldState` | the host to all and to a joiner | the prop an Omega carries, or none, and where it sits on the Omega's `grabPivot` |
+| `KerfurCommandAnswer` | the host to the requester | the id of the prop a take-object made the Omega let go of, or the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
 
 ## Late join
 
@@ -266,14 +280,14 @@ adopts the save-loaded twins by class and creates the rest. A kerfur prop is ado
 and pose after the load tail settles; a kerfur turned on during the window arrives as a character
 whose spawn names the off-prop to retire. The roach infestation is re-sent as pages. A stalker
 that another peer owns keeps announcing itself, so a joiner picks it up on its next keepalive. A
-wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge.
+wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge, and then what each Omega carries.
 
 ## Known limits
 
 | Limit | Evidence |
 |---|---|
-| The Omega's take-object, kill and sit-on-the-ATV verbs are not synced; its outfit and pat are (`kerfur_dress_sync`) | `[V]` `coop/creatures/kerfur_command`, the verb table |
-| The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories and carried object likewise | `[V]` no lane under `coop/creatures` carries them |
+| The Omega's kill verb is not synced; its outfit and pat are (`kerfur_dress_sync`), and what it carries (`kerfur_hold_sync`) | `[V]` `coop/creatures/kerfur_command`, the verb table |
+| The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories likewise | `[V]` no lane under `coop/creatures` carries them |
 | The Anomalous entities still each machine's own or the host's alone: the basalt pillars (`hexpillar_C`, minted in each pillar's tick), the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap), Wolfgang (`centipedeHead_C`, the cave spawner's `cencipede`) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the first four reached no client |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
 | The conversion is detected by a poll, five times a second, not at the verb | `[V]` `coop/creatures/kerfur_convert`; the lane reads the result rather than the call, because a peer's own conversion has already happened by the time any watch of ours runs |
@@ -294,7 +308,7 @@ wisp in flight is transient and owes nothing. Every Omega's outfit is sent to th
 | the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror`, `coop/player/ragdoll_gate` |
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill`) |
 | roaches | `coop/creatures/roach_sync` |
-| the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress` |
+| the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/creatures/kerfur_hold_sync` and `coop/creatures/kerfur_object_carry` with `ue_wrap/actors/kerfur_hold` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/kerfur_convert_drill` (a client turns a kerfur off and on beside a disc of its own), `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join) and `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) |

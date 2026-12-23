@@ -20,6 +20,12 @@ constexpr std::chrono::seconds kSweepEvery{1};
 coop::blob_chunks::Assembler g_asm;
 std::chrono::steady_clock::time_point g_nextSweep{};
 
+// The two verbs that read the presser's hand.
+bool TakesRecord(uint8_t command) {
+    using coop::kerfur_command::Command;
+    return command == static_cast<uint8_t>(Command::GetReports) || command == static_cast<uint8_t>(Command::TakeObject);
+}
+
 bool Fail(const char** why, const char* text) {
     if (why) *why = text;
     return false;
@@ -28,7 +34,7 @@ bool Fail(const char** why, const char* text) {
 }  // namespace
 
 std::vector<uint8_t> Pack(const Request& r) {
-    if (r.hasRecord && r.head.command != static_cast<uint8_t>(coop::kerfur_command::Command::GetReports)) return {};
+    if (r.hasRecord && !TakesRecord(r.head.command)) return {};
     coop::net::KerfurCommandPayload head = r.head;
     head.flags = r.hasRecord ? kFlagRecord : 0;
     head._pad[0] = head._pad[1] = 0;
@@ -62,7 +68,7 @@ Parse ParseBlob(const std::vector<uint8_t>& blob, Request& out, const char** why
         }
         return Parse::Ok;
     }
-    if (out.head.command != static_cast<uint8_t>(coop::kerfur_command::Command::GetReports)) {
+    if (!TakesRecord(out.head.command)) {
         Fail(why, "a record on a command that takes none");
         return Parse::Malformed;
     }

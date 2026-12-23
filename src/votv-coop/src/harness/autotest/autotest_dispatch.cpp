@@ -19,6 +19,7 @@
 #include "coop/dev/bulk_record_drill.h"
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
+#include "coop/dev/kerfur_hold_drill.h"
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
@@ -305,6 +306,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfRow(coop::config_registry::rows::drive_deny_drill, "drive deny drill", &coop::dev::drive_deny_drill::Thread, role);
     // The roach lane's client-side effects: the roaches a client's cap lets it take, and its burger look.
     SpawnIfEnum(coop::config_registry::rows::roach_drill, "roach drill", &coop::dev::roach_drill::Thread, role);
+    // What an Omega carries: a client's item given to it, seen on the client's copy, and taken back.
+    SpawnIfEnum(coop::config_registry::rows::kerfur_hold_drill, "kerfur hold drill", &coop::dev::kerfur_hold_drill::Thread, role);
     // The a1 drill: the main effects of the script gate's loop naming, the fog's noise, the skin lines' switches and the
     // refused trip to a sub-level.
     SpawnIfEnum(coop::config_registry::rows::a1_drill, "a1 drill", &coop::dev::a1_drill::Thread, role);

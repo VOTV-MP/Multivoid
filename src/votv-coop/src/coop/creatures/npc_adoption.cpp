@@ -9,6 +9,7 @@
 #include "coop/element/identity_create.h"   // the single NPC mirror create funnel (Inc A)
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/creatures/kerfur_hold_sync.h"  // OnMirrorBound: what the host said the Omega carries
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound: an Omega's outfit the host said before the bind
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/npc_mirror_brain.h"  // PrepareBirth / SetUpPresentation: a parked family's twin has its brain off
@@ -100,6 +101,7 @@ bool BindAsMirror(uint32_t eid, void* obj, const std::wstring& classW) {
     // An adopted twin is never hidden: a ride the stamp stored before this bind is applied now.
     coop::npc_ride::OnMirrorBound(static_cast<coop::element::ElementId>(eid));
     coop::kerfur_dress_sync::OnMirrorBound(static_cast<uint32_t>(eid));   // an Omega's outfit the host said before this bind
+    coop::kerfur_hold_sync::OnMirrorBound(static_cast<uint32_t>(eid));    // and what it carries
     return true;
 }
 

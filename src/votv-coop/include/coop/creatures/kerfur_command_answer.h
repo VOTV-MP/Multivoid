@@ -10,7 +10,7 @@
 // kerfur_command; a flood is answered once a streak. The client keeps the ids it sent that have no answer yet, a few,
 // and drops an answer that names none of them. A get_reports that carried the client's held disc and took it is answered
 // the same way (consumed-held), on which the client destroys the disc it pledged (coop/player/hand_carry), and the pledge
-// is kept with the id.
+// is kept with the id. A take_object is answered so too, or with the prop the Omega let go of (kerfur_object_carry).
 //
 // Principle 7: gameplay/network module; engine access through ue_wrap/world only. Page: docs/npcs-and-kerfur.md.
 
@@ -48,6 +48,8 @@ void SendWaits(coop::net::Session* session, uint8_t slot, uint32_t requestId);
 // the only thing that makes the client let go of its disc once the Omega holds it. Game thread.
 void SendConsumed(coop::net::Session* session, uint8_t slot, uint32_t requestId);
 void TickOwed(coop::net::Session* session);
+// HOST: tell `slot` its take_object made the Omega let go of `propEid`. One that is lost leaves the prop in the world. Game thread.
+void SendReturned(coop::net::Session* session, uint8_t slot, uint32_t requestId, uint32_t propEid);
 void OnPeerGone(uint8_t slot);
 
 // CLIENT: the host's answer: shown as a hint in the player's language when it names a command sent here, else dropped

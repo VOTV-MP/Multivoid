@@ -1,7 +1,8 @@
 // coop/dispatch/event_dispatch_kerfur_command.cpp -- a client's radial command for a kerfur and the host's answer:
 // KerfurCommand (client to host, handed to coop::kerfur_command) and KerfurCommandAnswer (host to the requester,
 // handed to coop::kerfur_command_answer), and an Omega's outfit and pat: KerfurDressState (host to every client) and
-// KerfurDressIntent (a client's pat, to the host), both handed to coop::kerfur_dress_sync. Each case validates at the trust boundary. The switch below is the
+// KerfurDressIntent (a client's pat, to the host), both handed to coop::kerfur_dress_sync, and KerfurHoldState (what an
+// Omega carries, host to every client), handed to coop::kerfur_hold_sync. Each case validates at the trust boundary. The switch below is the
 // family's membership declaration; nothing re-lists it. Family contract per coop/dispatch/event_dispatch.h: returns
 // true iff msg.kind is in this family.
 
@@ -10,6 +11,7 @@
 #include "coop/creatures/kerfur_command.h"
 #include "coop/creatures/kerfur_command_answer.h"
 #include "coop/creatures/kerfur_dress_sync.h"
+#include "coop/creatures/kerfur_hold_sync.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -86,6 +88,22 @@ bool HandleKerfurCommandEvent(net::Session& session,
         }
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::kerfur_dress_sync::OnPatAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::KerfurHoldState: {
+        // HOST->CLIENT: what an Omega carries. Never relayed. coop::kerfur_hold_sync.
+        net::KerfurHoldStatePayload p{};
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: KerfurHoldState dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (!coop::kerfur_hold_sync::WellFormed(p)) {
+            UE_LOGW("event_feed: KerfurHoldState malformed (omega %u, prop %u) -- dropping", p.elementId, p.heldId);
+            break;
+        }
+        coop::kerfur_hold_sync::OnState(p);
         break;
     }
     default:

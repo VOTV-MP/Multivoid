@@ -231,6 +231,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::WoodchipperState:
     case ReliableKind::FloodState:
     case ReliableKind::KerfurDressState:
+    case ReliableKind::KerfurHoldState:
     case ReliableKind::GeneratorState:
     case ReliableKind::PrintReply:
     case ReliableKind::PrintedState:

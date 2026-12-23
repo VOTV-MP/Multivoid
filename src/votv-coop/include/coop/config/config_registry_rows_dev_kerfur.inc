@@ -31,6 +31,14 @@ CFG_FLAG(kerfur_serve_drill, "kerfur_serve_drill", "dev", false, "VOTVCOOP_KERFU
     "follow, and the Omega must settle by it in the follow state (the client's 'leg A' line); then the client "
     "commands idle, the host runs the kill verb, and the murderous Omega must go for the host. The drill ends "
     "on 'rig: VERDICT kerfur-serve PASS|FAIL|INVALID' (INVALID is a step that could not run).")
+CFG_ENUM(kerfur_hold_drill, "kerfur_hold_drill", "dev", "off", "off|on|stay", "VOTVCOOP_KERFUR_HOLD_DRILL",
+    "Drill, what an Omega carries; set on the host and ONE client, and VOTVCOOP_CAN_DIR on both. The host spawns an Omega beside "
+    "the client, which gives it the disc in its hand: the host's Omega must carry it, the client must see it hang on its copy "
+    "and have an empty hand. Then the client takes it back, and must have it in its inventory while the host has it nowhere. "
+    "stay -- ends after the give, so a joiner finds the Omega carrying. Ends on 'rig: VERDICT kerfur-hold'.")
+CFG_ENUM(kerfur_hold_red, "kerfur_hold_red", "dev", "off", "off|word|pocket", "VOTVCOOP_KERFUR_HOLD_RED",
+    "Developer red arm of the hold drill: never set. word -- the host sends no client what an Omega carries. pocket -- the "
+    "client leaves a returned prop in the world. The drill must FAIL; kerfur_command_gate_off on the client is its third red.")
 CFG_FLAG(kerfur_command_gate_off, "kerfur_command_gate_off", "dev", false, "VOTVCOOP_KERFUR_COMMAND_GATE_OFF",
     "Developer red arm: never set. On a client the seat on the Omega's actionName runs every action, so a "
     "relayed radial command (follow, idle, patrol, fix servers, get reports, fix transformers) runs on the client's "
