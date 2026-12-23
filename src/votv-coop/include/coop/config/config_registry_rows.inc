@@ -430,7 +430,7 @@ CFG_STRING(settings_told, "settings_told", "ui", "", nullptr, false,
 CFG_SCOPE(settings_told, Machine)
 CFG_FILE_ONLY(settings_told, "the mod writes it itself")
 CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
-    "The keys bound to events in the Events cheat pane, written by its Bind buttons: name=vk or name=mods:vk items "
+    "The keys bound to events in the Tools window (Events), written by its Bind buttons: name=vk or name=mods:vk items "
     "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
     "characters, an item past 96, an unknown event, F1, a bare modifier, or a key two events claim is ignored, and a key "
     "the game binds itself or one of Multivoid's own (the menu, chat and voice keys) is "

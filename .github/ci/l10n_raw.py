@@ -13,7 +13,7 @@ the files of src/votv-coop as tokens (l10n_pot.py's lexer) and flags a literal t
   fmt     an l10n::Fmt or l10n::FmtSpan whose FORMAT is a literal, not an l10n::T: a composed line nobody can
           translate; over the same folders as feed
 
-The F1 menu's ImGui rule (the `imgui` surface of the allowlist) is measured by a separate scan and not gated here: F1
+The ImGui rule (the `imgui` surface of the allowlist) is measured by a separate scan and not gated here: ImGui
 retires to native screens and takes no new ImGui surface.
 
 A hit is evidence: a literal that reaches a sink through a variable, or sits in a narrow static table without

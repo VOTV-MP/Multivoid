@@ -10,6 +10,7 @@
 #include "ue_wrap/engine/world_identity.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/host_tools/host_tools_window.h"
+#include "ui/imgui_overlay.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_surface.h"
 #include "ui/overlay_hotkeys.h"
@@ -35,7 +36,8 @@ bool        g_skipDialog = false;
 // (ui/server_browser_surface), so what keeps that line away keeps F1 away, except the player's setting that hides it.
 const char* MainMenu() {
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
-    if (!menu || !coop::multiplayer_menu::IsInjectedInto(menu)) return "nothing: not the main menu";
+    if (!menu) return "nothing: no menu stands yet";
+    if (!coop::multiplayer_menu::IsInjectedInto(menu)) return "nothing: not the main menu, or our part of it is not in yet";
     if (coop::join_progress::Active()) return "nothing: a join is in progress";
     if (const char* blocker = ue_wrap::ui_menu::MainPageBlocker(menu)) {
         UE_LOGI("menu_key: the main menu is not bare: %s", blocker);
@@ -47,7 +49,8 @@ const char* MainMenu() {
 
 // What F1 does with no window of ours to close, in words for the log.
 const char* Outside() {
-    if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))
+    if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp() ||
+                          ui::imgui_overlay::HoldsInput()))   // the developer menu is a window of the mod too
         return kAnswerDialog;
     if (ui::pause_menu_state::IsPauseMenuOpen()) return kAnswerPause;
     switch (WI::CurrentWorldKind()) {

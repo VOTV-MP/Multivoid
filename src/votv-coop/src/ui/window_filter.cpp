@@ -180,6 +180,7 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
         return true;
     }
     if (ui::menu_key::OnWindowMessage(msg, wParam, lParam, g_drillForeground.load())) {
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::overlay_hotkeys::Name(ui::overlay_hotkeys::Function::Menu));
         result = 0;
         return true;
     }
