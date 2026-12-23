@@ -3,6 +3,7 @@
 #include "harness/pump.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/ping.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
@@ -147,6 +148,7 @@ void TickFrameTail() {
     ue_wrap::class_resolve::Tick();
     coop::element::class_load_wait::Tick();
     // Self-clearing and cheap when idle: an empty nameplate snapshot takes the plates down at the menu.
+    coop::ping::Update();   // before the plates, so the ui reads this tick's marks
     coop::nameplate::Update();
     ui::nameplate_widget::Tick();   // the plates on the viewport follow the snapshot just published
     ui::net_stats_panel::Tick(g_session.load(std::memory_order_acquire));   // the network stats lines, when something moved

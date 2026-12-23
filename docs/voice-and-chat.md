@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Text chat and proximity voice: who commits a chat line and why it is the host, what a joiner
-gets of the conversation it missed, the bubbles and the feed, and how voice rides the same
-connection as everything else.
+Text chat, pings and proximity voice: who commits a chat line and why it is the host, what a
+joiner gets of the conversation it missed, the bubbles and the feed, a player's ping of a spot,
+and how voice rides the same connection as everything else.
 
 ## How it works
 
@@ -40,6 +40,18 @@ peer's, so `coop/comms/chat_rich` reads tags and emotes only in the first 160 by
 segments, and the chat animates at most 96 characters a step, thirty steps a second, across its lines. A failed load
 of the emoji table is tried again after a second, and after three attempts emoji stay off for the run. The bar offers
 the emoji as a list after `:` and as a picker button beside the field.
+
+### Pings
+
+A ping marks a spot for every player for four seconds (`coop/comms/ping`). The pinging peer traces its view ray from the
+camera to its first hit on the world, a prop or another player, leaving its own body, what it holds and the vehicle it
+sits in out of the way; a miss pings nothing, and the map's invisible bounds (`borders_C`) count as a miss. A client
+sends the point to the host (`PingAsk`). The host takes it only from a player whose world is up, only for a point inside
+the wire's coordinate bound, one per player per 4.5 s, and sends `Ping` to every client, the asker included, which is
+when the asker sees its own mark. The host's own ping goes the same way without the judging, and each peer waits five
+seconds between its own pings. A player has one live mark: a new one replaces it, and it ends when it expires, when its
+player leaves, on a world change or with the session. A mark across the floor under which a visited map lies is not
+shown to a viewer on the other side of it `[?]`.
 
 ### Voice
 
@@ -109,6 +121,7 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 | State | Owner | Shape |
 |---|---|---|
 | a chat line | the host's record | a client's line is an intent; the host commits and broadcasts |
+| a ping | the host | a client's ping is an ask; the host judges it and sends it to all |
 | the feed | each peer | its own view, two tiers |
 | a voice frame | the speaker | an unreliable stream through the host |
 | a frame's radio flag | the speaker | the radio key held; the host drops it, sent or relayed, while its game runs an event |
@@ -121,6 +134,8 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 |---|---|---|
 | `ChatMessage` | a client to the host | the typed line, as an intent |
 | `ChatSpeaker`, `ChatLine` | the host to all | who the following line is from; the committed line with its sequence |
+| `PingAsk` | a client to the host | the point its view ray hit |
+| `Ping` | the host to all | the pinging player's slot and the point |
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 
@@ -132,6 +147,7 @@ under T. Live chat toward a slot starts only after its seed has been sent, and t
 is contiguous so a seed can never be discarded as old. Voice presence states are replayed. The radios' jam needs no
 answer for a joiner: it lives on the host, whose count is the game's own, so a joiner's radio is dropped like anyone's
 while an event runs, and a host that starts hosting during an event reads its count at its first tick (`coop/voice/jam`).
+A ping is transient: a joiner gets none of the live ones.
 
 ## Known limits
 
@@ -152,5 +168,6 @@ while an event runs, and a host that starts hosting during an event reads its co
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
+| pings | `coop/comms/ping` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included) |

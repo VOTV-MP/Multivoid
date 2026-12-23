@@ -159,6 +159,7 @@
 #include "coop/items/inventory_pickup_sync.h"
 #include "coop/comms/chat_rich.h"  // RunSelftest
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/ping.h"
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/cremate.h"  // the /cremate trips: listeners, the pump, a leaver, the session end
 #include "coop/player/puppet_events.h"  // RunSelftest
@@ -331,6 +332,7 @@ void Install(coop::net::Session& session) {
     coop::inventory_pickup_sync::Install(&session);  // inventory-collect blip (PlaySound2D observer)
     coop::chat_rich::RunSelftest();  // the chat line parser on malformed and over-long text (un-gated, pure)
     coop::chat_sync::Install(&session);  // T-chat (the ui/chat/chat_bar send path)
+    coop::ping::Install(&session);       // the marks a player sets on the world
     coop::command_sync::Install(&session);  // the chat input's `/` route: the host's own line, a client's request
     coop::moderation::cremate::Install(&session);  // /cremate: the session its order goes through, the pose, burn-volume and lever listeners
     coop::puppet_events::RunSelftest();  // the life edges' truth table on pinned poses (un-gated, pure)
@@ -506,6 +508,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::trash_mirror::OnDisconnectForSlot(slot);  // phase 1: retire the leaver's trash mirrors BEFORE the generic mirror drain (else the rooted actor leaks)
     coop::trash_channel::OnGrabHolderLeft(session, static_cast<uint8_t>(slot));  // the leaver's carried clump is let go: it falls, streams, lands
     coop::broom_stroke::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's stroke rate goes with it
+    coop::ping::OnPeerLeft(slot);                                  // and its mark
     coop::hand_record_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's hand record goes
     coop::item_contents::OnPeerLeft(static_cast<uint8_t>(slot));  // its held pour is dropped; its counts stay for a rejoin
     coop::fireext_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's spray ends and its intent tallies are printed

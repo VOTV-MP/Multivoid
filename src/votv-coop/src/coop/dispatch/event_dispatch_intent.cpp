@@ -38,6 +38,7 @@
 #include "coop/props/prop_tool_flags.h"  // CLIENT->HOST a press of the prop-properties tool; HOST->CLIENT its answer
 #include "coop/props/remover_request.h"  // CLIENT->HOST the tool gun's remover; HOST->CLIENT its answer
 #include "coop/items/broom_stroke.h"
+#include "coop/comms/ping.h"  // CLIENT->HOST mark a spot; HOST->CLIENTS the mark
 #include "coop/world/explosion_request.h"  // CLIENT->HOST a shot and an explosion request, strictly checked and queued
 #include "coop/props/prop_act_fire_ask.h"  // CLIENT->HOST a light on a salt rocket, judged and performed on the host
 #include "coop/props/trash_channel.h"
@@ -765,6 +766,23 @@ bool HandleIntentEvent(net::Session& session,
         net::RoachConsumedPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::roach_sync::OnConsumedIntent(p, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::PingAsk: {  // CLIENT->HOST -- mark this spot; coop::ping judges the sender, the point and the rate
+        if (msg.payloadLen != sizeof(net::PingAskPayload)) {
+            coop::ping::NoteRefused(msg.senderPeerSlot, coop::ping::Refusal::Size);
+            break;
+        }
+        net::PingAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::ping::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::Ping: {  // HOST->CLIENTS -- a player's mark; coop::ping judges its slot and point
+        if (msg.payloadLen != sizeof(net::PingPayload)) break;
+        net::PingPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::ping::OnPing(p);
         break;
     }
     default:

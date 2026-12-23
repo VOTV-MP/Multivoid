@@ -50,7 +50,7 @@ std::array<std::atomic<unsigned long long>, static_cast<size_t>(Bucket::Count)> 
 const char* kBucketNames[static_cast<size_t>(Bucket::Count)] = {
     "netPumpTick", "reaper", "localSend", "installObs", "interactable", "weatherConn",
     "itemConn", "trashWatch", "balance", "snapshotDrain", "remoteProp", "puppets",
-    "eventFeed", "inputOwner", "nameplate", "roster", "overlayPresent",
+    "eventFeed", "inputOwner", "nameplate", "ping", "roster", "overlayPresent",
 };
 
 long long QpcFreq() {

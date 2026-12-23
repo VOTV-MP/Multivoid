@@ -107,6 +107,7 @@
 #include "coop/world/firefly_sync.h"
 #include "coop/items/inventory_pickup_sync.h"
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/ping.h"
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/cremate.h"  // the /cremate trips: listeners, the pump, a leaver, the session end
 #include "coop/interactables/upgrade_sync.h"
@@ -285,6 +286,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::skin_preview::OnDisconnect();  // despawn the skin-picture mannequin
     coop::inventory_pickup_sync::OnDisconnect();
     coop::chat_sync::OnDisconnect();
+    coop::ping::OnDisconnect();  // every mark ends with the session, or with the last client
     coop::command_sync::OnDisconnect();  // every command rate bucket and notice clock
     coop::moderation::cremate::OnDisconnect();  // every trip to the crematorium, with no line
     coop::stat_orders::OnDisconnect();  // every order and query still waiting is answered Left, the kept session stays
