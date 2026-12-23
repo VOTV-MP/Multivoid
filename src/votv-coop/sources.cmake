@@ -8,9 +8,10 @@
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
 # own (sources_dev.cmake), as are the native UI screens (sources_ui.cmake), the cheat tools
 # (sources_cheats.cmake), the props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items
-# lanes (sources_items.cmake), the object-content lane (sources_object_content.cmake) and the shot mechanism
-# (sources_shots.cmake), appended at the end. The net library's units are a list of their own too
-# (sources_net.cmake), included last and appended to nothing.
+# lanes (sources_items.cmake), the object-content lane (sources_object_content.cmake), the commands with their
+# rights and moderation (sources_commands.cmake) and the shot mechanism (sources_shots.cmake), appended at the
+# end. The net library's units are a list of their own too (sources_net.cmake), included last and appended to
+# nothing.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ue_wrap.cmake)
@@ -471,71 +472,8 @@ set(VOTVCOOP_SOURCES
     src/coop/net/announce_facts.cpp
     src/coop/net/udp_port_holder.cpp
     src/coop/player/hunger_share.cpp
-    src/coop/moderation/ban_list.cpp
-    src/coop/moderation/ban_list_selftest.cpp
-    src/coop/moderation/bring_limit.cpp
-    src/coop/moderation/cremate.cpp
-    src/coop/moderation/moderation.cpp
-    src/coop/moderation/mute.cpp
-    src/coop/moderation/mute_list.cpp
-    src/coop/moderation/mute_list_selftest.cpp
-    src/coop/moderation/record_file.cpp
-    src/coop/moderation/seen_players.cpp
     src/coop/server_profile/server_profile.cpp
     src/coop/server_profile/server_profile_selftest.cpp
-    src/coop/commands/command_line.cpp
-    src/coop/commands/command_complete.cpp
-    src/coop/commands/command_targets.cpp
-    src/coop/commands/command_registry.cpp
-    src/coop/commands/command_dispatcher.cpp
-    src/coop/commands/command_args.cpp
-    src/coop/commands/action_source.cpp
-    src/coop/commands/commands_selftest.cpp
-    src/coop/commands/commands_cases_split.cpp
-    src/coop/commands/config_scope_selftest.cpp
-    src/coop/commands/commands_cases_moderation.cpp
-    src/coop/commands/commands_cases_projected.cpp
-    src/coop/commands/commands_cases_settings.cpp
-    src/coop/commands/commands_cases_complete.cpp
-    src/coop/commands/commands_cases_grammar.cpp
-    src/coop/commands/commands_cases_mv.cpp
-    src/coop/commands/commands_cases_mute.cpp
-    src/coop/commands/commands_cases_makers.cpp
-    src/coop/commands/commands_cases_moderators.cpp
-    src/coop/commands/commands_cases_rights.cpp
-    src/coop/commands/commands_cases_bring.cpp
-    src/coop/commands/moderation_command_parts.cpp
-    src/coop/commands/moderation_commands.cpp
-    src/coop/commands/mute_commands.cpp
-    src/coop/commands/mv_commands.cpp
-    src/coop/commands/mv_info.cpp
-    src/coop/commands/mv_rights.cpp
-    src/coop/commands/settings_commands.cpp
-    src/coop/permissions/context_set.cpp
-    src/coop/permissions/node.cpp
-    src/coop/permissions/node_map.cpp
-    src/coop/permissions/model.cpp
-    src/coop/permissions/inheritance.cpp
-    src/coop/permissions/resolution.cpp
-    src/coop/permissions/grants_core.cpp
-    src/coop/permissions/gameplay_nodes.cpp
-    src/coop/permissions/rights_lines.cpp
-    src/coop/permissions/moderators.cpp
-    src/coop/permissions/permission_files.cpp
-    src/coop/permissions/action_log.cpp
-    src/coop/permissions/permission_edit.cpp
-    src/coop/permissions/permissions_cases_edit.cpp
-    src/coop/permissions/permissions_cases_action_log.cpp
-    src/coop/permissions/permission_host.cpp
-    src/coop/permissions/permissions_selftest.cpp
-    src/coop/permissions/permissions_cases_context.cpp
-    src/coop/permissions/permissions_cases_store.cpp
-    src/coop/permissions/permissions_cases_inheritance.cpp
-    src/coop/permissions/permissions_cases_resolution.cpp
-    src/coop/permissions/permissions_cases_files.cpp
-    src/coop/permissions/permissions_cases_grants.cpp
-    src/coop/permissions/permissions_cases_moderators.cpp
-    src/coop/commands/command_sync.cpp
     src/coop/language/language_choice.cpp
     src/harness/harness.cpp
     src/harness/session_runtime.cpp
@@ -704,6 +642,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_items.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_ITEMS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_object_content.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_OBJECT_CONTENT_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_commands.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_COMMANDS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_player_data.cmake)
