@@ -393,7 +393,7 @@ void DetailsRefresh() {
     if (voice) body = Wide(text);
     else if (own) body = Wide(l10n::T("While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."));
     else if (e->micMissing) body = Wide(l10n::T("No microphone was found, so nobody hears you. Choose one in Settings > Multiplayer: Voice chat."));
-    if (page_state::BandAnyShown()) {
+    if (!own && page_state::BandAnyShown()) {   // one's own row has no such button
         if (!body.empty()) body += L"\n\n";
         body += Wide(coop::cheats::world_cheats::On()   // with cheats off no row has a Teleport button
                          ? l10n::T("Teleport, Kick and Ban show by your permission. Ban and the crematorium ask to confirm.")
