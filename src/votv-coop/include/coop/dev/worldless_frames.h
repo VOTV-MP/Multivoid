@@ -18,6 +18,9 @@
 
 namespace coop::dev::worldless_frames {
 
+// From the harness's boot: with the row on, asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // Call once per PRESENTED frame, from coop/dev/presented_frame, on the thread that presents. Also
 // feeds coop/dev/cover_watch. Costs two relaxed bool loads when both are off.
 void NoteFrame();

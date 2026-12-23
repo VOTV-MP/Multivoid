@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
@@ -240,6 +241,11 @@ bool Ready() {
 }
 
 }  // namespace detail
+
+void OnBoot() {
+    // The 'cost' arm is the one that times presented frames.
+    if (detail::ArmOf() == detail::Arm::Cost) coop::dev::presented_frame::Need("frame_gaps/ragdoll_drill");
+}
 
 void Tick(coop::net::Session* session) {
     using namespace detail;

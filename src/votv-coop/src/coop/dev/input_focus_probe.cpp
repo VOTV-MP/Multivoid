@@ -8,6 +8,7 @@
 // Everything here is read-only and env-gated; nothing is installed when the env is absent.
 
 #include "coop/dev/input_focus_probe.h"
+#include "coop/dev/presented_frame.h"
 
 #include <windows.h>
 
@@ -241,6 +242,10 @@ void Sample() {
 }  // namespace
 
 bool IsArmed() { return Armed(); }
+
+void OnBoot() {
+    if (Armed()) coop::dev::presented_frame::Need("input_focus_probe");
+}
 
 void NoteFrame() {
     if (!Armed()) return;

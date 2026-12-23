@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/game_window.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/world_load_episode.h"
@@ -55,6 +56,8 @@ void Finish(coop::rig_verdict::Outcome outcome, const char* why) {
 
 void OnBoot() {
     if (!IsEnabled() || !harness::autotest::IsClientRole()) return;
+    // Before the minimize: the drill judges by whether a present came, so the hook goes in first.
+    coop::dev::presented_frame::Need("join_minimized_drill");
     HWND const hwnd = static_cast<HWND>(coop::input::game_window_proc::Hwnd());
     if (!hwnd) {
         UE_LOGW("join-minimized: no game window at boot; the first tick looks for it");
@@ -85,6 +88,10 @@ void OnFrameTail() {
 
     switch (g_stage) {
     case Stage::Minimize:
+        if (!coop::dev::presented_frame::Hooked()) {
+            Finish(V::Outcome::Invalid, "the engine's present is not hooked, so a presented frame could not be seen");
+            return;
+        }
         if (g_joined.load(std::memory_order_acquire)) {
             Finish(V::Outcome::Invalid, "the join completed before the window was minimized");
             return;

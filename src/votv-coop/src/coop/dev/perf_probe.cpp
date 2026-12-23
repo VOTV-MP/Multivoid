@@ -6,6 +6,7 @@
 #include "coop/dev/perf_probe.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/presented_frame.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/engine.h"
@@ -188,22 +189,25 @@ void Init() {
             g_dispatch ? 1 : 0, g_selfTime ? 1 : 0, g_statUnitAfterS);
 }
 
+void OnBoot() {
+    if (!Enabled()) return;
+    coop::dev::presented_frame::Need("perf_probe");
+    ue_wrap::game_thread::Post([] { Init(); });
+}
+
 void NoteFrame() {
-    // Both Init and Sample are driven from the net pump's tick, which does not run outside a
-    // coop session, so the probe would produce no data for a loaded mod that is not hosting,
-    // exactly the baseline that splits the DLL's resident cost from the session's. Init is
-    // posted too, not just Sample: Init is the only thing that arms the probe, so gating this on
-    // the armed flag would keep the probe from arming without a session. Init self-latches and
-    // Sample self-throttles to 1 Hz, so this is at most one posted task per second and a no-op
-    // whenever the pump already sampled.
+    if (!Armed()) return;
+    g_frames.fetch_add(1, std::memory_order_relaxed);
+    // Sample is driven from the net pump's tick too, but that does not run outside a coop session, so the present posts
+    // it as well: a loaded mod that is not hosting is the baseline that splits the DLL's resident cost from the
+    // session's. Sample throttles itself to 1 Hz, so this is at most one posted task per second and a no-op whenever
+    // the pump already sampled.
     static ULONGLONG sNextPost = 0;
     const ULONGLONG now = ::GetTickCount64();
     if (now >= sNextPost) {
         sNextPost = now + 1000;
-        ue_wrap::game_thread::Post([] { Init(); Sample(); });
+        ue_wrap::game_thread::Post([] { Sample(); });
     }
-    if (!Armed()) return;
-    g_frames.fetch_add(1, std::memory_order_relaxed);
 }
 
 void Sample() {

@@ -11,6 +11,9 @@ namespace coop::dev::input_focus_probe {
 // True when VOTVCOOP_INPUT_PROBE=1. Cheap after the first call.
 bool IsArmed();
 
+// From the harness's boot: when armed, asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // Call once per presented frame. No-ops unless armed; at most one game-thread
 // sample per second (the scan walks GUObjectArray, so it is never a hot path).
 void NoteFrame();

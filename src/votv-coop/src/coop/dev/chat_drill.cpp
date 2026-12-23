@@ -9,6 +9,7 @@
 #include "coop/dev/chat_drill_bubble.h"
 #include "coop/dev/chat_drill_complete.h"
 #include "coop/dev/chat_drill_native.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/dev/chat_drill_rich.h"
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/net/session.h"
@@ -478,6 +479,11 @@ void StepHistoryHost() {
 }
 
 }  // namespace
+
+void OnBoot() {
+    // The 'native' arm is the one that waits on presented frames and times them.
+    if (ArmNow() == Arm::Native) coop::dev::presented_frame::Need("frame_gaps/chat_drill");
+}
 
 void Tick(coop::net::Session* session) {
     if (ArmNow() == Arm::Off || !session || !session->running()) return;

@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/dev/cover_watch.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
 #include "coop/items/player_inventory_sync.h"
@@ -302,6 +303,11 @@ bool WaitIgnoresAbort() {
 }
 
 bool SkipsCoverOnWayOut() { return WhichArm() == Arm::World && WaitIgnoresAbort(); }
+
+void OnBoot() {
+    // The 'world' arm is the one that counts presented frames.
+    if (WhichArm() == Arm::World) coop::dev::presented_frame::Need("cover_watch/join_abort_drill");
+}
 
 void OnNoSession(bool leaving) {
     const Arm arm = WhichArm();

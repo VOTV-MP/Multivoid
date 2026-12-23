@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/dev/cover_watch.h"
+#include "coop/dev/presented_frame.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -96,6 +97,10 @@ void ReportRung0(const char* why) {
 }
 
 }  // namespace
+
+void OnBoot() {
+    if (Armed()) coop::dev::presented_frame::Need("worldless_frames");
+}
 
 void NoteFrame() {
     coop::dev::cover_watch::NotePresent();   // the join cover drills count the same frames

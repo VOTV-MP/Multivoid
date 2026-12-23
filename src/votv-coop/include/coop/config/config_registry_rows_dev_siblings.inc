@@ -213,3 +213,5 @@
 #include "coop/config/config_registry_rows_dev_object_labels.inc"
 // The mute drill, its reds and its second life: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_mute.inc"
+// The present hook's red row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_presented_frame.inc"

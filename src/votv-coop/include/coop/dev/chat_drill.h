@@ -20,6 +20,9 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::chat_drill {
 
+// From the harness's boot: the 'native' arm asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // Advance this peer's phases. Every pump tick in a world; a latched read when off. Game thread.
 void Tick(coop::net::Session* session);
 

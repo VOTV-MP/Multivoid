@@ -6,8 +6,8 @@
 //   FAIL     the reconcile window is still up. Said at once, no later leg.
 // Lowered by the snapshot's own completion, it waits for the join's cover to lift, the window still minimized:
 //   PASS     the cover went down, then the window is restored and `join-minimized: DONE on client`.
-//   INVALID  a frame came before the join completed, another cause lowered the window, no cover stood, or the
-//            cover stayed up past a tick bound.
+//   INVALID  the present is not hooked, a frame came before the join completed, another cause lowered the window,
+//            no cover stood, or the cover stayed up past a tick bound.
 // Off unless config join_minimized_drill is set; on a host it logs that and does nothing.
 
 #pragma once

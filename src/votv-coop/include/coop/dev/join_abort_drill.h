@@ -33,6 +33,9 @@ class Session;
 
 namespace coop::dev::join_abort_drill {
 
+// From the harness's boot: the 'world' arm asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // Press Cancel at the arm's moment, and (world arm) note the second join's world-ready as the rejoin
 // pass. From harness::pump::TickFrameTail -- the join's waits and the play loop alike; `session` is the
 // pump's, null before boot hands it over. Game thread.

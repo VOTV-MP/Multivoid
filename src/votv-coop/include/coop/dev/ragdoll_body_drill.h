@@ -9,6 +9,9 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::ragdoll_body_drill {
 
+// From the harness's boot: the cost arm asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // Advance this peer's steps. Every pump tick in a world. Game thread. A latched enum read when off.
 void Tick(coop::net::Session* session);
 

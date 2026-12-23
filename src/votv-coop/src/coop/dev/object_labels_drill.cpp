@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/frame_gaps.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/input/input_owner.h"
@@ -489,7 +490,9 @@ void OnMilestone(const char* milestone) {
 }  // namespace
 
 void Install() {
-    if (Armed()) coop::rig_ready::milestones.Add(&OnMilestone);
+    if (!Armed()) return;
+    coop::dev::presented_frame::Need("frame_gaps/object_labels_drill");
+    coop::rig_ready::milestones.Add(&OnMilestone);
 }
 
 void Tick() {

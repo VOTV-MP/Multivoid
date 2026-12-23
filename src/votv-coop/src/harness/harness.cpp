@@ -22,6 +22,14 @@
 #include "coop/dev/join_code_handoff.h"  // [dev] the env client's join by the host's code
 #include "coop/dev/join_minimized_drill.h"  // [dev] minimizes the window at boot, before its first frame
 #include "coop/dev/presented_frame.h"  // [dev] the frame instruments' listener on the engine's present
+#include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
+#include "coop/dev/input_focus_probe.h"
+#include "coop/dev/join_abort_drill.h"
+#include "coop/dev/join_cover_drill.h"
+#include "coop/dev/nameplate_probe.h"
+#include "coop/dev/perf_probe.h"
+#include "coop/dev/ragdoll_body_drill.h"
+#include "coop/dev/worldless_frames.h"
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/mod_environment/mod_environment.h"  // Run: the census of the other mods, at boot
 #include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
@@ -645,10 +653,20 @@ void Start() {
     coop::session_ended::surfaces.Add(&ui::chat_bar::Close);
     if (coop::config::ResolveFlag(::coop::config_registry::rows::voice_nomic_drill))
         coop::voice_chat::DrillNoMicrophone(true);   // [dev] before the voice devices first start
-    coop::dev::presented_frame::Install();  // first on the present, so it counts every present whatever the overlay does
+    coop::dev::presented_frame::Install();  // the frame instruments' listener, before anything hooks the present
     if (!ui::imgui_overlay::Init()) {
         UE_LOGW("harness: imgui_overlay::Init failed -- the overlay is unavailable this run");
     }
+    // [dev] Each reader of presented frames that is on asks for them; the first ask hooks the engine's present, so a
+    // run with no reader on has no present hook.
+    coop::dev::perf_probe::OnBoot();
+    coop::dev::worldless_frames::OnBoot();
+    coop::dev::input_focus_probe::OnBoot();
+    coop::dev::join_cover_drill::OnBoot();
+    coop::dev::join_abort_drill::OnBoot();
+    coop::dev::chat_drill::OnBoot();
+    coop::dev::nameplate_probe::OnBoot();
+    coop::dev::ragdoll_body_drill::OnBoot();
 
     // The Join entry point: the native button injected above NEW GAME in VOTV's main menu,
     // Join opens the server browser; hosting is the bar on the game's Start game screen. ui_menu_C resolves lazily with a

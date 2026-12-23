@@ -18,6 +18,9 @@
 
 namespace coop::dev::join_cover_drill {
 
+// From the harness's boot: with the drill on, asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // From harness::pump::TickFrameTail, after the cover's own tick. Game thread.
 void OnFrameTail();
 

@@ -75,6 +75,9 @@ private:
     unsigned long long t0_;
 };
 
+// From the harness's boot: with perf_probe=1, asks for presented frames (coop/dev/presented_frame) and posts Init.
+void OnBoot();
+
 // Idempotent. When the ini flag is on, arms the detour's dispatch counter (and the
 // sampled self-timer if perf_probe_selftime=1) via game_thread. Safe to call every
 // net-pump tick. Game thread.

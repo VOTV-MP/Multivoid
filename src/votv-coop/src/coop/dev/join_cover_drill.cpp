@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/cover_watch.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/input/input_owner.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/rig_verdict.h"
@@ -187,6 +188,10 @@ void OnMilestone(const char* milestone) {
 }
 
 bool SkipsRebuild() { return WhichArm() == Arm::Red; }
+
+void OnBoot() {
+    if (WhichArm() != Arm::Off) coop::dev::presented_frame::Need("cover_watch/join_cover_drill");
+}
 
 void OnFrameTail() {
     if (WhichArm() == Arm::Off || g_stage == Stage::Done) return;

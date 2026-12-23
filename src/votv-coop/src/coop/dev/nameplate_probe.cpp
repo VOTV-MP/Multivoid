@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/presented_frame.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/core/log.h"
 
@@ -75,6 +76,11 @@ void Invalid(const char* fmt, ...) {
 }
 
 }  // namespace detail
+
+void OnBoot() {
+    // The 'cost' arm is the one that times presented frames.
+    if (CurMode() == Mode::Cost) coop::dev::presented_frame::Need("frame_gaps/nameplate_probe");
+}
 
 void Tick() {
     switch (CurMode()) {

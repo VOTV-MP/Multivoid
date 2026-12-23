@@ -17,6 +17,9 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::nameplate_probe {
 
+// From the harness's boot: the 'cost' arm asks for presented frames (coop/dev/presented_frame).
+void OnBoot();
+
 // The frame tail's entry (harness::pump::TickFrameTail), at the menu and in a world: the glyphs and letters arms; a latched
 // enum read when the row is off. Game thread.
 //
