@@ -40,6 +40,10 @@ void MakerCases(Checker& check);
 // (commands_cases_moderators.cpp), called by RunSelftest.
 void ModeratorStepCases(Checker& check);
 
+// `/mv user <who> rights`: the words, who may be named and who may give, and the table's nodes
+// (commands_cases_rights.cpp), called by RunSelftest.
+void RightsCases(Checker& check);
+
 // The settings commands over fake ports (commands_cases_settings.cpp), called by RunSelftest.
 void SettingsCases(Checker& check);
 

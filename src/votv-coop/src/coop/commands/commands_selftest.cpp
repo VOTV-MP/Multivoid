@@ -730,6 +730,7 @@ bool RunSelftest() {
     MuteCases(check);
     MakerCases(check);
     ModeratorStepCases(check);
+    RightsCases(check);
     SettingsCases(check);
     GrammarCases(check);
     MvCases(check);

@@ -572,13 +572,14 @@ void ReadingRows(Checker& check, const Registry& reg) {
 void HelpListCases(Checker& check, const Registry& reg) {
     ResetFake();
     const std::vector<std::string> help = Run(reg, Console(), "help").replies;
-    check(help.size() == 21 && help[2] == "/mv user <who> permission set <node> [value] [contexts...] -- Sets a permission on a player." &&
-              help[8] == "/mv user <who> info -- Shows a player's groups and permissions." &&
-              help[15] == "/mv group <name> setweight <weight> -- Sets a group's weight (the highest wins)." &&
-              help[16] == "/mv group <name> info -- Shows a group's parents, weight and permissions." &&
-              help[19] == "/mv listgroups -- Lists the groups." &&
-              help[20] == "/mv reload -- Reloads the permission files from disk.",
-          "mv: /help lists the nineteen leaves in the tree's depth-first order");
+    check(help.size() == 22 && help[2] == "/mv user <who> permission set <node> [value] [contexts...] -- Sets a permission on a player." &&
+              help[8] == "/mv user <who> rights <right> [answer] -- Gives or takes named rights. Only the host can." &&
+              help[9] == "/mv user <who> info -- Shows a player's groups and permissions." &&
+              help[16] == "/mv group <name> setweight <weight> -- Sets a group's weight (the highest wins)." &&
+              help[17] == "/mv group <name> info -- Shows a group's parents, weight and permissions." &&
+              help[20] == "/mv listgroups -- Lists the groups." &&
+              help[21] == "/mv reload -- Reloads the permission files from disk.",
+          "mv: /help lists the twenty leaves in the tree's depth-first order");
     check(reg.FindNode("multivoid.mv.reload") != nullptr && !reg.FindNode("multivoid.mv.reload")->defaultGranted &&
               reg.FindNode("multivoid.mv.user.info.offline") != nullptr &&
               reg.FindNode("multivoid.mv.group.info.offline") == nullptr &&

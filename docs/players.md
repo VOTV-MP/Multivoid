@@ -493,11 +493,19 @@ The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv
 <node> [true|false]`, `/mv user <who> parent add <group>`, `/mv group <name> permission set ...`, `/mv creategroup
 <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them
 all. The host can run every one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its
-siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of the mod's permissions away from the host. Each change is written to the files at once. Every admin action that changes something -- a kick, a ban or unban, a teleport, a
+siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of the mod's permissions away from the host. **Any** `/mv` node that changes a player or a group makes its holder a full admin,
+moderators included: with it they can give themselves every right. Each change is written to the files at once. Every admin action that changes something -- a kick, a ban or unban, a teleport, a
 server setting changed, a permission edited -- is recorded in `permissions\actions.jsonl` in the server's folder (at 4 MB it becomes `actions.old.jsonl` and a new one starts); a
 player holding `multivoid.admin.log` is told of every permission change.
 A command rewrites the one file it changes in its own layout, so keep notes elsewhere, not as extra keys in a
 permission file.
+
+For the rights a host usually hands a friend there is one shorter command: `/mv user <who> rights <line> yes|no|default`,
+with the lines `kick`, `ban`, `mute`, `cremate`, `bring`, `print`, `tool-remove`, `tool-change` and `cheats`; `rights
+run` gives the first five, which help run the game, and `rights clear` removes the permanent yes entries of all of them.
+Only the host can use it, whatever nodes anyone holds. `<who>` is a number (`#2`), a full id or a whole name, never a
+part of one; a name that another player has also carried here needs the number. The reply says when a timed, group,
+context or wildcard entry still decides otherwise.
 
 The host's server settings -- today the voice range, `voice.distance_cm`, in centimetres, and
 "Allow other mod versions", `net.allow_other_builds`, which admits players on another Multivoid build

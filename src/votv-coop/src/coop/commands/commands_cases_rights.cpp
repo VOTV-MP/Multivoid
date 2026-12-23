@@ -1,0 +1,308 @@
+// coop/commands/commands_cases_rights.cpp -- the cases of `/mv user <who> rights` (mv_rights.cpp): what each word
+// writes, that the reply says what is in force afterwards, who may be named and who may give, and that every line
+// of the table names a declared node. Fake ports over an in-memory store; the fake apply plans as the host's Apply
+// does and the fake allows reads the model that plan published. Called from RunSelftest.
+
+#include "coop/commands/command_dispatcher.h"
+#include "coop/commands/command_registry.h"
+#include "coop/commands/commands_selftest.h"
+#include "coop/commands/moderation_commands.h"
+#include "coop/commands/mute_commands.h"
+#include "coop/commands/mv_commands.h"
+#include "coop/permissions/permission_edit.h"
+#include "coop/permissions/resolution.h"
+#include "coop/permissions/rights_lines.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace coop::commands {
+namespace {
+
+namespace perm = coop::permissions;
+
+constexpr int64_t kNow = 1'700'000'000;
+
+std::string Id(char c) { return std::string(32, c); }
+
+struct Store {
+    std::vector<perm::HolderText> texts;
+    perm::Model live;
+    int applies = 0;
+    std::string description;
+    std::vector<std::pair<int, std::string>> told;
+    std::vector<mv::SeenName> seen;
+};
+
+Store& S() {
+    static Store store;
+    return store;
+}
+
+perm::ContextSet Subject() {
+    perm::ContextSet s;
+    s.Add("mode", "listen");
+    return s;
+}
+
+perm::host::ApplyResult FakeApply(const perm::HolderKey& key,
+                                  const std::function<bool(perm::Model&, std::string*)>& change, bool callerIsOwner,
+                                  const std::vector<std::string>& nodes, const perm::Action& action) {
+    Store& s = S();
+    ++s.applies;
+    s.description = action.description;
+    perm::host::ApplyResult out;
+    const perm::EditPlan plan = perm::PlanEdit(s.texts, key, change, callerIsOwner, Id('a'), Subject(), kNow, nodes);
+    if (plan.result == perm::EditResult::NoChange) {
+        out.outcome = perm::host::ApplyOutcome::NoChange;
+        out.replies = {"No change."};
+        s.live = plan.candidate;
+    } else if (plan.result == perm::EditResult::Changed) {
+        size_t at = s.texts.size();
+        for (size_t i = 0; i < s.texts.size(); ++i)
+            if (!s.texts[i].group && s.texts[i].stem == key.name) at = i;
+        if (plan.deleteFile) {
+            if (at != s.texts.size()) s.texts.erase(s.texts.begin() + static_cast<std::ptrdiff_t>(at));
+        } else if (at != s.texts.size()) {
+            s.texts[at].text = plan.text;
+        } else {
+            s.texts.push_back({key.name, false, plan.text});
+        }
+        out.outcome = perm::host::ApplyOutcome::Changed;
+        out.replies = {"Done: " + action.description};
+        s.live = plan.candidate;
+    } else {
+        out.outcome = perm::host::ApplyOutcome::Refused;
+        out.replies = {plan.why};
+    }
+    return out;
+}
+
+bool FakeAllows(std::string_view playerId, std::string_view node, bool defaultGranted, bool owner) {
+    perm::Checker checker(S().live);
+    const auto resolved = checker.Get(playerId, Subject(), kNow);
+    const perm::Decision d = perm::Evaluate(*resolved, node, owner);
+    return d.value == perm::Tristate::Undefined ? defaultGranted : d.value == perm::Tristate::True;
+}
+
+std::vector<mv::SeenName> Seen() { return S().seen; }
+
+mv::Ports MakePorts() {
+    mv::Ports p;
+    p.hosted = [] { return true; };
+    p.apply = &FakeApply;
+    p.live = []() -> const perm::Model& { return S().live; };
+    p.storeBroken = [] { return false; };
+    p.recordNick = [](std::string_view id) { return id == Id('e') ? std::string("Eve") : std::string(); };
+    p.seenNames = &Seen;
+    p.allows = &FakeAllows;
+    p.hostHoldsLog = [] { return false; };
+    p.now = [] { return kNow; };
+    p.notify = [](const Caller& to, std::string_view line) { S().told.emplace_back(to.slot, std::string(line)); };
+    return p;
+}
+
+PlayerView Seat(int slot, unsigned no, const char* nick, const std::string& id) {
+    PlayerView v;
+    v.slot = slot;
+    v.playerNo = no;
+    v.nick = nick;
+    v.playerId = id;
+    v.generation = static_cast<uint32_t>(slot + 4);
+    v.worldReady = true;
+    return v;
+}
+
+// The host, Bobby, Cy and Dee; only Dee holds the notify node.
+std::vector<PlayerView> Seated() {
+    return {Seat(0, 1, "Host", Id('a')), Seat(1, 2, "Bobby", Id('b')), Seat(2, 5, "Cy", Id('c')),
+            Seat(3, 6, "Dee", Id('d'))};
+}
+
+Policy AllHeld() {
+    Policy p;
+    p.check = [](const Caller&, std::string_view, bool) { return true; };
+    p.holds = [](std::string_view id, std::string_view, bool) { return id == Id('d'); };
+    p.known = [](std::string_view) { return true; };
+    p.nowSeconds = [] { return static_cast<long long>(kNow); };
+    return p;
+}
+
+Caller Console() {
+    Caller c{0, 0, true};
+    c.playerId = Id('a');
+    return c;
+}
+
+DispatchResult Run(const Registry& reg, const std::string& line, const Caller& who = Console()) {
+    S().applies = 0;
+    S().told.clear();
+    return Dispatch(reg, who, line, Seated(), AllHeld());
+}
+
+// Cy's answer on a node whose default is no: yes when an entry gives it.
+bool Given(const char* node) { return FakeAllows(Id('c'), node, false, false); }
+
+// Cy's answer on a node whose default is yes: no when an entry takes it.
+bool Kept(const char* node) { return FakeAllows(Id('c'), node, true, false); }
+
+bool Has(const DispatchResult& r, const std::string& line) {
+    for (const std::string& reply : r.replies)
+        if (reply == line) return true;
+    return false;
+}
+
+bool Only(const DispatchResult& r, const std::string& line) { return r.replies.size() == 1 && r.replies[0] == line; }
+
+const std::string kWhoCy = "Rights of Cy #5 (cccccccc): ";
+
+std::string Still(const char* may, const char* line) {
+    return std::string("Cy still ") + may + " " + line + ": a timed, group, context or wildcard entry decides.";
+}
+
+void TableCases(Checker& check) {
+    Registry reg;
+    check(RegisterBuiltins(reg) && moderation::Register(reg, moderation::Ports{}) &&
+              mute::Register(reg, mute::Ports{}) && mv::Register(reg, MakePorts()),
+          "rights: the trees register");
+    bool declared = true, usual = true;
+    for (const perm::rights::Line& line : perm::rights::kLines) {
+        const NodeDecl* node = reg.FindNode(line.node);
+        declared = declared && node != nullptr;
+        if (node != nullptr && line.usual != perm::rights::Usual::Settings)
+            usual = usual && node->defaultGranted == (line.usual == perm::rights::Usual::Yes);
+    }
+    check(declared, "rights: every line of the table names a declared node");
+    check(usual, "rights: every line's usual answer is its node's declared default");
+    const NodeDecl* own = reg.FindNode("multivoid.mv.user.rights");
+    check(own != nullptr && !own->defaultGranted &&
+              own->description == "Giving this does nothing: only the host gives and takes rights.",
+          "rights: the leaf's node says that giving it does nothing");
+}
+
+void WriteCases(Checker& check, const Registry& reg) {
+    S() = Store{};
+    const std::string cy = Id('c');
+    DispatchResult r = Run(reg, "mv user Cy rights kick yes");
+    check(Has(r, "Done: /mv user " + cy + " rights kick yes") && Has(r, kWhoCy + "kick yes.") &&
+              r.replies.size() == 2 && Given("multivoid.kick") && !Given("multivoid.ban") &&
+              S().told.size() == 1 && S().told[0].first == 3 &&
+              S().description == "/mv user " + cy + " rights kick yes",
+          "rights: a line yes writes one entry, is logged and told, and the reply names number and short id");
+    r = Run(reg, "mv user #5 rights run");
+    check(Has(r, kWhoCy + "run.") && Given("multivoid.kick") && Given("multivoid.ban") && Given("multivoid.mute") &&
+              Given("multivoid.cremate") && Given("multivoid.tphere") && r.replies.size() == 2,
+          "rights: run gives every line that runs the session");
+    check(Run(reg, "mv user Cy rights run").replies.size() == 2 && S().told.empty(),
+          "rights: run again changes nothing and still says so");
+    r = Run(reg, "mv user Cy rights print no");
+    check(Has(r, kWhoCy + "print no.") && !Kept("multivoid.printer.use") && r.replies.size() == 2,
+          "rights: a line no writes a no");
+    r = Run(reg, "mv user Cy rights print default");
+    check(Kept("multivoid.printer.use") && r.replies.size() == 2, "rights: default removes the entry");
+    r = Run(reg, "mv user Cy rights kick default");
+    check(!Given("multivoid.kick") && r.replies.size() == 2, "rights: default takes a moderation yes away");
+
+    // A timed yes over a permanent no, and clear's limits.
+    Run(reg, "mv user Cy permission settemp multivoid.kick true 1h");
+    r = Run(reg, "mv user Cy rights kick no");
+    check(Has(r, Still("may", "kick")) && r.replies.size() == 3, "rights: a timed yes under kick no is said");
+    r = Run(reg, "mv user Cy rights kick default");
+    check(Has(r, Still("may", "kick")), "rights: and under kick default");
+
+    S() = Store{};
+    Run(reg, "mv user Cy rights run");
+    Run(reg, "mv user Cy rights kick no");
+    Run(reg, "mv user Cy permission settemp multivoid.ban true 1h");
+    Run(reg, "mv user Cy permission set multivoid.mute true mode=listen");
+    r = Run(reg, "mv user Cy rights clear");
+    const bool cleared = !Given("multivoid.cremate") && !Given("multivoid.tphere") && !Given("multivoid.kick") &&
+                         Given("multivoid.ban") && Given("multivoid.mute");
+    check(cleared && Has(r, kWhoCy + "clear.") && Has(r, Still("may", "ban")) && Has(r, Still("may", "mute")) &&
+              r.replies.size() == 4,
+          "rights: clear removes the permanent yes entries and says which lines still answer yes");
+    bool kickNoStays = false;
+    const perm::Holder* left = S().live.FindUser(Id('c'));
+    if (left != nullptr)
+        for (const perm::Node& n : left->nodes.Nodes())
+            kickNoStays = kickNoStays || (n.key == "multivoid.kick" && !n.value);
+    check(kickNoStays, "rights: clear leaves a no");
+
+    S() = Store{};
+    Run(reg, "mv user Cy permission set multivoid.kick false mode=listen");
+    check(Has(Run(reg, "mv user Cy rights kick yes"), Still("may not", "kick")),
+          "rights: a context no over kick yes is said");
+
+    S() = Store{};
+    r = Run(reg, "mv user " + Id('e') + " rights kick yes");
+    check(Has(r, "Rights of Eve (eeeeeeee): kick yes.") && FakeAllows(Id('e'), "multivoid.kick", false, false),
+          "rights: an absent player is named by full id, and has no number");
+}
+
+void WhoCases(Checker& check, const Registry& reg) {
+    const std::string whole = "Give the whole name, #number or the full id.";
+    const std::string host = "The host holds every right.";
+    S() = Store{};
+    for (const std::string& who : {std::string("Bob"), std::string("bbbbbbbb")})
+        check(Only(Run(reg, "mv user " + who + " rights run"), whole) && S().applies == 0,
+              "rights: a part of a name and a part of an id name nobody");
+    check(!Run(reg, "mv user @s rights run").ran && S().applies == 0, "rights: a selector names nobody");
+    for (const std::string& who : {std::string("Host"), std::string("#1"), Id('a')})
+        check(Only(Run(reg, "mv user " + who + " rights run"), host) && S().applies == 0,
+              "rights: the host is not given rights");
+    check(Run(reg, "mv user bobby rights run").replies.size() == 2 && FakeAllows(Id('b'), "multivoid.kick", false, false),
+          "rights: a whole name in any case names its player");
+
+    S() = Store{};
+    S().seen = {{Id('c'), "Cy"}, {Id('f'), "cy"}};
+    const std::string other =
+        "Another Cy has played here (ffffffff). The one here now is #5 (cccccccc): use #5 only if you mean them.";
+    check(Only(Run(reg, "mv user Cy rights run"), other) && S().applies == 0,
+          "rights: a name another id has carried is refused");
+    check(Run(reg, "mv user #5 rights run").replies.size() == 2, "rights: the number still names the one here");
+    S().seen = {{Id('c'), "Cy"}};
+    Run(reg, "mv user Cy rights run");
+    check(S().applies == 1,
+          "rights: the player's own record is no other player");
+}
+
+void WordCases(Checker& check, const Registry& reg) {
+    const std::string usage =
+        "Cy #5 (cccccccc): use rights <line> yes|no|default, rights run or rights clear. Lines: kick, ban, mute, "
+        "cremate, bring, print, tool-remove, tool-change, cheats.";
+    S() = Store{};
+    for (const char* words : {"kik yes", "kick", "kick maybe", "run yes", "clear no"})
+        check(Only(Run(reg, std::string("mv user Cy rights ") + words), usage) && S().applies == 0,
+              "rights: words that are no edit list the lines and write nothing");
+}
+
+void GuestCases(Checker& check, const Registry& reg) {
+    S() = Store{};
+    Caller bob{1, 5, false};
+    bob.playerId = Id('b');
+    for (const char* words : {"kick yes", "run", "clear"})
+        check(Only(Run(reg, std::string("mv user Cy rights ") + words, bob),
+                   "Only the host gives and takes rights.") &&
+                  S().applies == 0 && S().texts.empty(),
+              "rights: a guest holding every node gives nothing");
+}
+
+}  // namespace
+
+void RightsCases(Checker& check) {
+    TableCases(check);
+    Registry reg;
+    check(RegisterBuiltins(reg) && mv::Register(reg, MakePorts()), "rights: the tree registers");
+    WriteCases(check, reg);
+    WhoCases(check, reg);
+    WordCases(check, reg);
+    GuestCases(check, reg);
+    S() = Store{};
+}
+
+}  // namespace coop::commands

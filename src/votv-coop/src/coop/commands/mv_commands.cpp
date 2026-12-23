@@ -27,9 +27,6 @@
 #include <vector>
 
 namespace coop::commands::mv {
-namespace {
-
-namespace perm = coop::permissions;
 
 std::string Lowered(std::string s) {
     for (char& c : s) {
@@ -39,6 +36,11 @@ std::string Lowered(std::string s) {
 }
 
 std::string ShortId(const std::string& id) { return id.substr(0, 8); }
+
+namespace {
+
+namespace perm = coop::permissions;
+
 
 // A player as a person reads it: the seated nick, else the seen-players record's, else the first
 // eight characters of the id.
@@ -88,7 +90,7 @@ void NotifyChange(const Ports& p, const Context& ctx, const std::string& line) {
     }
 }
 
-void RunEdit(const Ports& p, Context& ctx, Edit edit) {
+perm::host::ApplyOutcome RunEdit(const Ports& p, Context& ctx, Edit edit) {
     perm::Action action;
     FillSource(ctx, action);
     action.targetType = edit.targetType;
@@ -103,11 +105,12 @@ void RunEdit(const Ports& p, Context& ctx, Edit edit) {
     const perm::host::ApplyResult result = p.apply(edit.key, edit.change, ctx.caller.isOperator, nodes, action);
     if (result.outcome == perm::host::ApplyOutcome::NoSession) {
         ctx.Reply(kNoSession);
-        return;
+        return result.outcome;
     }
     for (const std::string& line : result.replies) ctx.Reply(line);
     if (result.outcome == perm::host::ApplyOutcome::Changed)
         NotifyChange(p, ctx, "[mv] " + action.sourceName + ": " + edit.canonical);
+    return result.outcome;
 }
 
 bool HolderOf(const Ports& p, const Context& ctx, bool isUser, Edit* edit, std::string* refusal) {
@@ -396,6 +399,8 @@ CommandSpec HolderSpec(const Ports& p, bool isUser) {
     if (!isUser) {
         c.subVerbs.push_back(Leaf("setweight", "Sets a group's weight (the highest wins).", {kWeightArg},
                                   HolderLeaf(p, false, Op::SetWeight), false, true));
+    } else {
+        c.subVerbs.push_back(RightsSpec(p));
     }
     c.subVerbs.push_back(Leaf("info",
                               isUser ? "Shows a player's groups and permissions."
