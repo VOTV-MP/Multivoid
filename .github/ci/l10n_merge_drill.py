@@ -21,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import l10n_pack as pk  # noqa: E402
+import l10n_pot
 
 ROOT = pathlib.Path(HERE).resolve().parents[1]
 
@@ -88,6 +89,11 @@ msgstr[1] "%d \u0432\u0435\u0449\u0438"
 '''
 
 results = []
+
+
+# The fixture trees' source file: one the extractor may read text from, taken from its own list, so that a file that leaves
+# the mod does not leave this drill behind.
+FIXTURE_CPP = next(p for p in l10n_pot.ALLOWLIST if p.startswith("src/") and p.endswith(".cpp"))
 
 
 def arm(name, ok, detail=""):
@@ -249,7 +255,7 @@ def main():
     # ---- the command, on a fixture tree: the template, the merge, the gate's exit ---------------------------
     tree = work / "tree"
     mod = tree / "src" / "votv-coop"
-    write(mod / "src" / "ui" / "hud.cpp",
+    write(mod / FIXTURE_CPP,
           'void F() { l10n::T("Hello %s"); l10n::T("%1$s met %2$d"); l10n::T("Plain"); }\n')
 
     def pot_cli(*args):
@@ -285,7 +291,7 @@ def main():
         rc == 0 and "l10n_pot: PASS" in out and "l10n: ru: 0 reviewed / 1 fuzzy / 2 empty (of 3)" in out, out)
 
     # ---- --merge refuses a stale template ---------------------------------------------------------------------
-    write(mod / "src" / "ui" / "hud.cpp",
+    write(mod / FIXTURE_CPP,
           'void F() { l10n::T("Hello %s"); l10n::T("%1$s met %2$d"); l10n::T("Plain"); l10n::T("Added later"); }\n')
     before = cli.read_bytes()
     rc, out = pot_cli("--merge", str(cli))
@@ -403,7 +409,7 @@ def main():
     # ---- the plain run merges every pack; the check fails an unmerged one ------------------------------------
     tree2 = work / "tree2"
     mod2 = tree2 / "src" / "votv-coop"
-    hud2 = mod2 / "src" / "ui" / "hud.cpp"
+    hud2 = mod2 / FIXTURE_CPP
     write(hud2, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
 
     def pot2(*args):
@@ -448,7 +454,7 @@ def main():
     # ---- all or nothing; the check writes nothing; a layout is not content; dropped translations are named ------
     tree3 = work / "tree3"
     mod3 = tree3 / "src" / "votv-coop"
-    hud3 = mod3 / "src" / "ui" / "hud.cpp"
+    hud3 = mod3 / FIXTURE_CPP
     write(hud3, 'void F() { l10n::T("Hello %s"); l10n::T("Plain"); l10n::T("Open the garage gate"); }\n')
 
     def pot3(*args):
