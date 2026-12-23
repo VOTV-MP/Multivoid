@@ -219,6 +219,8 @@ void OnFrameTail(bool server);
 void OnMilestone(const char* milestone);
 // The player's Escape event, which opens the pause menu; false when the local player has no such event.
 bool SendEscape();
+// The game's own resume, which closes it; false when there is no pause menu or it has no such event.
+bool Resume();
 }
 
 // The server arm: judges the host's rows (Multiplayer: Hosting, Multiplayer: Co-op rules and Voice range) in the pause menu's

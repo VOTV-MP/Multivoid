@@ -146,6 +146,10 @@ bool CaptureInBackground(void (*done)(bool ok, const std::wstring& file)) {
     return false;
 }
 
+bool Exists(const std::wstring& file) {
+    return ::GetFileAttributesW((ue_wrap::paths::ExeDir() + L"\\" + file).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
 bool CapturePixels(std::vector<uint32_t>& pixels, int& width, int& height) {
     HWND const hwnd = FindGameWindow();
     RECT rc{};

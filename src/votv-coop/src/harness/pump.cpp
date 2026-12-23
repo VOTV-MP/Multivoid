@@ -26,6 +26,7 @@
 #include "coop/dev/voice_key_drill.h"
 #include "coop/dev/ping_perf.h"
 #include "coop/dev/host_tools_drill.h"
+#include "coop/dev/keys_drill.h"
 #include "coop/dev/world_rules_drill.h"
 #include "coop/dev/content_button_drill.h"
 #include "coop/dev/nameplate_probe.h"
@@ -269,6 +270,7 @@ void TickFrameTail() {
     coop::dev::world_rules_drill::OnFrameTail();   // [dev] the rules window's drill; a latched read when the row is off
     coop::dev::content_button_drill::OnFrameTail();   // [dev] the Players page's Custom content button; a latched read when off
     coop::dev::host_tools_drill::OnFrameTail();    // [dev] the Tools window's drill; a latched read when the row is off
+    coop::dev::keys_drill::OnFrameTail();          // [dev] the rebindable keys' drill; a latched read when the row is off
     // [dev] The settings-opener drill: presses Open Settings on the browser and the code window and judges where the row lands; a
     // latched read when the row is off.
     coop::dev::settings_opener_drill::OnFrameTail();

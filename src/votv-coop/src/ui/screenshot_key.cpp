@@ -11,23 +11,27 @@
 #include "ue_wrap/core/log.h"
 #include "ui/mod_keys.h"
 
-#include <cstdio>
-
 namespace ui::screenshot_key {
 namespace {
 
 Shooter g_shooter = nullptr;   // set at boot, before the window filter
+Shots   g_seen;                // game thread
 
 // What the feed says of a picture. Game thread.
 void Tell(bool ok, const std::wstring& file) {
-    char line[512];
-    if (ok)
+    if (ok) {
+        ++g_seen.saved;
+        g_seen.file = file;
+        char line[512];
         l10n::Fmt(line, sizeof(line), l10n::T("Screenshot saved: %1$s"), coop::text::ToUtf8(file).c_str());
-    else
-        std::snprintf(line, sizeof(line), "%s", l10n::T("Screenshot not saved."));
+        g_seen.line = line;
+    } else {
+        ++g_seen.failed;
+        g_seen.line = l10n::T("Screenshot not saved.");
+    }
     coop::hint_feed::Style style;
     style.keep = coop::hint_feed::Keep::Transient;
-    coop::hint_feed::Say(line, coop::hint_feed::Kind::Confirm, style);
+    coop::hint_feed::Say(g_seen.line, coop::hint_feed::Kind::Confirm, style);
 }
 
 // The picture's thread is done.
@@ -39,9 +43,16 @@ void Taken(bool ok, const std::wstring& file) {
 // taken with a field open, and any key under a join's cover.
 void Press(unsigned vk) {
     namespace IO = coop::input::input_owner;
-    if (!IO::CoverUp() && IO::CanType(vk) && IO::TextFieldTakes(vk)) return;
-    if (!g_shooter || !g_shooter(&Taken))
+    if (!IO::CoverUp() && IO::CanType(vk) && IO::TextFieldTakes(vk)) {
+        ++g_seen.refused;
+        return;
+    }
+    if (!g_shooter || !g_shooter(&Taken)) {
+        ++g_seen.refused;
         UE_LOGW("screenshot_key: no picture was started (one is still being taken)");
+        return;
+    }
+    ++g_seen.asked;
 }
 
 }  // namespace
@@ -55,5 +66,7 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     const unsigned vk = static_cast<unsigned>(edge.vk);
     ue_wrap::game_thread::Post([vk] { Press(vk); });
 }
+
+Shots Seen() { return g_seen; }
 
 }  // namespace ui::screenshot_key

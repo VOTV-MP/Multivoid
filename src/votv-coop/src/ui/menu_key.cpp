@@ -28,6 +28,7 @@ namespace WI = ue_wrap::world_identity;
 int         g_presses = 0;      // answered, game thread
 const char* g_answer = "";      // the last answer
 bool        g_skipDialog = false;
+bool        g_takeAlways = false;   // dev red arm
 
 // What a press would do where the player stands, asked before the press is taken and again when it is acted on.
 enum class Act { CloseTools, CloseBrowser, CloseBar, OpenTools, OpenBrowser, Nothing };
@@ -101,7 +102,7 @@ bool OnPress(unsigned vk, bool ignoreForeground) {
     const ue_wrap::game_thread::DrainHold hold;
     if (Typed(vk, ignoreForeground)) return false;
     const Plan plan = PlanNow();
-    if (plan.act == Act::Nothing) {   // the press goes on to the game
+    if (plan.act == Act::Nothing && !g_takeAlways) {   // the press goes on to the game
         Say(plan.why);
         return false;
     }
@@ -142,5 +143,6 @@ void Judge() {
 int DevPresses() { return g_presses; }
 const char* DevAnswer() { return g_answer; }
 void DevSkipDialog(bool on) { g_skipDialog = on; }
+void DevTakeAlways(bool on) { g_takeAlways = on; }
 
 }  // namespace ui::menu_key

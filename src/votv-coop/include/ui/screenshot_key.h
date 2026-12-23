@@ -19,4 +19,15 @@ void SetShooter(Shooter shooter);
 // Every message of the game's window, on the window procedure's thread.
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 
+// For the drill. Game thread.
+struct Shots {
+    unsigned     asked = 0;    // presses a picture was started for
+    unsigned     refused = 0;  // presses typed into a field, or with a picture still being taken
+    unsigned     saved = 0;
+    unsigned     failed = 0;
+    std::wstring file;         // the last saved picture, from the game's folder
+    std::string  line;         // the last line the feed was told
+};
+Shots Seen();
+
 }  // namespace ui::screenshot_key

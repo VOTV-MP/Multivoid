@@ -15,6 +15,7 @@
 #include "ui/native_dialog.h"
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
+#include "ui/mod_keys.h"
 #include "ui/server_browser_native.h"
 #include "ui/server_browser_surface.h"
 #include "ui/window_filter.h"
@@ -81,17 +82,17 @@ bool RedOverDialog() {
 const char* StepWaits(Step s) {
     switch (s) {
     case Step::Ready:           return "the bare main menu with the server browser built and closed";
-    case Step::Opened:          return "the answer to F1 on the bare menu";
+    case Step::Opened:          return "the answer to the menu key on the bare menu";
     case Step::DialogShown:     return "a dialog over the server browser";
-    case Step::DialogHeld:      return "the answer to F1 under a dialog over the server browser";
+    case Step::DialogHeld:      return "the answer to the menu key under a dialog over the server browser";
     case Step::DialogGone:      return "the dialog over the server browser to go";
-    case Step::Closed:          return "the answer to F1 on the server browser";
+    case Step::Closed:          return "the answer to the menu key on the server browser";
     case Step::SettingsReady:   return "the game's Settings to be ready to open";
     case Step::SettingsUp:      return "the game's Settings page";
-    case Step::SettingsHeld:    return "the answer to F1 on the Settings page";
+    case Step::SettingsHeld:    return "the answer to the menu key on the Settings page";
     case Step::SettingsGone:    return "the bare menu after the Settings page's Back";
     case Step::BareDialogShown: return "a dialog over the bare menu";
-    case Step::BareDialogHeld:  return "the answer to F1 under a dialog over the bare menu";
+    case Step::BareDialogHeld:  return "the answer to the menu key under a dialog over the bare menu";
     case Step::Done:            break;
     }
     return "nothing";
@@ -114,16 +115,16 @@ void Finish(RV::Outcome o, const char* what) {
 
 void Fail(const char* press) {
     char what[256];
-    std::snprintf(what, sizeof(what), "F1 %s answered '%s' and the server browser is %s", press, MK::DevAnswer(),
+    std::snprintf(what, sizeof(what), "the menu key %s answered '%s' and the server browser is %s", press, MK::DevAnswer(),
                   BS::IsOpen() ? "open" : "closed");
     Finish(RV::Outcome::Fail, what);
 }
 
-// The posted F1, and the step that judges it.
+// The posted menu key, and the step that judges it.
 void Press(Step judge) {
     g_judged = MK::DevPresses();
     g_answerSeen = false;
-    if (!Hands::Key(VK_F1)) {
+    if (!Hands::Key(ui::mod_keys::MenuVk())) {
         Finish(RV::Outcome::Invalid, "the game window was not found to post to");
         return;
     }
@@ -278,7 +279,7 @@ void Tick(void* menu) {
             Fail("under a dialog over the bare menu");
             return;
         }
-        const std::string what = std::string("F1 opened and closed the server browser and left a dialog and the Settings "
+        const std::string what = std::string("the menu key opened and closed the server browser and left a dialog and the Settings "
                                              "page alone, ") + (MM::IsLineHidden() ? "the line hidden" : "the line shown");
         Finish(RV::Outcome::Pass, what.c_str());
         return;

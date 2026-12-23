@@ -351,5 +351,9 @@ bool BindsShownKey(const coop::config_registry::Row* row, std::wstring& out) {
     const int i = detail::binds::IndexOfConfigRow(row);
     return i >= 0 && detail::binds::ShownKey(static_cast<size_t>(i), out);
 }
+bool BindsShownName(const coop::config_registry::Row* row, std::wstring& out) {
+    const int i = detail::binds::IndexOfConfigRow(row);
+    return i >= 0 && detail::binds::ShownName(static_cast<size_t>(i), out);
+}
 
 }  // namespace ui::mod_settings

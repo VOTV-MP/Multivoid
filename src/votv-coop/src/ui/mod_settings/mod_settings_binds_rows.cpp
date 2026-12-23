@@ -342,6 +342,11 @@ bool ShownKey(size_t row, std::wstring& out) {
     return text && calls::GetText(text, L"TextBlock", L"GetText", out);
 }
 
+bool ShownName(size_t row, std::wstring& out) {
+    void* const text = NS::DonorField(St().row[row].Get(), L"text_name");
+    return text && calls::GetText(text, L"TextBlock", L"GetText", out);
+}
+
 bool Listed() {
     void* const scroll = St().scroll.Get();
     return scroll && IsListedIn(scroll);

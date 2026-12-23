@@ -1,5 +1,5 @@
 // coop/dev/host_tools_drill_menu_key.cpp -- see coop/dev/host_tools_drill_shared.h. The menu key at the start of each
-// script: a posted F1 opens the window and closes it, and does nothing with the pause menu up or a dialog of ours up.
+// script: a posted menu key (F1) opens the window and closes it, and does nothing with the pause menu up or a dialog of ours up.
 
 #include "host_tools_drill_shared.h"
 
@@ -13,6 +13,7 @@
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/menu_key.h"
 #include "ui/native_dialog.h"
+#include "ui/mod_keys.h"
 #include "ui/pause_menu_state.h"
 #include "ui/window_filter.h"
 
@@ -47,19 +48,19 @@ bool RedOverDialog() {
     return on;
 }
 
-// The posted F1, and the next step.
+// The posted menu key, and the next step.
 void PressMenuKey() {
     g_judged = MK::DevPresses();
-    Posted(Hands::Key(VK_F1));
+    Posted(Hands::Key(ui::mod_keys::MenuVk()));
     Next();
 }
 
-bool Answered() { return Await(MK::DevPresses() > g_judged, "a posted F1 was not answered"); }
+bool Answered() { return Await(MK::DevPresses() > g_judged, "a posted menu key was not answered"); }
 
 // The press changed nothing and said why.
 bool Refused(const char* answer, const char* with) {
     if (!W::IsOpen() && std::strcmp(MK::DevAnswer(), answer) == 0) return true;
-    Finish(RV::Outcome::Fail, "F1 with %s up answered '%s' and the window is %s", with, MK::DevAnswer(),
+    Finish(RV::Outcome::Fail, "the menu key with %s up answered '%s' and the window is %s", with, MK::DevAnswer(),
            W::IsOpen() ? "open" : "shut");
     return false;
 }
@@ -92,11 +93,11 @@ bool MenuKeyStep(Step step) {
         PressMenuKey();
         return true;
     case Step::KeyOpened:
-        if (Answered() && Await(W::IsOpen(), "F1 in the world opened no window: '%s'", MK::DevAnswer())) Next();
+        if (Answered() && Await(W::IsOpen(), "the menu key in the world opened no window: '%s'", MK::DevAnswer())) Next();
         return true;
     case Step::KeyClose: PressMenuKey(); return true;
     case Step::KeyClosed:
-        if (Answered() && Await(!W::IsOpen(), "F1 left the window open: '%s'", MK::DevAnswer())) Next();
+        if (Answered() && Await(!W::IsOpen(), "the menu key left the window open: '%s'", MK::DevAnswer())) Next();
         return true;
     case Step::KeyPause:
         if (!PS::SendEscape()) {

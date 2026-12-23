@@ -83,14 +83,15 @@ bool WalkControl(const char* when) {
 
 // The held chat key types nothing while its bar comes up, however many times it repeats.
 bool HeldKeyTypesNothing() {
-    if (!KeyDown('T')) return false;
+    const unsigned key = ui::mod_keys::ChatVk();
+    if (!KeyDown(key)) return false;
     if (!WaitUntil("the chat key to put the typing bar up", [] { return ui::chat_bar::ReadForDrill().fieldActive; }))
         return false;
     for (int i = 0; i < 5; ++i)
-        if (!KeyRepeat('T')) return false;
+        if (!KeyRepeat(key)) return false;
     if (!Frames(10)) return false;
     const std::string line = BarLine();
-    if (!KeyUp('T') || !Frames(3)) return false;
+    if (!KeyUp(key) || !Frames(3)) return false;
     if (!line.empty()) return Failed("repeat_typed", "the held chat key typed %zu bytes into the line", line.size());
     return CloseBar();
 }
@@ -212,7 +213,7 @@ bool LegYield() {
     });
     if (!WithinFrames(90, [] { return !ui::chat_bar::IsOpen() && ND::IsShown(); }))
         return Failed("dialog_waits", "a dialog did not take the screen from the open typing bar");
-    if (!Press('T') || !Frames(10)) return false;
+    if (!Press(ui::mod_keys::ChatVk()) || !Frames(10)) return false;
     std::string gate;
     bool open = false;
     Q([&] {

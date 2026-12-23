@@ -288,6 +288,16 @@ void Tick() {
 
 // The player's Escape event, which opens the pause menu unless the player is dreaming, asleep, out of bounds, dead or
 // ragdolled (the route coop/dev/pause_quit_drill takes). The local player is the registry's: a puppet is a mainPlayer_C too.
+bool Resume() {
+    void* menu = ue_wrap::ui_menu::PauseMenu();
+    void* fn = menu ? R::FindFunction(R::ClassOf(menu), L"resume") : nullptr;
+    if (!fn) return false;
+    const int32_t size = R::FunctionFrameSize(fn);
+    std::vector<uint8_t> frame(size > 0 ? static_cast<size_t>(size) : 0, 0u);
+    R::CallFunction(menu, fn, frame.empty() ? nullptr : frame.data());
+    return true;
+}
+
 bool SendEscape() {
     void* player = coop::players::Registry::Get().Local();
     void* fn = player ? R::FindFunction(R::ClassOf(player), P::name::MainPlayerEscapeFn) : nullptr;

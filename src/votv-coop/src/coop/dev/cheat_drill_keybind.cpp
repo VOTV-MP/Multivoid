@@ -26,6 +26,7 @@
 #include "ui/event_binds.h"
 #include "ui/native_dialog.h"
 #include "ui/native_surface.h"
+#include "ui/mod_keys.h"
 #include "ui/pause_menu_state.h"
 
 #include <windows.h>
@@ -52,7 +53,6 @@ constexpr const char* kHostEvent = "arirGraff_4";
 constexpr const char* kClientEvent = "arirGraff_6";
 constexpr const char* kStoryEvent = "obelisk";
 constexpr uint16_t kGameKey = 'E';
-constexpr uint16_t kOurKey = 'T';   // Multivoid's chat key
 constexpr uint16_t kFreeKey = VK_F8;
 constexpr uint16_t kStoryKey = VK_F7;
 constexpr const char* kDangerEvent = "begos";   // Risk::Dangerous: its key needs Ctrl
@@ -171,7 +171,7 @@ bool LocalHalf(bool host) {
     }
     case kCaptureOurKey:
         Rebase();
-        if (!Capture(ev, kOurKey)) { Fail(host, "the capture did not take the key it was handed"); return false; }
+        if (!Capture(ev, static_cast<uint16_t>(ui::mod_keys::ChatVk())))   // Multivoid's own key { Fail(host, "the capture did not take the key it was handed"); return false; }
         g.stage = kWaitOurRefused;
         g.stepAt = Now();
         return false;

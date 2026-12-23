@@ -20,6 +20,9 @@ namespace harness::screenshot {
 // is still being taken, or when its thread did not start. Any thread.
 bool CaptureInBackground(void (*done)(bool ok, const std::wstring& file));
 
+// Whether `file`, a path from the game's folder as the capture above gave it, is there: for the drill.
+bool Exists(const std::wstring& file);
+
 // Capture the game window to coop-screenshots/coop-<timestamp>-<label>.png NOW
 // (programmatic; no key press). Pure Win32/GDI -- callable from any thread.
 // Returns true on success. This is the API the harness uses for autonomous shots.

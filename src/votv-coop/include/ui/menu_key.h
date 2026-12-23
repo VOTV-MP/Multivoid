@@ -26,5 +26,7 @@ int DevPresses();
 const char* DevAnswer();
 // [dev] The drill's red: a press goes on past a dialog, a window or a join's cover. Game thread.
 void DevSkipDialog(bool on);
+// [dev] The keys drill's red: a press is taken where it does nothing, so it never reaches the game. Game thread.
+void DevTakeAlways(bool on);
 
 }  // namespace ui::menu_key

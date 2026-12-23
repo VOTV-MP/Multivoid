@@ -204,6 +204,8 @@
 #include "coop/config/config_registry_rows_dev_host_tools.inc"
 // The menu key drill in the main menu and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_menu_key.inc"
+// The drill of the rebindable keys and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_keys.inc"
 // The hurt tint drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_hurt_tint.inc"
 // The object labels' layer rows, drill and red arm: their own file, one concept.

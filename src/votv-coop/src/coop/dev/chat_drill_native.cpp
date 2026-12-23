@@ -19,6 +19,7 @@
 #include "ui/chat/chat_bar.h"
 #include "ui/chat/chat_lines.h"
 #include "ui/native_pointer.h"
+#include "ui/mod_keys.h"
 #include "ui/window_filter.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -276,7 +277,8 @@ bool FieldUp() { return ui::chat_bar::ReadForDrill().fieldActive; }
 // The key stays down until the bar is up: the character it types arrives after the key-down is read, and it is the held key
 // that swallows it.
 bool OpenBar() {
-    if (!KeyDown('T')) return false;
+    const unsigned key = ui::mod_keys::ChatVk();
+    if (!KeyDown(key)) return false;
     // The wait reads `what` when it gives up, so the reason carries the gate as it then stood.
     char what[240] = "the chat key to put the typing bar up";
     const bool up = WaitUntil(what, [&what] {
@@ -287,22 +289,23 @@ bool OpenBar() {
         return false;
     });
     if (!up) {
-        KeyUp('T');
+        KeyUp(key);
         return false;
     }
-    return KeyUp('T') && Frames(3);
+    return KeyUp(key) && Frames(3);
 }
 
 bool ReopenBar(const char* code) {
-    if (!KeyDown('T')) return false;
+    const unsigned key = ui::mod_keys::ChatVk();
+    if (!KeyDown(key)) return false;
     if (!WithinFrames(120, &FieldUp)) {
         std::string gate;
         Q([&] { gate = ui::window_filter::ChatOpenBlocker(); return true; });
         Failed(code, "the typing bar did not open again: %s", gate.empty() ? "no gate names a reason" : gate.c_str());
-        KeyUp('T');
+        KeyUp(key);
         return false;
     }
-    return KeyUp('T') && Frames(3);
+    return KeyUp(key) && Frames(3);
 }
 
 bool CloseBar() {
@@ -358,7 +361,7 @@ bool ScreenY(void* widget, float& y, float& height) {
 
 void CleanUp() {
     g_off.store(0, std::memory_order_relaxed);
-    for (const unsigned vk : {static_cast<unsigned>('W'), static_cast<unsigned>('T')}) Q([vk] { return GW::PostKeyUp(vk); });
+    for (const unsigned vk : {static_cast<unsigned>('W'), ui::mod_keys::ChatVk()}) Q([vk] { return GW::PostKeyUp(vk); });
     CloseYieldDialog();
     ClosePause();
     Q([] { ui::chat_bar::Close(); return true; });

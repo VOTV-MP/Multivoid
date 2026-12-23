@@ -52,6 +52,7 @@ void EndCapture(void* slot);
 void* BindButton(size_t row);
 void* ResetButton(size_t row);
 bool  ShownKey(size_t row, std::wstring& out);
+bool ShownName(size_t row, std::wstring& out);
 bool  Listed();
 void* ScrollWidget();
 void* ScreenWidget();

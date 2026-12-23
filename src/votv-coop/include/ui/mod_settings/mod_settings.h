@@ -188,6 +188,8 @@ void*       BindsScroll();              // its list's scroll box, or null
 void*       BindsButton(const coop::config_registry::Row* row);        // the row's button a player presses to capture, or null
 void*       BindsResetButton(const coop::config_registry::Row* row);   // the row's own reset button, or null
 bool        BindsShownKey(const coop::config_registry::Row* row, std::wstring& out);   // the key the row's button shows
+// The row's name as it stands, with the reason of a refused key beside it.
+bool BindsShownName(const coop::config_registry::Row* row, std::wstring& out);
 
 // ---- the Nameplates section, for the drill ----
 
