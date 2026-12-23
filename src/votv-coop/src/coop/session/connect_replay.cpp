@@ -74,6 +74,7 @@
 #include "coop/world/flesh_rain_sync.h"
 #include "coop/world/argy_spawner.h"
 #include "coop/world/skele_chair_sync.h"
+#include "coop/world/story_trigger_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/craft_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
@@ -253,6 +254,7 @@ void ConnectReplayForSlot(int slot) {
     coop::screen_visit_sync::SendJoin(slot);                     // and the main desk's visitors that stand
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
     coop::flesh_rain_sync::SendJoin(slot);                       // and a flesh rain, while one falls
+    coop::story_trigger_sync::SendJoin(slot);                    // and the skeleton's blood and the Rozital ship
     coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
