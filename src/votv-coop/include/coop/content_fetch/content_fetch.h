@@ -70,7 +70,8 @@ Tallies TalliesNow();
 
 // ---- the host ----
 
-// The id waits in a slot's queue or is on its way to it: its bytes are not to be let go yet.
+// The id is on its way to a slot: its bytes are not to be let go yet. One that only waits in a queue may go, and its ask is
+// then denied as no longer kept, so a guest's queue never holds the host's cache.
 bool IsServing(uint8_t kind, const Id& id);
 
 // The boot selftest, on its own instances. Once per process; a later call returns the first verdict silently.

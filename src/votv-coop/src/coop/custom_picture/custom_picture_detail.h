@@ -179,7 +179,7 @@ using BytesPtr = coop::net::bulk::BytesPtr;
 inline constexpr size_t kCacheMax = 32;
 
 // The picture of `id` is announced: its bytes are kept. Past kCacheMax the oldest COLD entry (no piece of the host's shows it) is
-// forgotten, a warm one only when all are, and never one a slot's queue or stream names. Game thread.
+// forgotten, a warm one only when all are, and never one on its way to a slot. Game thread.
 void Offer(const Id& id, BytesPtr bytes);
 // The bytes of an announced id, null for one the host never announced (or no longer keeps).
 BytesPtr BytesOf(const Id& id);
@@ -218,8 +218,8 @@ Announced* RowOf(const std::wstring& key);
 bool IdNamed(const Id& id);
 // The row of `key` goes, and its bytes unless another row has the same id.
 void EraseRow(const std::wstring& key);
-// The oldest cold row goes to make room for a new one, and its bytes with it unless another row names them or a slot's Want waits
-// for them. False when no cold row can go.
+// The oldest cold row goes to make room for a new one, and its bytes with it unless another row names them. A row whose bytes are
+// on their way to a slot stays. False when no cold row can go.
 bool EvictColdRow();
 // The bytes of `id` leave the cache.
 void EraseCache(const Id& id);

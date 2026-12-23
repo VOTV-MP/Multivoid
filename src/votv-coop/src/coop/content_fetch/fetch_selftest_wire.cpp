@@ -172,11 +172,10 @@ void TestHost(Checker& check) {
           "an unknown kind and no peer are dropped with no answer");
     h.has = false;
     check(h.s.OnWant(1, kA, Mk(1)) == Answer::Denied && h.denies.size() == 1 && h.denies[0].second == DenyWhy::NeverAnnounced,
-          "an id never announced is denied");
+          "an id the host does not give out is denied");
     h.has = true;
-    check(h.s.OnWant(1, kA, Mk(1)) == Answer::Queued && h.s.OnWant(1, kA, Mk(1)) == Answer::Duplicate && h.s.IsServing(kA, Mk(1)) &&
-              !h.s.IsServing(kB, Mk(1)),
-          "a second ask for a queued id is dropped");
+    check(h.s.OnWant(1, kA, Mk(1)) == Answer::Queued && h.s.OnWant(1, kA, Mk(1)) == Answer::Duplicate && !h.s.IsServing(kA, Mk(1)),
+          "a second ask for a queued id is dropped, and a queued id holds no bytes");
     h.has = false;
     h.s.Tick(100);
     check(h.denies.size() == 2 && h.denies.back().second == DenyWhy::NoLongerKept && h.s.Queued(1) == 0,
@@ -191,6 +190,8 @@ void TestHost(Checker& check) {
     h.room = true;
     h.s.Tick(100);
     check(h.s.InFlight(1) == 2 && h.started.size() == 2 && h.reads == 2, "two are in the sender, their bytes taken once each");
+    check(h.s.IsServing(kA, Mk(0)) && !h.s.IsServing(kB, Mk(0)) && !h.s.IsServing(kA, Mk(2)),
+          "only an id on its way holds its bytes, under its own kind");
     check(h.s.OnWant(1, kA, Mk(0)) == Answer::Queued && h.s.OnWant(1, kA, Mk(0)) == Answer::Duplicate &&
               h.s.OnWant(1, kA, Mk(1)) == Answer::Queued,
           "an ask for one on its way is marked on its flight, a second such ask is dropped");

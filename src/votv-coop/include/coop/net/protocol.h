@@ -1803,8 +1803,8 @@ enum class ReliableKind : uint16_t {
     // the slot's 32 waiting and one of an unknown kind are dropped; one for a file on its way is served after that stream
     // (coop/content_fetch). A client has at most 4 outstanding. Never relayed; not pre-world. FileWantPayload.
     FileWant = 443,
-    // HOST->ONE CLIENT: the host will not answer that client's FileWant (never announced, no longer kept, or the sender could
-    // not send it), with the file and why (FileDenyWhy). Source's INetChannel::DenyFile (inetchannel.h:48), delivered as
+    // HOST->ONE CLIENT: the host will not answer that client's FileWant (it does not give the file out, no longer keeps it, or
+    // the sender could not send it), with the file and why (FileDenyWhy). Source's INetChannel::DenyFile (inetchannel.h:48), delivered as
     // FileDenied (inetmsghandler.h:41) beside FileReceived. Host authored: a client's copy is refused at the host's receive
     // edge; never relayed; not pre-world. FileDenyPayload.
     FileDeny = 444,

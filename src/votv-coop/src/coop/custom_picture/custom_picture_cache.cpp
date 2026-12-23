@@ -2,7 +2,7 @@
 // custom_picture_host.cpp): the picture table as announced, and the encoded bytes a client's ask is answered from.
 //
 // The bytes are kept for at most kCacheMax ids. Past it the oldest COLD entry (no warm row names it) goes with its cold rows, a warm
-// one only when every entry is warm, and never bytes a slot's queue or stream names (MTA keeps a file's checksum for the resource's
+// one only when every entry is warm, and never bytes on their way to a slot (MTA keeps a file's checksum for the resource's
 // life, CResourceStartPacket.cpp:106). The queue of keys to read, the encode and the announcing are custom_picture_host.cpp's.
 
 #include "custom_picture_detail.h"
@@ -87,7 +87,7 @@ bool EvictColdRow() {
 }
 
 // Room for one more: the oldest COLD entry (no warm row names it) goes with its cold rows, a warm one only when all are warm. Bytes
-// a slot's queue or stream names are never dropped, so when each is named the cache is one over its bound until a Want ends.
+// on their way to a slot are never dropped, so when each is the cache is one over its bound until a stream ends.
 void Offer(const Id& id, BytesPtr bytes) {
     if (!bytes) return;
     for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {

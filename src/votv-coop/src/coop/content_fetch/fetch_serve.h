@@ -52,7 +52,7 @@ public:
     Answer OnWant(int slot, uint8_t kind, const Id& id);
     void Tick(uint64_t nowMs);
     void StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& id, bool delivered, uint64_t nowMs);
-    bool IsServing(uint8_t kind, const Id& id) const;
+    bool IsServing(uint8_t kind, const Id& id) const;   // in a slot's sender; a queued ask does not count
 
     void PeerLeft(int slot);   // its asks and its repeat memory go
     void WorldChange();        // the repeat memory goes; what is asked stays, to be answered

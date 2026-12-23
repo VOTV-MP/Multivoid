@@ -114,11 +114,7 @@ void FetchServe::StreamEnded(int slot, uint32_t epoch, uint8_t kind, const Id& i
 
 bool FetchServe::IsServing(uint8_t kind, const Id& id) const {
     const FileKey file{kind, id};
-    for (const Slot& s : slots_) {
-        if (FlightOf_(s, file)) return true;
-        if (std::any_of(s.queue.begin(), s.queue.end(), [&file](const Waiting& w) { return w.file == file; })) return true;
-    }
-    return false;
+    return std::any_of(std::begin(slots_), std::end(slots_), [&file](const Slot& s) { return FlightOf_(s, file) != nullptr; });
 }
 
 void FetchServe::PeerLeft(int slot) {

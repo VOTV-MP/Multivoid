@@ -174,7 +174,7 @@ the authoritative value back when it refuses, and element data reaches a joiner 
 The host encodes the picture of each name its pieces show and announces {list, name, SHA-256, size} (`PictureId`). A client that
 does not hold that id asks for it by its hash through `coop/content_fetch` (`FileWant`; the module keeps at most four asks out over
 all kinds), when the player's custom content choice lets it download. The host answers from memory with a `File` bulk stream or a
-denial (`FileDeny`: never announced, no longer kept, could not send). In one world no ask is sent twice while it has no answer; an
+denial (`FileDeny`: the host does not give that file out, no longer keeps it, or could not send it). In one world no ask is sent twice while it has no answer; an
 ask that reaches the host before the last stream's end is served after it, and a repeat of a file already sent waits for a token
 (eight at once, then one per 5 s). A stream that begins after downloads were switched off is refused, and the file is asked for
 again when they are on. Nothing goes from a client to the host. On the client the bytes pass the hash,

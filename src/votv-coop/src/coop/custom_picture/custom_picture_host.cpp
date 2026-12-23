@@ -11,7 +11,7 @@
 //
 // A key is IN USE while a live piece names it; at none it RETIRES lazily: its row and bytes go COLD but stay, so a Want is
 // answered and a re-paint announces the same id with no read (MTA keeps a file's checksum for the resource's life,
-// CResourceStartPacket.cpp:106). Cold entries are dropped first, never bytes a slot's Want names. A key the cap refuses waits for
+// CResourceStartPacket.cpp:106). Cold entries are dropped first, never bytes on their way to a slot. A key the cap refuses waits for
 // room. A host-side "do not share my pictures" switch is F2's and is not built.
 
 #include "custom_picture_detail.h"
