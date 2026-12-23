@@ -212,7 +212,7 @@ void OnNameplateRowChanged() {
     st.keep = coop::hint_feed::Keep::Transient;
     coop::hint_feed::Say(std::string(visible ? l10n::T("Nameplate: shown to other players")
                                              : l10n::T("Nameplate: hidden from other players")),
-                         coop::hint_feed::Kind::Presence, st);
+                         coop::hint_feed::Kind::Notice, st);
 }
 
 }  // namespace

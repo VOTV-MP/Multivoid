@@ -138,7 +138,7 @@ void PushHostAsleepLine() {
     // A status readout of a state that ends: reading it back hours later would be noise, not history.
     coop::hint_feed::Style st;
     st.keep = coop::hint_feed::Keep::Transient;
-    coop::hint_feed::Say(std::string(buf), coop::hint_feed::Kind::Presence, st);
+    coop::hint_feed::Say(std::string(buf), coop::hint_feed::Kind::HostRest, st);
 }
 
 // CLIENT: the row's session value changed (the host set it mid-sleep, or its value reached this client after the host's

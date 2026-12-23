@@ -220,7 +220,7 @@ void TellHost(const std::string& nick, const Request& r, int done) {
             break;
         default: return;
     }
-    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
+    coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::PlayerCheat);
 }
 
 bool PrintableAscii(const char* s, size_t n) {

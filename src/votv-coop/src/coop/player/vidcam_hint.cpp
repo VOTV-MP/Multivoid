@@ -52,7 +52,7 @@ void SayHowToStop() {
     coop::hint_feed::Say(
         named ? std::string(line)
               : std::string(l10n::T("Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop.")),
-        coop::hint_feed::Kind::Presence, style);
+        coop::hint_feed::Kind::Notice, style);
 }
 
 // A recording starts where this world's last read said none ran; a paused one still reads Recording, so a resume is no

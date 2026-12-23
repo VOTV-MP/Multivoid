@@ -41,13 +41,19 @@ uint64_t NowMs() {
 
 const char* KindName(Kind k) {
     switch (k) {
-    case Kind::Join:       return "join";
-    case Kind::Leave:      return "leave";
-    case Kind::Presence:   return "presence";
-    case Kind::Refusal:    return "refusal";
-    case Kind::HostNotice: return "host-notice";
-    case Kind::Confirm:    return "confirm";
-    case Kind::kCount:     break;
+    case Kind::Join:        return "join";
+    case Kind::Leave:       return "leave";
+    case Kind::Connecting:  return "connecting";
+    case Kind::Skin:        return "skin";
+    case Kind::SharedWork:  return "shared-work";
+    case Kind::HostRest:    return "host-rest";
+    case Kind::RuleChange:  return "rule-change";
+    case Kind::PlayerCheat: return "player-cheat";
+    case Kind::Refusal:     return "refusal";
+    case Kind::HostNotice:  return "host-notice";
+    case Kind::Confirm:     return "confirm";
+    case Kind::Notice:      return "notice";
+    case Kind::kCount:      break;
     }
     return "?";
 }

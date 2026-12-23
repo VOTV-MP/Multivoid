@@ -498,7 +498,10 @@ bool HandleJoinMessage(net::Session& session,
         if (written >= 0) {
             coop::hint_feed::Style st;
             st.keep = coop::hint_feed::Keep::Transient;
-            coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence, st);
+            coop::hint_feed::Say(std::string(line),
+                                 session.role() == net::Role::Client ? coop::hint_feed::Kind::Notice
+                                                                     : coop::hint_feed::Kind::Connecting,
+                                 st);
         }
         UE_LOGI("player_handshake: slot %d connect line shown ('%s')", senderSlot,
                 ue_wrap::log::Name(nick).c_str());
@@ -556,7 +559,7 @@ void AnnouncePeerSpawned(net::Role role, int slot) {
             coop::hint_feed::Style st;
             st.delayMs = 5000;
             st.keep = coop::hint_feed::Keep::Transient;
-            coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence, st);
+            coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Notice, st);
         }
         return;
     }

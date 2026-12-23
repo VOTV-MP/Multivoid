@@ -103,8 +103,8 @@ void Queue::Close(Window& w, uint64_t nowMs) {
     if (!text.empty()) Enqueue(Row{std::move(text), kind, level, std::move(lines.front().style)}, nowMs);
 }
 
-// The one dedupe: a refusal repeated while the same refusal stands (within refusalDedupeMs) or waits. A join, a leave, a presence
-// line, a host notice and a confirmation are real events, however alike their text, and are never eaten.
+// The one dedupe: a refusal repeated while the same refusal stands (within refusalDedupeMs) or waits. A line of every other kind
+// is a real event, however alike its text, and is never eaten.
 void Queue::Enqueue(Row row, uint64_t nowMs) {
     if (row.kind == Kind::Refusal) {
         for (const StandRow& s : standing_)

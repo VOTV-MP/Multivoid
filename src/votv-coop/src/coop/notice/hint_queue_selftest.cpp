@@ -62,7 +62,7 @@ bool RunChecks() {
         for (const char* n : {"A", "B", "C", "D"}) Add(q, "x", Kind::Join, n, 0);
         Add(q, "Ann left the game", Kind::Leave, "Ann", 0);
         Add(q, "Bob left the game", Kind::Leave, "Bob", 0);
-        Add(q, "Cy left the game", Kind::Presence, "", 0);
+        Add(q, "Cy left the game", Kind::Notice, "", 0);
         q.Tick(1000, &Take, &s);
         ok(s.rows.size() == 3, "a window per kind");
         bool four = false, two = false, solo = false;
@@ -94,18 +94,18 @@ bool RunChecks() {
         q.Tick(0, &Take, &s);
         ok(s.rows.size() == 3, "without a window three joins are three rows");
     }
-    {   // Presence and Confirm lines are never merged and never deduped: each is its own row at once, whatever stands.
+    {   // Notice and Confirm lines are never merged and never deduped: each is its own row at once, whatever stands.
         Queue q;
         Sink s;
-        Add(q, "Nameplate: shown", Kind::Presence, "", 0);
-        Add(q, "Nameplate: hidden", Kind::Presence, "", 0);
+        Add(q, "Nameplate: shown", Kind::Notice, "", 0);
+        Add(q, "Nameplate: hidden", Kind::Notice, "", 0);
         q.Tick(0, &Take, &s);
         ok(s.rows.size() == 2 && s.rows[0].text == "Nameplate: shown" && s.rows[1].text == "Nameplate: hidden" &&
                q.Tally().merged == 0,
-           "two presence lines of one tick are two rows");
-        Add(q, "Nameplate: shown", Kind::Presence, "", 100);
+           "two notice lines of one tick are two rows");
+        Add(q, "Nameplate: shown", Kind::Notice, "", 100);
         q.Tick(100, &Take, &s);
-        ok(s.rows.size() == 3 && q.Tally().deduped == 0, "the same presence text while its row stands is said again");
+        ok(s.rows.size() == 3 && q.Tally().deduped == 0, "the same notice text while its row stands is said again");
         Add(q, "Sold for 5 points", Kind::Confirm, "", 200);
         q.Tick(200, &Take, &s);
         ok(s.rows.size() == 3 && q.Waiting() == 1, "a confirmation is a row at once, under the cap");
@@ -147,7 +147,7 @@ bool RunChecks() {
         Sink s;
         Add(q, "a", Kind::Join, "", 0);
         Add(q, "b", Kind::Leave, "", 0);
-        Add(q, "c", Kind::Presence, "", 0);
+        Add(q, "c", Kind::Notice, "", 0);
         Add(q, "d", Kind::Refusal, "", 0);
         Add(q, "e", Kind::HostNotice, "", 0);
         q.Tick(1000, &Take, &s);
@@ -162,7 +162,7 @@ bool RunChecks() {
         Sink s;
         Add(q, "a", Kind::Join, "", 0);
         Add(q, "b", Kind::Leave, "", 0);
-        Add(q, "c", Kind::Presence, "", 0);
+        Add(q, "c", Kind::Notice, "", 0);
         Add(q, "d", Kind::Refusal, "", 0);
         q.Tick(1000, &Take, &s);
         ok(q.Standing() == 3 && q.Waiting() == 1, "four lines: three stand, one waits");
@@ -172,7 +172,7 @@ bool RunChecks() {
     {   // A delayed line is a row on the tick it is due, with no window of its own: exactly its delay.
         Queue q;
         Sink s;
-        Add(q, "Joined Ann's game", Kind::Presence, "", 0, 5000);
+        Add(q, "Joined Ann's game", Kind::Notice, "", 0, 5000);
         q.Tick(4999, &Take, &s);
         ok(s.rows.empty() && q.Waiting() == 0, "a delayed line is not in the feed before it is due");
         q.Tick(5000, &Take, &s);
@@ -182,11 +182,11 @@ bool RunChecks() {
         Queue q;
         Sink s;
         Add(q, "a", Kind::Join, "A", 0);
-        Add(q, "b", Kind::Presence, "", 0, 5000);
-        Add(q, "c", Kind::Presence, "", 0);
-        Add(q, "d", Kind::Presence, "", 0);
-        Add(q, "e", Kind::Presence, "", 0);
-        Add(q, "f", Kind::Presence, "", 0);
+        Add(q, "b", Kind::Notice, "", 0, 5000);
+        Add(q, "c", Kind::Notice, "", 0);
+        Add(q, "d", Kind::Notice, "", 0);
+        Add(q, "e", Kind::Notice, "", 0);
+        Add(q, "f", Kind::Notice, "", 0);
         q.Tick(0, &Take, &s);
         ok(q.Standing() == 3 && q.Waiting() == 1, "three stand and one waits before the session ends");
         q.Clear();

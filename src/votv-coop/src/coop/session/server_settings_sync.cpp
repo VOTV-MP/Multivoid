@@ -87,7 +87,7 @@ void PushAnnouncementLine(const reg::Row* row) {
         words::ReadsAsWords(row, shown)
             ? l10n::Fmt(line, sizeof(line), l10n::T("Server setting changed: %1$s: %2$s."), label, value.c_str())
             : l10n::Fmt(line, sizeof(line), l10n::T("Server setting changed: %1$s is now %2$s."), label, value.c_str());
-    if (n >= 0) coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Presence);
+    if (n >= 0) coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::RuleChange);
 }
 
 // One row to one slot. The value is printed through the registry's one printed form.

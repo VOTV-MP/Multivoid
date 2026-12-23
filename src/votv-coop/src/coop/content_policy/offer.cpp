@@ -113,7 +113,7 @@ void Run() {
             coop::hint_feed::Style style;
             style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
             coop::hint_feed::Say(l10n::T("More custom content is offered: pause menu > Players > Custom content"),
-                                 coop::hint_feed::Kind::Presence, style);
+                                 coop::hint_feed::Kind::Notice, style);
             break;
         }
         case Machine::Act::None: break;

@@ -128,7 +128,7 @@ void JudgeBurst() {
 // the call: the chat feed holds it, the hint feed was given nothing.
 bool JudgeChatRoute(const char* arm, const std::string& text) {
     const HF::Totals before = HF::Read();
-    HF::Say(text, HF::Kind::Presence);
+    HF::Say(text, HF::Kind::Notice);
     const HF::Totals after = HF::Read();
     const bool inChat = ChatHas(text);
     if (after.toChat == before.toChat + 1 && after.queued == before.queued && inChat) {
@@ -144,7 +144,7 @@ bool JudgeChatRoute(const char* arm, const std::string& text) {
 void SayCap() {
     g_base = HF::Read();
     g_baseSeq = HF::NewestSeq();
-    const HF::Kind kinds[5] = {HF::Kind::Join, HF::Kind::Leave, HF::Kind::Presence, HF::Kind::Refusal, HF::Kind::HostNotice};
+    const HF::Kind kinds[5] = {HF::Kind::Join, HF::Kind::Leave, HF::Kind::Notice, HF::Kind::Refusal, HF::Kind::HostNotice};
     for (int i = 0; i < 5; ++i) HF::Say(std::string(kCapPrefix) + std::to_string(i + 1), kinds[i]);
     Go(Step::WaitCap);
 }

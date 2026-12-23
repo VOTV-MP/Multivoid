@@ -1,7 +1,7 @@
 // coop/notice/hint_queue.h -- the pacing of our rows in the game's hint feed, as pure arithmetic over a clock the caller
 // passes in (no engine, no config, no thread). lib_C::addHint has no row cap and no dedupe: each call stacks a widget for ten
 // seconds (lib.cpp:1616-1640), so what we add to that feed is ours to pace. Join lines arriving inside a window become one row,
-// and Leave lines another; every other kind (a Presence, Refusal, HostNotice or Confirm line) is its own row at once. Only a
+// and Leave lines another; every other line is its own row at once. Only a
 // Refusal is deduped: the same refusal is not said again for refusalDedupeMs, and no other line is ever eaten. At most `cap` rows
 // stand at once and the rest wait, a waiting row older than its bound being dropped and counted. The glue that owns the engine
 // side is coop/notice/hint_feed.
@@ -16,10 +16,23 @@
 
 namespace coop::hint_feed {
 
-// What a line is, which sets its default hint type and how it is paced. Join and Leave coalesce, each under its own kind; a
-// Refusal answers what the player just did and is deduped; a Confirm is the player's own action confirmed (a sale, the units
-// left) and is shown at once, as many times as it happens.
-enum class Kind : uint8_t { Join, Leave, Presence, Refusal, HostNotice, Confirm, kCount };
+// What a line is about, which sets its default hint type, its chat tier and how it is paced. Join and Leave coalesce, each under
+// its own kind; a Refusal answers what the player just did and is deduped; a Confirm is the player's own action confirmed (a
+// sale, the units left) and is shown at once, as many times as it happens.
+enum class Kind : uint8_t {
+    Join, Leave,   // somebody came into the game, or left it
+    Connecting,    // at the host: somebody is connecting
+    Skin,          // somebody changed their skin
+    SharedWork,    // an email deleted, a signal caught
+    HostRest,      // the host is asleep, or saved the game
+    RuleChange,    // the host changed a rule of the game
+    PlayerCheat,   // a guest's cheat, as the host is told it
+    Refusal,       // why something the player did was refused
+    HostNotice,    // what the host has to know about his own game
+    Confirm,       // the player's own action confirmed
+    Notice,        // what else a player needs to know
+    kCount
+};
 
 // The chat feed's tier for a line that goes there: a Transient line is this peer's own notice and never enters the history.
 enum class Keep : uint8_t { Transient, History };
@@ -41,7 +54,7 @@ struct Style {
 // be raised goes to the chat as the line it was.
 struct Row {
     std::string text;
-    Kind        kind = Kind::Presence;
+    Kind        kind = Kind::Notice;
     uint8_t     level = 0;
     Style       style;
 };

@@ -29,8 +29,14 @@ void* Context() {
 
 coop::chat_feed::Keep KeepOf(const hf::Style& style, hf::Kind kind) {
     if (style.keep) return *style.keep == hf::Keep::Transient ? coop::chat_feed::Keep::Transient : coop::chat_feed::Keep::History;
-    return kind == hf::Kind::Refusal || kind == hf::Kind::HostNotice ? coop::chat_feed::Keep::Transient
-                                                                    : coop::chat_feed::Keep::History;
+    switch (kind) {
+    case hf::Kind::Refusal:
+    case hf::Kind::HostNotice:
+    case hf::Kind::PlayerCheat:
+        return coop::chat_feed::Keep::Transient;
+    default:
+        return coop::chat_feed::Keep::History;
+    }
 }
 
 void Chat(const std::string& utf8, hf::Kind kind, const hf::Style& style) {

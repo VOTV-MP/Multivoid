@@ -181,12 +181,12 @@ void SayMissingDevicesOnce() {
     style.keep = coop::hint_feed::Keep::Transient;
     if (noMic) {
         g_noMicSaid = true;
-        coop::hint_feed::Say(l10n::T("No microphone found: other players can't hear you."), coop::hint_feed::Kind::Presence, style);
+        coop::hint_feed::Say(l10n::T("No microphone found: other players can't hear you."), coop::hint_feed::Kind::Notice, style);
     }
     if (noOutput) {
         g_noOutputSaid = true;
         coop::hint_feed::Say(l10n::T("No sound output found: you can't hear other players' voices."),
-                             coop::hint_feed::Kind::Presence, style);
+                             coop::hint_feed::Kind::Notice, style);
     }
 }
 

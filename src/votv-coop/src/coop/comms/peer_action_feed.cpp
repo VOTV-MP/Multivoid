@@ -97,20 +97,22 @@ const Row* RowOf(Action a) {
     return i < static_cast<size_t>(Action::kCount) ? &kRows[i] : nullptr;
 }
 
-// What each action is to the player: what another peer did (saved, deleted an email, caught a signal) is a presence line; the
-// refusals of the player's own sale, order or device use are refusals; the player's own sale, told with the host's price, is a
-// confirmation, shown each time it happens.
+// What each action is to the player: what another peer did with shared work (deleted an email, caught a signal) is SharedWork; the
+// host's save that took is HostRest and one that did not, or may not have, is a Notice the player has to know; the refusals of the
+// player's own sale, order or device use are refusals; the player's own sale, told with the host's price, is a confirmation,
+// shown each time it happens. kCount is no action: nothing is said for it.
 coop::hint_feed::Kind KindOf(Action a) {
     switch (a) {
     case Action::SoldFor:
         return coop::hint_feed::Kind::Confirm;
     case Action::DeletedEmail:
     case Action::CaughtSignal:
+        return coop::hint_feed::Kind::SharedWork;
     case Action::SavedGame:
+        return coop::hint_feed::Kind::HostRest;
     case Action::SaveBlockedByEvent:
     case Action::SaveMaybeNotTaken:
-    case Action::kCount:
-        return coop::hint_feed::Kind::Presence;
+        return coop::hint_feed::Kind::Notice;
     case Action::UsingDevice:
     case Action::SellNoSuchProp:
     case Action::SellAlreadySold:
@@ -126,8 +128,10 @@ coop::hint_feed::Kind KindOf(Action a) {
     case Action::OrderCommitFailed:
     case Action::OrderRefused:
         return coop::hint_feed::Kind::Refusal;
+    case Action::kCount:
+        break;
     }
-    return coop::hint_feed::Kind::Presence;
+    return coop::hint_feed::Kind::kCount;
 }
 
 // The actor is ALWAYS a nickname (the Minecraft feed principle): the local actor's own line renders
@@ -165,6 +169,13 @@ void Say(uint8_t slot, const Row& row, const std::wstring& arg, long long n) {
     }
     }
     if (written < 0) return;   // a format the grammar refuses: Fmt said so, once
+    const coop::hint_feed::Kind kind = KindOf(row.action);
+    if (kind == coop::hint_feed::Kind::kCount) {
+        static std::atomic<bool> s_said{false};
+        if (!s_said.exchange(true))
+            UE_LOGE("peer_action_feed: action %d has no kind of line -- not said", static_cast<int>(row.action));
+        return;
+    }
     // An out-of-range slot (a local actor before slot assignment) clamps to 0 for the colour only.
     const uint8_t colorSlot = slot < coop::players::kMaxPeers ? slot : 0;
     const bool hasSpan = span.begin >= 0 && span.len > 0;
@@ -175,7 +186,7 @@ void Say(uint8_t slot, const Row& row, const std::wstring& arg, long long n) {
     style.nickBegin = static_cast<uint8_t>(hasSpan ? span.begin : 0);
     style.nickLen = static_cast<uint8_t>(hasSpan ? span.len : 0);
     style.nickArgb = coop::chat_nick_color::ForSlot(colorSlot);
-    coop::hint_feed::Say(line, KindOf(row.action), style);
+    coop::hint_feed::Say(line, kind, style);
 }
 
 // A caller that names an action with the wrong argument shape is a defect at that call site.
