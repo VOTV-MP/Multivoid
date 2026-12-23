@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/scene_capture.h"
 
 #include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fstring_utils.h"
@@ -44,7 +45,6 @@ struct Members {
     bool ok = false;
     void* krlCdo = nullptr;
     void* fnCreate = nullptr;
-    void* fnRelease = nullptr;
     void* leCdo = nullptr;       // LowEntryExtendedStandardLibrary's default object, the readback's owner
     void* fnToBytes = nullptr;   // TextureRenderTarget2DToBytes
     void* actorClass = nullptr;
@@ -105,19 +105,17 @@ bool Resolve() {
         return false;
     }
     g_m.fnCreate = R::FindFunction(krl, L"CreateRenderTarget2D");
-    g_m.fnRelease = R::FindFunction(krl, L"ReleaseRenderTarget2D");
     g_m.fnCapture = R::FindFunction(g_m.componentClass, L"CaptureScene");
     void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
     g_m.leCdo = le ? R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary") : nullptr;
     g_m.fnToBytes = le ? R::FindFunction(le, L"TextureRenderTarget2DToBytes") : nullptr;
-    if (!g_m.fnCreate || !g_m.fnRelease || !g_m.fnCapture || !g_m.leCdo || !g_m.fnToBytes) {
-        UE_LOGW("scene_capture: functions missing (create=%p release=%p capture=%p readback=%p)", g_m.fnCreate, g_m.fnRelease,
-                g_m.fnCapture, g_m.fnToBytes);
+    if (!g_m.fnCreate || !g_m.fnCapture || !g_m.leCdo || !g_m.fnToBytes) {
+        UE_LOGW("scene_capture: functions missing (create=%p capture=%p readback=%p)", g_m.fnCreate, g_m.fnCapture,
+                g_m.fnToBytes);
         return false;
     }
     if (!HasParams(g_m.fnCreate, {L"WorldContextObject", L"Width", L"Height", L"Format", L"ClearColor", L"bAutoGenerateMipMaps",
                                   L"ReturnValue"}) ||
-        !HasParams(g_m.fnRelease, {L"TextureRenderTarget"}) ||
         !HasParams(g_m.fnToBytes, {L"TextureRenderTarget2D", L"ImageFormat", L"ByteArray", L"CompressionQuality"})) {
         UE_LOGW("scene_capture: a render function's parameters are not what the wrapper expects");
         return false;
@@ -195,8 +193,7 @@ void Configure(void* ctx, void* actor) {
 }
 
 void ReleaseTarget(void* target) {
-    ParamFrame f(g_m.fnRelease);
-    if (!f.valid() || !f.Set(L"TextureRenderTarget", target) || !Call(g_m.krlCdo, f))
+    if (!whiteboard_draw::ReleaseTarget(target))
         UE_LOGW("scene_capture: ReleaseRenderTarget2D failed; the render target is left to the engine's collector");
 }
 
