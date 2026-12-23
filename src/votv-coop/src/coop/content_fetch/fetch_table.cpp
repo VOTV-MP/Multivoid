@@ -3,7 +3,7 @@
 // What a stream does to an ask, from its Begin to its end, is fetch_table_streams.cpp's.
 //
 // How an ask fails. Denied for a send, or a broken stream: the id waits kRetryMs, and the third time it is refused. Denied
-// as never announced or no longer kept: Denied, until the host names it again. Not the announced size, a wrong hash or a
+// as not given out or no longer kept: Denied, until the host names it again. Not the announced size, a wrong hash or a
 // refusing check: refused at once. A full refused list does not forget: its kind asks for nothing more.
 //
 // The charge: an ask costs kChargeLeast when it goes out and the rest of its announced size when its stream begins, and

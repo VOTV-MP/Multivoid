@@ -1,11 +1,11 @@
 // coop/content_fetch/content_fetch.h -- a file of custom content, asked of the host by its SHA-256, checked and handed to
 // the kind that wanted it. One ask gets exactly one answer, a stream or a denial, and while it has none no second ask goes
-// out for that id, whatever the player switches. A kind registers what only it knows (KindRow) and says which ids it
+// out for that id in that world, whatever the player switches. A kind registers what only it knows (KindRow) and says which ids it
 // wants; the states, the four slots over all kinds, the retries, the refused ids and the charge are this module's.
 //
 // The precedents. MTA names a resource file with its checksum and size and the client asks only for what it lacks
 // (CPacketHandler.cpp:5280-5299, CDownloadableResource.cpp:48,63). A file that will not come makes MTA disconnect
-// (CResourceFileDownloadManager.cpp:137-147,316); here the game goes on without it, content is decoration. Source keeps
+// (CResourceFileDownloadManager.cpp:137-147,351); here the game goes on without it, content is decoration. Source keeps
 // custom files under their hash across servers (c_te_playerdecal.cpp:182, CRC-32; SHA-256 here, since a second file of
 // the same CRC can be made at will) and checks size, header and a full decode before use (custom_texture_cache.cpp:368-383).
 // MTA checks a named path lies under its root (CPacketHandler.cpp:5225-5237); here the server never names a path.

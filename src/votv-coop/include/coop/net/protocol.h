@@ -1792,7 +1792,7 @@ enum class ReliableKind : uint16_t {
     // state arrives by its own lanes. ShotEffectPayload.
     ShotEffect = 385,
     // HOST->CLIENTS: one custom picture the host shows, as a row of the host's picture table: the list and file name it
-    // lives under on the host, the SHA-256 of its normalised PNG and that PNG's size (coop/object_content/kinds/
+    // lives under on the host, the SHA-256 of its normalised PNG and that PNG's size (coop/custom_picture/
     // custom_picture_names). Sent when the host's encode of the entry lands, and to a joiner at its world-ready, never
     // while it loads (not pre-world). A row of an existing list and name replaces it (the host's refresh). A client keeps at
     // most 256 rows. Host authored: a client's copy is refused at the host's receive edge; never relayed. Late join: the
@@ -1800,7 +1800,7 @@ enum class ReliableKind : uint16_t {
     PictureId = 442,
     // CLIENT->HOST: a file of custom content the client lacks and asks for, by its kind and its SHA-256; the host answers with
     // its bytes on the File bulk type, to that slot alone, or denies it. A second ask for a file queued for the slot, one past
-    // the slot's 32 waiting and one of an unknown kind are dropped; one for a file on its way is served after that stream
+    // the slot's 32 waiting and one of an unknown kind are dropped; one for a file on its way is served once that is delivered
     // (coop/content_fetch). A client has at most 4 outstanding. Never relayed; not pre-world. FileWantPayload.
     FileWant = 443,
     // HOST->ONE CLIENT: the host will not answer that client's FileWant (it does not give the file out, no longer keeps it, or

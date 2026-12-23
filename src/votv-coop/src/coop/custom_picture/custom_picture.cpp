@@ -112,7 +112,7 @@ void Told(CF::Told what, const Id&, const char* rule) {
     case CF::Told::Unasked:   // the module's own tally says the line
         dev::Emit(dev::Event::Tally, "a picture stream no ask of this peer's answers");
         break;
-    case CF::Told::Denied: NoteRefusal(0, rule); return;   // the ask is over and nothing failed: the host may name it again
+    case CF::Told::Denied: NoteRefusal(0, rule); return;   // the ask is over and nothing failed
     case CF::Told::Retried: NoteRefusal(0, rule); break;
     case CF::Told::Refused: UE_LOGW("custom_picture: a picture is refused for this connection (%s)", rule); break;
     }
