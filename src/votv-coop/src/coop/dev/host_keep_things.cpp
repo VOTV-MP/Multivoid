@@ -600,28 +600,35 @@ void SayVerdict(const std::string& arm, int hookGone, int pineGone, int loadingG
     g_client = ClientStep::Done;
 }
 
-// The rejoiner: a thing shown is shown; one not shown whose record the host no longer holds can never be sent, so it is
-// lacking at once; one the host holds is waited for.
-void JudgeStep(const std::string& arm) {
-    bool all = true;
-    for (int t = 0; t < kThings; ++t) {
-        const bool asked = t == kEyerAlone || g_seenFirst[t];
-        if (t == kHookLoading || g_rejoined[t] >= 0 || !g_staged[t] || !asked || !g_aliveOnHost[t]) continue;
-        if (Shown(t)) g_rejoined[t] = 1;
-        else if (!g_held[t]) g_rejoined[t] = 0;
-        else all = false;
-    }
-    g_witnessSeen = g_witnessSeen || WitnessHere();
-    if ((!all || !g_witnessSeen) && !Elapsed(kSightBound)) return;
-    // A wisp ends itself within 100 m of a camera, each machine's copy by its own: a rejoiner nearer says nothing of it.
+// How far this client's camera stands from the wisp: its copy here, else where the host said it is.
+float DistanceToWisp() {
     ue_wrap::FVector wisp = g_wispAt;
     if (void* const copy = EL::LiveActorOfType(g_ids.wisp, EL::ElementType::Npc)) E::TryGetActorLocation(copy, wisp);
     const ue_wrap::FVector eye = E::GetCameraLocation();
     const float dx = wisp.X - eye.X, dy = wisp.Y - eye.Y, dz = wisp.Z - eye.Z;
-    const float away = std::sqrt(dx * dx + dy * dy + dz * dz);
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// The rejoiner: a thing shown is shown; one not shown whose record the host no longer holds can never be sent, so it is
+// lacking at once; one the host holds is waited for. The first thing found lacking decides the arm: the verdict is said
+// then and no removal leg runs.
+void JudgeStep(const std::string& arm) {
+    // A wisp ends itself within 100 m of a camera, each machine's copy by its own: a rejoiner nearer says nothing of it.
+    const float away = g_staged[kWisp] ? DistanceToWisp() : 0.f;
     const bool wispNear = g_staged[kWisp] && g_aliveOnHost[kWisp] && away < kWispNear;
+    bool all = true, lacking = false;
+    for (int t = 0; t < kThings; ++t) {
+        const bool asked = t == kEyerAlone || g_seenFirst[t];
+        if (t == kHookLoading || g_rejoined[t] >= 0 || !g_staged[t] || !asked || !g_aliveOnHost[t]) continue;
+        if (t == kWisp && wispNear) continue;
+        if (Shown(t)) g_rejoined[t] = 1;
+        else if (!g_held[t]) g_rejoined[t] = 0;
+        else all = false;
+        lacking = lacking || g_rejoined[t] == 0;
+    }
+    g_witnessSeen = g_witnessSeen || WitnessHere();
+    if (!lacking && (!all || !g_witnessSeen) && !Elapsed(kSightBound)) return;
     if (g_staged[kWisp]) UE_LOGI("host-keep: [C] the rejoiner stands %.0f m from the wisp", away / 100.f);
-    if (wispNear) g_rejoined[kWisp] = -1;
     for (int t = 0; t < kThings; ++t) {
         if (t == kHookLoading) continue;
         UE_LOGI("host-keep: [C] THING %s before=%d alone=-1 rejoined=%d", kNames[t], g_seenFirst[t] ? 1 : 0, g_rejoined[t]);
@@ -631,13 +638,14 @@ void JudgeStep(const std::string& arm) {
                 : t == kWisp && wispNear ? "this client stands under 100 m from it, where a wisp ends by its camera"
                 : !g_seenFirst[t] && t != kEyerAlone ? "the first client never showed it"
                 : !g_aliveOnHost[t] ? "it ended on the host before the rejoin"
-                                    : "the host holds it and this client never showed it");
+                : lacking ? "another thing was found lacking before this client showed it"
+                          : "the host holds it and this client never showed it");
     }
     UE_LOGI("host-keep: [C] the hook's copy here is %s; %d pinecone(s) live in this world", HookCopyKind(), LivePinecones());
     if (g_rejoined[kPine] == 1) g_pineCopy.Set(EL::LivePropActor(g_ids.pine));
     PS::Mark(kJudgedSignal, "judged");
-    // No removal can be judged here, so nothing can change.
-    if (g_rejoined[kHook] != 1 && g_rejoined[kPine] != 1 && !LoadingJudged()) {
+    // The arm has failed already, or no removal can be judged here: nothing can change.
+    if (lacking || (g_rejoined[kHook] != 1 && g_rejoined[kPine] != 1 && !LoadingJudged())) {
         SayVerdict(arm, -1, -1, -1);
         return;
     }
