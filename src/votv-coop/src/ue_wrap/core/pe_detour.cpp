@@ -625,7 +625,11 @@ void Uninstall() {
 
 bool IsInstalled() { return g_installed.load(std::memory_order_acquire); }
 
+std::atomic<unsigned> g_bypassesArmed{0};
+unsigned TransparentBypassesArmed() { return g_bypassesArmed.load(std::memory_order_relaxed); }
+
 void SetTransparentBypass(int ms) {
+    if (ms > 0) g_bypassesArmed.fetch_add(1, std::memory_order_relaxed);
     g_bypassResumeFn.store(nullptr, std::memory_order_relaxed);  // pure timer mode
     g_bypassUntilMs.store(ms > 0 ? NowMs() + ms : 0, std::memory_order_relaxed);
     UE_LOGW("game_thread: transparent bypass %s (ms=%d) -- detour forwards straight to "
@@ -633,6 +637,7 @@ void SetTransparentBypass(int ms) {
 }
 
 void SetTransparentBypassUntil(void* resumeOnFunction, int maxMs) {
+    if (maxMs > 0) g_bypassesArmed.fetch_add(1, std::memory_order_relaxed);
     // The resume function is armed before the deadline, so the detour never sees a live bypass
     // without its release condition; null falls back to the pure timer.
     g_bypassResumeFn.store(resumeOnFunction, std::memory_order_relaxed);

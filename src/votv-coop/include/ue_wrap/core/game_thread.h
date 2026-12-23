@@ -49,6 +49,9 @@ void SetTransparentBypassUntil(void* resumeOnFunction, int maxMs);
 // the deadline rather than the stored flag. While it holds, posted tasks do not run.
 bool TransparentBypassActive();
 
+// How many bypasses were armed in this process, of either kind. Any thread.
+unsigned TransparentBypassesArmed();
+
 // Queue `task` to run on the game thread at the next outermost ProcessEvent call -- one nested in no
 // other, so before any Blueprint body runs -- outside a window where the world refuses spawns (an
 // actor's construction, the world's teardown). A task posted while a body runs waits for that body

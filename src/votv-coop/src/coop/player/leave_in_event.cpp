@@ -119,7 +119,7 @@ void Install(coop::net::Session* session) {
     if (g_watchTried) return;
     g_watchTried = true;
     if (sg::WatchName(kRowGetEvent, kTag, &OnGetEventPre, nullptr))
-        UE_LOGI("leave_in_event: the watch on lib_C::getEvent is registered -- in a session the pause menu's Main Menu "
+        UE_LOGI("leave_in_event: the watch on lib_C::getEvent is registered -- with others in the session the pause menu's Main Menu "
                 "and Exit work while an event runs");
     else
         UE_LOGE("leave_in_event: the watch on lib_C::getEvent was refused -- the pause menu's Main Menu and Exit wait out an event");

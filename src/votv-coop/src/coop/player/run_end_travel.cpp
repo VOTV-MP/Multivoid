@@ -175,20 +175,20 @@ bool IsTripAuthor(void* author) {
 // inside the VM's body loop, where a teardown would run ~200 ms of Stop under the gate's firewall, and the
 // game's transition opens the level a latent step later, so the stop comes first. `what` names the verdict
 // in the log.
-void EndSessionAtDecision(const char* what) {
+void EndSessionAtDecision(const char* what, bool toMenu) {
     UE_LOGI("run_end_travel: the session ends before the travel (%s)", what);
-    ue_wrap::game_thread::Post([] {
+    ue_wrap::game_thread::Post([toMenu] {
         auto* s = g_session.load(std::memory_order_acquire);
         if (s && s->running())
             coop::net_pump::FleeAfterGameTravel(
-                *s, "left at the travel decision -- the session stops before the game's travel");
+                *s, "left at the travel decision -- the session stops before the game's travel", toMenu);
     });
 }
 
 // The menu travel's end, under its dev red (quit_decision_red), which leaves the end to registry_reaper's scan.
 void EndAtMenuDecision(const char* what) {
     static const bool sRed = coop::config::ResolveFlag(::coop::config_registry::rows::quit_decision_red);
-    if (!sRed) EndSessionAtDecision(what);
+    if (!sRed) EndSessionAtDecision(what, /*toMenu=*/true);
 }
 
 // A session holds one world, and a peer that leaves it stops being in the session: the client's own
@@ -269,7 +269,8 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
 
     if (!R::NameEquals(level, kMenuLevel)) {
         // A sub-level travel (sl_*, the map transitions). From the main world in a live session a host
-        // alone takes it, and his session ends first; with anyone seated or knocking, and on a client, it
+        // alone takes it, and his session ends first, as MTA's own local server goes with the host's game
+        // (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientGame.cpp:537, :592); with anyone seated or knocking, and on a client, it
         // is refused. A load into the main world (a join's, a return with no session) runs. A world still
         // unknown mid-travel is never a refusal.
         coop::net::Session* s = g_session.load(std::memory_order_acquire);
@@ -283,7 +284,7 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
                 UE_LOGI("run_end_travel: lib_C::loadLevel(\"%ls\") authored by %ls with the host alone -- the trip "
                         "runs", R::ToString(level).c_str(), R::ClassNameOf(author).c_str());
                 OweClosedServerLine();
-                EndSessionAtDecision("a host alone leaves for another map");
+                EndSessionAtDecision("a host alone leaves for another map", /*toMenu=*/false);
                 return sg::Verdict::Run;
             }
             RefuseSubLevelTravel(level, author);

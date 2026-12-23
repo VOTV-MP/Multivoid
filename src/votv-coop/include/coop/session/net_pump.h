@@ -91,9 +91,9 @@ void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld);
 // (the stop, then TearDownSession), then the no-travel flee (VOTV's own transition is in flight or
 // about to be). Reached from the travel decision (run_end_travel posts it as its own task, before the
 // travel runs) and from registry_reaper's world scan, which is the fallback for a departure that did
-// not pass the decision. `why` names the route in the log. Idempotent via the flee latch. Game
-// thread.
-void FleeAfterGameTravel(coop::net::Session& session, const char* why);
+// not pass the decision. `why` names the route in the log; `toMenu` is false for another map, where
+// the mod is not held asleep over the travel. Idempotent via the flee latch. Game thread.
+void FleeAfterGameTravel(coop::net::Session& session, const char* why, bool toMenu = true);
 
 // True once THIS client has announced ClientWorldReady for the current connection (false on the
 // host, which never announces; latched false again at disconnect). The meadow lane's client send

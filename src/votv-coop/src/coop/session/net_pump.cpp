@@ -178,9 +178,11 @@ bool g_fleeing = false;
 std::atomic<uint64_t> g_tornDownBegun{0};
 std::atomic<uint64_t> g_tornDownFinished{0};
 
-// `travel` is false when the game's own transition is already in flight (a second one would load
-// the menu twice, or replace the map the game is opening); the rest of the tail is identical.
-void FleeToMainMenu(coop::net::Session& session, const char* why, bool travel = true) {
+// Who runs the travel, and to where. The game's own transition is already in flight in the last two: a second
+// one would load the menu twice, or replace the map the game is opening.
+enum class FleeTravel : uint8_t { Ours, GamesToMenu, GamesToMap };
+
+void FleeToMainMenu(coop::net::Session& session, const char* why, FleeTravel travel = FleeTravel::Ours) {
     if (g_fleeing) return;  // already travelling to the menu for this session
     g_fleeing = true;
     // The session ends first, then the travel: the network stops, then every coop state goes (MTA,
@@ -189,13 +191,19 @@ void FleeToMainMenu(coop::net::Session& session, const char* why, bool travel = 
     // queued runs against the dying world. Both are no-ops for a session already ended.
     session.Stop();
     TearDownSession(session, why);
+    if (travel == FleeTravel::GamesToMap) {
+        // No hold: only a ui_menu_C's tick lifts one, and the next map shows none until the player opens his
+        // pause menu, so the mod would sleep there up to the ceiling.
+        UE_LOGI("net: %s -- the game's own travel to another map is under way; session stopped", why);
+        return;
+    }
     // Hold the detour dormant over the teardown, resuming on the menu's first ui_menu_C::Tick;
     // kDeathMenuBypassMs is the ceiling (and the whole hold when ui_menu::TickFn() is null). At a
     // pause-menu decision the pause menu is a ui_menu_C too, so this lifts within a frame;
     // harmless, the session is already stopped.
     ue_wrap::game_thread::SetTransparentBypassUntil(ue_wrap::ui_menu::TickFn(),
                                                     kDeathMenuBypassMs);
-    if (!travel) {
+    if (travel == FleeTravel::GamesToMenu) {
         UE_LOGI("net: %s -- the game's own travel is under way; session stopped + "
                 "held dormant (no transition of ours)", why);
         return;
@@ -267,8 +275,8 @@ bool IsFleeing() {
     return g_fleeing;
 }
 
-void FleeAfterGameTravel(coop::net::Session& session, const char* why) {
-    FleeToMainMenu(session, why, /*travel=*/false);
+void FleeAfterGameTravel(coop::net::Session& session, const char* why, bool toMenu) {
+    FleeToMainMenu(session, why, toMenu ? FleeTravel::GamesToMenu : FleeTravel::GamesToMap);
 }
 
 void LeaveToMainMenu(coop::net::Session& session, const char* why) {
