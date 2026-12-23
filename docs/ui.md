@@ -201,7 +201,7 @@ the position readout, and "Object labels", labels over nearby objects with their
 (`coop/dev/object_overlay`, `ui/object_labels`), each when the host grants it. What acts on another player is on the pause
 menu's Players page. `[?]`
 A client sees Myself alone (the free camera when the host grants it), the Developer tab with it while its own developer
-switch is on, and, only while the
+switch is on and the host grants one of its two tools, and, only while the
 host gives that player the cheats right (the server setting "Let players use cheats", `net.allow_player_cheats`:
 `by_mode`, `yes` or `no`, also in Settings > Multiplayer: Co-op rules, or the host's answer for that player), Teleport to
 the host and the Items, Events and World tabs, World holding the points alone. `[?]` The tabs call `coop/cheats/cheat_request`: the host's call runs at once; a client's
@@ -253,7 +253,7 @@ The Players page is where the roster is read and acted on: the pause menu's own 
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
 number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow
 (teleport to, bring here, kick, ban, and for the host restore vitals and cremate); none of those acts on the viewer's own
-row, which has one button instead, **I am stuck**, for host and client, with cheats on or off: it puts the player's own body
+row, which has one button instead, **I am stuck**, for every player of a co-op game, with cheats on or off: it puts the player's own body
 on the nearest safe floor, and the line under the buttons says whether it did `[?]`. Ban opens a window that asks before it acts: a reason, and whether the player's address is refused too
 (`ui/moderation_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would
 (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `ban` or `banid`, `cremate #<n>`), and the host's reply shows under the buttons.

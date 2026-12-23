@@ -123,9 +123,9 @@ const char* LabelOf(Btn b, bool armed) {
     }
 }
 
-// Whether `b` is offered for the picked row. I am stuck: on the viewer's own row alone, to every player. Any other: the
-// viewer holds the bit (a bit is display only; the host judges), the row is not the viewer's own, on the host the target
-// is world-ready, and the host's own row is never a Kick or Ban target.
+// Whether `b` is offered for the picked row. I am stuck: on the viewer's own row alone, to every player of a co-op game.
+// Any other: the viewer holds the bit (a bit is display only; the host judges), the row is not the viewer's own, on the
+// host the target is world-ready, and the host's own row is never a Kick or Ban target.
 bool Offered(Btn b, const M::Entry& e, bool hostViewer) {
     if (b == kStuck) return e.isLocal;
     if (e.isLocal) return false;
