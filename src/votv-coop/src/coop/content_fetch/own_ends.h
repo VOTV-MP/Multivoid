@@ -1,6 +1,6 @@
 // coop/content_fetch/own_ends.h -- the streams this peer ended itself (refused at the Begin, gone with a world, or broken),
 // whose "could not send" denial from the host is still to come. A fixed ring, nothing allocated: the net thread notes one
-// too. A denial that meets one and finds no ask out is expected. Private to coop/content_fetch; the table's mutex guards it.
+// too. A denial that meets one is expected: it ends no ask as a fault. Private to coop/content_fetch; the table's mutex guards it.
 
 #pragma once
 

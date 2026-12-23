@@ -142,7 +142,7 @@ public:
     uint64_t Charged() const;
     uint32_t WantsSent() const;
     uint32_t DenialsTaken() const;
-    uint32_t OwnEndDenials() const;   // denials that met a stream this peer had ended and found no ask out
+    uint32_t OwnEndDenials() const;   // denials that met a stream this peer had ended
 
 private:
     enum class State : uint8_t { Waiting, Reading, Asked, Ready, NoRoom, Denied };
