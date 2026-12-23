@@ -193,11 +193,11 @@ void EndAtMenuDecision(const char* what) {
 
 // A session holds one world, and a peer that leaves it stops being in the session: the client's own
 // session ended and the host's ended everyone's (measured on the rig, both at the reaper's flee). So,
-// unless the host is alone, the trip is refused and the player stays. The site has already run up to its travel: what it left is
-// a black screen, on skullzone_C a pause, and on two of them the blank slot name. A save and a teleport
-// it may also have made stand, as a sleep's would. prop_shake_C's ragdoll is a death, whose own menu
-// travel the revive answers. The slot name's repair runs as this seam's own task, out of the VM's body
-// loop, and so does the end of a site that came for the player.
+// unless the host is alone, the trip is refused and the player stays. The site has already run up to its
+// travel: what it left is a black screen, on skullzone_C a pause, and on two of them the blank slot name.
+// A save and a teleport it may also have made stand, as a sleep's would. prop_shake_C's ragdoll is a
+// death, whose own menu travel the revive answers. The slot name's repair runs as this seam's own task,
+// out of the VM's body loop, and so does the end of a site that came for the player.
 void RefuseSubLevelTravel(const R::FName& level, void* author) {
     g_cancelled.fetch_add(1, std::memory_order_relaxed);
     coop::death_revive::NoteSubLevelTravelRefused();
@@ -279,7 +279,6 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
         if (s && s->running() && !refuseOff && !R::NameEquals(level, kMainMap) &&
             !coop::level_visit::IsVisitMap(R::ToString(level)) &&
             ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay) {
-            // Source ends a listen server with its map change too (server shapes only, no line copied).
             if (coop::net::HostAlone(*s)) {
                 UE_LOGI("run_end_travel: lib_C::loadLevel(\"%ls\") authored by %ls with the host alone -- the trip "
                         "runs", R::ToString(level).c_str(), R::ClassNameOf(author).c_str());
