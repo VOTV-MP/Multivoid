@@ -40,14 +40,14 @@ void OnCountEdge() {
     int32_t n = 0;
     if (!(AE::EnsureResolved() && AE::ReadCount(n)) || n < 0) n = 0;
     if (JamOff()) n = 0;
-    const int32_t was = s->VoiceJamState().Count();
-    s->VoiceJamState().SetCount(n);
+    const int32_t was = s->RadioRelayState().Count();
+    s->RadioRelayState().SetCount(n);
     if (was <= 0 && n > 0) {
-        g_droppedAtStart = s->VoiceJamState().Dropped();
+        g_droppedAtStart = s->RadioRelayState().Dropped();
         UE_LOGI("voice_jam: the radios are JAMMED (activeEvents %d): the host drops the radio frames it is sent and sends none", n);
     } else if (was > 0 && n <= 0) {
         UE_LOGI("voice_jam: the radios are clear (activeEvents %d); %u radio frame(s) were dropped in the jam", n,
-                s->VoiceJamState().Dropped() - g_droppedAtStart);
+                s->RadioRelayState().Dropped() - g_droppedAtStart);
     }
 }
 
@@ -60,7 +60,7 @@ void Install(coop::net::Session* session) {
     if (!g_listening) g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     if (g_startRead || !session || !session->running() || session->role() != coop::net::Role::Host) return;
     g_startRead = true;
-    session->VoiceJamState().SetDropsAll(DropsAll());
+    session->RadioRelayState().SetDropsAll(DropsAll());
     OnCountEdge();
 }
 

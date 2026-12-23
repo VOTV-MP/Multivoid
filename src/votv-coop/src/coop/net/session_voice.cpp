@@ -25,7 +25,7 @@ namespace coop::net {
 
 bool Session::SendVoiceFrame(const VoiceFramePayload& frame) {
     if (frame.opusLen > kVoiceMaxOpusBytes) return false;
-    if (cfg_.role == Role::Host && voiceJam_.Drops(frame)) return false;   // the jam (coop/net/voice_jam)
+    if (cfg_.role == Role::Host && radioRelay_.Drops(frame)) return false;   // the jam (coop/net/radio_relay)
     const int bodyLen = kVoiceFrameHeadBytes + frame.opusLen;
     const int total = static_cast<int>(sizeof(PacketHeader)) + bodyLen;
     const uint32_t seq = sendSeq_.fetch_add(1);
@@ -75,12 +75,12 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
     if (vm.frame.opusLen > kVoiceMaxOpusBytes ||
         kVoiceFrameHeadBytes + vm.frame.opusLen > bodyLen)
         return;  // truncated/poisoned datagram
-    if (cfg_.role == Role::Host && voiceJam_.Drops(vm.frame)) return;   // a jammed radio frame: neither stored nor relayed
     // A muted player's frame is neither stored nor relayed, so the host does not hear it either. A stop marker,
     // a frame with no audio bytes, passes so that a receiver ends a burst it began; the stop FLAG is the sender's
     // word and does not count. MTA relays nothing of a voice-muted player, its end packet included (CGame.cpp:3934).
     if (cfg_.role == Role::Host && hooks_.voiceMuted && hooks_.voiceMuted(*this, peerSlot, vm.frame.opusLen == 0))
         return;
+    if (cfg_.role == Role::Host && radioRelay_.Drops(vm.frame)) return;   // a jammed radio frame: neither stored nor relayed
     {
         std::lock_guard<std::mutex> lk(voiceInboxMutex_);
         VoiceSlotRing& r = voiceRings_[routeSlot];

@@ -475,7 +475,7 @@ void HostTick(coop::net::Session& session) {
 
     case Phase::Camcorder: {
         const bool opened = AdoptNewSpurt(st);
-        CamcorderStep(player, opened, session.VoiceJamState().Dropped());
+        CamcorderStep(player, opened, session.RadioRelayState().Dropped());
         return;
     }
     }

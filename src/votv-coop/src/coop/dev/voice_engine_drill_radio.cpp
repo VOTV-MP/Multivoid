@@ -114,7 +114,7 @@ Base Snapshot(coop::net::Session& session, int slot) {
     Base b;
     b.counts = VC::DrillCountsOf(slot);
     b.status = VE::StatusOf(slot);
-    b.dropped = session.VoiceJamState().Dropped();
+    b.dropped = session.RadioRelayState().Dropped();
     b.engine = VC::ThroughGame();
     return b;
 }
@@ -135,7 +135,7 @@ void JudgeTick(coop::net::Session& session, int slot, const Base& b, bool hostSi
     const VE::SlotStatus st = VE::StatusOf(slot);
     const uint64_t radioApp = st.radioFrames - b.status.radioFrames;
     const uint64_t positionalApp = (st.framesAppended - b.status.framesAppended) - radioApp;
-    const uint32_t drops = session.VoiceJamState().Dropped() - b.dropped;
+    const uint32_t drops = session.RadioRelayState().Dropped() - b.dropped;
     const uint32_t spurts = st.spurtsOpened - b.status.spurtsOpened;
     const unsigned long long burst = kRadioBurst;
     const Arm arm = ArmOf();
@@ -319,7 +319,7 @@ void ListenHostTick(coop::net::Session& session) {
         return;
     case Phase::Jam: {
         if (GameCount() <= 0) return;
-        Info("the game's count is %d, the session's copy %d", GameCount(), session.VoiceJamState().Count());
+        Info("the game's count is %d, the session's copy %d", GameCount(), session.RadioRelayState().Count());
         Go(arm == Arm::JamEnds ? Phase::Scrape : Phase::Go, now);
         return;
     }
@@ -338,7 +338,7 @@ void ListenHostTick(coop::net::Session& session) {
             return;
         }
         if (GameCount() != 0) return;
-        Info("the game's count reads 0 after scrape, the session's copy %d", session.VoiceJamState().Count());
+        Info("the game's count reads 0 after scrape, the session's copy %d", session.RadioRelayState().Count());
         Go(Phase::Go, now);
         return;
     case Phase::Go:
@@ -374,7 +374,7 @@ void HostSpeakTick(coop::net::Session& session) {
         return;
     case Phase::Jam:
         if (GameCount() <= 0) return;
-        Info("the game's count is %d, the session's copy %d", GameCount(), session.VoiceJamState().Count());
+        Info("the game's count is %d, the session's copy %d", GameCount(), session.RadioRelayState().Count());
         Go(Phase::Go, now);
         return;
     case Phase::Go:

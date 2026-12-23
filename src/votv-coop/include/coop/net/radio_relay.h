@@ -1,8 +1,9 @@
-// coop/net/voice_jam.h -- the voice jam's state, one member of Session (session_voice.cpp reads it). While the host's game runs an event
-// the host drops a radio frame where it can still refuse it: one a client sent, before it stores or relays it, and its own, before it is
-// sent. The burst's stop marker (no voice in it) passes, so a receiver still ends the burst. `count` is the game's own activeEvents as of
-// its last writer's edge (coop/voice/jam stores it on the game thread); the drops are counted on whichever thread dropped. A client never
-// drops: the caller asks only on a host, since a client's own event count is not the host's. Any thread.
+// coop/net/radio_relay.h -- what the host does to a radio frame it relays, one member of Session (session_voice.cpp reads it). While
+// the host's game runs an event the host drops a radio frame where it can still refuse it: one a client sent, before it stores or
+// relays it, and its own, before it is sent. The burst's stop marker (no voice in it) passes, so a receiver still ends the burst.
+// `count` is the game's own activeEvents as of its last writer's edge (coop/voice/jam stores it on the game thread); the drops are
+// counted on whichever thread dropped. A client never drops: the caller asks only on a host, since a client's own event count is not
+// the host's. Any thread.
 
 #pragma once
 
@@ -13,7 +14,7 @@
 
 namespace coop::net {
 
-class VoiceJam {
+class RadioRelay {
 public:
     void SetCount(int32_t n) { count_.store(n, std::memory_order_relaxed); }
     int32_t Count() const { return count_.load(std::memory_order_relaxed); }
