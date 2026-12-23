@@ -108,17 +108,14 @@ bool WriteIntByKey(const std::wstring& key, size_t outer, size_t first, int32_t 
 // starts from: the gamemode's BeginPlay calls propInventory.recalculateNames() on every world
 // start, rebuilding the container's name array from the slot's records, and volume and mass
 // follow from the names through the game's own updateVolumesAndMass. equipment and hold are
-// fixed-shape slot arrays the game never grows, so they keep the save object's slot count.
-//
-// A record whose container's contents are carried (SaveRecord::nestedCarried) gets a slot of `saveSlot`'s own
-// GObjStack first (container_inventory::PlaceNested), and is written naming it.
-//
-// The PREVIOUS buffers are orphaned on purpose, a bounded few kilobytes once per join: freeing
-// the old nested sub-arrays and FString buffers recursively is far more crash-prone than leaking
-// them, and the engine never double-frees a buffer it has lost. Ours are GMalloc-owned, so a
-// later engine realloc or free is allocator-matched. False, having written nothing, if `saveSlot` is null or
-// dead, GMalloc is unresolved, there is no player slot, or it holds no `equipment_def` / `hold_def` to take the
-// game's own blank slot from. A blank slot is written as that default, the one AddEquipment sees as free. Game thread.
+// fixed-shape slot arrays the game never grows, so they keep the save object's slot count. A record
+// with carried contents (SaveRecord::nestedCarried) first gets a slot of `saveSlot`'s own GObjStack
+// (container_inventory::PlaceNested) and is written naming it. The PREVIOUS buffers are orphaned on
+// purpose, a bounded few kilobytes once per join: freeing the nested sub-arrays and FString buffers
+// recursively is far more crash-prone than leaking, and the engine never double-frees a buffer it has
+// lost; ours are GMalloc-owned, so a later engine realloc or free is allocator-matched. False, nothing
+// written, if `saveSlot` is null or dead, GMalloc is unresolved, or there is no player slot or
+// `equipment_def` / `hold_def` to take the game's blank from, the one AddEquipment sees as free. Game thread.
 bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv);
 
 // For the equipment drill's red (equip_blank_zeroed), called by its caller after the apply: every empty equipment and

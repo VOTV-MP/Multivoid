@@ -13,14 +13,15 @@
 // bound or a record is gone. The client says it; the host says INVALID for its own fixture.
 // Run: mp.py smoke --host-fresh --config carried_drill=run --rejoin --rejoin-marker "[CARRIED-DRILL] CLIENT LIFE DONE"
 // --rejoin-env VOTVCOOP_CARRIED_DRILL_LIFE=2.
+
+#pragma once
+
 // hand (no rejoin): the client takes the filled gem box into its hand and takes one record out of it by the box's own
 // extract; PASS when the first profile poll after it sends and the host's stored profile then holds one less, FAIL when it
 // sends nothing. old (rejoin, as run): once the client has left, the host seeds its store with a profile of the old form
 // whose two bags name a slot nobody claims and a standing chest's; PASS when the rejoined client's first bag holds its
 // records, the second none and the chest still holds its own. Red arms, both on the client: carried_contents_off with
 // drift, carried_hand_off with hand.
-
-#pragma once
 
 namespace coop::net { class Session; }
 
