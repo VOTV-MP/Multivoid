@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace coop::npc_mirror_brain {
 namespace {
@@ -42,6 +43,8 @@ UE_FACT_FN(kRowSkerfuro, "npc_mirror_brain", L"npc_zombie_skerfuro_C", L"Execute
            Declared);
 UE_FACT_FN(kRowHound, "npc_mirror_brain", L"fossilhound_C", L"ExecuteUbergraph_fossilhound", Declared);
 UE_FACT_FN(kRowGeomOcta, "npc_mirror_brain", L"geomOcta_C", L"ExecuteUbergraph_geomOcta", Declared);
+UE_FACT_FN(kRowWispW, "npc_mirror_brain", L"wisp_w_C", L"ExecuteUbergraph_wisp_w", Declared);
+UE_FACT_FN(kRowWispBl, "npc_mirror_brain", L"wisp_bl_C", L"ExecuteUbergraph_wisp_bl", Declared);
 
 constexpr int kTagZombie   = 0x4D505A30;  // 'MPZ0'
 constexpr int kTagSummoner = 0x4D505A41;  // 'MPZA'
@@ -49,6 +52,8 @@ constexpr int kTagCorpse   = 0x4D505A43;  // 'MPZC'
 constexpr int kTagSkerfuro = 0x4D505A53;  // 'MPZS'
 constexpr int kTagHound    = 0x4D504630;  // 'MPF0'
 constexpr int kTagGeomOcta = 0x4D504730;  // 'MPG0'
+constexpr int kTagWispW    = 0x4D505757;  // 'MPWW'
+constexpr int kTagWispBl   = 0x4D505742;  // 'MPWB'
 
 // ---- The mark ----
 
@@ -140,8 +145,18 @@ Watch g_watches[] = {
     {&kRowSkerfuro, kTagSkerfuro, R::ParamOffset{L"EntryPoint"}},
     {&kRowHound, kTagHound, R::ParamOffset{L"EntryPoint"}},
     {&kRowGeomOcta, kTagGeomOcta, R::ParamOffset{L"EntryPoint"}},
+    {&kRowWispW, kTagWispW, R::ParamOffset{L"EntryPoint"}},
+    {&kRowWispBl, kTagWispBl, R::ParamOffset{L"EntryPoint"}},
 };
 constexpr size_t kWatches = sizeof(g_watches) / sizeof(g_watches[0]);
+
+// [dev] mirror_brain_red names the one class whose graph watch a run leaves unregistered, so that class's mirror keeps
+// every decision and its drill must see it act on its own.
+bool LeftOutByRedArm(const Watch& w, const std::string& red) {
+    if (red.empty() || std::wstring(red.begin(), red.end()) != w.row->Class()) return false;
+    UE_LOGW("npc_mirror_brain: [dev] mirror_brain_red -- the %ls graph watch is left out", w.row->Class());
+    return true;
+}
 
 Watch* WatchOf(int tag) {
     for (Watch& w : g_watches)
@@ -387,17 +402,15 @@ uint32_t AdoptedKickSkips() { return g_adoptedKickSkips; }
 
 void Install() {
     ResolveClassNames();   // a latch; the lookups also ask for it
-    // [dev] octa_red=no_parking, the Octa drill's red arm: the Octa's graph watch is never registered, so its mirror
-    // keeps every decision and the drill must see it move on its own.
-    static const bool noOctaParking =
-        coop::config::ResolveEnum(::coop::config_registry::rows::octa_red) == "no_parking";
     static bool s_watchesTried = false, s_watchesTaken = true;
     if (!s_watchesTried) {
         s_watchesTried = true;
+        const std::string red = coop::config::ResolveString(::coop::config_registry::rows::mirror_brain_red);
+        bool leftOut = false;
         // A refusal is final for this game build: one attempt, said once.
         for (const Watch& w : g_watches) {
-            if (noOctaParking && w.tag == kTagGeomOcta) {
-                UE_LOGW("npc_mirror_brain: [dev] octa_red=no_parking -- the Octa's graph watch is left out");
+            if (LeftOutByRedArm(w, red)) {
+                leftOut = true;
                 continue;
             }
             if (sg::WatchName(*w.row, w.tag, &OnGraphPre, nullptr)) continue;
@@ -405,6 +418,8 @@ void Install() {
             UE_LOGE("npc_mirror_brain: the graph watch on %ls::%ls was refused -- its mirrors keep their own decisions",
                     w.row->Class(), w.row->Name());
         }
+        if (!red.empty() && !leftOut)
+            UE_LOGE("npc_mirror_brain: [dev] mirror_brain_red='%s' names no class with a graph watch", red.c_str());
     }
     // The seam's install can fail until the engine hook is armed: said once, asked again at most once a second.
     if (!g_subscribed && coop::net::NowMs() >= g_installRetryAtMs) {

@@ -264,8 +264,8 @@ install are taken back, and taken back again at its end (`coop/world/creature_ev
 fossilhound, the antibreather and the egg compute their event from the local camera, render state or player 0 and keep
 their own per peer. `[RD]`
 
-**A parked creature's brain.** A mirror of the zombie family or the fossilhound runs none of its Blueprint's event
-graph. It is marked when it is born (between the two halves of its spawn, or at the bind of a client's own
+**A parked creature's brain.** A mirror of the zombie family, the fossilhound, the white wisp or the black wisp runs none of
+its Blueprint's event graph; a wisp's touch would save and quit the client's own game. It is marked when it is born (between the two halves of its spawn, or at the bind of a client's own
 save-loaded twin), and the graph watches (`coop/creatures/npc_mirror_brain`) refuse every entry of a marked mirror
 but the few a table names: the footstep notify, and the fossilhound's per-viewer loop. What its BeginPlay set up
 for the eye is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's

@@ -18,3 +18,7 @@ CFG_ENUM(pi3_drill, "pi3_drill", "dev", "off", "off|wisp_w|wisp_o|wisp_p|kelura|
     "machine's player, and the verbs it reaches are cancelled; [PI-3] PASS or FAIL then [PI-3] DONE, or "
     "[PI-3] ABANDONED. orbbirth: the host spawns a black orb and holds it; the client's mirror of it must not "
     "end that client's game at its birth ([PI-3] PASS or FAIL orbbirth, then DONE, printed by the client).")
+CFG_STRING(mirror_brain_red, "mirror_brain_red", "dev", "", "VOTVCOOP_MIRROR_BRAIN_RED", false,
+    "Developer red arm: never set. A creature class whose graph watch is left unregistered (on the CLIENT, or BOTH), so a "
+    "client's copy of it keeps every decision and that creature's drill must see it act: geomOcta_C, the Octa's measure "
+    "arm (the client logs `[OCTA] mirror ran move`); wisp_w_C or wisp_bl_C, pi3_drill=mirror (the touch reaches a save).")

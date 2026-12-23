@@ -19,11 +19,9 @@ CFG_ENUM(octa_drill, "octa_drill", "dev", "off", "off|births|measure|attack|join
     "(a snapshot between attacks ends the arm INCONCLUSIVE), replay it on the host's puppet and apply one verdict, "
     "then says so in the lobby chat; the host walks out on that line and prints join DONE. The firing arms need "
     "damage_probe=1, and every player holds startInvinc for the arm's span.")
-CFG_ENUM(octa_red, "octa_red", "dev", "off", "off|no_source|no_parking|no_verdict|no_join", "VOTVCOOP_OCTA_RED",
+CFG_ENUM(octa_red, "octa_red", "dev", "off", "off|no_source|no_verdict|no_join", "VOTVCOOP_OCTA_RED",
     "Developer red arm: never set. no_source (HOST): the gamemode's row of the EX spawn catch is skipped, so the "
-    "births arm must fail: the host enrols nothing and the client sees no mirror. no_parking (CLIENT): the Octa's "
-    "graph watch is left unregistered, so its mirror runs its own wander and the measure arm must show it (the "
-    "client logs `[OCTA] mirror ran move`). no_verdict (HOST): the host counts its fire verdicts and sends none, so "
+    "births arm must fail: the host enrols nothing and the client sees no mirror. no_verdict (HOST): the host counts its fire verdicts and sends none, so "
     "the attack arm's client waits for a verdict that never comes (the client logs `[OCTA] verdict timeout`). "
     "no_join (HOST): a joiner's snapshot of an Octa mid-attack sends it no Aggro, so the join arm's joiner gets host "
     "verdicts and no Aggro (it prints `[OCTA-DRILL] FAIL: no aggro at join`).")

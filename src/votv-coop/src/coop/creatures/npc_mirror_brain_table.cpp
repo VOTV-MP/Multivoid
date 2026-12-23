@@ -32,6 +32,12 @@ constexpr int32_t kZombie[] = {
 // of it: its entries are the landing, the destroy, the corpse's `died`, the summon timer and their resumes, and each
 // spawns actors, starts a timer or moves the zombie (skerfuro's resume 30 starts a chain that ends in `doWalk`).
 
+// wisp_w_C and wisp_bl_C, the white and black wisp, own a graph of their own and allow none of it. Its refused
+// entries: the contact of the Sphere with this machine's player (the white one disables input, saves the slot and the
+// main save and quits the game; the black one saves the gamemode, pauses the game and quits), the wander (move-to
+// proxies and their waits), the door opener, and `dir`, the fade of the material, which only the class's tick calls,
+// and a mirror's tick is off.
+
 // fossilhound_C
 constexpr int32_t kFossilhound[] = {
     // step: the footstep notify. A trace, a physical-material sound, a sound, and every fourth step the voice.
@@ -96,6 +102,8 @@ constexpr EntryTable kTables[] = {
     {L"npc_zombie_alienSummoner_C", nullptr, 0},
     {L"npc_zombie_corpse_C", nullptr, 0},
     {L"npc_zombie_skerfuro_C", nullptr, 0},
+    {P::name::NpcClass_WispW, nullptr, 0},
+    {P::name::NpcClass_WispBl, nullptr, 0},
     {P::name::NpcClass_Fossilhound, kFossilhound, sizeof(kFossilhound) / sizeof(kFossilhound[0])},
     {P::name::NpcClass_GeomOcta, kGeomOcta, sizeof(kGeomOcta) / sizeof(kGeomOcta[0])},
 };

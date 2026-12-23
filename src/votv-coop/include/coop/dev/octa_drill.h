@@ -5,7 +5,7 @@
 //   measure  -- the walker takes its place (the client's director walks it 2200 cm from the host), then the host spawns the
 //               Octa 600 cm from it and 1300 cm or more from the others, so the sphere's register-time overlap picks it.
 //               It stands for three volleys and walks out 1800 cm, else 2400, else 3000. Liveness only: the host prints
-//               `[OCTA-DRILL] measure DONE` at the first idle after three verdicts. Red: octa_red=no_parking.
+//               `[OCTA-DRILL] measure DONE` at the first idle after three verdicts. Red: mirror_brain_red=geomOcta_C.
 //   attack   -- measure's placement judged on the relay: the client applies three host verdicts and prints `[OCTA-DRILL]
 //               attack DONE`, as the host does. Red: octa_red=no_verdict. octa_spawn_route=gamemode: the gamemode's verb.
 
