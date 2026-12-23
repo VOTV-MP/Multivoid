@@ -137,6 +137,10 @@ uint32_t MsSinceLeftPress() {
     return static_cast<uint32_t>(::GetTickCount()) - g_lastPressMs.load(std::memory_order_relaxed);
 }
 
+bool LeftClickTooSoon(uint32_t appearedMs, int32_t windowMs) {
+    return !LeftPressSeen() || ComesTooSoon(LeftBurstStartMs(), appearedMs, windowMs);
+}
+
 uint32_t LeftPresses() { return g_leftPresses.load(std::memory_order_relaxed); }
 
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {

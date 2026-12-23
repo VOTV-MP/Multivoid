@@ -6,6 +6,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/ban_list.h"   // the reason's cap
 #include "l10n/l10n.h"
+#include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
 #include "ui/native_surface.h"
@@ -15,6 +16,8 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/widget_click.h"
+
+#include <windows.h>
 
 #include <utility>
 
@@ -49,6 +52,8 @@ WF::CheckLine         g_check;
 TF::Field*            g_reason = nullptr;
 std::string           g_who;
 bool                  g_refuseAddress = false;   // the check's state
+uint32_t              g_shownMs = 0;             // GetTickCount() right after the surface showed the window
+bool                  g_warnedEarly = false;     // the early-click line was said for this opening
 
 // ---- the reason, the buttons and the keys ----
 
@@ -69,6 +74,14 @@ void Ban() {
 
 void OnClicked(void* widget, void*) {
     if (!g_open) return;
+    // The second press of a double click on the page's button must not land on Ban.
+    if (ui::native_keys::LeftClickTooSoon(g_shownMs, static_cast<int32_t>(::GetDoubleClickTime()))) {
+        if (!g_warnedEarly) {
+            g_warnedEarly = true;
+            UE_LOGI("%s: a click on a button came within the double-click time of the window's appearance -- ignored", kTag);
+        }
+        return;
+    }
     if (widget == g_back) {
         Close("back");
     } else if (widget == g_ban) {
@@ -194,6 +207,8 @@ void Open(const Target& target) {
         Forget();
         return;
     }
+    g_shownMs = static_cast<uint32_t>(::GetTickCount());
+    g_warnedEarly = false;
     g_open = true;
     g_who = target.who;
     TF::SetOnChange(g_reason, &OnReasonChange, nullptr);

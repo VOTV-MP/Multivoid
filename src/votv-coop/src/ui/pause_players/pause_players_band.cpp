@@ -1,13 +1,13 @@
 // ui/pause_players/pause_players_band.cpp -- the Players page's action buttons and its reply line. See ui/pause_players/pause_players.h.
 //
 // Six buttons in three rows of two cells: Teleport to them | Bring them here; Restore vitals | Send to the crematorium...
-// (host only); Kick | Ban.... A hidden button leaves its cell empty and a row with both hidden collapses; with nothing picked the
-// buttons this viewer could be offered show greyed (disabled). A press sends a
-// command line through command_sync::Submit (the vitals refill is a direct call), aimed at the picked player's number read at the press from the model's current
-// row. The UI judges nothing: the host's own check decides and its reply comes back to the reply line. Ban... opens the ban
-// window (ui/ban_window), which asks before it sends. The crematorium needs two presses: the first arms the picked player's
-// number; any other press, a pick change, the close, or the picked player's row going or being taken by another player drops
-// the arm. A change of the row's ping or mic does not.
+// (host only); Kick | Ban.... A hidden button leaves its cell empty and a row with both hidden collapses; with nothing
+// picked the buttons this viewer could be offered show greyed (disabled). A press sends a command line through
+// command_sync::Submit (the vitals refill is a direct call), aimed at the picked player's number read at the press from the
+// model's current row. The UI judges nothing: the host's own check decides and its reply comes back to the reply line.
+// Ban... opens the ban window (ui/ban_window), which asks before it sends. The crematorium needs two presses: the first
+// arms the picked player's number; any other press, a pick change, the close, or the picked player's row going or being
+// taken by another player drops the arm. A change of the row's ping or mic does not.
 
 #include "ui/pause_players/pause_players.h"
 

@@ -74,6 +74,22 @@ bool LeftPressSeen();
 uint32_t LeftBurstStartMs();
 uint32_t MsSinceLeftPress();
 
+// Whether a press comes too soon after a screen appeared: it began less than `windowMs` after `appearedMs`. Both times are
+// in the clock of GetTickCount, and the difference is signed, so a press made before the screen and handled after it is too
+// soon, and so is one the hook never saw (an older burst start).
+constexpr bool ComesTooSoon(uint32_t burstStartMs, uint32_t appearedMs, int32_t windowMs) {
+    return static_cast<int32_t>(burstStartMs - appearedMs) < windowMs;
+}
+static_assert(ComesTooSoon(900, 1000, 500), "a press made before the screen answers nothing, whenever it is handled");
+static_assert(ComesTooSoon(1499, 1000, 500), "a press within the window answers nothing");
+static_assert(!ComesTooSoon(1500, 1000, 500), "a press after the window answers");
+static_assert(ComesTooSoon(0xFFFFFF00u, 0x10u, 500), "a press made before the screen, the clock wrapped between them");
+static_assert(!ComesTooSoon(0x200u, 0xFFFFFFF0u, 500), "a press after the window, the clock wrapped between them");
+
+// What a screen asks in its click handler: true when no left press was seen, or the current burst's first press comes too
+// soon (ComesTooSoon), so a double click on what opened the screen answers nothing on it. Any thread.
+bool LeftClickTooSoon(uint32_t appearedMs, int32_t windowMs);
+
 // How many left presses the window procedure has seen, so that a sink told CaretMoved tells a press from a caret key: a
 // press moved the count. Any thread.
 uint32_t LeftPresses();

@@ -99,18 +99,6 @@ void Toggle(size_t k) {
 // overrides in its own steps. Signed, so that a press made before the appearance (a negative lead) is below any window.
 int32_t Window() { return coop::dev::native_dialog_drill::ClickWindowMs(); }
 
-// Whether a click comes too soon: its burst of presses began less than `windowMs` after the dialog appeared. Both times are in
-// the clock of GetTickCount (the burst's is the message time of its first press), and the difference is signed, so a press made
-// before the dialog and handled after it is too soon, and so is one the hook never saw (an older burst start).
-constexpr bool ComesTooSoon(uint32_t burstStartMs, uint32_t appearedMs, int32_t windowMs) {
-    return static_cast<int32_t>(burstStartMs - appearedMs) < windowMs;
-}
-static_assert(ComesTooSoon(900, 1000, 500), "a press made before the dialog answers nothing, whenever it is handled");
-static_assert(ComesTooSoon(1499, 1000, 500), "a press within the window answers nothing");
-static_assert(!ComesTooSoon(1500, 1000, 500), "a press after the window answers");
-static_assert(ComesTooSoon(0xFFFFFF00u, 0x10u, 500), "a press made before the dialog, the clock wrapped between them");
-static_assert(!ComesTooSoon(0x200u, 0xFFFFFFF0u, 500), "a press after the window, the clock wrapped between them");
-
 // A click on a button answers only when its burst of presses began at least the window after this dialog instance appeared.
 // A dialog replaced under a still pointer (a same-tag Open) can put a different button under a press that was made for the
 // widget that stood there, and the order the window procedure handled the messages in cannot say which came first; the press's
@@ -119,8 +107,7 @@ void OnClicked(void* widget, void*) {
     if (!g_active) return;
     for (size_t k = 0; k < g_cur.buttons.size(); ++k) {
         if (g_cur.buttons[k] != widget) continue;
-        if (!ui::native_keys::LeftPressSeen() ||
-            ComesTooSoon(ui::native_keys::LeftBurstStartMs(), g_cur.appearedMs, Window())) {
+        if (ui::native_keys::LeftClickTooSoon(g_cur.appearedMs, Window())) {
             ++g_ignored;
             if (!g_cur.warnedEarly) {
                 g_cur.warnedEarly = true;
@@ -414,7 +401,7 @@ std::vector<std::string> BodyTexts() {
 
 bool TakesClicks() {
     if (!g_active) return false;
-    if (ComesTooSoon(static_cast<uint32_t>(::GetTickCount()), g_cur.appearedMs, Window())) return false;
+    if (ui::native_keys::ComesTooSoon(static_cast<uint32_t>(::GetTickCount()), g_cur.appearedMs, Window())) return false;
     return ui::native_keys::MsSinceLeftPress() >= ::GetDoubleClickTime();
 }
 
