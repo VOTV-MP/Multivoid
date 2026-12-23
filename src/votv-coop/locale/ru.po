@@ -1,4 +1,4 @@
-# Russian (ru) for the Multivoid interface. Merged from the template; nothing here is translated yet.
+# Russian (ru) for the Multivoid interface.
 msgid ""
 msgstr ""
 "Project-Id-Version: Multivoid\n"
@@ -1316,15 +1316,15 @@ msgstr "Для игр в режиме «Открытый порт»: адрес 
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For everyone in the games you host. Reset all does not change these."
-msgstr "Для всех в играх, которые вы открываете. «Сбросить всё» эти настройки не меняет."
+msgstr "Для всех в играх, которые вы открываете. Кнопка «Сбросить» эти настройки не меняет."
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. A change applies at once unless its description says otherwise. Reset all does not change these."
-msgstr "Для игр, которые вы открываете. Изменение действует сразу, если в описании не сказано иное. «Сбросить всё» эти настройки не меняет."
+msgstr "Для игр, которые вы открываете. Изменение действует сразу, если в описании не сказано иное. Кнопка «Сбросить» эти настройки не меняет."
 
 #: src/ui/mod_settings/mod_settings_host_rows.cpp
 msgid "For the games you host. Name, password and visibility are asked when you start one. Reset all does not change these."
-msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. «Сбросить всё» эти настройки не меняет."
+msgstr "Для игр, которые вы открываете. Название, пароль и видимость спрашиваются при запуске. Кнопка «Сбросить» эти настройки не меняет."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For you alone: people who look at the list see that you play there, and can find you by name. Hosts can turn names off for their game. Applies when you next join; at once when you host."
