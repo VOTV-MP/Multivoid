@@ -699,5 +699,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_object_content.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_OBJECT_CONTENT_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_player_data.cmake)
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_net.cmake)

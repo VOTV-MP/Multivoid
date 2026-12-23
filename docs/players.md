@@ -412,15 +412,15 @@ item twice after a host restart, and an older one would lose it. A host that qui
 saving takes its players' profiles back to its last save together with its world. A stored profile that does not read is renamed to `<name>.unread-<time>`, its player starts again with the starter kit, and the host is told. One whose files cannot be renamed keeps them, nothing of that player is saved for the rest of the hosted world, and the host is told that instead. The copy that
 is written is the one taken when the game gathered the world into its save object, which during
 a game event is not the moment of the save (see [join.md](join.md), the save transfer). The
-profiles are keyed by the file the world is in: they stand under `coop_players/<save slot>/` in the
-mod's own folder (`Mods\Multivoid`), and one world is written under more than one name: a quicksave writes a new subsave file,
-and a plain save made after loading a subsave writes the main slot, so a save to another slot
-first copies the whole set beside that file. A profile reaches the host up to a second after the
-pickup it reports, so a save inside that second holds a profile one pickup behind its world. That identity is a key in the
-game's `SaveGames\multivoid`, sealed to the Windows install: a sent folder is useless on another PC (a program already
-running on this one is not stopped), and one account is one player, two installs included, the first one started bringing
-its key `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a
-drop is on the props lane.
+profiles are keyed by the file the world is in, under `multivoid\coop_players\<save>\` in the game's `SaveGames`; one world is written under more than one name (a
+quicksave writes a new subsave file, a plain save after loading one writes the main slot), so a save to another slot first copies the whole set beside that file. A New
+game under an old name clears its profiles. A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind. Every
+start moves what an earlier build left in `Mods\Multivoid\coop_players` there, for each save that exists (the rest stays); one that cannot be moved is used where it is
+and tried again; across drives the source waits as `<save>.moved` for a later start. Where both places hold a set the new one is used and the old is renamed `<save>.kept-<time>`
+in `Mods\Multivoid\coop_players`: to use it, close the game, rename the save's new folder to `<save>.old` and the kept one to `<save>`.
+Two Windows accounts sharing one mod folder share the old folder `[?]` (`coop/player_data`). That identity is a key in the game's `SaveGames\multivoid`, sealed to the
+Windows install: a sent folder is useless on another PC (a running program is not stopped), and one account is one player, two installs included, the first started
+bringing its key `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 
 With the host's rule `net.hunger_shared` (Slower hunger in larger groups; off by default) each player's hunger runs at
 players^-0.44 of the game's rate, 74% for two and 54% for four, written on each peer's own player through the game's own

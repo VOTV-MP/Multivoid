@@ -1,20 +1,21 @@
 // coop/player/player_profile_store.h -- where the HOST keeps each player's profile blob: the newest
 // one in memory, and a copy on disk that is cut only when the host's world is saved.
 //
-// A profile and the world are two halves of one state. An item a player pockets leaves the world
-// and enters the profile, so a disk profile NEWER than the saved world holds that item twice after
-// a host restart, and an OLDER one loses what the player dropped. So a profile goes to disk as it
-// stood when the saved world was GATHERED, and at no other moment: not on a disconnect, not on
-// shutdown, not on a timer. A host that quits without saving reverts its world to the last save,
-// and the profiles revert with it. docs/players.md has the whole account.
+// A profile and the world are two halves of one state: a disk profile newer than the saved world holds
+// a pocketed item twice after a host restart, an older one loses what the player dropped. So a profile
+// goes to disk as it stood when the saved world was GATHERED, and at no other moment; a host that quits
+// without saving reverts world and profiles together (docs/players.md).
 // MTA saves an account when it changed and 15 s have passed, and at quit (CAccountManager.cpp):
 // its world is not persisted, so its accounts have nothing to stay consistent WITH; ours has.
-// The file is <mod data dir>/coop_players/<save slot>/<guid>.json, keyed per save slot. The blob is
-// opaque here (coop/items/inventory_wire owns its layout); the file wraps it in a magic, an FNV
-// hash, a nick and a last-seen time. A GUID that is not exactly 32 hex characters never becomes a
-// path component. Game thread: the memory half has no lock.
+// The file is coop_players/<save slot>/<guid>.json, keyed per save slot, in `multivoid` in the game's
+// SaveGames, or for a slot not yet moved in the mod's own folder (coop/player_data/slot_move.h
+// RootRule, asked for each path made). The blob is opaque here (coop/items/inventory_wire owns its
+// layout), wrapped in a magic, an FNV hash, a nick and a last-seen time. A GUID that is not exactly
+// 32 hex characters never becomes a path component. Game thread: the memory half has no lock.
 
 #pragma once
+
+#include "coop/player_data/slot_move.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -87,10 +88,14 @@ bool KeepOriginal(const std::string& guid);
 // a new-game ForgetSlot, a world save or a join, so the notice cannot wait for it. Any thread.
 void NoteLegacyFolder();
 
+// The stored sets as the boot's pass moves them (coop/player_data/slot_pass.h): a folder of slots, in
+// the mod's folder and in the player data folder. Call once that folder is published.
+coop::player_data::MoveItem MoveRow();
+
 // A save was just CREATED under `slot`. Its name was free, which the name of a deleted save is as
-// well, and the profile files such a save left behind belong to no world: they are removed, so a
-// returning player is a first joiner of the new world and not the owner of items it never held.
-// Returns how many files went. Pure file work, any thread.
+// well, and the profile files such a save left behind belong to no world: they are removed, at both
+// places a set may stand, so a returning player is a first joiner of the new world and not the owner of
+// items it never held. Returns how many files went. File work under the slot's lock, any thread.
 size_t ForgetSlot(const std::wstring& slot);
 
 // The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data

@@ -146,9 +146,9 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
   version.
 - Manual: overwrite the `Mods\Multivoid` folder with the new zip's `mod\`
   contents.
-- Your player key is not in the mod's folder, so an update or a reinstall leaves
-  it (see [Your player key](#your-player-key)). Your settings, your hosted
-  server's folder and your players' saved inventories are in the mod's folder.
+- Your player key and your players' saved inventories are not in the mod's folder,
+  so an update or a reinstall leaves them (see [Your player key](#your-player-key)).
+  Your settings and your hosted server's folder are in the mod's folder.
 - Host and joiners must run the **same build** — the game refuses a mismatched
   join with a popup telling you which side is older.
 
@@ -166,10 +166,10 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
   without it (UE4SS may remain; it does nothing on its own).
 
 The `Mods\Multivoid` folder also holds everything the mod keeps for itself: your settings
-(`multivoid.ini` and `multivoid.ini.example`), your hosted server's folder `multivoid_servers`, the
-players' saved inventories in `coop_players`, `multivoid-players.txt` and `multivoid_thanks.txt`.
-Deleting it removes them with the mod (under a mod manager, the same folder inside the manager's
-profile).
+(`multivoid.ini` and `multivoid.ini.example`), your hosted server's folder `multivoid_servers`,
+`multivoid-players.txt`, `multivoid_thanks.txt`, and in `coop_players` any set of saved inventories
+that was not moved to the saves folder. Deleting it removes them with the mod (under a mod manager,
+the same folder inside the manager's profile).
 
 For a full clean sweep, also delete the mod's diagnostics next to the
 executable unless noted (all optional — they only store logs and reports):
@@ -187,9 +187,11 @@ this: it is in the game's saves folder, see below.
 
 Your identity is one key file, `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid\multivoid_identity.key`:
 in the game's saves folder, outside the mod's. Updating, reinstalling and uninstalling the mod leave
-it, and only your Windows account can read it. To remove it, delete that `multivoid` folder: a later
-install then makes a new identity, and hosts no longer give you your inventory back. `[?]` (This
-section is not yet proven through a mod manager's update in a running game.)
+it, and only your Windows account can read it. The same `multivoid` folder holds, in `coop_players`,
+what the players you hosted carried, one folder per save. To remove your identity and those
+inventories, delete that `multivoid` folder: a later install then makes a new identity, hosts no
+longer give you your inventory back, and your guests start empty. `[?]` (This section is not yet
+proven through a mod manager's update in a running game.)
 
 - The file is sealed to the Windows install that made it. A copy sent or carried to another PC gives
   nobody your identity: it is set aside there (renamed `multivoid_identity.key.foreign-<time>`) and
@@ -198,8 +200,9 @@ section is not yet proven through a mod manager's update in a running game.)
 - One Windows account is one player: two installs on one account share the key, and the first one
   started brings its own along. A second account is a second player.
 - The first start moves a key an earlier build left in `Mods\Multivoid` there and removes the old
-  file.
-- Deleting the saves folder, or pasting another one over it, loses the key with it.
+  file. It moves the stored inventories of each save that exists the same way; see
+  [players.md](players.md) for what happens when both places hold some.
+- Deleting the saves folder, or pasting another one over it, loses the key and the inventories with it.
 - A file that is not a readable key is set aside the same way and a new one made. If the file cannot
   be opened when the game starts (another program holds it), that run uses a temporary identity, the
   menu says so, and nothing is written over the file.
