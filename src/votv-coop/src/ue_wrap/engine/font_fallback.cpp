@@ -12,6 +12,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/safe_read.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -50,9 +51,12 @@ constexpr uint8_t kPolicyStream = 1;      // EFontLoadingPolicy::Stream (0 LazyL
 constexpr uint8_t kBoundInclusive = 1;    // ERangeBoundTypes::Inclusive
 }  // namespace lay
 
-// One script group's face: the Windows font file (the first candidate that exists, under the Fonts folder) and the blocks of
-// the script: each Unicode block is one character range of the sub-typeface, whole (the font decides which of its
-// codepoints it draws).
+// One group's face: the Windows font file (the first candidate that exists, under the Fonts folder) and its character
+// ranges. A script group takes whole Unicode blocks (the font decides which of their codepoints it draws). A menu-font group
+// takes only what font_ui has no glyph for (read off the faces' cmaps). It stays out of the other bases, whose own faces have
+// other gaps: font_terminal has nearly all of these letters, and inside a range the system's face would win over them. The
+// engine's fallback face behind font_ui draws some thirty of the Latin ones; they are taken too, so the borrowed letters of
+// one word come from one face.
 struct Block {
     uint32_t lo, hi;
 };
@@ -60,8 +64,9 @@ struct Group {
     const char* name;
     const wchar_t* files[3];   // candidates, null-ended
     int subFace;               // the face inside a collection file
-    Block blocks[6];
+    Block blocks[16];
     int blockCount;
+    bool menuFontOnly = false;
 };
 constexpr Group kGroups[] = {
     // Greek and Coptic, Greek Extended.
@@ -77,6 +82,17 @@ constexpr Group kGroups[] = {
     {"Devanagari", {L"Nirmala.ttf", L"Nirmala.ttc", nullptr}, 0, {{0x0900, 0x097F}, {0xA8E0, 0xA8FF}}, 2},
     // Miscellaneous Symbols, Dingbats, and the pictograph blocks from Mahjong through Symbols and Pictographs Extended-A.
     {"Emoji", {L"seguiemj.ttf", nullptr}, 0, {{0x2600, 0x27BF}, {0x1F000, 0x1FAFF}}, 2},
+    // The Latin letters of Extended-A, Extended-B and Extended Additional that font_ui lacks (Polish, Turkish, Hungarian,
+    // Romanian, Baltic, Vietnamese), and the newer currency signs. Consolas stands beside its Latin in width and weight.
+    {"Latin letters", {L"consola.ttf", L"segoeui.ttf", nullptr}, 0,
+     {{0x0100, 0x010B}, {0x0110, 0x0119}, {0x011C, 0x0130}, {0x0132, 0x0140}, {0x0143, 0x0146}, {0x0149, 0x0151},
+      {0x0154, 0x0157}, {0x015A, 0x015F}, {0x0162, 0x0163}, {0x0166, 0x016D}, {0x0170, 0x0177}, {0x0179, 0x017C},
+      {0x017F, 0x0191}, {0x0193, 0x024F}, {0x1E00, 0x1EFF}, {0x20BA, 0x20BF}}, 16, true},
+    // Cyrillic but for the Russian letters, which the engine's fallback face draws: Segoe UI stands beside that face.
+    {"Cyrillic letters", {L"segoeui.ttf", L"consola.ttf", nullptr}, 0,
+     {{0x0400, 0x0400}, {0x0402, 0x040F}, {0x0450, 0x0450}, {0x0452, 0x052F}}, 4, true},
+    {"Armenian", {L"segoeui.ttf", nullptr}, 0, {{0x0530, 0x058F}}, 1, true},
+    {"Georgian", {L"segoeui.ttf", nullptr}, 0, {{0x10A0, 0x10FF}}, 1, true},
 };
 constexpr int kGroupCount = static_cast<int>(sizeof(kGroups) / sizeof(kGroups[0]));
 constexpr int kMaxRanges = 512;
@@ -365,16 +381,18 @@ Outcome BuildFont(void* base, void* outer, void*& built, int& ours, int& copied,
         }
     }
 
-    // Then one sub-typeface per script whose file exists.
+    // Then one sub-typeface per group whose file exists.
     ours = 0;
+    const bool menuFont = R::NameEquals(R::NameOf(base), ue_wrap::profile::name::MenuFontName);
     for (const Face& face : Faces()) {
+        if (face.group->menuFontOnly && !menuFont) continue;
         if (!AppendSub(subs, face)) {
             why = std::string("the sub-typeface for ") + face.group->name + " did not build";
             return Outcome::Refused;
         }
         ++ours;
     }
-    if (ours == 0) { why = "no face file was found under the Fonts folder"; return Outcome::Refused; }
+    if (ours == 0) { why = "no face file for this base was found under the Fonts folder"; return Outcome::Refused; }
     if (!SR::ReplaceArray(comp, lay::kCompSubs, subs.data(), copied + ours, lay::kSubSize)) {
         why = "the sub-typeface array did not write";
         return Outcome::Refused;

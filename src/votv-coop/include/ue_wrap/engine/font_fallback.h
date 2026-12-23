@@ -1,12 +1,13 @@
 // ue_wrap/engine/font_fallback.h -- a native font that falls back to the system's own faces.
 //
-// The game's fonts (font_ui, Roboto) draw Latin and Cyrillic and nothing else: Greek, Arabic, Hebrew, Thai, Devanagari and
-// the pictographs come out as boxes. Slate 4.27 draws a character from the first sub-typeface of the composite font whose
-// ranges hold it, and a sub-typeface's face may be a Windows font file named by path (FFontData::FontFilename, loaded
-// Stream), with no UFontFace asset behind it. WithSystemFallback builds a UFont at run time with the base font's own faces
-// and one sub-typeface per script over the Windows faces that carry it, so a text block given that font draws the base
-// font's glyphs as before outside the blocks the system faces cover (Latin, Cyrillic, CJK, Hangul and Kana are outside
-// them); inside a covered block the system face wins. Emoji draw monochrome (a Slate fact).
+// The game's menu font, font_ui, draws no Arabic, Hebrew, Thai, Devanagari or pictographs, only some of the Greek, and
+// lacks many Latin and Cyrillic letters too (Polish, Turkish, Ukrainian): they come out as boxes. Slate 4.27 draws a
+// character from the first sub-typeface of the composite font whose ranges hold it, and a sub-typeface's face may be a
+// Windows font file named by path (FFontData::FontFilename, loaded Stream), with no UFontFace asset behind it.
+// WithSystemFallback builds a UFont at run time with the base font's own faces and one sub-typeface per script over the
+// Windows faces that carry it. A text block given that font draws the base font's glyphs as before outside the ranges the
+// system faces cover, and the system face's inside them. CJK, Hangul and Kana are in no range; the Latin, Cyrillic,
+// Armenian and Georgian ranges go in over font_ui alone and hold only letters it lacks. Emoji draw monochrome (a Slate fact).
 //
 // The write is by reflected layout: every offset and size is read from reflection once and the whole feature refuses when
 // one differs from the engine's header dump. Engine-wrapper layer (principle 7): no gameplay, no coop state.
