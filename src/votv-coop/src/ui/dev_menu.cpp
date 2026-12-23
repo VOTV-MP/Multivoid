@@ -18,7 +18,6 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -54,10 +53,6 @@ const Sub* g_selSub = nullptr;
 // the flag, and read only after it is seen set.
 std::string       g_wantCat, g_wantSub;
 std::atomic<bool> g_wantSelect{false};
-// The pane the render thread last drew, as ONE value -- (category index + 1) << 16 | (sub index + 1),
-// 0 before any -- stored after the pane's draw, so a reader on another thread that sees it knows that
-// frame's text was looked up.
-std::atomic<uint32_t> g_drawn{0};
 
 // What the tree shows for an entry: its name with "(dev)" after it, so the word carries the mark and the
 // violet only repeats it (palette kDevText).
@@ -189,20 +184,10 @@ bool DevMode() {
            (::coop::dev_gate::Allowed() || ::coop::session::local_grants::AnyDevLocal());
 }
 
-bool DrawnSelection(const char* category, const char* sub) {
-    const uint32_t v = g_drawn.load(std::memory_order_acquire);
-    if (v == 0 || !category || !sub) return false;
-    const auto& tree = Tree();
-    const uint32_t c = (v >> 16) - 1, s = (v & 0xFFFF) - 1;
-    return c < tree.size() && s < tree[c].subs.size() && std::strcmp(tree[c].name, category) == 0 &&
-           std::strcmp(tree[c].subs[s].name, sub) == 0;
-}
-
 void RequestSelect(const char* category, const char* sub) {
     if (!category || !sub || g_wantSelect.load(std::memory_order_acquire)) return;
     g_wantCat = category;
     g_wantSub = sub;
-    g_drawn.store(0, std::memory_order_release);   // DrawnSelection waits for a draw after this
     g_wantSelect.store(true, std::memory_order_release);
 }
 
@@ -255,9 +240,6 @@ void Render() {
         DevToolLine();
         for (const auto pane : g_selSub->panes) pane();
         ImGui::PopTextWrapPos();
-        const uint32_t cat = static_cast<uint32_t>(g_selCat - tree.data());
-        const uint32_t sub = static_cast<uint32_t>(g_selSub - g_selCat->subs.data());
-        g_drawn.store(((cat + 1) << 16) | (sub + 1), std::memory_order_release);
     } else {
         // Which graphics API this session is running on (the overlay knows because it renders through it).
         // Answers "why does X look/behave different for me" without digging through logs. The menu draws

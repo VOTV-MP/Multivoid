@@ -179,7 +179,7 @@ bool Body(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t&
         result = 0;
         return true;
     }
-    if (ui::menu_key::OnWindowMessage(msg, wParam, lParam)) {
+    if (ui::menu_key::OnWindowMessage(msg, wParam, lParam, g_drillForeground.load())) {
         result = 0;
         return true;
     }

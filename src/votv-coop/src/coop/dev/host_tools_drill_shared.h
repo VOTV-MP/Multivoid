@@ -1,7 +1,8 @@
 // coop/dev/host_tools_drill_shared.h -- what the parts of the Tools window drill (coop/dev/host_tools_drill.h) share: the
 // steps, the state of this peer's run, the verdict, the waits and the look-ups. host_tools_drill.cpp holds the scripts and
-// the peers' part; _items, _events, _creatures, _world and _myself hold the checks of one tab each, _restore what the run
-// changed and puts back, _reads the look-ups. Game thread only.
+// the peers' part; _menu_key holds the F1 checks, _items, _events, _creatures, _world and _myself those of one tab each,
+// _restore what the run
+// changed and puts back, _reads the look-ups (the cheat drill reads the strip through them too). Game thread only.
 
 #pragma once
 
@@ -18,7 +19,8 @@ namespace coop::director { struct BackgroundWalk; }
 namespace coop::dev::host_tools_drill {
 
 enum class Step {
-    Ready, WalkAway, Open, TabsAtOpen, DrawnMyself, AwaitClock, WaitGrant, Followed,
+    Ready, WalkAway, KeyOpen, KeyOpened, KeyClose, KeyClosed, KeyPause, KeyPauseShown, KeyUnderPause, KeyPauseHeld,
+    KeyPauseGone, KeyDialog, KeyDialogShown, KeyUnderDialog, KeyDialogHeld, KeyDialogGone, Open, TabsAtOpen, DrawnMyself, AwaitClock, WaitGrant, Followed,
     Teleport, Teleported,
     PressItems, Listed, SearchFocus, Narrowed, Restored, TalkTyped, TalkErased, SearchEscape, SearchLeft, PickRow, Picked, CountFocus, CountLetter,
     CountDigit, CountOver, CountLeave, CountHeld, CountOne, CountEscape, CountLeft, SpawnReady, Spawn, Spawned,
@@ -142,7 +144,11 @@ void Drawn(const char* tab);
 // A tab's button was pressed: once it is open and its first frames have settled, draws it and goes on.
 void DrawnStep(const char* tab);
 
+// What the F1 checks left up (the pause menu, the dialog) goes, and the menu key is as it was.
+void MenuKeyRestore();
+
 // The parts, one call per tick of their step; false when the step is not that part's.
+bool MenuKeyStep(Step step);
 bool ItemsStep(Step step);
 bool EventsStep(Step step);
 bool CreaturesStep(Step step);

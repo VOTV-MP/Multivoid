@@ -27,6 +27,10 @@ namespace WI = ue_wrap::world_identity;
 
 constexpr intptr_t kWasDown = 1 << 30;   // lParam bit 30: the key was already down (an auto-repeat)
 
+int         g_presses = 0;      // answered, game thread
+const char* g_answer = "";      // the last answer
+bool        g_skipDialog = false;
+
 // F1 with no world in play: from the bare main menu only, through the door the Join a game line uses
 // (ui/server_browser_surface), so what keeps that line away keeps F1 away, except the player's setting that hides it.
 const char* MainMenu() {
@@ -43,9 +47,9 @@ const char* MainMenu() {
 
 // What F1 does with no window of ours to close, in words for the log.
 const char* Outside() {
-    if (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp())
-        return "nothing: a dialog or window of the mod, or a join's cover, is up";
-    if (ui::pause_menu_state::IsPauseMenuOpen()) return "nothing: the pause menu is open";
+    if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))
+        return kAnswerDialog;
+    if (ui::pause_menu_state::IsPauseMenuOpen()) return kAnswerPause;
     switch (WI::CurrentWorldKind()) {
     case WI::WorldKind::Gameplay:
         HT::Open();
@@ -57,14 +61,19 @@ const char* Outside() {
     }
 }
 
-void Say(const char* answer) { UE_LOGI("menu_key: F1 -- %s", answer); }
+void Say(const char* answer) {
+    ++g_presses;
+    g_answer = answer;
+    UE_LOGI("menu_key: F1 -- %s", answer);
+}
 
 }  // namespace
 
-bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, bool ignoreForeground) {
     constexpr unsigned kVk = ui::overlay_hotkeys::kMenuVk;
     if (msg != WM_KEYDOWN || wParam != kVk) return false;
-    if (!HT::IsOpen() && !coop::input::input_owner::MayTakeKey(kVk)) return false;
+    namespace IO = coop::input::input_owner;
+    if (!HT::IsOpen() && !(ignoreForeground ? IO::KeyFreeOfTextOwner(kVk) : IO::MayTakeKey(kVk))) return false;
     if ((lParam & kWasDown) == 0) ue_wrap::game_thread::Post([] { Judge(); });
     return true;
 }
@@ -88,5 +97,9 @@ void Judge() {
     }
     Say(Outside());
 }
+
+int DevPresses() { return g_presses; }
+const char* DevAnswer() { return g_answer; }
+void DevSkipDialog(bool on) { g_skipDialog = on; }
 
 }  // namespace ui::menu_key

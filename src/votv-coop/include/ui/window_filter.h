@@ -34,8 +34,8 @@ const char* OpenGate(unsigned vk, bool ignoreForeground);
 // Game thread.
 std::string ChatOpenBlocker(bool ignoreForeground = false);
 
-// Dev (the chat and ping drills): while set, a key of ours does not ask for the foreground window, so a key posted to an
-// unfocused rig window acts. Every other gate holds.
+// Dev (the chat, ping and Tools window drills): while set, a key of ours does not ask for the foreground window, so a key
+// posted to an unfocused rig window acts. Every other gate holds.
 void SetDrillForeground(bool on);
 
 }  // namespace ui::window_filter

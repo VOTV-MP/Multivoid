@@ -15,7 +15,7 @@ CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|com
 CFG_FLAG(voice_nomic_drill, "voice_nomic_drill", "dev", false, "VOTVCOOP_VOICE_NOMIC_DRILL",
     "Developer: the voice devices start as on a machine with no microphone.")
 CFG_ENUM(l10n_drill, "l10n_drill", "dev", "off", "off|translated|english", "VOTVCOOP_L10N_DRILL",
-    "Developer: the interface-language drill on each peer -- opens one F1 pane, waits for the join line, "
+    "Developer: the interface-language drill on each peer -- opens the Tools window, waits for the join line, "
     "then expects them translated or English; prints [L10N-DRILL] DONE or FAIL.")
 CFG_FLAG(chat_span_prefix, "chat_span_prefix", "dev", false, "VOTVCOOP_CHAT_SPAN_PREFIX",
     "Developer: keep a peer action's nick as a prefix wherever its sentence put it (the chat drill's span red).")

@@ -10,8 +10,7 @@
 #include "coop/session/player_handshake.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
-#include "ui/dev_menu.h"
-#include "ui/imgui_overlay.h"
+#include "ui/host_tools/host_tools_window.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -21,6 +20,8 @@
 
 namespace coop::dev::l10n_drill {
 namespace {
+
+namespace W = ui::host_tools::window;
 
 enum class Expect : uint8_t { Off, Translated, English };
 
@@ -36,19 +37,21 @@ Expect ExpectNow() {
 
 const char* ExpectName() { return ExpectNow() == Expect::Translated ? "translated" : "english"; }
 
-enum class Step : uint8_t { WaitWorld, OpenPane, WaitPane, WaitJoinLine, Done };
+enum class Step : uint8_t { WaitWorld, WaitTab, WaitJoinLine, Done };
 Step g_step = Step::WaitWorld;
-bool g_menuOpened = false;
+bool g_windowOpened = false;
+int  g_openTicks = 0;
+constexpr int kReopenTicks = 300;   // ticks between asks for a window that did not open
 
 // The join line each role composes, as player_handshake looks it up: the host's names the client
 // that joined, the client's the host whose game it joined.
 constexpr const char* kHostJoinLine = "%1$s joined the game";
 constexpr const char* kClientJoinLine = "Joined %1$s's game";
 
-void CloseMenu() {
-    if (!g_menuOpened) return;
-    ui::imgui_overlay::SetVisible(false);
-    g_menuOpened = false;
+void CloseWindow() {
+    if (!g_windowOpened) return;
+    W::Close("l10n drill");
+    g_windowOpened = false;
 }
 
 // Which form of the join line the hint feed raised: the line is a presence row of its own, so a row's text
@@ -69,14 +72,14 @@ Line JoinLineInFeed(const char* msgid, const std::string& nick) {
     return seen;
 }
 
-// The F1 sub the drill opens, and whether it has already asked the pack if it can judge `translated`.
-constexpr const char* kSubProbe = "Myself";
+// The Tools window tab whose name the drill judges, and whether it has already asked the pack if it can judge `translated`.
+constexpr const char* kTabProbe = "Myself";
 bool g_packAsked = false;
 bool g_packInvalid = false;
 
 // `translated` is judged on three lines; a pack that holds no reviewed translation of one of them (a
 // fuzzy draft or an empty entry never loads) shows English there and would FAIL the run for a pack
-// fact, not a defect. Asked before any menu opens, from the table the lookups read, marking nothing.
+// fact, not a defect. Asked before any window opens, from the table the lookups read, marking nothing.
 // An English interface (no pack active) is the arm's red and stays a FAIL.
 bool PackCanJudge(bool isHost) {
     const char* locale = l10n::ActiveLocale();
@@ -87,7 +90,7 @@ bool PackCanJudge(bool isHost) {
         if (!missing.empty()) missing += ", ";
         missing += what;
     };
-    if (!l10n::HasTranslation(nullptr, kSubProbe)) note(kSubProbe);
+    if (!l10n::HasTranslation(nullptr, kTabProbe)) note(kTabProbe);
     // The join line is judged by its text in the feed, so a translation that keeps the English words reads as English
     // there too. Its lookup marks it found, which nothing judges: the feed decides that line.
     if (!l10n::HasTranslation(nullptr, joinMsgid) || std::strcmp(l10n::T(joinMsgid), joinMsgid) == 0) note("the join line");
@@ -97,18 +100,22 @@ bool PackCanJudge(bool isHost) {
     return false;
 }
 
-// Where the probed sub sits for this peer.
-const char* CategoryOf(bool isHost) { return isHost ? "Host tools" : "Player tools"; }
+// Whether the window's strip holds the probed tab, which looks its name up.
+bool StripHoldsProbe() {
+    for (int i = 0; W::DevStripName(i); ++i)
+        if (std::strcmp(W::DevStripName(i), kTabProbe) == 0) return true;
+    return false;
+}
 
 void Judge(Line join) {
     int found = 0;
     const char* firstMissing = nullptr;
     const char* firstFound = nullptr;
-    if (l10n::WasFound(nullptr, kSubProbe)) {
+    if (l10n::WasFound(nullptr, kTabProbe)) {
         ++found;
-        firstFound = kSubProbe;
+        firstFound = kTabProbe;
     } else {
-        firstMissing = kSubProbe;
+        firstMissing = kTabProbe;
     }
     if (join == Line::Translated) ++found;
     else if (!firstMissing) firstMissing = "the join line";
@@ -145,17 +152,16 @@ void Tick(coop::net::Session* session) {
     switch (g_step) {
     case Step::WaitWorld:
         if (isHost ? !session->IsSlotWorldReady(1) : !coop::net_pump::HasAnnouncedWorldReady()) return;
-        ui::imgui_overlay::SetVisible(true);
-        g_menuOpened = true;
-        g_step = Step::OpenPane;
+        g_openTicks = 0;
+        g_step = Step::WaitTab;
         return;
-    case Step::OpenPane:
-        ui::dev_menu::RequestSelect(CategoryOf(isHost), kSubProbe);
-        g_step = Step::WaitPane;
-        return;
-    case Step::WaitPane:
-        if (!ui::dev_menu::DrawnSelection(CategoryOf(isHost), kSubProbe)) return;
-        CloseMenu();
+    case Step::WaitTab:
+        if (!W::IsOpen() && g_openTicks++ % kReopenTicks == 0) {
+            g_windowOpened = true;
+            W::Open();
+        }
+        if (!StripHoldsProbe()) return;
+        CloseWindow();
         g_step = Step::WaitJoinLine;
         return;
     case Step::WaitJoinLine: {
@@ -171,7 +177,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    CloseMenu();
+    CloseWindow();
     g_step = g_packInvalid ? Step::Done : Step::WaitWorld;
 }
 

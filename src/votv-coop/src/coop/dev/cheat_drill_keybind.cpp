@@ -1,5 +1,5 @@
 // coop/dev/cheat_drill_keybind.cpp -- the cheat drill's arm M (see coop/dev/cheat_drill.h): a key bound to an event in the
-// Events pane. Each peer records its presses from a thread of its own, as the window procedure may; on each:
+// Events tab. Each peer records its presses from a thread of its own, as the window procedure may; on each:
 //   * the game's axis rows read from their own struct (the cooked mouseX and mouseY);
 //   * a key the game binds itself (E) and one of Multivoid's own (T) are refused, each naming what the key does;
 //   * a dangerous event is bound only with Ctrl held;

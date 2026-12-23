@@ -10,6 +10,8 @@
 #include "coop/config/config_registry.h"
 #include "cheat_drill_shared.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/host_tools_drill_input.h"
+#include "host_tools_drill_shared.h"   // Strip, TabButton
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/join_progress.h"
@@ -19,8 +21,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/economy.h"
-#include "ui/dev_menu.h"
-#include "ui/imgui_overlay.h"
+#include "ui/host_tools/host_tools_window.h"
 
 #include <windows.h>
 
@@ -35,6 +36,9 @@ namespace coop::dev::cheat_drill {
 namespace DC = coop::dev::drill_chat;
 namespace CH = coop::cheats;
 namespace R  = ue_wrap::reflection;
+namespace HTD = coop::dev::host_tools_drill;
+namespace Hands = coop::dev::host_tools_drill::input;
+namespace W  = ui::host_tools::window;
 using coop::net::CheatReason;
 using coop::net::CheatOp;
 
@@ -58,10 +62,12 @@ int Crowbars() {
 
 bool Points(int32_t* out) { return ue_wrap::economy::ReadPoints(out); }
 
-void CloseMenu() {
-    if (!g.menuOpen) return;
-    ui::imgui_overlay::SetVisible(false);
-    g.menuOpen = false;
+void CloseWindow() {
+    if (!g.windowOpen) return;
+    W::Close("cheat drill");
+    Hands::Release();
+    g.windowOpen = false;
+    g.askedAt = 0;   // the next look opens it at once
 }
 
 // The run's ending, said the moment it is known: a FAIL is decided by an event (a wrong answer, a wrong count), and the
@@ -71,7 +77,7 @@ void End(const char* role, const char* word, const std::string& why) {
     else if (std::strcmp(word, "FAIL") == 0) UE_LOGE("%s %s FAIL -- %s", kTag, role, why.c_str());
     else UE_LOGW("%s %s INVALID -- %s", kTag, role, why.c_str());
     if (std::strcmp(word, "PASS") != 0) DC::Say(std::string("cheatdrill ") + word + " " + role);
-    CloseMenu();
+    CloseWindow();
     CH::SetResultObserver(nullptr);
     g.done = true;
 }
@@ -86,8 +92,8 @@ namespace {
 
 using namespace detail;
 
-constexpr uint64_t kPaneBoundMs = 90000;    // a pane's first frame; the ask is repeated every kPaneAskMs (a frame can be late to a window the OS has not drawn)
-constexpr uint64_t kPaneAskMs = 4000;
+constexpr uint64_t kTabBoundMs = 90000;    // a tab coming up: the window can be late to a game the OS has not drawn
+constexpr uint64_t kOpenAskMs = 4000;      // how often a window that did not open is asked for again
 constexpr int kSpawnCount = 2;
 constexpr int kHostPoints = 777;
 constexpr int kClientPoints = 321;
@@ -111,8 +117,6 @@ bool OwnJoinOver() {
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
-struct Pane { const char* cat; const char* sub; };
-
 void OnResult(const coop::net::CheatResultPayload& p) {
     // The status line as it stood when this answer arrived: a late answer to an earlier request must leave it alone.
     const CH::Status st = CH::LastStatus();
@@ -120,63 +124,56 @@ void OnResult(const coop::net::CheatResultPayload& p) {
         g_results[g_nResults++] = {p.op, p.reason, p.done, p.id, st.pending, static_cast<uint8_t>(st.reason)};
 }
 
-// Open each pane in `list` in turn and wait until the render thread drew it. 1 when all drew, 0 while waiting.
-// A pane that never draws within the bound ends the drill.
-int OpenPanes(const char* role, const Pane* list, size_t n) {
-    if (g.paneIdx >= n) {
-        g.paneIdx = 0;
-        g.paneAsked = false;
-        CloseMenu();
-        return 1;
-    }
-    const Pane& p = list[g.paneIdx];
-    if (!g.paneAsked) {
-        if (!g.menuOpen) { ui::imgui_overlay::SetVisible(true); g.menuOpen = true; }
-        ui::dev_menu::RequestSelect(p.cat, p.sub);
-        g.paneAsked = true;
-        g.stepAt = Now();
-        g.askedAt = g.stepAt;
-        return 0;
-    }
-    if (ui::dev_menu::DrawnSelection(p.cat, p.sub)) {
-        UE_LOGI("%s %s drew %s > %s", kTag, role, p.cat, p.sub);
-        ++g.paneIdx;
-        g.paneAsked = false;
-        g.stepAt = Now();
-        return 0;
-    }
-    if (Timed(kPaneBoundMs)) { Invalid(role, std::string("the pane ") + p.cat + " > " + p.sub + " never drew"); return 0; }
-    if (Now() - g.askedAt > kPaneAskMs) {
-        ui::imgui_overlay::SetVisible(true);
-        ui::dev_menu::RequestSelect(p.cat, p.sub);
+// Whether the Tools window is up, asking for it when it is not.
+bool WindowUp() {
+    if (W::IsOpen()) return true;
+    if (Now() - g.askedAt > kOpenAskMs) {
         g.askedAt = Now();
+        g.windowOpen = true;
+        W::Open();
     }
-    return 0;
+    return W::IsOpen();
 }
 
-// A pane that must NOT be offered: asked for, and not drawn within two seconds. 1 when it held, 0 while waiting.
-int PaneStaysShut(const char* role, const Pane& p) {
-    if (!g.paneAsked) {
-        if (!g.menuOpen) { ui::imgui_overlay::SetVisible(true); g.menuOpen = true; }
-        ui::dev_menu::RequestSelect(p.cat, p.sub);
-        g.paneAsked = true;
+// Press each tab in `list` in turn and wait until it is the open one. 1 when all came up, 0 while waiting. A tab
+// that never comes up within the bound ends the drill.
+int OpenTabs(const char* role, const char* const* list, size_t n) {
+    if (g.tabIdx >= n) {
+        g.tabIdx = 0;
+        g.tabAsked = false;
+        CloseWindow();
+        return 1;
+    }
+    const char* const tab = list[g.tabIdx];
+    if (!g.tabAsked) {
+        g.tabAsked = true;
+        g.tabPressed = false;
         g.stepAt = Now();
-        return 0;
+        Hands::Forget();
     }
-    if (ui::dev_menu::DrawnSelection(p.cat, p.sub)) {
-        Verdict(role, false, std::string("the pane ") + p.cat + " > " + p.sub + " is offered and must not be");
-        return 0;
+    if (WindowUp()) {
+        if (!g.tabPressed) {
+            const char* invalid = nullptr;
+            g.tabPressed = Hands::Press(HTD::TabButton(tab), tab, invalid);
+            if (invalid) {
+                Invalid(role, std::string("the tab ") + tab + ": " + invalid);
+                return 0;
+            }
+        } else if (HTD::CurrentTab() == tab) {
+            UE_LOGI("%s %s opened the %s tab", kTag, role, tab);
+            ++g.tabIdx;
+            g.tabAsked = false;
+            return 0;
+        }
     }
-    if (!Timed(2000)) return 0;
-    UE_LOGI("%s %s was not offered %s > %s", kTag, role, p.cat, p.sub);
-    g.paneAsked = false;
-    return 1;
+    if (Timed(kTabBoundMs)) Invalid(role, std::string("the tab ") + tab + " never came up");
+    return 0;
 }
 
 // ---- the host ---------------------------------------------------------------------------------------------------
 
 enum class H : int {
-    WaitReady, Panes, Hello, WaitHello,
+    WaitReady, Tabs, Hello, WaitHello,
     ASay, AWaitArmed, AWaitSpawn, AWaitPass,
     BSay, BWaitArmed, BWaitPoints, BWaitPass,
     CSay, CWaitArmed, CWaitFire, CWaitPass,
@@ -187,8 +184,7 @@ enum class H : int {
     Finish
 };
 
-constexpr Pane kHostPanes[] = {{"Host tools", "Items"},  {"Host tools", "Economy"},  {"Host tools", "Events"},
-                               {"Host tools", "Entities"}, {"Host tools", "Time and weather"}, {"Host tools", "Myself"}};
+constexpr const char* kHostTabs[] = {"Items", "Events", "Creatures", "World", "Myself"};
 
 bool ClientFailed() { return DC::SeenHas("cheatdrill FAIL client"); }
 
@@ -212,13 +208,13 @@ void HostTick(coop::net::Session* s) {
         UE_LOGI("%s host ready: %zu items listed, the client's cheats right is %s", kTag,
                 CH::item_catalog::Names()->size(), SlotMayCheat(*s) ? "HELD (the drill needs it not)" : "not held");
         if (SlotMayCheat(*s)) { Invalid("host", "the client starts with the cheats right; the drill starts from the default"); return; }
-        g.paneIdx = 0;
-        g.paneAsked = false;
+        g.tabIdx = 0;
+        g.tabAsked = false;
         Next();
         return;
     }
-    case H::Panes:
-        if (OpenPanes("host", kHostPanes, sizeof(kHostPanes) / sizeof(kHostPanes[0]))) Next();
+    case H::Tabs:
+        if (OpenTabs("host", kHostTabs, sizeof(kHostTabs) / sizeof(kHostTabs[0]))) Next();
         return;
     case H::Hello: DC::Say("cheatdrill host-ready"); Next(); return;
     case H::WaitHello:
@@ -376,7 +372,7 @@ void HostTick(coop::net::Session* s) {
         if (HostArms(*s)) Next();
         return;
 
-    // M: a key bound to an event in the Events pane (cheat_drill_keybind), with the setting still on.
+    // M: a key bound to an event in the Events tab (cheat_drill_keybind), with the setting still on.
     case H::Bind:
         if (HostBindArm(*s)) { g.sub = 0; g.stage = 0; Next(); }
         return;
@@ -417,19 +413,19 @@ void HostTick(coop::net::Session* s) {
 // ---- the client -------------------------------------------------------------------------------------------------
 
 enum class C : int {
-    WaitReady, Panes, ShutItems, ShutHost, WaitHost, Hello,
+    WaitReady, Tabs, Shut, WaitHost, Hello,
     AWait, AArm, AWaitSpawn,
     BWait, BArm, BWaitPoints,
     CWait, CArm, CWaitReplay,
     DWait, DReqPoints, DReqSpawn, DReqEvent, DPass,
-    EWait, EWaitOn, EPanes, EReqPoints, EReqSpawn, EReqAt, EReqEvent, EReqStory, EReqBad, ESent, EWaitMirror,
+    EWait, EWaitOn, ETabs, EReqPoints, EReqSpawn, EReqAt, EReqEvent, EReqStory, EReqBad, ESent, EWaitMirror,
     Arms, Bind,
     FWait, FWaitOff, FReq, FPass,
     Finish
 };
 
-constexpr Pane kClientPanesOff[] = {{"Player tools", "Myself"}};
-constexpr Pane kClientPanesOn[] = {{"Player tools", "Items"}, {"Player tools", "Economy"}, {"Player tools", "Events"}};
+constexpr const char* kClientTabsOff[] = {"Myself"};
+constexpr const char* kClientTabsOn[] = {"Items", "Events", "World", "Myself"};
 
 void ClientTick(coop::net::Session& session) {
     namespace EFS = coop::event_fire_sync;
@@ -453,15 +449,25 @@ void ClientTick(coop::net::Session& session) {
         Next();
         return;
     }
-    case C::Panes:
-        if (OpenPanes("client", kClientPanesOff, 1)) Next();
+    case C::Tabs:
+        if (OpenTabs("client", kClientTabsOff, 1)) Next();
         return;
-    case C::ShutItems:
-        if (PaneStaysShut("client", {"Player tools", "Items"})) Next();
+    case C::Shut: {
+        // Without the right the strip holds Myself alone.
+        if (!WindowUp()) {
+            if (Timed(kTabBoundMs)) Invalid("client", "the Tools window did not open");
+            return;
+        }
+        const std::string strip = HTD::Strip();
+        if (strip != "Myself") {
+            Verdict("client", false, "without the right the window offers the tabs '" + strip + "'");
+            return;
+        }
+        UE_LOGI("%s client was offered the Myself tab alone", kTag);
+        CloseWindow();
+        Next();
         return;
-    case C::ShutHost:
-        if (PaneStaysShut("client", {"Host tools", "Items"})) { CloseMenu(); Next(); }
-        return;
+    }
     case C::WaitHost:
         if (Seen("cheatdrill host-ready")) Next();
         else if (Timed(kSyncBoundMs)) Invalid("client", "the host never said it was ready");
@@ -550,11 +556,11 @@ void ClientTick(coop::net::Session& session) {
         else if (Timed(kSyncBoundMs)) Invalid("client", "E: the host never turned the setting on");
         return;
     case C::EWaitOn:
-        if (IMayCheat()) { UE_LOGI("%s client E: the cheats right arrived", kTag); g.paneIdx = 0; g.paneAsked = false; Next(); }
+        if (IMayCheat()) { UE_LOGI("%s client E: the cheats right arrived", kTag); g.tabIdx = 0; g.tabAsked = false; Next(); }
         else if (Timed(20000)) Invalid("client", "E: the host's setting never reached this client");
         return;
-    case C::EPanes:
-        if (OpenPanes("client", kClientPanesOn, 3)) {
+    case C::ETabs:
+        if (OpenTabs("client", kClientTabsOn, sizeof(kClientTabsOn) / sizeof(kClientTabsOn[0]))) {
             Points(&g.points);
             g.crowbars = Crowbars();
             g.replays = EFS::ReplayCount();
@@ -624,7 +630,7 @@ void ClientTick(coop::net::Session& session) {
         if (ClientArms(session)) Next();
         return;
 
-    // M: a key bound to an event in the Events pane.
+    // M: a key bound to an event in the Events tab.
     case C::Bind:
         if (ClientBindArm(session)) { g.sub = 0; g.stage = 0; Next(); }
         return;
@@ -664,7 +670,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    CloseMenu();
+    CloseWindow();
     CH::SetResultObserver(nullptr);
     g = State{};
     g_nResults = 0;

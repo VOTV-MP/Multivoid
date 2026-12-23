@@ -1,5 +1,5 @@
 // coop/dev/host_tools_drill.cpp -- see coop/dev/host_tools_drill.h. The scripts of the two roles, what the two peers do to
-// each other, the window's closes, the waits and the verdict; the checks of each tab are in the parts
+// each other, the window's closes, the waits and the verdict; the checks of the menu key and of each tab are in the parts
 // (host_tools_drill_shared.h).
 
 #include "coop/dev/host_tools_drill.h"
@@ -57,8 +57,12 @@ constexpr uint64_t kPeerBoundMs = 300000;
 
 // The host's script and the guest's.
 constexpr Step kHostScript[] = {
-    Step::Ready, Step::Open, Step::TabsAtOpen, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::Restored,
-    Step::TalkTyped, Step::TalkErased, Step::SearchEscape, Step::SearchLeft, Step::PickRow, Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit,
+    // F1: opens, closes, nothing with the pause menu or a dialog up.
+    Step::Ready, Step::KeyOpen, Step::KeyOpened, Step::KeyClose, Step::KeyClosed, Step::KeyPause, Step::KeyPauseShown,
+    Step::KeyUnderPause, Step::KeyPauseHeld, Step::KeyPauseGone, Step::KeyDialog, Step::KeyDialogShown, Step::KeyUnderDialog,
+    Step::KeyDialogHeld, Step::KeyDialogGone, Step::Open, Step::TabsAtOpen, Step::Listed, Step::SearchFocus, Step::Narrowed,
+    Step::Restored, Step::TalkTyped, Step::TalkErased, Step::SearchEscape, Step::SearchLeft, Step::PickRow, Step::Picked,
+    Step::CountFocus, Step::CountLetter, Step::CountDigit,
     Step::CountOver, Step::CountLeave, Step::CountHeld, Step::CountOne, Step::CountEscape, Step::CountLeft, Step::SpawnReady,
     Step::Spawn, Step::Spawned, Step::MenuOffered, Step::MenuClick, Step::MenuFollowed, Step::MenuBack, Step::MenuRestored,
     Step::TargetStep, Step::TargetSet, Step::DoubleClick, Step::DoubleSpawned,
@@ -87,7 +91,9 @@ constexpr Step kHostScript[] = {
     Step::PressClose, Step::ClosedAgain,
 };
 constexpr Step kGuestScript[] = {
-    Step::Ready, Step::WalkAway, Step::Open, Step::TabsAtOpen, Step::DrawnMyself, Step::AwaitClock, Step::WaitGrant,
+    Step::Ready, Step::WalkAway, Step::KeyOpen, Step::KeyOpened, Step::KeyClose, Step::KeyClosed, Step::KeyPause,
+    Step::KeyPauseShown, Step::KeyUnderPause, Step::KeyPauseHeld, Step::KeyPauseGone, Step::KeyDialog, Step::KeyDialogShown,
+    Step::KeyUnderDialog, Step::KeyDialogHeld, Step::KeyDialogGone, Step::Open, Step::TabsAtOpen, Step::DrawnMyself, Step::AwaitClock, Step::WaitGrant,
     Step::Followed, Step::Teleport, Step::Teleported, Step::PressEvents, Step::DrawnEvents, Step::EventsListed,
     Step::PressWorld, Step::DrawnWorld, Step::PressItems, Step::Listed, Step::SearchFocus, Step::Narrowed, Step::PickRow,
     Step::Picked, Step::CountFocus, Step::CountLetter, Step::CountDigit, Step::CountOver, Step::CountLeave, Step::CountHeld,
@@ -121,6 +127,7 @@ Step Now() {
 
 void End() {
     g_done = true;
+    MenuKeyRestore();
     GiveBack();
     Hands::Release();
 }
@@ -188,7 +195,8 @@ void ClosedAgain() {
     if (!ClosedHolds()) return;
     End();
     if (IsHost()) {
-        RV::Say(kTag, RV::Outcome::Pass, "host and guest: all tabs, Escape out of boxes, the talk key typed, spawns, the Sandbox switch, events "
+        RV::Say(kTag, RV::Outcome::Pass, "host and guest: F1, all tabs, Escape out of boxes, the talk key typed, spawns, the "
+                                         "Sandbox switch, events "
                                          "(run, ask, Run it, Complete now, header, Bind, Clear, close under a catch), a "
                                          "creature, points, the clock, snow, Unstuck, Restore, free camera, readout, "
                                          "Teleport, key catch, rights followed, closes");
@@ -244,6 +252,7 @@ void PeerSteps(Step step) {
 // The window has to stand through every step that looks at it; the closing steps, the Escapes and the key catch judge it
 // themselves.
 bool ExpectsWindow(Step step) {
+    if (step >= Step::KeyOpen && step <= Step::KeyDialogGone) return false;   // the F1 checks say what stands
     switch (step) {
     case Step::Ready:
     case Step::WalkAway:
@@ -309,7 +318,7 @@ void Run() {
     case Step::Done: return;
     default: break;
     }
-    if (ItemsStep(step) || EventsStep(step) || CreaturesStep(step) || WorldStep(step) || MyselfStep(step)) return;
+    if (MenuKeyStep(step) || ItemsStep(step) || EventsStep(step) || CreaturesStep(step) || WorldStep(step) || MyselfStep(step)) return;
     Finish(RV::Outcome::Invalid, "no part takes step %d", static_cast<int>(step));
 }
 
