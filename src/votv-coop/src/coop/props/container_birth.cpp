@@ -50,6 +50,15 @@ uint64_t NowMs() {
 
 bool IsHost() { return coop::prop_element_tracker::SessionIsHost(); }
 
+// HOST: a transfer ended without its slice. The copy is empty and becomes the container's truth: published by the next sweep
+// that can read it, so no peer goes on showing what the host does not hold.
+void PublishUnfilled(void* actor) {
+    const auto eid = coop::element::Registry::Get().EidForActor(actor);
+    if (eid == coop::element::kInvalidId) return;
+    g_owedFirst[static_cast<uint32_t>(eid)] = NowMs() + kTtlMs;
+    g_hostBirths.insert(static_cast<uint32_t>(eid));
+}
+
 void Push(std::vector<Birth>& births, void* actor, uint8_t authorSlot) {
     size_t mine = 0;
     auto oldest = births.end();
@@ -62,6 +71,7 @@ void Push(std::vector<Birth>& births, void* actor, uint8_t authorSlot) {
         if (!g_quiet)
             UE_LOGW("container_birth: slot %u has %zu container transfers in flight -- its oldest is "
                     "given up", static_cast<unsigned>(authorSlot), mine);
+        if (&births == &g_awaited && !g_quiet && oldest->actor.Alive()) PublishUnfilled(oldest->actor.Get());
         births.erase(oldest);
     }
     Birth b;
@@ -69,13 +79,6 @@ void Push(std::vector<Birth>& births, void* actor, uint8_t authorSlot) {
     b.authorSlot = authorSlot;
     b.deadlineMs = NowMs() + kTtlMs;
     births.push_back(std::move(b));
-}
-
-// HOST: a transfer ended without its slice. The copy is empty and becomes the container's truth: published by the next sweep,
-// so no peer goes on showing what the host does not hold.
-void PublishUnfilled(void* actor) {
-    const auto eid = coop::element::Registry::Get().EidForActor(actor);
-    if (eid != coop::element::kInvalidId) g_hostBirths.insert(static_cast<uint32_t>(eid));
 }
 
 uint32_t g_endedGone = 0, g_endedExpired = 0;   // the throw drill's counts; process-long, the drill baselines

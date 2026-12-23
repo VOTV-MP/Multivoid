@@ -125,9 +125,9 @@ void ReadPutInputs(uint8_t slot, uint32_t eid, const SR::SaveRecord& record, boo
     static const bool s_boundBase = coop::config::ResolveFlag(coop::config_registry::rows::disc_bound_base);
     void* const boundCls = s_boundBase ? ue_wrap::object_index::ClassByName(L"prop_floppyDisc_C") : cls;
     const bool disc = ue_wrap::floppy_disc::IsDiscClass(cls);
-    // A default that does not read bounds the disc at 0: refused, never taken unbounded.
-    if (disc && !ue_wrap::floppy_disc::ReadDefaultReadWrites(boundCls, maxReadWrites)) maxReadWrites = 0;
-    p.leafOk = internal::FloppyBoundOk(slowable, disc, record, maxReadWrites);
+    // A disc whose default does not read has no bound to be held to: refused, never taken unbounded.
+    p.leafOk = (!disc || ue_wrap::floppy_disc::ReadDefaultReadWrites(boundCls, maxReadWrites)) &&
+               internal::FloppyBoundOk(slowable, disc, record, maxReadWrites);
     if (!p.leafOk) return;
     p.filterRead = ci::FilterHolds(ci::InventoryOf(actor), cls, p.filterHolds);
     if (!p.filterRead || p.filterHolds) return;
