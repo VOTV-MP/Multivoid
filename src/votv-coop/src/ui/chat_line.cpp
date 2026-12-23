@@ -33,6 +33,9 @@ using ue_wrap::FVector2D;
 // ESlateVisibility: Collapsed takes no room and draws nothing.
 constexpr uint8_t kCollapsed = 1;
 
+// An emote's square, in text sizes. The game's pictures are 32 pixels wide: at the size of the text they are not readable.
+constexpr float kEmoteInText = 1.6f;     // among words
+constexpr float kEmoteAlone = 2.5f;      // in a line of nothing else
 constexpr float kEmoteGapPx = 2.f;       // after each emote, at the effect base size
 constexpr unsigned kAnimChars = 96;      // characters that are a piece of their own, per line
 constexpr float kEffectBasePx = 14.08f;  // the size the gap and the effect travel are tuned at
@@ -74,6 +77,7 @@ struct Builder {
     const Style&         style;
     void*                tree = nullptr;
     void*                stage = nullptr;     // the live, collapsed box the pieces are measured in
+    float                emotePx = 0.f;       // an emote's square in this line
     FLinearColor         colour;              // the colour of the run being added
     std::vector<std::vector<Cell>> rows;
     float                rowW = 0.f;
@@ -240,13 +244,12 @@ void AddAnimated(Builder& b, std::string_view text, bool shake, bool rainbow) {
 void AddEmote(Builder& b, const coop::chat_rich::Segment& seg) {
     const void* const brush = CE::BrushFor(seg.text);
     void* const img = brush ? NS::Spawn(L"Image", b.tree) : nullptr;
-    const float px = b.style.emotePx > 0.f ? b.style.emotePx : static_cast<float>(b.style.px);
     float width = 0.f;
-    if (!img || !U::SetBrush(img, brush, px)) { b.failed = true; return; }
+    if (!img || !U::SetBrush(img, brush, b.emotePx)) { b.failed = true; return; }
     const Measured m = Measure(b, img, width);
     if (m == Measured::Failed) { b.failed = true; return; }
     if (m == Measured::Empty) return;   // an emote that takes no room is left out
-    if (!PlaceGroup(b, {Cell{img, width, kEmoteGapPx * (px / kEffectBasePx)}})) return;
+    if (!PlaceGroup(b, {Cell{img, width, kEmoteGapPx * (static_cast<float>(b.style.px) / kEffectBasePx)}})) return;
     ++b.s.emotes;
     using EE = coop::chat_rich::EmoteEffect;
     if (seg.emoteEffect != EE::None) {
@@ -259,6 +262,16 @@ void AddEmote(Builder& b, const coop::chat_rich::Segment& seg) {
         b.s.anims.push_back(a);
     }
     ++b.emoteCount;
+}
+
+// Whether the line says nothing but emotes: past the speaker's nick, its text is spaces and the nick's colon.
+bool OnlyEmotes(const std::vector<coop::chat_rich::Segment>& segs) {
+    bool any = false;
+    for (const auto& seg : segs) {
+        if (seg.kind == coop::chat_rich::Segment::Kind::Emote) any = true;
+        else if (!seg.isNick && seg.text.find_first_not_of(" :") != std::string::npos) return false;
+    }
+    return any;
 }
 
 bool HasEmoteCb(std::string_view name, void*) { return CE::BrushFor(name) != nullptr; }
@@ -283,6 +296,7 @@ bool Build(void* tree, void* holder, std::string_view line, size_t nickBegin, si
 
     Builder b{out, style};
     b.tree = tree;
+    b.emotePx = static_cast<float>(style.px) * (OnlyEmotes(segs) ? kEmoteAlone : kEmoteInText);
     b.stage = NS::Spawn(L"HorizontalBox", tree);
     if (!b.stage || !U::AddChild(holder, b.stage)) { out.fault = Fault::Stage; return false; }
     E::SetWidgetVisibility(b.stage, kCollapsed);

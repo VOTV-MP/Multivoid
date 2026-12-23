@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "harness/screenshot.h"
 #include "ui/chat/chat_bar.h"
+#include "ui/chat/chat_emoji_grid.h"
 #include "ue_wrap/chat/emoji_brush.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -221,15 +222,17 @@ struct LookKeys {
     uint64_t emoji = 0, action = 0;
 };
 
-// A line with an emoji, one with a coloured nick in the action colour.
+// A line with an emoji among words, a player's line of an emoji alone, one with a coloured nick in the action colour.
 bool PushLookLines(LookKeys& keys) {
     keys = LookKeys{};
     return Q([&] {
         if (CE::Names().empty()) return false;
         const std::string emoji = "[native-drill] look :" + CE::Names().front() + ": emoji";
         const std::string nick = "Tester";
+        const std::string alone = nick + ": :" + CE::Names().back() + ":";
         const std::string action = nick + " opened the drill's door";
         CF::Push(emoji, CF::Keep::History);
+        CF::PushAction(alone, 0, static_cast<uint8_t>(nick.size()), 0xFF66CCFFu);
         CF::PushAction(action, 0, static_cast<uint8_t>(nick.size()), 0xFF66CCFFu);
         CF::ForEachLine([&](const CF::LineView& v) {
             if (v.text == emoji) keys.emoji = v.key;
@@ -257,7 +260,16 @@ bool Look() {
     }
     if (!OpenBar() || !Picture(L"chat_native_open.png") || !EmojiIsDrawn(keys.emoji)) return false;
     if (!Click([] { return ui::chat_bar::EmojiButtonForDrill(); }, "the emoji button")) return false;
-    if (!Picture(L"chat_native_picker.png") || !Type(L"/") || !Picture(L"chat_native_command.png")) return false;
+    if (!Picture(L"chat_native_picker.png")) return false;
+    std::string name;
+    Q([&] { name = CE::Names().front(); return true; });
+    ui::chat_bar::PickEmojiForDrill(name);
+    if (!WithinFrames(60, [&] { return std::string(ui::chat_bar::ReadForDrill().line) == ":" + name + ": "; }))
+        return Failed("pick", "the picked emoji did not reach the line");
+    bool open = false;
+    Q([&] { open = ui::chat_emoji_grid::Shown(); return true; });
+    if (!open) return Failed("picker_closed", "the emoji picker went away after one pick");
+    if (!CloseBar() || !OpenBar() || !Type(L"/") || !Picture(L"chat_native_command.png")) return false;
     return CloseBar();
 }
 

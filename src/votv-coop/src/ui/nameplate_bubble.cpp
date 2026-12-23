@@ -95,7 +95,6 @@ void Publish(const State& s, int slot, bool failed) {
 bool Build(State& s, std::string_view line, bool plain) {
     ui::chat_line::Style style;
     style.px = static_cast<int>(std::lround(kBasePx * s.pref));
-    style.emotePx = kBasePx * s.pref;
     style.wrapPx = kWrapPx * s.pref;
     style.maxRows = kMaxRows;
     style.rowAlign = NS::kCenter;

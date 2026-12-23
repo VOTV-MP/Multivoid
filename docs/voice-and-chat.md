@@ -39,7 +39,8 @@ none are bundled, and a game without the sheet shows the shortcodes as typed. Th
 peer's, so `coop/comms/chat_rich` reads tags and emotes only in the first 160 bytes of a line and makes at most 24
 segments, and the chat animates at most 96 characters a step, thirty steps a second, across its lines. A failed load
 of the emoji table is tried again after a second, and after three attempts emoji stay off for the run. The bar offers
-the emoji as a list after `:` and as a picker button beside the field.
+the emoji as a list after `:` and as a picker button beside the field; the picker stays open after a pick. An emoji
+stands 1.6 times the text size among words and 2.5 times in a line of emoji alone, in the chat and in the bubble.
 
 ### Pings
 

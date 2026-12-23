@@ -45,7 +45,6 @@ constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3, kSelfHitTestInvisible =
 cl::Style StyleFor(const Data& d) {
     cl::Style s;
     s.px = static_cast<int>(std::lround(g_boxes.textPx));
-    s.emotePx = g_boxes.textPx;
     s.wrapPx = g_boxes.width - kWrapReservePx;
     s.maxRows = kRowsPerLine;
     s.rowAlign = NS::kLeft;

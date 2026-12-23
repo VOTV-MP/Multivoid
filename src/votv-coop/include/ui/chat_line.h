@@ -36,7 +36,6 @@ struct Style {
     uint8_t  rowAlign = 2;             // a row's horizontal alignment (ui::native_screen's kLeft or kCenter)
     ue_wrap::FLinearColor body;        // every run but the nick's
     ue_wrap::FLinearColor nick;        // the run inside the line's nick span
-    float    emotePx = 0.f;            // an emote's square; 0 = the text size
 };
 
 // Why a build refused; the user that builds says it in its own log.

@@ -158,9 +158,9 @@ void OnPicked(int index) {
     if (const auto edit = CS::Pick(index)) Apply(*edit);
 }
 
+// The grid stays for the next one; the button, a list of names and the end of the bar close it.
 void OnEmojiPicked(const std::string& name) {
     if (!g_bar.built) return;
-    EG::Show(false);
     CS::StopCycle();
     Apply(CS::Edit{g_caret.value_or(g_text.size()), 0, ":" + name + ": "});
 }
