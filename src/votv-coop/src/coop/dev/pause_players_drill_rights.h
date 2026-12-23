@@ -11,6 +11,8 @@ constexpr int kHelperSlot = 1;
 constexpr int kOtherSlot = 2;  // the second guest, who is acted on
 
 // No save can hold one of these, and none is part of another.
+constexpr const char* kLeftOver = "[PPR] left over";  // the helper held a right from a run that died
+constexpr const char* kCleared = "[PPR] cleared";
 constexpr const char* kHelperClean = "[PPR] helper clean";
 constexpr const char* kOtherIn = "[PPR] guest in";
 constexpr const char* kKickGiven = "[PPR] kick given";

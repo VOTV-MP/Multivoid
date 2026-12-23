@@ -84,17 +84,32 @@ void TakeBack(const std::string& id) {
     Command("mv user " + id + " rights clear");
 }
 
+// The id of the guest in `slot`, empty until he is seated and proved. No page is needed for it.
+std::string SeatedId(int slot) {
+    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
+    return row.occupied() ? coop::moderation::ProvedIdOf(slot, row.playerNo) : std::string();
+}
+
+// Whether `id` holds a told line otherwise than a player the host said nothing about: that guest was told at his join.
+bool HoldsUnusual(const std::string& id) {
+    const auto view = PH::RightsOf(id);
+    for (size_t i = 0; i < view.size(); ++i)
+        if (R::kLines[i].phrase && view[i].inForce != (R::kLines[i].usual == R::Usual::Yes)) return true;
+    return false;
+}
+
+// Before the first check: what a run that died left goes, and the helper is told whether he was holding any of it.
 Res Clear() {
-    const M::Entry* const helper = M::At(M::RankOfSlot(kHelperSlot));
-    const M::Entry* const other = M::At(M::RankOfSlot(kOtherSlot));
-    if (!helper || !other) return Res::Wait;
-    g_helper = coop::moderation::ProvedIdOf(kHelperSlot, helper->playerNo);
-    g_other = coop::moderation::ProvedIdOf(kOtherSlot, other->playerNo);
+    g_helper = SeatedId(kHelperSlot);
+    g_other = SeatedId(kOtherSlot);
     if (g_helper.empty() || g_other.empty()) return Res::Wait;
     g_wrote = true;
-    TakeBack(g_helper);  // what a run that died left
+    const bool left = HoldsUnusual(g_helper);
+    TakeBack(g_helper);
     TakeBack(g_other);
     Command("mv group default permission unset multivoid.mute");
+    if (left) DC::Say(kLeftOver);
+    DC::Say(kCleared);
     return Res::Done;
 }
 
@@ -119,7 +134,8 @@ bool StoreReads(std::initializer_list<const char*> tokens, bool want) {
     return true;
 }
 
-// Whether the block's check of each shows `want`; says the FAIL otherwise. Asked a frame of the page after the store read so.
+// Whether the block's check of each shows `want`; says the FAIL otherwise. Asked at a frame of the page, the store
+// already reading so.
 bool ChecksShow(std::initializer_list<const char*> tokens, bool want) {
     for (const char* token : tokens) {
         if (!Dev::RightsCheck(g_records, token)) {
@@ -134,15 +150,27 @@ bool ChecksShow(std::initializer_list<const char*> tokens, bool want) {
     return true;
 }
 
-// Arg() is the line's word and '+' or '-': what the store and then its check must read.
+// Arg() is the line's word and '+' or '-': what the store and then its check must read. A command sent before this step
+// has run by the page's next frame, so what the store reads there is the outcome.
 Res JudgeLine() {
     std::string token = Arg();
     const bool want = token.back() == '+';
     token.pop_back();
-    if (!StoreReads({token.c_str()}, want) || !PageFramePassed() || !ChecksShow({token.c_str()}, want)) return Res::Wait;
+    if (!PageFramePassed()) return Res::Wait;
+    if (!StoreReads({token.c_str()}, want)) {
+        FinishF(RV::Outcome::Fail, "%s: the store does not read %s", token.c_str(), want ? "on" : "off");
+        return Res::Wait;
+    }
+    if (!ChecksShow({token.c_str()}, want)) return Res::Wait;
     UE_LOGI("pause_players_drill: rights: %s reads %s in the store and on the check", token.c_str(), want ? "on" : "off");
     return Res::Done;
 }
+
+// Whether a press's command has run: the press cleared the page's reply line, and the line is written behind the command.
+bool Answered() { return !Dev::ReplyLine().empty(); }
+
+// The step after a check's press.
+Res JudgePressed() { return Answered() ? JudgeLine() : Res::Wait; }
 
 Res PressLine() { return Press(Dev::RightsCheck(g_records, Arg()), "a check of the rights block"); }
 
@@ -169,8 +197,12 @@ Res GroupUnmute() {
 Res JudgeCheats() {
     const int press = Arg()[0] - '0';
     const G::OwnAnswer want = press == 1 ? G::OwnAnswer::Allowed : press == 2 ? G::OwnAnswer::Denied : G::OwnAnswer::Unset;
+    if (!Answered() || !PageFramePassed()) return Res::Wait;
     CR::PlayerRight r;
-    if (!CR::ReadPlayerRight(g_helper, r) || r.entry != want || !PageFramePassed()) return Res::Wait;
+    if (!CR::ReadPlayerRight(g_helper, r) || r.entry != want) {
+        FinishF(RV::Outcome::Fail, "cheats press %d: the store does not hold the entry the press asks for", press);
+        return Res::Wait;
+    }
     const std::wstring text = Dev::RightsCheatsText(false);
     if (text.rfind(Dev::RightsCheatsAnswer(want), 0) != 0) {
         FinishF(RV::Outcome::Fail, "cheats press %d: the button reads '%ls'", press, text.c_str());
@@ -207,7 +239,12 @@ Res JudgeArmed() {
 #define PPR_RUN_LINES {"kick", "ban", "mute", "cremate", "bring"}
 
 Res JudgeRun() {
-    if (!StoreReads(PPR_RUN_LINES, true) || !PageFramePassed() || !ChecksShow(PPR_RUN_LINES, true)) return Res::Wait;
+    if (!Answered() || !PageFramePassed()) return Res::Wait;
+    if (!StoreReads(PPR_RUN_LINES, true)) {
+        Fail("Let them run the game did not give the five rights");
+        return Res::Wait;
+    }
+    if (!ChecksShow(PPR_RUN_LINES, true)) return Res::Wait;
     const std::wstring mark = Dev::CardMark(M::RankOfSlot(kHelperSlot));
     if (mark != Wide(l10n::T(kModeratorWord))) {
         FinishF(RV::Outcome::Fail, "the helper's card reads '%ls' beside the name, not Moderator", mark.c_str());
@@ -218,7 +255,12 @@ Res JudgeRun() {
 
 // Five off, and the printer's no stays.
 Res JudgeTakenBack() {
-    if (!StoreReads(PPR_RUN_LINES, false) || !PageFramePassed() || !ChecksShow(PPR_RUN_LINES, false)) return Res::Wait;
+    if (!Answered() || !PageFramePassed()) return Res::Wait;
+    if (!StoreReads(PPR_RUN_LINES, false)) {
+        Fail("Take back what I gave left one of the five rights");
+        return Res::Wait;
+    }
+    if (!ChecksShow(PPR_RUN_LINES, false)) return Res::Wait;
     if (!StoreReads({"print"}, false)) {
         Fail("Take back what I gave removed the no on the 3D printer");
         return Res::Wait;
@@ -269,44 +311,45 @@ Res AloneVerdict() {
 #define PPR_WAIT(line) {"a guest's line", &WaitSeen, kPeerBoundMs, line, true}
 #define PPR_JUDGE(arg) {"the check " arg " at a frame of the page", &JudgeLine, kBoundMs, arg}
 #define PPR_PRESS(token) {"the check " token " to take a press", &PressLine, kBoundMs, token}
+#define PPR_PRESSED(arg) {"the check " arg " after its press", &JudgePressed, kBoundMs, arg}
 
 const Step kRightsHost[] = {
     {"the world, its player, the pause menu and the page's watches", &Ready, kReadyBoundMs},
     PPR_WAIT(kOtherIn),
+    {"both guests' ids, and no right left from before", &Clear, kBoundMs, nullptr, true},
     PPR_WAIT(kHelperClean),
     {"the player's Escape event", &Escape, kBoundMs},
     {"the pause menu to open with the Players button injected", &WaitMenu, kBoundMs},
     PP_OPENPAGE,
-    {"both guests' ids, and no right left from before", &Clear, kBoundMs},
     {"the helper's card to take a press", &PickHelper, kBoundMs},
     {"the block on the helper's row", &BlockShown, kBoundMs},
     PPR_JUDGE("kick-"),
     PPR_JUDGE("print+"),
     PPR_PRESS("kick"),
-    PPR_JUDGE("kick+"),
+    PPR_PRESSED("kick+"),
     PPR_SAY(kKickGiven),
     PPR_WAIT(kKickTold),
     PPR_PRESS("bring"),
-    PPR_JUDGE("bring+"),
+    PPR_PRESSED("bring+"),
     PPR_SAY(kBringGiven),
     PPR_WAIT(kBringTold),
     PPR_PRESS("cremate"),
-    PPR_JUDGE("cremate+"),
+    PPR_PRESSED("cremate+"),
     PPR_SAY(kCremateGiven),
     PPR_WAIT(kCremateTold),
     PPR_WAIT(kBroughtOk),
     PPR_WAIT(kBurned),
     PPR_WAIT(kKicked),
     PPR_PRESS("print"),
-    PPR_JUDGE("print-"),
+    PPR_PRESSED("print-"),
     PPR_SAY(kPrintTaken),
     PPR_WAIT(kPrintTold),
     {"the group's mute to be sent", &GroupMute, kBoundMs},
     PPR_JUDGE("mute+"),
     PPR_PRESS("mute"),
-    PPR_JUDGE("mute-"),
+    PPR_PRESSED("mute-"),
     PPR_PRESS("mute"),
-    PPR_JUDGE("mute+"),
+    PPR_PRESSED("mute+"),
     {"the group's mute to be taken back", &GroupUnmute, kBoundMs},
     PPR_JUDGE("mute-"),
     {"the cheats row to take the first press", &PressCheats, kBoundMs},
@@ -354,7 +397,7 @@ const Step kRightsAlone[] = {
     {"the block on the record", &BlockShown, kBoundMs},
     PPR_JUDGE("kick-"),
     PPR_PRESS("kick"),
-    PPR_JUDGE("kick+"),
+    PPR_PRESSED("kick+"),
     {"the picture of Seen before", &Shot, kBoundMs},
     {"the end", &AloneVerdict, kBoundMs},
 };
@@ -363,6 +406,7 @@ const Step kRightsAlone[] = {
 #undef PPR_WAIT
 #undef PPR_JUDGE
 #undef PPR_PRESS
+#undef PPR_PRESSED
 
 }  // namespace
 

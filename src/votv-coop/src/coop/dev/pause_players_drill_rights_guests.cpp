@@ -8,6 +8,9 @@
 #include "coop/commands/command_dispatcher.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/npc_sync.h"
+#include "coop/dev/drill_chat.h"
+#include "coop/net/session.h"
 #include "coop/permissions/rights_lines.h"
 #include "coop/permissions/rights_told.h"
 #include "coop/player/players_registry.h"
@@ -33,6 +36,7 @@
 namespace coop::dev::pause_players_drill::detail {
 namespace {
 
+namespace DC  = coop::dev::drill_chat;
 namespace Dev = ui::pause_players::dev;
 namespace G   = coop::permissions::grants;
 namespace LG  = coop::session::local_grants;
@@ -115,6 +119,14 @@ bool Buttons(const char* when, bool kick, bool bring, bool cremate) {
     return false;
 }
 
+// The grant bits this machine holds, as the host writes them.
+uint32_t HeldBits() {
+    uint32_t bits = 0;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(G::Projected::Count); ++i)
+        if (LG::Has(static_cast<G::Projected>(i))) bits |= 1u << i;
+    return bits;
+}
+
 // ---- the helper -----------------------------------------------------------------------------------------------------
 
 Res HelperArm() {
@@ -122,11 +134,14 @@ Res HelperArm() {
     return Res::Done;
 }
 
-// The second guest's row picked, before the host gave anything.
+// The second guest's row picked, before the host gave anything. What a run that died left was told at the join, and its
+// bits go after the host's word that it is cleared, so they are waited for and the lines said so far are not counted.
 Res HelperClean() {
+    const bool left = DC::SeenHas(kLeftOver);
+    if (left && (HeldBits() & R::ToldBits()) != R::UsualBits()) return Res::Wait;
     if (!Buttons("before any right is given, on a guest's row", false, false, false)) return Res::Wait;
     if (Holds(Dev::DescLine(), Before(l10n::T(kLetsYou))) || !Dev::OwnRightsLine().empty() ||
-        RT::DevSaidCount() != 0) {
+        (!left && RT::DevSaidCount() != 0)) {
         FinishF(RV::Outcome::Fail, "before any right is given: the pane, the own row or %u told line(s) speak of one",
                 RT::DevSaidCount());
         return Res::Wait;
@@ -234,7 +249,10 @@ Res Leave() {
 Res Rejoin() {
     if (g_joined > g_joined0) return Res::Done;
     namespace WI = ue_wrap::world_identity;
-    if (g_dialed || WI::CurrentWorldKind() != WI::WorldKind::Other || coop::join_progress::Active()) return Res::Wait;
+    // The old session still runs until the reaper ends it after the return to the menu.
+    const coop::net::Session* const session = coop::npc_sync::GetSession();
+    if (g_dialed || (session && session->running())) return Res::Wait;
+    if (WI::CurrentWorldKind() != WI::WorldKind::Other || coop::join_progress::Active()) return Res::Wait;
     const std::string addr = coop::config::ResolveString(::coop::config_registry::rows::net_peer) + ":" +
                              std::to_string(coop::config::ResolveInt(::coop::config_registry::rows::net_port));
     g_dialed = coop::session_manager::ConnectDirect(addr);
@@ -317,21 +335,29 @@ Res ThrownOut() {
 uint32_t g_bits = 0;
 
 Res Forge() {
-    g_bits = 0;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(G::Projected::Count); ++i)
-        if (LG::Has(static_cast<G::Projected>(i))) g_bits |= 1u << i;
+    g_bits = HeldBits();
     const R::Line* const kick = R::Find("kick");
     LG::SetBits(LG::AppliedSerial(), g_bits | R::BitOf(*kick));
     return Res::Done;
 }
 
+// The press of the forged Kick cleared the reply line, so a line there is the host's answer to it.
 Res Refused() {
     char want[256];
     if (l10n::Fmt(want, sizeof(want), l10n::T(coop::commands::kNotGiven.data()), Phrase("kick").c_str()) < 0) {
         Invalid("the refusal's words did not format");
         return Res::Wait;
     }
-    if (!Holds(Dev::ReplyLine(), want)) return Res::Wait;  // the bound says INVALID
+    if (!coop::roster_ledger::Get(kHelperSlot).occupied()) {
+        Fail("the forged Kick took effect: the player it named left the game");
+        return Res::Wait;
+    }
+    const std::wstring reply = Dev::ReplyLine();
+    if (reply.empty()) return Res::Wait;  // no answer yet: the bound says INVALID
+    if (!Holds(reply, want)) {
+        FinishF(RV::Outcome::Fail, "the forged Kick was answered '%ls', not refused", reply.c_str());
+        return Res::Wait;
+    }
     LG::SetBits(LG::AppliedSerial(), g_bits);
     return Res::Done;
 }
@@ -353,6 +379,7 @@ const Step kHelper[] = {
     PP_PRE,
     {"the red to be armed", &HelperArm, kBoundMs},
     PP_OPENPAGE,
+    PPR_WAIT(kCleared),
     {"the second guest's card to take a press", &Pick, kPeerBoundMs, "2"},
     {"no button and no word of a right", &HelperClean, kBoundMs},
     PPR_SAY(kHelperClean),
