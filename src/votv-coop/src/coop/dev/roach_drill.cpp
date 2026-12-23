@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/roach_consume.h"
 #include "coop/creatures/roach_glide.h"
 #include "coop/creatures/roach_sync.h"
 #include "coop/dev/drill_props.h"
@@ -52,6 +53,7 @@ constexpr uint32_t kGlideSnapshots = 40;  // the glide arm watches the client's 
 constexpr float kBigStepCm = 10.f;        // a frame's step of one roach past this is a jump
 constexpr float kGlideMovedCm = 100.f;    // the client's roaches moved less than this in the watch: INVALID
 constexpr float kJumpShare = 0.1f;        // more of the motion than this in jumps: FAIL
+constexpr float kTurnOffDeg = 20.f;       // a roach turned this far past the host's own turns: FAIL
 
 std::string Arm() { return coop::config::ResolveEnum(coop::config_registry::rows::roach_drill); }
 // The roaches the host adds: roach_drill_count on the glide arm (a full infestation is 128), else kHostRoaches. Over the
@@ -64,6 +66,7 @@ int RoachesNeeded(int want) { return want * 5 / 8; }  // fewer added: the host's
 const char* Tag(const std::string& arm) {
     if (arm == "look") return "roach-look";
     if (arm == "glide") return "roach-glide";
+    if (arm == "stomp") return "roach-stomp";
     return arm == "interval" ? "roach-interval" : "roach-take";
 }
 
@@ -101,6 +104,32 @@ bool ClientJoined() {
 }
 
 // ---- the host ----
+
+// The host's count before the client's step, and its fall by one after it; the client judges its own side.
+void RunHostStomp(const char* tag) {
+    if (!PS::Await("client_holding", kStepSec)) return;
+    int before = 0;
+    OnGT([&] { before = RS::DevRead().local; });
+    PS::Mark("host_counted");
+    std::string stomped;
+    if (!PS::AwaitText("stomped", stomped, kStepSec) || stomped != "yes") return;   // the client has said why
+    int now = before;
+    std::string done;
+    if (!WaitGT("the host's count fallen after the client's step", kStepSec, [&] {
+            now = RS::DevRead().local;
+            return now != before || PS::Peek("client_done", done);
+        }))
+        return;
+    if (now == before) return;   // the client is done first: its FAIL is said
+    if (now != before - 1) {
+        RV::Say(tag, RV::Outcome::Fail, "the host's roaches went from %d to %d at one step of the client's", before, now);
+        return;
+    }
+    PS::Mark("host_fell");
+    if (!PS::AwaitText("client_done", done, kStepSec) || done[0] != 'P') return;
+    RV::Say(tag, RV::Outcome::Pass, "a roach the client stepped on went from the host's %d by one ask, with no rebuild on the client",
+            before);
+}
 
 void RunHost(const std::string& arm) {
     const char* const tag = Tag(arm);
@@ -141,6 +170,10 @@ void RunHost(const std::string& arm) {
     const long long t0 = static_cast<long long>(GetTickCount64());
     UE_LOGI("roach-drill: HOST %d roach(es) added round its player", added);
     PS::Mark("roaches", std::to_string(added));
+    if (arm == "stomp") {
+        RunHostStomp(tag);
+        return;
+    }
 
     std::string done;
     if (!PS::AwaitText("client_done", done, kStepSec) || done[0] != 'P') return;
@@ -314,7 +347,9 @@ void RunClientInterval(const char* tag) {
 
 // The host's roaches walk while the client watches its copies over kGlideSnapshots of the host's snapshots: every frame's
 // step of each, by the glide or by a snapshot set straight on it. A walk drawn frame by frame makes steps of a few centimetres; a copy set at each
-// snapshot moves in jumps. The share of the motion made in steps over kBigStepCm is the verdict.
+// snapshot moves in jumps. The share of the motion made in steps over kBigStepCm is judged at the end. Each poll also reads
+// every copy's rotation against the host's: a roach turned past the host's turns, or a rebuild of the population, is the
+// FAIL, said at the poll that finds it.
 void RunClientGlide(const char* tag) {
     const int want = HostRoaches("glide");
     if (want > kHostRoaches && !WaitGT("this client's roach master resolved and its cap raised", kStepSec,
@@ -332,14 +367,33 @@ void RunClientGlide(const char* tag) {
         }))
         return;
     const uint32_t applied0 = r.applied;
+    const uint32_t rebuilds0 = r.rebuilds;
     OnGT([] { coop::roach_glide::DevBegin(kBigStepCm); });
+    coop::roach_glide::DevSteps st;
     if (!WaitGT("the host's next snapshots on this client", kStepSec, [&] {
             r = RS::DevRead();
-            return r.applied >= applied0 + kGlideSnapshots;
+            coop::roach_glide::DevSampleTurns(kTurnOffDeg);
+            st = coop::roach_glide::DevRead();
+            return r.rebuilds > rebuilds0 || st.turnsOff > 0 || r.applied >= applied0 + kGlideSnapshots;
         }))
         return;
-    coop::roach_glide::DevSteps st;
-    OnGT([&] { st = coop::roach_glide::DevRead(); r = RS::DevRead(); });
+    if (r.rebuilds > rebuilds0) {
+        PS::Mark("client_done", "F");
+        RV::Say(tag, RV::Outcome::Fail, "the client rebuilt its roaches %u time(s) during the watch and holds %d",
+                r.rebuilds - rebuilds0, r.local);
+        return;
+    }
+    if (st.turnsOff > 0) {
+        PS::Mark("client_done", "F");
+        RV::Say(tag, RV::Outcome::Fail, "%u of %u read(s) found a client roach turned past the host's turns, the worst by %.0f deg",
+                st.turnsOff, st.turnsSampled, st.worstTurnDeg);
+        return;
+    }
+    if (st.turnsSampled == 0) {
+        PS::Mark("client_done", "I");
+        RV::Say(tag, RV::Outcome::Invalid, "no client roach's rotation was read through three snapshots");
+        return;
+    }
     const float share = st.movedCm > 0.f ? st.bigMovedCm / st.movedCm : 0.f;
     char said[200];
     std::snprintf(said, sizeof(said), "%u steps moved %d roach(es) %.0f cm over %u snapshots; %u step(s) over %.0f cm made %.0f cm (%.0f%%)",
@@ -358,11 +412,73 @@ void RunClientGlide(const char* tag) {
     PS::Mark("client_done", std::string("P") + said);
 }
 
+// The client steps on one of its roaches as its footstep does (the master's steppedOn), so the game's own deleteRoach
+// removes it. Exactly one ask must leave at the step, the host's count must fall by one, and the client's population must
+// not be rebuilt up to a snapshot after that. A refused ask shows as the rebuild that brings the roach back.
+void RunClientStomp(const char* tag) {
+    PS::Mark("client_ready");
+    std::string added;
+    if (!PS::AwaitText("roaches", added, kStepSec)) return;
+    RS::DevReading r;
+    if (!WaitGT("this client holding the host's roaches through two snapshots", kStepSec, [&] {
+            r = RS::DevRead();
+            return r.tracked >= kLookRoaches && r.applied >= 2;
+        }))
+        return;
+    PS::Mark("client_holding");
+    if (!PS::Await("host_counted", kStepSec)) return;
+    RS::DevReading base, after;
+    uint32_t asked0 = 0, asked1 = 0;
+    bool stepped = false;
+    OnGT([&] {
+        base = RS::DevRead();
+        asked0 = coop::roach_consume::DevAsksSent();
+        stepped = coop::roach_consume::DevStomp(coop::players::Registry::Get().Local());
+        asked1 = coop::roach_consume::DevAsksSent();
+        after = RS::DevRead();
+    });
+    if (!stepped || after.local != base.local - 1) {
+        PS::Mark("client_done", "I");
+        PS::Mark("stomped", "no");
+        RV::Say(tag, RV::Outcome::Invalid, "this client's step on a roach removed none (%d before, %d after)", base.local,
+                after.local);
+        return;
+    }
+    if (asked1 - asked0 != 1) {
+        PS::Mark("client_done", "F");
+        PS::Mark("stomped", "no");
+        RV::Say(tag, RV::Outcome::Fail, "the client's step removed a roach and %u RoachConsumed were sent, not 1", asked1 - asked0);
+        return;
+    }
+    PS::Mark("stomped", "yes");
+    std::string fell;
+    bool seen = false;
+    uint32_t appliedAtFall = 0, asked2 = 0;
+    if (!WaitGT("the host's count fallen by one, and a snapshot after it applied here", kStepSec, [&] {
+            r = RS::DevRead();
+            asked2 = coop::roach_consume::DevAsksSent();
+            if (!seen && PS::Peek("host_fell", fell)) {
+                seen = true;
+                appliedAtFall = r.applied;
+            }
+            return r.rebuilds > base.rebuilds || asked2 - asked0 != 1 || (seen && r.applied >= appliedAtFall + 2);
+        }))
+        return;
+    if (r.rebuilds > base.rebuilds || asked2 - asked0 != 1) {
+        PS::Mark("client_done", "F");
+        RV::Say(tag, RV::Outcome::Fail, "after its step the client rebuilt its roaches %u time(s) and had sent %u RoachConsumed (the host's count %s)",
+                r.rebuilds - base.rebuilds, asked2 - asked0, seen ? "had fallen" : "had not fallen");
+        return;
+    }
+    PS::Mark("client_done", "P");
+}
+
 void RunClient(const std::string& arm) {
     if (!ClientJoined()) return;
     if (arm == "glide") RunClientGlide(Tag(arm));
     else if (arm == "look") RunClientLook(Tag(arm));
     else if (arm == "interval") RunClientInterval(Tag(arm));
+    else if (arm == "stomp") RunClientStomp(Tag(arm));
     else RunClientTake(Tag(arm));
 }
 

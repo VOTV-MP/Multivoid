@@ -40,15 +40,22 @@ void Frame(long long nowMs);
 void Clear();
 
 // [dev] the roach drill's glide arm: of the roaches this module moved, the frames that moved one, and how many of
-// those moved it further than `bigCm` in that one frame, with the distance they covered in all and in those frames.
+// those moved it further than `bigCm` in that one frame, with the distance they covered in all and in those frames. Then
+// the rotations read back (DevSampleTurns), how many were past the host's turns, and the furthest past, in degrees.
 struct DevSteps {
     uint32_t steps = 0;
     uint32_t bigSteps = 0;
     float movedCm = 0.f;
     float bigMovedCm = 0.f;
+    uint32_t turnsSampled = 0;
+    uint32_t turnsOff = 0;
+    float worstTurnDeg = 0.f;
 };
 // Start counting from zero, a step over `bigCm` counted big; DevRead reads the count so far. Game thread.
 void DevBegin(float bigCm);
 DevSteps DevRead();
+// Read each roach's own rotation now against the last snapshot's: it may be as far from it as the two snapshots before
+// were (a turn under way, at rest none), and `tolDeg` more. A roach is judged from its third snapshot on. Game thread.
+void DevSampleTurns(float tolDeg);
 
 }  // namespace coop::roach_glide

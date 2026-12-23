@@ -1,4 +1,4 @@
-// coop/dev/roach_drill.h -- [dev] the roach lane's three client-side effects (the roach_drill row, VOTVCOOP_ROACH_DRILL, both
+// coop/dev/roach_drill.h -- [dev] the roach lane's client-side effects (the roach_drill row, VOTVCOOP_ROACH_DRILL, both
 // peers, VOTVCOOP_CAN_DIR on both; MUTATES the world: roaches are added, and the client's food is set).
 //
 // take: cockroachMaster_C::addRoach adds nothing past the master's maxAmount (its Blueprint tests `count < maxAmount`
@@ -21,6 +21,11 @@ namespace coop::dev::roach_drill {
 // (GetActorTickInterval is Actor's, not the summoner's). The client is fed when the host's roaches arrive and the first roll
 // leaves them the roach mesh; its food is then set to 0, and a later roll with no rebuild must turn every roach to the burger
 // mesh. `rig: VERDICT roach-interval`. The red is roach_interval_off on the client: the interval's read fails, said as the FAIL.
+
+// The glide arm also reads each client copy's rotation back and fails on one turned past the host's turns, or on a
+// rebuild. The stomp arm: the client steps on one of its roaches by the call its footstep makes; exactly one ask, the
+// host's count down by one and no rebuild on the client is the PASS. `rig: VERDICT roach-stomp`. The red is
+// roach_ask_off on the client: nothing is asked.
 
 // The drill's thread, spawned by the harness when the row is set; one per process, the role read from the config.
 DWORD WINAPI Thread(LPVOID arg);

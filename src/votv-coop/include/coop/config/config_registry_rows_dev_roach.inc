@@ -2,7 +2,7 @@
 // its reds. Included by config_registry_rows_dev_siblings.inc after the killer wisp rows, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(roach_drill, "roach_drill", "dev", "off", "off|take|look|interval|glide", "VOTVCOOP_ROACH_DRILL",
+CFG_ENUM(roach_drill, "roach_drill", "dev", "off", "off|take|look|interval|glide|stomp", "VOTVCOOP_ROACH_DRILL",
     "Drill, the roach lane's client-side effects; set on BOTH peers, and VOTVCOOP_CAN_DIR on both. take -- the client "
     "sets its own roach cap (the master's maxAmount) to 3, the host adds eight roaches around its player with the game's "
     "own addRoach: the client must settle at 3 roaches and rebuild its population no more through two further snapshots "
@@ -11,7 +11,10 @@ CFG_ENUM(roach_drill, "roach_drill", "dev", "off", "off|take|look|interval|glide
     "VERDICT roach-look'). interval -- the client is fed when the host's roaches arrive, then its food is set to 0: the "
     "look must turn every roach to the burger mesh by the summoner's own tick interval, read from its class through the "
     "parents ('rig: VERDICT roach-interval'). glide -- the host adds the roaches and they walk: over 40 host snapshots, under a tenth "
-    "of the client's roach motion may come in single-frame steps over 10 cm ('rig: VERDICT roach-glide'). It MUTATES the world (roaches are added) and the client's food. Run it on a "
+    "of the client's roach motion may come in single-frame steps over 10 cm, no copy may be turned past the host's own turns "
+    "and no rebuild may happen ('rig: VERDICT roach-glide'). stomp -- the client steps on one of its roaches by the game's "
+    "own footstep call: one ask must leave, the host's count must fall by one, with no rebuild on the client ('rig: VERDICT "
+    "roach-stomp'). It MUTATES the world (roaches are added) and the client's food. Run it on a "
     "fresh host world.")
 CFG_INT(roach_drill_count, "roach_drill_count", "dev", 8, 1, 128, "VOTVCOOP_ROACH_DRILL_COUNT",
     "The roaches the host adds on the roach drill's glide arm; set on BOTH peers. Over 8, both peers' roach caps are raised "

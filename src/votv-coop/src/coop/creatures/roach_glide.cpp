@@ -36,6 +36,27 @@ long long g_dur = 1;
 bool g_devOn = false;
 float g_devBig = 0.f;
 DevSteps g_dev;
+// [dev] each roach's last three snapshot rotations, newest first.
+struct Turn {
+    void* comp;
+    int32_t idx;
+    ue_wrap::FRotator to[3];
+    int n;
+};
+std::vector<Turn> g_turns;
+
+void NoteTurns(const std::vector<Target>& targets) {
+    if (!g_devOn) return;
+    for (const Target& t : targets) {
+        auto it = std::find_if(g_turns.begin(), g_turns.end(),
+                               [&t](const Turn& u) { return u.comp == t.comp && u.idx == t.idx; });
+        if (it == g_turns.end()) it = g_turns.insert(it, Turn{t.comp, t.idx, {}, 0});
+        it->to[2] = it->to[1];
+        it->to[1] = it->to[0];
+        it->to[0] = ue_wrap::FRotator{t.to.pitch, t.to.yaw, t.to.roll};
+        it->n = std::min(it->n + 1, 3);
+    }
+}
 
 void Count(const float a[3], const float b[3]) {
     if (!g_devOn) return;
@@ -93,6 +114,7 @@ void SetOne(const Target& t) {
 }  // namespace
 
 void Start(const std::vector<Target>& targets, long long nowMs, long long durMs) {
+    NoteTurns(targets);
     g_glides.clear();
     g_t0 = nowMs;
     g_dur = std::max(1LL, durMs);
@@ -120,6 +142,7 @@ void Start(const std::vector<Target>& targets, long long nowMs, long long durMs)
 }
 
 void Set(const std::vector<Target>& targets) {
+    NoteTurns(targets);
     g_glides.clear();
     for (const Target& t : targets)
         if (t.comp && R::IsLiveByIndex(t.comp, t.idx)) SetOne(t);
@@ -147,6 +170,19 @@ void DevBegin(float bigCm) {
     g_devOn = true;
     g_devBig = bigCm;
     g_dev = DevSteps{};
+    g_turns.clear();
+}
+
+void DevSampleTurns(float tolDeg) {
+    for (const Turn& t : g_turns) {
+        ue_wrap::FRotator at{};
+        if (t.n < 3 || !R::IsLiveByIndex(t.comp, t.idx) || !E::TryGetComponentWorldRotation(t.comp, at)) continue;
+        const float span = std::max(E::RotatorAngleDeg(t.to[1], t.to[0]), E::RotatorAngleDeg(t.to[2], t.to[0]));
+        const float past = E::RotatorAngleDeg(at, t.to[0]) - span;
+        ++g_dev.turnsSampled;
+        if (past > tolDeg) ++g_dev.turnsOff;
+        g_dev.worstTurnDeg = std::max(g_dev.worstTurnDeg, past);
+    }
 }
 
 DevSteps DevRead() { return g_dev; }
