@@ -138,6 +138,40 @@ bool SetFloatParameter(void* comp, const wchar_t* name, float value) {
     return ue_wrap::Call(comp, f);
 }
 
+bool ReadFloatParameter(void* comp, const wchar_t* name, float& out) {
+    if (!comp || !name || !R::IsLive(comp)) return false;
+    static R::InstanceOffset sParams(L"InstanceParameters");
+    const int32_t at = sParams.Of(comp);
+    if (at < 0) return false;
+    // FParticleSysParam is a native struct: one layout for the process, resolved at the first read.
+    static int32_t sStride = 0, sNameOff = -1, sScalarOff = -1;
+    if (sStride <= 0) {
+        void* const element = R::PropertyArrayInnerStruct(R::ClassOf(comp), L"InstanceParameters");
+        if (!element) return false;
+        sNameOff = R::FindPropertyOffset(element, L"Name");
+        sScalarOff = R::FindPropertyOffset(element, L"Scalar");
+        if (sNameOff < 0 || sScalarOff < 0) return false;
+        sStride = R::StructSize(element);
+        if (sStride <= 0) return false;
+    }
+    struct Array {
+        const uint8_t* data;
+        int32_t num;
+        int32_t max;
+    };
+    const Array& params = *reinterpret_cast<const Array*>(static_cast<const uint8_t*>(comp) + at);
+    if (!params.data || params.num <= 0 || params.num > 64) return false;
+    const R::FName wanted = ue_wrap::fname_utils::StringToFName(name);
+    for (int32_t i = 0; i < params.num; ++i) {
+        const uint8_t* const element = params.data + static_cast<size_t>(i) * sStride;
+        const R::FName& have = *reinterpret_cast<const R::FName*>(element + sNameOff);
+        if (have.ComparisonIndex != wanted.ComparisonIndex || have.Number != wanted.Number) continue;
+        out = *reinterpret_cast<const float*>(element + sScalarOff);
+        return true;
+    }
+    return false;
+}
+
 bool CallParamless(void* obj, void* fn) {
     if (!obj || !fn) return false;
     ue_wrap::ParamFrame f(fn);

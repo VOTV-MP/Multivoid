@@ -17,6 +17,7 @@ void* GetCharacterMovementComponent(void* characterPawn);
 
 // The movement component's GravityScale. False for anything but a live Character or when the field does not resolve.
 bool SetCharacterGravityScale(void* characterPawn, float scale);
+bool ReadCharacterGravityScale(void* characterPawn, float& out);
 
 // The UStaticMeshComponent subobject of `actor` (a reflection child walk); nullptr if none. Game
 // thread.

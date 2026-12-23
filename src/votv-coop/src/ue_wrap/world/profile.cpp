@@ -6,6 +6,7 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cwchar>
@@ -197,6 +198,16 @@ bool ReadSettingsEnablePopups(bool& on) { return ReadSetting(g_enablePopups, on)
 bool SetSettingsEnablePopups(bool on) { return WriteSetting(g_enablePopups, on); }
 bool ReadSettingsMirrorMode(bool& on) { return ReadSetting(g_mirrorMode, on); }
 bool SetSettingsMirrorMode(bool on) { return WriteSetting(g_mirrorMode, on); }
+
+bool ReadPlayerIsMirror(void* player, bool& on) {
+    if (!player || !R::IsLive(player)) return false;
+    static R::BoolOffset sIsMirror{L"isMirror"};
+    int32_t byte = -1;
+    uint8_t mask = 0;
+    if (!sIsMirror.Of(player, byte, mask)) return false;
+    on = (static_cast<const uint8_t*>(player)[byte] & mask) != 0;
+    return true;
+}
 
 bool KeybindDisplayName(const wchar_t* name, std::wstring& out) {
     void* p = Profile();

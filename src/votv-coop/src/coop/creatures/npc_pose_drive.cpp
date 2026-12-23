@@ -150,7 +150,8 @@ void Npc::Tick() {
     // gates behind a CMC-tick-computed CurrentFloor read its parked CMC can never produce).
     // Grounded-per-host = drive; retried each frame until the class resolves, whether or not the pose
     // moved (also covers a joiner mirroring an already-landed wisp: its first pose reads grounded).
-    if (isWispMirror_ && !wispLanded_ && !(curStateBits_ & coop::net::kStateBitInAir))
+    static const bool s_noFade = coop::config::ResolveEnum(coop::config_registry::rows::wisp_red) == "no_fade";
+    if (!s_noFade && isWispMirror_ && !wispLanded_ && !(curStateBits_ & coop::net::kStateBitInAir))
         wispLanded_ = ue_wrap::wisp::DriveWispLanding(actor);
 }
 

@@ -302,7 +302,8 @@ bool DeliverMachineHit(const sg::Call& c, uint8_t verb) {
     // reads one for an ignite).
     const bool cremator = ue_wrap::cremator::IsCremator(c.callerObject);
     const bool fire = !cremator && verb == coop::net::kCrematorHitVerbIgnite && ue_wrap::prop::IsFlammableComponent(c.callerObject);
-    const bool creature = !cremator && !fire && verb == coop::net::kCrematorHitVerbIgnite &&
+    static const bool s_noFire = coop::config::ResolveEnum(coop::config_registry::rows::wisp_red) == "no_fire";
+    const bool creature = !s_noFire && !cremator && !fire && verb == coop::net::kCrematorHitVerbIgnite &&
                           coop::creature_hit::IsDelivered(c.callerObject);
     if (!cremator && !fire && !creature) return false;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);

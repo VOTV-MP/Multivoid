@@ -145,4 +145,14 @@ bool DarkenUnlandedWisp(void* wispActor);
 // declares no such member. Game thread.
 bool ReadConsume(void* wispActor, bool& consume);
 
+// What a viewer sees of a swarm or coloured wisp: whether it has landed, its particle's `opac` (-1 while nothing has set
+// it) and its point light's intensity (-1 for a class that has no light). False when `wispActor` is not live or declares
+// no `landed` or `eff_wisp`. Game thread.
+struct Glow {
+    bool  landed = false;
+    float opacity = -1.f;
+    float light = -1.f;
+};
+bool ReadGlow(void* wispActor, Glow& out);
+
 }  // namespace ue_wrap::wisp

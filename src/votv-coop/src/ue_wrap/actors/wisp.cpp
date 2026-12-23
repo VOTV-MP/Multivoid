@@ -454,6 +454,31 @@ bool ReadConsume(void* wispActor, bool& consume) {
     return true;
 }
 
+bool ReadGlow(void* wispActor, Glow& out) {
+    if (!wispActor || !R::IsLive(wispActor)) return false;
+    static R::BoolOffset sLanded{L"landed"};
+    static R::InstanceOffset sEffect(L"eff_wisp");
+    static R::InstanceOffset sLight(L"PointLight");  // the black wisp declares none
+    static R::InstanceOffset sIntensity(L"Intensity");
+    int32_t byte = -1;
+    uint8_t mask = 0;
+    const int32_t effectOff = sEffect.Of(wispActor);
+    if (effectOff < 0 || !sLanded.Of(wispActor, byte, mask)) return false;
+    auto* const base = static_cast<const uint8_t*>(wispActor);
+    out = Glow{};
+    out.landed = (base[byte] & mask) != 0;
+    void* const effect = *reinterpret_cast<void* const*>(base + effectOff);
+    float opacity = -1.f;
+    if (ue_wrap::component_calls::ReadFloatParameter(effect, L"opac", opacity)) out.opacity = opacity;
+    const int32_t lightOff = sLight.Of(wispActor);
+    void* const light = lightOff >= 0 ? *reinterpret_cast<void* const*>(base + lightOff) : nullptr;
+    if (light && R::IsLive(light)) {
+        const int32_t at = sIntensity.Of(light);
+        if (at >= 0) out.light = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(light) + at);
+    }
+    return true;
+}
+
 bool PlayFatalityMontage(void* wisp) {
     void* anim = BodyAnimInstance(wisp);
     if (!anim) { UE_LOGW("wisp: PlayFatalityMontage -- no live body AnimInstance"); return false; }

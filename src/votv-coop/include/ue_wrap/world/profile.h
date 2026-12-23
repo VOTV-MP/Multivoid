@@ -67,6 +67,10 @@ bool SetSettingsEnablePopups(bool on);
 bool ReadSettingsMirrorMode(bool& on);
 bool SetSettingsMirrorMode(bool on);
 
+// `player`'s `isMirror`, the mirrored controls the settings' mirrorMode turns on when the game applies them. False when
+// `player` is not live or declares no such member. Game thread.
+bool ReadPlayerIsMirror(void* player, bool& on);
+
 // save_main_C::progressAchievement(name, popup = true, autosave), which lib_C's own entry forwards to:
 // the achievement progresses on this machine's profile, with its popup. False when it does not resolve.
 // Game thread.

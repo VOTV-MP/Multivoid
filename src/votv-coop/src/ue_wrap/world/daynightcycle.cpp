@@ -10,6 +10,7 @@
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
@@ -139,6 +140,16 @@ bool Rewind() {
     if (!fn) return false;
     ParamFrame frame(fn);
     return frame.valid() && Call(cycle, frame);
+}
+
+bool ReadSunHeight(float& out) {
+    void* const cycle = Cycle();
+    if (!cycle) return false;
+    static R::InstanceOffset sSun(L"sun_height");
+    const int32_t off = sSun.Of(cycle);
+    if (off < 0) return false;
+    out = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(cycle) + off);
+    return true;
 }
 
 bool ReadTimeZ(int32_t& hour, int32_t& minute, int32_t& day) {

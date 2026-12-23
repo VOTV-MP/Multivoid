@@ -2,6 +2,8 @@
 
 #include "coop/creatures/wisp_touch.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/creatures/wisp_attack_sync.h"  // HoldsSlot: a guest a killer wisp holds
 #include "coop/element/death_seam.h"
@@ -194,7 +196,8 @@ void Serve(coop::net::Session& s, const TouchRow& row, void* wisp, void* puppet)
     if (eid == EL::kInvalidId) return Refuse(Why::NoElement);
     coop::net::WispTouchPayload payload{};
     payload.wispEid = static_cast<uint32_t>(eid);
-    if (!s.SendReliableToSlot(slot, coop::net::ReliableKind::WispTouch, &payload, sizeof(payload)))
+    static const bool s_noOrder = coop::config::ResolveEnum(coop::config_registry::rows::wisp_red) == "no_order";
+    if (!s_noOrder && !s.SendReliableToSlot(slot, coop::net::ReliableKind::WispTouch, &payload, sizeof(payload)))
         return Refuse(Why::SendFailed);
     ++g_counts.served;
     UE_LOGI("wisp_touch: slot %u is touched by a %ls (eid %u)", static_cast<unsigned>(slot), row.cls, payload.wispEid);
@@ -241,6 +244,8 @@ void OnSlotDeparted(int slot, const std::string&) {
     Pending& pending = g_pending[slot];
     void* const wisp = pending.begun ? pending.wisp.Get() : nullptr;
     pending = Pending{};
+    static const bool s_noSpend = coop::config::ResolveEnum(coop::config_registry::rows::wisp_red) == "no_spend";
+    if (s_noSpend) return;  // the red arm: the wisp stays
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (wisp && s) PostDespawn(*s, wisp, /*rewind=*/false);
 }

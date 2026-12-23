@@ -592,6 +592,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/save_kit_selftest.cpp
     src/coop/dev/save_backups_selftest.cpp
     src/coop/dev/pi3_observer.cpp
+    src/coop/dev/wisp_drill.cpp
+    src/coop/dev/wisp_drill_guest.cpp
+    src/coop/dev/wisp_drill_host.cpp
     src/coop/dev/pi3_arms.cpp
     src/coop/dev/pi3_drill.cpp
     src/coop/dev/native_spawn_probe.cpp

@@ -44,7 +44,8 @@ enum class Tag : uint16_t {
     kPropTape = 25,     // the tape drill: the bottle the host names, the health words, the judge, the hand-gone and the ended words
     kMute = 26,          // the mute drill: the legs the host announces and ends, the clients' ready, done and failed words
     kRadioRule = 28,     // the radio rule drill: the legs the host announces, the clients' ready, done and failed words
-    kCount = 29,
+    kWisps = 29,        // the wisp drill: the host's marker behind a touch or an ignite
+    kCount = 30,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

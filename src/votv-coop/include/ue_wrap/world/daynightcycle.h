@@ -109,6 +109,10 @@ bool ReadRates(Rates& out);
 // the cycle or the event is unresolved. Game thread.
 bool Rewind();
 
+// The cycle's `sun_height`, which the cycle derives from its two arrows each tick. A coloured wisp that lands while it
+// is above 0.35 fades out again and destroys itself. False while unresolved. Game thread.
+bool ReadSunHeight(float& out);
+
 // Write timeScale alone: 0 to park a client's clock, 1.0f -- the game's own running value, the
 // one its rewind restores after the hour it spends at -1 -- to hand it back. No-op if unresolved.
 void WriteTimeScale(float scale);

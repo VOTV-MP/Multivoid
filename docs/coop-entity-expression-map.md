@@ -255,7 +255,7 @@ The wisp swarm's spawns are `EX_CallMath` from the swarm trigger's graph and are
 native seam gated by the calling class; the ambient sky wisps are host-authored, their spawner
 cancelled on clients and their colour variants allowlisted. A wisp mirror's landing edge is replayed from the stream;
 the swarm, white and fire wisps' mirrors keep their actor tick, whose work is per-viewer cosmetic; its self-destroy is
-retired by the pose walk. `[V]` for the swarm wisp, `[?]` for the coloured ones.
+retired by the pose walk. `[V]` for the swarm wisp and for the coloured ones.
 
 **A creature's event count.** A creature that calls `lib_C::setEvent` (the krampus, the orb, the ariral, the
 kerfur Omega among them) moves the gamemode's event count, which drives a peer's threat music, its sleep refusal and its
@@ -273,7 +273,7 @@ born (between the two halves of its spawn, or at the bind of a client's own save
 is done by our code after the install: the zombie's animation instance and walk blend, the fossilhound's mesh parent,
 animation instance and owner, the fire wisp's dark body. Lost on a mirror: the attack animation and sounds, the fossilhound's hit
 sound and its hidden-then-dig-out. A client's own creature of these classes is never marked and runs whole. The mark
-is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror. `[RD]`; the refusals `[?]`.
+is the actor's slot and the slot's serial, so a recycled address is never a mirror, and it ends with the mirror. `[V]` for the coloured wisps' refusals, `[RD]` for the others'.
 
 **A client's hit on a parked creature.** A client's swing ends in the struck mirror's `addDamage` with the player as the
 damager. The call is watched (`coop/player/hit_intent`): the client plays the zombie family's hit feedback
