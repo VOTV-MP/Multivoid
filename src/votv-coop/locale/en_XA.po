@@ -2698,6 +2698,10 @@ msgstr "[[The saved items of %1$s could not be read, and the old file could not 
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in SaveGames\\multivoid."
 msgstr "[[The saved items of %1$s could not be read, so they start again. The old file is kept in SaveGames\\multivoid.]]"
 
+#, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr "[[The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder.]]"
+
 msgid "The server is full."
 msgstr "[[The server is full.]]"
 

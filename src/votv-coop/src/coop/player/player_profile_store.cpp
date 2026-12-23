@@ -96,8 +96,7 @@ void DropHeldOfAnotherWorld() {
 
 constexpr const wchar_t* kFolder = L"coop_players";
 
-// The slot name is the game's and becomes ONE path component, so a name that could be more than one is
-// refused.
+// The slot name is the game's and becomes ONE path component, so a name that could be more than one is refused.
 bool OneComponent(const std::wstring& slot) {
     return !slot.empty() && slot != L"." && slot != L".." &&
            slot.find_first_of(L"\\/:*?\"<>|") == std::wstring::npos;
@@ -115,15 +114,13 @@ fs::path NewPlace() {
     return coop::player_data::Root(root) == coop::player_data::State::Ready ? fs::path(root) / kFolder : fs::path();
 }
 
-// The folder of one slot's set, by the root rule (coop/player_data/slot_move.h); empty if a piece is
-// missing.
+// The folder of one slot's set, by the root rule (coop/player_data/slot_move.h); empty if a piece is missing.
 fs::path SlotDir(const std::wstring& slot) { return sets::Dir({MoveRow()}, slot); }
 
 // <the slot's folder>/<guid>.json, empty if any piece is missing.
 fs::path PlayerFilePath(const std::string& guid) {
-    // Defence in depth (the wire boundary already validates): a GUID that is not exactly 32 hex
-    // characters never becomes a path component; an empty path makes every write no-op, so a
-    // non-hex GUID cannot traverse.
+    // Defence in depth (the wire boundary already validates): only a GUID of exactly 32 hex characters becomes a path
+    // component; for any other the path is empty and every write a no-op.
     if (!coop::player_handshake::IsValidGuid(guid)) return {};
     const fs::path dir = SlotDir(g_setSlot);
     if (dir.empty()) return {};
@@ -677,6 +674,13 @@ const char* Quarantine(const std::string& guid) {
             UE_LOGE("player_profile: the stored profile of guid=%s did NOT read -- its files are kept beside the "
                     "set as '*%s' for recovery, and this player starts a new profile", guid.c_str(),
                     ue_wrap::log::Text(aside).c_str());
+            const fs::path slot = file.parent_path(), place = NewPlace();
+            if (place.empty() || slot.parent_path() != place)
+                return l10n::T("The saved items of %1$s could not be read, so they start again. The old file is kept in "
+                               "the Multivoid folder.");
+            // With its last set file set aside the root rule would answer the mod's folder: another world's set.
+            if (!coop::player_data::MarkSettled(slot))
+                UE_LOGW("player_profile: '%s' could not be marked as in use", ue_wrap::log::Text(slot.wstring()).c_str());
             return l10n::T("The saved items of %1$s could not be read, so they start again. The old file is kept in "
                            "SaveGames\\multivoid.");
         }

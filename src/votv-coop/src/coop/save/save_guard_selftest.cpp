@@ -1,5 +1,5 @@
-// coop/save/save_guard_selftest.cpp -- the boot selftest of the save backup's copy
-// (coop/save/save_guard.h): on a scratch tree of made-up files, the player key's folder gives the
+// coop/save/save_guard_selftest.cpp -- the selftest of the save backup (coop/save/save_guard.h):
+// which backups are pruned, and the copy: on a scratch tree of made-up files, the player key's folder gives the
 // backup the players' saved inventories and nothing else, and no file of a key arrives from anywhere.
 
 #include "coop/save/save_guard.h"
@@ -119,7 +119,7 @@ bool RunSelftest() {
     // A folder that stands where a file has to go: the copy goes on and says that it is not whole.
     const fs::path blocked = scratch / L"blocked";
     fs::create_directories(blocked / L"a.sav", ec);
-    const bool partSaid = !CopySaves(saves, blocked, files, bytes) && fs::is_regular_file(blocked / L"_bin/b.sav", ec);
+    const bool partSaid = !CopySaves(saves, blocked, files, bytes, true) && fs::is_regular_file(blocked / L"_bin/b.sav", ec);
 
     const std::vector<std::wstring> want = {L"_bin/b.sav", L"a.sav", L"multivoid.old/coop_players/slot/guid.json",
                                             L"multivoid/coop_players/slot/guid.json"};

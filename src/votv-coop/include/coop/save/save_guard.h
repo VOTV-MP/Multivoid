@@ -33,9 +33,10 @@ void BackupSaveOnSessionStart();
 // backups, and of the mod's `multivoid` folder (coop/player_data) only the players' saved
 // inventories. No file whose name begins `multivoid_identity` is copied, at any depth and from any
 // folder, so no form of a player key gets into a backup. Best effort per file; `files` and `bytes`
-// count the top-level files copied. False when a file but the key's is missing from the copy.
+// count the top-level files copied. False when a file but the key's is missing from the copy;
+// each one is said in the log, unless `quiet`.
 bool CopySaves(const std::filesystem::path& saves, const std::filesystem::path& into, size_t& files,
-               uintmax_t& bytes);
+               uintmax_t& bytes, bool quiet = false);
 
 // Which of the backup directories `names` go.
 std::vector<std::wstring> ToPrune(std::vector<std::wstring> names);

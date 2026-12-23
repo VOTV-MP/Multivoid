@@ -4208,6 +4208,11 @@ msgstr "无法读取 %1$s 保存的物品，旧文件也无法挪开。其物品
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in SaveGames\\multivoid."
 msgstr "无法读取 %1$s 保存的物品，因此其物品从头开始。旧文件保留在 SaveGames\\multivoid 文件夹中。"
 
+#: src/coop/player/player_profile_store.cpp
+#, fuzzy, c-format
+msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr "无法读取 %1$s 保存的物品，因此其物品从头开始。旧文件保留在 Multivoid 文件夹中。"
+
 #: src/coop/net/end_reason.cpp
 #, fuzzy
 msgid "The server is full."
