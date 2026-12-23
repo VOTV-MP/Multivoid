@@ -247,8 +247,8 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
     }
     case net::ReliableKind::RoachState: {
         // The host-authoritative roach-infestation snapshot, paged. The client assembles the pages
-        // and applies by ordinal (driving location and scale, or rebuilding through the game's own
-        // add and delete). A client's copy is refused at the host's receive edge (client_authorship.h).
+        // and applies by ordinal (driving location, rotation and scale, or rebuilding through the game's
+        // own add and delete). A client's copy is refused at the host's receive edge (client_authorship.h).
         if (msg.payloadLen < sizeof(net::RoachStatePayload)) {
             UE_LOGW("event_feed: RoachState payload too short (%zu < %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::RoachStatePayload));

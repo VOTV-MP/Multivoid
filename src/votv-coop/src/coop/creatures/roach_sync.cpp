@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bitset>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -177,9 +178,9 @@ long long NowMs() {
 
 long long g_lastPollMs = 0;
 
-// The host's snapshot pace: four a second, slowed by a tenth of a second a page past two and a half pages, so a full
-// infestation (15 pages) costs no more bytes a second than a small one. The client reads the same pace off a snapshot's
-// page count, the time its roaches take to walk to the snapshot's poses.
+// The host's snapshot pace: four a second, slowed by a tenth of a second a page past two and a half pages. A full
+// infestation (15 pages) still costs more bytes a second than a small one, about 2.2 KB against 0.9 KB for one page.
+// The client reads the same pace off a snapshot's page count, the time its roaches take to walk to its poses.
 long long SendEveryMs(int pages) { return std::max(250LL, 100LL * pages); }
 
 // A rotation axis on the wire, as UE's FRotator::CompressAxisToShort packs it: 65536 a turn.
@@ -196,10 +197,11 @@ uint32_t  g_seq = 0;
 long long g_lastSendMs = 0;
 int       g_lastPages = 1;            // the pages of the last snapshot sent: the host's pace
 void*     g_polledMaster = nullptr;   // re-prime on world/save reload
+std::bitset<coop::players::kMaxPeers> g_owed;   // slots skipped for their reliable backlog, owed the current population
 
 uint32_t  g_dPagesSent = 0;           // [dev] the host's RoachState pages sent (DevRead)
 uint32_t  g_dSendFailed = 0;          // [dev] the host's failed sends
-uint32_t  g_dSentBehind = 0;          // [dev] broadcasts made while a world-ready slot's reliable backlog was not clear
+uint32_t  g_dSkipped = 0;             // [dev] snapshots a slot was skipped for, its reliable backlog not clear
 
 bool ReadSnapshot(void* master, std::vector<SnapEntry>& out) {
     std::vector<RoachSlot> slots;
@@ -229,7 +231,7 @@ bool SnapshotChanged(const std::vector<SnapEntry>& cur) {
     return false;
 }
 
-// Send the full snapshot as pages; toSlot < 0 broadcasts to every client.
+// Send the full snapshot as pages to one client.
 void SendSnapshot(coop::net::Session* s, const std::vector<SnapEntry>& snap, int toSlot) {
     ++g_seq;
     const int total = static_cast<int>(snap.size());
@@ -250,9 +252,7 @@ void SendSnapshot(coop::net::Session* s, const std::vector<SnapEntry>& snap, int
                             PackAxis(e.rot.Roll), 0};
         }
         p.entryCount = static_cast<uint8_t>(n);
-        const bool ok = toSlot < 0
-            ? s->SendReliable(coop::net::ReliableKind::RoachState, &p, sizeof(p))
-            : s->SendReliableToSlot(toSlot, coop::net::ReliableKind::RoachState, &p, sizeof(p));
+        const bool ok = s->SendReliableToSlot(toSlot, coop::net::ReliableKind::RoachState, &p, sizeof(p));
         if (ok) ++g_dPagesSent;
         if (!ok) {
             ++g_dSendFailed;
@@ -260,6 +260,28 @@ void SendSnapshot(coop::net::Session* s, const std::vector<SnapEntry>& snap, int
                     g_seq, pg + 1, pages, toSlot);
             return;  // partial snapshot: receiver's seq/page assembly discards it
         }
+    }
+}
+
+bool Listens(coop::net::Session* s, int slot) { return s->HasPeerConn(slot) && s->IsSlotWorldReady(slot); }
+
+// A slot skipped for its backlog gets the population as it is now, once the backlog is clear: one current snapshot, never
+// a queue of old ones. One that left the world is owed nothing: its world-ready replay sends the population.
+void SendOwed(coop::net::Session* s) {
+    std::bitset<coop::players::kMaxPeers> due;
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+        if (!g_owed[slot]) continue;
+        if (!Listens(s, slot)) g_owed.reset(slot);
+        else if (s->SlotBacklogClear(slot)) due.set(slot);
+    }
+    void* const master = due.any() ? Master() : nullptr;
+    if (!master) return;
+    std::vector<SnapEntry> snap;
+    ReadSnapshot(master, snap);
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+        if (!due[slot]) continue;
+        SendSnapshot(s, snap, slot);
+        g_owed.reset(slot);
     }
 }
 
@@ -545,6 +567,8 @@ void Tick() {
     if (!host) {
         coop::roach_glide::Frame(now);   // every frame: the roaches walk between snapshots
         coop::roach_consume::Retry();    // nothing to do unless an ask's send was refused
+    } else if (g_owed.any() && Resolved()) {
+        SendOwed(s);                     // every frame while a slot is owed: as soon as its backlog is clear
     }
     if (now - g_lastPollMs < (host ? SendEveryMs(g_lastPages) : kPollIntervalMs)) return;
     g_lastPollMs = now;
@@ -562,11 +586,20 @@ void Tick() {
         return;
     }
 
-    // HOST: a timed read -> paged broadcast on change / drift / keepalive. It stays a poll: a roach is a component the
-    // master's own tick walks, and neither the master nor the component announces a step, a turn or a new roach. The read is
-    // the snapshot pace (SendEveryMs), the roaches array alone, never an object-array scan.
+    // HOST: a timed read -> paged snapshot to each client on change / drift / keepalive. It stays a poll: addRoach and
+    // deleteRoach are script functions that can be watched, but nothing announces a roach's step or turn. The read is at the
+    // snapshot pace (SendEveryMs), the roaches array alone, never an object-array scan.
     void* master = Master();
     if (!master) return;
+    // Nobody to tell: no read, and a peer's world-ready replay sends the population then. A new master still drops the old
+    // world's baseline, so it is never compared against.
+    if (!s->AnyWorldReadyPeer()) {
+        if (master != g_polledMaster) {
+            g_polledMaster = master;
+            g_lastSent.clear();
+        }
+        return;
+    }
     std::vector<SnapEntry> snap;
     ReadSnapshot(master, snap);
     if (master != g_polledMaster) {
@@ -581,17 +614,21 @@ void Tick() {
     const bool keepalive = (now - g_lastSendMs >= kKeepaliveMs) &&
                            (!snap.empty() || !g_lastSent.empty());
     if (!changed && !keepalive) return;
-    // No world-ready client: nothing would take the pages (the send path drops them to a joiner), and its world-ready
-    // replay (QueueConnectBroadcastForSlot) sends the whole population then.
-    if (!s->AnyWorldReadyPeer()) return;
-    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot)
-        if (s->IsSlotWorldReady(slot) && !s->SlotBacklogClear(slot)) { ++g_dSentBehind; break; }
     const bool population = snap.size() != g_lastSent.size();
     g_lastSent = snap;
     g_lastSendMs = now;
     g_lastPages = std::max(1, (static_cast<int>(snap.size()) + coop::net::kRoachEntriesPerPage - 1) /
                                   coop::net::kRoachEntriesPerPage);
-    SendSnapshot(s, snap, -1);
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+        if (!Listens(s, slot)) continue;
+        if (!s->SlotBacklogClear(slot)) {   // behind: skipped and owed (SendOwed)
+            g_owed.set(slot);
+            ++g_dSkipped;
+            continue;
+        }
+        g_owed.reset(slot);
+        SendSnapshot(s, snap, slot);
+    }
     if (population)
         UE_LOGI("roach_sync: host broadcast %zu roach(es) (seq=%u)", snap.size(), g_seq);
 }
@@ -606,7 +643,7 @@ void OnState(const coop::net::RoachStatePayload& payload) {
         payload.pageCount > (coop::net::kRoachSnapshotCap + coop::net::kRoachEntriesPerPage - 1) /
                                 coop::net::kRoachEntriesPerPage ||
         payload.totalCount > coop::net::kRoachSnapshotCap ||
-        payload.entryCount > coop::net::kRoachEntriesPerPage) {  // entries[] is Entry[12] -- OOB read otherwise
+        payload.entryCount > coop::net::kRoachEntriesPerPage) {  // entries[] is Entry[9] -- OOB read otherwise
         UE_LOGW("roach_sync: malformed RoachState (page %u/%u entries=%u total=%u) -- dropping",
                 payload.page, payload.pageCount, payload.entryCount, payload.totalCount);
         return;
@@ -681,6 +718,7 @@ void QueueConnectBroadcastForSlot(int slot) {
     ReadSnapshot(master, snap);
     if (snap.empty()) return;  // joiner starts at zero roaches natively
     SendSnapshot(s, snap, slot);
+    g_owed.reset(slot);
     UE_LOGI("roach_sync: connect-snapshot -- %zu roach(es) to slot %d", snap.size(), slot);
 }
 
@@ -693,7 +731,7 @@ DevReading DevRead() {
     r.intervalFailed = g_dIntervalFailed;
     r.pagesSent = g_dPagesSent;
     r.sendFailed = g_dSendFailed;
-    r.sentBehind = g_dSentBehind;
+    r.skipped = g_dSkipped;
     void* const master = Master();
     std::vector<RoachSlot> slots;
     ReadRoaches(master, slots);
@@ -735,6 +773,8 @@ bool DevAddRoach(float x, float y, float z) {
 void OnDisconnect() {
     g_polledMaster = nullptr;
     g_lastSent.clear();
+    g_owed.reset();
+    coop::roach_glide::Clear();
     g_lastSendMs = 0; g_lastPollMs = 0;
     g_asmSeq = 0; g_asmPagesGot = 0; g_asmPageCount = 0; g_asmTotal = 0;
     g_tracked.clear();

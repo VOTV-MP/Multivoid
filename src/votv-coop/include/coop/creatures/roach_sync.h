@@ -29,9 +29,10 @@ void Install(coop::net::Session* session);
 
 // Per-frame driver (TickGameplay, game thread).
 //
-// HOST: poll the roaches array four times a second (slower past two and a half pages) and broadcast a
-// PAGED full snapshot -- RoachState carries a seq, a page, and per roach a location, scale and
-// rotation -- on a population change, on a step or turn, and as a periodic keepalive.
+// HOST: with a world-ready client, poll the roaches array four times a second (slower past two and a half pages) and send
+// each a PAGED full snapshot -- RoachState carries a seq, a page, and per roach a location, scale and
+// rotation -- on a population change, on a step or turn, and as a periodic keepalive. A client whose reliable backlog
+// is not clear is skipped and gets the population as it then is, once clear.
 //
 // CLIENT, every frame: walk the roaches toward the last snapshot's poses (coop/creatures/roach_glide).
 //
@@ -69,8 +70,8 @@ void QueueConnectBroadcastForSlot(int slot);
 // roaches in the master's array, `tracked` the live ones this lane tracks, `burgers` of those whose mesh is the burger
 // (read off the component), `rollSaw` the tracked roaches the last look roll passed over (0 before any roll),
 // `intervalMs` the summoner's tick interval once read (0 before), `intervalFailed` the reads of it that failed. HOST:
-// `pagesSent` RoachState pages sent, `sendFailed` sends that failed, `sentBehind` broadcasts made while a world-ready
-// client's reliable backlog was not clear.
+// `pagesSent` RoachState pages sent, counted per client, `sendFailed` sends that failed, `skipped` snapshots a client was
+// skipped for, its reliable backlog not clear.
 struct DevReading {
     uint32_t applied = 0;
     uint32_t rebuilds = 0;
@@ -82,7 +83,7 @@ struct DevReading {
     uint32_t intervalFailed = 0;
     uint32_t pagesSent = 0;
     uint32_t sendFailed = 0;
-    uint32_t sentBehind = 0;
+    uint32_t skipped = 0;
 };
 DevReading DevRead();
 

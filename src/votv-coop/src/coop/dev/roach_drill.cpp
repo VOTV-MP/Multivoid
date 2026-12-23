@@ -145,16 +145,16 @@ void RunHost(const std::string& arm) {
     std::string done;
     if (!PS::AwaitText("client_done", done, kStepSec) || done[0] != 'P') return;
     // The lane's cost on the reliable channel over the watch, reported beside the verdict (not judged): pages and bytes
-    // sent, failed sends, broadcasts made behind a backlog, and the link's round trip at the end.
+    // sent, failed sends, snapshots skipped behind a backlog, and the link's round trip at the end.
     RS::DevReading sent1;
     int rtt = -1;
     OnGT([&] { sent1 = RS::DevRead(); rtt = harness::session_runtime::Session().rttMsForSlot(1); });
     const long long ms = static_cast<long long>(GetTickCount64()) - t0;
     const uint32_t pages = sent1.pagesSent - sent0.pagesSent;
-    UE_LOGI("roach-drill: HOST cost: %d roach(es), %u page(s) %llu bytes in %lld ms (%.0f B/s), %u failed, %u behind a "
-            "backlog, rtt %d ms", added, pages, static_cast<unsigned long long>(pages) * sizeof(coop::net::RoachStatePayload),
+    UE_LOGI("roach-drill: HOST cost: %d roach(es), %u page(s) %llu bytes in %lld ms (%.0f B/s), %u failed, %u skipped behind "
+            "a backlog, rtt %d ms", added, pages, static_cast<unsigned long long>(pages) * sizeof(coop::net::RoachStatePayload),
             ms, ms > 0 ? pages * sizeof(coop::net::RoachStatePayload) * 1000.0 / static_cast<double>(ms) : 0.0,
-            sent1.sendFailed - sent0.sendFailed, sent1.sentBehind - sent0.sentBehind, rtt);
+            sent1.sendFailed - sent0.sendFailed, sent1.skipped - sent0.skipped, rtt);
     if (arm == "glide")
         RV::Say(tag, RV::Outcome::Pass, "a client's roaches walked between the host's snapshots: %s", done.c_str() + 1);
     else if (arm == "look")
