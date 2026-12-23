@@ -2,20 +2,23 @@
 //
 // Six buttons in three rows of two cells: Teleport to them | Bring them here; Restore vitals | Send to the crematorium...
 // (host only); Kick | Ban.... A hidden button leaves its cell empty and a row with both hidden collapses; with nothing picked the
-// buttons this viewer could be offered show greyed (disabled). Every press is a
-// command line through command_sync::Submit, aimed at the picked player's number read at the press from the model's current
-// row. The UI judges nothing: the host's own check decides and its reply comes back to the reply line. Ban and the
-// crematorium need two presses: the first arms the picked player's number; any other press, a pick change, the close, or the
-// picked player's row going or being taken by another player drops the arm. A change of the row's ping or mic does not.
+// buttons this viewer could be offered show greyed (disabled). A press sends a
+// command line through command_sync::Submit (the vitals refill is a direct call), aimed at the picked player's number read at the press from the model's current
+// row. The UI judges nothing: the host's own check decides and its reply comes back to the reply line. Ban... opens the ban
+// window (ui/ban_window), which asks before it sends. The crematorium needs two presses: the first arms the picked player's
+// number; any other press, a pick change, the close, or the picked player's row going or being taken by another player drops
+// the arm. A change of the row's ping or mic does not.
 
 #include "ui/pause_players/pause_players.h"
 
 #include "coop/commands/command_sync.h"
 #include "coop/dev/restore_vitals.h"
+#include "coop/moderation/moderation.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "l10n/l10n.h"
 #include "coop/text/utf8_codec.h"
+#include "ui/ban_window.h"
 #include "ui/native_screen.h"
 #include "ui/pause_players/pause_players_cache.h"
 #include "ui/pause_players/pause_players_dev.h"
@@ -28,7 +31,6 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
-#include "ue_wrap/engine/widget_values.h"
 
 #include <string>
 #include <string_view>
@@ -58,14 +60,13 @@ struct Cell {
 Cell  g_cell[kBtnCount];
 void* g_row[kRows] = {};
 void* g_reply = nullptr;
-unsigned short g_armBan = 0;       // the playerNo a first Ban press armed, 0 = none
-unsigned short g_armCremate = 0;
+unsigned short g_armCremate = 0;   // the playerNo a first crematorium press armed, 0 = none
 int   g_enabled[kBtnCount] = {-1, -1, -1, -1, -1, -1};   // the enabled state last written to each button; -1 = none yet
-// The visibility each cell and row holds and whether the Ban and crematorium labels read as armed (-1 = none written yet), so a
+// The visibility each cell and row holds and whether the crematorium's label reads as armed (-1 = none written yet), so a
 // refresh that changes nothing dispatches nothing (ui/pause_players/pause_players_cache.h).
 int   g_visCell[kBtnCount] = {-1, -1, -1, -1, -1, -1};
 int   g_visRow[kRows] = {-1, -1, -1};
-int   g_armedLabel[2] = {-1, -1};
+int   g_armedLabel = -1;
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
@@ -76,7 +77,7 @@ const char* LabelOf(Btn b, bool armed) {
     case kRestore: return l10n::T("Restore vitals");
     case kCremate: return armed ? l10n::T("Confirm crematorium") : l10n::T("Send to the crematorium...");
     case kKick:    return l10n::T("Kick");
-    case kBan:     return armed ? l10n::T("Confirm ban") : l10n::T("Ban...");
+    case kBan:     return l10n::T("Ban...");
     default:       return "";
     }
 }
@@ -111,12 +112,7 @@ bool MakeCell(void* row, void* donorBtn, Btn b, bool danger, bool second) {
                                            kBandBtnH, &box);
     if (!btn || !box) return false;
     NS::SetHSlot(NS::SlotOf(box), 1.f, NS::kFill, NS::kCenter);
-    if (danger) {
-        // A flat dark red body with red text: the chrome tinted by its background colour, the label in the destructive red.
-        const ue_wrap::FLinearColor body = NS::Srgb(0xA0, 0x00, 0x00);
-        U::CallOneValue(btn, L"Button", L"SetBackgroundColor", &body, sizeof(body));
-        if (void* t = U::ChildAt(btn, 0)) E::SetTextBlockColorDispatch(t, NS::Bad());
-    }
+    if (danger) NS::TintDanger(btn);
     g_cell[b].box = box;
     g_cell[b].btn = btn;
     return true;
@@ -132,6 +128,21 @@ void OnReply(std::string_view line) {
     ShowReply(Wide(std::string(line).c_str()));
 }
 
+// The ban's question for the picked row. A host names the player by the proved id and knows whether an address can be
+// refused; a guest knows neither, so it names the row's number and leaves the address to the host.
+void AskBan(const M::Entry& e, const std::string& number) {
+    ui::ban_window::Target t;
+    t.nick = e.nick;
+    if (M::ViewerIsHost()) {
+        t.who = coop::moderation::ProvedIdOf(e.slot, e.playerNo);
+        t.address = coop::moderation::AddressStateOf(e.slot);
+    } else {
+        t.address = coop::moderation::AddressState::HostDecides;
+    }
+    if (t.who.empty()) t.who = number;   // the command judges what the number names
+    ui::ban_window::Open(t);
+}
+
 void OnBandClicked(void* widget, void*) {
     if (!page_state::PageShown()) return;
     const Btn b = ButtonOf(widget);
@@ -141,7 +152,6 @@ void OnBandClicked(void* widget, void*) {
     if (!e || !Offered(b, *e, M::ViewerIsHost())) return;
     ShowReply(L"");
     const std::string target = "#" + std::to_string(e->playerNo);
-    const bool wasBan = g_armBan == e->playerNo;
     const bool wasCremate = g_armCremate == e->playerNo;
     BandClearArms();
     switch (b) {
@@ -151,10 +161,7 @@ void OnBandClicked(void* widget, void*) {
     case kRestore:
         if (!e->synthetic) coop::dev::restore_vitals::RestoreFor(e->slot);
         break;
-    case kBan:
-        if (wasBan || dev::Red("armtwice")) coop::command_sync::Submit("banid " + target);
-        else g_armBan = e->playerNo;
-        break;
+    case kBan:    AskBan(*e, target); break;
     case kCremate:
         if (wasCremate || dev::Red("armtwice_crem")) coop::command_sync::Submit("cremate " + target);
         else g_armCremate = e->playerNo;
@@ -212,7 +219,6 @@ void BandRefresh() {
     bool shown[kBtnCount] = {};
     for (int i = 0; i < kBtnCount; ++i) shown[i] = Offered(static_cast<Btn>(i), *offerFor, host);
     // An arm outlives neither its button nor its target.
-    if (!shown[kBan] || !e || g_armBan != e->playerNo) g_armBan = 0;
     if (!shown[kCremate] || !e || g_armCremate != e->playerNo) g_armCremate = 0;
     bool any = false;
     for (int i = 0; i < kBtnCount; ++i) {
@@ -223,21 +229,16 @@ void BandRefresh() {
         if (g_cell[i].btn && g_enabled[i] != enabled && U::SetWidgetEnabled(g_cell[i].btn, enabled != 0)) g_enabled[i] = enabled;
     }
     page_state::SetBandAnyShown(any);
-    const int armed[2] = {g_armBan != 0 ? 1 : 0, g_armCremate != 0 ? 1 : 0};
-    const Btn armable[2] = {kBan, kCremate};
-    for (int i = 0; i < 2; ++i) {
-        if (!g_cell[armable[i]].btn || g_armedLabel[i] == armed[i]) continue;
-        SetLabel(armable[i], armed[i] != 0);
-        g_armedLabel[i] = armed[i];
+    const int armed = g_armCremate != 0 ? 1 : 0;
+    if (g_cell[kCremate].btn && g_armedLabel != armed) {
+        SetLabel(kCremate, armed != 0);
+        g_armedLabel = armed;
     }
     for (int r = 0; r < kRows; ++r)
         if (g_row[r]) cache::PutVisible(g_row[r], g_visRow[r], (shown[2 * r] || shown[2 * r + 1]) ? 0 : 1);
 }
 
-void BandClearArms() {
-    g_armBan = 0;
-    g_armCremate = 0;
-}
+void BandClearArms() { g_armCremate = 0; }
 
 void BandClose() {
     BandClearArms();
@@ -261,12 +262,12 @@ void ForgetBand() {
     }
     for (void*& r : g_row) r = nullptr;
     g_reply = nullptr;
-    g_armBan = g_armCremate = 0;
+    g_armCremate = 0;
     page_state::SetBandAnyShown(false);
     for (int& s : g_enabled) s = -1;
     for (int& v : g_visCell) v = -1;
     for (int& v : g_visRow) v = -1;
-    for (int& l : g_armedLabel) l = -1;
+    g_armedLabel = -1;
 }
 
 void* BandButtonOf(int which) { return (which >= 0 && which < kBtnCount) ? g_cell[which].btn : nullptr; }

@@ -5,6 +5,7 @@
 
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_rows.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -19,6 +20,7 @@ namespace ui::native_window_frame {
 namespace {
 
 namespace NS = ui::native_screen;
+namespace NR = ui::native_screen_rows;
 namespace SB = ue_wrap::slate_brush;
 namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
@@ -35,9 +37,19 @@ constexpr uint8_t kHitTestInvisible = 3;      // ESlateVisibility: this widget a
 constexpr uint8_t kSelfHitTestInvisible = 4;  // ... this widget takes none, its children still do
 constexpr int32_t kTitlePx = 32;
 constexpr int32_t kButtonLabelPx = 24;     // the engine's default text size: Attention's button label sets none
+constexpr float kBandGapPx = 8.f;          // between what stands above and the bottom band
+constexpr float kBandEdgePx = 4.f;         // the band's inset from the window's bottom edge (left and right come from the column)
+constexpr float kBandPadPx = 9.f;          // above the band's first line and below its last: 50 around the 32 px picture
+constexpr float kCheckLeftPx = 7.f;        // a check line's left edge past the body's inset (the game's checkbox sits at x 11)
+// What a check line gives up of the window's width, so its label's width is the room that is left: the column's two insets, the
+// line's left edge, the picture, the gap before the label, the gap before the (?), the (?) and the right margin (99).
+constexpr float kChecksReservePx = 2.f * kFrameInsetPx + kCheckLeftPx + NR::kCheckPx + kCheckGapPx + kMarkGapPx + kMarkWidthPx +
+                                   kBodyMarginPx;
+constexpr int32_t kLabelPx = 16;
 
-// Attention's own colour, linear as authored: the button label.
+// Attention's own colours, linear as authored: the button label and the check label.
 const ue_wrap::FLinearColor kButtonLabelTone{1.f, 0.2f, 0.f, 1.f};
+const ue_wrap::FLinearColor kCheckLabelTone{1.f, 0.5f, 0.f, 1.f};
 
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
 
@@ -83,6 +95,76 @@ void* AddHelpMark(void* hbox, const std::string& help) {
     if (!E::SetWidgetToolTip(mark, W(help).c_str()))
         UE_LOGW("native_window_frame: a tooltip did not set -- its (?) shows nothing on hover");
     return mark;
+}
+
+void* AddTextLine(void* column, const std::string& utf8, const ue_wrap::FLinearColor& colour, float sidePx, float above) {
+    void* const text = NS::AddText(column, W(utf8).c_str(), kBodyPx, colour, NS::kJustLeft, 0.f);
+    if (!text) return nullptr;
+    Face(text);
+    Inert(text);
+    U::SetAutoWrapText(text, true);
+    NS::SetSlotPadding(NS::SlotOf(text), P::off::UVerticalBoxSlot_Padding, sidePx, above, sidePx, 0.f);
+    return text;
+}
+
+float WrapWidth(int windowWidth) { return static_cast<float>(windowWidth) - kChecksReservePx; }
+
+void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_wrap::FLinearColor& tone, uint8_t justify,
+                     float maxW, float leftGap) {
+    void* box = Spawn(L"SizeBox", hbox);
+    void* t = box ? Spawn(P::name::TextBlockClass, box) : nullptr;
+    if (!box || !t) return nullptr;
+    U::StyleTextBlock(t, px, tone, justify);
+    Face(t);
+    E::SetWidgetText(t, W(text).c_str());
+    U::SetAutoWrapText(t, true);
+    U::SetSizeBoxMaxWidth(box, maxW);
+    U::SetContent(box, t);
+    void* slot = NS::AddHFill(hbox, box, 0.f, NS::kLeft, NS::kCenter);
+    NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, leftGap, 0.f, 0.f, 0.f);
+    Inert(box);
+    return box;
+}
+
+bool AddCheckLine(void* column, const std::string& label, const std::string& help, bool on, float labelMaxW, float above,
+                  float below, CheckLine& out) {
+    out = CheckLine{};
+    void* hb = Spawn(L"HorizontalBox", column);
+    if (!hb) return false;
+    void* vslot = NS::AddVFill(column, hb, 0.f, NS::kLeft, NS::kTop);
+    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kCheckLeftPx, above, kBodyMarginPx, below);
+    Passive(hb);
+    NR::Row row;
+    row.controls = hb;
+    out.button = NR::BuildCheckButton(row, &out.image);
+    if (!out.button) return false;
+    NR::SetCheck(out.image, on);
+    void* const box = AddWrappedText(hb, label, kLabelPx, kCheckLabelTone, NS::kJustLeft, labelMaxW, kCheckGapPx);
+    if (!box) return false;
+    out.label = U::ChildAt(box, 0);
+    return help.empty() || AddHelpMark(hb, help) != nullptr;
+}
+
+bool SetCheckEnabled(const CheckLine& line, bool enabled) {
+    if (!line.button || !U::SetWidgetEnabled(line.button, enabled)) return false;
+    return line.label && E::SetTextBlockColorDispatch(line.label, enabled ? kCheckLabelTone : NS::Dim());
+}
+
+void* AddBottomBand(const Frame& frame) {
+    void* const col = frame.column;
+    void* bar = Spawn(L"Overlay", col);
+    if (!bar) return nullptr;
+    NS::SetSlotPadding(NS::AddVFill(col, bar, 0.f, NS::kFill, NS::kTop), P::off::UVerticalBoxSlot_Padding, 0.f, kBandGapPx,
+                       0.f, kBandEdgePx);
+    Passive(bar);
+    if (frame.haveArt) FillImage(bar, frame.art.border, NS::Border());   // the frame is Inert; the lines take the pointer
+    void* lines = Spawn(L"VerticalBox", bar);
+    if (!lines) return nullptr;
+    U::AddChild(bar, lines);
+    Passive(lines);
+    CenterSlot(lines, NS::kFill, NS::kCenter);
+    NS::SetSlotPadding(NS::SlotOf(lines), P::off::UOverlaySlot_Padding, 0.f, kBandPadPx, 0.f, kBandPadPx);
+    return lines;
 }
 
 void* AddButton(const Frame& frame, const std::string& label, float gapAfter) {

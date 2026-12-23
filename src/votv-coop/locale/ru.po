@@ -827,12 +827,12 @@ msgstr "Уже в игре"
 msgid "Already starting..."
 msgstr "Уже запускается..."
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "Также отклонять их адрес"
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "Также не пускает любого, кто подключается с того же адреса -- люди, которые делят один роутер или адрес провайдера, тоже будут отклонены. Работает только для игрока, который не идёт через ретранслятор; игрока через ретранслятор не пускают только по его личности."
@@ -952,7 +952,7 @@ msgstr "Приложите его к своему сообщению об оши
 msgid "Automatic"
 msgstr "Автоматически"
 
-#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -967,10 +967,25 @@ msgstr "Подложка"
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "Вам подбрасывают испорченную еду — не ешьте её."
 
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Ban"
+msgstr "Забанить"
+
+#: src/ui/ban_window.cpp
+#, fuzzy, c-format
+msgid "Ban %s?"
+msgstr "Забанить %s?"
+
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Ban player"
 msgstr "Забанить игрока"
+
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Ban this player?"
+msgstr "Забанить этого игрока?"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
@@ -1187,11 +1202,6 @@ msgstr "Цвет имён"
 #, fuzzy
 msgid "Complete now"
 msgstr "Завершить сейчас"
-
-#: src/ui/pause_players/pause_players_band.cpp
-#, fuzzy
-msgid "Confirm ban"
-msgstr "Подтвердить бан"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
@@ -2817,6 +2827,11 @@ msgstr "Дождь, туман и остальная погода находят
 msgid "Reason"
 msgstr "Причина"
 
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Reason (optional)"
+msgstr "Причина (необязательно)"
+
 #: src/ui/join_cover.cpp
 #, fuzzy
 msgid "Receiving the host's changes..."
@@ -3167,6 +3182,11 @@ msgstr "Показано %1$d из %2$d; уточните поиск"
 #, fuzzy, c-format
 msgid "Showing the %s server list."
 msgstr "Показан список серверов: %s."
+
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Shown to them and in the Banned list."
+msgstr "Показывается этому игроку и в списке забаненных."
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
@@ -4156,6 +4176,11 @@ msgstr "Громкость и заглушение действуют тольк
 msgid "The world clock is not available yet -- enter a world."
 msgstr "Мировые часы пока недоступны -- зайдите в мир."
 
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Their address is not known here, so only their player id is refused."
+msgstr "Адрес этого игрока здесь неизвестен, поэтому не пускают только по его ID."
+
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Their voice, for you"
@@ -4175,6 +4200,11 @@ msgstr "Это собственные файлы хоста. Принимает�
 #, fuzzy
 msgid "They are not tested in co-op."
 msgstr "Они не проверялись в кооперативе."
+
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "They are refused whenever they come back, until you unban them."
+msgstr "Этого игрока не пустят, когда бы он ни вернулся, пока вы его не разбаните."
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format

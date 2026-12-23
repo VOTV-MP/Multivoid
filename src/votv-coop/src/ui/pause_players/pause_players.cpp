@@ -15,6 +15,7 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "l10n/l10n.h"
+#include "ui/ban_window.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_footer.h"
@@ -119,7 +120,7 @@ void RefreshWidgets() {
 
 // What a change of the model asks of the page. A row that appeared or went re-ranks everything; the band drops an arm whose
 // player is no longer the pick. A changed row rebinds its card, and when it is the picked one the band and the details read it
-// again: an armed Ban or crematorium stays armed through a ping or a mic change, since only the arm's player going or being
+// again: an armed crematorium stays armed through a ping or a mic change, since only the arm's player going or being
 // replaced, another press, a pick change or the close drops it. Every part writes only the fields that moved.
 void Redraw(const M::Change& c) {
     if (!g_pageBuilt) return;
@@ -184,8 +185,10 @@ void OnSkin(int slot, const std::string& skin) {
 
 // ---- the page's close work -----------------------------------------------------------------------------------------
 
-// The model side of the close work, safe when the widgets are gone: the per-open observers off and the pick dropped.
+// The model side of the close work, safe when the widgets are gone: the ban window down, the per-open observers off and the
+// pick dropped.
 void CloseModelWork() {
+    ui::ban_window::Close("the page closed");
     ui::skin_thumbs::Hidden();
     coop::roster::SetRowObserver(nullptr);
     coop::voice_chat::SetMicObserver(nullptr);
@@ -453,6 +456,7 @@ static void CaptureEnd() {
 void OnSessionEnd() {
     Validate();
     ui::world_rules_window::Close("session end");
+    ui::ban_window::Close("session end");
     detail::ShowButton(false);
     if (!dev::Red("sessionend")) ClosePage("session end");   // the drill's red: the switcher is not handed back
     M::Clear();

@@ -96,6 +96,15 @@ AddressState AddressStateOfRecord(const char* id) {
     return AddressStateFor(e.ip);
 }
 
+std::string ProvedIdOf(int slot, uint16_t playerNo) {
+    UE_ASSERT_GAME_THREAD("moderation::ProvedIdOf");
+    const coop::net::Session* s = HostedSession();
+    if (!s || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return {};
+    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
+    if (row.playerNo != playerNo) return {};
+    return s->ProvedGuidForSlotWithToken(slot, row.bornGeneration);
+}
+
 ModResult KickPlayer(const PlayerToken& token, const char* reason) {
     return KickPlayerWithReason(token, reason, coop::net::EndReason::KickedByHost);
 }

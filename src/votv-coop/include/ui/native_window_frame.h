@@ -6,7 +6,8 @@
 // The window and the button row are two slots of one overlay: the row is the first slot, bottom-aligned, so the window paints
 // over its upper half. The window's fill image is Visible, so it takes the pointer everywhere inside the window and the hidden
 // half of a button is never hovered or pressed; the lower half, outside the window's rect, takes it. The owner fills `column`
-// and adds its buttons into `buttonRow`, then gives `root` to ui/native_surface. Game thread only.
+// and adds its buttons into `buttonRow`, then gives `root` to ui/native_surface. The window's own lines are here too: a line of
+// text, a check line and the framed band a check row stands in at the window's bottom. Game thread only.
 
 #pragma once
 
@@ -24,6 +25,8 @@ constexpr float kMarkGapPx = 6.f;       // between a line's text and its (?)
 constexpr float kMarkWidthPx = 32.f;    // the "(?)" at kBodyPx, rounded up
 constexpr float kEndPx = 10.f;          // under the last line of a window's content, so the window's bottom edge keeps its room
 constexpr int32_t kBodyPx = 16;         // the window's text size, and the (?) mark's
+constexpr float kBodyMarginPx = 6.f;    // a message line's margin past the frame's inset, and a check line's right one
+constexpr float kCheckGapPx = 8.f;      // above each check line, and between a check's parts
 
 struct Spec {
     std::string title;                  // UTF-8
@@ -60,6 +63,33 @@ bool SetButtonEnabled(void* button, bool enabled);
 // A "(?)" in `hbox`, centred on the line, kMarkGapPx from the text. The mark takes the pointer and hovering it shows `help`
 // (UTF-8) through the widget's own tooltip. Null when it did not spawn.
 void* AddHelpMark(void* hbox, const std::string& help);
+
+// A line of the window's text in the VerticalBox `column`: wrapped, `sidePx` from each side and `above` under what is over
+// it. Inert. Null when it did not spawn.
+void* AddTextLine(void* column, const std::string& utf8, const ue_wrap::FLinearColor& colour, float sidePx, float above);
+
+// The widest a text beside a check's picture or a (?) may be in a window `windowWidth` wide: those and the margins stay free.
+float WrapWidth(int windowWidth);
+// A text in `hbox` that takes the room of its content (an Auto slot) and wraps at `maxW`, so what sits after it in the row
+// sits right after the text. `leftGap` is the padding before it. Returns the box around the text. Null when it did not spawn.
+void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_wrap::FLinearColor& tone, uint8_t justify,
+                     float maxW, float leftGap);
+
+struct CheckLine {
+    void* button = nullptr;   // what a click lands on (ue_wrap/engine/widget_click)
+    void* image = nullptr;    // what ui/native_screen_rows' SetCheck paints
+    void* label = nullptr;    // the label's TextBlock
+};
+// One check's line: [the game's checkbox picture, 32 px][label][(?) when `help` is set], at the left of the VerticalBox
+// `column`, `above` px under what is over it and `below` px over what follows. False when a widget did not spawn.
+bool AddCheckLine(void* column, const std::string& label, const std::string& help, bool on, float labelMaxW, float above,
+                  float below, CheckLine& out);
+// Such a line live or disabled: a disabled one takes no click and its label is drawn dim. False when a write failed.
+bool SetCheckEnabled(const CheckLine& line, bool enabled);
+
+// The framed band at the window's bottom, as the game's check row is: the inner frame over a column of lines, added into
+// `frame.column` after the owner's content. Returns that column, for the check lines. Null when a widget did not spawn.
+void* AddBottomBand(const Frame& frame);
 
 // What the owner's own lines are made of. A container that is not a button: it takes no hit itself, the widgets under it still do.
 void* Passive(void* container);

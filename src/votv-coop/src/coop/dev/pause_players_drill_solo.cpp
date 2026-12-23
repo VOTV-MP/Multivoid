@@ -1,5 +1,5 @@
-// coop/dev/pause_players_drill_solo.cpp -- the arms the host runs alone on the Players page: open, perf, stale, armtwice,
-// reconcile, resume, joinleave, clipboard, listed, highlight, ownmic and port. See coop/dev/pause_players_drill.h.
+// coop/dev/pause_players_drill_solo.cpp -- the arms the host runs alone on the Players page: open, perf, stale, armtwice_crem,
+// armkeep, reconcile, resume, joinleave, clipboard, listed, highlight, ownmic and port. See coop/dev/pause_players_drill.h.
 
 #include "pause_players_drill_detail.h"
 
@@ -27,7 +27,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <cwchar>
 #include <optional>
 #include <string>
@@ -161,7 +160,7 @@ Res StaleJudge() {
     return Res::Wait;
 }
 
-// ---- armtwice --------------------------------------------------------------------------------------------------------------
+// ---- the crematorium's two presses --------------------------------------------------------------------------------------
 
 Res PickCardOne() {
     const M::Entry* e = M::At(1);
@@ -176,32 +175,31 @@ Res PickCardOne() {
     return Res::Done;
 }
 
-// The two arming buttons: the step's argument is the band button's number, 5 for Ban or 3 for the crematorium.
-int ArmButton() { return Arg() ? std::atoi(Arg()) : -1; }
-const wchar_t* ArmedLabel() { return ArmButton() == 5 ? L"Confirm ban" : L"Confirm crematorium"; }
-const char* ArmName() { return ArmButton() == 5 ? "Ban" : "crematorium"; }
+// The arming button: the crematorium's number in the band, and what its label reads while armed.
+constexpr int kArmButton = 3;
+constexpr const wchar_t* kArmedLabel = L"Confirm crematorium";
 
-Res PressArm() { return Press(Dev::BandButton(ArmButton()), "the arming button"); }
+Res PressArm() { return Press(Dev::BandButton(kArmButton), "the arming button"); }
 
 // A first press only arms. The label reads armed, or else the press acted (the red) and the host's reply says so: the verdict is
 // the event, never a count.
 Res ArmFirstJudge() {
     if (g_replies != 0) {
-        FinishF(RV::Outcome::Fail, "the first %s press acted: the host answered it", ArmName());
+        Fail("the first crematorium press acted: the host answered it");
         return Res::Wait;
     }
-    return Dev::BandLabel(ArmButton()) == ArmedLabel() ? Res::Done : Res::Wait;
+    return Dev::BandLabel(kArmButton) == kArmedLabel ? Res::Done : Res::Wait;
 }
 
 // A ping change of the armed player's row, through the model's own entry, leaves the arm in place.
 Res ArmKeptJudge() {
     if (g_replies != 0) {
-        FinishF(RV::Outcome::Fail, "the %s answered before its second press", ArmName());
+        Fail("the crematorium answered before its second press");
         return Res::Wait;
     }
     Dev::TouchRow(M::PickedRank());
-    if (Dev::BandLabel(ArmButton()) != ArmedLabel()) {
-        FinishF(RV::Outcome::Fail, "a ping change of the picked row dropped the armed %s", ArmName());
+    if (Dev::BandLabel(kArmButton) != kArmedLabel) {
+        Fail("a ping change of the picked row dropped the armed crematorium");
         return Res::Wait;
     }
     return Res::Done;
@@ -210,11 +208,11 @@ Res ArmKeptJudge() {
 Res ArmSecondJudge() {
     if (g_replies == 0) return Res::Wait;
     if (g_reply.find("#" + std::to_string(g_picked)) == std::string::npos) {
-        FinishF(RV::Outcome::Fail, "the second %s press's reply does not name the picked player", ArmName());
+        Fail("the second crematorium press's reply does not name the picked player");
         return Res::Wait;
     }
-    FinishF(RV::Outcome::Pass, "the first %s press only armed and kept through a ping change, the second acted on the picked player",
-            ArmName());
+    Finish(RV::Outcome::Pass,
+           "the first crematorium press only armed and kept through a ping change, the second acted on the picked player");
     return Res::Wait;
 }
 
@@ -629,16 +627,11 @@ const Step kPerf[] = {PP_PRE, PP_OPENPAGE, {"the cost samples", &PerfJudge, kBou
 const Step kStale[] = {PP_PRE, PP_OPENPAGE,
     {"a card to take a press", &PickCard, kBoundMs}, {"the list to scroll", &ScrollAway, kBoundMs},
     {"the Kick button to take a press", &PressKick, kBoundMs}, {"the host's reply to Kick", &StaleJudge, kBoundMs}};
-const Step kArm[] = {PP_PRE, PP_OPENPAGE,
-    {"a card to take a press", &PickCardOne, kBoundMs}, {"the Ban button to take a press", &PressArm, kBoundMs, "5"},
-    {"the first press to arm", &ArmFirstJudge, kBoundMs, "5"}, {"the arm to survive a ping change", &ArmKeptJudge, kBoundMs, "5"},
-    {"the Ban button to take a second press", &PressArm, kBoundMs, "5"},
-    {"the host's reply to the second press", &ArmSecondJudge, kBoundMs, "5"}};
 const Step kArmCrem[] = {PP_PRE, PP_OPENPAGE,
-    {"a card to take a press", &PickCardOne, kBoundMs}, {"the crematorium button to take a press", &PressArm, kBoundMs, "3"},
-    {"the first press to arm", &ArmFirstJudge, kBoundMs, "3"}, {"the arm to survive a ping change", &ArmKeptJudge, kBoundMs, "3"},
-    {"the crematorium button to take a second press", &PressArm, kBoundMs, "3"},
-    {"the host's reply to the second press", &ArmSecondJudge, kBoundMs, "3"}};
+    {"a card to take a press", &PickCardOne, kBoundMs}, {"the crematorium button to take a press", &PressArm, kBoundMs},
+    {"the first press to arm", &ArmFirstJudge, kBoundMs}, {"the arm to survive a ping change", &ArmKeptJudge, kBoundMs},
+    {"the crematorium button to take a second press", &PressArm, kBoundMs},
+    {"the host's reply to the second press", &ArmSecondJudge, kBoundMs}};
 const Step kReconcile[] = {PP_PRE, PP_OPENPAGE,
     {"the Settings button to take a press", &PressSettings, kBoundMs}, {"the switcher to leave the page", &WaitOffPage, kBoundMs},
     {"the Settings screen's Back to take a press", &PressSettingsBack, kBoundMs},
@@ -671,9 +664,10 @@ struct Arm {
     size_t count;
 };
 #define ARM(n, a) {n, a, sizeof(a) / sizeof(a[0])}
-// armkeep is armtwice's script: its red re-adds the drop of an arm at a change of the picked row, which only the ping step sees.
-const Arm kArms[] = {ARM("open", kOpen), ARM("perf", kPerf), ARM("stale", kStale), ARM("armtwice", kArm), ARM("armkeep", kArm),
-                     ARM("armtwice_crem", kArmCrem),
+// armkeep is the crematorium's script: its red re-adds the drop of the arm at a change of the picked row, which only the ping
+// step sees.
+const Arm kArms[] = {ARM("open", kOpen), ARM("perf", kPerf), ARM("stale", kStale), ARM("armtwice_crem", kArmCrem),
+                     ARM("armkeep", kArmCrem),
                      ARM("reconcile", kReconcile), ARM("resume", kResume), ARM("joinleave", kJoinLeave),
                      ARM("clipboard", kClipboard), ARM("listed", kListed), ARM("highlight", kHighlight), ARM("ownmic", kOwnMic),
                      ARM("port", kPort)};

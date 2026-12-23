@@ -190,6 +190,10 @@ inline constexpr int32_t kFooterBtnPx = 12;
 
 void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fontSize);
 
+// The look of a destructive button: a flat dark red body (the chrome tinted by its background colour) with its label in
+// Bad(). Before or after the button is shown.
+void TintDanger(void* button);
+
 // A button of a fixed size in a HorizontalBox: a SizeBox of widthPx x heightPx (0 leaves that axis to the content) holding
 // BuildButton's button stretched to fill it, attached to `hbox` left-aligned and vertically centred. Returns the button; the
 // SizeBox is its parent, for a caller that sets the outer slot (`outBox`). Null if a widget did not spawn.

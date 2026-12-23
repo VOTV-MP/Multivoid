@@ -97,6 +97,11 @@ AddressState AddressStateOf(int slot);
 // The record of `id` in seen_players, by the address BanOffline would take; None for an id with no record. Any thread.
 AddressState AddressStateOfRecord(const char* id);
 
+// The id the identity proof established for player `playerNo` in `slot`, read by the generation that row was born from:
+// the word a command line names that player with, seated or not. Empty when the seat has changed hands, nothing is proved
+// yet, or no hosted session runs. Game thread.
+std::string ProvedIdOf(int slot, uint16_t playerNo);
+
 // Disconnect the captured player; `reason` rides the close (null/empty reads kKickDefaultReason).
 // Gone when the target has since left or been replaced -- see the token note above.
 ModResult KickPlayer(const PlayerToken& token, const char* reason);

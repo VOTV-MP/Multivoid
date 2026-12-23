@@ -753,11 +753,11 @@ msgstr ""
 msgid "Already starting..."
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
 msgid "Also refuse their address"
 msgstr ""
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr ""
 
@@ -853,7 +853,7 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -865,8 +865,21 @@ msgstr ""
 msgid "Bad food is thrown to you; do not eat it."
 msgstr ""
 
+#: src/ui/ban_window.cpp
+msgid "Ban"
+msgstr ""
+
+#: src/ui/ban_window.cpp
+#, c-format
+msgid "Ban %s?"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Ban player"
+msgstr ""
+
+#: src/ui/ban_window.cpp
+msgid "Ban this player?"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
@@ -1042,10 +1055,6 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Complete now"
-msgstr ""
-
-#: src/ui/pause_players/pause_players_band.cpp
-msgid "Confirm ban"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
@@ -2349,6 +2358,10 @@ msgstr ""
 msgid "Reason"
 msgstr ""
 
+#: src/ui/ban_window.cpp
+msgid "Reason (optional)"
+msgstr ""
+
 #: src/ui/join_cover.cpp
 msgid "Receiving the host's changes..."
 msgstr ""
@@ -2631,6 +2644,10 @@ msgstr ""
 #: src/ui/server_browser_native.cpp
 #, c-format
 msgid "Showing the %s server list."
+msgstr ""
+
+#: src/ui/ban_window.cpp
+msgid "Shown to them and in the Banned list."
 msgstr ""
 
 #: src/ui/server_browser_filter.cpp
@@ -3426,6 +3443,10 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr ""
 
+#: src/ui/ban_window.cpp
+msgid "Their address is not known here, so only their player id is refused."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Their voice, for you"
 msgstr ""
@@ -3441,6 +3462,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "They are not tested in co-op."
+msgstr ""
+
+#: src/ui/ban_window.cpp
+msgid "They are refused whenever they come back, until you unban them."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp

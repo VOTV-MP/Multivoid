@@ -12,6 +12,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_widget.h"   // SetTextBlockColorDispatch
 #include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_values.h"
@@ -524,6 +525,12 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
         U::SetSlotAlign(s, P::off::UHorizontalBoxSlot_HAlign,
                         P::off::UHorizontalBoxSlot_VAlign, kCenter, kCenter);
     return b;
+}
+
+void TintDanger(void* button) {
+    const ue_wrap::FLinearColor body = Srgb(0xA0, 0x00, 0x00);
+    U::CallOneValue(button, L"Button", L"SetBackgroundColor", &body, sizeof(body));
+    if (void* text = U::ChildAt(button, 0)) ue_wrap::engine::SetTextBlockColorDispatch(text, Bad());
 }
 
 void* BuildSizedButton(void* hbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float widthPx, float heightPx,

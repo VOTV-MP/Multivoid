@@ -815,12 +815,12 @@ msgstr "已在其中"
 msgid "Already starting..."
 msgstr "正在启动..."
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuse their address"
 msgstr "同时拒绝其地址"
 
-#: src/ui/admin_panel.cpp
+#: src/ui/admin_panel.cpp src/ui/ban_window.cpp
 #, fuzzy
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr "同时拒绝从同一地址连接的任何人——共用路由器或网络提供商地址的人也会被拒绝。这只对未经中继的玩家有效；经中继的玩家只按身份拒绝。"
@@ -940,7 +940,7 @@ msgstr "请将它附到你在 GitHub 上的问题中。"
 msgid "Automatic"
 msgstr "自动"
 
-#: src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -955,10 +955,25 @@ msgstr "底框"
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "有坏食物扔给你；别吃。"
 
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Ban"
+msgstr "封禁"
+
+#: src/ui/ban_window.cpp
+#, fuzzy, c-format
+msgid "Ban %s?"
+msgstr "封禁 %s？"
+
 #: src/ui/admin_panel.cpp
 #, fuzzy
 msgid "Ban player"
 msgstr "封禁玩家"
+
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Ban this player?"
+msgstr "封禁这名玩家？"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
@@ -1175,11 +1190,6 @@ msgstr "名字颜色"
 #, fuzzy
 msgid "Complete now"
 msgstr "立即完成"
-
-#: src/ui/pause_players/pause_players_band.cpp
-#, fuzzy
-msgid "Confirm ban"
-msgstr "确认封禁"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy
@@ -2797,6 +2807,11 @@ msgstr "雨、雾和其他天气在 事件 > 天气 里。"
 msgid "Reason"
 msgstr "原因"
 
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Reason (optional)"
+msgstr "原因（可选）"
+
 #: src/ui/join_cover.cpp
 #, fuzzy
 msgid "Receiving the host's changes..."
@@ -3143,6 +3158,11 @@ msgstr "显示 %2$d 个中的 %1$d 个；请缩小搜索范围"
 #, fuzzy, c-format
 msgid "Showing the %s server list."
 msgstr "正在显示 %s 服务器列表。"
+
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Shown to them and in the Banned list."
+msgstr "会显示给该玩家，也会显示在封禁列表中。"
 
 #: src/ui/server_browser_filter.cpp
 #, fuzzy
@@ -4132,6 +4152,11 @@ msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。
 msgid "The world clock is not available yet -- enter a world."
 msgstr "世界时钟暂不可用 —— 请先进入世界。"
 
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "Their address is not known here, so only their player id is refused."
+msgstr "这里不知道该玩家的地址，因此只拒绝其玩家 ID。"
+
 #: src/ui/pause_players/pause_players_details.cpp
 #, fuzzy
 msgid "Their voice, for you"
@@ -4151,6 +4176,11 @@ msgstr "这些是房主自己的文件。最多接收 %1$llu 张图片，每张�
 #, fuzzy
 msgid "They are not tested in co-op."
 msgstr "它们未在联机中测试过。"
+
+#: src/ui/ban_window.cpp
+#, fuzzy
+msgid "They are refused whenever they come back, until you unban them."
+msgstr "在你解除封禁之前，该玩家每次回来都会被拒绝。"
 
 #: src/ui/game_build_dialog.cpp
 #, fuzzy, c-format

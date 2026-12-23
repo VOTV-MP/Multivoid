@@ -18,11 +18,8 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/size_box_limits.h"
 #include "ue_wrap/engine/umg_build.h"
-#include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/engine/widget_click.h"
 
 #include <windows.h>
@@ -42,46 +39,23 @@ namespace NR = ui::native_screen_rows;
 namespace SF = ui::native_surface;
 namespace WF = ui::native_window_frame;
 namespace U  = ue_wrap::umg;
-namespace E  = ue_wrap::engine;
 namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 namespace GT = ue_wrap::game_thread;
 
+using WF::kBodyMarginPx;
 using WF::kBodyPx;
 using WF::kButtonGapPx;
-using WF::kFrameInsetPx;
-using WF::kMarkGapPx;
+using WF::kCheckGapPx;
 using WF::kEndPx;
-using WF::kMarkWidthPx;
 using WF::AddHelpMark;
-using WF::CenterSlot;
 using WF::Face;
-using WF::FillImage;
 using WF::Inert;
 using WF::Passive;
 
 constexpr float kBodyCapPx = 400.f;    // the message scrolls past this height
-constexpr float kBodyMarginPx = 6.f;   // the message's margin
-constexpr float kBarGapPx = 8.f;       // between the checks above and the bar
-constexpr float kBarEdgePx = 4.f;      // the bar's inset from the window's bottom edge (left and right come from the column)
-constexpr float kBarPadPx = 9.f;       // above the bar's first line and below its last: 50 around the 32 px picture
-constexpr float kCheckLeftPx = 7.f;    // a check line's left edge past the body's inset (the game's checkbox sits at x 11)
-constexpr float kCheckGapPx = 8.f;     // above each check line, and between a check's parts
-// What a check line gives up of the window's width, so its label's width is the room that is left: the column's two insets, the
-// line's left edge, the picture, the gap before the label, the gap before the (?), the (?) and the right margin (99).
-constexpr float kChecksReservePx = 2.f * kFrameInsetPx + kCheckLeftPx + NR::kCheckPx + kCheckGapPx + kMarkGapPx + kMarkWidthPx +
-                                   kBodyMarginPx;
-constexpr int32_t kLabelPx = 16;
-
-// Attention's own colour, linear as authored: the check label.
-const ue_wrap::FLinearColor kCheckLabelTone{1.f, 0.5f, 0.f, 1.f};
 
 std::wstring W(const std::string& s) { return coop::text::FromUtf8Lossy(s.c_str()); }
-
-struct CheckParts {
-    void* button = nullptr;
-    void* image = nullptr;
-};
 
 struct Shown {
     Spec spec;
@@ -90,7 +64,7 @@ struct Shown {
     std::vector<size_t> specIndex;     // buttons[k] answers spec.buttons[specIndex[k]]
     uint32_t appearedMs = 0;         // GetTickCount() right after the surface showed this dialog instance
     bool warnedEarly = false;        // the early-click line was said for this instance
-    std::vector<CheckParts> checks;  // checks[k] is spec.checks[k], drawn in the bar or not
+    std::vector<WF::CheckLine> checks;  // checks[k] is spec.checks[k], drawn in the bar or not
     void* window = nullptr;          // the window's fill image: what takes the pointer inside the window
     SF::Handle surface;
 };
@@ -194,7 +168,7 @@ void OnKey(SF::Key key) {
 
 void UnbindAll() {
     for (void* b : g_cur.buttons) WC::Unbind(b);
-    for (const CheckParts& c : g_cur.checks) WC::Unbind(c.button);
+    for (const WF::CheckLine& c : g_cur.checks) WC::Unbind(c.button);
 }
 
 // The dialog's pieces taken away, with no handler run.
@@ -228,43 +202,6 @@ void OnSurfaceReleased() {
 
 void* Spawn(const wchar_t* cls, void* outer) { return NS::Spawn(cls, outer); }
 
-// A text in `hbox` that takes the room of its content (an Auto slot) and wraps at `maxW`, so what sits after it in the row
-// sits right after the text. `leftGap` is the padding before it. Null when it did not spawn.
-void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_wrap::FLinearColor& tone, uint8_t justify,
-                     float maxW, float leftGap) {
-    void* box = Spawn(L"SizeBox", hbox);
-    void* t = box ? Spawn(P::name::TextBlockClass, box) : nullptr;
-    if (!box || !t) return nullptr;
-    U::StyleTextBlock(t, px, tone, justify);
-    Face(t);
-    E::SetWidgetText(t, W(text).c_str());
-    U::SetAutoWrapText(t, true);
-    U::SetSizeBoxMaxWidth(box, maxW);
-    U::SetContent(box, t);
-    void* slot = NS::AddHFill(hbox, box, 0.f, NS::kLeft, NS::kCenter);
-    NS::SetSlotPadding(slot, P::off::UHorizontalBoxSlot_Padding, leftGap, 0.f, 0.f, 0.f);
-    Inert(box);
-    return box;
-}
-
-// One check's line: [the game's checkbox picture, 32 px][label][(?)], at the left of `col`, `above` px under what is over it
-// and `below` px over what follows. False when a widget did not spawn.
-bool BuildCheck(void* col, const Check& check, float labelMaxW, float above, float below, CheckParts& out) {
-    void* hb = Spawn(L"HorizontalBox", col);
-    if (!hb) return false;
-    void* vslot = NS::AddVFill(col, hb, 0.f, NS::kLeft, NS::kTop);
-    NS::SetSlotPadding(vslot, P::off::UVerticalBoxSlot_Padding, kCheckLeftPx, above, kBodyMarginPx, below);
-    Passive(hb);
-    NR::Row row;
-    row.controls = hb;
-    out.button = NR::BuildCheckButton(row, &out.image);
-    if (!out.button) return false;
-    NR::SetCheck(out.image, check.on);
-    if (!AddWrappedText(hb, check.label, kLabelPx, kCheckLabelTone, NS::kJustLeft, labelMaxW, kCheckGapPx)) return false;
-    if (!check.help.empty() && !AddHelpMark(hb, check.help)) return false;
-    return true;
-}
-
 bool Build(Shown& out) {
     const Spec& spec = out.spec;
     WF::Spec fs;
@@ -296,7 +233,7 @@ bool Build(Shown& out) {
     NS::SetSlotPadding(capSlot, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, plainChecks == 0 && !anyBar ? kEndPx : 0.f);
     Passive(cap);    // the scroll box itself stays Visible: it takes the wheel when the message is taller than the cap
     Passive(lines);
-    const float labelMaxW = static_cast<float>(spec.width) - kChecksReservePx;   // a text's widest: the (?) and margins stay free
+    const float labelMaxW = WF::WrapWidth(spec.width);
     for (size_t i = 0; i < spec.body.size(); ++i) {
         const Line& line = spec.body[i];
         const ue_wrap::FLinearColor tone = line.tone == Tone::Body ? NS::Text() : NS::Dim();
@@ -315,7 +252,7 @@ bool Build(Shown& out) {
             if (!hb) return false;
             slot = NS::AddVFill(lines, hb, 0.f, NS::kLeft, NS::kTop);
             Passive(hb);
-            if (!AddWrappedText(hb, line.text, kBodyPx, tone, NS::kJustLeft, labelMaxW, 0.f)) return false;
+            if (!WF::AddWrappedText(hb, line.text, kBodyPx, tone, NS::kJustLeft, labelMaxW, 0.f)) return false;
             if (!AddHelpMark(hb, line.help)) return false;
         }
         // The body's margin above the first line, a gap where the tone changes; lines of one tone sit together.
@@ -326,32 +263,24 @@ bool Build(Shown& out) {
     }
     // The checks: lines under the message, outside the scroll box so they stay in view; the last of those ends kEndPx over the
     // window's edge when no bar follows. A check with `bar` is drawn after them (checks[k] still follows spec.checks[k]).
-    out.checks.assign(spec.checks.size(), CheckParts{});
+    out.checks.assign(spec.checks.size(), WF::CheckLine{});
+    const auto addCheck = [&](void* into, size_t k, float above, float below) {
+        const Check& check = spec.checks[k];
+        return WF::AddCheckLine(into, check.label, check.help, check.on, labelMaxW, above, below, out.checks[k]);
+    };
     size_t drawn = 0;
     for (size_t k = 0; k < spec.checks.size(); ++k) {
         if (spec.checks[k].bar) continue;
         const bool last = ++drawn == plainChecks;
-        if (!BuildCheck(col, spec.checks[k], labelMaxW, kCheckGapPx, last && !anyBar ? kEndPx : 0.f, out.checks[k])) return false;
+        if (!addCheck(col, k, kCheckGapPx, last && !anyBar ? kEndPx : 0.f)) return false;
     }
     if (anyBar) {
-        // The bar: the inner frame over a column of its lines, inset 4 from the window's left, right and bottom edges, kBarPadPx
-        // above the first line and below the last. The frame is Inert; the lines are what takes the pointer.
-        void* bar = Spawn(L"Overlay", col);
-        if (!bar) return false;
-        NS::SetSlotPadding(NS::AddVFill(col, bar, 0.f, NS::kFill, NS::kTop), P::off::UVerticalBoxSlot_Padding, 0.f,
-                           kBarGapPx, 0.f, kBarEdgePx);
-        Passive(bar);
-        if (frame.haveArt) FillImage(bar, frame.art.border, NS::Border());
-        void* barLines = Spawn(L"VerticalBox", bar);
+        void* const barLines = WF::AddBottomBand(frame);
         if (!barLines) return false;
-        U::AddChild(bar, barLines);
-        Passive(barLines);
-        CenterSlot(barLines, NS::kFill, NS::kCenter);
-        NS::SetSlotPadding(NS::SlotOf(barLines), P::off::UOverlaySlot_Padding, 0.f, kBarPadPx, 0.f, kBarPadPx);
         bool first = true;
         for (size_t k = 0; k < spec.checks.size(); ++k) {
             if (!spec.checks[k].bar) continue;
-            if (!BuildCheck(barLines, spec.checks[k], labelMaxW, first ? 0.f : kCheckGapPx, 0.f, out.checks[k])) return false;
+            if (!addCheck(barLines, k, first ? 0.f : kCheckGapPx, 0.f)) return false;
             first = false;
         }
     }
@@ -400,7 +329,7 @@ void Pump() {
         bool bound = true;
         for (void* b : s.buttons)
             bound = WC::BindClicked(b, &OnClicked) && bound;
-        for (const CheckParts& c : s.checks) bound = WC::BindClicked(c.button, &OnClicked) && bound;
+        for (const WF::CheckLine& c : s.checks) bound = WC::BindClicked(c.button, &OnClicked) && bound;
         if (!bound) UE_LOGE("native_dialog: a button of '%s' could not be bound -- only the keys answer it, and its checks do not flip",
                             s.spec.tag.c_str());
         g_cur = std::move(s);

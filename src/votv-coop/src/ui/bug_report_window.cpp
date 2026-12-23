@@ -22,7 +22,6 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_widget.h"
-#include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 
 #include <cstdint>
@@ -42,7 +41,6 @@ namespace NS = ui::native_screen;
 namespace P  = ue_wrap::profile;
 namespace SF = ui::native_surface;
 namespace TF = ui::native_text_field;
-namespace U  = ue_wrap::umg;
 namespace WC = ue_wrap::widget_click;
 namespace WF = ui::native_window_frame;
 
@@ -250,13 +248,7 @@ void Pad(void* widget, float above) {
 }
 
 void* Line(void* column, const std::string& utf8, const ue_wrap::FLinearColor& colour, float above) {
-    void* const text = NS::AddText(column, Wide(utf8).c_str(), WF::kBodyPx, colour, NS::kJustLeft, 0.f);
-    if (!text) return nullptr;
-    WF::Face(text);
-    WF::Inert(text);
-    U::SetAutoWrapText(text, true);
-    Pad(text, above);
-    return text;
+    return WF::AddTextLine(column, utf8, colour, kSidePx, above);
 }
 
 // A field's name over the field; `height` 0 is a box of one line.

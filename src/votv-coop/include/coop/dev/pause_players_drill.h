@@ -14,8 +14,8 @@
 //   open       enterPause fired once; the page built with every delegate bound; the menu's resume closed it
 //   perf       100 synthetic rows: at most ten card widgets live; the cost of a row change and of a scroll step
 //   stale      a card is picked, the list scrolled, Kick pressed: the host's reply names the picked player
-//   armtwice   the first Ban press arms, survives a ping change of the row and the host says nothing; the second acts
-//              (armtwice_crem: the same for the crematorium; armkeep is armtwice's script, its red drops the arm at the ping change)
+//   armtwice_crem  the first crematorium press arms, survives a ping change of the row and the host says nothing; the second
+//              acts (armkeep is the same script, its red drops the arm at the ping change)
 //   reconcile  Players, the game's Settings, its Back, Players shows the page
 //   resume     the menu's resume with the page up closes it and drops the pick; the next open starts clean
 //   joinleave  synthetic rows joining and leaving move the count line and drop the pick; `listed`: the toggle hides and re-lists the game

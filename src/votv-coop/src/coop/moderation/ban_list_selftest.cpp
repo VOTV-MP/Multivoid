@@ -183,6 +183,16 @@ bool RunSelftest() {
               "no address, an unspecified one and loopback are None");
     }
 
+    // 11. A reason is cut to its byte cap on a code point: 60 Cyrillic letters are 120 bytes, and 47 of them fit.
+    {
+        std::string long_;
+        for (int i = 0; i < 60; ++i) long_ += "\xD0\xB1";
+        const std::string cut = CutReason(long_);
+        check(cut.size() == 94 && long_.compare(0, cut.size(), cut) == 0, "a Cyrillic reason is cut to 47 whole letters");
+        check(CutReason(std::string(120, 'a')).size() == kReasonMaxBytes && CutReason("short") == "short",
+              "an ASCII reason is cut to the cap and a short one is left alone");
+    }
+
     if (pass == total) {
         UE_LOGI("ban_list selftest: ALL PASS (%d checks)", total);
         return true;

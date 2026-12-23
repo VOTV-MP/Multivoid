@@ -2,15 +2,15 @@
 // (coop/dev/pause_players_drill.h). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice|armtwice_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
+CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
     "Drill of the pause menu's Players page, in a session, with drill_cursor on and "
     "menu_autoload into a fresh world: it opens the pause menu as the player does, presses the Players button and the page's "
     "buttons with posted mouse messages and judges each arm on the event it names. Verdict lines `rig: VERDICT "
     "pause-players-<arm> PASS|FAIL|INVALID`. 'open': enterPause fired once, the page built with every delegate bound, the "
     "pause menu's resume closed it (one resume). 'perf': 100 synthetic rows, at most ten card widgets live, then the "
     "apply and scroll cost over 3000 samples that changed something, against 250 us and 1000 us at p99. 'stale': a card is picked, the list scrolled, Kick pressed: the host's reply "
-    "names the picked player. 'armtwice': the first Ban press arms, survives a ping change of the row and the host answers nothing, the second acts; "
-    "'armtwice_crem' the same for the crematorium; 'armkeep' is armtwice's script, its red drops the arm at the ping change. "
+    "names the picked player. 'armtwice_crem': the first crematorium press arms, survives a ping change of the row and the host answers nothing, "
+    "the second acts; 'armkeep' is the same script, its red drops the arm at the ping change. "
     "'reconcile': Players, the game's Settings, its Back, Players shows the page. 'resume': the pause menu's resume with the page up "
     "runs the close work and the next open starts clean. 'joinleave': synthetic rows joining and leaving move the count line and "
     "the pick. 'clipboard': Copy of a stored test code is read back from the clipboard with the history and cloud "
@@ -30,7 +30,7 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "nothing; 'rightsaid' is its script with a red that leaves the page the command's own reply). The "
     "client's arms start at `rig: READY joined`. Each '<arm>_red' "
     "(developer red arm, never set) switches off the one production path that arm tests and expects FAIL: the pool "
-    "keeps a card per row, the band resolves by the window's first row, one Ban press acts, the reconcile is skipped, "
+    "keeps a card per row, the band resolves by the window's first row, the reconcile is skipped, "
     "the resume hook is skipped, a join does not re-rank, Copy writes nothing, the toggle writes nothing, the tint is "
     "not copied, the own card leaves the missing microphone out, the client's receiver skips the refill, a ping change drops an armed button, the crematorium's first press acts, the volume row's value box is left as the game's row shows it, a rebind writes the volume, the page's bits observer is skipped, the "
     "session end skips the hand-back, the menu drops are skipped, the port line is never drawn. Writes nothing.")

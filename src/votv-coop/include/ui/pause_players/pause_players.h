@@ -54,12 +54,12 @@ void* ButtonNow();                   // [dev] the injected button, null before t
 void FollowHelpBlink(void* menu);    // the pause ticker's tick has run: the label takes Help & Info's colour if it moved
 void HighlightRead(void* menu, dev::HighlightView& out);   // [dev] the four colours as the widgets hold them
 
-// ui/pause_players/pause_players_band.cpp: the action buttons under the list, the Ban and crematorium arms, the reply line.
+// ui/pause_players/pause_players_band.cpp: the action buttons under the list, the crematorium's arm, the reply line.
 bool BuildBand(void* column, void* donorBtn);
 bool BuildReplyLine(void* column);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
-void BandClearArms();         // a Ban or crematorium arm is dropped (another press, or the pick changed)
-void BandClose();             // the close work: arms off, the reply line empty
+void BandClearArms();         // the crematorium's arm is dropped (another press, or the pick changed)
+void BandClose();             // the close work: the arm off, the reply line empty
 void ShowReply(const std::wstring& text);   // the reply line reads `text`
 std::wstring ReplyNow();      // [dev] the reply line as the widget holds it
 void ForgetBand();

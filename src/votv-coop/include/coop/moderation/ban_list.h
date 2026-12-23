@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // Divergences from MTA's CBanManager.cpp (reference/mtasa-blue/Server/mods/deathmatch/logic/):
@@ -35,6 +36,11 @@
 //    answers the first.
 namespace coop::ban_list {
 
+// A reason is at most this many BYTES of UTF-8, so a text in a wider script holds fewer characters.
+inline constexpr size_t kReasonMaxBytes = 95;
+// `reason` cut to kReasonMaxBytes on a code point: what a field that takes a reason holds its text to.
+inline std::string CutReason(std::string reason) { return coop::text::CapUtf8Bytes(std::move(reason), kReasonMaxBytes); }
+
 // Plain-data record for UI consumption (the F1 Administration panel's Banned section renders
 // copies on the render thread). `id` is the proved player id (32 lower-case hex); `nick` the last
 // name seen, for the admin only; `address` the enforced address, empty when none was enforceable.
@@ -42,7 +48,7 @@ struct Entry {
     char      id[33]     = {};
     char      nick[coop::text::kNickBufBytes] = {};
     char      address[64] = {};
-    char      reason[96] = {};
+    char      reason[kReasonMaxBytes + 1] = {};
     long long bannedUnix = 0;
 };
 

@@ -682,8 +682,18 @@ msgstr "[[Backdrop]]"
 msgid "Bad food is thrown to you; do not eat it."
 msgstr "[[Bad food is thrown to you; do not eat it.]]"
 
+msgid "Ban"
+msgstr "[[Ban]]"
+
+#, c-format
+msgid "Ban %s?"
+msgstr "[[Ban %s?]]"
+
 msgid "Ban player"
 msgstr "[[Ban player]]"
+
+msgid "Ban this player?"
+msgstr "[[Ban this player?]]"
 
 msgid "Ban..."
 msgstr "[[Ban...]]"
@@ -820,9 +830,6 @@ msgstr "[[Colour of names]]"
 
 msgid "Complete now"
 msgstr "[[Complete now]]"
-
-msgid "Confirm ban"
-msgstr "[[Confirm ban]]"
 
 msgid "Confirm crematorium"
 msgstr "[[Confirm crematorium]]"
@@ -1815,6 +1822,9 @@ msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
 msgid "Reason"
 msgstr "[[Reason]]"
 
+msgid "Reason (optional)"
+msgstr "[[Reason (optional)]]"
+
 msgid "Receiving the host's changes..."
 msgstr "[[Receiving the host's changes...]]"
 
@@ -2029,6 +2039,9 @@ msgstr "[[Showing %1$d of %2$d; refine the search]]"
 #, c-format
 msgid "Showing the %s server list."
 msgstr "[[Showing the %s server list.]]"
+
+msgid "Shown to them and in the Banned list."
+msgstr "[[Shown to them and in the Banned list.]]"
 
 msgid "Shows servers that ask for a password."
 msgstr "[[Shows servers that ask for a password.]]"
@@ -2627,6 +2640,9 @@ msgstr "[[The volume and the mute are yours alone: %s and the others hear no cha
 msgid "The world clock is not available yet -- enter a world."
 msgstr "[[The world clock is not available yet -- enter a world.]]"
 
+msgid "Their address is not known here, so only their player id is refused."
+msgstr "[[Their address is not known here, so only their player id is refused.]]"
+
 msgid "Their voice, for you"
 msgstr "[[Their voice, for you]]"
 
@@ -2639,6 +2655,9 @@ msgstr "[[These are the host's own files. At most %1$llu pictures are taken, eac
 
 msgid "They are not tested in co-op."
 msgstr "[[They are not tested in co-op.]]"
+
+msgid "They are refused whenever they come back, until you unban them."
+msgstr "[[They are refused whenever they come back, until you unban them.]]"
 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."

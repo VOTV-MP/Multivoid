@@ -246,9 +246,9 @@ The Players page is where the roster is read and acted on: the pause menu's own 
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
 number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow
 (teleport to, bring here, kick, ban, and for the host restore vitals and cremate); a button never acts on the viewer's own
-row, and the two that cannot be undone, ban and cremate, take a second press. Each acts through the same command line a typed
-command would (`tp #<n>`, `tphere #<n>`, `kick #<n>`, `banid #<n>`, `cremate #<n>`), and the host's reply shows under the
-buttons. Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
+row. Ban opens a window that asks before it acts: a reason, and whether the player's address is refused too
+(`ui/ban_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would
+(`tp #<n>`, `tphere #<n>`, `kick #<n>`, `ban` or `banid`, `cremate #<n>`), and the host's reply shows under the buttons. Another player's volume and a mute for you alone are on the details. The host also sees the join code, masked, with
 Show, Copy and New code, and a switch for whether the game is listed `[?]`. While the game listens on a port (Open port,
 or Automatic fallen back to hosting by address) the host also reads the port to open, with a Copy that puts the number
 alone on the clipboard and, unlike the code's, leaves it there `[?]`.
