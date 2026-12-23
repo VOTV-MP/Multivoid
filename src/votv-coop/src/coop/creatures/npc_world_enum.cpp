@@ -158,7 +158,9 @@ struct ExSpawnSource {
 };
 // The sixth week's flyovers are mirrored with a lane for what their actor pose does not carry (coop/world/flyover_sync).
 constexpr const wchar_t* kEventerOutputs[] = {L"ventCrawler_C",     L"superEgger_C",     L"morningUfo_C", L"rozitBorg_C",
-                                              L"ufoDropper_body_C", L"ufoDropper_car_C", nullptr};
+                                              L"ufoDropper_body_C", L"ufoDropper_car_C", L"ufoDropper_tank_C", nullptr};
+// The tank saucer's crate (firetankDeploy_C, the host's alone) opens on landing and mints the firetank; its box parts ride the prop lane.
+constexpr const wchar_t* kTankCrateOutputs[] = {L"firetank_C", nullptr};
 // The lantern prank's notepad mints the Ariral that bashes the door (a follower child) when it is used, on the host.
 constexpr const wchar_t* kBusterNoteOutputs[] = {L"arirSlapper_C", nullptr};
 // The gamemode mints many classes besides these, and most of its other spawners are not refused on a client yet,
@@ -206,6 +208,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_coingun_C",          nullptr},          // the sell gun's coin mint
     {L"jellyfishPath_C",         nullptr},          // the space jellyfish's seven (world-actor lane)
     {L"trigger_eventer_C",       kEventerOutputs},  // the scheduler's dispatcher
+    {L"firetankDeploy_C",        kTankCrateOutputs},  // graystank: the crate the saucer drops
     {L"mainGamemode_C",          kGamemodeOutputs}, // the night roll's Octa or egg, the spawn menu's Octa, the UFOs
     {L"grayEventController_C",   nullptr},          // graysforest: spawn() mints the grayTest_C pack
     {L"superEgger_C",            nullptr},          // eggvasion: spwn() mints the eg_C children
