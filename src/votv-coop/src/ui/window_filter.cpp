@@ -61,8 +61,14 @@ bool EventKeysOff() {
     return on;
 }
 
-// A press of a user-bound event key is taken when no overlay surface captures input, the chat's typing bar is down and the
-// game does not own text input; its auto-repeats are taken too and fire nothing. Only the press is recorded here; the event
+// Developer red arm: the filter does not ask whether a window or dialog of ours is up for the drill's posted event key.
+bool EventModalCheckOff() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::event_bind_modal_check_off);
+    return on;
+}
+
+// A press of a user-bound event key is taken when no overlay surface captures input, no window or dialog of ours is up,
+// the chat's typing bar is down and the game does not own text input; its auto-repeats are taken too and fire nothing. Only the press is recorded here; the event
 // fires from a task posted to the game thread (ui/cheat_event_binds.h). It draws nothing, so whether the overlay came up is
 // not asked. The cheap question first: with no bound key live, nothing after it is asked. A drill's posted key is
 // counted.
@@ -73,6 +79,7 @@ bool TakeEventKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     const auto vk = static_cast<uint16_t>(wParam);
     const bool drill = vk != 0 && binds::DrillPost() == vk;
     const bool taken = !(drill && EventKeysOff()) && binds::EventBindsLive() && !ui::imgui_overlay::HoldsInput() &&
+                       ((drill && EventModalCheckOff()) || !ui::native_surface::ModalShown()) &&
                        !ui::chat_bar::IsOpen() && !ui::pause_menu_state::IsPauseMenuOpen() &&
                        (drill ? owner::KeyFreeOfTextOwner(vk) : owner::MayTakeKey(vk)) &&
                        binds::TryTriggerEventBind(vk, (lParam & kWasDown) != 0);

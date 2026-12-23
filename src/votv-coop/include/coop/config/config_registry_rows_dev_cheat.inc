@@ -35,6 +35,10 @@ CFG_FLAG(event_bind_direct_fire, "event_bind_direct_fire", "dev", false, "VOTVCO
 CFG_FLAG(event_bind_window_off, "event_bind_window_off", "dev", false, "VOTVCOOP_EVENT_BIND_WINDOW_OFF",
     "Developer red arm: never set (HOST). 1 makes the window filter let the key the cheat drill posts go by, so that "
     "press in the game's window fires nothing and the drill's keybind arm must FAIL on the host.")
+CFG_FLAG(event_bind_modal_check_off, "event_bind_modal_check_off", "dev", false, "VOTVCOOP_EVENT_BIND_MODAL_CHECK_OFF",
+    "Developer red arm: never set (HOST). 1 makes the window filter not ask whether a window or dialog of ours is up for "
+    "the key the cheat drill posts, so that press fires the bound event behind it and the drill's keybind arm must FAIL on "
+    "the host.")
 CFG_FLAG(event_bind_open_check_off, "event_bind_open_check_off", "dev", false, "VOTVCOOP_EVENT_BIND_OPEN_CHECK_OFF",
     "Developer red arm: never set (BOTH peers). 1 makes a client's press of a key bound to an event skip the question of "
     "whether a player is offered that event, so a key bound to a story event is taken and its request sent to the host, "

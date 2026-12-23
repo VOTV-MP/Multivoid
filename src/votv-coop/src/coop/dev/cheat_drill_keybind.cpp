@@ -4,11 +4,13 @@
 //   * a key the game binds itself (E) and one of Multivoid's own (T) are refused, each naming what the key does;
 //   * a dangerous event is bound only with Ctrl held;
 //   * a free key (F8) is bound, and its press fires the event once, on the game thread. The host then posts the key to the
-//     game window: the window filter (ui/window_filter) takes it and it fires the event once more;
+//     game window: the window filter (ui/window_filter) takes it and it fires the event once more. It opens a dialog of
+//     ours and posts the key again: the filter must not take it;
 //   * the client's press of a Safe event is run by the host (answered Ok); its key for a story event is not taken.
 // The host judges by its own counts, the client by what it was answered. The red arms, dev rows on BOTH peers, each of which
 // must FAIL: event_bind_conflict_check_off binds E, event_bind_direct_fire fires in the thread that recorded the press,
-// event_bind_open_check_off lets the client's story key through; and on the host event_bind_window_off lets the posted key by.
+// event_bind_open_check_off lets the client's story key through; and on the host event_bind_window_off lets the posted key by
+// and event_bind_modal_check_off takes the posted key with the dialog up.
 
 #include "cheat_drill_shared.h"
 
@@ -23,6 +25,8 @@
 #include "ue_wrap/engine/input_settings.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/imgui_overlay.h"
+#include "ui/native_dialog.h"
+#include "ui/native_surface.h"
 #include "ui/pause_menu_state.h"
 
 #include <windows.h>
@@ -39,6 +43,7 @@ namespace DC = coop::dev::drill_chat;
 namespace CH = coop::cheats;
 namespace CP = ui::cheat_panes;
 namespace GW = coop::dev::game_window;
+namespace ND = ui::native_dialog;
 using coop::net::CheatReason;
 
 // Not events the other arms fire. F7, F8 and F9 are free in the game's own key table, E is its "use" key. The story event is
@@ -53,11 +58,12 @@ constexpr uint16_t kFreeKey = VK_F8;
 constexpr uint16_t kStoryKey = VK_F7;
 constexpr const char* kDangerEvent = "begos";   // Risk::Dangerous: its button asks for Ctrl+click
 constexpr uint16_t kDangerKey = VK_F9;
+constexpr const char* kModalTag = "cheat_drill_modal";   // the dialog the posted key is pressed behind
 
 enum Stage : int {
     kReadAxisRows = 0, kCaptureGameKey, kWaitRefused, kCaptureOurKey, kWaitOurRefused, kCaptureDanger, kWaitDanger,
     kCaptureDangerCtrl, kWaitDangerCtrl, kCaptureFreeKey, kWaitAccepted, kPress, kWaitFire,
-    kPostKey, kWaitPost, kCaptureStory, kWaitStory, kPressStory, kCleanup
+    kPostKey, kWaitPost, kOpenModal, kWaitModal, kWaitModalPost, kCaptureStory, kWaitStory, kPressStory, kCleanup
 };
 
 template <class Fn>
@@ -90,8 +96,9 @@ void Rebase() {
     g.postBase[1] = s.postTaken;
 }
 
-// The arm leaves nothing bound: a bind is written to multivoid.ini.
+// The arm leaves nothing bound (a bind is written to multivoid.ini) and no dialog up.
 void CleanUp() {
+    ND::Close(kModalTag);
     CP::WatchDrillPost(0);
     CP::ClearEventBind(kHostEvent);
     CP::ClearEventBind(kClientEvent);
@@ -290,7 +297,7 @@ bool LocalHalf(bool host) {
     }
     case kPostKey:
         // A surface of ours that is up keeps every key by design, and then the post would say nothing.
-        if (ui::imgui_overlay::HoldsInput() || ui::pause_menu_state::IsPauseMenuOpen()) {
+        if (ui::imgui_overlay::HoldsInput() || ui::native_surface::ModalShown() || ui::pause_menu_state::IsPauseMenuOpen()) {
             if (Timed(kSyncBoundMs)) Bad(host, "a surface held input, so the bound key could not be posted");
             return false;
         }
@@ -319,6 +326,40 @@ bool LocalHalf(bool host) {
             return false;
         }
         UE_LOGI("%s host M: the bound key posted to the game window fired %s once", kTag, ev);
+        g.stage = kOpenModal;
+        return false;
+    case kOpenModal: {
+        ND::Spec spec;
+        spec.tag = kModalTag;
+        spec.title = "Cheat drill";
+        spec.body.push_back({"A dialog over the game; the bound key is posted behind it.", ND::Tone::Body});
+        ND::Button back;
+        back.label = "Close";
+        back.role = ND::Role::Back;
+        spec.buttons.push_back(std::move(back));
+        ND::Open(std::move(spec));
+        g.stage = kWaitModal;
+        g.stepAt = Now();
+        return false;
+    }
+    case kWaitModal:
+        if (!ui::native_surface::ModalShown()) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the drill's dialog did not show");
+            return false;
+        }
+        Rebase();
+        if (!GW::PostKeyPress(kFreeKey)) { Bad(host, "the game window was not found to post the bound key to"); return false; }
+        g.stage = kWaitModalPost;
+        g.stepAt = Now();
+        return false;
+    case kWaitModalPost:
+        if (st.postMet == g.postBase[0]) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the window filter never met the key posted behind the dialog");
+            return false;
+        }
+        if (st.postTaken != g.postBase[1]) { Fail(host, "the window filter took the bound key with a dialog of ours up"); return false; }
+        ND::Close(kModalTag);
+        UE_LOGI("%s host M: the bound key posted with a dialog of ours up was not taken", kTag);
         g.stage = kCleanup;
         return false;
     case kCaptureStory:
