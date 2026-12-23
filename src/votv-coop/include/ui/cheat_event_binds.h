@@ -55,7 +55,8 @@ uint16_t DrillPost();
 void CountDrillPost(bool taken);
 std::string EventBindText(const char* eventName);
 std::string EventBindRefusedActions();
-// Whether an event is bound to the key `vk` alone, with no modifier: its press is then that event's.
+// Whether a press of the key `vk` alone, with no modifier, is an event bind's on this peer: a live bind of an event this
+// player may fire, which PressEventBindKey then takes.
 bool EventBindOnKey(uint16_t vk);
 
 // Why the last key was not bound, as data for the pane to word (the pane's language is the render thread's).

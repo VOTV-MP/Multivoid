@@ -26,6 +26,8 @@ enum class Refusal : uint8_t { Size, NotHost, Slot, NotReady, Point, Rate, Count
 
 // Session wiring. Game thread, as everything here.
 void Install(coop::net::Session* session);
+// Once, at boot: reads ping.key and follows its changes.
+void SubscribeRows();
 // The local player pressed the key: the next Update traces and sends. The window procedure calls it on the game thread.
 void Ask();
 // Every frame: the asked ping, the marks' ends and their projection.
@@ -65,7 +67,8 @@ bool LiveAt(int slot, float out[3]);
 // For drills: how `slot`'s last ended mark ended and its age then; false when none has ended since the process began.
 bool LastEnd(int slot, const char*& cause, float& ageSec);
 
-// The key the ping.key row names now, as a Windows key code; 0 = no key. Any thread.
+// The key the ping.key row names, as a Windows key code; 0 = no key, and before SubscribeRows. It follows a change of the
+// row by the config's notice, which the game thread runs after the write. Reads no file. Any thread.
 int KeyVk();
 
 }  // namespace coop::ping

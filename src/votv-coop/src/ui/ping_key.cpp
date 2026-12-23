@@ -13,6 +13,8 @@
 
 #include <windows.h>
 
+#include <cstring>
+
 namespace ui::ping_key {
 namespace {
 
@@ -31,6 +33,10 @@ int PressedVk(unsigned msg, uintptr_t wParam, intptr_t lParam) {
             if (wParam == VK_CONTROL) return (lParam & kExtended) ? VK_RCONTROL : VK_LCONTROL;
             if (wParam == VK_MENU) return (lParam & kExtended) ? VK_RMENU : VK_LMENU;
             return static_cast<int>(wParam);
+        case WM_LBUTTONDOWN:
+            return VK_LBUTTON;
+        case WM_RBUTTONDOWN:
+            return VK_RBUTTON;
         case WM_MBUTTONDOWN:
             return VK_MBUTTON;
         case WM_XBUTTONDOWN:
@@ -49,10 +55,15 @@ int OwnPress(unsigned msg, uintptr_t wParam, intptr_t lParam) {
 
 Presses g_seen;
 
-// Counted and said; `how` stands before the words in the line alone.
+const char* g_said = nullptr;  // the reason of the last refusal's line; a press that asks clears it
+
+// Counted, and said when the reason changes: a letter as the key is typed in the chat over and over. `how` stands before
+// the words in the line alone.
 void Refuse(const char* why, const char* how = "") {
     ++g_seen.refused;
     g_seen.why = why;
+    if (g_said && std::strcmp(g_said, why) == 0) return;
+    g_said = why;
     UE_LOGI("ping: key refused: %s%s", how, why);
 }
 
@@ -76,6 +87,7 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, ChatGate c
     if (held != ui::overlay_hotkeys::Function::Ping) return Refuse(ui::overlay_hotkeys::Name(held), "held by ");
     if (const char* why = Gate(vk, chatGate)) return Refuse(why);
     ++g_seen.asked;
+    g_said = nullptr;
     coop::ping::Ask();
 }
 

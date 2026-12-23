@@ -56,6 +56,7 @@
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/comms/peer_action_feed.h"
+#include "coop/comms/ping.h"
 #include "coop/content_policy/policy.h"
 #include "coop/player/roster.h"
 #include "coop/voice/voice_chat.h"
@@ -619,6 +620,7 @@ void Start() {
     ui::scale::SubscribeRow();
     ui::fonts::SubscribeRows();
     coop::voice_chat::SubscribeRows();
+    coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict

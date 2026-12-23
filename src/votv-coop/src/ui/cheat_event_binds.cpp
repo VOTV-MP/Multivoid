@@ -464,6 +464,29 @@ void FireBoundEvent(const std::string& eventName) {
         CH::FireEvent(ev->name);
 }
 
+// Whether a press of `pressed` is an event bind's on this peer, `eventName` then its event: a live bind of an event this
+// player may fire. A player is offered only the events OpenToPlayers allows (the host judges the request again); the dev
+// row (red arm) skips this client-side question.
+bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
+    if (pressed.vk == 0 || pressed.vk == VK_F1 || IsBareModifierVk(pressed.vk)) return false;
+    if (!EventBindsLive()) return false;
+
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        for (const auto& [name, b] : g_binds) {
+            if (b == pressed) {
+                eventName = name;
+                break;
+            }
+        }
+    }
+    if (eventName.empty()) return false;
+
+    const ET::EventInfo* ev = FindEventByName(eventName);
+    if (!ev) return false;
+    return coop::dev_gate::Allowed() || OpenCheckOff() || CH::OpenToPlayers(*ev);
+}
+
 }  // namespace
 
 void BeginEventBindCapture(const char* eventName) {
@@ -555,28 +578,8 @@ void TickEventBinds() {
 }
 
 bool PressEventBindKey(uint16_t vk, uint8_t mods, bool repeat) {
-    if (vk == 0 || vk == VK_F1 || IsBareModifierVk(vk)) return false;
-    if (!EventBindsLive()) return false;
-
-    const KeyBind pressed{vk, mods};
     std::string eventName;
-    {
-        std::lock_guard<std::mutex> lk(g_bindMutex);
-        for (const auto& [name, b] : g_binds) {
-            if (b == pressed) {
-                eventName = name;
-                break;
-            }
-        }
-    }
-    if (eventName.empty()) return false;
-
-    const ET::EventInfo* ev = FindEventByName(eventName);
-    if (!ev) return false;
-    const bool authority = coop::dev_gate::Allowed();
-    // A player is offered only the events OpenToPlayers allows (the host judges the request again); the dev row (red arm)
-    // skips this client-side question.
-    if (!authority && !OpenCheckOff() && !CH::OpenToPlayers(*ev)) return false;
+    if (!TakenByEventBind(KeyBind{vk, mods}, eventName)) return false;
     if (repeat) return true;   // a held bound key: taken, and fired only by its first press
     if (!CH::CanAsk()) return true;
     // Posted to the game thread: the window procedure only records the press. The dev row (red arm) fires in place.
@@ -614,12 +617,8 @@ std::string EventBindText(const char* eventName) {
 }
 
 bool EventBindOnKey(uint16_t vk) {
-    EnsureBindsLoaded();
-    const KeyBind plain{vk, 0};
-    std::lock_guard<std::mutex> lk(g_bindMutex);
-    for (const auto& [name, b] : g_binds)
-        if (b == plain) return true;
-    return false;
+    std::string eventName;
+    return TakenByEventBind(KeyBind{vk, 0}, eventName);
 }
 
 std::string EventBindRefusedActions() {

@@ -128,7 +128,9 @@ const char* StandingNote(size_t i) {
     const int vk = coop::input::key_token::KeyOfToken(TokenOf(i));
     if (vk == 0) return nullptr;
     const auto code = static_cast<uint16_t>(vk);
-    const bool held = OH::FunctionOnKey(code, 0) != OH::Function::Ping || ui::cheat_panes::EventBindOnKey(code);
+    // None is free too: right after the row is written, the ping's own key still reads the old one for a frame.
+    const OH::Function other = OH::FunctionOnKey(code, 0);
+    const bool held = (other != OH::Function::None && other != OH::Function::Ping) || ui::cheat_panes::EventBindOnKey(code);
     return held ? kNoteOwned : nullptr;
 }
 

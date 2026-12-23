@@ -9,8 +9,8 @@
 namespace ui::ping_key {
 
 // A message of the game's window that no earlier step took: a press of the ping's key asks coop::ping for a ping, unless a
-// gate refuses it, which the log says once for the press. `chatGate` is the gate the chat key asks, handed in by the filter
-// that owns it. Never swallows.
+// gate refuses it, which the log says when the reason differs from the last refusal's or a press has asked since.
+// `chatGate` is the gate the chat key asks, handed in by the filter that owns it. Never swallows.
 using ChatGate = const char* (*)(unsigned vk, bool ignoreForeground);
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, ChatGate chatGate);
 

@@ -46,8 +46,9 @@ the emoji as a list after `:` and as a picker button beside the field.
 A ping marks a spot for every player for four seconds (`coop/comms/ping`). The key is B by default (`ping.key`, set in
 the game's Binds screen; empty turns it off) and pings on its press, which also reaches the game (`ui/ping_key`). It
 does not ping while a surface of the mod or a screen of the game holds input, with the chat bar open, under a dialog of
-the mod or the pause menu, in a window in the background or with no session; the log names which. The ping gives way:
-a voice key on the same key stays the voice key, and an event bound to it keeps the press `[?]`.
+the mod or the pause menu, in a window in the background or with no session; the log names which, when the reason
+changes. The ping gives way: a voice key on the same key stays the voice key, and an event bound to it keeps the press
+where the player may fire that event `[?]`.
 
 The pinging peer traces its view ray from the camera to its first hit on the world, a prop or another player, leaving its
 own body, what it holds and the vehicle it sits in out of the way; a miss pings nothing, and the map's invisible bounds

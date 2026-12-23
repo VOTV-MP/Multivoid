@@ -29,6 +29,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -50,6 +51,7 @@ constexpr float kDegToRad = 0.01745329f;
 constexpr const char* kRefusalName[] = {"size", "not host", "slot", "world not ready", "bad point", "rate"};
 
 N::Session* g_session = nullptr;
+std::atomic<int> g_keyVk{0};  // ping.key's key code as the row last said, so a press reads no file
 bool        g_asked = false;
 uint64_t    g_lastSentMs = 0;  // the local cooldown's start; 0: none
 
@@ -220,11 +222,21 @@ void OnWorldChange() noexcept {
     EndAll("world");
 }
 
+void OnKeyRowChanged() {
+    const std::string token = coop::config::ResolveString(coop::config_registry::rows::ping_key);
+    g_keyVk.store(coop::input::key_token::KeyOfToken(token), std::memory_order_release);
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
     g_session = session;
     WI::AddWorldChangeListener(&OnWorldChange);
+}
+
+void SubscribeRows() {
+    coop::config::Subscribe(coop::config_registry::rows::ping_key, &OnKeyRowChanged);
+    OnKeyRowChanged();
 }
 
 void Ask() { g_asked = true; }
@@ -289,9 +301,7 @@ bool LiveAt(int slot, float out[3]) {
     return true;
 }
 
-int KeyVk() {
-    return coop::input::key_token::KeyOfToken(coop::config::ResolveString(coop::config_registry::rows::ping_key));
-}
+int KeyVk() { return g_keyVk.load(std::memory_order_acquire); }
 
 bool LastEnd(int slot, const char*& cause, float& ageSec) {
     if (slot < 0 || slot >= coop::players::kMaxPeers || !g_ended[slot].cause) return false;
