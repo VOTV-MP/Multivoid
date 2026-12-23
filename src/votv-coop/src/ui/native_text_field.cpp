@@ -52,6 +52,9 @@ struct Field {
     void*       focusCtx = nullptr;
     Callback    onChange = nullptr;
     void*       changeCtx = nullptr;
+    bool        digits = false;     // a number field, its value held to [min, max]
+    int32_t     min = 0;
+    int32_t     max = 0;
     std::string utf8;               // cache so Text() can return a reference
 };
 
@@ -145,6 +148,34 @@ void* StyleDonor() {
     return sDonor;
 }
 
+// ---- the number field ---------------------------------------------------------------------------------------------
+
+std::wstring DigitsOf(const std::wstring& s) {
+    std::wstring out;
+    for (const wchar_t c : s)
+        if (c >= L'0' && c <= L'9') out.push_back(c);
+    return out;
+}
+
+// The digits of `text` as a number held to the field's bounds. The sum stops at the first step past the maximum, so no run
+// of digits wraps it.
+int32_t HeldNumber(const Field& f, const std::wstring& text) {
+    int64_t v = 0;
+    for (const wchar_t c : DigitsOf(text)) {
+        v = v * 10 + (c - L'0');
+        if (v > f.max) return f.max;
+    }
+    return v < f.min ? f.min : static_cast<int32_t>(v);
+}
+
+// The box of a number field rewritten to its held number, when it holds anything else.
+void HoldToBounds(Field& f) {
+    if (!f.digits) return;
+    const std::wstring now = ReadText(&f);
+    const std::wstring held = std::to_wstring(HeldNumber(f, now));
+    if (now != held) CallText(f.edit, L"SetText", held);
+}
+
 // ---- the box's events ---------------------------------------------------------------------------------------------
 
 // Runs the owner's submit on the game thread outside the delegate's dispatch. The field is looked up again by id when
@@ -166,17 +197,19 @@ void PostFocusMoved(const Field* f) {
     });
 }
 
-// OnTextChanged, caught: the text over the cap is cut back to it, in code points, and the owner hears the change. The
-// owner's callback is a plain call inside the delegate's dispatch: it reads Text() and never releases the field.
+// OnTextChanged, caught: a number field's other characters are taken out, the text over the cap is cut back to it, in
+// code points, and the owner hears the change. The owner's callback is a plain call inside the delegate's dispatch: it
+// reads Text() and never releases the field.
 void OnChanged(void* widget, void* params) {
     Field* f = ByEdit(widget);
     if (!f || !params) return;
     std::wstring now = FT::FTextToString(params);
     if (f->multiLine) std::erase(now, L'\r');   // the engine ends a line with CR LF: one line break is one character of the cap
-    const bool over = static_cast<int32_t>(T::CountCodepoints(now)) > f->maxLen;
-    if (over) now = T::CapCodepoints(now, static_cast<size_t>(f->maxLen));
-    if (f->multiLine) f->typed = now;   // before the cut is shown: that call may raise this event again
-    if (over) CallText(f->edit, L"SetText", now);
+    std::wstring kept = f->digits ? DigitsOf(now) : now;
+    if (static_cast<int32_t>(T::CountCodepoints(kept)) > f->maxLen)
+        kept = T::CapCodepoints(kept, static_cast<size_t>(f->maxLen));
+    if (f->multiLine) f->typed = kept;   // before the cut is shown: that call may raise this event again
+    if (kept != now) CallText(f->edit, L"SetText", kept);
     if (f->onChange) f->onChange(f->changeCtx);
 }
 
@@ -184,11 +217,13 @@ void OnChanged(void* widget, void* params) {
 // Escape is down (or its release has not been read yet: the engine handles a key after the window procedure has seen the
 // whole press) is that press taken by this box, unless the clear was ours; the id is recorded here, inside the commit, so
 // the screen reading the press's release finds it. A commit that moved the focus (the user clicked or tabbed away) is
-// the focus-moved callback; our own Blur's commit is neither.
+// the focus-moved callback; our own Blur's commit is neither. A number field is held to its bounds at every commit, before
+// anything reads it.
 void OnCommitted(void* widget, void* params) {
     Field* f = ByEdit(widget);
     if (!f || !params) return;
     const uint8_t method = static_cast<const uint8_t*>(params)[FT::kFTextSize];
+    HoldToBounds(*f);
     if (method == kCommitOnEnter) {
         PostSubmit(f);
         return;
@@ -326,6 +361,15 @@ void SetOnChange(Field* f, Callback cb, void* ctx) {
     f->onChange = cb;
     f->changeCtx = ctx;
 }
+
+void SetDigits(Field* f, int32_t min, int32_t max) {
+    if (!f) return;
+    f->digits = true;
+    f->min = min;
+    f->max = max;
+}
+
+int32_t Number(const Field* f) { return f && f->digits ? HeldNumber(*f, ReadText(f)) : 0; }
 
 bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_tookPress; }
 

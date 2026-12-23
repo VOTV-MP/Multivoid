@@ -10,7 +10,8 @@
 // the focus-moved callback, and one that follows our own Blur is neither that nor an Escape. The submit callback runs on the
 // game thread outside the delegate's dispatch, so a screen that closes and releases its field never frees a widget whose
 // delegate is still being broadcast. A box of several lines writes a new line with Enter and submits nothing; a modal
-// surface that holds one lets Enter through while the box has the keyboard (Callbacks::enterPasses). Game thread only.
+// surface that holds one lets Enter through while the box has the keyboard (Callbacks::enterPasses). A field may take digits only, held to
+// bounds (SetDigits). Game thread only.
 
 #pragma once
 
@@ -56,6 +57,15 @@ void SetOnFocusMoved(Field* f, Callback cb, void* ctx);
 // after the length cap has cut the text back. It runs inside the delegate's dispatch, so it reads Text() and never
 // releases a field. A change made by SetText is heard too once the box is on screen, not before. One per field; null clears.
 void SetOnChange(Field* f, Callback cb, void* ctx);
+
+// Makes the field a number field: a character that is not 0 to 9 is taken back out as soon as the box holds it, and when
+// the keyboard leaves the box, or Enter submits it, the box's number is held to [min, max], an empty box to min. 0 <= min
+// <= max; the field's `maxLen` has to hold the digits of max. What the box holds already is left until its next change.
+void SetDigits(Field* f, int32_t min, int32_t max);
+
+// A number field's value held to its bounds, whatever the box holds this moment: a reader whose click did not take the
+// keyboard from the box gets no number outside them. 0 for a field that is not a number field.
+int32_t Number(const Field* f);
 
 // Whether a field took the Escape press `pressId` (ui/native_keys): it was focused when that press arrived, left the box
 // and kept its text. The screen reading that press's release skips it. Any field, living or released. Not a box of
