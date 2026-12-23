@@ -1,4 +1,4 @@
-// coop/object_content/kinds/custom_picture_forge.cpp -- the [dev] picture_forge knob (the HOST of the picture drill's hostile arm, see
+// coop/custom_picture/custom_picture_forge.cpp -- the [dev] picture_forge knob (the HOST of the picture drill's hostile arm, see
 // coop/dev/picture_drill_hostile.cpp): a host that forges exactly ONE thing of what it announces or answers, so the client's refusals
 // can be seen to hold. Off by default; it does nothing on a client. Every forged PNG is made here from the bytes the host's encoder
 // made of its own fixture (nothing on disk); the real announce path is untouched, the forge sits in the row's send and in the
@@ -22,7 +22,7 @@
 #include "coop/net/sha256.h"
 #include "coop/object_content/content_detail.h"
 #include "coop/object_content/formats/png_decode.h"
-#include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/custom_picture/custom_picture_dev.h"
 #include "coop/player/slot_count.h"
 
 #include "miniz.h"
@@ -35,11 +35,11 @@
 #include <unordered_map>
 #include <utility>
 
-namespace coop::object_content::custom_picture::forge {
+namespace coop::custom_picture::forge {
 namespace {
 
 namespace D = coop::object_content::detail;
-namespace PD = formats::png_decode;
+namespace PD = coop::object_content::formats::png_decode;
 using coop::net::bulk::Bytes;
 
 constexpr size_t kHeldBytesMax = 128;      // the forged answers kept: a bound on a dev knob
@@ -260,4 +260,4 @@ void Clear() {
     g_pending.clear();
 }
 
-}  // namespace coop::object_content::custom_picture::forge
+}  // namespace coop::custom_picture::forge

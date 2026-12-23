@@ -3807,7 +3807,7 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // its state kind is 17.
                                      Critter = 34,
                                      // PictureName (a client's pick of a picture on a frame, held poster, held rug or flag,
-                                     // coop/object_content/kinds/custom_picture_names) carries op 1 (show a host picture) and the
+                                     // coop/custom_picture/custom_picture_names) carries op 1 (show a host picture) and the
                                      // first 8 bytes of its id in verb[1..8], or op 2 (clear); its state kind is 18, the piece's
                                      // `filename`: 0 to 60 printable ASCII bytes.
                                      PictureName = 35,

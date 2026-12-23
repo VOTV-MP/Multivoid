@@ -4,7 +4,7 @@
 
 #include "coop/content_policy/offer_prompt.h"
 #include "coop/dev/native_dialog_drill.h"                // the drill's red-arm seam
-#include "coop/object_content/kinds/custom_picture.h"   // the ceilings the tooltip says
+#include "coop/custom_picture/custom_picture.h"   // the ceilings the tooltip says
 #include "l10n/l10n.h"
 #include "ui/native_dialog.h"
 
@@ -37,11 +37,11 @@ Choices g_choices;
 // A picture's (?) line: the ceilings the store keeps.
 std::string PicturesHelp() {
     char text[320];
-    const std::string most = coop::content_policy::offer::BytesText(coop::object_content::custom_picture::kMaxPictureBytes);
+    const std::string most = coop::content_policy::offer::BytesText(coop::custom_picture::kMaxPictureBytes);
     l10n::Fmt(text, sizeof(text),
               l10n::T("These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; "
                       "more that arrive later follow your choice."),
-              static_cast<unsigned long long>(coop::object_content::custom_picture::kMaxHeldPictures), most.c_str());
+              static_cast<unsigned long long>(coop::custom_picture::kMaxHeldPictures), most.c_str());
     return text;
 }
 

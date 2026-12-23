@@ -1,5 +1,5 @@
 // coop/dev/picture_drill_hostile.cpp -- the picture drill's hostile arm, the client's half: the host forges the one thing the
-// picture_forge knob names (coop/object_content/kinds/custom_picture_forge.cpp) and this client says PASS at the refusal that forged
+// picture_forge knob names (coop/custom_picture/custom_picture_forge.cpp) and this client says PASS at the refusal that forged
 // thing meets, FAIL at the event where it is applied. Every verdict is said inside the lane's own event (custom_picture_dev.h Watch),
 // never on a tick; the tick only runs the bound (INVALID) and, for the ids forge, tells the host that its pieces are in. See
 // coop/dev/picture_drill.h.
@@ -16,7 +16,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
-#include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/custom_picture/custom_picture_dev.h"
 
 #include <cstdio>
 #include <cstring>
@@ -24,7 +24,7 @@
 
 namespace coop::dev::picture_drill::detail {
 
-namespace CPD = coop::object_content::custom_picture::dev;
+namespace CPD = coop::custom_picture::dev;
 namespace DM  = coop::dev::drill_marker;
 namespace MGP = ue_wrap::main_gamemode_pictures;
 

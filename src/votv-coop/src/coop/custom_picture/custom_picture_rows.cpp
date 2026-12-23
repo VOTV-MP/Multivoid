@@ -1,5 +1,5 @@
-// coop/object_content/kinds/custom_picture_rows.cpp -- the host's picture table, as a client holds it (PictureId; see
-// coop/object_content/kinds/custom_picture.h). Moved out of custom_picture_names.cpp, which keeps a piece's picture NAME.
+// coop/custom_picture/custom_picture_rows.cpp -- the host's picture table, as a client holds it (PictureId; see
+// coop/custom_picture/custom_picture.h). Moved out of custom_picture_names.cpp, which keeps a piece's picture NAME.
 //
 // A row says that the host shows the picture of `id` under `name` in `list`. The table is the client's map from what a piece
 // names to what to ask for: it is filled by the host alone (a client's row is refused at the host's receive edge and at the
@@ -7,7 +7,7 @@
 // a host that reloaded its files and re-sent the row moves the pieces to the new id. Two rows whose ids share their first 8
 // bytes are never both held: the stream's key and the `mv_` name are those 8 bytes (SHEET D2, K8).
 
-#include "coop/object_content/kinds/custom_picture.h"
+#include "coop/custom_picture/custom_picture.h"
 #include "custom_picture_detail.h"
 
 #include "coop/content_policy/offer.h"     // NoteOffered
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace coop::object_content::custom_picture {
+namespace coop::custom_picture {
 
 namespace {
 using coop::net::PictureIdPayload;
@@ -334,4 +334,4 @@ void OnPictureId(const PictureIdPayload& p) {
     dev::Emit(dev::Event::Row, kTook[static_cast<size_t>(took)]);
 }
 
-}  // namespace coop::object_content::custom_picture
+}  // namespace coop::custom_picture

@@ -152,7 +152,7 @@ which loads the custom picture of that name; a held poster and a flag through `s
 
 ### How it works
 
-The name is a prop_act state family (`coop/object_content/kinds/custom_picture_names`: family `PictureName` 35, state kind 18, the piece's
+The name is a prop_act state family (`coop/custom_picture/custom_picture_names`: family `PictureName` 35, state kind 18, the piece's
 `filename` as 0 to 60 printable ASCII bytes). The picker's apply is watched by name on the four classes. A client's pick is refused
 where the apply enters, before its copy changes, and asked of the host as a family request: op 1 and the first 8 bytes of the id of
 a picture the host shows (the client lists it as `mv_<16 hex>`), or op 2 to clear; a picture of the client's own folder is never

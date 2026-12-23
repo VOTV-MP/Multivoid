@@ -4108,7 +4108,7 @@ msgstr "Ваша сборка мода отличается от сборки х
 msgid "Your name"
 msgstr "Ваше имя"
 
-#: src/coop/object_content/kinds/custom_picture_names.cpp
+#: src/coop/custom_picture/custom_picture_names.cpp
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
 

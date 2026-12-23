@@ -1,5 +1,5 @@
-// coop/object_content/kinds/custom_picture_store.cpp -- the textures a client holds for the host's custom pictures (see
-// coop/object_content/kinds/custom_picture.h): rooted against collection for as long as they are held, listed in the game
+// coop/custom_picture/custom_picture_store.cpp -- the textures a client holds for the host's custom pictures (see
+// coop/custom_picture/custom_picture.h): rooted against collection for as long as they are held, listed in the game
 // mode's picture lists under `mv_<16 hex of the id>`, and re-listed after the game's own refresh clears the lists.
 //
 // A held texture is the picture of one id. At most kMaxHeld are held (4 MiB each at the largest side); when one more is wanted
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace coop::object_content::custom_picture::store {
+namespace coop::custom_picture::store {
 namespace {
 
 namespace MGP = ue_wrap::main_gamemode_pictures;
@@ -280,4 +280,4 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     g_selfReferenced.clear();
 }
 
-}  // namespace coop::object_content::custom_picture::store
+}  // namespace coop::custom_picture::store

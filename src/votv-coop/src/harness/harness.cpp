@@ -38,6 +38,7 @@
 #include "coop/props/prop_key_index.h"  // Install, posted at boot
 #include "coop/save/join_window_baseline.h"
 #include "coop/save/save_transfer.h"
+#include "coop/custom_picture/custom_picture.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/save/save_transfer_selftest.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
@@ -586,6 +587,7 @@ void Start() {
     coop::save_transfer::Install(&session_runtime::Session());
     coop::save_transfer::RunSelftest();  // before any join arms the client: it drives the sink and resets it
     coop::object_content::Install(&session_runtime::Session());  // the Picture type's sink; its kinds register from their own Install
+    coop::custom_picture::Install();  // the host's custom pictures: their file kind and their content policy
     coop::join_window_baseline::Install(&session_runtime::Session());
     // The SaveGames directory the engine names is asked once, on the game thread, and every other thread (the bulk worker that
     // stages a received save, the session-start backup) reads the kept answer; the sweep is posted behind that ask.

@@ -1,5 +1,5 @@
-// coop/object_content/kinds/custom_picture_host.cpp -- the host's side of its custom pictures (see
-// coop/object_content/kinds/custom_picture.h): which pictures its pieces show, their normalised bytes and ids, the rows that
+// coop/custom_picture/custom_picture_host.cpp -- the host's side of its custom pictures (see
+// coop/custom_picture/custom_picture.h): which pictures its pieces show, their normalised bytes and ids, the rows that
 // announce them (the table and the cache a client's Want is answered from are custom_picture_cache.cpp's).
 //
 // Which: every (list, name) a custom piece names (the session-start sweep, the POST of each piece's paint function, a picker's
@@ -42,7 +42,7 @@
 #include <utility>
 #include <vector>
 
-namespace coop::object_content::custom_picture::host {
+namespace coop::custom_picture::host {
 namespace {
 
 namespace WB = ue_wrap::whiteboard_draw;
@@ -708,4 +708,4 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(!IsBarred(kodd), "a world change forgets what was unreadable");
 }
 
-}  // namespace coop::object_content::custom_picture::host
+}  // namespace coop::custom_picture::host

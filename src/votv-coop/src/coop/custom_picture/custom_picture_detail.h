@@ -1,15 +1,15 @@
-// coop/object_content/kinds/custom_picture_detail.h -- what the custom picture kind's files share (see
-// coop/object_content/kinds/custom_picture.h): the id of a picture, the host's picture table as a client holds it and the
+// coop/custom_picture/custom_picture_detail.h -- what the custom picture kind's files share (see
+// coop/custom_picture/custom_picture.h): the id of a picture, the host's picture table as a client holds it and the
 // textures it holds.
-// Private to coop/object_content/kinds. Game thread unless a member says otherwise.
+// Private to coop/custom_picture. Game thread unless a member says otherwise.
 
 #pragma once
 
 #include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/content_kind.h"
 #include "coop/net/protocol.h"
-#include "coop/object_content/kinds/custom_picture.h"
-#include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/custom_picture/custom_picture.h"
+#include "coop/custom_picture/custom_picture_dev.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 
 #include <array>
@@ -20,7 +20,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace coop::object_content::custom_picture {
+namespace coop::custom_picture {
 
 // A picture's id: the SHA-256 of its bytes.
 using Id = coop::content_fetch::Id;
@@ -336,4 +336,4 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace store
 
-}  // namespace coop::object_content::custom_picture
+}  // namespace coop::custom_picture

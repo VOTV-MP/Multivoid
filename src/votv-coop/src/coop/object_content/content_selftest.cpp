@@ -12,7 +12,6 @@
 #include "coop/object_content/content_dev.h"
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
-#include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/object_content/kinds/whiteboard.h"
 #include "coop/object_content/kinds/window_grime.h"
@@ -539,7 +538,6 @@ bool RunSelftestBody() {
     paper_drawable::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     window_grime::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestPaperFacts(check);
-    custom_picture::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     coop::content_budget::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     if (check.pass == check.total) {
         UE_LOGI("object_content selftest: ALL PASS (%d checks)", check.total);

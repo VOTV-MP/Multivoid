@@ -9,8 +9,8 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/object_content/kinds/custom_picture_dev.h"
-#include "coop/object_content/kinds/custom_picture_names.h"
+#include "coop/custom_picture/custom_picture_dev.h"
+#include "coop/custom_picture/custom_picture_names.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_save_data.h"
@@ -34,8 +34,8 @@
 namespace coop::dev::picture_drill::detail {
 
 namespace DM  = coop::dev::drill_marker;
-namespace CP  = coop::object_content::custom_picture;
-namespace CPD = coop::object_content::custom_picture::dev;
+namespace CP  = coop::custom_picture;
+namespace CPD = coop::custom_picture::dev;
 namespace CPH = coop::prop_act_host;
 namespace N   = coop::net;
 namespace CR  = ue_wrap::class_resolve;

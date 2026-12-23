@@ -1,4 +1,4 @@
-// coop/object_content/kinds/custom_picture_cache.cpp -- the host's announce cache (see coop/object_content/kinds/custom_picture.h,
+// coop/custom_picture/custom_picture_cache.cpp -- the host's announce cache (see coop/custom_picture/custom_picture.h,
 // custom_picture_host.cpp): the picture table as announced, and the encoded bytes a client's ask is answered from.
 //
 // The bytes are kept for at most kCacheMax ids. Past it the oldest COLD entry (no warm row names it) goes with its cold rows, a warm
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace coop::object_content::custom_picture::host {
+namespace coop::custom_picture::host {
 namespace {
 
 std::vector<std::pair<Id, BytesPtr>> g_cache;   // oldest first
@@ -190,4 +190,4 @@ void SelfTestCache(const std::function<void(bool, const char*)>& check) {
     Clear();
 }
 
-}  // namespace coop::object_content::custom_picture::host
+}  // namespace coop::custom_picture::host

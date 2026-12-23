@@ -33,6 +33,7 @@
 #include "coop/net/stream_slot.h"
 #include "coop/net/udp_port_holder.h"
 #include "coop/notice/hint_queue.h"
+#include "coop/custom_picture/custom_picture.h"
 #include "coop/object_content/content.h"
 #include "coop/permissions/permissions_selftest.h"
 #include "coop/player/hand_history.h"
@@ -146,6 +147,8 @@ void RunAll() {
     coop::net::bulk::RunSelftest();
     // And the picture lane's pure parts: the PNG structure walk on pinned bytes, and the revision tables the host numbers.
     coop::object_content::RunSelftest();
+    // And the custom picture kind's, its own for the same reason.
+    coop::custom_picture::RunSelftest();
     // And the chat line's one shaping, which decides what the whole lobby records: a line of only
     // separators, a space between two of them, a cap landing mid-character -- none of which a typed
     // drill line reaches.

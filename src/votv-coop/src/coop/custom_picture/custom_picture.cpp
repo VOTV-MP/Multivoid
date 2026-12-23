@@ -1,4 +1,4 @@
-// coop/object_content/kinds/custom_picture.cpp -- the custom picture kind (see custom_picture.h): what a file of this kind is
+// coop/custom_picture/custom_picture.cpp -- the custom picture kind (see custom_picture.h): what a file of this kind is
 // to coop/content_fetch, which asks the host for it by its hash. On the bulk worker the bytes, their SHA-256 compared already,
 // pass the strict walk, the header's pin (a side of 1 to 1024) and a bounded decode to pixels; on the game thread the pixels
 // become a texture, which the store holds. A client never ends the session over a picture, and the pieces keep the game's own
@@ -6,7 +6,7 @@
 // (CResourceFileDownloadManager.cpp:316-322, :354); the host is the one source here, so bytes it sends that fail their checks
 // are final, while a transfer that merely ended is retried.
 
-#include "coop/object_content/kinds/custom_picture.h"
+#include "coop/custom_picture/custom_picture.h"
 #include "custom_picture_detail.h"
 
 #include "coop/content_fetch/content_fetch.h"
@@ -17,28 +17,33 @@
 #include "coop/net/refusal_tally.h"
 #include "coop/net/sha256.h"
 #include "coop/object_content/content_detail.h"   // IsHost
+#include "coop/player/slot_count.h"               // kMaxPeers
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
 
-namespace coop::object_content::custom_picture {
+namespace coop::custom_picture {
 namespace {
 
 namespace CF = coop::content_fetch;
 namespace WB = ue_wrap::whiteboard_draw;
-namespace PD = formats::png_decode;
+namespace PD = coop::object_content::formats::png_decode;
+namespace OC = coop::object_content;
 
 // Where the IHDR's width and height sit in a PNG the walk passed: the signature, then the first chunk's length and type.
 constexpr size_t kIhdrWidthAt = 16;
 
 coop::net::RefusalTally g_tally{"custom_picture"};   // game thread
+bool g_worldListening = false;                        // game thread: the listener is taken on the first ticks, not at boot
 
 uint32_t Be32(const uint8_t* p) {
     return (static_cast<uint32_t>(p[0]) << 24) | (static_cast<uint32_t>(p[1]) << 16) | (static_cast<uint32_t>(p[2]) << 8) |
@@ -57,9 +62,9 @@ struct Pixels {
 // The worker: the walk, the header's pin, the decode. Pixels leave in the order LowEntry's PixelsToTexture2D reads, so the
 // game thread only makes the texture.
 CF::Checked Check(const Id&, const uint8_t* bytes, size_t len) {
-    ObjectFacts facts;   // no size: a picture's own is the host's
+    OC::ObjectFacts facts;   // no size: a picture's own is the host's
     facts.boundBytes = static_cast<uint32_t>(kMaxPictureBytes);
-    if (formats::WalkPng(bytes, len, facts) != FormatResult::Ok) return {nullptr, "the structure walk"};
+    if (OC::formats::WalkPng(bytes, len, facts) != OC::FormatResult::Ok) return {nullptr, "the structure walk"};
     // The walk passed: the IHDR is the first chunk and its 13 bytes lie inside the bytes.
     const uint32_t w = Be32(bytes + kIhdrWidthAt), h = Be32(bytes + kIhdrWidthAt + 4);
     if (w < 1 || h < 1 || w > PD::kMaxSide || h > PD::kMaxSide) return {nullptr, "a side outside 1 to 1024"};
@@ -159,6 +164,8 @@ void OnPolicyChange(coop::content_policy::Kind kind) {
     gate::RepaintAll();   // a change of what may show: every piece paints again, 16 a tick, through the gate (E11)
 }
 
+void OnWorldReplaced() noexcept { OnWorldChange(); }
+
 }  // namespace
 
 void Install() {
@@ -177,8 +184,9 @@ void Install() {
 }
 
 void Tick() {
+    if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldReplaced);
     gate::Tick();
-    if (detail::IsHost()) {
+    if (OC::detail::IsHost()) {
         host::Tick();
         forge::Tick();
     }
@@ -202,7 +210,9 @@ void NoteWireRefusal(int senderSlot, const char* why) {
     NoteRefusal(static_cast<uint8_t>(senderSlot >= 0 && senderSlot <= UINT8_MAX ? senderSlot : 0), why);
 }
 
-void OnPeerWorldReady(int slot) { host::OnPeerWorldReady(slot); }
+void OnPeerWorldReady(int slot) {
+    if (slot >= 1 && slot < coop::players::kMaxPeers) host::OnPeerWorldReady(slot);
+}
 
 // ---- the boot selftest: the check on a picture the host's own encoder made ----
 
@@ -275,17 +285,31 @@ void TestCheck(const std::function<void(bool, const char*)>& check) {
 
 }  // namespace
 
-void SelfTest(const std::function<void(bool, const char*)>& check) {
-    names::SelfTest(check);
-    SelfTestFamily(check);
-    store::SelfTest(check);
-    host::SelfTest(check);
-    uses::SelfTest(check);
-    gate::SelfTest(check);
-    bool shown = false;
-    check(!ClosedNow(shown, true) && ClosedNow(shown, false), "show then hide is one closing edge");
-    check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");
-    TestCheck(check);
+bool RunSelftest() {
+    static std::once_flag ran;
+    static bool verdict = false;
+    std::call_once(ran, [] {
+        int pass = 0, total = 0;
+        const std::function<void(bool, const char*)> check = [&pass, &total](bool ok, const char* what) {
+            ++total;
+            if (ok) ++pass;
+            else ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "custom_picture selftest FAIL: %s", what);
+        };
+        names::SelfTest(check);
+        SelfTestFamily(check);
+        store::SelfTest(check);
+        host::SelfTest(check);
+        uses::SelfTest(check);
+        gate::SelfTest(check);
+        bool shown = false;
+        check(!ClosedNow(shown, true) && ClosedNow(shown, false), "show then hide is one closing edge");
+        check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");
+        TestCheck(check);
+        verdict = pass == total;
+        if (verdict) UE_LOGI("custom_picture selftest: ALL PASS (%d checks)", total);
+        else UE_LOGE("custom_picture selftest FAIL: %d of %d checks passed", pass, total);
+    });
+    return verdict;
 }
 
-}  // namespace coop::object_content::custom_picture
+}  // namespace coop::custom_picture

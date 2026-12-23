@@ -1,5 +1,5 @@
-// coop/object_content/kinds/custom_picture_names.h -- a custom picture's choice is the host's, by its file name. (The
-// namespace is the kind's, coop::object_content::custom_picture; the host's picture table, PictureId, is custom_picture_rows.cpp.)
+// coop/custom_picture/custom_picture_names.h -- a custom picture's choice is the host's, by its file name. (The
+// namespace is the kind's, coop::custom_picture; the host's picture table, PictureId, is custom_picture_rows.cpp.)
 //
 // A picture frame (prop_picture_h_C and its sizes), a held poster (prop_poster_C), a held custom rug (prop_rug_c_C) and a
 // flag (prop_flag_C) take a custom picture from the picker, whose pick (intComs_texturePickerApply) sets the piece's
@@ -19,7 +19,7 @@ namespace coop::net {
 class Session;
 }
 
-namespace coop::object_content::custom_picture {
+namespace coop::custom_picture {
 
 // Keep the session and declare the record field the name owns on every peer. Idempotent.
 void Install(coop::net::Session* session);
@@ -41,4 +41,4 @@ struct Counts {
 };
 Counts Read();
 
-}  // namespace coop::object_content::custom_picture
+}  // namespace coop::custom_picture

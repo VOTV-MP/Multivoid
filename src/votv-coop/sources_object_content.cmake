@@ -15,16 +15,6 @@ set(VOTVCOOP_OBJECT_CONTENT_SOURCES
     src/coop/object_content/formats/jpeg.cpp
     src/coop/object_content/formats/png.cpp
     src/coop/object_content/formats/png_decode.cpp
-    src/coop/object_content/kinds/custom_picture.cpp
-    src/coop/object_content/kinds/custom_picture_cache.cpp
-    src/coop/object_content/kinds/custom_picture_dev.cpp
-    src/coop/object_content/kinds/custom_picture_forge.cpp
-    src/coop/object_content/kinds/custom_picture_gate.cpp
-    src/coop/object_content/kinds/custom_picture_host.cpp
-    src/coop/object_content/kinds/custom_picture_names.cpp
-    src/coop/object_content/kinds/custom_picture_rows.cpp
-    src/coop/object_content/kinds/custom_picture_store.cpp
-    src/coop/object_content/kinds/custom_picture_uses.cpp
     src/coop/object_content/kinds/paper_drawable.cpp
     src/coop/object_content/kinds/paper_drawable_index.cpp
     src/coop/object_content/kinds/paper_drawable_lane.cpp

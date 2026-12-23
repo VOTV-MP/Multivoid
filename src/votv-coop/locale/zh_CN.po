@@ -4934,7 +4934,7 @@ msgstr "你的模组版本和房主的不同。"
 msgid "Your name"
 msgstr "你的名字"
 
-#: src/coop/object_content/kinds/custom_picture_names.cpp
+#: src/coop/custom_picture/custom_picture_names.cpp
 #, fuzzy
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"

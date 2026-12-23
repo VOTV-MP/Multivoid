@@ -300,6 +300,16 @@ set(VOTVCOOP_SOURCES
     src/coop/content_fetch/fetch_serve.cpp
     src/coop/content_fetch/fetch_sink.cpp
     src/coop/content_fetch/fetch_table.cpp
+    src/coop/custom_picture/custom_picture.cpp
+    src/coop/custom_picture/custom_picture_cache.cpp
+    src/coop/custom_picture/custom_picture_dev.cpp
+    src/coop/custom_picture/custom_picture_forge.cpp
+    src/coop/custom_picture/custom_picture_gate.cpp
+    src/coop/custom_picture/custom_picture_host.cpp
+    src/coop/custom_picture/custom_picture_names.cpp
+    src/coop/custom_picture/custom_picture_rows.cpp
+    src/coop/custom_picture/custom_picture_store.cpp
+    src/coop/custom_picture/custom_picture_uses.cpp
     src/coop/content_policy/host_offer.cpp
     src/coop/content_policy/offer.cpp
     src/coop/content_policy/offer_prompt.cpp

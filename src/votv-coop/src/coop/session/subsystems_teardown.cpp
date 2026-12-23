@@ -86,6 +86,7 @@
 #include "coop/world/media_device_sync.h"
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/save/save_transfer.h"
+#include "coop/custom_picture/custom_picture.h"
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/content_policy/offer.h"   // what a host offers, and the window about it
 #include "coop/content_policy/policy.h"  // what this client takes of a host's custom content
@@ -344,6 +345,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
     coop::object_content::OnDisconnect();  // the picture lane's tables
+    coop::custom_picture::OnWorldChange();  // the pictures held and the host's table go as at a new world
     coop::content_policy::OnDisconnect();  // the host's key and this session's answers go; the gates are shut until the next connect
     coop::content_policy::offer::OnDisconnect();  // what the host offered, and the window about it
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch

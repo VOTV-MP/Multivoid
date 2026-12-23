@@ -1,4 +1,4 @@
-// coop/object_content/kinds/custom_picture_dev.h -- what the [dev] picture drill reads of the custom picture kind: the host's
+// coop/custom_picture/custom_picture_dev.h -- what the [dev] picture drill reads of the custom picture kind: the host's
 // table as a client holds it, what the store holds, and what the host has announced. Reads only, game thread; nothing here
 // changes the kind's state. The drill (coop/dev/picture_drill*.cpp) is the only reader.
 //
@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-namespace coop::object_content::custom_picture::dev {
+namespace coop::custom_picture::dev {
 
 using Id = std::array<uint8_t, 32>;   // the SHA-256 of a picture's bytes
 
@@ -88,4 +88,4 @@ bool AnnouncedId(uint8_t list, const std::wstring& name, Id& out);
 // The denials the host has decided to send (counted where it decides, so a denial the red withholds still counts).
 uint32_t DenialsOwed();
 
-}  // namespace coop::object_content::custom_picture::dev
+}  // namespace coop::custom_picture::dev

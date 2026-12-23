@@ -1,4 +1,4 @@
-// coop/object_content/kinds/custom_picture_names.cpp -- see coop/object_content/kinds/custom_picture_names.h: the picture NAME of a
+// coop/custom_picture/custom_picture_names.cpp -- see coop/custom_picture/custom_picture_names.h: the picture NAME of a
 // piece (which file a piece shows) as a prop_act state family. The host's picture table a client holds is custom_picture_rows.cpp.
 //
 // 0.9.0n. prop_picture_h_C (and _s, _t, _v), prop_poster_C, prop_rug_c_C and prop_flag_C: the gamemode's picker calls the piece's
@@ -13,8 +13,8 @@
 // record has the class default until the family's first state; it applies an allowed change at once, this waits a round trip
 // for the host's row.
 
-#include "coop/object_content/kinds/custom_picture.h"
-#include "coop/object_content/kinds/custom_picture_names.h"
+#include "coop/custom_picture/custom_picture.h"
+#include "coop/custom_picture/custom_picture_names.h"
 #include "custom_picture_detail.h"
 
 #include "coop/config/config.h"
@@ -49,7 +49,7 @@
 #include <string>
 #include <vector>
 
-namespace coop::object_content::custom_picture {
+namespace coop::custom_picture {
 namespace {
 
 namespace N  = coop::net;
@@ -63,10 +63,10 @@ namespace RU = coop::prop_act_run;
 namespace PP = ue_wrap::picture_pieces;
 using coop::prop_act_host::Tally;
 
-UE_FACT_FN(kRowFrame, "object_content.custom_picture", L"prop_picture_h_C", L"intComs_texturePickerApply", Declared);
-UE_FACT_FN(kRowHeld, "object_content.custom_picture", L"prop_poster_C", L"intComs_texturePickerApply", Declared);
-UE_FACT_FN(kRowRug, "object_content.custom_picture", L"prop_rug_c_C", L"intComs_texturePickerApply", Declared);
-UE_FACT_FN(kRowFlag, "object_content.custom_picture", L"prop_flag_C", L"intComs_texturePickerApply", Declared);
+UE_FACT_FN(kRowFrame, "custom_picture", L"prop_picture_h_C", L"intComs_texturePickerApply", Declared);
+UE_FACT_FN(kRowHeld, "custom_picture", L"prop_poster_C", L"intComs_texturePickerApply", Declared);
+UE_FACT_FN(kRowRug, "custom_picture", L"prop_rug_c_C", L"intComs_texturePickerApply", Declared);
+UE_FACT_FN(kRowFlag, "custom_picture", L"prop_flag_C", L"intComs_texturePickerApply", Declared);
 
 struct Kind {
     const wchar_t* cls;    // the kind's base class: its descendants are the kind too
@@ -244,7 +244,7 @@ Key PrefixOfVerb(const char* in) {
 enum class Pick : uint8_t { Host, Own, Gone };
 
 Pick TranslatePick(void* piece, const std::wstring& name, Key& prefix, bool& clear) {
-    namespace CPN = coop::object_content::custom_picture;
+    namespace CPN = coop::custom_picture;
     clear = name.empty();
     prefix = 0;
     if (clear) return Pick::Host;
@@ -590,4 +590,4 @@ void SelfTestFamily(const std::function<void(bool, const char*)>& check) {
     TestHeld(check);
 }
 
-}  // namespace coop::object_content::custom_picture
+}  // namespace coop::custom_picture

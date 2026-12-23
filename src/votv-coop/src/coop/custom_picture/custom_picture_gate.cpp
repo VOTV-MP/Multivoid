@@ -1,5 +1,5 @@
-// coop/object_content/kinds/custom_picture_gate.cpp -- the paint gate of a client's custom pictures (see
-// coop/object_content/kinds/custom_picture.h): the one choke point every picture a piece shows passes through.
+// coop/custom_picture/custom_picture_gate.cpp -- the paint gate of a client's custom pictures (see
+// coop/custom_picture/custom_picture.h): the one choke point every picture a piece shows passes through.
 //
 // A piece keeps only the FName `filename` and finds its texture by that name in the game mode's list when it paints. Each
 // piece's own paint function is watched (script_gate sees the Blueprint-internal calls too), so every route that paints reaches
@@ -29,7 +29,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace coop::object_content::custom_picture::gate {
+namespace coop::custom_picture::gate {
 namespace {
 
 namespace PP = ue_wrap::picture_pieces;
@@ -468,4 +468,4 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     OnWorldChange();
 }
 
-}  // namespace coop::object_content::custom_picture::gate
+}  // namespace coop::custom_picture::gate

@@ -12,7 +12,7 @@
 #include "coop/content_fetch/content_fetch.h"  // a file asked for by its hash: FileWant, FileDeny
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
-#include "coop/object_content/kinds/custom_picture.h"        // the host's picture table: PictureId
+#include "coop/custom_picture/custom_picture.h"        // the host's picture table: PictureId
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -177,15 +177,15 @@ bool HandlePropDeviceEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PictureId: {
-        // HOST->CLIENTS (coop/object_content/kinds/custom_picture). Exact length; the row's own rules (its list, name, size and
+        // HOST->CLIENTS (coop/custom_picture/custom_picture). Exact length; the row's own rules (its list, name, size and
         // id) are the table's, which refuses a row that breaks one. A wrong way or length is dropped and tallied, never logged.
         net::PictureIdPayload p{};
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p)) {
-            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture table row the wrong way or of the wrong length");
+            ::coop::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture table row the wrong way or of the wrong length");
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::object_content::custom_picture::OnPictureId(p);
+        ::coop::custom_picture::OnPictureId(p);
         break;
     }
     case net::ReliableKind::FileWant: {

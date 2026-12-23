@@ -10,7 +10,7 @@
 
 #include "picture_drill_detail.h"
 
-#include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/custom_picture/custom_picture_dev.h"
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/actors/picture_pieces.h"
@@ -23,7 +23,7 @@
 
 namespace coop::dev::picture_drill::detail {
 
-namespace CPD = coop::object_content::custom_picture::dev;
+namespace CPD = coop::custom_picture::dev;
 namespace PP  = ue_wrap::picture_pieces;
 namespace SG  = ue_wrap::script_gate;
 

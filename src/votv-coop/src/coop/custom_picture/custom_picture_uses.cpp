@@ -1,5 +1,5 @@
-// coop/object_content/kinds/custom_picture_uses.cpp -- which of the host's custom pictures are in use (see
-// coop/object_content/kinds/custom_picture.h, custom_picture_host.cpp): the ledger of what each live piece names.
+// coop/custom_picture/custom_picture_uses.cpp -- which of the host's custom pictures are in use (see
+// coop/custom_picture/custom_picture.h, custom_picture_host.cpp): the ledger of what each live piece names.
 //
 // A key is IN USE while at least one of the host's live pieces names it: the count is the pieces, not the paints (a piece
 // repainted from X to Y moves one count). The host retires a key whose count reaches zero (custom_picture_host RetireKey). The
@@ -13,7 +13,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace coop::object_content::custom_picture::uses {
+namespace coop::custom_picture::uses {
 namespace {
 
 // What a piece names, and the internal index it was entered under.
@@ -95,4 +95,4 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(Pieces() == 0 && Count(ky) == 0, "a world change empties the ledger");
 }
 
-}  // namespace coop::object_content::custom_picture::uses
+}  // namespace coop::custom_picture::uses

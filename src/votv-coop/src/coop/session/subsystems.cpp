@@ -58,7 +58,7 @@
 #include "coop/props/prop_act_switch.h"  // a beacon whose copy did not take the host's state is offered it again
 #include "coop/props/prop_act_vending.h"  // a vending class listed after the install is declared the state kind's
 #include "coop/props/prop_act_curio.h"  // a woken furfur altar's light goes out after its flash
-#include "coop/object_content/kinds/custom_picture_names.h"  // a custom picture's file name is the host's
+#include "coop/custom_picture/custom_picture_names.h"  // a custom picture's file name is the host's
 #include "coop/props/roomba_sync.h"           // the robot cleaner: the host drives it and owns its switch
 #include "coop/props/fireext_thrust_sync.h"  // an extinguisher in runaway thrust: the host's
 #include "coop/props/dingus_sync.h"            // the dingus found once for every player
@@ -322,7 +322,7 @@ void Install(coop::net::Session& session) {
     coop::prop_act_fire::Install();  // fire is the host's: a peer's copy of a burning element runs none of its own
     coop::prop_act_fire_ask::Install(&session);  // a client's light on a prop is the host's to perform: the gate rows and the intent lane's session
     coop::prop_act_health::Install(&session);  // a prop's health: the damage writers mark it, the author sends it, a client's copy takes it
-    coop::object_content::custom_picture::Install(&session);  // a custom picture's file name is the host's
+    coop::custom_picture::Install(&session);  // a custom picture's file name is the host's
     coop::content_fetch::Install(&session);  // the files asked for by hash: the File type and the host's queues
     coop::roomba_sync::Install(&session);  // the robot cleaner: a client refuses its tick and pickup, its switch is the host's
     coop::puppet_identity::Install(&session);  // a puppet's touch of a wisp, a grunt, a trigger box or a dream box acts on no machine's player

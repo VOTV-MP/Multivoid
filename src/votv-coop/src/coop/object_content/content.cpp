@@ -8,7 +8,6 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
-#include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/object_content/kinds/whiteboard.h"
 #include "coop/object_content/kinds/window_grime.h"
@@ -65,7 +64,6 @@ void OnWorldChange() noexcept {
     detail::send::Clear();
     whiteboard::OnWorldChange();
     paper_drawable::OnWorldChange();
-    custom_picture::OnWorldChange();
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) detail::join::ClearSlot(slot);
 }
 
@@ -104,7 +102,6 @@ void Install(coop::net::Session* session) {
     if (!detail::sink::Register()) UE_LOGE("object_content: the Picture type did not register -- no picture can cross");
     whiteboard::Install();
     paper_drawable::Install();
-    custom_picture::Install();
     window_grime::Install();
     dev::InstallHolds();
     coop::device_occupancy::RegisterFreeRev(&OnFreeRev);
@@ -119,7 +116,6 @@ void Tick() {
     const uint64_t now = coop::net::NowMs();
     whiteboard::Tick(now);
     paper_drawable::Tick(now);
-    custom_picture::Tick();
     window_grime::Tick(now);
     detail::sink::DrainStrikes();
     detail::sink::FlushTally(now);

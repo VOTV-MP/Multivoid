@@ -1,8 +1,8 @@
-// coop/object_content/kinds/custom_picture_dev.cpp -- see coop/object_content/kinds/custom_picture_dev.h. Reads of the kind's own
+// coop/custom_picture/custom_picture_dev.cpp -- see coop/custom_picture/custom_picture_dev.h. Reads of the kind's own
 // tables for the [dev] picture drill, its event watcher, and the drill's two reds of this kind (the knobs that disable one client
 // check each; the asking's three are read by coop/content_fetch).
 
-#include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/custom_picture/custom_picture_dev.h"
 
 #include "custom_picture_detail.h"
 
@@ -14,7 +14,7 @@
 #include <tuple>
 #include <vector>
 
-namespace coop::object_content::custom_picture::dev {
+namespace coop::custom_picture::dev {
 namespace {
 
 static_assert(std::tuple_size<Id>::value == coop::content_fetch::kIdBytes, "the drill's id is the kind's id");
@@ -148,9 +148,9 @@ bool AnnouncedId(uint8_t list, const std::wstring& name, Id& out) {
 
 uint32_t DenialsOwed() { return coop::content_fetch::TalliesNow().denialsOwed; }
 
-}  // namespace coop::object_content::custom_picture::dev
+}  // namespace coop::custom_picture::dev
 
-namespace coop::object_content::custom_picture::red {
+namespace coop::custom_picture::red {
 
 bool GateOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_gate_off);
@@ -167,4 +167,4 @@ void Prime() {
     (void)ReappendOff();
 }
 
-}  // namespace coop::object_content::custom_picture::red
+}  // namespace coop::custom_picture::red
