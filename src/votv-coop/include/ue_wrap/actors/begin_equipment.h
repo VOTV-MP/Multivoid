@@ -7,6 +7,9 @@
 
 #pragma once
 
+#include "ue_wrap/actors/save_record.h"
+
+#include <cstdint>
 #include <string>
 
 namespace ue_wrap::begin_equipment {
@@ -15,5 +18,15 @@ namespace ue_wrap::begin_equipment {
 // getData() -> AddEquipment(). Returns AddEquipment's bool result; false on any reflection/call
 // failure (logged). Game thread (ProcessEvent dispatch + actor spawn).
 bool GiveFromClass(const std::wstring& className);
+
+// Give the local player a record that already exists, through AddEquipment(record, return): no actor is spawned. A
+// record with carried contents has them placed as it is written (save_record::WriteSaveRecord). False when the call
+// could not run; `added` is AddEquipment's own answer, false with its hint on the screen. Game thread.
+bool GiveRecord(const save_record::SaveRecord& r, bool& added);
+
+// Take off what stands in equipment slot `slot` by the game's RemoveEquipment(slot, drop=false): an actor is spawned at
+// the camera, loads the slot's record and goes into the inventory, or stays in the world when it does not fit; the slot
+// is blanked either way. False when the call could not run; `removed` is the verb's answer. Game thread.
+bool TakeOff(int32_t slot, bool& removed);
 
 }  // namespace ue_wrap::begin_equipment

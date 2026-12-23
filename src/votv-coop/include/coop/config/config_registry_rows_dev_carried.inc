@@ -1,6 +1,6 @@
 // coop/config/config_registry_rows_dev_carried.inc -- the [dev] rows of the carried drill (coop/dev/carried_drill): the drill,
-// which life of the client this process is, and its red arms. Included by config_registry_rows_dev_siblings.inc at its end. The
-// entry forms are config_registry_rows.inc's.
+// which life of the client this process is, its red arms, and the row of the backpack measurements (coop/dev/pack_probe).
+// Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(carried_drill, "carried_drill", "dev", "off", "off|run|drift|display|hand|old", "VOTVCOOP_CARRIED_DRILL",
     "Drill of the filled containers a guest carries across a rejoin (BOTH peers, a fresh host world, which it mutates): the "
@@ -26,3 +26,10 @@ CFG_FLAG(carried_hand_off, "carried_hand_off", "dev", false, "VOTVCOOP_CARRIED_H
 CFG_FLAG(carried_claim_off, "carried_claim_off", "dev", false, "VOTVCOOP_CARRIED_CLAIM_OFF",
     "Developer red arm (the HOST) of carried_drill=old: the conversion takes every slot an old bag names as free, so the bag "
     "that names the standing chest's comes back full (FAIL).")
+CFG_FLAG(pack_probe, "pack_probe", "dev", false, "VOTVCOOP_PACK_PROBE",
+    "Developer probe (BOTH peers, a fresh host world, which it mutates) of what putting on a backpack does: the host stands "
+    "filled backpacks before the client, whose game captures one with its contents and gives it back through AddEquipment, "
+    "uses two by the pack's own options with equip() watched, has one use cancelled and the pack ended by the host, and "
+    "writes the captured record into a full inventory. Each measurement is one 'pack_probe: M<n>' line; "
+    "'rig: VERDICT pack-probe PASS' when all four have an answer, whatever it is, INVALID at the step that could not be "
+    "measured.")

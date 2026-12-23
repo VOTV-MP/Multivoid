@@ -47,6 +47,7 @@
 #include "coop/dev/sack_drill.h"  // [dev] a client's point sack is paid by the host, once
 #include "coop/dev/equip_drill.h"  // [dev] every empty equipment slot takes an item, on either peer
 #include "coop/dev/carried_drill.h"  // [dev] a guest's filled containers across a rejoin
+#include "coop/dev/pack_probe.h"  // [dev] what putting on a backpack does on a live world
 #include "coop/dev/carried_selftest.h"  // [dev] which of a container record's slots are carried
 #include "coop/dev/flashlight_setup.h"  // [dev] the rig's flashlight held on
 #include "coop/dev/hook_retrieve_drill.h"  // [dev] a client takes back an anchored hook, through the host
@@ -356,6 +357,7 @@ void EndSession() {
     coop::dev::sack_drill::OnDisconnect();  // [dev] the sack and the counts belong to one session
     coop::dev::equip_drill::OnDisconnect();  // [dev] the drill's run belongs to one session
     coop::dev::carried_drill::OnDisconnect();  // [dev] the client's steps start over; the host's fixture stays for the rejoin
+    coop::dev::pack_probe::OnDisconnect();  // [dev] the packs and the watch belong to one session
     coop::dev::hook_retrieve_drill::OnDisconnect();  // [dev] the cups and the hook belong to one session
     coop::dev::nametag_drill::OnDisconnect();  // [dev] the cup and the item belong to one session
     coop::dev::hand_record_drill::OnDisconnect();  // [dev] the steps and the marks belong to one session
@@ -572,6 +574,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::sack_drill::Tick(&session);  // [dev] the point sack drill (a latched bool read when off)
     coop::dev::equip_drill::Tick(&session);  // [dev] the equipment drill (a latched read when off)
     coop::dev::carried_drill::Tick(&session);  // [dev] the carried drill (a latched read when off)
+    coop::dev::pack_probe::Tick(&session);  // [dev] the backpack measurements (a latched read when off)
     coop::dev::carried_selftest::Tick(&session);  // [dev] the carried contents' engine rows (a latched read when off)
     coop::dev::hook_retrieve_drill::Tick(&session);  // [dev] the hook retrieve drill (a latched bool read when off)
     coop::dev::nametag_drill::Tick(&session);  // [dev] the nametag drill (a latched read when off)

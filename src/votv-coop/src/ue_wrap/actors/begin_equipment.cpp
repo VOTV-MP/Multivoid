@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/begin_equipment.h"
 
 #include "ue_wrap/actors/prop.h"        // PropFamily
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/engine/engine.h"      // SpawnActor, FVector
 #include "ue_wrap/core/log.h"
@@ -71,6 +72,34 @@ bool GiveFromClass(const std::wstring& className) {
     UE_LOGI("begin_equipment: equip '%ls' via getData->AddEquipment -> %s",
             className.c_str(), r > 0 ? "true" : "false");
     return r > 0;
+}
+
+bool GiveRecord(const save_record::SaveRecord& r, bool& added) {
+    added = false;
+    void* gm = world_singleton::Gamemode();
+    void* fn = gm ? R::FindFunction(R::ClassOf(gm), L"AddEquipment") : nullptr;
+    ParamFrame f(fn);
+    const int32_t at = fn ? f.ParamOffset(L"data") : -1;
+    if (!fn || !f.valid() || at < 0 || at + save_record::kSaveRecordBytes > f.FrameSize()) {
+        UE_LOGW("begin_equipment: AddEquipment does not take a record (fn=%p data at %d)", fn, at);
+        return false;
+    }
+    // Immediate: this peer's own equipment, written from a record it holds; nothing to wait for.
+    save_record::WriteSaveRecord(static_cast<uint8_t*>(f.data()) + at, r, save_record::ClassLoad::Immediate);
+    if (!Call(gm, f)) return false;
+    added = f.Get<bool>(L"return");
+    return true;
+}
+
+bool TakeOff(int32_t slot, bool& removed) {
+    removed = false;
+    void* gm = world_singleton::Gamemode();
+    void* fn = gm ? R::FindFunction(R::ClassOf(gm), L"RemoveEquipment") : nullptr;
+    ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.Set<int32_t>(L"index", slot) || !f.Set<bool>(L"drop", false) || !Call(gm, f))
+        return false;
+    removed = f.Get<bool>(L"return");
+    return true;
 }
 
 }  // namespace ue_wrap::begin_equipment

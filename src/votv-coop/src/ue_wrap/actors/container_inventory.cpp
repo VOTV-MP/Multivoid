@@ -37,6 +37,7 @@ int32_t g_offInvObj    = -2;  // propInventory_C.obj  -- set by init, never clea
 int32_t g_offLootEntry = -2;  // propInventory_C.lootTableEntry -- a row of list_lootTable
 int32_t g_offLootList  = -2;  // propInventory_C.randomLoot     -- TArray of a name, an amount and a weight
 int32_t g_offAllContainers = -2;  // mainGamemode_C.allContainers
+int32_t g_offNameData  = -2;  // prop_container_C.nameData
 
 int32_t CachedOffset(int32_t& slot, void* cls, const wchar_t* name) {
     if (slot == -2) {
@@ -412,6 +413,14 @@ bool CurrentVolume(void* inventory, float& out) {
     out = 0.f;
     if (!inventory || CachedOffset(g_offCurrVol, R::ClassOf(inventory), L"currVol") < 0) return false;
     out = ReadAt<float>(inventory, g_offCurrVol);
+    return true;
+}
+
+bool ReadNameCount(void* container, int32_t& count) {
+    count = 0;
+    if (!container || !R::IsLive(container) || CachedOffset(g_offNameData, R::ClassOf(container), L"nameData") < 0)
+        return false;
+    count = SR::ReadArr(container, g_offNameData).num;
     return true;
 }
 

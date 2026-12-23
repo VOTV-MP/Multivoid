@@ -139,6 +139,11 @@ bool InventoryInitialized(void* container);
 // for an actor that is no container; false when the component, its mesh or the field does not resolve. Game thread.
 bool SkipInit(void* actor);
 
+// The length of the container's `nameData`, one row per record: the list updateVolumesAndMass sums and the inventory
+// screen names its rows from; recalculateNames rebuilds it from the records. False, `count` zero, when the field does
+// not resolve.
+bool ReadNameCount(void* container, int32_t& count);
+
 // Whether the gamemode's allContainers field resolves, which AllContainers cannot say: it reads an
 // empty registry and an unresolved field both as zero entries.
 bool AllContainersResolved(void* gamemode);
