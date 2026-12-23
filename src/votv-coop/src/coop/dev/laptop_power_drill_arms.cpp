@@ -21,7 +21,6 @@ namespace RV = coop::rig_verdict;
 enum class Stage : uint8_t {
     Start,     // the first client's ready word
     Settle,    // the computer comes to rest
-    Report,    // the client's answer
     Gone,      // the first life leaves
     Rejoin,    // the second life connects
     Mid,       // join-mid: chains until the joiner's world is ready
@@ -56,6 +55,14 @@ bool ComputerThere(const LP::View& v) {
     return false;
 }
 
+// The host's press from rest. False, the run INVALID, when it did not run or started no chain.
+bool PressStartsChain(const LP::View& v, const char* arm) {
+    if (!Press(kPowerAction)) return false;
+    if (LP::Read().counts.armed != v.counts.armed) return true;
+    Finish(RV::Outcome::Invalid, "%s: the host's press started no chain", arm);
+    return false;
+}
+
 // The end of the first life: told to leave, then gone from slot 1. The rejoin marker is what the rig waits for.
 void SendAway(coop::net::Session& s) {
     g_firstLife = s.peerGenerationForSlot(1);
@@ -87,29 +94,26 @@ void JoinOnTick(coop::net::Session& s) {
         To(Stage::Settle);
         return;
     case Stage::Settle:
+        if (!Settled(v)) {
+            Bound("join-on: the host's computer at rest");
+            return;
+        }
+        // The first life is not judged: the walk arm judges a client in the session, this arm the joiner.
+        if (!v.power.isOpened) {
+            Finish(RV::Outcome::Fail, "join-on first life: host isOpened=0, expected 1");
+            return;
+        }
+        UE_LOGI("pc-power-drill: PASS join-on first life: host isOpened=1");
+        SendAway(s);
+        return;
     case Stage::Settle2:
         if (!Settled(v)) {
             Bound("join-on: the host's computer at rest");
             return;
         }
         Ask(s, v);
-        To(g_stage == Stage::Settle ? Stage::Report : Stage::Report2);
+        To(Stage::Report2);
         return;
-    case Stage::Report: {
-        if (!State().answer.in) {
-            Bound("join-on: the first life's answer");
-            return;
-        }
-        const bool client = State().answer.opened;
-        if (!v.power.isOpened || !client) {
-            Finish(RV::Outcome::Fail, "join-on first life: host isOpened=%d, client %d, expected 1", v.power.isOpened,
-                   client);
-            return;
-        }
-        UE_LOGI("pc-power-drill: PASS join-on first life: host isOpened=1, client 1");
-        SendAway(s);
-        return;
-    }
     case Stage::Gone:
         Gone(s, "join-on");
         return;
@@ -180,11 +184,7 @@ void JoinMidTick(coop::net::Session& s) {
             return;
         }
         // At the end of every chain the next one starts, so the joiner arrives while one is in flight.
-        if (Settled(v)) {
-            const uint32_t armed = v.counts.armed;
-            if (Press(kPowerAction) && LP::Read().counts.armed == armed)
-                Finish(RV::Outcome::Invalid, "join-mid: the host's press started no chain");
-        }
+        if (Settled(v)) PressStartsChain(v, "join-mid");
         return;
     case Stage::Ready:
         if (!ReadyOrBound(s, "join-mid: the joiner's ready word")) return;
@@ -194,6 +194,11 @@ void JoinMidTick(coop::net::Session& s) {
     case Stage::Settle2:
         if (!Settled(v)) {
             Bound("join-mid: the host's computer at rest");
+            return;
+        }
+        // The arm ends on a known value: a computer the chains left off is pressed once more, to on.
+        if (!v.power.isOpened) {
+            PressStartsChain(v, "join-mid");
             return;
         }
         Ask(s, v);
@@ -212,9 +217,9 @@ void JoinMidTick(coop::net::Session& s) {
             return;
         }
         To(Stage::Done);
-        Finish(host == a.opened ? RV::Outcome::Pass : RV::Outcome::Fail,
-               "join-mid: host isOpened=%d, the joiner %d; its first level said a chain; its presses %u, shortened %u",
-               host, a.opened, a.presses, a.shortened);
+        Finish(host && a.opened ? RV::Outcome::Pass : RV::Outcome::Fail,
+               "join-mid: host isOpened=%d, the joiner %d, expected 1; its first level said a chain; its presses %u, "
+               "shortened %u", host, a.opened, a.presses, a.shortened);
         return;
     }
     default: return;

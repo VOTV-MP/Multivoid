@@ -51,8 +51,17 @@ void PressAsAsked(coop::net::Session& s, uint32_t step) {
     const uint64_t sentBefore = PI::CountsNow().sent;
     g_soundsBase = RF::CountsNow().soundsMade;
     if (!detail::Press(kPowerAction)) return;
-    // The press is either refused and asked of the host, or (a red) run here.
-    if (PI::CountsNow().sent == sentBefore && LP::Read().counts.armed == v.counts.armed) {
+    // The press is refused and asked of the host: a chain it started here says it was not refused.
+    const uint32_t armed = LP::Read().counts.armed;
+    const uint64_t sent = PI::CountsNow().sent;
+    if (armed != v.counts.armed) {
+        Finish(RV::Outcome::Fail,
+               "step %u: the client's press ran on its own computer: armed %u -> %u, requests sent %llu -> %llu", step,
+               v.counts.armed, armed, static_cast<unsigned long long>(sentBefore),
+               static_cast<unsigned long long>(sent));
+        return;
+    }
+    if (sent == sentBefore) {
         Finish(RV::Outcome::Invalid, "step %u: the client's press reached neither the gate nor its computer", step);
         return;
     }

@@ -48,7 +48,8 @@ enum class Tag : uint16_t {
     kBirths = 30,       // the creature births' drill: the class and count the host's game bore
     kLaptopPower = 31,   // the computer's power measure: the client's reading, entries and rest words, the host's asks
     kPcPower = 32,       // the computer's power drill: the host's walk, press, ask and leave words, the client's answers
-    kCount = 33,
+    kHostileWorld = 33,  // the hostile drill's computer leg: the sender's word that it cannot send its flood
+    kCount = 34,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

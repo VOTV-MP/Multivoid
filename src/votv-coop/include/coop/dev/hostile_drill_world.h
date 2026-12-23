@@ -2,11 +2,11 @@
 // the host at most their budgets however fast the client sends them, and that the newest value of the two levels still
 // lands. A joined client walks to the computer, then sends, in one tick, 121 AlarmState, SleepState and
 // LaptopPowerIntent messages each alternating its own value and the other, then the other; the HOST judges by its own
-// counts (a run in which no request reached the computer is INCONCLUSIVE): once it has drained all of them, how
-// many of each level it applied, and that the computer's queue kept its cap, refused and counted the rest and pressed
-// at most once; then whether each last level still owed was applied by a later payment (a kind the burst already left
-// holding it owes nothing and is not judged), then, once the queue is empty and the computer settled, that it still
-// pressed at most once. The bed flood also carries forged ClientRest beds in rotation (a character outside an
+// counts (a run in which no request reached the computer, or in which the sender says it cannot send its flood, is
+// INCONCLUSIVE): once it has drained all of them, how many of each level it applied, and that the computer's queue
+// kept its cap, refused and counted the rest and pressed at most once; then whether each last level still owed was
+// applied by a later payment (a kind the burst already left holding it owes nothing and is not judged), then, once
+// the queue is empty and the computer settled, that it still pressed at most once. The bed flood also carries forged ClientRest beds in rotation (a character outside an
 // identifier, a nonzero byte past the length, an Awake report with a bed), each of which the host must refuse and
 // count. Defensive testing of OUR OWN mod, per coop/dev/hostile_drill.h; nothing here ships enabled.
 

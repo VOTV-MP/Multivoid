@@ -2,6 +2,7 @@
 
 #include "coop/dev/hostile_drill_world.h"
 
+#include "coop/dev/drill_marker.h"       // the sender's word that it cannot send its flood
 #include "coop/dev/laptop_power_walk.h"  // the sender stands at the computer before it asks
 #include "coop/dispatch/event_feed.h"
 #include "coop/interactables/laptop_power.h"
@@ -27,6 +28,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 using Kind = coop::net::ReliableKind;
+namespace DM = coop::dev::drill_marker;
 namespace LP = coop::laptop_power;
 namespace PI = coop::laptop_power_intent;
 
@@ -63,7 +65,7 @@ constexpr uint32_t kQueueCap     = 8;                                     // the
 constexpr uint32_t kMinApplies   = 2;
 constexpr auto     kLatestWindow = std::chrono::milliseconds(11000);      // one per 1 s, + 10 s
 constexpr auto     kFailBound    = std::chrono::seconds(180);             // a failure bound, never a wait
-constexpr auto     kWalkBound    = std::chrono::seconds(600);             // the same, before a first message drained
+constexpr auto     kWalkBound    = std::chrono::seconds(600);             // before a first message: INCONCLUSIVE
 
 constexpr Kind        kKinds[3]     = {Kind::AlarmState, Kind::SleepState, Kind::LaptopPowerIntent};
 constexpr const char* kKindNames[3] = {"alarm", "bed", "laptop"};
@@ -72,6 +74,12 @@ constexpr int         kLevels       = 2;  // the first two kinds are levels; the
 // ---- client (sender) ----
 bool g_sent = false;
 coop::dev::laptop_power_walk::Walk g_walk;  // to the computer: the host refuses a press from afar
+
+// The flood cannot be sent: said here and told to the host, whose leg then ends at once.
+void GiveUp(coop::net::Session* s, Arm a, const std::string& why) {
+    UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: %s", ArmName(a), why.c_str());
+    DM::Send(*s, DM::Tag::kHostileWorld, 1);
+}
 
 bool OwnJoinOver() {
     return coop::net_pump::HasAnnouncedWorldReady() &&
@@ -130,6 +138,7 @@ PI::Counts        g_queueBase{};         // the computer's queue counters at arm
 uint32_t          g_armedBase = 0;       // the presses the host's tracker had armed at arm
 uint32_t          g_refusedBase[kForgedKinds] = {};
 std::string       g_forgedCounts;  // "charset 40, tail 40, awake-with-bed 40", for the verdict line
+uint32_t          g_gaveUpRead = 0;  // the sender's give-up words of earlier sessions
 
 uint32_t Refused(int forged) { return coop::sleep_sync::BedRefusalsFrom(g_slot, kForgedReasons[forged]); }
 
@@ -221,11 +230,15 @@ void WaitDrained(Arm a) {
         all = all && drained[i] >= Expected(i);
     }
     if (!all) {
-        // The sender walks to the computer first: the bound runs from the first drained message.
+        // The sender walks to the computer first: the failure bound runs from the first drained message. Before
+        // one, nothing of the host's was tried.
         const bool drainedAny = g_firstDrainAt != Clock::time_point{};
-        if (drainedAny ? now - g_firstDrainAt > kFailBound : now - g_armAt > kWalkBound)
-            Fail(a, "timeout (drained alarm " + std::to_string(drained[0]) + ", bed " + std::to_string(drained[1]) +
-                        ", laptop " + std::to_string(drained[2]) + " of " + std::to_string(kPerKind) + ")");
+        if (drainedAny ? now - g_firstDrainAt <= kFailBound : now - g_armAt <= kWalkBound) return;
+        const std::string timeout = "timeout (drained alarm " + std::to_string(drained[0]) + ", bed " +
+                                    std::to_string(drained[1]) + ", laptop " + std::to_string(drained[2]) + " of " +
+                                    std::to_string(kPerKind) + ")";
+        if (drainedAny) Fail(a, timeout);
+        else Verdict(a, "INCONCLUSIVE", timeout);
         return;
     }
     const float spanS = std::chrono::duration<float>(now - g_firstDrainAt).count();
@@ -363,18 +376,18 @@ void TickClient(coop::net::Session* s, Arm a) {
     if (walked == coop::dev::laptop_power_walk::Walk::State::Working) return;
     g_sent = true;
     if (walked == coop::dev::laptop_power_walk::Walk::State::Failed) {
-        UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: this peer did not reach the computer: %s", ArmName(a), g_walk.Why());
+        GiveUp(s, a, std::string("this peer did not reach the computer: ") + g_walk.Why());
         return;
     }
     bool own[3] = {};
     if (!coop::alarm_sync::ReadLocalActive(own[0])) {
-        UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: this peer's alarm trigger is not bound", ArmName(a));
+        GiveUp(s, a, "this peer's alarm trigger is not bound");
         return;
     }
     own[1] = coop::sleep_sync::LocalInBed();
     ue_wrap::laptop::PowerState computer;
     if (!ue_wrap::laptop::EnsureResolved() || !ue_wrap::laptop::ReadPower(computer)) {
-        UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: this peer's laptop is not resolved", ArmName(a));
+        GiveUp(s, a, "this peer's laptop is not resolved");
         return;
     }
     own[2] = computer.isOpened;
@@ -385,7 +398,7 @@ void TickClient(coop::net::Session* s, Arm a) {
     }
     for (int i = 0; i < 3 && ok; ++i) ok = SendLevel(s, i, !own[i]);
     if (!ok) {
-        UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE: a message of the flood was not sent", ArmName(a));
+        GiveUp(s, a, "a message of the flood was not sent");
         return;
     }
     UE_LOGI("[HOSTILE-DRILL] %s sent %u of each kind and %u forged beds of each of three kinds for slot %u (own "
@@ -395,10 +408,15 @@ void TickClient(coop::net::Session* s, Arm a) {
 }
 
 void TickHostJudge(coop::net::Session* s, Arm a) {
+    DM::Enable();  // a closed door would drop the sender's word
     if (g_step == Step::WaitArm) { ArmHost(s, a); return; }
     if (g_step == Step::Done) return;
     if (!s->HasPeerConn(g_slot)) {
         Verdict(a, "INCONCLUSIVE", "the judged slot left before the verdict");
+        return;
+    }
+    if (g_step == Step::WaitDrained && DM::Count(DM::Tag::kHostileWorld) != g_gaveUpRead) {
+        Verdict(a, "INCONCLUSIVE", "the sender said it cannot send its flood (its log says why)");
         return;
     }
     if (g_step == Step::WaitDrained)     WaitDrained(a);
@@ -409,6 +427,7 @@ void TickHostJudge(coop::net::Session* s, Arm a) {
 void OnDisconnect() {
     g_sent = false;
     g_walk.Reset();
+    g_gaveUpRead = DM::Count(DM::Tag::kHostileWorld);
     g_step = Step::WaitArm;
     g_slot = -1;
     g_armAt = {};

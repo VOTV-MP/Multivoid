@@ -8,8 +8,8 @@
 // leaves during the boot and a host with nobody left. join-on (mp.py smoke --rejoin): the first life ends with the
 // computer on, and the joiner, whose computer loads off, follows by the shortened chain. join-mid (--rejoin): from the
 // joiner's connect the host presses at the end of every chain until the joiner's world is ready; the joiner's first
-// level must say a chain. Both rejoin arms print "pc-power-drill: REJOIN". alone (mp.py menudrill --host-world): a
-// host with no client ever presses twice.
+// level must say a chain, and both computers must end on. Both rejoin arms print "pc-power-drill: REJOIN". alone
+// (mp.py menudrill --host-world): a host with no client ever presses twice.
 //
 // Every step's PASS or FAIL is said at the end of that step with its numbers, and the first FAIL ends the run:
 // `rig: VERDICT pc-power PASS|FAIL|INVALID`. A time bound only says INVALID. The reds are laptop_power_red's.
