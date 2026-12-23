@@ -84,6 +84,7 @@ bool Add(void* column, const std::string& title, const std::string& help, Row& o
     NS::SetSlotPadding(NS::SlotOf(controls), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kSidePx, 0.f);
     Rule(box);
     out.box = box;
+    out.title = name;
     out.note = note;
     out.controls = controls;
     return true;

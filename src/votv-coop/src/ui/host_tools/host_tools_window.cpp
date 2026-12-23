@@ -8,6 +8,7 @@
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/host_tools/host_tools_items.h"
 #include "ui/host_tools/host_tools_myself.h"
 #include "ui/host_tools/host_tools_tab.h"
 #include "ui/native_screen.h"
@@ -52,7 +53,7 @@ struct Slot {
 };
 
 // The tabs in the strip's order; Myself, the last, is every player's.
-Slot g_slots[] = {{&MyselfTab}};
+Slot g_slots[] = {{&ItemsTab}, {&MyselfTab}};
 constexpr int kSlots = static_cast<int>(sizeof(g_slots) / sizeof(g_slots[0]));
 constexpr int kMyself = kSlots - 1;
 
@@ -251,6 +252,7 @@ void Install() {
     LG::AddBitsObserver(&OnRights);
     coop::cheats::statusChanged.Add(&OnStatusChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);
+    items::Install();
 }
 
 void Open() {

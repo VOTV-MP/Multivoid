@@ -462,6 +462,10 @@ msgstr "[[(you)]]"
 msgid "(your server)"
 msgstr "[[(your server)]]"
 
+#, c-format
+msgid "1 to %d"
+msgstr "[[1 to %d]]"
+
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
 msgstr "[[A UFO drops a body at another spot; a kerfur may lose a part while it is there.]]"
 
@@ -1560,6 +1564,9 @@ msgstr "[[Not active: this key has not been checked against the game's keys.]]"
 msgid "Not allowed"
 msgstr "[[Not allowed]]"
 
+msgid "Not available right now: the host is not ready for another request"
+msgstr "[[Not available right now: the host is not ready for another request]]"
+
 msgid "Not available right now: the host is not ready for another request."
 msgstr "[[Not available right now: the host is not ready for another request.]]"
 
@@ -1901,6 +1908,10 @@ msgstr "[[Sandbox]]"
 msgid "Sandbox menu and cheats"
 msgstr "[[Sandbox menu and cheats]]"
 
+#, c-format
+msgid "Sandbox menu on %s in this mode"
+msgstr "[[Sandbox menu on %s in this mode]]"
+
 msgid "Save report"
 msgstr "[[Save report]]"
 
@@ -1929,6 +1940,10 @@ msgstr "[[Scare]]"
 
 msgid "Scripted hacker text appears on the computer console."
 msgstr "[[Scripted hacker text appears on the computer console.]]"
+
+#, c-format
+msgid "Search %d items"
+msgstr "[[Search %d items]]"
 
 msgid "Search events..."
 msgstr "[[Search events...]]"
@@ -2100,6 +2115,9 @@ msgstr "[[Something was sent before the identity was proved.]]"
 
 msgid "Sound"
 msgstr "[[Sound]]"
+
+msgid "Spawn"
+msgstr "[[Spawn]]"
 
 #, c-format
 msgid "Spawn %s in front of me"
@@ -2336,11 +2354,17 @@ msgstr "[[The game is not ready for that yet. Try again in a moment.]]"
 msgid "The game is shutting down."
 msgstr "[[The game is shutting down.]]"
 
+msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
+msgstr "[[The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game.]]"
+
 msgid "The game refused it."
 msgstr "[[The game refused it.]]"
 
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
+
+msgid "The game's item list is still loading..."
+msgstr "[[The game's item list is still loading...]]"
 
 msgid "The game's menu font or its terminal font."
 msgstr "[[The game's menu font or its terminal font.]]"

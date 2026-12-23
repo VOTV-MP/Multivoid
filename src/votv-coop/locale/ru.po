@@ -595,6 +595,11 @@ msgstr "(вы)"
 msgid "(your server)"
 msgstr "(ваш сервер)"
 
+#: src/ui/host_tools/host_tools_items.cpp
+#, c-format
+msgid "1 to %d"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "A UFO drops a body at another spot; a kerfur may lose a part while it is there."
@@ -1398,7 +1403,7 @@ msgstr "Не удалось начать отчёт."
 msgid "Could not write the report file."
 msgstr "Не удалось записать файл отчёта."
 
-#: src/ui/cheat_items_pane.cpp src/ui/host_tools/spawn_menu_strip.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Count"
 msgstr "Количество"
@@ -1895,7 +1900,7 @@ msgstr "Как вы видите таблички над другими. «Вы�
 msgid "In Open mic, how loud you must be to be heard. Set it just above the noise in your room."
 msgstr "В режиме «Открытый микрофон» — насколько громко нужно говорить, чтобы вас слышали. Поставьте чуть выше шума в вашей комнате."
 
-#: src/ui/host_tools/spawn_menu_strip.cpp
+#: src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "In front of me"
 msgstr "Передо мной"
@@ -1905,7 +1910,7 @@ msgstr "Передо мной"
 msgid "It starts raining."
 msgstr "Начинается дождь."
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_items.cpp
 #, fuzzy
 msgid "Items"
 msgstr "Предметы"
@@ -2403,6 +2408,10 @@ msgstr "Не активна: эта клавиша не проверена по 
 msgid "Not allowed"
 msgstr "Запрещено"
 
+#: src/ui/host_tools/host_tools_items.cpp
+msgid "Not available right now: the host is not ready for another request"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Not available right now: the host is not ready for another request."
@@ -2651,7 +2660,7 @@ msgstr "Сначала выберите сервер из списка."
 msgid "Pick a server to join"
 msgstr "Выберите сервер для подключения"
 
-#: src/ui/cheat_items_pane.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp
 #, fuzzy
 msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr "Выберите предмет из списка; двойной щелчок спавнит его перед вами."
@@ -2957,6 +2966,11 @@ msgstr "Песочница"
 msgid "Sandbox menu and cheats"
 msgstr "Меню песочницы и читы"
 
+#: src/ui/host_tools/host_tools_items.cpp
+#, c-format
+msgid "Sandbox menu on %s in this mode"
+msgstr ""
+
 #: src/ui/bug_report_window.cpp
 #, fuzzy
 msgid "Save report"
@@ -3002,12 +3016,17 @@ msgstr "Испуг"
 msgid "Scripted hacker text appears on the computer console."
 msgstr "В консоли компьютера появляется заготовленный «хакерский» текст."
 
+#: src/ui/host_tools/host_tools_item_list.cpp
+#, c-format
+msgid "Search %d items"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Search events..."
 msgstr "Поиск событий..."
 
-#: src/ui/cheat_items_pane.cpp
+#: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
 #, fuzzy
 msgid "Search items..."
 msgstr "Поиск предметов..."
@@ -3281,12 +3300,16 @@ msgstr "Что-то было отправлено до подтверждени�
 msgid "Sound"
 msgstr "Звук"
 
+#: src/ui/host_tools/host_tools_items.cpp
+msgid "Spawn"
+msgstr ""
+
 #: src/ui/cheat_entities_pane.cpp
 #, fuzzy, c-format
 msgid "Spawn %s in front of me"
 msgstr "Заспавнить %s передо мной"
 
-#: src/ui/host_tools/spawn_menu_strip.cpp
+#: src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/spawn_menu_strip.cpp
 #, fuzzy
 msgid "Spawn at"
 msgstr "Спавнить"
@@ -3669,6 +3692,10 @@ msgstr "Игра ещё не готова к этому. Попробуйте ч
 msgid "The game is shutting down."
 msgstr "Игра завершает работу."
 
+#: src/ui/host_tools/host_tools_items.cpp
+msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 #, fuzzy
 msgid "The game refused it."
@@ -3678,6 +3705,10 @@ msgstr "Игра отклонила это."
 #, fuzzy
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "Список предметов игры ещё загружается -- он заполняется чуть позже, после входа в мир."
+
+#: src/ui/host_tools/host_tools_item_list.cpp
+msgid "The game's item list is still loading..."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy

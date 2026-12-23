@@ -10,6 +10,7 @@ namespace ui::host_tools::row_kit {
 
 struct Row {
     void* box = nullptr;       // the row and its rule: collapsing it takes the row out
+    void* title = nullptr;     // its title
     void* note = nullptr;      // the dim text after the title, empty at first
     void* controls = nullptr;  // the HorizontalBox the controls go into
 };

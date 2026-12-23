@@ -340,6 +340,10 @@ void Release(Field* f) {
     delete f;
 }
 
+void SetHint(Field* f, const std::string& utf8) {
+    if (f) CallText(f->edit, L"SetHintText", T::FromUtf8Lossy(utf8.data(), utf8.size()));
+}
+
 void SetOnSubmit(Field* f, Callback cb, void* ctx) {
     if (!f) return;
     if (f->multiLine) {

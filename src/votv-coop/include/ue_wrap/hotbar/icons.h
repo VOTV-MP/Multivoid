@@ -52,4 +52,8 @@ std::wstring SlotTexture(const State& s, int i);
 // (the verb rebuilds from the store every time). False if the verb or the widget is unavailable.
 bool Rebuild(const State& s);
 
+// The texture `lib_C::propToIcon` draws for the prop row named `name` (texs_GAMEINST at the place the name has in
+// propProcessor.names). Null until both tables are published, and for a name they have no live texture for.
+void* IconTexture(const std::wstring& name);
+
 }  // namespace ue_wrap::hotbar

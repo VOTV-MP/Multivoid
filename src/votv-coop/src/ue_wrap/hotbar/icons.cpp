@@ -180,4 +180,21 @@ bool Rebuild(const State& s) {
     return f.valid() && ue_wrap::Call(s.ui, f);
 }
 
+void* IconTexture(const std::wstring& name) {
+    if (!Resolve()) return nullptr;
+    void* const gm = world_singleton::Gamemode();
+    void* const gi = world_singleton::GameInstance();
+    if (!gm || !gi) return nullptr;
+    void* const renderer = *reinterpret_cast<void* const*>(static_cast<uint8_t*>(gm) + g_off.propRenderer);
+    if (!renderer || !R::IsLive(renderer)) return nullptr;
+    const SR::Arr names = ArrayAt(renderer, g_off.iconNames);
+    const SR::Arr texs = ArrayAt(gi, g_off.texsGameInst);
+    for (int i = 0; i < names.num && i < texs.num; ++i) {
+        if (!R::NameEquals(reinterpret_cast<const R::FName*>(names.data)[i], name.c_str())) continue;
+        void* const texture = reinterpret_cast<void* const*>(texs.data)[i];
+        return texture && R::IsLive(texture) ? texture : nullptr;
+    }
+    return nullptr;
+}
+
 }  // namespace ue_wrap::hotbar

@@ -87,4 +87,7 @@ void* Box(const Field* f);
 const std::string& Text(const Field* f);
 void SetText(Field* f, const std::string& utf8);
 
+// The placeholder drawn while the box is empty, when what it says is not known at Create.
+void SetHint(Field* f, const std::string& utf8);
+
 }  // namespace ui::native_text_field
