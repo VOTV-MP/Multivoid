@@ -234,6 +234,26 @@ void TestBound(Checker& check, const std::wstring& root) {
     check(s.Current().files == 1 && s.Has(a.id, 10) && !Stands(KeptAt(dir, b.id)), "the end of the scan trims to the bound");
 }
 
+void TestUndeletable(Checker& check, const std::wstring& root) {
+    const std::wstring dir = root + L"\\undeletable";
+    const File a = Make(6), b = Make(7), c = Make(8), d = Make(9);
+    check(Place(dir, a.id, a.bytes, 30) && Place(dir, b.id, b.bytes, 20) && Place(dir, c.id, c.bytes, 10) &&
+              ::SetFileAttributesW(KeptAt(dir, a.id).c_str(), FILE_ATTRIBUTE_READONLY),
+          "files with the oldest read-only are written");
+    Store s(false);
+    s.Start(dir, 3 * kRow, g_hash);
+    s.Settle();
+    s.Keep(d.id, d.bytes);
+    s.Settle();
+    check(s.Has(d.id, 10) && s.Has(a.id, 10) && !s.Has(b.id, 10) && s.Has(c.id, 10),
+          "a new file takes the next oldest where the oldest cannot be deleted");
+    s.SetBound(2 * kRow);
+    s.Settle();
+    check(s.Current().files == 2 && s.Has(a.id, 10) && !s.Has(c.id, 10) && s.Has(d.id, 10) && !Stands(KeptAt(dir, c.id)),
+          "and a smaller bound does too, the one that stands still counted");
+    ::SetFileAttributesW(KeptAt(dir, a.id).c_str(), FILE_ATTRIBUTE_NORMAL);
+}
+
 void TestWhatDeletes(Checker& check, const std::wstring& root) {
     const std::wstring dir = root + L"\\reads";
     const File wrong = Make(10), other = Make(11), cut = Make(12, 1000), good = Make(13), thrown = Make(14), stuck = Make(16);
@@ -483,6 +503,7 @@ bool Body() {
         Remove(root);
         if (files::MakeFolder(root).ok() && Put(root + L"\\probe", std::vector<uint8_t>(1))) {
             TestBound(check, root);
+            TestUndeletable(check, root);
             TestWhatDeletes(check, root);
             TestClear(check, root);
             TestLinks(check, root);

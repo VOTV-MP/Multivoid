@@ -33,6 +33,8 @@ public:
     void Remove(const Id& id);
     // A good read or a write: the id is not pushed out for a new file from now on.
     void Use(const Id& id);
+    // A file that could not be deleted: still held and counted, and never named to go.
+    void Stick(const Id& id);
     bool Holds(const Id& id, uint64_t bytes) const;
     bool Has(const Id& id) const { return rows_.count(id) != 0; }
 
@@ -41,6 +43,8 @@ public:
     bool RoomFor(const Id& id, uint64_t bytes, uint64_t bound, std::vector<Id>& go) const;
     // What goes, the oldest first, used ids too, so that the whole fits `bound`.
     void Over(uint64_t bound, std::vector<Id>& go) const;
+    // Every id, the oldest first.
+    void All(std::vector<Id>& out) const;
 
     size_t Files() const { return rows_.size(); }
     uint64_t Bytes() const { return bytes_; }
@@ -50,6 +54,7 @@ private:
         uint64_t bytes = 0;
         uint64_t date = 0;
         bool     used = false;
+        bool     stuck = false;
     };
 
     std::unordered_map<Id, Row, IdHash> rows_;

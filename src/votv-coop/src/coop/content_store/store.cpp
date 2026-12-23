@@ -87,6 +87,7 @@ struct Store::Shared {
     void TurnOff(const char* why);
     bool LinksClear(const std::wstring& folder);
     bool Delete(const Id& id);
+    bool DropForRoom(const Id& id);
     void Scan();
     void Trim();
     void DeleteAll();
@@ -200,6 +201,19 @@ bool Store::Shared::Delete(const Id& id) {
     return true;
 }
 
+// Deletes a file chosen to make room. One that cannot be deleted stays held and counted and is not chosen again in this run,
+// so the choice after it takes the next oldest.
+bool Store::Shared::DropForRoom(const Id& id) {
+    if (Delete(id)) return true;
+    if (state == State::Off) return false;
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        index.Stick(id);
+    }
+    if (says) UE_LOGW("content_store: a kept file cannot be deleted -- left where it is, the next oldest goes instead");
+    return false;
+}
+
 // Folder by folder: each kept file's size and date, and the temporaries of processes that are gone are deleted.
 void Store::Shared::Scan() {
     if (files::IsLink(root)) return TurnOff("the content folder is a link");
@@ -251,10 +265,13 @@ void Store::Shared::Trim() {
     if (state == State::Off || !limit) return;
     if (*limit == 0) return DeleteAll();
     std::vector<Id> go;
-    index.Over(*limit, go);
-    for (const Id& id : go) {
-        if (stop.load() || state == State::Off) return;
-        Delete(id);
+    for (bool again = true; again;) {
+        again = false;
+        index.Over(*limit, go);
+        for (const Id& id : go) {
+            if (stop.load() || state == State::Off) return;
+            if (!DropForRoom(id)) again = true;
+        }
     }
 }
 
@@ -286,7 +303,7 @@ void Store::Shared::DeleteAll() {
     if (!standing.empty()) {
         const std::unordered_set<Id, IdHash> stays(standing.begin(), standing.end());
         std::vector<Id> all;
-        index.Over(0, all);
+        index.All(all);
         next = index;
         for (const Id& id : all)
             if (stays.count(id) == 0) next.Remove(id);
@@ -374,9 +391,17 @@ void Store::Shared::WriteKept(const Job& job) {
     uint64_t free = 0;
     if (!files::FreeBytes(folder, free).ok() || free < kDriveFloor) return NotKept("under 2 GB free on the drive");
     std::vector<Id> go;
-    if (!index.RoomFor(job.id, size, *limit, go)) return NotKept("the files used since the game started fill the bound");
-    for (const Id& id : go)
-        if (!Delete(id)) return NotKept("an older file could not be deleted");
+    for (bool again = true; again;) {
+        again = false;
+        if (!index.RoomFor(job.id, size, *limit, go))
+            return NotKept("the files used since the game started, and any that cannot be deleted, fill the bound");
+        for (const Id& id : go) {
+            if (DropForRoom(id)) continue;
+            if (state != State::On) return;
+            again = true;   // chosen again without it, before anything else goes
+            break;
+        }
+    }
     if (!LinksClear(folder)) return;
     bool stands = false;
     r = files::WriteNew(path, job.data, stands);

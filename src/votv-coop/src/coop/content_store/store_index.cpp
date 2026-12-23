@@ -35,6 +35,16 @@ void Index::Use(const Id& id) {
     if (found != rows_.end()) found->second.used = true;
 }
 
+void Index::Stick(const Id& id) {
+    const auto found = rows_.find(id);
+    if (found != rows_.end()) found->second.stuck = true;
+}
+
+void Index::All(std::vector<Id>& out) const {
+    out.clear();
+    for (const auto& aged : byAge_) out.push_back(aged.second);
+}
+
 bool Index::Holds(const Id& id, uint64_t bytes) const {
     const auto found = rows_.find(id);
     return found != rows_.end() && found->second.bytes == bytes;
@@ -49,7 +59,7 @@ bool Index::RoomFor(const Id& id, uint64_t bytes, uint64_t bound, std::vector<Id
     for (auto it = byAge_.begin(); total > bound - need && it != byAge_.end(); ++it) {
         if (it->second == id) continue;
         const Row& row = rows_.at(it->second);
-        if (row.used) continue;
+        if (row.used || row.stuck) continue;
         go.push_back(it->second);
         total -= CostOf(row.bytes);
     }
@@ -62,8 +72,10 @@ void Index::Over(uint64_t bound, std::vector<Id>& go) const {
     go.clear();
     uint64_t total = cost_;
     for (auto it = byAge_.begin(); total > bound && it != byAge_.end(); ++it) {
+        const Row& row = rows_.at(it->second);
+        if (row.stuck) continue;
         go.push_back(it->second);
-        total -= CostOf(rows_.at(it->second).bytes);
+        total -= CostOf(row.bytes);
     }
 }
 
