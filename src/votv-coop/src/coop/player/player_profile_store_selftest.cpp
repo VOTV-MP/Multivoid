@@ -162,6 +162,24 @@ bool RunSetSelftest() {
                   sets::Dir(c.at, L"s1") == c.New(L"s1"),
               "a name held elsewhere loses no file: both folders go aside");
     }
+    {
+        Case c = Make(scratch, L"held-stuck");
+        // Only what stands under the mod's folder refuses to move.
+        c.at.seams.rename = [old = c.at.row.oldPlace.native()](const fs::path& a, const fs::path& b) -> unsigned long {
+            if (a.native().compare(0, old.size(), old) == 0) return ERROR_SHARING_VIOLATION;
+            return PD::RenameThrough(a, b);
+        };
+        c.PutOld(L"s1", "older");
+        check(ForgetHeld(c, L"s1") == 0 && c.OldTree() == Files{"s1/" + kName + "=older"} &&
+                  c.NewTree() == Files{"s1/.settled=settled\n"} && sets::Dir(c.at, L"s1") == c.New(L"s1"),
+              "an old set stuck while the name is held elsewhere is read by the new save");
+        Case both = Make(scratch, L"held-both");
+        Held(both);
+        both.PutOld(L"s1", "older");
+        both.PutNew(L"s1", "newer");
+        check(ForgetHeld(both, L"s1") == 0 && both.NewTree() == Files{"s1/" + kName + "=newer"},
+              "a set that could not leave the player data folder is marked over");
+    }
     fs::remove_all(scratch, ec);
     if (passed == total) UE_LOGI("player_profile selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("player_profile selftest: %d/%d checks passed", passed, total);

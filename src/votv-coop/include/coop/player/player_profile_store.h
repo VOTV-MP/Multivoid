@@ -96,8 +96,9 @@ coop::player_data::MoveItem MoveRow();
 // well, and the profile files such a save left behind belong to no world: they are removed, at both
 // places a set may stand, so a returning player is a first joiner of the new world and not the owner of
 // items it never held. Returns how many files went. File work under the slot's lock, any thread. With the
-// lock held elsewhere (another game hosts the name) nothing is removed: both folders are set aside. The
-// lock is waited for only while the boot's pass still runs, five seconds at most.
+// lock held elsewhere (another game hosts the name) nothing is removed: both folders are set aside, and
+// an old one that cannot go is left and not read. The lock is waited for only while the boot's pass still
+// runs, five seconds at most.
 size_t ForgetSlot(const std::wstring& slot);
 
 // The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data

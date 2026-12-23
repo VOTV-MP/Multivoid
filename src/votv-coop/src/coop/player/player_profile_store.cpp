@@ -513,19 +513,30 @@ size_t Forget(const Places& at, const std::wstring& slot, uint32_t waitMs) {
     if (!lock.Acquire(at.lockScope, slot, waitMs)) {
         // Another game hosts this save: nothing is deleted, the folders leave the name instead.
         std::string left;
+        bool oldStuck = false, newStuck = false;
         for (const fs::path* dir : {&there, &old}) {
             if (dir->empty() || fs::status(*dir, ec).type() == fs::file_type::not_found) continue;
             const fs::path kept = coop::player_data::PutAside(at.row, *dir, there, at.seams, at.quiet);
-            if (kept.empty())
+            if (kept.empty()) {
                 left += (left.empty() ? "" : ", ") + ue_wrap::log::Text(dir->wstring());
-            else if (!at.quiet)
+                (dir == &there ? newStuck : oldStuck) = true;
+            } else if (!at.quiet) {
                 UE_LOGI("player_profile: the save '%s' is new and its files are held elsewhere -- %s is kept as %s",
                         ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(dir->wstring()).c_str(),
                         ue_wrap::log::Text(kept.wstring()).c_str());
+            }
+        }
+        const char* read = "";
+        if (oldStuck && !newStuck && !there.empty()) {
+            // With nothing of this name in the player data folder the root rule would answer the mod's folder,
+            // and the new save would read the old set: the name is marked, as a set following a save marks it.
+            fs::create_directories(there, ec);
+            read = coop::player_data::MarkSettled(there) ? " -- it is left there and not read"
+                                                         : " -- and the name could not be marked against it";
         }
         if (!left.empty() && !at.quiet)
             UE_LOGW("player_profile: the save '%s' is new, and what an older save of that name left could not "
-                    "be set aside: %s", ue_wrap::log::Text(slot).c_str(), left.c_str());
+                    "be set aside: %s%s", ue_wrap::log::Text(slot).c_str(), left.c_str(), read);
         return 0;
     }
     size_t removed = 0;

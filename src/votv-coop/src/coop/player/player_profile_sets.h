@@ -32,8 +32,8 @@ std::filesystem::path Dir(const Places& at, const std::wstring& slot);
 bool Follow(const Places& at, const std::wstring& setSlot, const std::wstring& written);
 
 // The name `slot` is a new save's: the set files under it are removed at both places. When the name's
-// lock is not got in `waitMs`, nothing is removed and both folders are set aside. Returns the files
-// removed.
+// lock is not got in `waitMs`, nothing is removed and both folders are set aside; an old one that cannot
+// go is marked over, so it is left and not read. Returns the files removed.
 size_t Forget(const Places& at, const std::wstring& slot, uint32_t waitMs);
 
 }  // namespace coop::player_profile_store::sets
