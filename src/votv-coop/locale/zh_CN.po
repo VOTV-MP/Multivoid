@@ -3629,6 +3629,11 @@ msgstr "采集你声音的设备。"
 msgid "The download of the host's world stopped part way through."
 msgstr "下载房主的世界时中途停止了。"
 
+#: src/ui/mod_settings/mod_settings_content.cpp
+#, fuzzy
+msgid "The files are still being counted. Try again in a moment."
+msgstr "仍在统计文件，请稍后再试。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 #, fuzzy
 msgid "The folder with multivoid.ini. A few rare settings are only there."

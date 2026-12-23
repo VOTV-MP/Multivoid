@@ -3047,6 +3047,10 @@ msgstr ""
 msgid "The download of the host's world stopped part way through."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_content.cpp
+msgid "The files are still being counted. Try again in a moment."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr ""

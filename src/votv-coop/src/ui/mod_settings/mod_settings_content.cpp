@@ -71,7 +71,10 @@ void AskClear() {
     spec.tag = "content_clear";
     spec.title = l10n::T("Downloaded files");
     const Store::Now now = Store::Current();
-    if (now.state != Store::State::On) {
+    if (now.state == Store::State::Scanning) {
+        spec.body.push_back({l10n::T("The files are still being counted. Try again in a moment."), ND::Tone::Body, {}});
+        AddOk(spec);
+    } else if (now.state != Store::State::On) {
         spec.body.push_back({l10n::T("Files cannot be kept on this PC now. The log says why."), ND::Tone::Body, {}});
         AddOk(spec);
     } else if (now.files == 0) {
