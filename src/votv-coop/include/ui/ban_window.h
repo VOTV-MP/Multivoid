@@ -12,6 +12,7 @@
 #include "coop/commands/command_sync.h"   // AnswerSink
 #include "coop/moderation/moderation.h"
 
+#include <cstdint>
 #include <string>
 
 namespace ui::ban_window {
@@ -29,5 +30,21 @@ struct Target {
 void Open(const Target& target);
 // Takes it down, `why` named in the log. A no-op while it is closed.
 void Close(const char* why);
+
+// [dev] What the Players page drill reads of the open window and drives (coop/dev/pause_players_drill.h). Game thread.
+struct DevParts {
+    void*        backButton = nullptr;
+    void*        banButton = nullptr;
+    void*        reasonBox = nullptr;       // the field's outermost widget, to press
+    bool         reasonFocused = false;
+    std::string  reason;                    // what the field holds, UTF-8
+    bool         addressLive = false;       // the address check takes a click
+    std::wstring addressLine;               // the unknown-address line as it reads, empty when the window has none
+    bool         takesClicks = false;       // a click whose press begins now would answer
+    uint32_t     shownMs = 0;               // GetTickCount() right after the window showed
+};
+bool DevRead(DevParts& out);        // false while the window is closed
+unsigned DevIgnoredClicks();        // clicks ignored as too soon after a window appeared, since the process began
+void DevDropReason(bool drop);      // the drill's red: the typed reason stays out of the line
 
 }  // namespace ui::ban_window

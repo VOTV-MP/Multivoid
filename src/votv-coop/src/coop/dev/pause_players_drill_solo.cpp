@@ -76,7 +76,7 @@ Res PerfJudge() {
         FinishF(RV::Outcome::Fail, "%d card widgets are live at 100 rows (at most 10 are allowed)", live);
         return Res::Wait;
     }
-    // Only a sample that changed something is judged: an apply that rebound a card in the window (ranks 0..8 at the open) and a
+    // Only a sample that changed something is judged: an apply that rebound a card in the window (its ranks at the open) and a
     // scroll step that moved the window. A sample that changed nothing measures an early return and is left out.
     constexpr int kSamples = 3000;
     constexpr int kMaxTries = 4 * kSamples;
@@ -86,7 +86,7 @@ Res PerfJudge() {
     using Clock = std::chrono::steady_clock;
     for (int i = 0; i < kMaxTries && static_cast<int>(apply.size()) < kSamples; ++i) {
         const auto a = Clock::now();
-        const bool changed = Dev::TouchRow(i % 9);
+        const bool changed = Dev::TouchRow(i % (std::max)(live, 1));
         const double us = std::chrono::duration<double, std::micro>(Clock::now() - a).count();
         if (changed) apply.push_back(us);
     }
@@ -675,6 +675,7 @@ const Arm kArms[] = {ARM("open", kOpen), ARM("perf", kPerf), ARM("stale", kStale
 }  // namespace
 
 Script SoloScript(const std::string& arm) {
+    if (arm == "tabs") return TabsScript();
     for (const Arm& a : kArms)
         if (arm == a.name) return {a.steps, a.count};
     return {};

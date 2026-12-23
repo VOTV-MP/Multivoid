@@ -243,8 +243,10 @@ void OpenWork() {
     detail::ReplyOpen();
     // A host's page opens on Playing, its record lists read now and then on the stores' word.
     if (g_page.host) {
-        coop::ban_list::SetObserver(&OnStores);
-        coop::seen_players::SetObserver(&OnStores);
+        if (!dev::Red("tabs")) {   // [dev] the drill's red: the lists hear nothing from the stores
+            coop::ban_list::SetObserver(&OnStores);
+            coop::seen_players::SetObserver(&OnStores);
+        }
         records::Redraw();
         ChooseTab(records::Tab::Playing);
     }
@@ -606,6 +608,19 @@ bool TouchRow(int rank) {
 
 bool ScrollList(float offset) { return pool::RowList().DevScrollTo(offset); }
 std::wstring CardMic(int rank) { return pool::MicTextOfRank(rank); }
+
+void PartsNow(Parts& out) {
+    out = Parts{};
+    Validate();
+    if (!g_pageBuilt) return;
+    out.panel = g_page.listPanel;
+    out.side = g_page.details;
+    out.strip = records::StripNow();
+    out.cards = g_page.playing;
+    out.records = records::BoxNow();
+    out.list = pool::RowList().Overlay();
+    out.back = g_page.backButton;
+}
 
 }  // namespace dev
 

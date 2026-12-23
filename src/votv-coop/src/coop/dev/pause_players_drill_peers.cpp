@@ -665,6 +665,7 @@ Script PeerScript(const std::string& arm, bool host) {
     if (arm == "restore") return host ? Of(kRestoreHost) : Of(kRestoreClient);
     if (arm == "perm") return host ? Of(kPermHost) : Of(kPermClient);
     if (arm == "right" || arm == "rightsaid") return host ? Of(kRightHost) : Of(kRightClient);
+    if (arm == "admin") return AdminScript(arm, host);
     if (host) return {};
     if (arm == "volume" || arm == "valuebox") return Of(kVolumeClient);
     if (arm == "look") return Of(kLookClient);
@@ -682,6 +683,7 @@ void PeersCleanup() {
         TakeBackRight();
         g_rightTouched = false;
     }
+    AdminCleanup();
     CS::RemoveReplyObserver(&OnReply);
     RVit::DevSetReceivedObserver(nullptr);
     RVit::DevSkipApply(false);

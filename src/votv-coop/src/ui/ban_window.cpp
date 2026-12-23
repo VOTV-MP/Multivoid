@@ -6,6 +6,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/ban_list.h"   // the reason's cap
 #include "l10n/l10n.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_rows.h"
@@ -16,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
@@ -55,6 +57,9 @@ coop::command_sync::AnswerSink g_answer = nullptr;   // the opener's, for the ba
 bool                  g_refuseAddress = false;   // the check's state
 uint32_t              g_shownMs = 0;             // GetTickCount() right after the surface showed the window
 bool                  g_warnedEarly = false;     // the early-click line was said for this opening
+unsigned              g_ignored = 0;             // early clicks ignored, over every opening
+void*                 g_addressLine = nullptr;   // the unknown-address line, when the window has it
+bool                  g_dropReason = false;      // [dev] the drill's red
 
 // ---- the reason, the buttons and the keys ----
 
@@ -68,7 +73,7 @@ void Ban() {
     // The reason is the raw remainder of the line, never quoted; none typed, the command stores its own.
     std::string line = (g_refuseAddress ? "ban " : "banid ") + g_who;
     const std::string reason = coop::ban_list::CutReason(TF::Text(g_reason));
-    if (!reason.empty()) line += " " + reason;
+    if (!reason.empty() && !g_dropReason) line += " " + reason;
     const coop::command_sync::AnswerSink answer = g_answer;   // the close forgets it
     Close("ban");
     coop::command_sync::Submit(std::move(line), answer);
@@ -78,6 +83,7 @@ void OnClicked(void* widget, void*) {
     if (!g_open) return;
     // The second press of a double click on the page's button must not land on Ban.
     if (ui::native_keys::LeftClickTooSoon(g_shownMs, static_cast<int32_t>(::GetDoubleClickTime()))) {
+        ++g_ignored;
         if (!g_warnedEarly) {
             g_warnedEarly = true;
             UE_LOGI("%s: a click on a button came within the double-click time of the window's appearance -- ignored", kTag);
@@ -116,6 +122,7 @@ void Forget() {
     g_root.Reset();
     g_who.clear();
     g_answer = nullptr;
+    g_addressLine = nullptr;
     g_open = false;
 }
 
@@ -162,10 +169,11 @@ void* Build(const Target& target) {
                        WF::kBodyMarginPx, 0.f);
     if (!Line(column, l10n::T("Shown to them and in the Banned list."), NS::Dim(), 0.f)) return nullptr;
     const bool offered = target.address != AddressState::None;
-    if (!offered &&
-        !Line(column, l10n::T("Their address is not known here, so only their player id is refused."), NS::Dim(),
-              kLabelGapPx))
-        return nullptr;
+    if (!offered) {
+        g_addressLine = Line(column, l10n::T("Their address is not known here, so only their player id is refused."),
+                             NS::Dim(), kLabelGapPx);
+        if (!g_addressLine) return nullptr;
+    }
 
     void* const band = WF::AddBottomBand(frame);
     g_refuseAddress = offered;   // a ban is the id and the address unless the host says otherwise
@@ -228,5 +236,24 @@ void Close(const char* why) {
     SF::Hide(surface);
     UE_LOGI("%s: closed (%s)", kTag, why);
 }
+
+bool DevRead(DevParts& out) {
+    out = DevParts{};
+    if (!g_open) return false;
+    const uint32_t wait = ::GetDoubleClickTime();
+    out.backButton = g_back;
+    out.banButton = g_ban;
+    out.reasonBox = TF::Box(g_reason);
+    out.reasonFocused = TF::Focused(g_reason);
+    out.reason = TF::Text(g_reason);
+    out.addressLive = ue_wrap::umg::WidgetIsEnabled(g_check.button).value_or(true);
+    if (g_addressLine) ui::mod_settings::calls::GetText(g_addressLine, L"TextBlock", L"GetText", out.addressLine);
+    out.takesClicks = static_cast<uint32_t>(::GetTickCount()) - g_shownMs >= wait && ui::native_keys::MsSinceLeftPress() >= wait;
+    out.shownMs = g_shownMs;
+    return true;
+}
+
+unsigned DevIgnoredClicks() { return g_ignored; }
+void DevDropReason(bool drop) { g_dropReason = drop; }
 
 }  // namespace ui::ban_window

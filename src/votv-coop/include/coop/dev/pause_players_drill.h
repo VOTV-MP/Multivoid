@@ -7,6 +7,12 @@
 //
 // The lines are `rig: VERDICT pause-players-<arm> PASS|FAIL|INVALID`. A FAIL is said at the read that decides it and runs no
 // later leg; a time bound only says INVALID.
+//
+// The host's tools (pause_players_drill_tabs.cpp and pause_players_drill_admin.cpp):
+//   tabs       the host alone: the panels layout, a ban by command shows in Banned by itself, its panel, Unban, the tabs
+//   admin      two players: the buttons for everyone, the ban window (double clicks, Escape, a typed reason), the
+//              guest's end notice and the lists; VOTVCOOP_CAN_DIR must be set on both. Its second red,
+//              admin_tail_red, lets the click that closes the window press what stands beneath
 
 #pragma once
 

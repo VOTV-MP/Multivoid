@@ -1,4 +1,4 @@
-// coop/dev/pause_players_drill_detail.h -- what the Players page drill's three files share: the step runner's state, the
+// coop/dev/pause_players_drill_detail.h -- what the Players page drill's five files share: the step runner's state, the
 // verdict, the posted press, the steps every arm starts with, and the scripts of the arms. See coop/dev/pause_players_drill.h.
 // Game thread only.
 
@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace coop::dev::pause_players_drill::detail {
 
@@ -82,9 +83,40 @@ Res WaitSeen();                                       // waits for Arg() to have
 // ---- the scripts -------------------------------------------------------------------------------------------------------
 Script SoloScript(const std::string& arm);            // the arms the host runs alone
 Script PeerScript(const std::string& arm, bool host); // the arms two peers run together; empty for a peer that stands by
+Script AdminScript(const std::string& arm, bool host); // the two-player arm of the host's tools, admin
+Script TabsScript();                                   // the host's arm of the record lists, tabs
 
 // Every end of a run, a verdict or a quiet end: the host takes back any grant it made.
 void PeersCleanup();
+void AdminCleanup();   // and any ban a tools arm made
+// At the host's `hosting`, before a guest can join: the bans a run that died left, told by the drill's own reasons.
+void ClearLeftBans();
+
+// ---- what the tools arms share -----------------------------------------------------------------------------------------
+constexpr const char* kMadeUpId = "c0ffee00c0ffee00c0ffee00c0ffee00";   // no player's id
+constexpr const char* kTabsReason = "pp drill made-up id";
+constexpr const char* kBanReason = "pp drill asked in the window";
+
+extern long g_pressX, g_pressY;   // the client pixel the last press the frame made went to
+
+std::wstring Wide(const char* utf8);
+bool Banned(const std::string& id);
+bool Shown(void* widget);                            // it is not Collapsed
+// Press on a widget that may be gone before its click is handled: the one the press began on is kept to its end.
+Res PressKept(void* widget, const char* what);
+bool Keeping();                                      // such a press is under way
+Res PressBannedTab();
+Res PressSeenTab();
+Res PressUnban();
+
+struct Rect {                                        // a widget's, in Slate units
+    float x = 0.f, y = 0.f, w = 0.f, h = 0.f;
+};
+bool ReadRect(void* widget, Rect& out);              // false until it is laid out
+bool ReadScreen(float& w, float& h);                 // the screen's own size in the same units
+bool Settled(const std::vector<Rect>& now);          // the rects read the same on three reads running
+bool Near(float got, float want);                    // within one unit
+void LogRect(const char* what, const Rect& r);
 
 // A step table's two leading steps, as the scripts spell them.
 #define PP_PRE {"the world, its player, the pause menu and the page's watches", &Ready, kReadyBoundMs}, \

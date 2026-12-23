@@ -26,5 +26,8 @@ void Redraw();
 void Show(Tab tab);
 // The page's close: Playing, with nothing picked.
 void Reset();
+// [dev] The strip the tabs stand in, for the drill's rects; null before BuildStrip.
+void* StripNow();
+void* BoxNow();   // the record lists' box
 
 }  // namespace ui::pause_players::records

@@ -8,11 +8,13 @@
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/ban_window.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_row_list.h"
 #include "ui/native_screen.h"
 #include "ui/native_tabs.h"
 #include "ui/pause_players/pause_players.h"
 #include "ui/pause_players/pause_players_cache.h"
+#include "ui/pause_players/pause_players_dev.h"
 #include "ui/pause_players/pause_players_kit.h"
 #include "ui/pause_players/pause_players_sizes.h"
 #include "ui/pause_players/pause_players_state.h"
@@ -21,6 +23,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <ctime>
 #include <cwchar>
@@ -57,6 +60,7 @@ void (*g_chosen)(Tab) = nullptr;
 
 struct Widgets {
     // The box under the list's tabs.
+    void* strip = nullptr;          // the tabs
     void* box = nullptr;
     void* empty = nullptr;          // the sentence over an empty list
     void* unbanBox = nullptr;
@@ -238,6 +242,7 @@ struct Shown {
 };
 
 struct RowWidgets {
+    void* btn = nullptr;
     Shown shown;
     void* edge = nullptr;
     void* face = nullptr;
@@ -271,6 +276,7 @@ bool MakeRow(RowWidgets& w, void* btn) {
     NS::FramedParts fp{};
     if (!U::WrapFlat(btn, ovl) || !NS::FramedBoxParts(ovl, fp)) return false;
     NS::WearCardBrush(fp.face);
+    w.btn = btn;
     w.edge = fp.edge;
     w.face = fp.face;
     return true;
@@ -369,6 +375,7 @@ bool BuildStrip(void* column, void* donorBtn, void (*chosen)(Tab tab)) {
     if (!g_tabs.Build(strip, donorBtn, {Wide(l10n::T("Playing")), Wide(l10n::T("Seen before")), Wide(l10n::T("Banned"))}))
         return false;
     g_chosen = chosen;
+    g_w.strip = strip;
     for (int i = 0; i < g_tabs.Count(); ++i)
         if (!WC::BindClicked(g_tabs.Button(i), &OnTabClicked)) return false;
     g_tabs.Paint(static_cast<int>(Tab::Playing));
@@ -497,4 +504,66 @@ void Reset() {
     g_banned.clear();
 }
 
+void* StripNow() { return g_w.strip; }
+void* BoxNow() { return g_w.box; }
+
 }  // namespace ui::pause_players::records
+
+// [dev] What the drill reads and aims at on these tabs (ui/pause_players/pause_players_dev.h).
+namespace ui::pause_players::dev {
+namespace {
+
+bool OnScreen(void* widget) {
+    const std::optional<uint8_t> vis = widget ? ue_wrap::umg::WidgetVisibility(widget) : std::nullopt;
+    return vis && *vis != records::kCollapsed;
+}
+
+std::wstring Read(void* textBlock) {
+    std::wstring out;
+    ui::mod_settings::calls::GetText(textBlock, L"TextBlock", L"GetText", out);
+    return out;
+}
+
+}  // namespace
+
+void* TabButton(int tab) { return records::g_tabs.Button(tab); }
+
+int RecordRank(const std::string& id) {
+    const std::vector<records::Record>& rows = records::Rows();
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+void* RecordRow(int rank) { return records::g_list.ButtonOfRank(rank); }
+
+bool RecordRowDraws(const std::wstring& text) {
+    for (const records::RowWidgets& w : records::g_rowWidgets) {
+        if (!w.btn || records::g_list.RankOfButton(w.btn) < 0) continue;
+        if (Read(w.nick).find(text) != std::wstring::npos || Read(w.sub).find(text) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+bool RecordMarkedBanned(int rank) {
+    void* const btn = records::g_list.ButtonOfRank(rank);
+    for (const records::RowWidgets& w : records::g_rowWidgets)
+        if (btn && w.btn == btn) return OnScreen(w.banned);
+    return false;
+}
+
+void* RecordUnbanButton() { return OnScreen(records::g_w.unbanBox) ? records::g_w.unban : nullptr; }
+void* RecordBanButton() { return OnScreen(records::g_w.banBox) ? records::g_w.ban : nullptr; }
+
+bool ReadRecordPanel(RecordPanel& out) {
+    out = RecordPanel{};
+    if (!OnScreen(records::g_w.panel)) return false;
+    out.reason = Read(records::g_w.reasonValue);
+    out.address = Read(records::g_w.addressValue);
+    for (const wchar_t c : Read(records::g_w.idValue))
+        if (c != L'\n' && c != L'\r') out.id += c;   // the id without the line break it is drawn with
+    out.idText = records::g_w.idValue;
+    return true;
+}
+
+}  // namespace ui::pause_players::dev

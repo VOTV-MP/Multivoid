@@ -78,8 +78,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/connwords_drill.cpp
     src/coop/dev/offline_drill.cpp
     src/coop/dev/pause_players_drill.cpp
+    src/coop/dev/pause_players_drill_admin.cpp
     src/coop/dev/pause_players_drill_peers.cpp
     src/coop/dev/pause_players_drill_solo.cpp
+    src/coop/dev/pause_players_drill_tabs.cpp
     src/coop/dev/hint_feed_drill.cpp
     src/coop/dev/netstats_drill.cpp
     src/coop/dev/picture_drill_line.cpp

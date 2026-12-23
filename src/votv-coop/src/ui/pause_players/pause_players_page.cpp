@@ -223,6 +223,7 @@ bool BuildPage(void* menu, void* switcher, bool host, const PageHandlers& handle
         return false;
     }
     out.root = root;
+    out.listPanel = panelBox;
     out.column = column;
     out.backButton = back;
     out.rulesButton = rules;

@@ -122,4 +122,36 @@ void VolumeViewNow(VolumeView& out);
 // How many card widgets exist.
 int LiveCards();
 
+// The page's parts, for their rects; a null where the page has none. The right panel is the details column's box.
+struct Parts {
+    void* panel = nullptr;   // the list panel
+    void* side = nullptr;    // the right panel
+    void* strip = nullptr;   // the host's tabs
+    void* list = nullptr;    // the box of the Playing list's height
+    void* back = nullptr;    // Back
+    void* cards = nullptr;   // the host's Playing box, collapsed on a record tab
+    void* records = nullptr;   // the record lists' box, collapsed on Playing
+};
+void PartsNow(Parts& out);
+// Whether a row on screen in the record list draws `text`, read from the row's own text blocks.
+bool RecordRowDraws(const std::wstring& text);
+// The runs of the handlers of the band's buttons and of the two buttons for everyone, over the whole session.
+unsigned PageButtonsHandled();
+
+// The host's tabs and record lists. `tab` is in the order of records::Tab.
+void* TabButton(int tab);
+int   RecordRank(const std::string& id);   // the row of `id` on the record tab shown, -1 for none
+void* RecordRow(int rank);                 // that row's button, null outside the window
+bool  RecordMarkedBanned(int rank);        // the row shows the word "Banned"
+void* RecordUnbanButton();                 // null while it is not shown
+void* RecordBanButton();                   // null while it is not shown
+struct RecordPanel {
+    std::wstring reason, address, id;      // what the right panel's values read
+    void* idText = nullptr;                // the id's text block, for its size
+};
+bool ReadRecordPanel(RecordPanel& out);    // false while the panel is not shown
+
+// The host's two buttons for everyone: 0 brings them here, 1 restores their vitals.
+void* EveryoneButton(int which);
+
 }  // namespace ui::pause_players::dev

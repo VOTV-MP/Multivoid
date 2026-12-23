@@ -1,6 +1,6 @@
 // coop/dev/pause_players_drill.cpp -- the Players page drill's runner, its verdict, the posted press and the steps every arm
-// starts with. The arms are in pause_players_drill_solo.cpp and pause_players_drill_peers.cpp. See
-// coop/dev/pause_players_drill.h.
+// starts with. The arms are in pause_players_drill_solo.cpp, pause_players_drill_peers.cpp,
+// pause_players_drill_tabs.cpp and pause_players_drill_admin.cpp. See coop/dev/pause_players_drill.h.
 
 #include "coop/dev/pause_players_drill.h"
 
@@ -12,6 +12,8 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/moderation/ban_list.h"
+#include "coop/text/utf8_codec.h"
 #include "coop/player/players_registry.h"
 #include "ui/pause_menu_state.h"
 #include "ui/native_pointer.h"
@@ -20,15 +22,21 @@
 #include "harness/screenshot.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_pixels.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,6 +51,8 @@ namespace PP  = ui::pause_players;
 namespace Dev = ui::pause_players::dev;
 namespace DC  = coop::dev::drill_chat;
 namespace PS  = coop::dev::mod_settings_drill::detail::pause;
+namespace E   = ue_wrap::engine;
+namespace U   = ue_wrap::umg;
 
 
 // Game thread only.
@@ -164,6 +174,8 @@ Res PressImpl(void* widget, float fraction, const char* what) {
     default:
         if (!PC::ClickHandled(g_aim)) return Res::Wait;
         if (const char* lost = PC::LostClick(false)) Invalid(lost);
+        g_pressX = g_aim.x;
+        g_pressY = g_aim.y;
         g_phase = 0;
         PC::Forget(g_aim);
         return Res::Done;
@@ -176,6 +188,77 @@ Res PressImpl(void* widget, float fraction, const char* what) {
 Res Press(void* widget, const char* what) { return PressImpl(widget, -1.f, what); }
 Res PressAt(void* widget, float fraction, const char* what) { return PressImpl(widget, fraction, what); }
 
+// ---- what the tools arms share ------------------------------------------------------------------------------------------
+
+long g_pressX = 0, g_pressY = 0;
+
+namespace {
+
+void* g_kept = nullptr;   // the widget a kept press began on
+
+bool Scale(float& out) {
+    void* const ctx = E::GetWorldContext();
+    return ctx && U::ViewportScale(ctx, out) && out > 0.f;
+}
+
+}  // namespace
+
+std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
+bool Banned(const std::string& id) { return !coop::ban_list::IdsWithPrefix(id).empty(); }
+
+bool Shown(void* widget) {
+    const std::optional<uint8_t> vis = widget ? U::WidgetVisibility(widget) : std::nullopt;
+    return vis && *vis != 1;   // ESlateVisibility::Collapsed
+}
+
+Res PressKept(void* widget, const char* what) {
+    if (!g_kept) g_kept = widget;
+    if (!g_kept) return Res::Wait;
+    const Res r = Press(g_kept, what);
+    if (r == Res::Done) g_kept = nullptr;
+    return r;
+}
+
+bool Keeping() { return g_kept != nullptr; }
+
+bool ReadRect(void* widget, Rect& out) {
+    float s = 0.f;
+    ue_wrap::FVector2D tl{}, sz{};
+    if (!widget || !Scale(s) || !U::PixelRect(widget, E::GetWorldContext(), tl, sz) || sz.X < 1.f || sz.Y < 1.f) return false;
+    out = {tl.X / s, tl.Y / s, sz.X / s, sz.Y / s};
+    return true;
+}
+
+bool ReadScreen(float& w, float& h) {
+    float s = 0.f;
+    ue_wrap::FVector2D sz{};
+    if (!Scale(s) || !E::GetViewportSize(sz) || sz.X < 1.f) return false;
+    w = sz.X / s;
+    h = sz.Y / s;
+    return true;
+}
+
+bool Settled(const std::vector<Rect>& now) {
+    static std::vector<Rect> last;
+    static int same = 0;
+    bool equal = last.size() == now.size();
+    for (size_t i = 0; equal && i < now.size(); ++i)
+        equal = std::fabs(now[i].x - last[i].x) <= 0.5f && std::fabs(now[i].y - last[i].y) <= 0.5f &&
+                std::fabs(now[i].w - last[i].w) <= 0.5f && std::fabs(now[i].h - last[i].h) <= 0.5f;
+    last = now;
+    same = equal ? same + 1 : 0;
+    if (same < 2) return false;
+    same = 0;
+    last.clear();
+    return true;
+}
+
+bool Near(float got, float want) { return std::fabs(got - want) <= 1.f; }
+
+void LogRect(const char* what, const Rect& r) {
+    UE_LOGI("pause_players_drill: %s: rect %-6s %.1f,%.1f %.1fx%.1f", g_arm.c_str(), what, r.x, r.y, r.w, r.h);
+}
+
 // ---- the steps every arm starts with ------------------------------------------------------------------------------------
 
 namespace {
@@ -184,6 +267,7 @@ int Rows() {
     if (!g_host) return 0;   // a peer arm judges on the real rows
     if (g_arm == "perf") return 100;
     if (g_arm == "joinleave") return 3;
+    if (g_arm == "tabs") return 0;   // the host alone: its own card
     if (SoloScript(g_arm).steps) return 16;
     return 0;
 }
@@ -272,6 +356,10 @@ void Choose() {
     if (v == "off") return;
     detail::g_red = v.size() > 4 && v.compare(v.size() - 4, 4, "_red") == 0;
     detail::g_arm = detail::g_red ? v.substr(0, v.size() - 4) : v;
+    if (detail::g_arm == "admin_tail") {   // admin's second red, which its own steps read by that name
+        detail::g_arm = "admin";
+        detail::g_red = false;
+    }
     detail::Script s = detail::g_host ? detail::SoloScript(detail::g_arm) : detail::Script{};
     detail::Script peer = detail::PeerScript(detail::g_arm, detail::g_host);
     g_peerArm = peer.steps != nullptr;
@@ -297,6 +385,7 @@ void OnMilestone(const char* milestone) {
     if (m == "hosting") {
         g_hosting = true;
         detail::g_host = true;
+        if (coop::config::ResolveEnum(coop::config_registry::rows::pause_players_drill) != "off") detail::ClearLeftBans();
     } else if (m == "joined") {
         ++detail::g_joined;
     }

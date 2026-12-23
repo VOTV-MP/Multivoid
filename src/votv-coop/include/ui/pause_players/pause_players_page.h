@@ -22,6 +22,7 @@ struct PageHandlers {
 struct Page {
     void* root = nullptr;           // the UUserWidget the switcher takes
     void* column = nullptr;         // the list panel's vertical box, under the list
+    void* listPanel = nullptr;      // the list panel's box
     void* backButton = nullptr;
     void* rulesButton = nullptr;
     void* contentButton = nullptr;  // built shown; the edges collapse it while there is no window to reopen

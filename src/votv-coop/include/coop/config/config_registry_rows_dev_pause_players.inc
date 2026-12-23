@@ -2,7 +2,7 @@
 // (coop/dev/pause_players_drill.h). Included by config_registry_rows_dev_siblings.inc at its end. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
+CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|open_red|perf|perf_red|stale|stale_red|armtwice_crem|armtwice_crem_red|armkeep|armkeep_red|reconcile|reconcile_red|resume|resume_red|joinleave|joinleave_red|clipboard|clipboard_red|listed|listed_red|highlight|highlight_red|ownmic|ownmic_red|restore|restore_red|volume|volume_red|valuebox|valuebox_red|perm|perm_red|sessionend|sessionend_red|identity|identity_red|right|right_red|rightsaid|rightsaid_red|look|port|port_red|tabs|tabs_red|admin|admin_red|admin_tail_red", "VOTVCOOP_PAUSE_PLAYERS_DRILL",
     "Drill of the pause menu's Players page, in a session, with drill_cursor on and "
     "menu_autoload into a fresh world: it opens the pause menu as the player does, presses the Players button and the page's "
     "buttons with posted mouse messages and judges each arm on the event it names. Verdict lines `rig: VERDICT "
@@ -27,10 +27,16 @@ CFG_ENUM(pause_players_drill, "pause_players_drill", "dev", "off", "off|open|ope
     "'identity' (client: the second life in one process drops the old menu and its rows resolve; --rehost again) and 'look' (client: the host's row picked, a shot of the window in coop-screenshots; a measurement, not a judge). "
     "'right' (the host picks the client's card and presses the row for one player's Sandbox menu and cheats three times, judging "
     "that the client's entry reads Allowed, then Not allowed, then unset, the button says each and the page answers in words; its red makes the press write "
-    "nothing; 'rightsaid' is its script with a red that leaves the page the command's own reply). The "
+    "nothing; 'rightsaid' is its script with a red that leaves the page the command's own reply). 'tabs' "
+    "(host alone): the two panels' layout, a ban made by command appears in the Banned list by itself, its right panel reads, "
+    "Unban removes it, Seen before and Playing answer. 'admin' (two players, VOTVCOOP_CAN_DIR on both): the guest's page has no "
+    "tabs, both buttons for everyone reach the guest, the ban window holds a double click, Escape bans nobody, a double click "
+    "on Back presses nothing beneath, a typed reason "
+    "reaches the guest's end notice and Unban takes it out. 'admin_tail_red' is 'admin' with the click that closes the window "
+    "left to press what stands beneath, and expects FAIL at the double click on Back. The two-player 'admin' arms run without mp.py's --done-marker. The "
     "client's arms start at `rig: READY joined`. Each '<arm>_red' "
     "(developer red arm, never set) switches off the one production path that arm tests and expects FAIL: the pool "
     "keeps a card per row, the band resolves by the window's first row, the reconcile is skipped, "
     "the resume hook is skipped, a join does not re-rank, Copy writes nothing, the toggle writes nothing, the tint is "
     "not copied, the own card leaves the missing microphone out, the client's receiver skips the refill, a ping change drops an armed button, the crematorium's first press acts, the volume row's value box is left as the game's row shows it, a rebind writes the volume, the page's bits observer is skipped, the "
-    "session end skips the hand-back, the menu drops are skipped, the port line is never drawn. Writes nothing.")
+    "session end skips the hand-back, the menu drops are skipped, the port line is never drawn, the store observers are not set, the ban window leaves the typed reason out. Writes nothing.")

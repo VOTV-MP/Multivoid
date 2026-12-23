@@ -69,6 +69,7 @@ Cell  g_cell[kBtnCount];
 void* g_row[kRows] = {};
 void* g_reply = nullptr;
 unsigned short g_armCremate = 0;   // the playerNo a first crematorium press armed, 0 = none
+unsigned g_handled = 0;   // [dev] runs of the page buttons' handlers, for the drill
 int   g_enabled[kBtnCount] = {-1, -1, -1, -1, -1, -1};   // the enabled state last written to each button; -1 = none yet
 // The visibility each cell and row holds and whether the crematorium's label reads as armed (-1 = none written yet), so a
 // refresh that changes nothing dispatches nothing (ui/pause_players/pause_players_cache.h).
@@ -188,6 +189,7 @@ void OnBandClicked(void* widget, void*) {
     if (!page_state::PageShown()) return;
     const Btn b = ButtonOf(widget);
     if (b == kBtnCount) return;
+    ++g_handled;
     // The drill's stale-index red resolves the target by the first row of the window instead of by the pick.
     const M::Entry* e = dev::Red("stale") ? M::At(pool::RowList().FirstRank()) : M::ByPlayerNo(M::PickedNo());
     if (!e || !Offered(b, *e, M::ViewerIsHost())) return;
@@ -216,6 +218,7 @@ void OnBandClicked(void* widget, void*) {
 void OnEveryoneClicked(void* widget, void*) {
     if (!page_state::PageShown()) return;
     if (widget != g_everyone[kBringAll] && widget != g_everyone[kRestoreAll]) return;
+    ++g_handled;
     ShowReply(L"");
     BandClearArms();   // another press
     if (widget == g_everyone[kBringAll]) coop::teleport_client::TeleportClientsToHost();
@@ -384,3 +387,10 @@ void ReplyOpen() { coop::command_sync::AddReplyObserver(&OnReply); }
 void ReplyClose() { coop::command_sync::RemoveReplyObserver(&OnReply); }
 
 }  // namespace ui::pause_players::detail
+
+namespace ui::pause_players::dev {
+void* EveryoneButton(int which) {
+    return which >= 0 && which < detail::kEveryoneCount ? detail::g_everyone[which] : nullptr;
+}
+unsigned PageButtonsHandled() { return detail::g_handled; }
+}  // namespace ui::pause_players::dev
