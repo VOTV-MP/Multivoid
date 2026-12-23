@@ -401,7 +401,11 @@ bool FollowWrittenSlot(const std::wstring& written) {
                 for (size_t i = 0; i < 32; ++i) guid.push_back(static_cast<char>(name[i]));
                 fs::path kept;
                 const Keep done = KeepOriginalIn(to, guid, bytes, blob, kept, why);
-                if (done == Keep::Written || done == Keep::Already) why.clear();
+                // Both names taken there: the save goes on, and the slot it came from still holds this one.
+                if (done == Keep::Other)
+                    UE_LOGW("player_profile: '%s' stays beside the slot '%s' only (%s)",
+                            ue_wrap::log::Text(file.wstring()).c_str(), ue_wrap::log::Text(g_setSlot).c_str(), why.c_str());
+                if (done != Keep::Failed) why.clear();
             } else {
                 const bool original = IsKeptOriginal(file);  // one that does not read: copied where nothing stands
                 const atomic_file::Result r = atomic_file::Write(

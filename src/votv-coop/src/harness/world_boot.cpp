@@ -252,8 +252,8 @@ void DriveMenuModeJoinWorldBoot() {
         namespace PIS = coop::player_inventory_sync;
         namespace BK = coop::net::bulk;
         if (PIS::HasPendingApply()) return true;
-        ULONGLONG heardAt = ::GetTickCount64();  // the wait's start, then each look that found the profile grown
-        uint64_t lastBytes = 0, sawBytes = 0, sawTotal = 0;
+        ULONGLONG heardAt = ::GetTickCount64();  // the wait's start, then each look that found more of the profile than before
+        uint64_t mostBytes = 0, sawBytes = 0, sawTotal = 0;
         const bool deaf = coop::dev::join_abort_drill::WaitIgnoresAbort();  // [dev] the drill's red
         while (!PIS::HasPendingApply()) {
             if (coop::shutdown::IsShuttingDown()) return false;
@@ -275,14 +275,14 @@ void DriveMenuModeJoinWorldBoot() {
             // session then reported no inventory back.
             uint64_t bytes = 0, total = 0;  // both zero with no profile stream open
             if (BK::ReceiveProgress(BK::kTypeProfile, bytes, total)) {
-                if (bytes > lastBytes) {
+                if (bytes > mostBytes) {
+                    mostBytes = bytes;
                     heardAt = ::GetTickCount64();
                     coop::join_progress::NoteProfileBytes();
                 }
                 sawBytes = bytes;
                 sawTotal = total;
             }
-            lastBytes = bytes;
             if (::GetTickCount64() - heardAt > 20000) {
                 coop::dev::join_abort_drill::OnInventoryBoundExpired();  // [dev] the drill's failure
                 char came[96] = "no inventory arrived in 20s";
