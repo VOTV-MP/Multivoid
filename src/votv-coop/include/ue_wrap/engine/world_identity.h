@@ -61,8 +61,9 @@ WorldKind CurrentWorldKind();
 // mode has not decided. `obj` must be live at the call. Game thread.
 WorldKind KindOfWorldOf(void* obj);
 
-// The name of the world the game is running, as the engine names the map's world ("untitled_1", "flatgrass"), read at the
-// call and not kept; empty when no live world can be determined. For a dev judge that asks which map came up. Game thread.
+// The name of the world the game is running, as the engine names the map's world ("Untitled_1", "flatgrass"), read at the
+// call and not kept; empty when no live world can be determined. Compare it ignoring case, as the engine does: the game asks
+// for "untitled_1". For a dev judge that asks which map came up. Game thread.
 std::wstring CurrentWorldName();
 
 // The local player's controller off the same chain, read at the call and not kept; null while the chain cannot be read. A
