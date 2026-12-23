@@ -137,8 +137,9 @@ DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t widt
 // blend writes the target's alpha, which a cut-out material reads.
 DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& layer);
 
-// A texture's size in pixels by whichever accessor the live class exposes (UTexture2D's Blueprint_GetSizeX and Y, else UTexture's
-// GetSurfaceWidth and Height). False when the texture is not live or no accessor resolved and ran. Game thread.
+// A texture's size in pixels: a render target's own SizeX and SizeY, else whichever accessor the live class exposes
+// (UTexture2D's Blueprint_GetSizeX and Y, else UTexture's GetSurfaceWidth and Height). False when the texture is not live or
+// nothing resolved and ran. Game thread.
 bool TextureSize(void* texture, int32_t& width, int32_t& height);
 
 // KismetRenderingLibrary's FlushRenderingCommands, called when the class exposes it as a UFunction; false when it does not.

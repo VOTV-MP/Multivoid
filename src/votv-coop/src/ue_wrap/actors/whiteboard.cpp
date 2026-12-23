@@ -400,8 +400,9 @@ bool ReleaseTarget(void* rt) {
 }
 
 bool ResolveCalls() {
-    R::FindClass(L"Texture2D");  // TextureSize's two classes: a found class is kept
+    R::FindClass(L"Texture2D");  // TextureSize's classes: a found class is kept
     R::FindClass(L"Texture");
+    R::FindClass(L"TextureRenderTarget2D");
     return ResolveEngine();
 }
 
@@ -581,6 +582,17 @@ bool TextureSize(void* texture, int32_t& width, int32_t& height) {
     };
     static const Pair kPairs[] = {{L"Blueprint_GetSizeX", L"Blueprint_GetSizeY", false}, {L"GetSurfaceWidth", L"GetSurfaceHeight", true}};
     void* const own = R::ClassOf(texture);
+    // A render target has no size function: it says its size in its own SizeX and SizeY properties.
+    void* targetClass = R::FindClass(L"TextureRenderTarget2D");
+    if (targetClass && R::IsDescendantOfAny(own, &targetClass, 1)) {
+        const int32_t offX = R::FindPropertyOffset(targetClass, L"SizeX");
+        const int32_t offY = R::FindPropertyOffset(targetClass, L"SizeY");
+        int32_t x = 0, y = 0;
+        if (!ReadField(texture, offX, x) || !ReadField(texture, offY, y) || x < 1 || y < 1) return false;
+        width = x;
+        height = y;
+        return true;
+    }
     for (const wchar_t* className : {L"Texture2D", L"Texture"}) {
         void* const cls = R::FindClass(className);
         // A class's functions run only on its own kind: a render target is no Texture2D, and its native would read
