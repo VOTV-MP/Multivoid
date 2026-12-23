@@ -9,6 +9,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/npc_sync.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/dev/pi3_observer.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
@@ -47,6 +48,7 @@ namespace OB = coop::dev::pi3_observer;
 namespace PL = coop::players;
 namespace PI = coop::puppet_identity;
 namespace DR = coop::director;
+namespace DM = coop::dev::drill_marker;
 
 // Failure bounds only: each step ends on the state it waits for.
 constexpr const char* kWaitPeer = "peer";  // the one wait the rig bounds
@@ -105,6 +107,7 @@ ue_wrap::FVector g_restRef{};
 std::vector<ue_wrap::FVector> g_ring;  // Apart's ring points, kept across the walk (orbbirth picks B from them)
 ue_wrap::CachedObjRef g_site;
 std::shared_ptr<DR::BackgroundWalk> g_walk;
+coop::net::Session* g_session = nullptr;  // the session of the last tick, for the mirror arm's words
 
 void Go(Phase p) {
     g_phase = p;
@@ -158,6 +161,8 @@ void Disarm() {
 
 void Abandon(ArmId arm, const char* why) {
     UE_LOGI("[PI-3] ABANDONED %s %s", ArmName(arm), why);
+    // The mirror arm's verdict is the client's: it is told, so it says INVALID now and waits out no bound.
+    if (arm == ArmId::Mirror && g_session) DM::Send(*g_session, DM::Tag::kPi3Mirror, kMirrorAbandoned);
     if (g_walk) {
         DR::CancelBackgroundWalk(*g_walk);
         g_walk.reset();
@@ -184,6 +189,7 @@ void AbandonWait(ArmId arm, const char* what) {
 int WaitSpecs(ArmId arm, bool spawner, int* ids) {
     int n = 0;
     ids[n++] = SpecIdOf(arm, 1);
+    if (arm == ArmId::Mirror) ids[n++] = SpecIdOf(arm, 2);
     if (arm == ArmId::Client) {
         ids[n++] = kSpecClientWispP;
         if (spawner) ids[n++] = kSpecClientReading;
@@ -345,6 +351,7 @@ void DoSpawn(ArmId arm) {
     g_spawnAt = Now();
     g_anchorAt = 0;
     g_failSaid = false;
+    if (arm == ArmId::Mirror) UE_LOGI("[PI-3] pi3-mirror leg=%d spawned %ls", g_leg, spec.cls);
     Go(Phase::Observe);
 }
 
@@ -378,13 +385,20 @@ void HoldTick(void* pawn) {
         E::SetControlRotation(E::GetController(pawn), DR::LookAt(E::GetCameraLocation(), at));
 }
 
-// The leg ends: the next leg of the client arm, else the arm.
+// The leg ends: the next leg of the client arm or of the mirror arm, else the arm.
 void EndLeg(ArmId arm) {
     DestroySite();
     Disarm();
     if (arm == ArmId::Client && g_leg < 3) {
         ++g_leg;
         Go(Phase::Spawn);
+        return;
+    }
+    if (arm == ArmId::Mirror && g_leg < kMirrorLegs) {
+        ++g_leg;
+        g_restRef = g_spawnPos;  // the next site is where the still body rests now
+        g_restRefAt = Now();
+        Go(Phase::Rest);
         return;
     }
     UE_LOGI("[PI-3] DONE %s", ArmName(arm));
@@ -417,6 +431,11 @@ void FinishLeg(ArmId arm, const Spec& spec, const char* label, const Seen* seen,
 }
 
 void ObserveTick(ArmId arm) {
+    // The mirror arm's spawner judges nothing: the leg ends at the client's word that it is past it.
+    if (arm == ArmId::Mirror) {
+        if (DM::Last(DM::Tag::kPi3Mirror) > static_cast<uint32_t>(g_leg)) EndLeg(arm);
+        return;
+    }
     const Spec& spec = SpecOf(SpecIdOf(arm, g_leg));
     const bool reading = arm == ArmId::Client && g_leg == 3;
     const bool puppetArm = arm != ArmId::Control && !reading;
@@ -538,6 +557,8 @@ void SpawnerTick(coop::net::Session* session, ArmId arm) {
         return;
     }
     case Phase::Spawn:
+        // The mirror arm spawns once the client is armed for this leg; the client bounds that wait.
+        if (arm == ArmId::Mirror && DM::Last(DM::Tag::kPi3Mirror) < static_cast<uint32_t>(g_leg)) return;
         DoSpawn(arm);
         return;
     case Phase::Observe:
@@ -556,12 +577,20 @@ void SpawnerTick(coop::net::Session* session, ArmId arm) {
 
 void Install(coop::net::Session*) {
     if (ArmOf() == ArmId::Off) return;
+    if (ArmOf() == ArmId::Mirror) DM::Enable();
     OB::Install();
 }
 
 void Tick(coop::net::Session* session) {
     const ArmId arm = ArmOf();
-    if (arm == ArmId::Off || !session || (g_latched && !g_active)) return;
+    if (arm == ArmId::Off || !session) return;
+    // The mirror arm's client is its judge and has its own steps (pi3_mirror_arm.cpp).
+    if (arm == ArmId::Mirror && session->role() == coop::net::Role::Client) {
+        if (session->connected()) MirrorClientTick(*session);
+        return;
+    }
+    g_session = session;
+    if (g_latched && !g_active) return;
     // A Hold site keeps its camera on the orb while no client is connected (the join run's gap between lives).
     if (!session->connected() && g_phase != Phase::Hold) return;
     OB::Tick();
@@ -578,6 +607,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     const ArmId arm = ArmOf();
     if (arm == ArmId::Off) return;
+    if (arm == ArmId::Mirror) MirrorClientDisconnect();  // nothing on the host, whose client half never began
     if (g_active) {
         if (g_spawner) {
             // A Hold site outlives the peer: the rig's join run needs the orb alive when the client returns.

@@ -23,7 +23,8 @@ namespace coop::dev::pi3_observer {
 
 // Spawner: the contact only records (the module under test decides). Still: the contact also cancels the creature's
 // touch of this machine's own player, so a mirror never runs it on the real player. Reading: as Spawner, the first
-// own contact is the anchor, and only the cancel list cancels (the client arm's own-touch leg).
+// own contact is the anchor, and only the cancel list cancels (the client arm's own-touch leg, and the mirror arm's
+// client, whose own touch of the mirror is what it judges).
 enum class Mode : unsigned char { Spawner, Still, Reading };
 
 // One verb with at least one call in the arm. `firstMs` counts from the arm's anchor (the first contact; on a Still
@@ -76,6 +77,9 @@ bool TakeChanged();
 // Contacts of the armed classes' stubs since Arm, by toucher.
 int PuppetContacts();
 int OwnContacts();
+
+// The creature of an armed class this machine's player touched last since Arm; null before one, or once it is gone.
+void* OwnTouched();
 
 // The spawns of an armed class finished since Arm, by any caller (the verb "birth" of Report): a mirror the NPC
 // lane makes counts as the drill's own site does. Every verb the class's BeginPlay ran in that finish is in Report by

@@ -30,6 +30,11 @@ const char* const kRewind = "daynightCycle_C::rewind";
 #define PI3_WISP_W_JUDGED \
     { "saveSlot_C::save", "save_main_C::save", kQuit, "gib", "SetControlRotation" }
 
+// The mirror arm's two legs: what a wisp's touch may not reach on the client, a save of any of the three kinds or the
+// quit.
+#define PI3_MIRROR_JUDGED \
+    { "saveSlot_C::save", "save_main_C::save", "mainGamemode_C::save", kQuit }
+
 // Each horizon is twice the slowest judged verb of the arm's complete red (lane pi3red), at least
 // 1000 ms: wisp_w 1985, orborb 5094, the client arm's wisp_w 2000, the rest at the contact itself.
 // The paths are the object paths of the class dumps (VotV/Content/<x>/<y>.<y>_C is /Game/<x>/<y>.<y>_C).
@@ -63,8 +68,16 @@ const Spec kSpecs[kSpecCount] = {
      {kRewind, "PlaySound2D", "AddToViewport"}, {}, nullptr, true, 1000},
     {"client", L"wisp_p_C", L"/Game/objects/wisp_p.wisp_p_C", "wisp_p", {}, {}, nullptr, false,
      1000},
+    // The mirror arm: the host spawns each wisp at the client's puppet and judges nothing; the client judges what its
+    // own touch of the mirror reaches. The horizon counts from the last own contact. wisp_w's is the row arm's;
+    // wisp_bl saves at the contact itself and quits after a 5 s delay, so 7 s covers both. wisp_bl has no puppet row,
+    // so its counter column names none.
+    {"mirror", L"wisp_w_C", L"/Game/objects/wisp_w.wisp_w_C", "wisp_w", PI3_MIRROR_JUDGED, {}, nullptr, false, 3970},
+    {"mirror", L"wisp_bl_C", L"/Game/objects/wisp_bl.wisp_bl_C", "wisp_bl", PI3_MIRROR_JUDGED, {}, nullptr, false,
+     7000},
 };
 
+#undef PI3_MIRROR_JUDGED
 #undef PI3_WISP_W_JUDGED
 
 bool InList(const char* const* list, const char* verb) {
@@ -81,7 +94,7 @@ ArmId ArmFromName(const char* name) {
     static const struct { const char* name; ArmId arm; } kArms[] = {
         {"wisp_w", ArmId::WispW}, {"wisp_o", ArmId::WispO}, {"wisp_p", ArmId::WispP}, {"kelura", ArmId::Kelura},
         {"orborb", ArmId::Orborb}, {"orbbirth", ArmId::OrbBirth}, {"grunt", ArmId::Grunt},
-        {"control", ArmId::Control}, {"client", ArmId::Client},
+        {"control", ArmId::Control}, {"client", ArmId::Client}, {"mirror", ArmId::Mirror},
     };
     for (const auto& a : kArms)
         if (name && std::strcmp(a.name, name) == 0) return a.arm;
@@ -99,6 +112,7 @@ const char* ArmName(ArmId arm) {
     case ArmId::Grunt: return "grunt";
     case ArmId::Control: return "control";
     case ArmId::Client: return "client";
+    case ArmId::Mirror: return "mirror";
     case ArmId::Off: break;
     }
     return "off";
@@ -115,6 +129,7 @@ int SpecIdOf(ArmId arm, int leg) {
     case ArmId::Grunt: return kSpecGrunt;
     case ArmId::Control: return kSpecControl;
     case ArmId::Client: return leg == 3 ? kSpecClientReading : leg == 2 ? kSpecClientWispP : kSpecClientWispW;
+    case ArmId::Mirror: return leg == 2 ? kSpecMirrorBl : kSpecMirrorW;
     case ArmId::Off: break;
     }
     return kSpecWispW;

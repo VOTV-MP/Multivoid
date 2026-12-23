@@ -945,6 +945,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"widgetblueprintlibrary", L"setinputmode_gameanduiex", L"widgetblueprintlibrary.setinputmode_gameanduiex", 0xeb8ba810520bcd63ull, 0xcbf29ce484222325ull},
     {L"widgetblueprintlibrary", L"setinputmode_gameonly", L"widgetblueprintlibrary.setinputmode_gameonly", 0x20679a7cbd89e6b1ull, 0xcbf29ce484222325ull},
     {L"widgetblueprintlibrary", L"setinputmode_uionlyex", L"widgetblueprintlibrary.setinputmode_uionlyex", 0x128235a81c9274ddull, 0xcbf29ce484222325ull},
+    {L"wisp_bl_c", L"bndevt__wisp_red_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"wisp_bl_c.bndevt__wisp_red_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xddf581402f21bc8full},
     {L"wisp_bl_c", L"executeubergraph_wisp_bl", L"wisp_bl_c.executeubergraph_wisp_bl", 0xd3c93c9d2749b427ull, 0xca4c4bd182d03bd9ull},
     {L"wisp_o_c", L"bndevt__wisp_p_sphere1_k2node_componentboundevent_3_componentbeginoverlapsignature__delegatesignature", L"wisp_o_c.bndevt__wisp_p_sphere1_k2node_componentboundevent_3_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xf0ff1eeeace3f35eull},
     {L"wisp_p_c", L"bndevt__wisp_p_sphere1_k2node_componentboundevent_3_componentbeginoverlapsignature__delegatesignature", L"wisp_p_c.bndevt__wisp_p_sphere1_k2node_componentboundevent_3_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x8ad0abd95c341bb3ull},

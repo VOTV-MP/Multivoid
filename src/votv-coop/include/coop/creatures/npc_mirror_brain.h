@@ -69,6 +69,10 @@ void SetUpPresentation(void* actor, Origin origin);
 // twin, whose own BeginPlay ran it (counted each time).
 uint32_t AdoptedKickSkips();
 
+// [dev], for a drill alone: true when a graph watch covers `cls` (or a class above it) and every one that does is
+// registered and live; a red arm's left-out watch reads false. Game thread.
+bool GraphWatchLive(void* cls);
+
 // Register the watches and subscribe to the death seam, each once per process. Called every pump tick by the
 // install fanout, which is also the retry until each piece latches. Game thread.
 void Install();

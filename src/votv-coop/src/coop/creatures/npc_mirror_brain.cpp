@@ -400,6 +400,16 @@ void SetUpPresentation(void* actor, Origin origin) {
 
 uint32_t AdoptedKickSkips() { return g_adoptedKickSkips; }
 
+bool GraphWatchLive(void* cls) {
+    bool covered = false;
+    for (Watch& w : g_watches) {
+        if (!ChainHasWatchClass(cls, w)) continue;
+        if (!sg::NameWatchLive(*w.row, w.tag)) return false;
+        covered = true;
+    }
+    return covered;
+}
+
 void Install() {
     ResolveClassNames();   // a latch; the lookups also ask for it
     static bool s_watchesTried = false, s_watchesTaken = true;
