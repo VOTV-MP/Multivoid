@@ -255,8 +255,8 @@ std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsi
 // What Multivoid's own keys, the event's own rules and the game's say of `b` for `eventName`, in that order, the game's
 // from `table` (read once by the caller). Multivoid's keys ignore modifiers, so no combination on one is free, and Alt+F4 is
 // Windows'. A dangerous event's button asks before it runs, and a key asks nothing, so its key must be a Ctrl combination,
-// which is not pressed by accident. The ping's and the screenshot's keys give way: neither takes its press, so a saved bind
-// on either is kept, and its press is the event's. The dev row skips the game's question (the cheat drill's red arm).
+// which is not pressed by accident. A key of a function that gives way (ui/mod_keys GivesWayToBind) keeps a saved bind,
+// and its press is the event's. The dev row skips the game's question (the cheat drill's red arm).
 Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, const GK::Table& table) {
     Refusal r;
     r.eventName = eventName;
@@ -264,8 +264,7 @@ Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, con
     r.keyText = FormatBind(b);
     r.baseKeyText = ui::mod_keys::KeyShortName(b.vk);
     r.ours = ui::mod_keys::FunctionOnKey(b.vk, b.mods);
-    if (wasSaved && (r.ours == ui::mod_keys::Function::Ping || r.ours == ui::mod_keys::Function::Screenshot))
-        r.ours = ui::mod_keys::Function::None;
+    if (wasSaved && ui::mod_keys::GivesWayToBind(r.ours)) r.ours = ui::mod_keys::Function::None;
     if (r.ours != ui::mod_keys::Function::None) return r;
     const ET::EventInfo* const ev = FindEventByName(eventName);
     if (ev && ev->risk == ET::Risk::Dangerous && (b.mods & kModCtrl) == 0) {
@@ -375,7 +374,8 @@ void EnsureBindsLoaded() {
         namespace CR = coop::config_registry;
         for (const CR::StringRow* row : {&CR::rows::voice_ptt_key, &CR::rows::voice_radio_ptt_key, &CR::rows::voice_whisper_key,
                                          &CR::rows::voice_mute_key, &CR::rows::ping_key, &CR::rows::chat_key,
-                                         &CR::rows::ui_menu_key, &CR::rows::ui_screenshot_key})
+                                         &CR::rows::ui_menu_key, &CR::rows::cheats_menu_key,
+                                         &CR::rows::ui_screenshot_key})
             coop::config::Subscribe(*row, &OnKeyRowChanged);
         // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.
         if (any) g_validatePending.store(true, std::memory_order_release);
@@ -452,11 +452,9 @@ bool TakenByEventBind(const KeyBind& pressed, std::string& eventName) {
     }
     if (eventName.empty()) return false;
     // A key a function holds is that function's, from the moment its row holds it: the binds are judged again only a task
-    // later. The ping's and the screenshot's keys give way.
+    // later. A function that gives way does not stop the bind.
     const auto held = ui::mod_keys::FunctionOnKey(pressed.vk, pressed.mods);
-    if (held != ui::mod_keys::Function::None && held != ui::mod_keys::Function::Ping &&
-        held != ui::mod_keys::Function::Screenshot)
-        return false;
+    if (held != ui::mod_keys::Function::None && !ui::mod_keys::GivesWayToBind(held)) return false;
 
     const ET::EventInfo* ev = FindEventByName(eventName);
     if (!ev) return false;
@@ -509,7 +507,7 @@ void CancelEventBindCapture() {
 
 bool RecordEventBindKey(uint16_t vk, uint8_t mods) {
     if (!g_capturing.load(std::memory_order_acquire)) return false;
-    if (vk == ui::mod_keys::MenuVk() || vk == VK_ESCAPE) {
+    if (vk == ui::mod_keys::CheatMenuVk() || vk == VK_ESCAPE) {
         CancelEventBindCapture();
         return true;
     }
@@ -532,7 +530,7 @@ bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (!g_capturing.load(std::memory_order_acquire)) return false;
     if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
     const uint16_t vk = static_cast<uint16_t>(wParam);
-    if (vk != ui::mod_keys::MenuVk() && (lParam & (1 << 30)) != 0) return true;   // a held key repeating
+    if (vk != ui::mod_keys::CheatMenuVk() && (lParam & (1 << 30)) != 0) return true;   // a held key repeating
     return RecordEventBindKey(vk, ReadCurrentMods());
 }
 

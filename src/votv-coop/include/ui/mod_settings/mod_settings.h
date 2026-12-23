@@ -247,4 +247,10 @@ bool DevSetSearch(const wchar_t* text);
 bool DevPressLucky();
 bool DevPressReset();
 
+// ---- the cheats' keys ----
+
+// Hands the cheats' keys (ui/mod_keys) the switch as this screen shows it, the staged value else the stored one, which
+// is what says in the main menu whether their lines stand. Boot, before any session.
+void InstallCheatKeys();
+
 }  // namespace ui::mod_settings

@@ -4,6 +4,7 @@
 
 #include "coop/cheats/world_cheats.h"
 #include "coop/input/input_owner.h"
+#include "coop/input/key_message.h"
 #include "coop/session/join_progress.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -41,6 +42,8 @@ struct Plan {
 
 Plan Nothing(const char* why) { return {Act::Nothing, why}; }
 
+bool InGameplay() { return WI::CurrentWorldKind() == WI::WorldKind::Gameplay; }
+
 // The key with no world in play: from the bare main menu only, through the door the Join a game line uses
 // (ui/server_browser_surface), so what keeps that line away keeps the key away, except the player's setting that hides it.
 Plan PlanMainMenu() {
@@ -63,13 +66,21 @@ Plan PlanNow() {
         if (!g_skipDialog && ui::native_surface::ModalShown()) return Nothing(kAnswerDialog);
         return {Act::CloseBrowser};
     }
+    // In a world the key is the cheat menu's: with cheats off it is the game's, and it gives way to every other key of ours.
+    if (InGameplay()) {
+        namespace MK = ui::mod_keys;
+        if (!coop::cheats::world_cheats::On()) return Nothing(kAnswerCheatsOff);
+        const auto key = static_cast<uint16_t>(MK::CheatMenuVk());
+        if (MK::FunctionOnKey(key, 0, MK::Function::CheatMenu) != MK::Function::CheatMenu)
+            return Nothing("nothing: another function of the mod holds the cheat menu's key");
+    }
     if (ui::chat_bar::IsOpen()) return {Act::CloseBar};
     if (!g_skipDialog && (ui::native_surface::ModalShown() || coop::input::input_owner::CoverUp()))
         return Nothing(kAnswerDialog);
     if (ui::pause_menu_state::IsPauseMenuOpen()) return Nothing(kAnswerPause);
     switch (WI::CurrentWorldKind()) {
     case WI::WorldKind::Gameplay:   // the Tools window is the cheat menu
-        return coop::cheats::world_cheats::On() ? Plan{Act::OpenTools} : Nothing(kAnswerCheatsOff);
+        return {Act::OpenTools};
     case WI::WorldKind::Other:
         return PlanMainMenu();
     default:
@@ -88,11 +99,21 @@ bool Typed(unsigned vk, bool ignoreForeground) {
     return !IO::KeyFreeOfTextOwner(vk);
 }
 
+// Whether `vk` is a key that listens where the player stands: in a gameplay world the cheat menu's, in another the
+// server list's; with the world not known yet both are heard and answered.
+bool ListensHere(unsigned vk) {
+    namespace keys = coop::input::key_message;
+    const WI::WorldKind kind = WI::CurrentWorldKind();
+    const int pressed = static_cast<int>(vk);
+    if (kind != WI::WorldKind::Other && keys::Names(static_cast<int>(ui::mod_keys::CheatMenuVk()), pressed)) return true;
+    return kind != WI::WorldKind::Gameplay && keys::Names(static_cast<int>(ui::mod_keys::MenuVk()), pressed);
+}
+
 void Say(const char* answer) {
     ++g_presses;
     g_answer = answer;
-    UE_LOGI("menu_key: %s -- %s", ui::mod_keys::KeyShortName(static_cast<uint16_t>(ui::mod_keys::MenuVk())).c_str(),
-            answer);
+    const unsigned here = InGameplay() ? ui::mod_keys::CheatMenuVk() : ui::mod_keys::MenuVk();
+    UE_LOGI("menu_key: %s -- %s", ui::mod_keys::KeyShortName(static_cast<uint16_t>(here)).c_str(), answer);
 }
 
 }  // namespace
@@ -101,7 +122,7 @@ bool OnPress(unsigned vk, bool ignoreForeground) {
     // The questions below call into the game from the window procedure, between two dispatches: no task posted to the game
     // thread may run inside one of them.
     const ue_wrap::game_thread::DrainHold hold;
-    if (Typed(vk, ignoreForeground)) return false;
+    if (!ListensHere(vk) || Typed(vk, ignoreForeground)) return false;   // the other place's key is the game's here
     const Plan plan = PlanNow();
     if (plan.act == Act::Nothing && !g_takeAlways) {   // the press goes on to the game
         Say(plan.why);

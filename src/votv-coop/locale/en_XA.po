@@ -3480,14 +3480,17 @@ msgstr "[[screenshots]]"
 msgid "talking"
 msgstr "[[talking]]"
 
-msgid "the Tools window"
-msgstr "[[the Tools window]]"
+msgid "the cheat menu"
+msgstr "[[the cheat menu]]"
 
 msgid "the host has not allowed this"
 msgstr "[[the host has not allowed this]]"
 
 msgid "the radio"
 msgstr "[[the radio]]"
+
+msgid "the server list"
+msgstr "[[the server list]]"
 
 msgid "this device"
 msgstr "[[this device]]"

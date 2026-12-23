@@ -35,7 +35,7 @@ Window g_w;
 // needs the Tools window up or the input owner's yes.
 void LogHotkeys(const char* who) {
     const bool menu = ui::pause_menu_state::IsPauseMenuOpen();
-    const bool menuKey = coop::input::input_owner::MayTakeKey(ui::mod_keys::MenuVk());
+    const bool menuKey = coop::input::input_owner::MayTakeKey(ui::mod_keys::CheatMenuVk());
     const bool chatKey = coop::input::input_owner::MayTakeKey(ui::mod_keys::ChatVk());
     UE_LOGI("pmprobe m2 %s hotkeys: pause_menu_open=%d may_take_menu_key=%d may_take_chat_key=%d overlay_capturing_text=%d "
             "our_window_foreground=%d -> menu key %s, chat key %s", who, menu ? 1 : 0, menuKey ? 1 : 0, chatKey ? 1 : 0,

@@ -5465,8 +5465,8 @@ msgstr "正在说话"
 
 #: src/ui/host_tools/event_words.cpp
 #, fuzzy
-msgid "the Tools window"
-msgstr "“工具”窗口"
+msgid "the cheat menu"
+msgstr "作弊菜单"
 
 #: src/ui/host_tools/host_tools_rows.cpp
 #, fuzzy
@@ -5477,6 +5477,11 @@ msgstr "房主没有允许"
 #, fuzzy
 msgid "the radio"
 msgstr "收音机"
+
+#: src/ui/host_tools/event_words.cpp
+#, fuzzy
+msgid "the server list"
+msgstr "服务器列表"
 
 #: src/coop/interactables/claim_deny_gate.cpp
 #, fuzzy

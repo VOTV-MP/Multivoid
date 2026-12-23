@@ -2,6 +2,7 @@
 
 #include "ui/mod_keys.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/comms/ping.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -9,6 +10,7 @@
 #include "coop/input/key_token.h"
 #include "coop/voice/voice_chat.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <windows.h>
 
@@ -21,8 +23,10 @@ namespace {
 namespace CR = coop::config_registry;
 
 std::atomic<unsigned> g_menuVk{0};
+std::atomic<unsigned> g_cheatMenuVk{0};
 std::atomic<unsigned> g_chatVk{0};
 std::atomic<unsigned> g_screenshotVk{0};
+bool (*g_switchShownOn)() = nullptr;   // boot; read on the game thread
 
 // The code a key row holds. `emptyIsDefault`: the function cannot be left without a key, so a value that names none,
 // empty or not, is the row's default.
@@ -32,6 +36,7 @@ unsigned CodeOf(const CR::StringRow& row, bool emptyIsDefault) {
     return static_cast<unsigned>(code);
 }
 unsigned MenuCode() { return CodeOf(CR::rows::ui_menu_key, true); }
+unsigned CheatMenuCode() { return CodeOf(CR::rows::cheats_menu_key, true); }
 unsigned ChatCode() { return CodeOf(CR::rows::chat_key, true); }
 unsigned ScreenshotCode() { return CodeOf(CR::rows::ui_screenshot_key, false); }
 
@@ -48,11 +53,19 @@ void SayUnreadable(const CR::StringRow& row, std::string& said) {
             ue_wrap::log::Text(value).c_str());
 }
 
+// Whether two of the mod's functions ever wait for a key at the same time. All do but one pair: the server list listens
+// in the main menu and the cheat menu in a world, so those two may stand on one key.
+bool ListenTogether(Function a, Function b) {
+    return !((a == Function::Menu && b == Function::CheatMenu) || (a == Function::CheatMenu && b == Function::Menu));
+}
+
 void OnKeyRowChanged() {
-    static std::string saidMenu, saidChat;
+    static std::string saidMenu, saidCheatMenu, saidChat;
     SayUnreadable(CR::rows::ui_menu_key, saidMenu);
+    SayUnreadable(CR::rows::cheats_menu_key, saidCheatMenu);
     SayUnreadable(CR::rows::chat_key, saidChat);
     g_menuVk.store(MenuCode(), std::memory_order_release);
+    g_cheatMenuVk.store(CheatMenuCode(), std::memory_order_release);
     g_chatVk.store(ChatCode(), std::memory_order_release);
     g_screenshotVk.store(ScreenshotCode(), std::memory_order_release);
 }
@@ -61,36 +74,53 @@ void OnKeyRowChanged() {
 
 void SubscribeRows() {
     coop::config::Subscribe(CR::rows::ui_menu_key, &OnKeyRowChanged);
+    coop::config::Subscribe(CR::rows::cheats_menu_key, &OnKeyRowChanged);
     coop::config::Subscribe(CR::rows::chat_key, &OnKeyRowChanged);
     coop::config::Subscribe(CR::rows::ui_screenshot_key, &OnKeyRowChanged);
     OnKeyRowChanged();
 }
 
 unsigned MenuVk() { return g_menuVk.load(std::memory_order_acquire); }
+unsigned CheatMenuVk() { return g_cheatMenuVk.load(std::memory_order_acquire); }
 unsigned ChatVk() { return g_chatVk.load(std::memory_order_acquire); }
 unsigned ScreenshotVk() { return g_screenshotVk.load(std::memory_order_acquire); }
 
-Function FunctionOnKey(uint16_t vk, uint8_t mods) {
+Function FunctionOnKey(uint16_t vk, uint8_t mods, Function asker) {
     if (vk == 0) return Function::None;
     if (vk == VK_F4 && (mods & coop::input::game_key_use::kAlt) != 0) return Function::CloseWindow;
     // Asked of the rows, not of the codes above, which follow a set one task later: the Binds screen judges a key right
     // after it has written another row.
-    if (vk == MenuCode()) return Function::Menu;
-    if (vk == ChatCode()) return Function::Chat;
-    if (vk == coop::voice_chat::PttKey()) return Function::PushToTalk;
-    if (vk == coop::voice_chat::RadioKey()) return Function::Radio;
-    if (vk == coop::voice_chat::WhisperKey()) return Function::Whisper;
-    if (vk == coop::voice_chat::MuteKey()) return Function::MicMute;
-    if (vk == coop::ping::KeyVk()) return Function::Ping;
-    if (vk == ScreenshotCode()) return Function::Screenshot;
+    const auto holds = [vk, asker](Function f, unsigned code) { return vk == code && ListenTogether(asker, f); };
+    if (holds(Function::Menu, MenuCode())) return Function::Menu;
+    if (holds(Function::Chat, ChatCode())) return Function::Chat;
+    if (holds(Function::PushToTalk, coop::voice_chat::PttKey())) return Function::PushToTalk;
+    if (holds(Function::Radio, coop::voice_chat::RadioKey())) return Function::Radio;
+    if (holds(Function::Whisper, coop::voice_chat::WhisperKey())) return Function::Whisper;
+    if (holds(Function::MicMute, coop::voice_chat::MuteKey())) return Function::MicMute;
+    if (holds(Function::Ping, coop::ping::KeyVk())) return Function::Ping;
+    if (holds(Function::Screenshot, ScreenshotCode())) return Function::Screenshot;
+    if (holds(Function::CheatMenu, CheatMenuCode()) && CheatKeysShown()) return Function::CheatMenu;
     return Function::None;
 }
 
-std::string MenuKeyName() { return KeyShortName(static_cast<uint16_t>(MenuVk())); }
+bool GivesWayToBind(Function f) {
+    return f == Function::Ping || f == Function::Screenshot || f == Function::CheatMenu;
+}
+
+bool CheatKeysShown() {
+    if (ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay)
+        return coop::cheats::world_cheats::On();
+    return g_switchShownOn && g_switchShownOn();
+}
+
+void SetSwitchProbe(bool (*shownOn)()) { g_switchShownOn = shownOn; }
+
+std::string CheatMenuKeyName() { return KeyShortName(static_cast<uint16_t>(CheatMenuVk())); }
 
 const char* Name(Function f) {
     switch (f) {
-        case Function::Menu: return "tools";
+        case Function::Menu: return "server list";
+        case Function::CheatMenu: return "cheat menu";
         case Function::Chat: return "chat";
         case Function::PushToTalk: return "push-to-talk";
         case Function::Radio: return "radio";

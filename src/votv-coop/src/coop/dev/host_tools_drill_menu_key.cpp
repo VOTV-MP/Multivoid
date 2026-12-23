@@ -51,7 +51,7 @@ bool RedOverDialog() {
 // The posted menu key, and the next step.
 void PressMenuKey() {
     g_judged = MK::DevPresses();
-    Posted(Hands::Key(ui::mod_keys::MenuVk()));
+    Posted(Hands::Key(ui::mod_keys::CheatMenuVk()));
     Next();
 }
 

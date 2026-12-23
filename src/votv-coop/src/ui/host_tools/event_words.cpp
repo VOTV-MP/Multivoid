@@ -28,7 +28,8 @@ std::string EventRefusalText(const event_binds::BindRefusal& r) {
     } else if (r.ours != ui::mod_keys::Function::None) {
         const char* what = "";
         switch (r.ours) {
-            case ui::mod_keys::Function::Menu: what = l10n::T("the Tools window"); break;
+            case ui::mod_keys::Function::Menu: what = l10n::T("the server list"); break;
+            case ui::mod_keys::Function::CheatMenu: what = l10n::T("the cheat menu"); break;
             case ui::mod_keys::Function::Chat: what = l10n::T("chat"); break;
             case ui::mod_keys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
             case ui::mod_keys::Function::Radio: what = l10n::T("the radio"); break;

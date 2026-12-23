@@ -7,6 +7,7 @@
 #include "coop/config/config_registry.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/game_mode.h"
+#include "ui/mod_keys.h"
 
 namespace ui::mod_settings::detail::cheats_row {
 namespace {
@@ -47,6 +48,8 @@ void OnStaged(size_t index) {
 }  // namespace ui::mod_settings::detail::cheats_row
 
 namespace ui::mod_settings {
+
+void InstallCheatKeys() { ui::mod_keys::SetSwitchProbe(&detail::cheats_row::SwitchShownOn); }
 
 bool CheatRowShown(const coop::config_registry::Row* row, bool cheatsOn) {
     namespace CR = coop::config_registry;

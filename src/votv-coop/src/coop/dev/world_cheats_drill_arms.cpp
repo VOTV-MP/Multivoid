@@ -597,7 +597,7 @@ void SoloTick() {
             Fail("points were not added alone with cheats on");
             return;
         }
-        if (!ui::menu_key::OnPress(ui::mod_keys::MenuVk(), true)) { Fail("the menu key was not taken with cheats on"); return; }
+        if (!ui::menu_key::OnPress(ui::mod_keys::CheatMenuVk(), true)) { Fail("the menu key was not taken with cheats on"); return; }
         Next();
         return;
     }

@@ -4581,8 +4581,8 @@ msgid "talking"
 msgstr "говорит"
 
 #: src/ui/host_tools/event_words.cpp
-msgid "the Tools window"
-msgstr "окно «Инструменты»"
+msgid "the cheat menu"
+msgstr "меню читов"
 
 #: src/ui/host_tools/host_tools_rows.cpp
 msgid "the host has not allowed this"
@@ -4591,6 +4591,10 @@ msgstr "хост этого не разрешил"
 #: src/ui/host_tools/event_words.cpp
 msgid "the radio"
 msgstr "радио"
+
+#: src/ui/host_tools/event_words.cpp
+msgid "the server list"
+msgstr "список серверов"
 
 #: src/coop/interactables/claim_deny_gate.cpp
 msgid "this device"

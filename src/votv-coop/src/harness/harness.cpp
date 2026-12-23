@@ -94,6 +94,7 @@
 #include "ui/window_filter.h"
 #include "ui/chat/chat_bar.h"
 #include "coop/session/session_ended.h"
+#include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/settings_opener.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/mod_keys.h"
@@ -638,6 +639,7 @@ void Start() {
     coop::voice_chat::SubscribeRows();
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
     ui::mod_keys::SubscribeRows();  // and for the chat, menu and screenshot keys
+    ui::mod_settings::InstallCheatKeys();  // what says, in the main menu, whether the cheats' keys hold
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::dev::join_code_handoff::Install();  // [dev] the host's held code to the rig's file, a code join's end to its verdict
@@ -703,7 +705,7 @@ void Start() {
     // A client the server denies hiding its plate is told: its rights arrive at the menu, before its world.
     coop::plate_right::Install(&session_runtime::Session());
     // Whether cheats are on: before any session, and with none, as a lone player's game asks it too.
-    coop::cheats::world_cheats::Install(&ui::mod_keys::MenuKeyName);
+    coop::cheats::world_cheats::Install(&ui::mod_keys::CheatMenuKeyName);
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

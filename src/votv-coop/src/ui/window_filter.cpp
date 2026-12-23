@@ -159,12 +159,14 @@ bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return true;
 }
 
-// The menu key (ui/menu_key). A press it takes is taken whole, as the chat key's is.
+// The two menu keys (ui/menu_key): the cheat menu's acts in a world, the server list's in the main menu, and both may be
+// one key. A press it takes is taken whole, as the chat key's is.
 TakenPress g_menuPress;
 
 bool TakeMenuKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (g_menuPress.Owns(msg, lParam)) return true;
-    const int vk = PressOf(ui::mod_keys::MenuVk(), msg, wParam, lParam);
+    int vk = PressOf(ui::mod_keys::MenuVk(), msg, wParam, lParam);
+    if (vk == 0) vk = PressOf(ui::mod_keys::CheatMenuVk(), msg, wParam, lParam);
     if (vk == 0 || !ui::menu_key::OnPress(static_cast<unsigned>(vk), g_drillForeground.load())) return false;
     g_menuPress.Take(lParam);
     return true;
@@ -192,7 +194,7 @@ bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
         return true;
     }
     if (TakeMenuKey(msg, wParam, lParam)) {
-        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::Menu));
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::CheatMenu));
         result = 0;
         return true;
     }

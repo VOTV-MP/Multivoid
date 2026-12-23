@@ -154,7 +154,7 @@ bool CameraStayedShut(std::string& why) {
 }
 
 bool KeysStayTheGames(std::string& why) {
-    if (ui::menu_key::OnPress(ui::mod_keys::MenuVk(), true)) why = "the menu key was taken from the game";
+    if (ui::menu_key::OnPress(ui::mod_keys::CheatMenuVk(), true)) why = "the menu key was taken from the game";
     else if (ui::host_tools::window::IsOpen()) why = "the Tools window is up";
     else if (EB::PressEventBindKey(kBindKey, 0, false)) why = "the bound event key was taken from the game";
     else return true;

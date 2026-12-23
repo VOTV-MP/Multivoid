@@ -21,7 +21,7 @@ namespace ui::event_binds {
 // up. Raised on the game thread from a task of its own, so no writer's lock or thread is the subscriber's.
 extern coop::subscription::SubscriberList<> bindsChanged;
 
-// A key message while a catch runs: every key-down is the catch's (Escape and the menu key cancel it). False when none
+// A key message while a catch runs: every key-down is the catch's (Escape and the cheat menu's key cancel it). False when none
 // runs or the message is no key-down.
 bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam);
 // Ends the running catch.

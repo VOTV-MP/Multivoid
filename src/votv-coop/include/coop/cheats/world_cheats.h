@@ -14,9 +14,9 @@
 namespace coop::cheats::world_cheats {
 
 // Follow the row, the session, the running world, a client's finished join and its own cheats right, and tell that
-// client of the last two. `menuKeyName` reads the name of the menu's key, which the word about the right says. Once, at
-// boot, before any session and with no session too.
-void Install(std::string (*menuKeyName)());
+// client of the last two. `cheatMenuKeyName` reads the name of the cheat menu's key, which the word about the right says.
+// Once, at boot, before any session and with no session too.
+void Install(std::string (*cheatMenuKeyName)());
 
 // Whether cheats are on now. Any thread.
 bool On();

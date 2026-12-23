@@ -4548,7 +4548,7 @@ msgid "talking"
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
-msgid "the Tools window"
+msgid "the cheat menu"
 msgstr ""
 
 #: src/ui/host_tools/host_tools_rows.cpp
@@ -4557,6 +4557,10 @@ msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
 msgid "the radio"
+msgstr ""
+
+#: src/ui/host_tools/event_words.cpp
+msgid "the server list"
 msgstr ""
 
 #: src/coop/interactables/claim_deny_gate.cpp

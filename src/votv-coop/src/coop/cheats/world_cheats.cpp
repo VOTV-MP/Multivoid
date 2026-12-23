@@ -40,7 +40,7 @@ bool g_joinTold   = false;   // and that client was told the state, once a sessi
 uint32_t g_bitsSerial = 0;   // the projected bits last written here, and the session they were written for
 uint32_t g_bits       = 0;
 bool g_rightTold      = false;   // that client was told it may use cheats, and has not been told otherwise
-std::string (*g_menuKeyName)() = nullptr;
+std::string (*g_cheatMenuKeyName)() = nullptr;
 
 std::atomic<uint32_t> g_refusals{0};
 
@@ -100,7 +100,7 @@ void TellRight() {
         coop::hint_feed::Say(std::string(l10n::T("You may no longer use cheats in this game.")),
                              coop::hint_feed::Kind::Notice);
     else if (l10n::Fmt(line, sizeof(line), l10n::T("You may use cheats in this game. Press %s."),
-                       g_menuKeyName().c_str()) >= 0)
+                       g_cheatMenuKeyName().c_str()) >= 0)
         coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Notice);
 }
 
@@ -142,8 +142,8 @@ void OnMilestone(const char* milestone) {
 
 }  // namespace
 
-void Install(std::string (*menuKeyName)()) {
-    g_menuKeyName = menuKeyName;
+void Install(std::string (*cheatMenuKeyName)()) {
+    g_cheatMenuKeyName = cheatMenuKeyName;
     coop::session::local_grants::AddBitsObserver(&OnBits);
     cfg::SubscribeServerRows(&OnServerRows);
     coop::rig_ready::milestones.Add(&OnMilestone);
