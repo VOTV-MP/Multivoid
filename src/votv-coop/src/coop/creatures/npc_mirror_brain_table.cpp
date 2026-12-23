@@ -98,6 +98,9 @@ constexpr EntryTable kTables[] = {
     {L"npc_zombie_skerfuro_C", nullptr, 0},
     {P::name::NpcClass_Fossilhound, kFossilhound, sizeof(kFossilhound) / sizeof(kFossilhound[0])},
     {P::name::NpcClass_GeomOcta, kGeomOcta, sizeof(kGeomOcta) / sizeof(kGeomOcta[0])},
+    // npc_funguy_C allows none: its BeginPlay arms the wake roll and the despawn, its radii wake it, punch who they touch and
+    // set its event, its landing digs a hole and mints mushroom spawners, and every tenth of its steps mints one.
+    {P::name::NpcClass_Funguy, nullptr, 0},
 };
 
 constexpr size_t kTableCount = sizeof(kTables) / sizeof(kTables[0]);

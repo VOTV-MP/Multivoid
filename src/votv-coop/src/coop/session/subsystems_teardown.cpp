@@ -43,6 +43,7 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/puppet_hide.h"
 #include "coop/player/sleep_sync.h"
+#include "coop/creatures/funguy_sync.h"  // the Mushroom Duende is the host's on every machine
 #include "coop/creatures/wisp_attack_sync.h"  // Killer Wisp coop: host detect + neutralize + relay
 #include "coop/creatures/wisp_grab_hold.h"  // Killer Wisp: grab-window body placement (per-slot/full teardown)
 #include "coop/creatures/wisp_tear_mirror.h"  // Killer Wisp coop: victim kill + tear mirror
@@ -342,6 +343,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::content_policy::offer::OnDisconnect();  // what the host offered, and the window about it
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
+    coop::funguy_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();

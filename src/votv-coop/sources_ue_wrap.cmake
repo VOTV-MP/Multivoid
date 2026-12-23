@@ -223,6 +223,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/custom_wall.cpp
     src/ue_wrap/actors/nail.cpp
     src/ue_wrap/actors/fossilhound.cpp
+    src/ue_wrap/actors/funguy.cpp
     src/ue_wrap/actors/geom_octa.cpp
     src/ue_wrap/actors/int_objects.cpp
     src/ue_wrap/world/votv_lib.cpp

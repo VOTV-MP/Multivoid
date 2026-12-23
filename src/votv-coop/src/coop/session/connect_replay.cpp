@@ -100,6 +100,7 @@
 #include "coop/interactables/serverbox_sync.h"  // host-authoritative signal-server sim state
 #include "coop/interactables/server_upgrade_sync.h"  // the servers' physical upgrades
 #include "coop/interactables/door_dent_sync.h"  // every hit door's leaves
+#include "coop/creatures/funguy_sync.h"
 #include "coop/creatures/roach_sync.h"  // host-authoritative roach-infestation mirror
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_retrieve.h"
@@ -180,6 +181,7 @@ void ConnectReplayForSlot(int slot) {
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
     coop::printer_sync::SendJoin(slot);                          // and every printed object
+    coop::funguy_sync::SendJoin(slot);                           // and every Mushroom Duende that has landed
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
     coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
