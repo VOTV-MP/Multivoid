@@ -38,7 +38,7 @@ void* LastHeldActor();
 uint16_t CurrentHoldGen();
 
 // Per-tick outbound publish. `local` is the live local mainPlayer_C,
-// `controller` its cached controller (may be null -- pose pitch falls back to
+// `controller` this machine's controller, the ATV's during a ride (may be null -- pose pitch falls back to
 // actor rotation). Publishes the pose snapshot, streams the held prop's world
 // transform (PropSpawn broadcast on the new-held edge, PropRelease + velocity
 // on the release edge), and streams the local ragdoll pelvis physics while

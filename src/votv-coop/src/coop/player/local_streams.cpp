@@ -90,7 +90,7 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     // Body yaw from the actor (sending the controller yaw made the puppet body face the camera
     // while moving); on foot the actor yaw follows the camera almost immediately, so the receiver
     // synthesises the standing turn-in-place (puppet_body_yaw::State::Update). Head pitch from
-    // the controller (an upright character's actor pitch is 0); net_pump caches the controller.
+    // the controller (an upright character's actor pitch is 0).
     out.x = loc.X;
     out.y = loc.Y;
     // Z is the actor's Z (the capsule centre); the receiver reconstructs the visible body offset

@@ -72,7 +72,7 @@ void* g_fnHasKeyboardFocus = nullptr;
 // Resolved once; rejects widget templates (IsLiveWidgetInstance).
 void* g_clsWidgetBPGC = nullptr;
 void* g_fnHasUserFocusedDescendants = nullptr;
-// The local PlayerController, resolved once per full scan (a UFunction call). Null means the
+// The local PlayerController, read once per full scan. Null means the
 // descendant question cannot be asked, and then no ownership is claimed rather than falling
 // back to an all-users test.
 void* g_pcForScan = nullptr;
@@ -463,9 +463,9 @@ void TickGameThread(bool doFullScan) {
     // interface-driving owner.
     bool owns = false;
     g_scanTerm = "-";
-    // The local PlayerController scopes the descendant test to user 0. One UFunction call per scan,
-    // not per widget.
-    g_pcForScan = ue_wrap::world_identity::LocalController();
+    // The local PlayerController scopes the descendant test to user 0. Not asked with no local player: at the main
+    // menu the test would be one more call per widget.
+    g_pcForScan = coop::players::Registry::Get().Local() ? ue_wrap::world_identity::LocalController() : nullptr;
 
     // The pass instrument. The bucket above accumulates, so it can only say what the two cadences
     // cost per second together; this says what ONE pass costs in the one frame it runs in, which

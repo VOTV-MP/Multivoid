@@ -83,7 +83,6 @@ namespace P = ue_wrap::profile;
 // load. A CachedObjRef: probed at ~60 Hz through teardown windows, where a bare IsLive dereference
 // is unsafe.
 ue_wrap::CachedObjRef g_netLocal;
-// The cached controller for the same pawn (two dispatches saved per tick); reset with g_netLocal.
 
 // Connected-state edge detectors, file-scope so a session restart resets them explicitly. The
 // aggregate flag gates the global OnDisconnect calls (session-wide state); the per-slot flags let

@@ -10,6 +10,7 @@
 #include "coop/net/session.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -53,10 +54,32 @@ void End(RV::Outcome o, const char* why) {
     Go(Step::Done);
 }
 
-int Plates() {
+// How many plates were made, which is what is judged; how many of them are in view, and gray behind something, is only said.
+int Plates(const char* where, void* me) {
     static coop::nameplate::Snapshot snap;
     coop::nameplate::GetSnapshot(snap);
+    int inView = 0, gray = 0;
+    for (int i = 0; i < snap.count; ++i) {
+        inView += snap.plates[i].onScreen ? 1 : 0;
+        gray += snap.plates[i].occluded ? 1 : 0;
+    }
+    UE_LOGI("[SEATED-VIEW] %s: %d plate(s) made, %d in view, %d gray; the body's controller %s", where, snap.count, inView, gray,
+            E::GetController(me) ? "reads" : "is none");
     return snap.count;
+}
+
+bool OtherPlayerHere() {
+    for (int s = 0; s < static_cast<int>(coop::players::kMaxPeers); ++s) {
+        coop::RemotePlayer* const p = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(s));
+        if (p && p->valid()) return true;
+    }
+    return false;
+}
+
+// Ends the run with nobody left in the seat.
+void EndSeated(void* atv, RV::Outcome o, const char* why) {
+    if (atv) ue_wrap::atv::Dismount(atv);
+    End(o, why);
 }
 
 void* AnAtv() {
@@ -79,19 +102,14 @@ void Tick(coop::net::Session* session) {
     ++g_ticks;
     switch (g_step) {
         case Step::OnFoot: {
-            const int plates = Plates();
-            if (plates > 0 && g_ticks % kSearchTicks == 0) {
-                if (void* const atv = AnAtv()) {
-                    UE_LOGI("[SEATED-VIEW] on foot: %d plate(s), the body's controller %s", plates,
-                            E::GetController(me) ? "reads" : "is none");
-                    g_atv.Set(atv);
-                    g_sit = {};
-                    Go(Step::Sit);
-                    return;
-                }
+            if (g_ticks % kSearchTicks != 0) return;
+            void* const atv = OtherPlayerHere() ? AnAtv() : nullptr;
+            if (atv && Plates("on foot", me) > 0) {
+                g_atv.Set(atv);
+                g_sit = {};
+                return Go(Step::Sit);
             }
-            if (inStep > kPeerBoundMs)
-                End(RV::Outcome::Invalid, plates > 0 ? "the world holds no ATV" : "no plate on foot: no other player to see");
+            if (inStep > kPeerBoundMs) End(RV::Outcome::Invalid, "no other player, no ATV or no plate on foot");
             return;
         }
         case Step::Sit: {
@@ -107,21 +125,21 @@ void Tick(coop::net::Session* session) {
         }
         case Step::Seated: {
             if (g_ticks < kReadTicks) return;
-            const int plates = Plates();
-            const bool own = E::GetController(me) != nullptr;
-            UE_LOGI("[SEATED-VIEW] seated: %d plate(s), the body's controller %s", plates, own ? "reads" : "is none");
-            if (own) return End(RV::Outcome::Invalid, "the body keeps its controller in the seat: nothing to judge");
-            if (plates == 0) return End(RV::Outcome::Fail, "no plate from the seat while the other player is there");
-            if (!ue_wrap::atv::Dismount(g_atv.Get())) return End(RV::Outcome::Invalid, "the ATV's dismount did not run");
+            void* const atv = g_atv.Get();
+            const int plates = Plates("seated", me);
+            if (!OtherPlayerHere()) return EndSeated(atv, RV::Outcome::Invalid, "the other player left during the ride");
+            if (E::GetController(me)) return EndSeated(atv, RV::Outcome::Invalid, "the body keeps its controller in the seat");
+            if (plates == 0) return EndSeated(atv, RV::Outcome::Fail, "no plate from the seat while the other player is there");
+            if (!ue_wrap::atv::Dismount(atv)) return End(RV::Outcome::Invalid, "the ATV's dismount did not run");
             return Go(Step::OffAgain);
         }
         case Step::OffAgain: {
             if (g_ticks < kReadTicks) return;
-            const int plates = Plates();
-            UE_LOGI("[SEATED-VIEW] off again: %d plate(s), the body's controller %s", plates,
-                    E::GetController(me) ? "reads" : "is none");
+            const int plates = Plates("off again", me);
+            if (!OtherPlayerHere()) return End(RV::Outcome::Invalid, "the other player left after the ride");
+            if (!E::GetController(me)) return End(RV::Outcome::Invalid, "the body has no controller after the dismount");
             if (plates == 0) return End(RV::Outcome::Fail, "no plate after the seat was left");
-            return End(RV::Outcome::Pass, "the plates stand on foot, in the seat and after it");
+            return End(RV::Outcome::Pass, "a plate is made on foot, in the seat and after it");
         }
         case Step::Done: return;
     }
