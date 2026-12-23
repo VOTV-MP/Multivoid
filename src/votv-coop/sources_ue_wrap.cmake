@@ -87,6 +87,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/engine_physics_asset.cpp
     src/ue_wrap/engine/engine_skel_physics.cpp
     src/ue_wrap/devices/door.cpp
+    src/ue_wrap/devices/asset_folder_scope.cpp
     src/ue_wrap/devices/cord.cpp
     src/ue_wrap/devices/kitchen.cpp
     src/ue_wrap/devices/base_window.cpp

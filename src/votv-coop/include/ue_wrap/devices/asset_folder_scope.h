@@ -1,0 +1,58 @@
+// ue_wrap/devices/asset_folder_scope.h -- answer the game's asset folder for the length of one call of ours.
+//
+// Every read of a player's custom content asks lib_C::GetAssetFolder first (a printed object's model, its textures, its
+// properties.cfg). While a Scope lives, that question is answered at the script gate with the scope's folder and the body
+// is not run: no property is written, so nothing is left to restore, and the game builds no folder tree there. The watch
+// and the gate are held only while a scope lives. Scopes nest, the innermost answering. Engine-wrapper layer
+// (principle 7). Game thread only, as the calls a scope surrounds are.
+
+#pragma once
+
+#include "ue_wrap/core/script_gate.h"
+
+#include <cstdint>
+#include <string>
+
+namespace ue_wrap::asset_folder_scope {
+
+// What the gate saw while a scope was the innermost one: the calls, those answered, and who asked (the calling
+// Blueprint function, null for a call that came through ProcessEvent; the first kCallers distinct ones).
+struct Tally {
+    static constexpr int kCallers = 16;
+    struct Caller {
+        void* function;
+        uint32_t calls;
+    };
+    uint32_t calls = 0;
+    uint32_t answered = 0;   // below `calls` when an out parameter could not be written: that body ran as the game's
+    Caller callers[kCallers] = {};
+    int callerCount = 0;
+};
+
+class Scope {
+public:
+    // `folder` is written as the game writes one: back slashes, none at the end.
+    explicit Scope(std::wstring folder);
+    ~Scope();
+    Scope(const Scope&) = delete;
+    Scope& operator=(const Scope&) = delete;
+
+    // The watch is live: false means the game would answer with the player's own folder, so the caller does not read.
+    bool Active() const { return active_; }
+    const Tally& Seen() const { return tally_; }
+
+private:
+    static script_gate::Verdict OnGetAssetFolderPre(const script_gate::Call& call);
+
+    script_gate::Hold hold_{"asset_folder_scope"};
+    std::wstring folder_;
+    Scope* outer_ = nullptr;
+    Tally tally_;
+    bool active_ = false;
+};
+
+// What GetAssetFolder answers now, by a reflected call that asks the game to build nothing (skipCreation). False when
+// the call did not run. `worldContext` is any live actor of the world.
+bool Ask(void* worldContext, std::wstring& folder);
+
+}  // namespace ue_wrap::asset_folder_scope
