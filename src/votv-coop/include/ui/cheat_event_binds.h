@@ -89,7 +89,7 @@ struct BindRefusal {
 };
 
 // What the pane draws of the binds, read once a frame: each bound event's key as text, the event a Bind click waits on
-// (empty when none), and the last refusal. Loads the saved binds on its first call. Render thread.
+// (empty when none), and the last refusal. Loads the saved binds on its first call. Any thread.
 struct BindView {
     std::unordered_map<std::string, std::string> keyText;
     std::string capturing;

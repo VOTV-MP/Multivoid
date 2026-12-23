@@ -29,8 +29,9 @@ void* Text(void* hbox, const std::string& utf8, bool dim);
 void SetText(void* textBlock, const std::string& utf8);
 void SetShown(void* widget, bool shown);
 
-// The game's button in a HorizontalBox, at least 96 wide and 30 high, taking no keyboard focus. Null when it did not spawn.
-void* AddButton(void* hbox, void* buttonDonor, const std::string& label);
+// The game's button in a HorizontalBox, at least 96 wide and 30 high, `gapPx` from what stands before it, taking no keyboard
+// focus. Null when it did not spawn.
+void* AddButton(void* hbox, void* buttonDonor, const std::string& label, float gapPx = 0.f);
 void SetButtonLabel(void* button, const std::string& utf8);
 
 // A 24 by 24 square in `hbox`, orange when on and black when off.

@@ -90,11 +90,12 @@ bool Add(void* column, const std::string& title, const std::string& help, Row& o
     return true;
 }
 
-void* AddButton(void* hbox, void* buttonDonor, const std::string& label) {
+void* AddButton(void* hbox, void* buttonDonor, const std::string& label, float gapPx) {
     void* box = nullptr;
     void* const button = NS::BuildSizedButton(hbox, buttonDonor, Wide(label).c_str(), WF::kBodyPx, 0.f, kButtonH, &box);
     if (!button) return nullptr;
     U::SetSizeBoxMinWidth(box, kButtonMinW);
+    if (gapPx > 0.f) NS::SetSlotPadding(NS::SlotOf(box), P::off::UHorizontalBoxSlot_Padding, gapPx, 0.f, 0.f, 0.f);
     // A focused button is pressed by Space or Enter, and these are pressed by the pointer alone.
     *(reinterpret_cast<uint8_t*>(button) + P::off::UButton_IsFocusable) = 0;
     return button;

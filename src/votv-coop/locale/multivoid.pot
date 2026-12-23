@@ -844,6 +844,10 @@ msgstr ""
 msgid "Armed: walk in"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Armed: walk in, or press Complete now"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "As a client you see only what the host allows you."
 msgstr ""
@@ -868,7 +872,7 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr ""
 
@@ -917,7 +921,7 @@ msgstr ""
 msgid "Below stats"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Bind"
 msgstr ""
 
@@ -986,7 +990,7 @@ msgstr ""
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr ""
 
@@ -1011,7 +1015,7 @@ msgstr ""
 msgid "Check for an update"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr ""
 
@@ -1023,8 +1027,16 @@ msgstr ""
 msgid "Classic bar"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Clear"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "Clear keybind"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -1076,7 +1088,7 @@ msgstr ""
 msgid "Colour of names"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Complete now"
 msgstr ""
 
@@ -1256,7 +1268,7 @@ msgstr ""
 msgid "Cyan"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Dangerous"
 msgstr ""
 
@@ -1345,7 +1357,7 @@ msgstr ""
 msgid "Escape cannot be used here."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_events.cpp
 msgid "Events"
 msgstr ""
 
@@ -1373,7 +1385,7 @@ msgstr ""
 msgid "Finish saving your other board first."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Fired"
 msgstr ""
 
@@ -1674,6 +1686,10 @@ msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Kerfur commands are not available right now."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Key"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp
@@ -2026,7 +2042,7 @@ msgstr ""
 msgid "Not allowed"
 msgstr ""
 
-#: src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp
 msgid "Not available right now: the host is not ready for another request"
 msgstr ""
 
@@ -2227,6 +2243,10 @@ msgstr ""
 msgid "Pick a server to join"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Pick an event from the list."
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp
 msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr ""
@@ -2323,6 +2343,10 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Position readout: the host has not allowed this."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Press a key, Esc cancels"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2458,12 +2482,32 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Risk"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Rocks are thrown at the base."
 msgstr ""
 
 #: src/ui/world_rules_window.cpp
 msgid "Rules of this world"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Run event"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Run it"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Safe"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Safe: only looks, sounds or a small gift. Careful: it can bring creatures or change things in the world. Dangerous: it can wreck a save."
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -2524,6 +2568,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Search events..."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_list.cpp
+msgid "Search events: name, category, time"
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
@@ -2794,6 +2842,10 @@ msgstr ""
 
 #: src/coop/session/host_start.cpp
 msgid "Starting multiplayer..."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "State"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -3070,6 +3122,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "The game refused it."
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "The game runs it"
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
@@ -3532,6 +3588,10 @@ msgstr ""
 msgid "This board is still being saved."
 msgstr ""
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "This can wreck a save."
+msgstr ""
+
 #: src/ui/cheat_event_words.cpp
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr ""
@@ -3786,7 +3846,7 @@ msgstr ""
 msgid "Volume of other players"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Volume unknown"
 msgstr ""
 
@@ -3811,7 +3871,7 @@ msgstr ""
 msgid "Waiting for the host's settings."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Waits for a volume"
 msgstr ""
 
@@ -4154,7 +4214,7 @@ msgstr ""
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr ""
 
@@ -4199,6 +4259,10 @@ msgstr ""
 msgid "another program"
 msgstr ""
 
+#: src/ui/host_tools/host_tools_event_list.cpp
+msgid "any day"
+msgstr ""
+
 #: src/ui/cheat_event_words.cpp
 msgid "chat"
 msgstr ""
@@ -4211,7 +4275,12 @@ msgstr ""
 msgid "day"
 msgstr ""
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
+#, c-format
+msgid "day %1$d, %2$s"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_list.cpp
 #, c-format
 msgid "day %d"
 msgstr ""
@@ -4344,6 +4413,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "not refused"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "not set"
 msgstr ""
 
 #: src/ui/cheat_event_words.cpp

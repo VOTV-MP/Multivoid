@@ -668,6 +668,9 @@ msgstr "[[Ariral]]"
 msgid "Armed: walk in"
 msgstr "[[Armed: walk in]]"
 
+msgid "Armed: walk in, or press Complete now"
+msgstr "[[Armed: walk in, or press Complete now]]"
+
 msgid "As a client you see only what the host allows you."
 msgstr "[[As a client you see only what the host allows you.]]"
 
@@ -807,8 +810,14 @@ msgstr "[[Christmas]]"
 msgid "Classic bar"
 msgstr "[[Classic bar]]"
 
+msgid "Clear"
+msgstr "[[Clear]]"
+
 msgid "Clear keybind"
 msgstr "[[Clear keybind]]"
+
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
+msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination.]]"
 
 msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
 msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it.]]"
@@ -1300,6 +1309,9 @@ msgstr "[[Kept in content_servers.txt in the game folder, under this server's ke
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
 
+msgid "Key"
+msgstr "[[Key]]"
+
 msgid "Kick"
 msgstr "[[Kick]]"
 
@@ -1722,6 +1734,9 @@ msgstr "[[Pick a server from the list first.]]"
 msgid "Pick a server to join"
 msgstr "[[Pick a server to join]]"
 
+msgid "Pick an event from the list."
+msgstr "[[Pick an event from the list.]]"
+
 msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]]"
 
@@ -1795,6 +1810,9 @@ msgstr "[[Position readout]]"
 
 msgid "Position readout: the host has not allowed this."
 msgstr "[[Position readout: the host has not allowed this.]]"
+
+msgid "Press a key, Esc cancels"
+msgstr "[[Press a key, Esc cancels]]"
 
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
 msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
@@ -1896,11 +1914,26 @@ msgstr "[[Restore vitals]]"
 msgid "Retry"
 msgstr "[[Retry]]"
 
+msgid "Risk"
+msgstr "[[Risk]]"
+
 msgid "Rocks are thrown at the base."
 msgstr "[[Rocks are thrown at the base.]]"
 
 msgid "Rules of this world"
 msgstr "[[Rules of this world]]"
+
+msgid "Run event"
+msgstr "[[Run event]]"
+
+msgid "Run it"
+msgstr "[[Run it]]"
+
+msgid "Safe"
+msgstr "[[Safe]]"
+
+msgid "Safe: only looks, sounds or a small gift. Careful: it can bring creatures or change things in the world. Dangerous: it can wreck a save."
+msgstr "[[Safe: only looks, sounds or a small gift. Careful: it can bring creatures or change things in the world. Dangerous: it can wreck a save.]]"
 
 msgid "Sandbox"
 msgstr "[[Sandbox]]"
@@ -1947,6 +1980,9 @@ msgstr "[[Search %d items]]"
 
 msgid "Search events..."
 msgstr "[[Search events...]]"
+
+msgid "Search events: name, category, time"
+msgstr "[[Search events: name, category, time]]"
 
 msgid "Search items..."
 msgstr "[[Search items...]]"
@@ -2152,6 +2188,9 @@ msgstr "[[Started.]]"
 
 msgid "Starting multiplayer..."
 msgstr "[[Starting multiplayer...]]"
+
+msgid "State"
+msgstr "[[State]]"
 
 msgid "Sticks"
 msgstr "[[Sticks]]"
@@ -2359,6 +2398,9 @@ msgstr "[[The game opens this menu only in Sandbox. With this on, holding its ke
 
 msgid "The game refused it."
 msgstr "[[The game refused it.]]"
+
+msgid "The game runs it"
+msgstr "[[The game runs it]]"
 
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
@@ -2706,6 +2748,9 @@ msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version i
 
 msgid "This board is still being saved."
 msgstr "[[This board is still being saved.]]"
+
+msgid "This can wreck a save."
+msgstr "[[This can wreck a save.]]"
 
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
@@ -3217,6 +3262,9 @@ msgstr "[[another copy of the game]]"
 msgid "another program"
 msgstr "[[another program]]"
 
+msgid "any day"
+msgstr "[[any day]]"
+
 msgid "chat"
 msgstr "[[chat]]"
 
@@ -3225,6 +3273,10 @@ msgstr "[[could not be read]]"
 
 msgid "day"
 msgstr "[[day]]"
+
+#, c-format
+msgid "day %1$d, %2$s"
+msgstr "[[day %1$d, %2$s]]"
 
 #, c-format
 msgid "day %d"
@@ -3328,6 +3380,9 @@ msgstr "[[not present]]"
 
 msgid "not refused"
 msgstr "[[not refused]]"
+
+msgid "not set"
+msgstr "[[not set]]"
 
 msgid "opening this menu"
 msgstr "[[opening this menu]]"

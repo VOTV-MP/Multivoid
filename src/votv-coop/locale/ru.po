@@ -938,6 +938,10 @@ msgstr "Арирал"
 msgid "Armed: walk in"
 msgstr "Взведено: войдите в зону"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Armed: walk in, or press Complete now"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "As a client you see only what the host allows you."
@@ -968,7 +972,7 @@ msgstr "Приложите его к своему сообщению об оши
 msgid "Automatic"
 msgstr "Автоматически"
 
-#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "Назад"
@@ -1028,7 +1032,7 @@ msgstr "Под именем"
 msgid "Below stats"
 msgstr "Под статами"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Bind"
 msgstr "Назначить"
@@ -1114,7 +1118,7 @@ msgstr "Отменено. Выход после загрузки мира."
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "Не удаётся связаться со списком серверов %s. Попробуйте другой список выше или проверьте подключение."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Careful"
 msgstr "Осторожно"
@@ -1144,7 +1148,7 @@ msgstr "Читы"
 msgid "Check for an update"
 msgstr "Проверить обновления"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "Сверяем сохранённые назначения клавиш с клавишами игры..."
@@ -1159,10 +1163,18 @@ msgstr "Рождество"
 msgid "Classic bar"
 msgstr "Классика"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Clear"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Clear keybind"
 msgstr "Сбросить назначение"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -1223,7 +1235,7 @@ msgstr "Для кодов нужен защищённый адрес списк�
 msgid "Colour of names"
 msgstr "Цвет имён"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Complete now"
 msgstr "Завершить сейчас"
@@ -1443,7 +1455,7 @@ msgstr "Свой список серверов"
 msgid "Cyan"
 msgstr "Голубой"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Dangerous"
 msgstr "Опасно"
@@ -1554,7 +1566,7 @@ msgstr "Сущности"
 msgid "Escape cannot be used here."
 msgstr "Escape здесь использовать нельзя."
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_events.cpp
 #, fuzzy
 msgid "Events"
 msgstr "События"
@@ -1590,7 +1602,7 @@ msgstr "Заполняет строки стиля «Свой» значения
 msgid "Finish saving your other board first."
 msgstr "Сначала закончите сохранять вашу другую доску."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Fired"
 msgstr "Запущено"
@@ -1972,6 +1984,10 @@ msgstr "Хранится в content_servers.txt в папке игры, под �
 #, fuzzy
 msgid "Kerfur commands are not available right now."
 msgstr "Команды керфуру сейчас недоступны."
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Key"
+msgstr ""
 
 # draft before the English changed: "Kick %s?" -> "Исключить %s?"
 #: src/ui/pause_players/pause_players_band.cpp
@@ -2408,7 +2424,7 @@ msgstr "Не активна: эта клавиша не проверена по 
 msgid "Not allowed"
 msgstr "Запрещено"
 
-#: src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp
 msgid "Not available right now: the host is not ready for another request"
 msgstr ""
 
@@ -2660,6 +2676,10 @@ msgstr "Сначала выберите сервер из списка."
 msgid "Pick a server to join"
 msgstr "Выберите сервер для подключения"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Pick an event from the list."
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp
 #, fuzzy
 msgid "Pick an item from the list; a double-click spawns it in front of you."
@@ -2779,6 +2799,10 @@ msgstr ""
 #, fuzzy
 msgid "Position readout: the host has not allowed this."
 msgstr "Показания положения: хост этого не разрешил."
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Press a key, Esc cancels"
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -2946,6 +2970,10 @@ msgstr "Восстановить показатели"
 msgid "Retry"
 msgstr "Повторить"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Risk"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Rocks are thrown at the base."
@@ -2955,6 +2983,22 @@ msgstr "В базу кидают камни."
 #, fuzzy
 msgid "Rules of this world"
 msgstr "Правила этого мира"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Run event"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Run it"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Safe"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Safe: only looks, sounds or a small gift. Careful: it can bring creatures or change things in the world. Dangerous: it can wreck a save."
+msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3025,6 +3069,10 @@ msgstr ""
 #, fuzzy
 msgid "Search events..."
 msgstr "Поиск событий..."
+
+#: src/ui/host_tools/host_tools_event_list.cpp
+msgid "Search events: name, category, time"
+msgstr ""
 
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
 #, fuzzy
@@ -3353,6 +3401,10 @@ msgstr "Запущено."
 #, fuzzy
 msgid "Starting multiplayer..."
 msgstr "Запуск мультиплеера..."
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "State"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3700,6 +3752,10 @@ msgstr ""
 #, fuzzy
 msgid "The game refused it."
 msgstr "Игра отклонила это."
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "The game runs it"
+msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
@@ -4270,6 +4326,10 @@ msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. �
 msgid "This board is still being saved."
 msgstr "Эта доска ещё сохраняется."
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "This can wreck a save."
+msgstr ""
+
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
@@ -4584,7 +4644,7 @@ msgstr "Громкость"
 msgid "Volume of other players"
 msgstr "Громкость других игроков"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Volume unknown"
 msgstr "Громкость неизвестна"
@@ -4614,7 +4674,7 @@ msgstr "Ожидание, пока хост сохранит свой мир..."
 msgid "Waiting for the host's settings."
 msgstr "Ожидание настроек хоста."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Waits for a volume"
 msgstr "Ждёт зону-триггер"
@@ -5049,7 +5109,7 @@ msgstr "Ваше имя"
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "Ваши сохранённые назначения клавиш сбиты: не удалось прочитать список клавиш самой игры."
@@ -5102,6 +5162,10 @@ msgstr "другая копия игры"
 msgid "another program"
 msgstr "другая программа"
 
+#: src/ui/host_tools/host_tools_event_list.cpp
+msgid "any day"
+msgstr ""
+
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "chat"
@@ -5117,7 +5181,12 @@ msgstr "не удалось прочитать"
 msgid "day"
 msgstr "день"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
+#, c-format
+msgid "day %1$d, %2$s"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_list.cpp
 #, fuzzy, c-format
 msgid "day %d"
 msgstr "день %d"
@@ -5277,6 +5346,10 @@ msgstr "отсутствует"
 #, fuzzy
 msgid "not refused"
 msgstr "не запрещён"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "not set"
+msgstr ""
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy

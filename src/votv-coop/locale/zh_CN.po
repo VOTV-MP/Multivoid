@@ -922,6 +922,10 @@ msgstr "Ariral"
 msgid "Armed: walk in"
 msgstr "待命：走进去"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Armed: walk in, or press Complete now"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 #, fuzzy
 msgid "As a client you see only what the host allows you."
@@ -952,7 +956,7 @@ msgstr "请将它附到你在 GitHub 上的问题中。"
 msgid "Automatic"
 msgstr "自动"
 
-#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
+#: src/ui/ban_window.cpp src/ui/bug_report_window.cpp src/ui/content_offer_dialog.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/world_rules_window.cpp
 #, fuzzy
 msgid "Back"
 msgstr "返回"
@@ -1012,7 +1016,7 @@ msgstr "名字下方"
 msgid "Below stats"
 msgstr "状态下方"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Bind"
 msgstr "绑定"
@@ -1098,7 +1102,7 @@ msgstr "已取消。世界加载完成后离开。"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或检查你的网络连接。"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Careful"
 msgstr "小心"
@@ -1128,7 +1132,7 @@ msgstr "作弊"
 msgid "Check for an update"
 msgstr "检查更新"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "正在把你保存的按键绑定与游戏的按键核对..."
@@ -1143,10 +1147,18 @@ msgstr "圣诞节"
 msgid "Classic bar"
 msgstr "经典条"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Clear"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
 msgid "Clear keybind"
 msgstr "清除按键绑定"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination."
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -1207,7 +1219,7 @@ msgstr "使用加入码需要安全的服务器列表地址"
 msgid "Colour of names"
 msgstr "名字颜色"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Complete now"
 msgstr "立即完成"
@@ -1427,7 +1439,7 @@ msgstr "自定义服务器列表"
 msgid "Cyan"
 msgstr "青色"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Dangerous"
 msgstr "危险"
@@ -1538,7 +1550,7 @@ msgstr "实体"
 msgid "Escape cannot be used here."
 msgstr "这里不能使用 Escape。"
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/host_tools/host_tools_events.cpp
 #, fuzzy
 msgid "Events"
 msgstr "事件"
@@ -1574,7 +1586,7 @@ msgstr "用上面显示的样式填写自定义的各行，并把样式切换为
 msgid "Finish saving your other board first."
 msgstr "请先保存完你的另一块白板。"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Fired"
 msgstr "已触发"
@@ -1954,6 +1966,10 @@ msgstr "保存在游戏文件夹的 content_servers.txt 中，位于此服务器
 #, fuzzy
 msgid "Kerfur commands are not available right now."
 msgstr "Kerfur 指令目前不可用。"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Key"
+msgstr ""
 
 # draft before the English changed: "Kick %s?" -> "踢出 %s？"
 #: src/ui/pause_players/pause_players_band.cpp
@@ -2387,7 +2403,7 @@ msgstr "未生效：这个按键还没有与游戏自身的按键核对过。"
 msgid "Not allowed"
 msgstr "不允许"
 
-#: src/ui/host_tools/host_tools_items.cpp
+#: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp
 msgid "Not available right now: the host is not ready for another request"
 msgstr ""
 
@@ -2637,6 +2653,10 @@ msgstr "请先从列表中选一个服务器。"
 msgid "Pick a server to join"
 msgstr "选一个服务器加入"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Pick an event from the list."
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_items.cpp
 #, fuzzy
 msgid "Pick an item from the list; a double-click spawns it in front of you."
@@ -2756,6 +2776,10 @@ msgstr ""
 #, fuzzy
 msgid "Position readout: the host has not allowed this."
 msgstr "位置读数：房主没有允许。"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Press a key, Esc cancels"
+msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 #, fuzzy
@@ -2923,6 +2947,10 @@ msgstr "恢复状态"
 msgid "Retry"
 msgstr "重试"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Risk"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 #, fuzzy
 msgid "Rocks are thrown at the base."
@@ -2932,6 +2960,22 @@ msgstr "有石头扔向基地。"
 #, fuzzy
 msgid "Rules of this world"
 msgstr "本世界的规则"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Run event"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Run it"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Safe"
+msgstr ""
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "Safe: only looks, sounds or a small gift. Careful: it can bring creatures or change things in the world. Dangerous: it can wreck a save."
+msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 #, fuzzy
@@ -3002,6 +3046,10 @@ msgstr ""
 #, fuzzy
 msgid "Search events..."
 msgstr "搜索事件..."
+
+#: src/ui/host_tools/host_tools_event_list.cpp
+msgid "Search events: name, category, time"
+msgstr ""
 
 #: src/ui/cheat_items_pane.cpp src/ui/host_tools/host_tools_item_list.cpp
 #, fuzzy
@@ -3326,6 +3374,10 @@ msgstr "已开始。"
 #, fuzzy
 msgid "Starting multiplayer..."
 msgstr "正在启动..."
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "State"
+msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 #, fuzzy
@@ -3673,6 +3725,10 @@ msgstr ""
 #, fuzzy
 msgid "The game refused it."
 msgstr "游戏拒绝了它。"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "The game runs it"
+msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 #, fuzzy
@@ -4243,6 +4299,10 @@ msgstr "这个 Multivoid（b%1$s）适用于 VOTV %2$s。你的游戏版本它�
 msgid "This board is still being saved."
 msgstr "这块板子还在保存中。"
 
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "This can wreck a save."
+msgstr ""
+
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
@@ -4557,7 +4617,7 @@ msgstr "音量"
 msgid "Volume of other players"
 msgstr "其他玩家音量"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Volume unknown"
 msgstr "音量未知"
@@ -4587,7 +4647,7 @@ msgstr "正在等待房主保存世界……"
 msgid "Waiting for the host's settings."
 msgstr "正在等待房主的设置。"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Waits for a volume"
 msgstr "等待一个音量"
@@ -5021,7 +5081,7 @@ msgstr "你的名字"
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "你保存的按键绑定已失效：无法读取游戏自带的按键列表。"
@@ -5072,6 +5132,10 @@ msgstr "游戏的另一个实例"
 msgid "another program"
 msgstr "另一个程序"
 
+#: src/ui/host_tools/host_tools_event_list.cpp
+msgid "any day"
+msgstr ""
+
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
 msgid "chat"
@@ -5087,7 +5151,12 @@ msgstr "无法读取"
 msgid "day"
 msgstr "天"
 
-#: src/ui/cheat_events_pane.cpp
+#: src/ui/host_tools/host_tools_event_pane.cpp
+#, c-format
+msgid "day %1$d, %2$s"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp src/ui/host_tools/host_tools_event_list.cpp
 #, fuzzy, c-format
 msgid "day %d"
 msgstr "第 %d 天"
@@ -5247,6 +5316,10 @@ msgstr "不存在"
 #, fuzzy
 msgid "not refused"
 msgstr "未拒绝"
+
+#: src/ui/host_tools/host_tools_event_pane.cpp
+msgid "not set"
+msgstr ""
 
 #: src/ui/cheat_event_words.cpp
 #, fuzzy
