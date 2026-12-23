@@ -49,6 +49,7 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/permissions/grants_core.cpp
     src/coop/permissions/gameplay_nodes.cpp
     src/coop/permissions/rights_lines.cpp
+    src/coop/permissions/rights_told.cpp
     src/coop/permissions/moderators.cpp
     src/coop/permissions/permission_files.cpp
     src/coop/permissions/action_log.cpp

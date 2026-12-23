@@ -93,6 +93,7 @@ ALLOWLIST = [
     "src/coop/mod_environment/mods_notice.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/notice/hint_queue.cpp",
+    "src/coop/permissions/rights_told.cpp",
     "src/coop/custom_picture/custom_picture_names.cpp",
     "src/coop/object_content/kinds/paper_drawable_lane.cpp",
     "src/coop/object_content/kinds/whiteboard_lane.cpp",

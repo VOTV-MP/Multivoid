@@ -54,9 +54,9 @@ namespace coop::rig_ready {
 // coop::dev::presented_frame at its first ask, which judges the present hook at the first of hosting, world-ready and
 // solo-world with the window not minimized, reading only atomics and the window's state, so a call off the game thread
 // is safe; ui::pause_players::Install, whose OnMilestone acts on hosting and joined only, as do the first two; then
-// coop::plate_right::Install and coop::cheats::world_cheats::Install, both on joined only. The save tests
-// (harness/autotest/autotest_saveui) add theirs last, on the timeline thread before the client's queued dial runs.
-// Every Say comes after those, so no replay is owed.
+// coop::plate_right::Install, coop::permissions::rights_told::Install and coop::cheats::world_cheats::Install, all on
+// joined only. The save tests (harness/autotest/autotest_saveui) add theirs last, on the timeline thread before the
+// client's queued dial runs. Every Say comes after those, so no replay is owed.
 extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {

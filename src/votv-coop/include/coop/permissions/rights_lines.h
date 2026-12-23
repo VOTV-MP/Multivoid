@@ -63,6 +63,21 @@ inline constexpr Line kLines[] = {
      L10N_MARK("Sandbox menu and cheats"), nullptr, nullptr, nullptr},
 };
 
+// The line's bit in the word of bits a client is sent.
+constexpr uint32_t BitOf(const Line& line) { return 1u << static_cast<uint32_t>(line.bit); }
+
+// The bits of the lines a guest is told of (every line with a phrase), and those of them a player the host said
+// nothing about holds.
+uint32_t ToldBits();
+uint32_t UsualBits();
+
+// The told lines' bits that were given and taken between two words of bits; other bits are not looked at.
+struct Change {
+    uint32_t given = 0;
+    uint32_t taken = 0;
+};
+Change ChangeOf(uint32_t before, uint32_t after);
+
 // The line a word names, or null. The word is lower-case.
 const Line* Find(std::string_view token);
 

@@ -67,6 +67,7 @@
 #include "coop/session/session_manager.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
+#include "coop/permissions/rights_told.h"
 #include "coop/player/plate_right.h"
 #include "coop/cheats/world_cheats.h"  // Install: whether cheats are on, followed from boot
 #include "coop/comms/ping.h"
@@ -725,6 +726,8 @@ void Start() {
     coop::dev::radio_rule_drill::Install();   // [dev] radio_rule_drill: its row, and the marker door
     // A client the server denies hiding its plate is told: its rights arrive at the menu, before its world.
     coop::plate_right::Install(&session_runtime::Session());
+    // A guest is told what the host lets it do; its bits arrive at the menu too.
+    coop::permissions::rights_told::Install(&session_runtime::Session());
     // Whether cheats are on: before any session, and with none, as a lone player's game asks it too.
     coop::cheats::world_cheats::Install(&ui::mod_keys::CheatMenuKeyName);
 

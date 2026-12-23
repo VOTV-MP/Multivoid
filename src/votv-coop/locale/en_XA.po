@@ -43,6 +43,10 @@ msgstr[0] "[[%1$llu player left the game]]"
 msgstr[1] "[[%1$llu players left the game]]"
 
 #, c-format
+msgid "%1$s %2$s"
+msgstr "[[%1$s %2$s]]"
+
+#, c-format
 msgid "%1$s (%2$llu KB)"
 msgstr "[[%1$s (%2$llu KB)]]"
 
@@ -289,6 +293,10 @@ msgstr "[[%1$s%2$s  -- you must update]]"
 #, c-format
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "[[%1$s, %2$d hidden by your filters]]"
+
+#, c-format
+msgid "%1$s, %2$s"
+msgstr "[[%1$s, %2$s]]"
 
 #, c-format
 msgid "%1$s, %2$s and %3$s joined the game"
@@ -3303,12 +3311,28 @@ msgstr "[[You let %s use the Sandbox menu and cheats.]]"
 msgid "You may no longer use cheats in this game."
 msgstr "[[You may no longer use cheats in this game.]]"
 
+#, c-format
+msgid "You may no longer: %s."
+msgstr "[[You may no longer: %s.]]"
+
+#, c-format
+msgid "You may not: %s."
+msgstr "[[You may not: %s.]]"
+
+#, c-format
+msgid "You may now: %s."
+msgstr "[[You may now: %s.]]"
+
 msgid "You may use cheats in this game."
 msgstr "[[You may use cheats in this game.]]"
 
 #, c-format
 msgid "You may use cheats in this game. Press %s."
 msgstr "[[You may use cheats in this game. Press %s.]]"
+
+#, c-format
+msgid "You may: %s."
+msgstr "[[You may: %s.]]"
 
 #, c-format
 msgid "You unbanned %s."

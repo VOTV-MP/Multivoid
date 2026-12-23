@@ -49,6 +49,11 @@ msgid "%1$llu player left the game"
 msgid_plural "%1$llu players left the game"
 msgstr[0] "%1$llu 名玩家离开了游戏"
 
+#: src/coop/permissions/rights_told.cpp
+#, fuzzy, c-format
+msgid "%1$s %2$s"
+msgstr "%1$s%2$s"
+
 #: src/ui/bug_report_window.cpp
 #, fuzzy, c-format
 msgid "%1$s (%2$llu KB)"
@@ -355,6 +360,11 @@ msgstr "%1$s%2$s  —— 你需要更新"
 #, fuzzy, c-format
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "%1$s，%2$d 个被你的筛选条件隐藏"
+
+#: src/coop/permissions/rights_told.cpp
+#, fuzzy, c-format
+msgid "%1$s, %2$s"
+msgstr "%1$s、%2$s"
 
 #: src/coop/notice/hint_queue.cpp
 #, fuzzy, c-format
@@ -5181,6 +5191,21 @@ msgstr "你已允许 %s 使用沙盒菜单和作弊。"
 msgid "You may no longer use cheats in this game."
 msgstr "你在此游戏中不能再使用作弊了。"
 
+#: src/coop/permissions/rights_told.cpp
+#, fuzzy, c-format
+msgid "You may no longer: %s."
+msgstr "你不能再：%s。"
+
+#: src/coop/permissions/rights_told.cpp
+#, fuzzy, c-format
+msgid "You may not: %s."
+msgstr "你不能：%s。"
+
+#: src/coop/permissions/rights_told.cpp
+#, fuzzy, c-format
+msgid "You may now: %s."
+msgstr "你现在可以：%s。"
+
 #: src/coop/cheats/world_cheats.cpp
 #, fuzzy
 msgid "You may use cheats in this game."
@@ -5190,6 +5215,11 @@ msgstr "你可以在此游戏中使用作弊。"
 #, fuzzy, c-format
 msgid "You may use cheats in this game. Press %s."
 msgstr "你可以在此游戏中使用作弊。按 %s。"
+
+#: src/coop/permissions/rights_told.cpp
+#, fuzzy, c-format
+msgid "You may: %s."
+msgstr "你可以：%s。"
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, fuzzy, c-format

@@ -52,6 +52,11 @@ msgstr[0] "%1$llu игрок вышел из игры"
 msgstr[1] "%1$llu игрока вышли из игры"
 msgstr[2] "%1$llu игроков вышли из игры"
 
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "%1$s %2$s"
+msgstr "%1$s %2$s"
+
 #: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%1$s (%2$llu KB)"
@@ -362,6 +367,11 @@ msgstr "%1$s%2$s  -- вам нужно обновиться"
 #, c-format
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "%1$s, скрыто вашими фильтрами: %2$d"
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "%1$s, %2$s"
+msgstr "%1$s, %2$s"
 
 #: src/coop/notice/hint_queue.cpp
 #, c-format
@@ -4348,6 +4358,21 @@ msgstr "Вы разрешили игроку %s меню песочницы и �
 msgid "You may no longer use cheats in this game."
 msgstr "В этой игре вам больше нельзя пользоваться читами."
 
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may no longer: %s."
+msgstr "Вам больше нельзя: %s."
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may not: %s."
+msgstr "Вам нельзя: %s."
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may now: %s."
+msgstr "Теперь вам можно: %s."
+
 #: src/coop/cheats/world_cheats.cpp
 msgid "You may use cheats in this game."
 msgstr "В этой игре вам можно пользоваться читами."
@@ -4356,6 +4381,11 @@ msgstr "В этой игре вам можно пользоваться чита
 #, c-format
 msgid "You may use cheats in this game. Press %s."
 msgstr "В этой игре вам можно пользоваться читами. Нажмите %s."
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may: %s."
+msgstr "Вам можно: %s."
 
 #: src/ui/pause_players/pause_players_band.cpp
 #, c-format

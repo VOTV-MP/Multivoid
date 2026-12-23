@@ -48,6 +48,11 @@ msgid_plural "%1$llu players left the game"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "%1$s %2$s"
+msgstr ""
+
 #: src/ui/bug_report_window.cpp
 #, c-format
 msgid "%1$s (%2$llu KB)"
@@ -355,6 +360,11 @@ msgstr ""
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s, %2$d hidden by your filters"
+msgstr ""
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "%1$s, %2$s"
 msgstr ""
 
 #: src/coop/notice/hint_queue.cpp
@@ -4314,6 +4324,21 @@ msgstr ""
 msgid "You may no longer use cheats in this game."
 msgstr ""
 
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may no longer: %s."
+msgstr ""
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may not: %s."
+msgstr ""
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may now: %s."
+msgstr ""
+
 #: src/coop/cheats/world_cheats.cpp
 msgid "You may use cheats in this game."
 msgstr ""
@@ -4321,6 +4346,11 @@ msgstr ""
 #: src/coop/cheats/world_cheats.cpp
 #, c-format
 msgid "You may use cheats in this game. Press %s."
+msgstr ""
+
+#: src/coop/permissions/rights_told.cpp
+#, c-format
+msgid "You may: %s."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_band.cpp

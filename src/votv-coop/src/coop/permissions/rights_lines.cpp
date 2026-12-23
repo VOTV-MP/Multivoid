@@ -4,6 +4,25 @@
 
 namespace coop::permissions::rights {
 
+uint32_t ToldBits() {
+    uint32_t bits = 0;
+    for (const Line& line : kLines)
+        if (line.phrase) bits |= BitOf(line);
+    return bits;
+}
+
+uint32_t UsualBits() {
+    uint32_t bits = 0;
+    for (const Line& line : kLines)
+        if (line.phrase && line.usual == Usual::Yes) bits |= BitOf(line);
+    return bits;
+}
+
+Change ChangeOf(uint32_t before, uint32_t after) {
+    const uint32_t told = ToldBits();
+    return {after & ~before & told, before & ~after & told};
+}
+
 const Line* Find(std::string_view token) {
     for (const Line& line : kLines)
         if (token == line.token) return &line;

@@ -193,6 +193,28 @@ void TableCases(Checker& check) {
           "rights: the leaf's node says that giving it does nothing");
 }
 
+// What a guest is told between two words of bits (coop/permissions/rights_told).
+void ToldCases(Checker& check) {
+    namespace R = perm::rights;
+    const uint32_t kick = R::BitOf(*R::Find("kick")), mute = R::BitOf(*R::Find("mute")),
+                   print = R::BitOf(*R::Find("print"));
+    const uint32_t usual = R::UsualBits();
+    check(usual == (print | R::BitOf(*R::Find("tool-remove")) | R::BitOf(*R::Find("tool-change"))),
+          "rights: usually held are the printer and the two tool gun lines");
+    const R::Change same = R::ChangeOf(usual, usual);
+    check(same.given == 0 && same.taken == 0, "rights: the same bits tell nothing");
+    const R::Change given = R::ChangeOf(usual, usual | kick | mute);
+    check(given.given == (kick | mute) && given.taken == 0, "rights: two rights given are told together");
+    const R::Change taken = R::ChangeOf(usual, usual & ~print);
+    check(taken.given == 0 && taken.taken == print, "rights: a usual right taken is told as taken");
+    const R::Change both = R::ChangeOf(usual, (usual & ~print) | kick);
+    check(both.given == kick && both.taken == print, "rights: a gift and a loss in one change are both told");
+    const uint32_t others = R::BitOf(*R::Find("cheats")) | 1u << static_cast<uint32_t>(perm::grants::Projected::Tp) |
+                            1u << static_cast<uint32_t>(perm::grants::Projected::PlateHide);
+    const R::Change quiet = R::ChangeOf(0, others);
+    check(quiet.given == 0 && quiet.taken == 0, "rights: the cheats, the teleport and the plate are not told here");
+}
+
 void WriteCases(Checker& check, const Registry& reg) {
     S() = Store{};
     const std::string cy = Id('c');
@@ -299,6 +321,7 @@ void GuestCases(Checker& check, const Registry& reg) {
 
 void RightsCases(Checker& check) {
     TableCases(check);
+    ToldCases(check);
     Registry reg;
     check(RegisterBuiltins(reg) && mv::Register(reg, MakePorts()), "rights: the tree registers");
     WriteCases(check, reg);
