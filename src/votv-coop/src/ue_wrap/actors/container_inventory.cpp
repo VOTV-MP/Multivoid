@@ -283,11 +283,12 @@ NestRead AttachAt(SR::SaveRecord& r, int depth) {
     r.nestedCarried = false;
     if (idx < 0) return NotCarried(r, "it names no slot", NestRead::Whole);
     if (idx < kPersonalSlots) return NotCarried(r, "it names a player's own slot", NestRead::Whole);
-    if (depth >= kMaxNestDepth) return NotCarried(r, "it lies too deep", NestRead::TooDeep);
     const uint8_t* const slot = StackSlotAt(idx);
     if (!slot) return NotCarried(r, "its slot is past the array", NestRead::Whole);
     const SR::Arr objs = SR::ReadArr(slot, 0);   // struct_mObject.obj @ +0
     if (objs.num < 0) return NotCarried(r, "its slot does not read", NestRead::Whole);
+    // At the depth limit an empty one is still carried as empty: left uncarried, its init would fill it.
+    if (depth >= kMaxNestDepth && objs.num > 0) return NotCarried(r, "it lies too deep", NestRead::TooDeep);
     if (objs.num > kMaxNestedRecords) return NotCarried(r, "it holds too many records", NestRead::TooMany);
     r.nested.reserve(static_cast<size_t>(objs.num));
     NestRead met = NestRead::Whole;
@@ -324,7 +325,7 @@ int32_t AppendStackSlot(void* save) {
 
 NestRead AttachNested(SR::SaveRecord& r) { return AttachAt(r, 0); }
 
-bool PlaceNested(void* save, SR::SaveRecord& r, SR::ClassLoad load) {
+bool PlaceNested(void* save, SR::SaveRecord& r, SR::ClassLoad load, std::unordered_set<int32_t>* given) {
     if (!r.nestedCarried) return false;
     if (!save || CachedOffset(g_offGObjStack, R::ClassOf(save), L"GObjStack") < 0) return false;
     if (!g_placedSave.Is(save)) {
@@ -335,8 +336,9 @@ bool PlaceNested(void* save, SR::SaveRecord& r, SR::ClassLoad load) {
     // slot is held across one. They are then written flat, naming the slots they were given.
     std::vector<SR::SaveRecord> children = std::move(r.nested);   // consumed: the caller wrote a copy of its own
     r.nested.clear();
+    bool whole = true;
     for (auto& c : children) {
-        if (c.nestedCarried) PlaceNested(save, c, load);
+        if (c.nestedCarried && !PlaceNested(save, c, load, given)) whole = false;
         c.nestedCarried = false;
         c.nested.clear();
     }
@@ -344,7 +346,8 @@ bool PlaceNested(void* save, SR::SaveRecord& r, SR::ClassLoad load) {
     int32_t idx = -1;
     if (keyed) {
         const auto it = g_placed.find(r.key);
-        if (it != g_placed.end() && StackSlotOf(save, it->second)) idx = it->second;
+        const bool stands = it != g_placed.end() && StackSlotOf(save, it->second);
+        if (stands && !(given && given->count(it->second))) idx = it->second;
     }
     if (idx < 0) idx = AppendStackSlot(save);
     if (idx < 0) return false;
@@ -360,7 +363,8 @@ bool PlaceNested(void* save, SR::SaveRecord& r, SR::ClassLoad load) {
     if (r.ints[0].empty()) r.ints[0].resize(1);
     r.ints[0][0] = idx;
     if (keyed) g_placed[r.key] = idx;
-    return true;
+    if (given) given->insert(idx);
+    return whole;
 }
 
 // updateVolumesAndMass calls only Get Volume; the ejector checkObjectsVolume (which calls takeObj) is

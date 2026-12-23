@@ -3252,6 +3252,9 @@ msgstr "[[Your address]]"
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address.]]"
 
+msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
+msgstr "[[Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world.]]"
+
 msgid "Your body skin could not be saved. It will be gone after you close the game."
 msgstr "[[Your body skin could not be saved. It will be gone after you close the game.]]"
 

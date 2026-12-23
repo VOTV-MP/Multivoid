@@ -74,8 +74,9 @@ bool Claimed(std::unordered_set<int32_t>& out) {
     return true;
 }
 
-// One record of a version 3 profile. A container that names a slot nothing claims gets that slot's records; else it is
-// carried with none, so its own init does not fill it anew. One that names none was never set up and stays as it is.
+// One record of a version 3 profile. A container that names a slot nothing claims gets that slot's records; else, or when
+// it lies at the depth limit with records in it, it is carried with none, so its own init does not fill it anew. One that
+// names none was never set up and stays as it is.
 void Convert(SR::SaveRecord& r, int depth, std::unordered_set<int32_t>& claimed, Taken& taken, size_t& records,
              int& emptied) {
     if (!CI::CarriesInventoryIndex(r) || !CI::ResolveContainerRecord(r)) return;
@@ -84,8 +85,8 @@ void Convert(SR::SaveRecord& r, int depth, std::unordered_set<int32_t>& claimed,
     r.nestedCarried = true;
     std::vector<SR::SaveRecord> inside;
     int32_t length = 0;
-    if (index < CI::kPersonalSlots || depth >= CI::kMaxNestDepth || claimed.count(index) != 0 ||
-        !CI::ReadStack(index, inside, kSlotCarried, length) || records + inside.size() > W::kMaxNestedRecords) {
+    if (index < CI::kPersonalSlots || claimed.count(index) != 0 || !CI::ReadStack(index, inside, kSlotCarried, length) ||
+        (depth >= CI::kMaxNestDepth && !inside.empty()) || records + inside.size() > W::kMaxNestedRecords) {
         ++emptied;
         UE_LOGW("player_inventory: a stored '%ls' comes back empty: its slot %d is not this player's to take",
                 r.className.c_str(), index);

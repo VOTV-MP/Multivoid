@@ -46,6 +46,20 @@ int32_t Place(void* save, SR::SaveRecord bag, const wchar_t* key) {
     return bag.ints.empty() || bag.ints[0].empty() ? -1 : bag.ints[0][0];
 }
 
+// Four bags, each in the one before, so the fourth lies kMaxNestDepth deep, with a record in it when `filled`.
+SR::SaveRecord Chain(bool filled) {
+    SR::SaveRecord chain = Bag(-1);
+    chain.nestedCarried = true;
+    if (filled) chain.nested.emplace_back();
+    for (int i = 0; i < CI::kMaxNestDepth; ++i) {
+        SR::SaveRecord outer = Bag(-1);
+        outer.nestedCarried = true;
+        outer.nested.push_back(std::move(chain));
+        chain = std::move(outer);
+    }
+    return chain;
+}
+
 void Run(void* save) {
     const int32_t empty = Place(save, Bag(-1), L"carried-selftest-empty");
     Check(empty >= CI::kPersonalSlots, "an empty bag was given no slot past the players' own");
@@ -75,17 +89,13 @@ void Run(void* save) {
     Check(CI::AttachNested(never) == CI::NestRead::Whole && !never.nestedCarried && !CI::CarriesInventoryIndex(never),
           "a bag never set up was carried");
 
-    // Four bags, each in the one before: the fourth lies kMaxNestDepth deep.
-    SR::SaveRecord chain = Bag(-1);
-    chain.nestedCarried = true;
-    for (int i = 0; i < CI::kMaxNestDepth; ++i) {
-        SR::SaveRecord outer = Bag(-1);
-        outer.nestedCarried = true;
-        outer.nested.push_back(std::move(chain));
-        chain = std::move(outer);
-    }
-    SR::SaveRecord deep = Bag(Place(save, std::move(chain), L"carried-selftest-deep"));
-    Check(CI::AttachNested(deep) == CI::NestRead::TooDeep, "a bag three deep was not named as too deep");
+    SR::SaveRecord deep = Bag(Place(save, Chain(true), L"carried-selftest-deep"));
+    Check(CI::AttachNested(deep) == CI::NestRead::TooDeep, "a bag three deep with a record was not named as too deep");
+    SR::SaveRecord bare = Bag(Place(save, Chain(false), L"carried-selftest-deep-empty"));
+    Check(CI::AttachNested(bare) == CI::NestRead::Whole && bare.nested.size() == 1 && bare.nested[0].nested.size() == 1 &&
+              bare.nested[0].nested[0].nested.size() == 1 && bare.nested[0].nested[0].nested[0].nestedCarried &&
+              bare.nested[0].nested[0].nested[0].nested.empty(),
+          "an empty bag three deep was not carried with none");
 }
 
 }  // namespace

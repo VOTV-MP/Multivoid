@@ -3399,7 +3399,7 @@ msgstr "Подключиться не удалось ещё на старте. �
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "Язык текстов мода. «Автоматически» — как в игре. Изменение применяется сразу."
 
-#: src/coop/items/player_inventory_sync.cpp
+#: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -4280,6 +4280,10 @@ msgstr "Ваш адрес"
 #: src/coop/net/end_reason.cpp
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "Ваш адрес в multivoid.ini (net.ice) -- не all и не relay, или файл не читается. Интернет-сессии будут отклоняться, пока вы не зададите его: Настройки > Мультиплеер: Подключение > Ваш адрес."
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
+msgstr "В ваших сумках больше, чем хост может сохранить, поэтому то, что вы несёте, не сохраняется. Переложите часть в контейнер в мире."
 
 #: src/ui/settings_check_dialog.cpp
 msgid "Your body skin could not be saved. It will be gone after you close the game."

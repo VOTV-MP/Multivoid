@@ -1,0 +1,24 @@
+// coop/items/player_profile_notices.h -- what a client is told about its own profile: the bags the host's conversion left
+// empty, and that what it carries is not being saved. Each is a notice kept in the chat history, said once the world has
+// settled. coop/items/player_inventory_sync drives it. Game thread.
+
+#pragma once
+
+namespace coop::player_profile_notices {
+
+// The host's push: `n` bags came back empty (0 owes nothing).
+void OweBagsEmptied(unsigned n);
+
+// The profile was refused as it stands: owed once until a send is taken.
+void OweSaveStopped();
+
+// A send was taken: the next refusal says its line again.
+void SaveTaken();
+
+// Says what is owed, once the world is settled.
+void Tick();
+
+// The session is over, or the last client left: nothing is owed.
+void Reset();
+
+}  // namespace coop::player_profile_notices

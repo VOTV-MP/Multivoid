@@ -4027,7 +4027,7 @@ msgstr "加入在开始之前就失败了。日志里有错误信息。"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
 
-#: src/coop/items/player_inventory_sync.cpp
+#: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -5104,6 +5104,10 @@ msgstr "你的地址"
 #| msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: General > Your address."
 msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer: Connection > Your address."
 msgstr "multivoid.ini 中你的地址 (net.ice) 不是 all 或 relay，或者文件无法读取，所以互联网会话会被拒绝，直到你在 设置 > 多人游戏：连接 > 你的地址 中设置好。"
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
+msgstr ""
 
 #: src/ui/settings_check_dialog.cpp
 #, fuzzy

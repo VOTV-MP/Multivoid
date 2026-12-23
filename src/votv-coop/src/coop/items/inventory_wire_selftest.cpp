@@ -52,6 +52,20 @@ SaveRecord HeavyBag(size_t bytes) {
     return Bag({inside});
 }
 
+// The fourth bag of a chain at the depth limit: carried as empty when it holds nothing, not carried when it holds a record.
+void DepthRow() {
+    Profile back;
+    Profile empty;
+    empty.items.inventory.push_back(Bag({Bag({Bag({Bag({})})})}));
+    Check(Deserialize(Serialize(empty), back) && back.items.inventory[0].nested[0].nested[0].nested[0].nestedCarried &&
+              back.items.inventory[0].nested[0].nested[0].nested[0].nested.empty(),
+          "an empty bag at the depth limit did not cross as carried with none");
+    Profile full;
+    full.items.inventory.push_back(Bag({Bag({Bag({Bag({SaveRecord{}})})})}));
+    Check(Deserialize(Serialize(full), back) && !back.items.inventory[0].nested[0].nested[0].nested[0].nestedCarried,
+          "a bag at the depth limit that holds a record was written as carried");
+}
+
 // A profile past its bound loses its largest bag, whose slot is given back, and nothing else.
 void FitRow() {
     namespace PC = coop::player_profile_convert;
@@ -131,6 +145,7 @@ void Run() {
     for (int i = 0; i < 3; ++i) W::AppU32(projection, 0);
     Check(!Deserialize(projection, back), "a version 1 was read unasked");
     Check(Deserialize(projection, back, &ver) && ver == kVersionProjection, "a version 1 asked for");
+    DepthRow();
     FitRow();
 }
 

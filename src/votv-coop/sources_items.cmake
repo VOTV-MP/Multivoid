@@ -20,6 +20,7 @@ set(VOTVCOOP_ITEMS_SOURCES
     src/coop/items/inventory_pickup_sync.cpp
     src/coop/items/player_inventory_sync.cpp
     src/coop/items/player_profile_convert.cpp
+    src/coop/items/player_profile_notices.cpp
     src/coop/items/player_profile_stream.cpp
     src/coop/items/item_contents.cpp
     src/coop/items/item_contents_classes.cpp

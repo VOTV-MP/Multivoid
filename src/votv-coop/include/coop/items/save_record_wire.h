@@ -59,8 +59,8 @@ void SerSave(std::vector<uint8_t>& b, const ue_wrap::save_record::SaveRecord& r)
 bool DeSave(const std::vector<uint8_t>& b, size_t& o, ue_wrap::save_record::SaveRecord& r);
 
 // A record's carried container contents (SaveRecord::nested), written after the record grammar above: u8 carried, then
-// u32 count and that many records, each followed by its own carried tail, kMaxNestDepth deep at most (a deeper one is
-// refused on read). A container slice and the player profile write it. `left`, when given, is what the reader may still
+// u32 count and that many records, each followed by its own carried tail, kMaxNestDepth deep at most (a record at that
+// depth is carried only with a count of 0; more is refused on read). A container slice and the player profile write it. `left`, when given, is what the reader may still
 // accept: each record read takes one, and a count past it is refused before any is read.
 // The depth is the sender's own (ue_wrap::container_inventory), so what is written and what is refused on read cannot drift.
 using ue_wrap::container_inventory::kMaxNestDepth;

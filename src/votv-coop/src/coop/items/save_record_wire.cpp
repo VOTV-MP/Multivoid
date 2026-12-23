@@ -145,7 +145,8 @@ bool DeSave(const std::vector<uint8_t>& b, size_t& o, SaveRecord& r) {
 namespace {
 
 void SerNestedAt(std::vector<uint8_t>& b, const SaveRecord& r, int depth) {
-    const bool carried = r.nestedCarried && depth < kMaxNestDepth;
+    // At the depth limit only a container that holds nothing is written carried: "not carried" would let its own init fill it.
+    const bool carried = r.nestedCarried && (depth < kMaxNestDepth || r.nested.empty());
     AppU8(b, carried ? 1 : 0);
     if (!carried) return;
     AppU32(b, static_cast<uint32_t>(r.nested.size()));
@@ -162,7 +163,7 @@ bool DeNestedAt(const std::vector<uint8_t>& b, size_t& o, SaveRecord& r, int dep
     r.nestedCarried = carried != 0;
     if (!r.nestedCarried) return true;
     uint32_t nc;
-    if (depth >= kMaxNestDepth || !RdU32(b, o, nc) || nc > kMaxRecords || !Feasible(nc, b, o)) return false;
+    if (!RdU32(b, o, nc) || (depth >= kMaxNestDepth && nc != 0) || nc > kMaxRecords || !Feasible(nc, b, o)) return false;
     if (left) {
         if (nc > *left) return false;
         *left -= nc;

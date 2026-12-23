@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace ue_wrap::inventory {
 namespace {
@@ -123,10 +124,12 @@ bool ReadGameBlank(void* save, int32_t& offSlot, const wchar_t* name, EquipRecor
 
 // A carried container's contents given a slot of `save`'s GObjStack, and the record naming it. One that cannot be
 // placed keeps the index -1 it came with: the game's own init gives it a slot. The record leaves uncarried either way,
-// or the record writer would place it again, into the live save. 1 for a record placed.
-int PlaceCarried(void* save, SR::SaveRecord& r) {
+// or the record writer would place it again, into the live save. 1 for a record placed; the class of the first one that
+// was not goes to `failed`.
+int PlaceCarried(void* save, SR::SaveRecord& r, std::unordered_set<int32_t>& given, std::wstring& failed) {
     if (!r.nestedCarried) return 0;
-    const bool placed = container_inventory::PlaceNested(save, r, SR::ClassLoad::Immediate);
+    const bool placed = container_inventory::PlaceNested(save, r, SR::ClassLoad::Immediate, &given);
+    if (!placed && failed.empty()) failed = r.className;
     r.nestedCarried = false;
     r.nested.clear();
     return placed ? 1 : 0;
@@ -352,7 +355,7 @@ bool ReadLivePersonalStore(LivePersonalStore& out) {
     return true;
 }
 
-bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv) {
+bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv, bool* whole) {
     if (!saveSlot || !R::IsLive(saveSlot)) return false;
     if (void* probe = R::EngineAlloc(16)) {  // GMalloc probe: a failure -> we'd silently write
         R::EngineFree(probe);                // empty arrays over a real inventory; refuse instead
@@ -377,9 +380,15 @@ bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv) {
     // until all are placed.
     PlayerInventory placed = inv;
     int bags = 0;
-    for (auto& r : placed.inventory) bags += PlaceCarried(saveSlot, r);
-    for (auto& e : placed.equipment) bags += PlaceCarried(saveSlot, e.data);
-    for (auto& e : placed.hold) bags += PlaceCarried(saveSlot, e.data);
+    std::unordered_set<int32_t> given;
+    std::wstring failed;
+    for (auto& r : placed.inventory) bags += PlaceCarried(saveSlot, r, given, failed);
+    for (auto& e : placed.equipment) bags += PlaceCarried(saveSlot, e.data, given, failed);
+    for (auto& e : placed.hold) bags += PlaceCarried(saveSlot, e.data, given, failed);
+    if (!failed.empty())
+        UE_LOGE("inventory: ApplyToSaveObject -- the contents of a '%ls' could NOT be placed into save object %p",
+                failed.c_str(), saveSlot);
+    if (whole) *whole = failed.empty();
     uint8_t* const carried = PersonalSlotOf(saveSlot);
     if (!carried) return false;
     // Immediate: the player's own inventory, written from its own save data in place; no peer names the classes.

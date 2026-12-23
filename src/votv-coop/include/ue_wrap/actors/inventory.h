@@ -101,22 +101,18 @@ bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out);
 bool WriteFloatByKey(const std::wstring& key, size_t outer, size_t first, float value);
 bool WriteIntByKey(const std::wstring& key, size_t outer, size_t first, int32_t value);
 
-// The WRITE side, the apply on join: overwrite the player's GObjStack slot, equipment and hold
-// on `saveSlot` with `inv`, as engine-OWNED TArrays built through reflection::EngineAlloc (FNames
-// interned, FStrings engine-minted, UClasses FindClass'd). The caller writes the REGISTERED save
-// object BEFORE the native loadObjects() materializes it, which is the state a single-player load
-// starts from: the gamemode's BeginPlay calls propInventory.recalculateNames() on every world
-// start, rebuilding the container's name array from the slot's records, and volume and mass
-// follow from the names through the game's own updateVolumesAndMass. equipment and hold are
-// fixed-shape slot arrays the game never grows, so they keep the save object's slot count. A record
-// with carried contents (SaveRecord::nestedCarried) first gets a slot of `saveSlot`'s own GObjStack
-// (container_inventory::PlaceNested) and is written naming it. The PREVIOUS buffers are orphaned on
-// purpose, a bounded few kilobytes once per join: freeing the nested sub-arrays and FString buffers
-// recursively is far more crash-prone than leaking, and the engine never double-frees a buffer it has
-// lost; ours are GMalloc-owned, so a later engine realloc or free is allocator-matched. False, nothing
-// written, if `saveSlot` is null or dead, GMalloc is unresolved, or there is no player slot or
-// `equipment_def` / `hold_def` to take the game's blank from, the one AddEquipment sees as free. Game thread.
-bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv);
+// The WRITE side, the apply on join: overwrite the player's GObjStack slot, equipment and hold on `saveSlot` with `inv`,
+// as engine-OWNED TArrays built through reflection::EngineAlloc. The caller writes the REGISTERED save object BEFORE the
+// native loadObjects() materializes it, the state a single-player load starts from: BeginPlay's recalculateNames()
+// rebuilds the names from the slot's records, and volume and mass follow. equipment and hold are fixed-shape slot arrays
+// the game never grows, so they keep the save object's slot count. A record with carried contents first gets a slot of
+// `saveSlot`'s own GObjStack (container_inventory::PlaceNested) and is written naming it. The PREVIOUS buffers are
+// orphaned on purpose, a few kilobytes once per join: freeing the nested arrays and strings recursively is far more
+// crash-prone, and ours are GMalloc-owned, so a later engine realloc or free is allocator-matched. False, nothing written,
+// if `saveSlot` is null or dead, GMalloc is unresolved, or there is no player slot or `equipment_def` / `hold_def` to take
+// the game's blank from, the one AddEquipment sees as free. `whole`, when given, is false when a container's contents
+// could not be placed: the rest is written, and that container stands without them. Game thread.
+bool ApplyToSaveObject(void* saveSlot, const PlayerInventory& inv, bool* whole = nullptr);
 
 // For the equipment drill's red (equip_blank_zeroed), called by its caller after the apply: every empty equipment and
 // hold slot of `saveSlot` rewritten as a blank C++ record, the zeroed transform the game never sees as free. False,

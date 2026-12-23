@@ -85,6 +85,7 @@ struct Push {
     uint32_t epoch = 0;
 };
 Push g_push[coop::net::kMaxPeers];
+bool g_endedSaid[coop::net::kMaxPeers] = {};  // a stream from the slot that ended without its apply was said
 
 class ProfileSink final : public B::Sink {
 public:
@@ -113,6 +114,8 @@ public:
     }
 
     void Aborted(const B::StreamRef& ref, B::Reason why, B::Result*) override {
+        if (ref.slot < 0 || ref.slot >= coop::net::kMaxPeers || g_endedSaid[ref.slot]) return;
+        g_endedSaid[ref.slot] = true;
         UE_LOGI("player_profile_stream: a profile from slot %d ended without its apply: %s", ref.slot, B::ReasonName(why));
     }
 };
@@ -208,6 +211,7 @@ void OnDisconnectForSlot(int slot) {
     const uint32_t epoch = g_push[slot].epoch;
     g_push[slot] = Push{};
     g_push[slot].epoch = epoch + 1;
+    g_endedSaid[slot] = false;
 }
 
 void OnDisconnect() {
