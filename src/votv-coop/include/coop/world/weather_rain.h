@@ -58,8 +58,9 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload,
 // not live or the mutators are unresolved. Game thread only.
 bool DebugForceRain(bool isRaining, float rainStrength);
 
-// Test entrypoint (host only): intComs_triggerSnow(isSnow), the visually unambiguous signal, which
-// is why it is the one a person can check by looking. Game thread only.
+// intComs_triggerSnow(isSnow), the visually unambiguous signal, which is why it is the one a person
+// can check by looking. In a solo game or on a session's host; the caller asks coop::dev_gate. Game
+// thread only.
 bool DebugForceSnow(bool isSnow);
 
 // Diagnostic: read the local cycle's isRaining bool. `outFound` distinguishes

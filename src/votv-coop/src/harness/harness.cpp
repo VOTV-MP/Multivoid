@@ -565,8 +565,8 @@ void Start() {
     coop::dev::host_keep_drill::Init();  // the host-keeps drill's signal clock, at boot: the host's word is read by the rejoined client
     coop::dev::building_state_drill::Init();  // the same, and the wire kind's mark op
 
-    // The other dev features (snow, restore vitals, teleport clients, the position and camera
-    // overlay, spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
+    // The other dev features (restore vitals, teleport clients, the position and camera overlay,
+    // spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
 
     // The ImGui overlay, the F1 menu's host: dev_menu::Init reads the dev switch off the render
     // thread, and the overlay's Init hooks the engine's present. Visible to all players; the dev

@@ -81,6 +81,9 @@ bool TookEscapePress(uint32_t pressId);
 void Focus(Field* f);
 void Blur(Field* f);
 bool Focused(const Field* f);
+// Whether any field holds the keyboard. A reader of keys asks it where it would act on one, so that what is typed into a
+// box is not also a command.
+bool AnyFocused();
 // Blurs the living field that holds the keyboard; false when none does. For a modal window: the surface hands it
 // Escape, so a box of its own never sees the key, and the window leaves the box first and closes on the next press.
 bool LeaveFocused();

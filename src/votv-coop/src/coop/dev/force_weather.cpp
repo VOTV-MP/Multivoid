@@ -1,6 +1,6 @@
 #include "coop/dev/force_weather.h"
 
-#include "coop/net/session.h"
+#include "coop/dev/dev_gate.h"
 #include "coop/world/weather_rain.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -13,23 +13,15 @@ namespace GT = ue_wrap::game_thread;
 
 namespace {
 
-std::atomic<coop::net::Session*> g_session{nullptr};
-
 // Toggle state. SetSnow flips this; the menu checkbox reads it via IsSnowOn.
 // Default false (matches the cycle's initial isSnow=false).
 std::atomic<bool> g_snowOn{false};
 
 }  // namespace
 
-void SetSession(coop::net::Session* session) {
-    g_session.store(session, std::memory_order_release);
-}
-
 void SetSnow(bool on) {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || s->role() != coop::net::Role::Host) {
-        UE_LOGI("force_weather: SetSnow ignored -- weather is host-authoritative "
-                "(local role is not Host)");
+    if (!coop::dev_gate::Allowed()) {
+        UE_LOGI("force_weather: SetSnow ignored -- the weather is the host's in a session");
         return;
     }
     g_snowOn.store(on, std::memory_order_release);
@@ -39,7 +31,7 @@ void SetSnow(bool on) {
                     "or UFunction unresolved", on ? 1 : 0);
         }
     });
-    UE_LOGI("force_weather: snow set to %d (host -> intComs_triggerSnow broadcast)", on ? 1 : 0);
+    UE_LOGI("force_weather: snow set to %d (intComs_triggerSnow; a session's host broadcasts it)", on ? 1 : 0);
 }
 
 bool IsSnowOn() { return g_snowOn.load(std::memory_order_acquire); }

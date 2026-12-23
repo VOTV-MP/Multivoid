@@ -312,12 +312,9 @@ bool DebugForceSnow(bool isSnow) {
         UE_LOGW("weather: DebugForceSnow off-game-thread -- caller must wrap in GT::Post");
         return false;
     }
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || s->role() != coop::net::Role::Host) {
-        UE_LOGW("weather: DebugForceSnow called on non-host or unconfigured session");
-        return false;
-    }
-    if (!g_installed || !g_intComsTriggerSnowFn) {
+    // Who may is the caller's answer (coop::dev_gate). A solo game starts no weather sync, so the functions are
+    // resolved here too.
+    if (!Install() || !g_intComsTriggerSnowFn) {
         UE_LOGW("weather: DebugForceSnow intComs_triggerSnow not yet resolved -- skipping");
         return false;
     }
@@ -330,7 +327,7 @@ bool DebugForceSnow(bool isSnow) {
     f.Set<bool>(L"isSnow", isSnow);
     ue_wrap::Call(cycle, f);
     UE_LOGI("weather: DebugForceSnow isSnow=%d -- intComs_triggerSnow dispatched; "
-            "POST observer broadcasts WeatherState to client", isSnow ? 1 : 0);
+            "a session's host broadcasts WeatherState from its POST observer", isSnow ? 1 : 0);
     return true;
 }
 

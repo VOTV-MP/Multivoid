@@ -17,7 +17,6 @@
 #include "coop/config/config.h"
 #include "coop/creatures/npc_sync.h"
 #include "coop/dev/dev_gate.h"
-#include "coop/dev/force_weather.h"
 #include "coop/dev/hotbar_icon_probe.h"
 #include "coop/dev/load_reroll_watch.h"
 #include "coop/dev/join_abort_drill.h"
@@ -203,7 +202,6 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     coop::join_beacon::SetSession(&g_session);
     coop::dev::restore_vitals::SetSession(&g_session);
     coop::teleport_client::SetSession(&g_session);
-    coop::dev::force_weather::SetSession(&g_session);
     // The two dev answers: dev_gate is AUTHORITY (the host alone writes the shared world),
     // local_grants the host's grant of each local dev feature to this machine.
     coop::dev_gate::SetSession(&g_session);

@@ -421,6 +421,12 @@ void Blur(Field* f) {
     f->ourBlur = false;
 }
 
+bool AnyFocused() {
+    for (const Field* f : g_live)
+        if (Focused(f)) return true;
+    return false;
+}
+
 bool LeaveFocused() {
     for (Field* f : g_live) {
         if (!Focused(f)) continue;

@@ -167,6 +167,7 @@ void EventList::OnClick(int rank, bool) {
     if (rank < 0 || rank >= Count()) return;
     const Row row = rows_[static_cast<size_t>(rank)];
     if (!row.event) {
+        if (!filter_.empty()) return;   // a search shows every kind unfolded, so there is nothing to fold
         bool& folded = folded_[static_cast<size_t>(row.kind)];
         folded = !folded;
         Filter();
