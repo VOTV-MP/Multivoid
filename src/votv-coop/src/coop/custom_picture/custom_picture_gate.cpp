@@ -128,15 +128,25 @@ bool Unwind(std::vector<Frame>& frames, void* obj, Frame& out, const std::functi
     return true;
 }
 
+// What letting a name go asks of the store and tells the module. The selftest puts its own in their place.
+struct Room {
+    bool (*full)();               // every picture the store can hold is held
+    bool (*holds)(const Id& id);
+    void (*came)();               // one that found no room may try again
+};
+constexpr Room kStoreRoom{[] { return store::HeldCount() >= store::kMaxHeld; }, &store::Has,
+                          [] { coop::content_fetch::RoomCame(kFileKind); }};
+Room g_room = kStoreRoom;
+
 // A piece let (`list`, `name`) go. When that was the last reference to a held picture, the store can evict it, so one that
 // found no room may try again. Called after the index says so.
 void LetGo(names::List list, const std::wstring& name) {
-    if (store::HeldCount() < store::kMaxHeld) return;   // only a full store leaves one waiting
+    if (!g_room.full()) return;   // only a full store leaves one waiting
     names::Row row;
-    if (name.empty() || !names::Find(list, name, row) || !store::Has(row.id)) return;
+    if (name.empty() || !names::Find(list, name, row) || !g_room.holds(row.id)) return;
     IdSet named;
     Referenced(named);
-    if (named.count(row.id) == 0) coop::content_fetch::RoomCame(kFileKind);
+    if (named.count(row.id) == 0) g_room.came();
 }
 
 void Drop(std::unordered_map<void*, Entry>::iterator it) {
@@ -144,6 +154,20 @@ void Drop(std::unordered_map<void*, Entry>::iterator it) {
     const std::wstring name = std::move(it->second.name);
     g_index.erase(it);
     LetGo(list, name);
+}
+
+// The piece holds (`list`, `name`) from this paint on; a name it held before and holds no more is let go.
+Entry& Enter(void* obj, PP::Piece piece, names::List list, const std::wstring& name, int32_t index) {
+    Entry& e = g_index[obj];
+    e.piece = piece;
+    const bool renamed = !e.name.empty() && (e.list != list || e.name != name);
+    const names::List was = e.list;
+    const std::wstring wasName = renamed ? std::move(e.name) : std::wstring();
+    e.list = list;
+    e.name = name;
+    e.index = index;
+    if (renamed) LetGo(was, wasName);
+    return e;
 }
 
 // ---- the watch ----
@@ -219,16 +243,7 @@ SG::Verdict OnPre(const SG::Call& c) {
         s.unnamed = name.empty();
         s.mayShow = CP::MayShow(CP::Kind::Pictures);
         if (!s.nestedMv) {
-            Entry& e = g_index[c.object];
-            entry = &e;
-            e.piece = f.piece;
-            const bool renamed = !e.name.empty() && (e.list != list || e.name != name);
-            const names::List was = e.list;
-            const std::wstring wasName = renamed ? std::move(e.name) : std::wstring();
-            e.list = list;
-            e.name = name;
-            e.index = R::InternalIndexOf(c.object);
-            if (renamed) LetGo(was, wasName);
+            entry = &Enter(c.object, f.piece, list, name, R::InternalIndexOf(c.object));
             if (!name.empty() && names::Find(list, name, row)) {
                 s.held = store::Has(row.id);
                 // Named and not held (a join, an eviction): wanted. Free to repeat at every paint.
@@ -465,6 +480,35 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Note(&one, static_cast<int>(PP::Piece::Poster), names::List::Posters, L"a.png", kGoneSlot);
     OnDeleted(nullptr, &one, nullptr, kGoneSlot);
     check(Indexed() == 0, "a delete event for the piece's own index, with its slot dead, drops its entry");
+
+    // With the store full, the last piece to let a held picture go wakes one that found no room, once.
+    static int woken;
+    woken = 0;
+    g_room = Room{[] { return true; }, [](const Id&) { return true; }, [] { ++woken; }};
+    names::Row b = a;
+    b.name = L"b.png";
+    b.id[0] = 2;
+    names::Take(a);   // the table was cleared above
+    names::Take(b);
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"a.png", kGoneSlot);
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"a.png", kGoneSlot);
+    check(woken == 0, "a piece painted with the name it holds lets nothing go");
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"b.png", kGoneSlot);
+    check(woken == 1, "a piece renamed lets the picture it named go");
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"", kGoneSlot);
+    check(woken == 2, "a piece that names none any more lets its picture go");
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"a.png", kGoneSlot);
+    Enter(&two, PP::Piece::Poster, names::List::Posters, L"a.png", kGoneSlot);
+    OnDeleted(nullptr, &two, nullptr, kGoneSlot);
+    check(woken == 2, "a piece that dies while another names its picture frees nothing");
+    OnDeleted(nullptr, &one, nullptr, kGoneSlot);
+    check(woken == 3, "the last piece of a picture dying lets it go");
+    g_room.full = [] { return false; };
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"a.png", kGoneSlot);
+    Enter(&one, PP::Piece::Poster, names::List::Posters, L"b.png", kGoneSlot);
+    check(woken == 3, "with room in the store nothing waits, and nothing is woken");
+    g_room = kStoreRoom;
+    names::Clear();
     OnWorldChange();
 }
 
