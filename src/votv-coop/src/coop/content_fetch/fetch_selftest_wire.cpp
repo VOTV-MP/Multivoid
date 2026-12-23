@@ -151,6 +151,7 @@ struct Host {
     std::vector<Stream> started;
     std::vector<std::pair<FileKey, DenyWhy>> denies;
     bool has = true, sends = true, room = true;
+    int  turns = -1;      // how many streams the upload share still lets start; -1: any number
     uint32_t reads = 0;   // how often the bytes were taken
     uint32_t charges = 0;
     struct Release {
@@ -168,8 +169,11 @@ struct Host {
             return std::make_shared<const B::Bytes>(kSize, 'g');
         };
         calls.deny = [this](int, uint8_t kind, const Id& id, DenyWhy why) { denies.emplace_back(FileKey{kind, id}, why); };
-        calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room; };
-        calls.spend = [this](uint64_t, int, uint8_t, const Id&, size_t) { return ++charges; };
+        calls.allows = [this](uint64_t, int, uint8_t, const Id&, size_t) { return room && turns != 0; };
+        calls.spend = [this](uint64_t, int, uint8_t, const Id&, size_t) {
+            if (turns > 0) --turns;
+            return ++charges;
+        };
         calls.delivered = [this](int, uint32_t charge, uint64_t startMs, uint64_t endMs) {
             releases.push_back(Release{charge, startMs, endMs});
         };
@@ -261,6 +265,22 @@ void TestHost(Checker& check) {
     h.s.OnWant(1, kA, Mk(702));
     h.s.WorldChange();
     check(h.s.Queued(1) == 1 && h.s.InFlight(1) == 2, "a world change keeps what is asked, to be answered");
+
+    // The share lets one stream start at a time, and three guests wait for it.
+    Host g;
+    for (uint16_t n = 0; n < 3; ++n)
+        for (int slot = 1; slot <= 3; ++slot) g.s.OnWant(slot, kA, Mk(static_cast<uint16_t>(100 * slot + n)));
+    std::vector<int> turnsOf;
+    for (uint64_t at = 100; at < 106; ++at) {
+        g.turns = 1;
+        g.s.Tick(at);
+        for (const Host::Stream& st : g.started) {
+            turnsOf.push_back(st.slot);
+            g.End(st, true, at);
+        }
+        g.started.clear();
+    }
+    check(turnsOf == std::vector<int>({1, 2, 3, 1, 2, 3}), "a free turn goes to the guest after the one served last");
 }
 
 // ---- both sides wired to each other ----

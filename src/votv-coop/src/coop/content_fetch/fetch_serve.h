@@ -1,6 +1,6 @@
 // coop/content_fetch/fetch_serve.h -- the host's side of the asks: a queue per slot, two streams of it at a time handed to
-// the sender, and a bucket for repeats. No global, no engine, no session: bytes, the upload share, the sender and the
-// denial message are calls handed in. Game thread.
+// the sender, and a bucket for repeats. A free turn goes round the slots. No global, no engine, no session: bytes, the
+// upload share, the sender and the denial message are calls handed in. Game thread.
 //
 // Every ask of an honest guest is answered. It has at most four out and never two for one id in one world, so a second ask
 // for a queued id, one past the queue and one of an unknown kind are dropped. A second ask for an id on its way can be
@@ -94,6 +94,7 @@ private:
     Calls    calls_;
     bool     mute_ = false;
     Slot     slots_[coop::players::kMaxPeers];
+    int      lastServed_ = 0;   // the slot whose stream started last; 0 before any
     uint32_t denied_[kDenyWhyMax + 1] = {};
 };
 

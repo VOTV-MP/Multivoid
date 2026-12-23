@@ -81,6 +81,7 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
             continue;
         }
         s.flying.back().charge = calls_.spend(nowMs, slot, next.file.kind, next.file.id, bytes->size());
+        lastServed_ = slot;
         Remember_(s, next.file);
         if (next.repeat) {
             --s.tokens;
@@ -89,8 +90,12 @@ void FetchServe::Serve_(int slot, uint64_t nowMs) {
     }
 }
 
+// The upload share lets so many streams start: the turn goes round, the guest after the last one served asked first.
 void FetchServe::Tick(uint64_t nowMs) {
-    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+    constexpr int kGuests = coop::players::kMaxPeers - 1;
+    const int after = lastServed_;
+    for (int i = 0; i < kGuests; ++i) {
+        const int slot = 1 + (after + i) % kGuests;
         Refill_(slots_[slot], nowMs);
         Serve_(slot, nowMs);
     }
