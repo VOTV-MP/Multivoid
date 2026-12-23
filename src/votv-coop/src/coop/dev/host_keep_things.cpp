@@ -269,14 +269,15 @@ bool ClearOfClients(const ue_wrap::FVector& at) {
     return bodies > 0;
 }
 
-// The wisp, made while the client watches: the one that stands when it leaves. The first of eight directions clear of it.
-void SpawnWisp() {
+// The wisp, made while the client watches: the one that stands when it leaves. The first of eight directions clear of it. False
+// while there is none, a client's body among the reasons: it comes with its first pose, after the join is over.
+bool SpawnWisp() {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
     if (!g_night || !me || !E::TryGetActorLocation(me, at)) {
         UE_LOGW("host-keep: [H] THING wisp was not staged: %s", g_night ? "the host's player does not read"
                                                                        : "the clock was not set to night");
-        return;
+        return true;
     }
     for (int d = 0; d < 8; ++d) {
         const float turn = static_cast<float>(d) * 0.785398f;
@@ -286,9 +287,9 @@ void SpawnWisp() {
         Keep(kWisp, coop::dev::spawn_npc::SpawnAt(kWispCls, spot));
         UE_LOGI("host-keep: [H] the wisp is made at (%.0f,%.0f,%.0f), %.0f m from the host", spot.X, spot.Y, spot.Z,
                 kWispPlace / 100.f);
-        return;
+        return true;
     }
-    UE_LOGW("host-keep: [H] THING wisp was not staged: no spot was clear of every client's body");
+    return false;
 }
 
 // Whether the wisp has touched down: its own `landed` flag, which its tick sets once its movement finds a floor.
@@ -358,10 +359,7 @@ void StagingStep() {
     if (!g_pair.tied && CupsAtRest(g_pair)) TieHook(kHook, g_pair, kHookSeq);
     if (!g_pairLoading.tied && CupsAtRest(g_pairLoading)) TieHook(kHookLoading, g_pairLoading, kHookLoadingSeq);
     // Made once the first hook stands, so the client has had the night's clock when the wisp lands on it.
-    if (!g_wispTried && g_pair.tied) {
-        g_wispTried = true;
-        SpawnWisp();
-    }
+    if (!g_wispTried && g_pair.tied) g_wispTried = SpawnWisp();
     bool all = true;
     for (int t = 0; t < kThings; ++t) {
         Made& m = g_made[t];
@@ -394,6 +392,8 @@ void StagingStep() {
             UE_LOGW("host-keep: [H] THING %s was not staged: in %lld s its lane did not hold it%s", kNames[t],
                     static_cast<long long>(kStageBound.count()), t == kWisp ? " landed" : "");
     }
+    if (g_pair.tied && !g_wispTried)
+        UE_LOGW("host-keep: [H] THING wisp was not staged: no client's body to be clear of, or no spot clear of it");
     if (!g_pair.tied || !g_pairLoading.tied)
         UE_LOGW("host-keep: [H] a hook was not staged: its cups never lay still, or the hook class did not resolve (the "
                 "wisp waits for the first)");
