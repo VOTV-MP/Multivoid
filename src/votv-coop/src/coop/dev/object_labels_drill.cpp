@@ -4,14 +4,19 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/dev_gate.h"
 #include "coop/dev/frame_gaps.h"
+#include "coop/dev/host_tools_drill_input.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/input/input_owner.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_ready.h"
 #include "coop/session/rig_verdict.h"
 #include "harness/screenshot.h"
+#include "ui/host_tools/host_tools_myself.h"
+#include "ui/host_tools/host_tools_window.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/native_tabs.h"
 #include "ui/object_labels.h"
 #include "ui/pause_menu_state.h"
 #include "ue_wrap/core/log.h"
@@ -38,6 +43,8 @@ namespace CF = coop::config;
 namespace CR = ::coop::config_registry;
 namespace OO = coop::dev::object_overlay;
 namespace OL = ui::object_labels;
+namespace W  = ui::host_tools::window;
+namespace Hands = coop::dev::host_tools_drill::input;
 namespace FG = coop::dev::frame_gaps;
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
@@ -52,7 +59,9 @@ constexpr float kPlacePx = 24.f;          // the box from its object's projectio
 constexpr float kCornerPx = 96.f;         // an object projected nearer the corner than this cannot tell the red from green
 constexpr uint32_t kCostUpdates = 120;    // drawn snapshots the steady cost is taken over
 
-enum class Step { Start, Stands, NetOff, NetOn, Cost, Done };
+enum class Step {
+    Start, Stands, NetOff, NetOn, Cost, OpenTools, PressMyself, PressOff, ReadOff, PressOn, ReadOn, Picture, Done
+};
 
 std::atomic<bool> g_hosting{false};
 Step     g_step = Step::Start;
@@ -78,6 +87,7 @@ void Go(Step s) {
     g_step = s;
     g_stepMs = ::GetTickCount64();
     g_paintFrom = 0;
+    Hands::Forget();
 }
 
 void PutBack(const CR::FlagRow& row, bool was, bool byDefault) {
@@ -105,6 +115,8 @@ void Finish(RV::Outcome o, const char* fmt, ...) {
         else CF::SetValue(CR::rows::object_overlay_radius, std::to_string(g_wasRadius).c_str());
         g_rowsTaken = false;
     }
+    if (W::IsOpen()) W::Close("object labels drill");
+    Hands::Release();
     FG::Stop();
     Go(Step::Done);
     RV::Say(kTag, o, "%s", what);
@@ -181,6 +193,10 @@ bool Projected(void* actor, int32_t idx, ue_wrap::FVector2D& out) {
 void Start() {
     if (!CF::MasterEnabled()) {
         Finish(RV::Outcome::Invalid, "[dev] enabled=0 turns every dev feature off");
+        return;
+    }
+    if (!coop::dev_gate::DevKeysOn() || !CF::ResolveFlag(CR::rows::drill_cursor)) {
+        Finish(RV::Outcome::Invalid, "the Tools window's row needs [dev] devkeys=1, and its clicks drill_cursor=1");
         return;
     }
     if (!coop::players::Registry::Get().Local() || ui::pause_menu_state::IsPauseMenuOpen() ||
@@ -292,16 +308,89 @@ void NetOn() {
     Go(Step::Cost);
 }
 
-void CostAndPass() {
+// A posted click on `button`, carried over ticks; true once handled to its end.
+bool Click(void* button, const char* what) {
+    const char* invalid = nullptr;
+    if (Hands::Press(button, what, invalid)) return true;
+    if (invalid) Finish(RV::Outcome::Invalid, "%s: %s", what, invalid);
+    else Within("a click in the Tools window was not made");
+    return false;
+}
+
+void CostStanding() {
     if (OL::ReadCost().updates < kCostUpdates) {
         Within("the labels did not keep drawing");
         return;
     }
     LogCost("standing");
+    Go(Step::OpenTools);
+}
+
+void OpenTools() {
+    W::Open();
+    if (!W::IsOpen()) {
+        Finish(RV::Outcome::Invalid, "the Tools window did not open");
+        return;
+    }
+    Go(Step::PressMyself);
+}
+
+void PressMyself() {
+    void* button = nullptr;
+    for (int place = 0; const char* const name = W::DevStripName(place); ++place)
+        if (std::strcmp(name, "Myself") == 0) button = W::DevStrip().Button(place);
+    if (Click(button, "the Myself tab")) Go(Step::PressOff);
+}
+
+void PressOff() {
+    if (Click(ui::host_tools::myself::DevLabelsButton(), "the row's On check")) Go(Step::ReadOff);
+}
+
+// Step 3, after the first press.
+void ReadOff() {
+    if (!Painted(true, "no frame was presented after the press")) return;
+    if (CF::ResolveFlag(CR::rows::object_overlay)) {
+        Finish(RV::Outcome::Fail, "the On check was pressed and the object_overlay row still reads on");
+        return;
+    }
+    const OL::View v = OL::Look();
+    if (v.shown && (v.labels || Shows(v.totals))) {
+        Finish(RV::Outcome::Fail, "the On check turned the row off and %d labels still stand", v.labels);
+        return;
+    }
+    UE_LOGI("[OBJECT-LABELS-DRILL] step 3: the On check turned the row off and no label stands");
+    g_refreshBase = OO::Current().refresh;
+    Go(Step::PressOn);
+}
+
+void PressOn() {
+    if (Click(ui::host_tools::myself::DevLabelsButton(), "the row's On check again")) Go(Step::ReadOn);
+}
+
+// Step 3, after the second press.
+void ReadOn() {
+    const bool on = CF::ResolveFlag(CR::rows::object_overlay);
+    if (!Painted(!on || Rebuilt(), "the labels did not come back")) return;
+    if (!on) {
+        Finish(RV::Outcome::Fail, "the On check was pressed again and the object_overlay row still reads off");
+        return;
+    }
+    const OL::View v = OL::Look();
+    if (!v.shown || !v.box) {
+        NoLabel();
+        return;
+    }
+    UE_LOGI("[OBJECT-LABELS-DRILL] step 3: the On check turned the row on and %d labels stand", v.labels);
+    W::Close("object labels drill");
+    Go(Step::Picture);
+}
+
+void PictureAndPass() {
+    if (!Painted(true, "no frame was presented after the window closed")) return;
     const bool shot = harness::screenshot::CaptureNamed(L"object-labels.png");
     UE_LOGW("rig: SHOT-READY object-labels -> coop-screenshots/object-labels.png saved=%d", shot ? 1 : 0);
-    Finish(RV::Outcome::Pass, "the totals line and the nearest label stood with its class at its object, and the net line "
-                              "left and returned with its row");
+    Finish(RV::Outcome::Pass, "the totals line and the nearest label stood with its class at its object, the net line left "
+                              "and returned with its row, and the Tools window's On check took the labels off and back");
 }
 
 // Any thread.
@@ -323,7 +412,14 @@ void Tick() {
     case Step::Stands: Stands(); return;
     case Step::NetOff: NetOff(); return;
     case Step::NetOn: NetOn(); return;
-    case Step::Cost: CostAndPass(); return;
+    case Step::Cost: CostStanding(); return;
+    case Step::OpenTools: OpenTools(); return;
+    case Step::PressMyself: PressMyself(); return;
+    case Step::PressOff: PressOff(); return;
+    case Step::ReadOff: ReadOff(); return;
+    case Step::PressOn: PressOn(); return;
+    case Step::ReadOn: ReadOn(); return;
+    case Step::Picture: PictureAndPass(); return;
     case Step::Done: return;
     }
 }

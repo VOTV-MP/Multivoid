@@ -22,4 +22,12 @@ void SetSession(coop::net::Session* session);
 // and the game thread alike.
 bool Allowed();
 
+// Read the dev switch ([dev] devkeys, with the master switch on) once. Boot, game thread.
+void ReadDevKeys();
+
+// The dev switch as read at boot AND something to show: host authority or a local grant from the host. Thread-safe.
+// A visibility switch, NOT an authority gate: a client holding a local grant is true here, so a host-only action
+// asks Allowed().
+bool DevKeysOn();
+
 }  // namespace coop::dev_gate

@@ -6,8 +6,6 @@
 #include "l10n/l10n.h"
 
 #include "coop/dev/dev_gate.h"
-#include "coop/session/local_grants.h"
-#include "coop/config/config.h"
 #include "ui/overlay_backend.h"  // Kind() -- the "Graphics API" line
 #include "ui/help_marker.h"
 #include "ui/status_label.h"
@@ -108,9 +106,6 @@ void DrawNavTree(const std::vector<Cat>& tree) {
     }
 }
 
-// Dev switch, read ONCE at boot by Init() (off the render thread). DevMode false: the tree is empty.
-bool g_devMode = false;
-
 // The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
 // moves after the first frame (the viewport settles), so the window is refitted whenever the
 // scale or the display changes, and never otherwise: a window the player moves or resizes is left alone.
@@ -169,21 +164,6 @@ void NoteWindow() {
 
 }  // namespace
 
-void Init() {
-    // Dev items show only when the dev switch is on AND the master isn't killed --
-    // [dev] enabled=0 forces every dev feature off (this replaces the per-module
-    // MasterEnabled() checks the migrated dev modules used to do in their Init).
-    g_devMode = ::coop::config::MasterEnabled() &&
-                ::coop::config::ResolveFlag(::coop::config_registry::rows::devkeys);
-}
-
-bool DevMode() {
-    // The dev switch (this machine's own) AND something to show: host authority, or a local grant
-    // from the host. Render-thread safe.
-    return g_devMode &&
-           (::coop::dev_gate::Allowed() || ::coop::session::local_grants::AnyDevLocal());
-}
-
 void RequestSelect(const char* category, const char* sub) {
     if (!category || !sub || g_wantSelect.load(std::memory_order_acquire)) return;
     g_wantCat = category;
@@ -192,7 +172,7 @@ void RequestSelect(const char* category, const char* sub) {
 }
 
 void Render() {
-    const bool devMode = DevMode();
+    const bool devMode = coop::dev_gate::DevKeysOn();
     const auto& tree = Tree();
 
     if (g_wantSelect.exchange(false, std::memory_order_acq_rel)) {

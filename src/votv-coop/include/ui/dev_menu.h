@@ -12,19 +12,8 @@
 
 namespace ui::dev_menu {
 
-// Read the dev switch ([dev] devkeys) ONCE at boot. Call from harness boot (game
-// thread) -- NOT from Render (which runs on the render thread; disk I/O there
-// would stall a frame).
-void Init();
-
 // Build the menu window (called inside the overlay's ImGui frame, render thread).
 void Render();
-
-// The dev switch state ([dev] devkeys AND master enabled, latched by Init()) AND something to show:
-// host authority or a local grant from the host. Lock-free (atomic loads and a boot-set bool). This is
-// the menu's own visibility switch, NOT an authority gate: a client holding a local grant is true
-// here too, so a host-only action asks coop::dev_gate::Allowed().
-bool DevMode();
 
 // Pick one pane, named as the tree names it ("Diagnostics", "Vitals"). For the autonomous harness,
 // which cannot click: the next Render of the open menu selects it, under the dev switch. Any thread.

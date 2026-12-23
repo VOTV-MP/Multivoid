@@ -14,6 +14,7 @@ CFG_FLAG(object_overlay_health, "object_overlay_health", "dev", true, nullptr,
 CFG_INT(object_overlay_radius, "object_overlay_radius", "dev", 25, 5, 100, nullptr,
     "Object labels: how far from the camera an object is labelled, in metres.")
 CFG_ENUM(object_labels_drill, "object_labels_drill", "dev", "off", "off|on|red", "VOTVCOOP_OBJECT_LABELS_DRILL",
-    "Drill (a host alone, 'rig: VERDICT object_labels PASS|FAIL|INVALID'): the object labels are turned on and read back "
-    "from the screen: the nearest one stands at its actor and says its class, and the net line leaves and returns with its "
-    "row. red: every label stays at the screen's corner, so the first place check must FAIL.")
+    "Drill (a host alone with devkeys and drill_cursor, 'rig: VERDICT object_labels PASS|FAIL|INVALID'): the object labels "
+    "are turned on and read back from the screen: the nearest one stands at its actor and says its class, the net line "
+    "leaves and returns with its row, and the Tools window's On check takes the labels off and back. red: every label "
+    "stays at the screen's corner, so the first place check must FAIL.")

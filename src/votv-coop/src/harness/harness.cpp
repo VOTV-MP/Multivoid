@@ -74,7 +74,7 @@
 #include "coop/session/shutdown.h"
 #include "l10n/l10n.h"
 #include "l10n/sink_log.h"
-#include "ui/dev_menu.h"
+#include "coop/dev/dev_gate.h"
 #include "ui/imgui_overlay.h"
 #include "ui/window_filter.h"
 #include "ui/chat/chat_bar.h"
@@ -571,9 +571,9 @@ void Start() {
     // The other dev features (restore vitals, teleport clients, the position and camera overlay,
     // spawn NPC) are driven from the host's own screens; their SetSession calls ran above.
 
-    // The ImGui overlay, the developer menu's host: dev_menu::Init reads the dev switch off the render
-    // thread, and the overlay's Init hooks the engine's present. The dev categories gate on [dev] devkeys inside the menu.
-    ui::dev_menu::Init();
+    // The developer switch, read once at boot (coop/dev/dev_gate DevKeysOn): the developer menu and the Tools
+    // window show their developer controls by it.
+    coop::dev_gate::ReadDevKeys();
     coop::dev::ragdoll_bone_overlay::InitFromIni();
     // The save transfer's type on the bulk transfer, its boot selftest, and a sweep of stale crash-leftover zcoop_ slots
     // (age-gated, never a running process's).

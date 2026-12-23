@@ -14,6 +14,7 @@
 
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
+#include "coop/dev/dev_gate.h"
 #include "coop/session/rig_ready.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -287,7 +288,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // window's, ui/menu_key). State, not the ShowCursor counter, drives the cursor: VOTV shows the OS cursor during
     // play, and the SetCursorPos no-op lets it track.
     if (g_devKey != 0 && msg == WM_KEYDOWN && wParam == g_devKey && imguiUp &&
-        (MenuOpen() || (ui::dev_menu::DevMode() && coop::input::input_owner::MayTakeKey(g_devKey)))) {
+        (MenuOpen() || (coop::dev_gate::DevKeysOn() && coop::input::input_owner::MayTakeKey(g_devKey)))) {
         const bool next = !g_visible.load(std::memory_order_relaxed);
         g_visible.store(next, std::memory_order_relaxed);
         result = 0;
