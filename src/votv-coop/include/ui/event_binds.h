@@ -9,7 +9,7 @@
 
 #include "coop/input/game_key_use.h"
 #include "coop/subscription/subscriber_list.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 
 #include <cstdint>
 #include <string>
@@ -76,9 +76,9 @@ void DevRestoreBinds(const std::string& saved);
 // Why the last key was not bound, as data for the pane to word (the pane's language is the render thread's).
 struct BindRefusal {
     coop::input::game_key_use::Kind kind = coop::input::game_key_use::Kind::Free;   // the game's key refused; Free: not that
-    ui::overlay_hotkeys::Function ours = ui::overlay_hotkeys::Function::None;       // a Multivoid key refused; None: not that
+    ui::mod_keys::Function ours = ui::mod_keys::Function::None;       // a Multivoid key refused; None: not that
     bool Active() const {
-        return kind != coop::input::game_key_use::Kind::Free || ours != ui::overlay_hotkeys::Function::None || needsCtrl;
+        return kind != coop::input::game_key_use::Kind::Free || ours != ui::mod_keys::Function::None || needsCtrl;
     }
     bool needsCtrl = false;  // a dangerous event, bound without Ctrl held (its button asks first, its key cannot)
     bool wasSaved = false;   // a saved bind removed at load, not a key just pressed

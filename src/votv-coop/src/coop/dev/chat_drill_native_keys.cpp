@@ -8,7 +8,7 @@
 #include "coop/player/players_registry.h"
 #include "ui/chat/chat_bar.h"
 #include "ui/native_dialog.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 #include "ui/pause_menu_state.h"
 #include "ui/window_filter.h"
 #include "ue_wrap/chat/emoji_brush.h"
@@ -112,8 +112,8 @@ bool ChatKeyIsText() {
     if (!OpenBar()) return false;
     const size_t before = BarLine().size();
     bool owned = false;
-    Q([&] { owned = !coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kChatVk); return true; });
-    if (!Press(ui::overlay_hotkeys::kChatVk)) return false;
+    Q([&] { owned = !coop::input::input_owner::KeyFreeOfTextOwner(ui::mod_keys::kChatVk); return true; });
+    if (!Press(ui::mod_keys::kChatVk)) return false;
     const bool typed = WithinFrames(60, [&] { return std::string(ui::chat_bar::ReadForDrill().line).size() > before; });
     if (!typed) return Failed("t_not_typed", "the chat key did not reach the typing bar");
     if (!owned) return Failed("t_not_owned", "the chat key is free while the typing bar holds the keyboard");

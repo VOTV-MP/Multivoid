@@ -16,7 +16,7 @@
 #include "coop/input/game_key_use.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 
 #include <windows.h>
 
@@ -315,9 +315,9 @@ Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, con
     r.wasSaved = wasSaved;
     r.keyText = FormatBind(b);
     r.baseKeyText = VkShortName(b.vk);
-    r.ours = ui::overlay_hotkeys::FunctionOnKey(b.vk, b.mods);
-    if (wasSaved && r.ours == ui::overlay_hotkeys::Function::Ping) r.ours = ui::overlay_hotkeys::Function::None;
-    if (r.ours != ui::overlay_hotkeys::Function::None) return r;
+    r.ours = ui::mod_keys::FunctionOnKey(b.vk, b.mods);
+    if (wasSaved && r.ours == ui::mod_keys::Function::Ping) r.ours = ui::mod_keys::Function::None;
+    if (r.ours != ui::mod_keys::Function::None) return r;
     const ET::EventInfo* const ev = FindEventByName(eventName);
     if (ev && ev->risk == ET::Risk::Dangerous && (b.mods & kModCtrl) == 0) {
         r.needsCtrl = true;
@@ -333,9 +333,9 @@ Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, con
 
 void LogRefusal(const Refusal& r) {
     const char* const what = r.wasSaved ? "removed the saved bind of" : "did not bind";
-    if (r.ours != ui::overlay_hotkeys::Function::None) {
+    if (r.ours != ui::mod_keys::Function::None) {
         UE_LOGI("event_binds: %s %s on %s: it is Multivoid's key for %s", what, r.eventName.c_str(), r.keyText.c_str(),
-                ui::overlay_hotkeys::Name(r.ours));
+                ui::mod_keys::Name(r.ours));
         return;
     }
     if (r.needsCtrl) {
@@ -670,7 +670,7 @@ void DevRestoreBinds(const std::string& saved) {
 std::string EventBindRefusedActions() {
     std::lock_guard<std::mutex> lk(g_bindMutex);
     if (!g_refusal.Active()) return {};
-    return g_refusal.ours != ui::overlay_hotkeys::Function::None ? ui::overlay_hotkeys::Name(g_refusal.ours) : g_refusal.why.actions;
+    return g_refusal.ours != ui::mod_keys::Function::None ? ui::mod_keys::Name(g_refusal.ours) : g_refusal.why.actions;
 }
 
 BindView ReadBindView() {

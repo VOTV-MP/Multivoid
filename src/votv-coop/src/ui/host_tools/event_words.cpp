@@ -5,7 +5,7 @@
 #include "coop/input/game_key_use.h"
 #include "l10n/l10n.h"
 #include "ui/event_binds.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 
 #include <cstdio>
 #include <cstring>
@@ -23,18 +23,18 @@ const char* EventTimeText(const char* t) {
 
 std::string EventRefusalText(const event_binds::BindRefusal& r) {
     char body[320];
-    if (r.ours == ui::overlay_hotkeys::Function::CloseWindow) {
+    if (r.ours == ui::mod_keys::Function::CloseWindow) {
         std::snprintf(body, sizeof(body), "%s", l10n::T("Alt+F4 closes the game window, so it cannot be an event key."));
-    } else if (r.ours != ui::overlay_hotkeys::Function::None) {
+    } else if (r.ours != ui::mod_keys::Function::None) {
         const char* what = "";
         switch (r.ours) {
-            case ui::overlay_hotkeys::Function::Menu: what = l10n::T("the Tools window"); break;
-            case ui::overlay_hotkeys::Function::Chat: what = l10n::T("chat"); break;
-            case ui::overlay_hotkeys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
-            case ui::overlay_hotkeys::Function::Radio: what = l10n::T("the radio"); break;
-            case ui::overlay_hotkeys::Function::Whisper: what = l10n::T("whispering"); break;
-            case ui::overlay_hotkeys::Function::MicMute: what = l10n::T("muting the microphone"); break;
-            case ui::overlay_hotkeys::Function::Ping: what = l10n::T("pinging"); break;
+            case ui::mod_keys::Function::Menu: what = l10n::T("the Tools window"); break;
+            case ui::mod_keys::Function::Chat: what = l10n::T("chat"); break;
+            case ui::mod_keys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
+            case ui::mod_keys::Function::Radio: what = l10n::T("the radio"); break;
+            case ui::mod_keys::Function::Whisper: what = l10n::T("whispering"); break;
+            case ui::mod_keys::Function::MicMute: what = l10n::T("muting the microphone"); break;
+            case ui::mod_keys::Function::Ping: what = l10n::T("pinging"); break;
             default: break;
         }
         l10n::Fmt(body, sizeof(body), l10n::T("%1$s is Multivoid's own key for %2$s."), r.baseKeyText.c_str(), what);

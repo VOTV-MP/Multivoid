@@ -16,7 +16,7 @@
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -35,7 +35,7 @@ namespace NS  = ui::native_screen;
 namespace FIO = ue_wrap::field_io;
 namespace CR  = coop::config_registry;
 namespace CF  = coop::config;
-namespace OH  = ui::overlay_hotkeys;
+namespace OH  = ui::mod_keys;
 
 constexpr const char* kHeader = L10N_MARK("Multiplayer: Keys");
 

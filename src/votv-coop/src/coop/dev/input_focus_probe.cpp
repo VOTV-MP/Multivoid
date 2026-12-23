@@ -12,6 +12,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 
@@ -254,6 +255,34 @@ void NoteFrame() {
     if (now < sNext) return;
     sNext = now + 1000;
     ue_wrap::game_thread::Post([] { Sample(); });
+}
+
+void NoteWndProcThread() {
+    static std::atomic<bool> sLogged{false};
+    if (sLogged.load(std::memory_order_relaxed)) return;
+    // IsGameThread() is false both on a worker and before the ProcessEvent detour has run (the id is 0
+    // then), and the first window messages arrive during bring-up. So wait for a definitive answer, one
+    // of the two predicates true, and only then latch.
+    const bool yes = ue_wrap::game_thread::IsGameThread();
+    const bool no  = ue_wrap::game_thread::IsDefinitelyOffGameThread();
+    if (!yes && !no) return;  // id not known yet; ask again on the next message
+    sLogged.store(true, std::memory_order_relaxed);
+    UE_LOGI("gate3: game window proc thread=%lu isGameThread=%d definitelyOff=%d",
+            ::GetCurrentThreadId(), (int)yes, (int)no);
+}
+
+void NoteKeyMsg(unsigned msg, uintptr_t wParam, const char* verdict, KeyGates gates) {
+    if (!Armed()) return;
+    // The window filter passes every message it lets by; only key messages are the subject here.
+    if (msg != WM_KEYDOWN && msg != WM_KEYUP && msg != WM_CHAR &&
+        msg != WM_SYSKEYDOWN && msg != WM_SYSKEYUP) return;
+    const char* kind = msg == WM_KEYDOWN ? "KEYDOWN" : msg == WM_KEYUP ? "KEYUP"
+                     : msg == WM_CHAR ? "CHAR" : msg == WM_SYSKEYDOWN ? "SYSKEYDOWN"
+                     : "SYSKEYUP";
+    UE_LOGI("key_probe: %s wParam=0x%02X ('%c') -> %s  [chat=%d pause=%d]",
+            kind, (unsigned)wParam,
+            (wParam >= 32 && wParam < 127) ? (char)wParam : '.', verdict,
+            (int)gates.chat, (int)gates.pause);
 }
 
 }  // namespace coop::dev::input_focus_probe

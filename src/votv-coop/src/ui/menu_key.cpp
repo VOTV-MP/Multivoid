@@ -12,7 +12,7 @@
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_surface.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 #include "ui/pause_menu_state.h"
 #include "ui/server_browser_native.h"
 #include "ui/server_browser_surface.h"
@@ -71,7 +71,7 @@ void Say(const char* answer) {
 }  // namespace
 
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, bool ignoreForeground) {
-    constexpr unsigned kVk = ui::overlay_hotkeys::kMenuVk;
+    constexpr unsigned kVk = ui::mod_keys::kMenuVk;
     if (msg != WM_KEYDOWN || wParam != kVk) return false;
     namespace IO = coop::input::input_owner;
     if (!HT::IsOpen() && !(ignoreForeground ? IO::KeyFreeOfTextOwner(kVk) : IO::MayTakeKey(kVk))) return false;

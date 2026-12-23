@@ -1,6 +1,6 @@
-// ui/overlay_hotkeys.cpp -- see ui/overlay_hotkeys.h.
+// ui/mod_keys.cpp -- see ui/mod_keys.h.
 
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 
 #include "coop/comms/ping.h"
 #include "coop/input/game_key_use.h"
@@ -8,9 +8,9 @@
 
 #include <windows.h>
 
-namespace ui::overlay_hotkeys {
+namespace ui::mod_keys {
 
-static_assert(kMenuVk == VK_F1, "the overlay's key codes are the Windows ones");
+static_assert(kMenuVk == VK_F1, "the mod's key codes are the Windows ones");
 
 Function FunctionOnKey(uint16_t vk, uint8_t mods) {
     if (vk == VK_F4 && (mods & coop::input::game_key_use::kAlt) != 0) return Function::CloseWindow;
@@ -41,4 +41,4 @@ const char* Name(Function f) {
     }
 }
 
-}  // namespace ui::overlay_hotkeys
+}  // namespace ui::mod_keys

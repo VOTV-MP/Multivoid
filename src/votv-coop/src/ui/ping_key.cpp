@@ -8,7 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/input/input_owner.h"
 #include "coop/input/key_message.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -54,8 +54,8 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam, ChatGate c
     const int vk = OwnPress(msg, wParam, lParam);
     if (vk == 0) return;
     // A key two things hold is the other one's: the voice keys are asked before the ping.
-    const auto held = ui::overlay_hotkeys::FunctionOnKey(static_cast<uint16_t>(vk), 0);
-    if (held != ui::overlay_hotkeys::Function::Ping) return Refuse(ui::overlay_hotkeys::Name(held), "held by ");
+    const auto held = ui::mod_keys::FunctionOnKey(static_cast<uint16_t>(vk), 0);
+    if (held != ui::mod_keys::Function::Ping) return Refuse(ui::mod_keys::Name(held), "held by ");
     if (const char* why = Gate(vk, chatGate)) return Refuse(why);
     ++g_seen.asked;
     g_said = nullptr;

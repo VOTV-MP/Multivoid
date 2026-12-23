@@ -17,8 +17,7 @@
 #include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/native_surface.h"
-#include "ui/overlay_diag.h"
-#include "ui/overlay_hotkeys.h"
+#include "ui/mod_keys.h"
 #include "ui/pause_menu_state.h"
 #include "ui/ping_key.h"
 #include "ue_wrap/core/game_thread.h"
@@ -125,7 +124,7 @@ bool g_chatKeyHeld = false;
 uint32_t g_chatKeyScan = 0;
 
 bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    constexpr unsigned kVk = ui::overlay_hotkeys::kChatVk;
+    constexpr unsigned kVk = ui::mod_keys::kChatVk;
     switch (msg) {
         case WM_KILLFOCUS:   // the release of a held key goes to another window
             g_chatKeyHeld = false;
@@ -144,10 +143,10 @@ bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (wParam != kVk) return false;
     if ((lParam & kWasDown) == 0) g_chatKeyHeld = false;   // a new press
     if (g_chatKeyHeld) return true;
-    if (OpenGate(ui::overlay_hotkeys::kChatVk, false) != nullptr) return false;
+    if (OpenGate(ui::mod_keys::kChatVk, false) != nullptr) return false;
     if (coop::dev::input_focus_probe::IsArmed())
-        ui::overlay_diag::NoteKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey",
-                                     {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
+        coop::dev::input_focus_probe::NoteKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey",
+                                                 {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
     ui::chat_bar::Open();
     g_chatKeyHeld = true;
     g_chatKeyScan = ScanOf(lParam);
@@ -155,7 +154,7 @@ bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
 }
 
 bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
-    ui::overlay_diag::NoteWndProcThread();
+    coop::dev::input_focus_probe::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
     coop::voice_keys::OnWindowMessage(msg, wParam, lParam);   // before anything takes a message; it takes none
     if (msg == WM_SIZE) ue_wrap::game_thread::Post([] { ui::chat_lines::OnViewportResized(); });
@@ -170,19 +169,19 @@ bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
         return true;
     }
     if (TakeChatKey(msg, wParam, lParam)) {
-        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::overlay_hotkeys::Name(ui::overlay_hotkeys::Function::Chat));
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::Chat));
         result = 0;
         return true;
     }
     if (ui::menu_key::OnWindowMessage(msg, wParam, lParam, g_drillForeground.load())) {
-        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::overlay_hotkeys::Name(ui::overlay_hotkeys::Function::Menu));
+        ui::ping_key::OnKeyTaken(msg, wParam, lParam, ui::mod_keys::Name(ui::mod_keys::Function::Menu));
         result = 0;
         return true;
     }
     ui::ping_key::OnWindowMessage(msg, wParam, lParam, &OpenGate);
     if (coop::dev::input_focus_probe::IsArmed())
-        ui::overlay_diag::NoteKeyMsg(msg, wParam, "passed to the GAME",
-                                     {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
+        coop::dev::input_focus_probe::NoteKeyMsg(msg, wParam, "passed to the GAME",
+                                                 {ui::chat_bar::IsOpen(), ui::pause_menu_state::IsPauseMenuOpen()});
     return false;
 }
 
@@ -203,7 +202,7 @@ bool OnMessage(void* /*hwnd*/, unsigned msg, uintptr_t wParam, intptr_t lParam, 
 void SetDrillForeground(bool on) { g_drillForeground.store(on); }
 
 std::string ChatOpenBlocker(bool ignoreForeground) {
-    const char* gate = OpenGate(ui::overlay_hotkeys::kChatVk, ignoreForeground);
+    const char* gate = OpenGate(ui::mod_keys::kChatVk, ignoreForeground);
     return gate ? std::string(gate) : std::string();
 }
 
