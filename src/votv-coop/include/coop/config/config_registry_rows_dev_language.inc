@@ -10,7 +10,7 @@ CFG_FLAG(ui_language_probe, "ui_language_probe", "dev", false, "VOTVCOOP_UI_LANG
     "the mod built (none for English). Read-only.")
 CFG_STRING(language_drill, "language_drill", "dev", "", "VOTVCOOP_LANGUAGE_DRILL", false,
     "Drill (one peer at the main menu, no session), ending on 'rig: VERDICT language-drill'. The value is read, "
-    "read:<catalogue>, pick:<tag>, pick:<tag>:line, pick:<tag>:noline, or a read and a pick joined by a comma. read: the "
+    "read:<catalogue>, pick:<tag>, pick:<tag>:line, pick:<tag>:noline, or a read and a pick joined by '+'. read: the "
     "game's language, locale and culture, the Windows display language, the mod's catalogue and the "
     "[Internationalization] section of GameUserSettings.ini, as they stand at the menu; with a catalogue named ('none' "
     "for English) the mod's must be that one. pick (needs drill_cursor=1): presses Settings, the screen's language "

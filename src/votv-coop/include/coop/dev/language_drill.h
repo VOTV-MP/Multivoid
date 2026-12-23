@@ -1,6 +1,6 @@
 // coop/dev/language_drill.h -- [dev] the drill of the game's own language, read and picked at the main menu.
 //
-// Ini language_drill=read[:<catalogue>][,pick:<tag>[:line|:noline]], or the pick alone (VOTVCOOP_LANGUAGE_DRILL), one peer
+// Ini language_drill=read[:<catalogue>][+pick:<tag>[:line|:noline]], or the pick alone (VOTVCOOP_LANGUAGE_DRILL), one peer
 // at the main menu, no session. read: the values of coop/dev/language_probe and the [Internationalization] section of
 // GameUserSettings.ini, both in the verdict line; a catalogue named ("none" for English) must be the mod's. pick
 // (drill_cursor=1): presses the main menu's Settings, the screen's language button and the slot of <tag> with posted mouse

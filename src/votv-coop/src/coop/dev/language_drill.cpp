@@ -222,20 +222,21 @@ bool SlotInView(void* menu, void* slot) {
     return tl.Y >= ltl.Y - 1.f && tl.Y + sz.Y <= ltl.Y + lsz.Y + 1.f;
 }
 
-// The arm's text into what it wants. False for a text that is none of the drill's.
+// The arm's text into what it wants. False for a text that is none of the drill's. A read and a pick are joined by '+': the
+// rig's --config splits a value at a comma.
 bool Parse(const std::string& arm) {
     std::string rest = arm;
     bool read = false;
     if (rest.rfind("read", 0) == 0) {
-        const size_t comma = rest.find(',');
-        const std::string part = rest.substr(0, comma);
+        const size_t plus = rest.find('+');
+        const std::string part = rest.substr(0, plus);
         if (part.size() > 4) {
             if (part[4] != ':' || part.size() == 5) return false;
             g_wantCatalogue = part.substr(5);
         }
         read = true;
-        if (comma == std::string::npos) return true;
-        rest = rest.substr(comma + 1);
+        if (plus == std::string::npos) return true;
+        rest = rest.substr(plus + 1);
     }
     if (rest.rfind("pick:", 0) != 0) return false;
     std::string tag = rest.substr(5);
@@ -315,7 +316,7 @@ void Begin(const std::string& arm) {
     const std::string values = LP::Values();
     UE_LOGI("%s: arm '%s' at the main menu: %s", kTag, arm.c_str(), values.c_str());
     if (!Parse(arm)) {
-        Finish(RV::Outcome::Invalid, "language_drill is '%s': read[:<catalogue>][,pick:<tag>[:line|:noline]]", arm.c_str());
+        Finish(RV::Outcome::Invalid, "language_drill is '%s': read[:<catalogue>][+pick:<tag>[:line|:noline]]", arm.c_str());
         return;
     }
     if (!g_wantCatalogue.empty()) {
