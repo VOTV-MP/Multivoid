@@ -288,8 +288,10 @@ transformer station's door, swung through the station's own `openDoor` (`coop/wo
 bolt each ran on the host and showed on both desks, a client's door press swung both doors, and the
 host's own unbolt and door reached the client). The tape caddy's reel slots are presser-authored edges, and
 its accrual is deterministic and clamped, so instead of a park the host re-snaps it once a second
-(`coop/interactables/tape_caddy_sync`). The stationary PC's power is a presser edge
-(`coop/interactables/laptop_sync`); its disc slot is the host's like a server box's, a peer's
+(`coop/interactables/tape_caddy_sync`). The stationary PC's power is the host's: a client's press of its
+button is an intent the host performs (`coop/interactables/laptop_power_intent`), and the host's level
+is followed on every client with the game's own press (`coop/interactables/laptop_power`) `[?]`. Its
+disc slot is the host's like a server box's, a peer's
 insert or eject a claim the host's canonical answers (`coop/interactables/floppy_slot_sync`); its
 file buffer is edit-script batches the host anchors and answers with a canonical
 (`coop/interactables/laptop_buffer_sync`), on the slot's lane and tagged with the slot's generation,
@@ -403,7 +405,9 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 | `DrivePayload` | the host to all and to a joiner; a client to the host; the host to that client | a drive's row; a client's own new drive's row; the host's own row, answering a client row it refused |
 | `EraserPressIntent` | a client to the host; the host to all, or to a presser | the eraser's delete, with the drive the presser saw seated; what the host's eraser did, for each client's eraser to show; a press the host refused |
 | `ReelSlot`, `ReelPose` (stream), `ReelEjectIntent` | the presser; the host; a client | slot edges; the corrector; a reel birth |
-| `LaptopState`, `LaptopQuad` | the presser and the host | the power edge and the portable PC's lid; the file buffer, with the slot's generation |
+| `LaptopPowerState`, `LaptopPowerIntent` | the host to all and to a joiner, an answer to its asker alone; a client to the host | the computer's power level; a client's press of its power button |
+| `PortablePcLidState` | a client to the host; the host to every client | a portable PC's lid, by its element id |
+| `LaptopQuad` | the presser and the host | the file buffer, with the slot's generation |
 | `ServerState` | the host to all | the servers' broken set |
 | `SatConsole` | a client to the host; the host to every client | a typed line with its terminal's context; each console's printed lines and busy state, and to a typist alone the answer to a line refused |
 | `DeskShortState`, `DeskShortRequest` | the host to all; a client to the host | the desk shorted (`on` 1); the host's answer to a refused ask, to its sender alone (`on` 0) |
@@ -451,7 +455,7 @@ arrive with the save and never again.
 | signals, the catch, the dishes | `coop/interactables/signal_sync`, `coop/interactables/signal_wire`, `coop/interactables/signal_catch_sync`, `coop/interactables/dish_sync`, `coop/interactables/dish_calib_sync`, `coop/interactables/download_arm_sync` |
 | the deck and the refiner | `coop/interactables/deck_play_sync`, `coop/interactables/comp_sync` |
 | drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/tape_caddy_sync` |
-| the laptop, the crate, the database, the servers | `coop/interactables/laptop_sync`, `coop/interactables/floppy_slot_sync`, `coop/interactables/laptop_buffer_sync`, `coop/interactables/floppybox_sync`, `coop/interactables/meadow_db_sync`, `coop/interactables/serverbox_sync` |
+| the laptop, the crate, the database, the servers | `coop/interactables/laptop_power`, `coop/interactables/laptop_power_intent`, `coop/interactables/portable_pc_lid`, `coop/interactables/floppy_slot_sync`, `coop/interactables/laptop_buffer_sync`, `coop/interactables/floppybox_sync`, `coop/interactables/meadow_db_sync`, `coop/interactables/serverbox_sync` |
 | the SAT console | `coop/interactables/sat_console_sync`, `coop/interactables/sat_console_table` |
 | the engine wrappers | `ue_wrap/desk/` (the dish, the console, the coordinate panel, the refiner pane, the drive chain, the tape caddy, the modules, the saved signals, the database, the audio, the SAT console) |
 | the join seeds | `coop/session/join_seed` |
