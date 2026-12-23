@@ -6,9 +6,9 @@
 // swings and has reach data and is alive (its streamed health above 0); whether the struck point lies within that
 // reach of the eye the host holds for the slot (plus the pose's latency) and in front of the swinger's aim; whether nothing
 // static stands between the eye and the point (a block within the slack of the point is not cover); and whether the point
-// lies on the target, by the test the caller hands in (a creature or a prop: near its origin; a building piece: the swing's
-// own line trace, since a wall's origin can lie metres from the point struck). It cuts the claimed damage to what the held
-// item can deal and has no notion of what the target is.
+// lies on the target, by the test the caller hands in (a creature or a prop: near its origin; a building piece or a
+// building's own prop: the swing's own line trace, since the origin can lie far from the point struck). It cuts the
+// claimed damage to what the held item can deal and has no notion of what the target is.
 // Source takes the swing's origin from the server's own eye, never the client's
 // (reference/source-sdk-2013/src/game/shared/baseplayer_shared.cpp:817); MTA bounds a claimed origin to its copy of
 // the player (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CBulletsyncPacket.cpp:167-191). This takes the
@@ -17,6 +17,8 @@
 #pragma once
 
 #include "ue_wrap/core/types.h"
+
+namespace ue_wrap::weapon_catalog { struct Swing; }
 
 namespace coop::hit_judge {
 
@@ -84,16 +86,22 @@ using OnTargetFn = bool (*)(int slot, const ue_wrap::FVector& eye, const ue_wrap
 // A creature's, and a prop's, test: TargetNear at kTargetRadiusCm from the target's origin. Game thread.
 bool NearOrigin(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitLoc, void* target, const char*& why);
 
-// A building piece's test: the origin of a wide wall can lie far from the point struck, so the host replays the swing's own
-// line. A line trace on the Visibility channel (the one mainPlayer_C::attack traces) runs from `eye` to a point
-// kPieceBeyondCm past `hitLoc` along the line, ignoring `slot`'s puppet and the item in its hand; the point is on the piece
-// when the first blocking hit's actor is `target` (any of its components) and the impact lies within kPieceOnCm of `hitLoc`.
+// A building piece's test, and a building's own prop's: the origin of a wide wall can lie far from the point struck, and a
+// point merely near a door can be named through a wall, so the host replays the swing's own line. A line trace on the
+// Visibility channel (the one mainPlayer_C::attack traces) runs from `eye` to a point kPieceBeyondCm past `hitLoc` along the
+// line, ignoring `slot`'s puppet and the item in its hand; the point is on the piece when the first blocking hit's actor is
+// `target` (any of its components) and the impact lies within kPieceOnCm of `hitLoc`.
 // A point in the air, or on a face the eye cannot see, is "not on target" (the first such refusal per slot and cause logs
 // what blocked and how far); a trace that did not run, or a slot with no puppet body, is "sight unreadable". A NaN fails.
 // Game thread.
 inline constexpr float kPieceBeyondCm = 10.f;
 inline constexpr float kPieceOnCm = 25.f;
 bool OnPiece(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitLoc, void* target, const char*& why);
+
+// The judge's tests that need no target: the item in the hand of `slot`'s puppet swings and has reach data, and the slot is
+// alive. For a caller whose target is dear to find. `out` holds the item's swing on a pass; false with `why` JudgeHit's own
+// string. Game thread.
+bool SwingReady(int slot, ue_wrap::weapon_catalog::Swing& out, const char*& why);
 
 // Judge a swing `slot` claims to have landed on `target` at `hitLoc`, from the eye `eye` and the unit aim vector `aim`
 // the host captured for it together, with `onTarget` the target's own test of the point. True on a pass, with `outDamage`

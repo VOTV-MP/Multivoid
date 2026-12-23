@@ -7,7 +7,8 @@
 // (coop/props/prop_syncer_host); the sender's simulation and its break then stand, and the host takes the prop back at
 // rest. A lethal break before the grant waits for it (prop_damage_gate). A refused swing makes the host drive its own
 // copy as a host row, so the swinger's shoved copy parks to it. A swing at a mirror not yet bound to a host element is
-// cancelled, lost, and said once. Game thread.
+// cancelled, lost, and said once; a swing at a level building's own prop, which has no element, is asked of the host
+// instead (coop/props/child_prop_break). Game thread.
 
 #pragma once
 
@@ -32,10 +33,12 @@ inline constexpr float kPropTargetRadiusCm = 100.f;
 
 // CLIENT: the element id of the prop mirror this addDamage call strikes, when this machine's own player is the damager
 // and this client does not author the prop; kInvalidId when the call is not such a hit; coop::hit_intent::kClaimedUnsent
-// when it is but the mirror is bound to no element yet (the call is cancelled, nothing is sent). A claim fills `swing`,
-// the one read of the call the sender then uses, with the sequence the swing minted. The id is whatever element the
-// actor is bound to; the host checks the element's type.
-uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swing& swing);
+// when it is but the mirror is bound to no element yet (the call is cancelled and no intent goes). A level building's own
+// prop answers the same, and when `swung` (a swing's call, not a shot's) the host is asked of it instead
+// (coop/props/child_prop_break); a shot at one is lost. A claim fills `swing`, the one read of the call the sender then
+// uses, with the sequence the swing minted. The id is whatever element the actor is bound to; the host checks the
+// element's type.
+uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swing& swing, bool swung);
 
 // CLIENT: the claimed swing reached the host's queue; said, up to a session's first lines.
 void NoteSent(uint32_t eid, float damage, uint16_t seq);

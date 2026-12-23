@@ -124,10 +124,13 @@ it), the reply's count for the drill, and the six-byte state.
 A bunkhouse door is a child actor: its parent builds it on every machine, so it has no element and no shared key. Its break is
 the host's (`coop/props/child_prop_break`). The host watches `broken` and `comp_physicsImpact`'s `fireDamage`, and names the
 door by class and portable key in `ChildPropBreak`; each client destroys its copy, and the loose door arrives as any birth
-does. A client's swing goes as `ChildPropHitAsk`, judged as every swing is and run through the door's own `addDamage`. A
-joiner builds the door again from the level, so at its world-ready it is told of every one broken in this world. Drill
-`child_prop_drill` (arms `run`, `fire`, `alone`), reds `child_prop_break_off` and `child_prop_alone_wipe`. A client's shot at
-a door is not carried, and a client hears no break `[?]`.
+does. A client's swing goes as `ChildPropHitAsk`, judged as every swing is and run through the door's own `addDamage`.
+The host replays the swing's line (`hit_judge::OnPiece`): the door must be the first thing it meets, within 25 cm of the
+point, so a swing at a door that stands elsewhere on the host than on the swinger's machine is refused `[?]`. Only a swing
+asks: a client's shot at such a door is lost, as before this lane. A joiner
+builds the door again from the level, so at its world-ready it is told of every one broken in this world. Drill
+`child_prop_drill` (arms `run`, `fire`, `alone`), reds `child_prop_break_off` and `child_prop_alone_wipe`. A client hears no
+break `[?]`.
 
 ## Who owns what
 

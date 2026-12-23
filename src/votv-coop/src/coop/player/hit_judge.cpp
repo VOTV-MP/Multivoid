@@ -165,25 +165,28 @@ bool OnPiece(int slot, const FVector& eye, const FVector& hitLoc, void* target, 
     return true;
 }
 
+bool SwingReady(int slot, ue_wrap::weapon_catalog::Swing& out, const char*& why) {
+    if (!ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(static_cast<uint8_t>(slot)), out)) {
+        why = "weapon table unreadable";
+        return false;
+    }
+    if (!out.canSwing) {
+        why = "no swinging item";
+        return false;
+    }
+    if (!(out.length > 0.f)) {
+        why = "no reach data";
+        return false;
+    }
+    return SlotAlive(slot, why);
+}
+
 bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& hitLoc, void* target,
               OnTargetFn onTarget, float claimedDamage, float& outDamage, const char*& outReason) {
     outDamage = 0.f;
     ue_wrap::weapon_catalog::Swing swing;
-    if (!ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(static_cast<uint8_t>(slot)), swing)) {
-        outReason = "weapon table unreadable";
-        return false;
-    }
-    if (!swing.canSwing) {
-        outReason = "no swinging item";
-        return false;
-    }
-    if (!(swing.length > 0.f)) {
-        outReason = "no reach data";
-        return false;
-    }
-
     const char* why = nullptr;
-    if (!SlotAlive(slot, why)) {
+    if (!SwingReady(slot, swing, why)) {
         outReason = why;
         return false;
     }

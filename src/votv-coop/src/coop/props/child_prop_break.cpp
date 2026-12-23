@@ -25,7 +25,9 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/weapon_catalog.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,12 +94,21 @@ void Refuse(int slot, const char* why) {
     g_tally.Note(static_cast<uint8_t>(slot), why, N::RefusalTally::Clock::now());
 }
 
+// The classes whose child prop had a name the wire cannot carry, each said once.
+std::vector<std::wstring> g_unnamed;
+
 // A live child-actor prop's class and portable key; false when it is none, or has a name the wire cannot carry.
 bool Named(void* o, std::wstring& cls, std::wstring& key) {
     if (!o || !R::IsLive(o) || !E::IsChildActor(o) || !ue_wrap::prop::IsDescendantOfProp(o)) return false;
     key = coop::element::PortableWireKey(o);
     cls = R::ClassNameOf(o);
-    return !key.empty() && !cls.empty() && cls.size() <= kMaxName;
+    if (!key.empty() && !cls.empty() && cls.size() <= kMaxName) return true;
+    if (std::find(g_unnamed.begin(), g_unnamed.end(), cls) == g_unnamed.end()) {
+        g_unnamed.push_back(cls);
+        UE_LOGW("child_prop_break: a building's %ls cannot be named on the wire (key '%ls') -- neither its break nor a "
+                "swing at it is carried", cls.c_str(), key.c_str());
+    }
+    return false;
 }
 
 // The live child prop of that class and key, or null: a walk of the class's actors, once per break or served swing.
@@ -130,38 +141,58 @@ void OnBrokenPost(const SG::Call& c) {
 }
 
 // fireDamage destroys its owner within the call, and the parent chain a portable key reads goes with it: the owner is named
-// at the entry, and told at the exit when it is gone.
-void* g_burning = nullptr;
-int32_t g_burningIdx = -1;
-std::wstring g_burningCls, g_burningKey;
+// at the entry, and told at the exit when it is gone. Calls can nest (a burning prop's break may burn a neighbour), so the
+// entries stack. A call another watch cancels has no exit: an exit takes its own component's entry and drops those above.
+struct Burning {
+    void* comp = nullptr;
+    void* owner = nullptr;
+    int32_t ownerIdx = -1;
+    std::wstring cls, key;
+};
+constexpr size_t kMaxBurning = 4;
+std::vector<Burning> g_burning;  // innermost last
+
 SG::Verdict OnFirePre(const SG::Call& c) {
-    void* const owner = c.object && Keeps() ? R::OuterOf(c.object) : nullptr;
-    g_burning = Named(owner, g_burningCls, g_burningKey) ? owner : nullptr;
-    g_burningIdx = R::InternalIndexOf(g_burning);
+    Burning b;
+    b.comp = c.object;
+    b.owner = c.object && Keeps() ? R::OuterOf(c.object) : nullptr;
+    if (!Named(b.owner, b.cls, b.key)) return SG::Verdict::Run;
+    b.ownerIdx = R::InternalIndexOf(b.owner);
+    if (g_burning.size() >= kMaxBurning) g_burning.erase(g_burning.begin());
+    g_burning.push_back(std::move(b));
     return SG::Verdict::Run;
 }
-void OnFirePost(const SG::Call& /*c*/) {
-    void* const owner = std::exchange(g_burning, nullptr);
-    if (owner && !R::IsLiveByIndex(owner, g_burningIdx)) Broke(g_burningCls, g_burningKey);
+void OnFirePost(const SG::Call& c) {
+    for (size_t i = g_burning.size(); i-- > 0;) {
+        if (g_burning[i].comp != c.object) continue;
+        const Burning b = std::move(g_burning[i]);
+        g_burning.resize(i);
+        if (!R::IsLiveByIndex(b.owner, b.ownerIdx)) Broke(b.cls, b.key);
+        return;
+    }
 }
 
 // A world's load builds its doors again.
 void OnWorldChange() noexcept {
     g_broken.clear();
-    g_burning = nullptr;
+    g_burning.clear();
 }
 
 // One swing, judged against the eye and aim of its arrival.
 void Serve(int slot, const Queued& q) {
     if (!g_session->IsSlotWorldReady(slot)) return Refuse(slot, Text(Why::NotReady));
     if (!q.haveEye) return Refuse(slot, Text(Why::NoEye));
+    // The class is the sender's word and finding it walks every object: the judge's tests that need no target come first.
+    ue_wrap::weapon_catalog::Swing swing;
+    const char* why = nullptr;
+    if (!coop::hit_judge::SwingReady(slot, swing, why)) return Refuse(slot, why);
     const std::wstring cls = N::StringFromWireKey(q.req.cls), key = N::StringFromWireKey(q.req.key);
     void* const prop = Find(cls, key);
     if (!prop) return Refuse(slot, Text(Why::NoProp));
     const FVector hit{q.req.hitLoc[0], q.req.hitLoc[1], q.req.hitLoc[2]};
     float damage = 0.f;
-    const char* why = nullptr;
-    if (!coop::hit_judge::JudgeHit(slot, q.eye, q.aim, hit, prop, &coop::hit_judge::NearOrigin, q.req.damage, damage, why))
+    // The prop must be the first thing the swing's replayed line meets: a point merely near it could be named through a wall.
+    if (!coop::hit_judge::JudgeHit(slot, q.eye, q.aim, hit, prop, &coop::hit_judge::OnPiece, q.req.damage, damage, why))
         return Refuse(slot, why);
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(prop), L"addDamage"));
     if (!f.valid() || !f.Set<float>(L"damage", damage) || !ue_wrap::Call(prop, f)) return Refuse(slot, Text(Why::NotRun));

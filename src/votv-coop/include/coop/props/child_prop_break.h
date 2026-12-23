@@ -8,8 +8,9 @@
 // the same on every machine) in ChildPropBreak; a client destroys its copy.
 //
 // A client's swing at one cannot go as a HitIntent, which carries an element id. It goes as ChildPropHitAsk: queued per
-// sender with the eye and aim its puppet held at arrival, judged by coop/player/hit_judge as any swing is, and run through
-// the prop's own addDamage. A joiner builds the door again from the level, so at its world-ready it is sent every one
+// sender with the eye and aim its puppet held at arrival, judged by coop/player/hit_judge on the swing's own line (OnPiece:
+// the prop is the first thing that line meets, near the point), and run through the prop's own addDamage. A swing alone asks:
+// a client's shot at one is lost. A joiner builds the door again from the level, so at its world-ready it is sent every one
 // broken since the host's world loaded. The list goes with the world, not with the last client. Game thread.
 
 #pragma once
