@@ -3,6 +3,8 @@
 #include "identity_key_file.h"
 
 #include "identity_crypto.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/mod_data/legacy_note.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
@@ -13,6 +15,8 @@
 
 #include <cstring>
 #include <cwchar>
+#include <filesystem>
+#include <system_error>
 #include <vector>
 
 namespace coop::net::identity_key_file {
@@ -49,8 +53,9 @@ std::wstring LeafOf(const std::wstring& path) {
 }
 
 // HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid through the 64-bit registry view, as ASCII. Empty
-// when it cannot be read (or is not ASCII, which a GUID never is).
+// when it cannot be read (or is not ASCII, which a GUID never is), and under [dev] keepid_noid.
 std::string ReadMachineGuid() {
+    if (coop::config::ResolveFlag(::coop::config_registry::rows::keepid_noid)) return {};
     HKEY k = nullptr;
     if (::RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", 0,
                         KEY_READ | KEY_WOW64_64KEY, &k) != ERROR_SUCCESS)
@@ -177,11 +182,209 @@ std::string TextFor(const uint8_t priv[kPrivKeyBytes], const std::string& machin
     return text;
 }
 
+// The files of one load.
+struct Places {
+    std::wstring newFile;  // "" = no player data folder: nothing is written or deleted
+    std::wstring oldFile;  // "" = the mod has no folder
+    std::wstring account;  // "" = cannot be named
+    bool same = false;     // the player data folder is the mod's own
+};
+
+// The old place's answer, and the file that gave it.
+struct OldKey {
+    KeyRead read;
+    std::wstring path;
+};
+
+// The mod folder's file; the account's own only when that one is missing or another account's.
+OldKey ReadOld(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes]) {
+    OldKey k{ReadKeyFile(p.oldFile, machine, priv), p.oldFile};
+    const bool others = k.read.result == ReadResult::Denied;
+    if (!others && k.read.result != ReadResult::Missing) return k;
+    if (p.account.empty()) {
+        if (others)
+            UE_LOGW("peer_identity: the mod folder's key file (%ls) belongs to another account and this "
+                    "account's own key file cannot be named", p.oldFile.c_str());
+        return k;
+    }
+    if (others)
+        UE_LOGI("peer_identity: the mod folder's key file (%ls) belongs to another account on this PC -- "
+                "looking for this account's own key beside it", p.oldFile.c_str());
+    const KeyRead own = ReadKeyFile(p.account, machine, priv);
+    if (own.result != ReadResult::Missing) return OldKey{own, p.account};
+    // No key of this account at the old place: another account's file is none of ours.
+    k.read.result = ReadResult::Missing;
+    return k;
+}
+
+const char* Why(ReadResult r) {
+    switch (r) {
+    case ReadResult::Denied:     return "this account may not open it";
+    case ReadResult::Unreadable: return "it could not be read";
+    case ReadResult::Unjudged:   return "its seal cannot be judged";
+    case ReadResult::Foreign:    return "a key from another machine";
+    case ReadResult::Damaged:    return "no readable key";
+    case ReadResult::Loaded:
+    case ReadResult::Missing:    break;
+    }
+    return "";
+}
+
+// A key for this session only: nothing is written.
+void SessionOnly(uint8_t priv[kPrivKeyBytes], Resolved& r) {
+    r.outcome = Outcome::Temporary;
+    r.keyed = peer_identity::RandomBytes(priv, kPrivKeyBytes);
+}
+
+void Locked(const std::wstring& path, const KeyRead& read, uint8_t priv[kPrivKeyBytes], Resolved& r) {
+    UE_LOGW("peer_identity: the key file %ls: %s (error %lu) -- a TEMPORARY identity for this session, "
+            "the file left untouched: your stored inventory will be found again once it reads",
+            path.c_str(), Why(read.result), read.error);
+    SessionOnly(priv, r);
+}
+
+// A new key, sealed at the new place; plain at the old one when the seal cannot be made, which lasts
+// until the old folder is emptied, and the next load that can seal moves it. False: a create-only write
+// found a file there.
+bool Mint(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes], Resolved& r) {
+    r.keyed = peer_identity::RandomBytes(priv, kPrivKeyBytes);
+    if (!r.keyed) return true;
+    r.outcome = Outcome::Minted;
+    unsigned long err = ERROR_ENCRYPTION_FAILED;
+    if (identity_crypto::BindingValue(machine) != "none") {
+        r.at = p.newFile;
+        if (WriteKeyFile(r.at, priv, machine, &err, coop::atomic_file::Mode::CreateOnly)) return true;
+    }
+    if (err == ERROR_ENCRYPTION_FAILED) {
+        r.at = p.oldFile;
+        if (WriteKeyFile(r.at, priv, std::string(), &err, coop::atomic_file::Mode::CreateOnly)) return true;
+    }
+    // MTA refuses to start when its server-id.keys cannot be read or created
+    // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:758-762); a client of a
+    // single-player game still plays, on a key that does not outlast the session.
+    r.outcome = Outcome::Unsaved;
+    r.error = err;
+    return err != ERROR_ALREADY_EXISTS && err != ERROR_FILE_EXISTS;
+}
+
+// The old place's key to the new one: written, read back and compared, and only then the old file is
+// deleted. Anything short of that leaves the old file and uses its key. False: another writer's file is
+// already at the new place.
+bool Move(const Places& p, const OldKey& old, const std::string& machine, const uint8_t priv[kPrivKeyBytes],
+          Resolved& r) {
+    unsigned long err = ERROR_ENCRYPTION_FAILED;
+    r.outcome = Outcome::Loaded;
+    if (identity_crypto::BindingValue(machine) != "none" &&
+        WriteKeyFile(p.newFile, priv, machine, &err, coop::atomic_file::Mode::CreateOnly)) {
+        uint8_t back[kPrivKeyBytes]{};
+        const bool same = ReadKeyFile(p.newFile, machine, back).result == ReadResult::Loaded &&
+                          std::memcmp(back, priv, kPrivKeyBytes) == 0;
+        ::SecureZeroMemory(back, sizeof(back));
+        if (same) {
+            r.at = p.newFile;
+            if (::DeleteFileW(old.path.c_str()))
+                UE_LOGI("identity: moved the key from %ls to %ls", FolderOf(old.path).c_str(),
+                        FolderOf(p.newFile).c_str());
+            else
+                UE_LOGW("identity: the key is now in %ls, but its old file %ls could not be removed (error "
+                        "%lu)", FolderOf(p.newFile).c_str(), old.path.c_str(), ::GetLastError());
+            return true;
+        }
+    } else if (err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS) {
+        return false;
+    }
+    UE_LOGW("identity: the key in %ls could not be moved to %ls (error %lu) -- it is used where it is, "
+            "nothing deleted", old.path.c_str(), p.newFile.c_str(), err);
+    r.at = old.path;
+    return true;
+}
+
+// One pass over the two places (identity_key_file.h Resolve has the order). False: a create-only write
+// lost, and the places are to be read again.
+bool Once(const Places& p, const std::string& machine, uint8_t priv[kPrivKeyBytes], Resolved& r) {
+    if (p.newFile.empty()) {
+        const OldKey old = ReadOld(p, machine, priv);
+        if (old.read.result == ReadResult::Loaded) {
+            r.outcome = Outcome::Loaded;
+            r.at = old.path;
+        } else {
+            UE_LOGW("peer_identity: there is no player data folder to use and no key to read in the mod's "
+                    "folder -- a TEMPORARY identity for this session, nothing written");
+            SessionOnly(priv, r);
+        }
+        return true;
+    }
+    const std::string bound = identity_crypto::BindingValue(machine);
+    const KeyRead now = ReadKeyFile(p.newFile, machine, priv);
+    switch (now.result) {
+    case ReadResult::Loaded:
+        r.outcome = Outcome::Loaded;
+        r.at = p.newFile;
+        if (bound != "none" && (!now.sealed || now.bound != bound)) {
+            unsigned long err = 0;
+            if (WriteKeyFile(p.newFile, priv, machine, &err, coop::atomic_file::Mode::Replace))
+                UE_LOGI("identity: sealed the key in %ls to this machine", p.newFile.c_str());
+            else
+                UE_LOGW("identity: could not seal the key in %ls to this machine (error %lu) -- it is used "
+                        "as it is", p.newFile.c_str(), err);
+        }
+        return true;
+    case ReadResult::Denied:
+    case ReadResult::Unreadable:
+    case ReadResult::Unjudged:
+        Locked(p.newFile, now, priv, r);
+        return true;
+    case ReadResult::Foreign:
+    case ReadResult::Damaged: {
+        // Never written over: set aside by name. A failed set-aside ends temporary, since a second key
+        // beside the first is never made.
+        unsigned long err = 0;
+        const std::wstring aside = SetAside(p.newFile, &err);
+        if (aside.empty()) {
+            UE_LOGW("identity: %ls holds %s and could not be set aside (error %lu) -- a TEMPORARY identity "
+                    "for this session, the file left untouched", p.newFile.c_str(), Why(now.result), err);
+            SessionOnly(priv, r);
+            return true;
+        }
+        UE_LOGW("identity: %ls held %s -- set aside as %ls", p.newFile.c_str(), Why(now.result),
+                aside.c_str());
+        break;
+    }
+    case ReadResult::Missing:
+        break;
+    }
+    if (p.same) return Mint(p, machine, priv, r);
+    if (p.oldFile.empty()) {
+        UE_LOGW("peer_identity: the mod has no folder this session (see the paths line above), so a key "
+                "there cannot be ruled out -- a TEMPORARY identity, nothing is written");
+        SessionOnly(priv, r);
+        return true;
+    }
+    const OldKey old = ReadOld(p, machine, priv);
+    switch (old.read.result) {
+    case ReadResult::Loaded:
+        return Move(p, old, machine, priv, r);
+    case ReadResult::Denied:
+    case ReadResult::Unreadable:
+    case ReadResult::Unjudged:
+        // [dev] the drill's red arm: a key that cannot be read counted as none.
+        if (coop::config::ResolveFlag(::coop::config_registry::rows::keepid_mint_on_locked)) break;
+        Locked(old.path, old.read, priv, r);
+        return true;
+    case ReadResult::Foreign:
+    case ReadResult::Damaged:
+        UE_LOGW("identity: %ls holds %s -- left as it is, a new identity is made", old.path.c_str(),
+                Why(old.read.result));
+        break;
+    case ReadResult::Missing:
+        break;
+    }
+    return Mint(p, machine, priv, r);
+}
+
 }  // namespace
 
 KeyText::~KeyText() { ::SecureZeroMemory(priv, sizeof(priv)); }
-
-Found::~Found() { Wipe(machineGuid); }
 
 std::wstring KeyFilePath() {
     const std::wstring dir = ue_wrap::paths::ModDataDir();
@@ -324,172 +527,54 @@ bool WriteKeyFile(const std::wstring& path, const uint8_t priv[kPrivKeyBytes], c
     return r.ok();
 }
 
-Found Find(uint8_t priv[kPrivKeyBytes]) {
+Resolved Resolve(uint8_t priv[kPrivKeyBytes], const std::wstring& dataDir) {
     NoteLegacy();
-    Found f;
-    f.machineGuid = ReadMachineGuid();
-    const std::string bindValue = identity_crypto::BindingValue(f.machineGuid);
-    if (bindValue == "none")
-        UE_LOGW("identity: this machine's id (MachineGuid) could not be read -- plain keys are used and "
-                "written unsealed, and a sealed one is left as it is until it reads");
-    const std::wstring keyPath = KeyFilePath();
-    if (keyPath.empty()) {
-        UE_LOGW("peer_identity: the mod has no data folder this session (see the paths line above) -- "
-                "a TEMPORARY identity, nothing is written");
-        f.minted = true;
-        f.temporary = true;
-        return f;
+    std::string machine = ReadMachineGuid();
+    if (identity_crypto::BindingValue(machine) == "none")
+        UE_LOGW("identity: this machine's id (MachineGuid) could not be read -- plain keys are used, and a "
+                "sealed one is left as it is until it reads");
+    Places p;
+    if (!dataDir.empty()) p.newFile = dataDir + L"\\" + KeyFileName();
+    p.oldFile = KeyFilePath();
+    p.account = AccountKeyFilePath();
+    const std::wstring modDir = ue_wrap::paths::ModDataDir();
+    std::error_code ec;
+    p.same = !dataDir.empty() && !modDir.empty() && std::filesystem::equivalent(dataDir, modDir, ec);
+    Resolved r;
+    // A create-only write that lost reads again from the top, once: what the other writer left is used.
+    if (!Once(p, machine, priv, r)) {
+        r = Resolved{};
+        Once(p, machine, priv, r);
     }
-    const std::wstring account = AccountKeyFilePath();
-    KeyRead read;
-    auto temporary = [&](const std::wstring& path) {
-        UE_LOGW("peer_identity: could not read the key file %ls (%s, error %lu) -- a TEMPORARY identity "
-                "for this session, the file left untouched: your stored inventory will be found again "
-                "once it reads", path.c_str(),
-                read.result == ReadResult::Unjudged ? "its seal cannot be judged" : "it could not be opened",
-                read.error);
-        f.minted = true;
-        f.temporary = true;
-    };
-    auto loaded = [&](const std::wstring& path) {
-        f.loadedFrom = path;
-        f.rebind = bindValue != "none" && read.bound != bindValue;
-    };
-    // A file that holds no key of this PC is set aside by name, never written over, and a new key goes to
-    // `mintTarget`. A failed set-aside ends temporary: a second key beside the first is never made.
-    auto setAside = [&](const std::wstring& path, const std::wstring& mintTarget) {
-        const char* what = read.result == ReadResult::Foreign ? "a key from another machine"
-                                                              : "a file that is not a readable key";
-        unsigned long err = 0;
-        const std::wstring aside = SetAside(path, &err);
-        f.minted = true;
-        if (aside.empty()) {
-            UE_LOGW("identity: %s is in %ls but could not be set aside (error %lu) -- a TEMPORARY "
-                    "identity for this session, the file left untouched", what, path.c_str(), err);
-            f.temporary = true;
-            return;
-        }
-        UE_LOGW("identity: %s was set aside as %ls -- a new identity is made here", what, aside.c_str());
-        f.target = mintTarget;
-    };
-    // This account's own file: used when it loads; one that cannot be read ends temporary with nothing
-    // written (never mint over a durable key a transient error hid); a missing one gives way to a new key
-    // written to `mintTarget`.
-    auto readAccountKey = [&](const std::wstring& mintTarget) {
-        read = ReadKeyFile(account, f.machineGuid, priv);
-        switch (read.result) {
-        case ReadResult::Loaded:
-            loaded(account);
-            break;
-        case ReadResult::Foreign:
-        case ReadResult::Damaged:
-            setAside(account, mintTarget);
-            break;
-        case ReadResult::Unreadable:
-        case ReadResult::Denied:
-        case ReadResult::Unjudged:
-            temporary(account);
-            break;
-        case ReadResult::Missing:
-            f.minted = true;
-            f.target = mintTarget;
-            break;
-        }
-    };
-    read = ReadKeyFile(keyPath, f.machineGuid, priv);
-    switch (read.result) {
-    case ReadResult::Loaded:
-        loaded(keyPath);
-        break;
-    case ReadResult::Foreign:
-    case ReadResult::Damaged:
-        setAside(keyPath, keyPath);
-        break;
-    case ReadResult::Denied:
-        // Another account's file: this account keeps its own key beside it.
-        if (account.empty()) {
-            UE_LOGW("peer_identity: the mod folder's key file (%ls) belongs to another account and "
-                    "this account's own key file cannot be named -- a TEMPORARY identity for this "
-                    "session", keyPath.c_str());
-            f.minted = true;
-            f.temporary = true;
-            break;
-        }
-        UE_LOGI("peer_identity: the mod folder's key file (%ls) belongs to another account on this "
-                "PC -- using this account's own key beside it (%ls)",
-                keyPath.c_str(), account.c_str());
-        readAccountKey(account);
-        break;
-    case ReadResult::Unreadable:
-    case ReadResult::Unjudged:
-        temporary(keyPath);
-        break;
-    case ReadResult::Missing:
-        // No folder key: an account whose owner deleted it keeps the identity it already has.
-        readAccountKey(keyPath);
-        break;
-    }
-    return f;
+    // Re-applied at every load, so a file an older build wrote, or one copied here from another PC, is
+    // tightened at the next boot.
+    if (r.outcome == Outcome::Loaded || r.outcome == Outcome::Minted) ApplyKeyFileAcl(r.at);
+    Wipe(machine);
+    return r;
 }
 
-void Conclude(const Found& f, const uint8_t priv[kPrivKeyBytes], const std::string& guid,
-              const std::string& dial) {
-    if (f.minted && f.temporary) {
-        // The read said why; this names the identity the session runs on, with the dial half a
-        // joiner would need, so the host's log is complete even on the bad day.
-        UE_LOGW("peer_identity: TEMPORARY identity %s for this session (the key file could "
-                "not be read, see above) -- dial=%s", guid.c_str(), dial.c_str());
-    } else if (f.minted) {
-        unsigned long err = 0;
-        bool written = !f.target.empty() && WriteKeyFile(f.target, priv, f.machineGuid, &err,
-                                                         coop::atomic_file::Mode::CreateOnly);
-        // A seal that cannot be made leaves the key plain: an identity that lasts is the better outcome.
-        if (!written && err == ERROR_ENCRYPTION_FAILED)
-            written = WriteKeyFile(f.target, priv, std::string(), &err, coop::atomic_file::Mode::CreateOnly);
-        if (written) {
-            ApplyKeyFileAcl(f.target);
-            UE_LOGI("identity: minted %s in %ls -- dial=%s", guid.c_str(),
-                    FolderOf(f.target).c_str(), dial.c_str());
-        } else {
-            // Same shape as the retired player_guid's unreadable-ini path: the session still
-            // works, the identity just does not survive a restart, and saying so is the
-            // difference between a puzzle and a known state. MTA refuses to start when its
-            // server-id.keys cannot be read or created
-            // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:758-762); a client of a
-            // single-player game still plays, on a temporary identity.
-            if (!f.target.empty() && (err == ERROR_ALREADY_EXISTS || err == ERROR_FILE_EXISTS)) {
-                // The create-only write found the file: the one failure that is a race, not a
-                // folder that refuses a write.
-                UE_LOGW("peer_identity: minted identity %s but another copy of the game minted "
-                        "the key first (%ls); this session runs on a TEMPORARY identity, the next "
-                        "launch loads that key", guid.c_str(), f.target.c_str());
-            } else {
-                UE_LOGW("peer_identity: minted identity %s but could NOT write %ls (error %lu) "
-                        "-- this identity is TEMPORARY and your stored inventory will not be "
-                        "found again next launch", guid.c_str(),
-                        f.target.empty() ? L"the key file (no folder resolved)" : f.target.c_str(),
-                        err);
-            }
-        }
-    } else {
-        if (f.rebind) {
-            // The file said `none` (written while this machine's id could not be read) and the id
-            // reads now: the same key is written back sealed to it. A failure leaves the file as it
-            // was and the key in use.
-            unsigned long err = 0;
-            if (WriteKeyFile(f.loadedFrom, priv, f.machineGuid, &err, coop::atomic_file::Mode::Replace))
-                UE_LOGI("identity: sealed the key in %ls to this machine", f.loadedFrom.c_str());
-            else
-                UE_LOGW("identity: could not seal the key in %ls to this machine (error %lu) -- it "
-                        "is used as it is", f.loadedFrom.c_str(), err);
-        }
-        // Re-applied at every load, so a file an older build wrote, or one copied here from
-        // another PC, is tightened at the next boot.
-        ApplyKeyFileAcl(f.loadedFrom);
-        // The `dial=` half is the value a joiner needs when there is no master in the loop
-        // (net.host_identity), so it is printed on the ordinary path and not only on the mint.
-        UE_LOGI("identity: loaded %s from %ls -- dial=%s", guid.c_str(),
-                FolderOf(f.loadedFrom).c_str(), dial.c_str());
+void Report(const Resolved& found, const std::string& guid, const std::string& dial) {
+    // The `dial=` half is the value a joiner needs when there is no master in the loop
+    // (net.host_identity), so it is printed on every ending, the ordinary one included.
+    switch (found.outcome) {
+    case Outcome::Loaded:
+        UE_LOGI("identity: loaded %s from %ls -- dial=%s", guid.c_str(), FolderOf(found.at).c_str(),
+                dial.c_str());
+        break;
+    case Outcome::Minted:
+        UE_LOGI("identity: minted %s in %ls -- dial=%s", guid.c_str(), FolderOf(found.at).c_str(),
+                dial.c_str());
+        break;
+    case Outcome::Unsaved:
+        UE_LOGW("peer_identity: minted identity %s but could NOT write %ls (error %lu) -- this identity is "
+                "TEMPORARY and your stored inventory will not be found again next launch -- dial=%s",
+                guid.c_str(), found.at.empty() ? L"the key file (no folder resolved)" : found.at.c_str(),
+                found.error, dial.c_str());
+        break;
+    case Outcome::Temporary:
+        UE_LOGW("peer_identity: TEMPORARY identity %s for this session (the key file could not be read, "
+                "see above) -- dial=%s", guid.c_str(), dial.c_str());
+        break;
     }
 }
 

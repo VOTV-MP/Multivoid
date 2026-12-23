@@ -9,8 +9,10 @@
 
 #include "coop/build_trust/build_trust.h"
 #include "coop/net/join_wire.h"
+#include "coop/net/peer_identity.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player_data/player_data_dir.h"
 #include "coop/version.h"
 
 #include <charconv>
@@ -196,6 +198,13 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (parsed == 2) return 2;
+
+    // A session starts on a loaded identity. There is no game to name a player data folder.
+    coop::player_data::Publish(std::string(), std::wstring());
+    if (!coop::net::peer_identity::Load(nullptr)) {
+        std::printf("loadpeer %d: no identity\n", a.index);
+        return 1;
+    }
 
     coop::net::Session session;
     coop::net::Config cfg;

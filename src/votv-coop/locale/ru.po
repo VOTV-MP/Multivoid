@@ -3659,8 +3659,8 @@ msgid "This event can wreck a save, so only a Ctrl combination can be bound to i
 msgstr "Это событие может испортить сохранение, поэтому ему можно назначить только сочетание с Ctrl."
 
 #: src/coop/net/end_reason.cpp
-msgid "This game has the same player identity as the host, so it cannot join as another player. Two games started from one folder share an identity, and so does a copied Multivoid folder. To join, start the second game from a folder of its own with Multivoid freshly installed."
-msgstr "У этой игры та же личность игрока, что и у хоста, поэтому она не может войти как другой игрок. Две игры, запущенные из одной папки, — это один игрок; скопированная папка Multivoid — тоже. Чтобы войти, запустите вторую игру из отдельной папки, куда Multivoid установлен заново."
+msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
+msgstr "У этой игры та же личность игрока, что и у хоста, поэтому она не может войти как другой игрок. Одна учётная запись Windows — это один игрок: у всех игр, запущенных в ней, одна личность, из какой бы папки они ни запускались. Чтобы войти, играйте во вторую игру под другой учётной записью Windows."
 
 #: src/coop/net/end_reason.cpp
 msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
@@ -4385,6 +4385,10 @@ msgstr "Ваше имя"
 #: src/coop/custom_picture/custom_picture_names.cpp
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
+
+#: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, the file multivoid_identity.key in the game's SaveGames\\multivoid folder cannot be opened by this Windows account."
+msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, файл multivoid_identity.key в папке SaveGames\\multivoid игры не открывается этой учётной записью Windows."
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Your saved keybinds are off: the game's own key list could not be read."

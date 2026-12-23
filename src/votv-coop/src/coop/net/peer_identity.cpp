@@ -9,6 +9,7 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/player_data/player_data_dir.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -25,6 +26,7 @@
 #include <windows.h>
 #include <bcrypt.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -54,7 +56,8 @@ uint8_t     g_priv[kPrivKeyBytes]{};
 std::string g_guid;
 std::mutex  g_guidMu;  // takes Load()'s write and LocalGuid()'s read
 std::string g_identityString;
-bool        g_loaded = false;
+bool        g_keyUnread = false;          // written before g_loaded is set
+std::atomic<bool> g_loaded{false};
 
 using identity_crypto::FromHex;
 using identity_crypto::KeyFileAcl;
@@ -81,15 +84,20 @@ bool RandomBytes(void* out, size_t len) {
     return st == 0;  // STATUS_SUCCESS
 }
 
-bool Load() {
-    if (g_loaded) return true;
+bool Load(bool (*stopping)()) {
+    if (g_loaded.load(std::memory_order_acquire)) return true;
+    // The player data folder is the engine's answer, published by the game thread at boot; waited for
+    // before any lock is taken. A folder that cannot be used leaves `dataDir` empty.
+    std::wstring dataDir;
+    while (coop::player_data::Root(dataDir) == coop::player_data::State::Unknown) {
+        if (stopping && stopping()) return false;
+        ::Sleep(50);
+    }
     // Where the seed comes from (or where a new one goes) is the key file's; what it means is ours.
-    const identity_key_file::Found found = identity_key_file::Find(g_priv);
-    if (found.minted) {
-        if (!RandomBytes(g_priv, kPrivKeyBytes)) {
-            UE_LOGE("peer_identity: BCryptGenRandom failed -- no identity can be established");
-            return false;
-        }
+    const identity_key_file::Resolved found = identity_key_file::Resolve(g_priv, dataDir);
+    if (!found.keyed) {
+        UE_LOGE("peer_identity: BCryptGenRandom failed -- no identity can be established");
+        return false;
     }
     ed25519_publickey(g_priv, g_pub.data());
     {
@@ -107,17 +115,26 @@ bool Load() {
     // the format is fixed at `steamnetworkingsockets_shared.cpp:234-247` and ParseString
     // round-trips it at `:335-357`.
     g_identityString = FingerprintOf(g_pub);
-    identity_key_file::Conclude(found, g_priv, g_guid, g_identityString);
-    g_loaded = true;
+    identity_key_file::Report(found, g_guid, g_identityString);
+    g_keyUnread = found.outcome == identity_key_file::Outcome::Temporary;
+    g_loaded.store(true, std::memory_order_release);  // publishes g_pub and g_identityString
     return true;
 }
 
-const PubKey& LocalPublicKey() { return g_pub; }
+bool LocalKeyUnread() { return g_loaded.load(std::memory_order_acquire) && g_keyUnread; }
+
+const PubKey& LocalPublicKey() {
+    static const PubKey kNone{};
+    return g_loaded.load(std::memory_order_acquire) ? g_pub : kNone;
+}
 std::string LocalGuid() {
     std::lock_guard<std::mutex> lk(g_guidMu);
     return g_guid;
 }
-const std::string& LocalIdentityString() { return g_identityString; }
+const std::string& LocalIdentityString() {
+    static const std::string kNone;
+    return g_loaded.load(std::memory_order_acquire) ? g_identityString : kNone;
+}
 
 bool PublicKeyFromIdentityString(const std::string& identity, PubKey& out) {
     // The prefix is checked rather than skipped: `<64 hex>` on its own is not an
@@ -143,7 +160,10 @@ std::string GuidForPublicKey(const PubKey& pub) {
 
 bool InstallInto(ISteamNetworkingSockets* sockets) {
     if (!sockets) return false;
-    if (!g_loaded && !Load()) return false;
+    if (!g_loaded.load(std::memory_order_acquire)) {
+        UE_LOGW("peer_identity: the identity is not loaded -- no session starts without it");
+        return false;
+    }
     // WHY THIS IS A ResetIdentity AND NOT A SetCertificate. `SetCertificate` on a SELF-ISSUED
     // UNSIGNED cert cannot work: `CertStore_CheckCert` returns at its first line for a cert with
     // no CA signature (`steamnetworkingsockets_certstore.cpp:603`, "No signature") and never
@@ -248,7 +268,7 @@ static bool RunSelftestBody() {
     // identity bytes a receiver would read off a connection, and refuse both a flipped signature
     // and a different signer's key. That last one is the attack: GNS binds a cert's identity to
     // nothing, so a peer CAN claim a victim's key -- and this is the check that refuses it.
-    if (g_loaded) {
+    if (g_loaded.load(std::memory_order_acquire)) {
         static const uint8_t kBlob[] = "multivoid-peer-identity-selftest";
         const Sig sig = SignBlob(kBlob, sizeof(kBlob) - 1);
         check(VerifyBlob(g_pub, kBlob, sizeof(kBlob) - 1, sig),

@@ -146,6 +146,9 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
   version.
 - Manual: overwrite the `Mods\Multivoid` folder with the new zip's `mod\`
   contents.
+- Your player key is not in the mod's folder, so an update or a reinstall leaves
+  it (see [Your player key](#your-player-key)). Your settings, your hosted
+  server's folder and your players' saved inventories are in the mod's folder.
 - Host and joiners must run the **same build** — the game refuses a mismatched
   join with a popup telling you which side is older.
 
@@ -177,21 +180,31 @@ one (your translations), the skin-pak folder
 one, the files `multivoid.ini`, `multivoid.ini.example`, `multivoid-players.txt`,
 `multivoid_thanks.txt`, `multivoid-banlist.txt` and the folders `multivoid_servers` and
 `coop_players` (this build does not read them; the log names each once), and a folder
-`%LOCALAPPDATA%\Multivoid` (this build does not read it). Your identity is a separate
-file in the mod's own folder, `Mods\Multivoid\multivoid_identity.key` (under a mod manager, the
-same folder inside the manager's profile), which only your Windows account can
-read (another account on the same PC that cannot read it keeps its own key beside it
-(if it may write that folder; otherwise each launch runs on a temporary identity and the
-log says so), as `multivoid_identity_<a code for that account>.key`). The file also records
-the PC it was made on: a copy placed on another PC, or in a game folder copied there, is set
-aside there (renamed `multivoid_identity.key.foreign-<time>`) and that PC makes a new identity,
-so an identity cannot be shared by copying files. If another program is holding that
-file when the game starts, that launch runs on a temporary identity and the log says so;
-nothing is written over the file and your inventory is back the next launch. Leave it unless
-you want a new identity: deleting it (and a `multivoid_identity_<code>.key` of yours beside
-it, if any) orphans the inventory hosts stored for you, and so does deleting the
-`Mods\Multivoid` folder, which holds it. A `multivoid_identity.key` left beside the executable
-by an earlier build is read no more (the log names it once); you can delete it.
+`%LOCALAPPDATA%\Multivoid` (this build does not read it). Your player key stays after all of
+this: it is in the game's saves folder, see below.
+
+## Your player key
+
+Your identity is one key file, `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid\multivoid_identity.key`:
+in the game's saves folder, outside the mod's. Updating, reinstalling and uninstalling the mod leave
+it, and only your Windows account can read it. To remove it, delete that `multivoid` folder: a later
+install then makes a new identity, and hosts no longer give you your inventory back. `[?]` (This
+section is not yet proven through a mod manager's update in a running game.)
+
+- The file is sealed to the Windows install that made it. A copy sent or carried to another PC gives
+  nobody your identity: it is set aside there (renamed `multivoid_identity.key.foreign-<time>`) and
+  that PC makes a new one. Reinstalling Windows, a new PC or a new Wine prefix does the same. The
+  seal does not stop a program already running on this PC as you.
+- One Windows account is one player: two installs on one account share the key, and the first one
+  started brings its own along. A second account is a second player.
+- The first start moves a key an earlier build left in `Mods\Multivoid` there and removes the old
+  file.
+- Deleting the saves folder, or pasting another one over it, loses the key with it.
+- A file that is not a readable key is set aside the same way and a new one made. If the file cannot
+  be opened when the game starts (another program holds it), that run uses a temporary identity, the
+  menu says so, and nothing is written over the file.
+- A `multivoid_identity.key` left beside the executable by an early build is read no more (the log
+  names it once); you can delete it.
 
 ## Troubleshooting
 

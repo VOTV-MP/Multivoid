@@ -57,6 +57,7 @@
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
+#include "coop/player_data/player_data_dir.h"  // Publish: the folder the identity's load waits for
 #include "coop/net/announce_facts.h"       // the facts the host tells the master, wired at boot
 #include "coop/net/player_limit.h"         // the host's player-limit row, mirrored for the net thread
 #include "coop/player/local_body.h"         // SetInitialSkin
@@ -95,6 +96,7 @@
 #include "coop/session/session_ended.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/settings_opener.h"
+#include "ui/identity_notice.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/event_binds.h"
 #include "ui/mod_keys.h"
@@ -219,10 +221,13 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The durable player identity: an Ed25519 keypair whose public key is the network identity and
     // whose 32-character guid (the key of the host-side inventory) is derived from it, replacing an
     // ini value the peer chose for itself and every host believed (coop/net/peer_identity.h).
-    // Loaded at boot, so a failure is visible before any session.
-    if (!coop::net::peer_identity::Load()) {
+    // Loaded at boot, so a failure is visible before any session. It waits for the player data folder, which the
+    // game thread publishes.
+    if (!coop::net::peer_identity::Load(&coop::shutdown::IsShuttingDown)) {
         UE_LOGE("harness: no durable identity could be established -- coop sessions "
                 "will refuse to start (see the peer_identity log line above)");
+    } else if (coop::net::peer_identity::LocalKeyUnread()) {
+        ui::identity_notice::Tell();
     }
     // The persisted body skin; local_body owns it and the Join reads it from there.
     coop::local_body::SetInitialSkin(cfg::ReadPlayerSkin());
@@ -596,8 +601,10 @@ void Start() {
     coop::join_window_baseline::Install(&session_runtime::Session());
     // The SaveGames directory the engine names is asked once, on the game thread, and every other thread (the bulk worker that
     // stages a received save, the session-start backup) reads the kept answer; the sweep is posted behind that ask.
+    // The player data folder is published from that answer, and the identity's load waits for it.
     ue_wrap::game_thread::Post([] {
-        ue_wrap::save_browser::SaveGamesDir();
+        coop::player_data::Publish(cfg::ResolveString(coop::config_registry::rows::player_data_dir),
+                                   ue_wrap::save_browser::SaveGamesDir());
         coop::save_transfer::CleanupStaleSlotsAtBoot();
     });
     // The roster reads this session.

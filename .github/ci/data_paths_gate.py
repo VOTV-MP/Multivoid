@@ -2,10 +2,11 @@
 """data_paths_gate -- the mod's own data is built from its own folder, never from the exe's.
 
 Everything the mod keeps for itself (the ini, the server profile, the player profiles, the seen list,
-the thanks cache, the identity key) lives in `ue_wrap::paths::ModDataDir()`, so a copied game folder
-carries none of it and a manager's reinstall starts clean. `ue_wrap::paths::ExeDir()` is the game
-exe's folder: it stays the home of the logs, the reports, the dumps and what a player authors (a
-translator's `.po` files). A data builder written against `ExeDir()` again would put a file back
+the thanks cache) lives in `ue_wrap::paths::ModDataDir()`, so a copied game folder carries none of it
+and a manager's reinstall starts clean. The player key alone outlives the mod's folder: it is in
+`multivoid` in the game's SaveGames (coop/player_data), sealed to the PC.
+`ue_wrap::paths::ExeDir()` is the game exe's folder: it stays the home of the logs, the reports, the
+dumps and what a player authors (a translator's `.po` files). A data builder written against `ExeDir()` again would put a file back
 beside the exe, where a copy of the game folder carries it and a reinstall misses it. This gate holds,
 over `src/votv-coop/src` (comments and string literals set aside):
 

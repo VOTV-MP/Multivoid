@@ -2,8 +2,8 @@
 // diagnostics beside the exe.
 //
 // The mod's data (multivoid.ini + .example, multivoid_servers/, coop_players/, multivoid-players.txt,
-// multivoid_thanks.txt, the identity key) lives in the mod's own data folder, ModDataDir(), so a
-// copied game folder carries none of it and a manager's reinstall starts it clean. What stays
+// multivoid_thanks.txt) lives in ModDataDir(), so a copied game folder carries none of it and a manager's
+// reinstall starts it clean; the player key alone is in SaveGames (coop/player_data). What stays
 // beside the GAME EXE (ExeDir(), ...\VotV\Binaries\Win64) is a diagnostic or a file a player
 // authors: multivoid.log, multivoid-loaded.txt, multivoid-compat-report.txt, coop-screenshots/,
 // multivoid_reports/, multivoid_locale/. .github/ci/data_paths_gate.py holds the split.

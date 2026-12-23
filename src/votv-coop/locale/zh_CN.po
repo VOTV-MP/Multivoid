@@ -4338,7 +4338,7 @@ msgid "This event can wreck a save, so only a Ctrl combination can be bound to i
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
 #: src/coop/net/end_reason.cpp
-msgid "This game has the same player identity as the host, so it cannot join as another player. Two games started from one folder share an identity, and so does a copied Multivoid folder. To join, start the second game from a folder of its own with Multivoid freshly installed."
+msgid "This game has the same player identity as the host, so it cannot join as another player. One Windows account is one player: every game started on it has the same identity, whichever folder it is in. To join, play the second game on a second Windows account."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -5228,6 +5228,10 @@ msgstr "你的名字"
 #, fuzzy
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
+
+#: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, the file multivoid_identity.key in the game's SaveGames\\multivoid folder cannot be opened by this Windows account."
+msgstr ""
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 #, fuzzy

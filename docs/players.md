@@ -416,11 +416,11 @@ profiles are keyed by the file the world is in: they stand under `coop_players/<
 mod's own folder (`Mods\Multivoid`), and one world is written under more than one name: a quicksave writes a new subsave file,
 and a plain save made after loading a subsave writes the main slot, so a save to another slot
 first copies the whole set beside that file. A profile reaches the host up to a second after the
-pickup it reports, so a save inside that second holds a profile one pickup behind its world. That identity is
-a key file in the mod's own folder, bound to the machine it was made on, under a private access list that admits only the
-account that made it (`coop/net/peer_identity`; [install.md](install.md) says where and
-what a second account on the same PC gets). The world-side effect of a pickup or a drop is
-on the props lane.
+pickup it reports, so a save inside that second holds a profile one pickup behind its world. That identity is a key in the
+game's `SaveGames\multivoid`, sealed to the Windows install: a sent folder is useless on another PC (a program already
+running on this one is not stopped), and one account is one player, two installs included, the first one started bringing
+its key `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a
+drop is on the props lane.
 
 With the host's rule `net.hunger_shared` (Slower hunger in larger groups; off by default) each player's hunger runs at
 players^-0.44 of the game's rate, 74% for two and 54% for four, written on each peer's own player through the game's own

@@ -3,9 +3,9 @@
 // session with no data folder.
 //
 // The mod's data (the ini, the server profile, the player profiles, the seen list, the thanks
-// cache, the identity key) lives in ue_wrap::paths::ModDataDir(). A file of the same name beside
-// the exe is read by nothing now and is the player's: this module reads, moves and deletes none of
-// it, and says once per name that it is being ignored and where the data lives instead. It goes,
+// cache) lives in ue_wrap::paths::ModDataDir(), the player key beside the game's saves. A file of
+// the same name beside the exe is read by nothing now and is the player's: this module reads, moves
+// and deletes none of it, and says once per name that it is being ignored and where the data lives. It goes,
 // with its callers and ue_wrap::paths::ExistsBesideExe, two releases after the move ships.
 
 #pragma once

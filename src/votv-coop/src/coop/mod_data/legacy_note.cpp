@@ -56,8 +56,8 @@ void Once(LegacyFile file, const wchar_t* name) {
     if (!ue_wrap::paths::ExistsBesideExe(name, &path)) return;
     if (!Claim(file, h)) return;
     if (file == LegacyFile::IdentityKey) {
-        UE_LOGW("identity: legacy identity beside the exe (%ls) -- ignoring; a new identity is in "
-                "the mod's folder", path.c_str());
+        UE_LOGW("identity: legacy identity beside the exe (%ls) -- ignoring; the player key is kept in "
+                "the game's SaveGames\\multivoid folder", path.c_str());
         return;
     }
     const std::wstring data = ue_wrap::paths::ModDataDir();
