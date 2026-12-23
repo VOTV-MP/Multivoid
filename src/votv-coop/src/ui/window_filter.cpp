@@ -155,7 +155,6 @@ bool TakeChatKey(unsigned msg, uintptr_t wParam, intptr_t lParam) {
 }
 
 bool Body(unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result) {
-    ui::overlay_diag::NoteWndProcMsg(msg);
     ui::overlay_diag::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);
     coop::voice_keys::OnWindowMessage(msg, wParam, lParam);   // before anything takes a message; it takes none

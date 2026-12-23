@@ -1,10 +1,9 @@
 // coop/dev/input_focus_probe.cpp -- DIAGNOSTIC (VOTVCOOP_INPUT_PROBE=1).
 //
-// Three questions about input ownership that only a running game can settle, logged side by
+// Two questions about input ownership that only a running game can settle, logged side by
 // side so one never stands in for another: M1, whether a reflected
 // `UWidget::HasKeyboardFocus()` reports Slate keyboard focus on VOTV's editable widgets; M1b,
-// the cheaper `mainPlayer.activeInterface` secondary; M5, whether the camera spins while one
-// of our surfaces is up. Each is commented at its own site below.
+// the cheaper `mainPlayer.activeInterface` secondary. Each is commented at its own site below.
 //
 // Everything here is read-only and env-gated; nothing is installed when the env is absent.
 
@@ -47,7 +46,6 @@ bool  g_classesResolved = false;
 
 // mainPlayer.activeInterface, resolved by name.
 int32_t g_activeInterfaceOff = -2;
-int32_t g_controlRotationOff = -2;
 
 bool Armed() {
     if (!g_checked) {
@@ -231,29 +229,11 @@ void Sample() {
     std::wstring ifaceName = L"-";
     if (activeIface) ifaceName = R::ClassNameOf(activeIface);
 
-    // M5: control rotation yaw. VOTV calls SetCursorPos ~120x/s and our SetCursorPosDetour no-ops
-    // all of them while capture is active; if mouselook is poll-based (GetCursorPos minus centre)
-    // rather than raw-input, suppressing the recentre feeds the same delta every tick forever. A
-    // poll-based mouselook fed a frozen off-centre pointer drifts monotonically, so the yaw is
-    // logged and a spin is visible rather than inferred; a stationary camera holds one value.
-    float yaw = 0.f, pitch = 0.f;
-    void* pc = R::FindObjectByClass(L"PlayerController");
-    if (pc) {
-        if (g_controlRotationOff == -2)
-            g_controlRotationOff = R::FindPropertyOffset(R::ClassOf(pc), L"ControlRotation");
-        if (g_controlRotationOff >= 0) {
-            const float* rot = reinterpret_cast<const float*>(
-                reinterpret_cast<uint8_t*>(pc) + g_controlRotationOff);
-            pitch = rot[0];
-            yaw = rot[1];
-        }
-    }
-
     UE_LOGI("input_probe: editable ofClass=%d instances=%d focused=%d focusedName=%s outer=%s | "
-            "activeInterface=%p (%s) hasFocusedDesc=%d | ctrlRot pitch=%.2f yaw=%.2f",
+            "activeInterface=%p (%s) hasFocusedDesc=%d",
             total, live, focused, Narrow(focusedName).c_str(), Narrow(focusedOuter).c_str(),
             activeIface, Narrow(ifaceName).c_str(),
-            (int)ifaceHasFocusedDesc, pitch, yaw);
+            (int)ifaceHasFocusedDesc);
 
     FocusRoundTrip();
 }

@@ -32,8 +32,8 @@ Move MoveTo(void* gameWindow, long x, long y) {
     if (x < origin.x + client.left || x >= origin.x + client.right || y < origin.y + client.top || y >= origin.y + client.bottom)
         return Move::OutsideWindow;
     if (!::SetCursorPos(static_cast<int>(x), static_cast<int>(y))) return Move::Refused;
-    // SetCursorPos is silently clamped by a ClipCursor region and swallowed by the overlay's hook while one of its surfaces
-    // captures the mouse, and still answers true: only the cursor itself says where it went.
+    // SetCursorPos is silently clamped by a ClipCursor region and still answers true: only the cursor itself says where it
+    // went.
     long gx = 0, gy = 0;
     return Position(gx, gy) && std::labs(gx - x) <= kReadBackSlackPx && std::labs(gy - y) <= kReadBackSlackPx ? Move::Moved
                                                                                                                 : Move::Refused;

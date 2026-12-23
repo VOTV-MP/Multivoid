@@ -420,7 +420,7 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/server_browser_page`, `ui/host_session_settings`, `ui/host_bar`, `ui/native_screen_rows`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ui/native_row_list`, `ui/native_tabs`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/join_cover`, `ui/end_reason_dialog`, `ui/boot_warning_dialog` |
 | the settings check | `ui/settings_check_dialog` |
-| the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
+| the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | F1 and the Tools window | `ui/menu_key`, the `ui/host_tools/` folder |
 | the object labels | `ui/object_labels`, `coop/dev/object_overlay` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |

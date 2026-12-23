@@ -2,8 +2,7 @@
 //
 // DIAGNOSTIC ONLY, armed by VOTVCOOP_INPUT_PROBE=1. Decides whether a reflected
 // UWidget::HasKeyboardFocus() over the three engine editable-widget classes is a
-// usable "the game owns typed text" predicate (the input-ownership arc), and whether
-// the camera spins while our overlay suppresses VOTV's cursor recentre.
+// usable "the game owns typed text" predicate (the input-ownership arc).
 
 #pragma once
 

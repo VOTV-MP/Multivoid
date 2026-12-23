@@ -3,7 +3,6 @@
 // every frame to OverlayFrame here. The first real present brings ImGui and the RHI backend up
 // (ui/overlay_backend.h). No window is drawn and no input is taken: an ImGui frame is built only for
 // what asks for one, the texture probe and the font selftest (ui/atlas_watch).
-// The diagnostics live in ui/overlay_diag.cpp.
 
 #include "ui/imgui_overlay.h"
 #include "ui/overlay_backend.h"
@@ -12,9 +11,7 @@
 
 #include "coop/session/rig_ready.h"
 #include "ui/atlas_watch.h"
-#include "ui/overlay_diag.h"
 #include "ui/overlay_texture_probe.h"
-#include "ui/overlay_cursor.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
 #include "ui/style.h"
@@ -34,12 +31,6 @@
 namespace ui::imgui_overlay {
 namespace {
 
-// user32!SetCursorPos, detoured to watch the game's recentre writes (ui/overlay_diag, ui/overlay_cursor); every write
-// goes through.
-using SetCursorPosFn = BOOL(WINAPI*)(int, int);
-SetCursorPosFn  g_setCursorPosTrampoline  = nullptr;
-void*           g_setCursorPosTarget = nullptr;
-
 HWND    g_hwnd    = nullptr;
 
 // A pass faulted: the font check no longer asks for frames, or a fault before its verdict would repeat on every present.
@@ -47,12 +38,6 @@ bool    g_passFaulted = false;
 
 std::atomic<bool> g_installed{false};   // hooks installed
 std::atomic<bool> g_imguiReady{false};  // first-present init done (backend live)
-
-BOOL WINAPI SetCursorPosDetour(int x, int y) {
-    ui::overlay_diag::NoteSetCursorPos(x, y);
-    ui::overlay_cursor::NoteGameCursorWrite();
-    return g_setCursorPosTrampoline(x, y);
-}
 
 // First-present bring-up; true once ImGui and the RHI backend are live. On any failure it releases
 // what it acquired this call.
@@ -192,18 +177,6 @@ bool Init() {
     ui::overlay_backend::SetOverlayHooks({&ImguiReady, &OverlayFrame, &BringUpFromSeam, &OverlayDown});
     int seamsArmed = 0, seamsTotal = 0;
     if (!ui::overlay_seams::Install(seamsArmed, seamsTotal)) return false;
-    // Detour user32!SetCursorPos for the diagnostics' watch of the game's writes; non-fatal.
-    if (HMODULE u32 = ::GetModuleHandleW(L"user32.dll")) {
-        g_setCursorPosTarget = reinterpret_cast<void*>(::GetProcAddress(u32, "SetCursorPos"));
-        if (g_setCursorPosTarget &&
-            ue_wrap::hook::Install(g_setCursorPosTarget, &SetCursorPosDetour,
-                                   reinterpret_cast<void**>(&g_setCursorPosTrampoline))) {
-            UE_LOGI("imgui_overlay: SetCursorPos hook installed (@%p)", g_setCursorPosTarget);
-        } else {
-            UE_LOGW("imgui_overlay: could not hook SetCursorPos");
-            g_setCursorPosTarget = nullptr;
-        }
-    }
     // The swapchain-creation timing probe (log only: whether our boot precedes the game's swapchain
     // creation).
     ui::overlay_backend::InstallCreationProbe();

@@ -150,8 +150,7 @@ void Decide(const Reading& r) {
         Finish(Pointing::Rests);
         return;
     }
-    // The write goes through the process's SetCursorPos, which the overlay's detour counts among the game's own cursor writes (its
-    // diagnostics record this one too; no decision reads them). The game's window is the one the input filter holds.
+    // The game's window is the one the input filter holds.
     switch (OC::MoveTo(coop::input::game_window_proc::Hwnd(), static_cast<long>(std::floor(cx)),
                        static_cast<long>(std::floor(cy)))) {
     case OC::Move::Moved:

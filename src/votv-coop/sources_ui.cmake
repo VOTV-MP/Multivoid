@@ -6,7 +6,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/overlay_seams.cpp
     src/ui/overlay_diag.cpp
     src/ui/overlay_hotkeys.cpp
-    src/ui/overlay_cursor.cpp
     src/ui/style.cpp
     src/ui/overlay_backend.cpp
     src/ui/overlay_backend_dx11.cpp
