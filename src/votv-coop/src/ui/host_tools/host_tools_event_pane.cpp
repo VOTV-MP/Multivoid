@@ -238,7 +238,8 @@ void ShowEvent() {
     RK::SetText(g_w.sentence, l10n::T(g_picked->what));
     char when[96] = {};
     if (g_picked->dayZ >= 0)
-        l10n::Fmt(when, sizeof(when), l10n::T("day %1$d, %2$s"), g_picked->dayZ, event_words::EventTimeText(g_picked->time));
+        l10n::Fmt(when, sizeof(when), l10n::T("day %1$d, %2$s"), g_picked->dayZ + 1,
+                  event_words::EventTimeText(g_picked->time));
     RK::SetText(g_w.timeText, g_picked->dayZ >= 0 ? std::string(when) : std::string(event_words::EventTimeText(g_picked->time)));
     const char* const word = g_picked->risk == ET::Risk::Dangerous ? l10n::T("Dangerous")
                              : g_picked->risk == ET::Risk::Caution ? l10n::T("Careful") : l10n::T("Safe");

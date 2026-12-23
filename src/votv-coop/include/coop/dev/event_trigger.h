@@ -72,7 +72,7 @@ struct EventInfo {
     const char* name;       // the FName dispatched (ASCII). For RandomPrank this is the display label only.
     Dispatch    dispatch;   // which engine path fires it
     Category    cat;        // strict category (the menu groups by this)
-    int         dayZ;       // unlock day (time.Z); -1 = story/trigger-only or rep-gated (no DataTable day)
+    int         dayZ;       // unlock day as the save counts it (time.Z, from 0; the game shows a day as this + 1); -1 = story/trigger-only or rep-gated
     const char* time;       // native trigger time-of-day: "HH:MM" anchor / "trigger" (build/story) / "rep-gated" (prank pool)
     const char* what;       // what a player sees when it runs: one sentence, at most 90 characters
     Risk        risk;

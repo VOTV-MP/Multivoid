@@ -34,10 +34,11 @@ std::wstring Wide(const std::string& s) { return coop::text::FromUtf8Lossy(s.dat
 // The one list of this file: a field's change carries the context it was given.
 void OnSearchChanged(void* list) { static_cast<EventList*>(list)->SearchChanged(); }
 
-std::string DayText(int day) {
-    if (day < 0) return l10n::T("any day");
+// The day as the game shows it, one more than the save's.
+std::string DayText(int dayZ) {
+    if (dayZ < 0) return l10n::T("any day");
     char buf[64];
-    if (l10n::Fmt(buf, sizeof(buf), l10n::T("day %d"), day) < 0) return std::string();
+    if (l10n::Fmt(buf, sizeof(buf), l10n::T("day %d"), dayZ + 1) < 0) return std::string();
     return buf;
 }
 
