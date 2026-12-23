@@ -18,8 +18,8 @@ CFG_STRING(hook_retrieve_drill, "hook_retrieve_drill", "dev", "", "VOTVCOOP_HOOK
     "client's copy is the one its save loaded; the client is put beside it and takes it. host / joinhost -- the same "
     "two copies, and the host player walks to its hook and takes it: the host's DONE line, its item in its "
     "inventory with no grant, and the client's copy gone with no item. window -- the host ties the hook before the client joins and takes it between the client's save being cut and its world being ready; the client's join ends with its copy gone.")
-CFG_ENUM(hook_retrieve_red, "hook_retrieve_red", "dev", "off", "off|nocollision|clientruns|nojoingone", "VOTVCOOP_HOOK_RETRIEVE_RED",
-    "Developer (nojoingone: the host; the others: the client): the hook retrieve drill's reds. nocollision -- an anchored mirror's collision stays off, as "
+CFG_ENUM(hook_retrieve_red, "hook_retrieve_red", "dev", "off", "off|nocollision|clientruns|nojoingone|noend", "VOTVCOOP_HOOK_RETRIEVE_RED",
+    "Developer (nojoingone and noend: the host; the others: the client): the hook retrieve drill's reds. nocollision -- an anchored mirror's collision stays off, as "
     "before the lane, so the player's look never takes it (FAIL when the aim fan held every pose); clientruns -- the game's own pickup runs on the client's "
     "copy instead of asking the host (FAIL in the press's tick: nothing was asked, the copy and an item are here); nojoingone -- the host does not name gone, at a joiner's connect, the hooks taken since its save was cut (window mode: the copy stands).")
 CFG_STRING(nametag_drill, "nametag_drill", "dev", "", "VOTVCOOP_NAMETAG_DRILL", false,

@@ -139,7 +139,7 @@ void ConnectReplayForSlot(int slot) {
     {
         coop::net::SnapshotSendScope scope(slot);  // the removes are the snapshot's, so the join gate passes them
         coop::join_window_baseline::SendDivergenceDeletes(slot);
-        coop::hook_retrieve::SendJoinGone(slot);  // and the anchored hooks it holds that were taken since: its copy goes too
+        coop::hook_retrieve::SendJoinGone(slot);  // and the hooks that ended since its save was cut: its copy goes too
         coop::dingus_sync::SendJoinFound(slot);  // and every dingus found this session: a copy bound later is marked at its bind
         coop::building_join::SendJoinGone(slot);  // and the walls, nails and posters the same way (read from the world, before the rows below are made)
         coop::prop_nametag::SendJoinTags(slot);  // and every tag put on this session, ahead of the snapshot's props: a copy its save loaded takes it, one the snapshot births waits for it

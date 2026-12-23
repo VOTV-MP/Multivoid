@@ -558,15 +558,12 @@ void OnDestroyMsg(const coop::net::HookDestroyPayload& p, int senderPeerSlot) {
     if (p.originSlot != 0 && senderPeerSlot == 0) slot = p.originSlot;
     if (slot >= coop::players::kMaxPeers) return;
 
-    const bool anchored = p.anchored != 0;
-    if (anchored && senderPeerSlot != 0) return;  // an anchored hook is the host's to retire
-
-    DropMirror(MakeKey(slot, p.seq, anchored));
+    DropMirror(MakeKey(slot, p.seq, /*anchored=*/false));  // the owner-phase space: an anchored hook ends by HookRetrieve
 
     // And if the hook it names is OURS, the local actor goes with it. This is what makes the
     // host's refusal of a commit mean something: without it the owner keeps a real hook that every
     // other peer has dropped, which is precisely the ghost the refusal is meant to prevent.
-    if (slot == coop::players::Registry::Get().LocalPeerId() && !anchored) {
+    if (slot == coop::players::Registry::Get().LocalPeerId()) {
         if (DropOwnedBySeq(p.seq)) {
             UE_LOGW("hook_sync: the host retired our own hook seq=%u -- the local actor went with "
                     "it, so nobody is left holding a hook the others cannot see", (unsigned)p.seq);

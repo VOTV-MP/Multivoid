@@ -22,6 +22,7 @@
 
 #include "hook_sync_detail.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -144,6 +145,13 @@ size_t AdoptedForSlot(uint8_t slot) {
     return n;
 }
 
+// A hook that ended keeps its row until the next commit is judged: every reader takes the row's ref, so a dead row is
+// only in the way of that judgement's dedup and count.
+void DropDeadAdopted() {
+    g_adopted.erase(std::remove_if(g_adopted.begin(), g_adopted.end(), [](const Adopted& a) { return !a.ref.Alive(); }),
+                    g_adopted.end());
+}
+
 bool AlreadyAdopted(uint8_t slot, uint16_t seq) {
     for (const auto& a : g_adopted)
         if (a.ownerSlot == slot && a.seq == seq) return true;
@@ -212,13 +220,12 @@ void BroadcastAnchored(uint8_t ownerSlot, uint16_t seq, H::Kind kind, const Save
     }
 }
 
-void SendDestroyFor(uint8_t ownerSlot, uint16_t seq, bool anchored) {
+void SendDestroyFor(uint8_t ownerSlot, uint16_t seq) {
     auto* s = Session();
     if (!s) return;
     coop::net::HookDestroyPayload d{};
     d.seq        = seq;
     d.originSlot = ownerSlot;
-    d.anchored   = anchored ? 1 : 0;
     s->SendReliable(coop::net::ReliableKind::HookDestroy, &d, sizeof(d));
 }
 
@@ -259,6 +266,7 @@ CommitResult SendCommit(uint16_t seq, H::Kind kind, void* hookActor) {
     // commit would be talking to nobody: the hook would never be adopted, never be broadcast, and
     // every client would keep a frozen owner-phase mirror welded to the host's body forever.
     if (IsHost()) {
+        DropDeadAdopted();
         if (AlreadyAdopted(0, seq)) return CommitResult::AdoptedLocally;
         const SaveRecord applied = Arbitrate(rec, 0, seq, kind, H::MaxDistOf(hookActor));
         // The host's hook IS the canonical one already -- it is not respawned, only named. The
@@ -306,11 +314,12 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
                 (unsigned)senderSlot, (unsigned)seq, (unsigned)classId);
         // Positive host-authoritative evidence, never silence: the owner's local hook is retired
         // with it, so nobody is left holding a hook the others cannot see.
-        SendDestroyFor(senderSlot, seq, /*anchored=*/false);
+        SendDestroyFor(senderSlot, seq);
         return;
     }
     // A second commit for a pair already adopted would spawn a SECOND save-participating actor
     // under the SAME minted key. The first adoption stands and the repeat is simply not a question.
+    DropDeadAdopted();
     if (AlreadyAdopted(senderSlot, seq)) {
         UE_LOGW("hook_anchor: slot %u seq %u is already adopted -- repeat commit ignored",
                 (unsigned)senderSlot, (unsigned)seq);
@@ -320,7 +329,7 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         UE_LOGW("hook_anchor: slot %u is at the %zu-adoption ceiling -- refusing. Each adoption is "
                 "an actor that ticks and persists, so this is a bound on the world, not a rate.",
                 (unsigned)senderSlot, kMaxAdoptedPerSlot);
-        SendDestroyFor(senderSlot, seq, /*anchored=*/false);
+        SendDestroyFor(senderSlot, seq);
         return;
     }
     const H::Kind kind = static_cast<H::Kind>(classId);
@@ -331,7 +340,7 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (!actor) {
         UE_LOGW("hook_anchor: could not spawn the canonical hook for slot %u seq %u",
                 (unsigned)senderSlot, (unsigned)seq);
-        SendDestroyFor(senderSlot, seq, /*anchored=*/false);
+        SendDestroyFor(senderSlot, seq);
         return;
     }
     const SaveRecord applied = Arbitrate(rec, senderSlot, seq, kind, H::MaxDistOf(actor));
@@ -339,7 +348,7 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         UE_LOGW("hook_anchor: loadData refused on the canonical hook for slot %u seq %u",
                 (unsigned)senderSlot, (unsigned)seq);
         E::DestroyActor(actor);
-        SendDestroyFor(senderSlot, seq, /*anchored=*/false);
+        SendDestroyFor(senderSlot, seq);
         return;
     }
     // THE RECORD DOES NOT CARRY THE PHASE. Without this the host's own hook fails unhook_'s
@@ -422,14 +431,6 @@ void TickHost(uint64_t nowMs) {
         const auto now = std::chrono::steady_clock::now();
         g_asmCommit.Sweep(now, kAssemblyTtl);
         g_asmAnchored.Sweep(now, kAssemblyTtl);
-    }
-    if (!IsHost()) return;
-    for (size_t i = 0; i < g_adopted.size();) {
-        if (g_adopted[i].ref.Alive()) { ++i; continue; }
-        UE_LOGI("hook_anchor: adopted hook slot %u seq %u died -- announcing",
-                (unsigned)g_adopted[i].ownerSlot, (unsigned)g_adopted[i].seq);
-        SendDestroyFor(g_adopted[i].ownerSlot, g_adopted[i].seq, /*anchored=*/true);
-        g_adopted.erase(g_adopted.begin() + static_cast<ptrdiff_t>(i));
     }
 }
 

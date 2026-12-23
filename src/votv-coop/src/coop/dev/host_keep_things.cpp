@@ -440,12 +440,11 @@ void RemoveThings() {
     g_host = HostStep::Removing;
 }
 
-// The witness cup goes only once every word the two removals could cause is behind the host: both actors are dead, the
-// lanes' rows are spent and the dead pinecone's element is reaped. Its destroy rides the same ordered lane, so the client
-// that no longer holds it has had whatever was sent about the other two.
+// The witness cup goes only once every word the two removals could cause is behind the host: both actors are dead (the
+// hook's end is handed out at the next tick's drain), the pinecone's lane row is spent and its element reaped. Its destroy
+// rides the same ordered lane, so the client that no longer holds it has had whatever was sent about the other two.
 void RemovingStep() {
-    const bool hookDone = !g_made[kHook].staged ||
-                          (!g_made[kHook].ref.Alive() && !coop::hook_anchor::dev::Holds(g_made[kHook].raw));
+    const bool hookDone = !g_made[kHook].staged || !g_made[kHook].ref.Alive();
     const bool pineDone = !g_made[kPine].staged ||
                           (!g_made[kPine].ref.Alive() &&
                            (!g_pineRemoved || (!coop::host_spawn_watcher::dev::Watches(g_pineRemoved) &&

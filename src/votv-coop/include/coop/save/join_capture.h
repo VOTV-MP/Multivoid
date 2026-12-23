@@ -9,7 +9,7 @@
 
 namespace coop::join_capture {
 
-// HOST: slot `peerSlot`'s world was just captured live. Takes the props' keyed baseline, the anchored hooks, the building
+// HOST: slot `peerSlot`'s world was just captured live. Takes the props' keyed baseline, the hooks' cut, the building
 // pieces, the garden hoses, the meadow, signal, email and download-arm seeds, the board pictures' revisions, and runs the dev drills that act right after the cut.
 void TakeAtCut(int peerSlot);
 

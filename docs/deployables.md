@@ -53,12 +53,14 @@ was switched off before, and no client got the pop-up), but its pickup is refuse
 hook's save key (`HookRetrieve`). The host takes its hook away without a drop when either end is within 200 uu of the
 sender's puppet, with the authority's pads, and tells every client the hook is gone, naming the taker; the taker's
 copy then runs the game's own pickup, so the item lands in that player's inventory, or at its feet when the inventory
-is full, and every other copy goes. The host player's own pickup runs the game's and is told the same way: a copy a
-joiner's save loaded has no other word that the hook went. A refused request is answered to its sender alone and the
+is full, and every other copy goes. Any other end of a hook on the host -- the host player's own
+pickup, a lifespan, its anchor prop's destroy -- is heard at the engine's end of play (`coop/element/death_seam`, the
+save key read as the hook goes) and told the same way, with no taker: a copy a joiner's save loaded has no other word
+that the hook went `[?]`. A refused request is answered to its sender alone and the
 copy stays; a client asks once per hook until the host's word for it comes, then may press again
 (`coop/items/hook_retrieve`). A joiner's save is a photograph and the word is not sent to a slot before its world-ready,
-so the host keeps the keys of the anchored hooks standing when each save is cut and, in that slot's connect replay, names
-gone to it alone each one it has released, as the join's removes do for props (`join_window_baseline`). `[V]` on the rig (`coop/dev/hook_retrieve_drill`): a client takes
+so from each save's cut to that slot's connect replay the host keeps the key of every hook that ends, and names each
+gone to that slot alone, as the join's removes do for props (`join_window_baseline`). `[V]` on the rig (`coop/dev/hook_retrieve_drill`): a client takes
 a mirror and a save-loaded copy, and the host takes its hook while the client holds each kind of copy; the reds fail,
 `nocollision` with no pose of the aim fan putting the client's look on its copy, the reported symptom, and
 `clientruns` in the press's own tick, with nothing asked of the host while the copy and an item are already there.
@@ -116,7 +118,7 @@ and told the first gone) with red_join (the set is withheld).
 | `HookDestroy` | the owner to all, or the host for a leaver | that hook is gone |
 | `HookAnchorCommit` | a client to the host | the anchored hook's own save record, chunked |
 | `HookAnchored` | the host to all | an anchored hook exists, as the same record |
-| `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, and whose pickup it was |
+| `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, however it ended, and whose pickup it was |
 | `GroundHoseState` | the host to all | a finished hose's own record, or its key when it went; chunked |
 | `GroundHoseIntent` | a client to the host | a hose its player finished or changed, as its record, or took up; chunked |
 

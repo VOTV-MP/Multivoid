@@ -395,9 +395,9 @@ registry recycled that id. `[V]`
   whatever the hook is tied to and derives its pose from it. A hook tied to the ATV rides that
   peer's ATV. `[V]`
 - **Destroy.** While the thrower holds it, the owner's death-watch announces it. After the
-  handover the host death-watches its own copy and announces on the same pair. Either anchor
-  actor dying is not announced at all: the game binds both anchors' destroy on every peer, so
-  each copy retires itself on the same event. `[V]`
+  handover the host hears its copy's end at the engine's end of play and names it gone by its
+  save key (`HookRetrieve`) `[?]`. An anchor actor dying needs no word of its own: the game
+  binds both anchors' destroy on every peer, so each copy retires itself on the same event. `[V]`
 - **Late join.** The owner's keepalive re-announce covers a hook still in its thrower's hands. An
   anchored hook is in the host's save and a joiner boots it as a real actor; the host also replays
   every hook it has adopted at the joiner's ready edge, for the window between that joiner's save

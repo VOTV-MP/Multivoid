@@ -12,7 +12,7 @@
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
-#include "coop/items/hook_retrieve.h"  // the anchored hooks standing at the cut
+#include "coop/items/hook_retrieve.h"  // the hooks' ends kept from the cut on
 #include "coop/object_content/content.h"  // the picture revisions standing at the cut
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/world/email_sync.h"  // the seed snapshot capture and cancel
@@ -23,7 +23,7 @@ namespace coop::join_capture {
 void TakeAtCut(int peerSlot) {
     coop::join_window_baseline::CaptureForSlot(peerSlot);  // keyed keys + save-time xforms
     coop::dev::pile_orphan_drill::NoteCaptured(peerSlot);  // [dev] the host loses a pile and a clump after the cut (a latched bool read when off)
-    coop::hook_retrieve::CaptureJoinHooks(peerSlot);  // the anchored hooks this blob holds, for the join's removes
+    coop::hook_retrieve::CaptureJoinHooks(peerSlot);  // the hooks that end from here are kept for the join's removes
     coop::dev::host_keep_drill::NoteCaptured(peerSlot);  // [dev] the host takes a hook down after the cut (a latched read when off)
     coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails and posters this blob holds, for the join's removes
     coop::dev::building_join_drill::NoteCaptured(peerSlot);  // [dev] the host loses a poster after the cut, on the rejoin (a latched bool read when off)

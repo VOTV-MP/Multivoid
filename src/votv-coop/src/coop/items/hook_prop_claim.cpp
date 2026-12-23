@@ -184,20 +184,6 @@ void* FindHookByKey(const std::wstring& key) {
     return nullptr;
 }
 
-void CollectAnchoredKeys(std::vector<std::wstring>& out) {
-    auto add = [&out](void* h) {
-        if (!h) return;
-        std::wstring k = PR::GetActorSaveKeyString(h);
-        if (!k.empty() && k != L"None") out.push_back(std::move(k));
-    };
-    for (const Adopted& a : AdoptedHooks()) add(a.ref.Get());
-    for (const auto& kv : Mirrors())
-        if (kv.second.anchored) add(kv.second.ref.Get());
-    if (g_worldGen == ue_wrap::world_identity::Generation())
-        for (const WorldHook& w : g_world)
-            if (R::IsLiveByIndex(w.actor, w.idx)) add(w.actor);
-}
-
 void RegisterWorldHooksScan() {
     static bool sDone = false;
     if (sDone) return;

@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/death_seam.h"         // a hook's end of play, the host's word of it
 #include "coop/element/intent_authority.h"   // IntentTarget: an end within the sender's reach
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -11,7 +12,7 @@
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/hook.h"
-#include "ue_wrap/actors/prop.h"              // GetActorSaveKeyString
+#include "ue_wrap/actors/prop.h"              // GetActorSaveKeyString, ReadActorSaveKey
 #include "ue_wrap/actors/prop_use.h"          // CallActionOptionIndex: the granted pickup's replay
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -42,6 +44,7 @@ namespace H  = ue_wrap::hook;
 namespace PR = ue_wrap::prop;
 namespace sg = ue_wrap::script_gate;
 namespace D  = coop::hook_sync::detail;
+namespace DS = coop::element::death_seam;
 using coop::net::HookRetrievePayload;
 
 // The hook's one action, hook_C::actionOptionIndex, which every hook class inherits. The any-class row the door, toggle
@@ -60,9 +63,6 @@ bool g_watchTried = false;  // the one attempt at the watch, made at Install
 std::vector<std::wstring> g_inFlight;
 // CLIENT: the copy whose pickup the host granted, while the game's own pickup runs on it.
 void* g_replay = nullptr;
-// HOST: the hook the host player's own pickup is running on, between the watch's entry and exit.
-void*        g_hostPress = nullptr;
-std::wstring g_hostPressKey;
 
 // g_sent, g_refusedAnswers and g_taken are the client's: requests asked, refusals answered, pickups the host's grant
 // ran here. g_granted and g_refused are the host's.
@@ -71,8 +71,12 @@ uint64_t g_sent = 0, g_granted = 0, g_refused = 0, g_taken = 0, g_refusedAnswers
 uint64_t g_goneCopies = 0;
 // CLIENT: grants that left no item: the taker's copy was missing, or the pickup did not dispatch on it.
 uint64_t g_noItem = 0;
-// HOST: per joiner slot, the keys of the anchored hooks the world held when its save was cut (CaptureJoinHooks).
-std::vector<std::wstring> g_cut[coop::players::kMaxPeers];
+// HOST: per joiner slot, open from its save's cut to its replay: the keys of the hooks that ended meanwhile.
+struct Cut {
+    bool open = false;
+    std::vector<std::wstring> ended;
+};
+Cut g_cut[coop::players::kMaxPeers];
 
 // The latch is per world: an answer owed by a world that has since changed is never coming.
 uint32_t g_inFlightGen = 0;
@@ -135,6 +139,15 @@ std::wstring KeyOf(void* hook) {
     return (k.empty() || k == L"None") ? std::wstring() : k;
 }
 
+// The sink's read of an ending hook: its save key's name, one memory read (death_seam::ClassReader's rule).
+uint64_t ReadHookKeyNote(void* hook) {
+    const R::FName key = PR::ReadActorSaveKey(hook);
+    uint64_t note = 0;
+    static_assert(sizeof(key) == sizeof(note));
+    std::memcpy(&note, &key, sizeof(note));
+    return note;
+}
+
 // `slot` < 0: every client; else that one.
 void SendGone(coop::net::Session& s, const std::wstring& key, uint8_t taker, int slot = -1) {
     HookRetrievePayload g{};
@@ -172,13 +185,10 @@ sg::Verdict OnActionPre(const sg::Call& c) {
     if (!s || !s->running() || !IsHookObject(c.object)) return sg::Verdict::Run;
     if (c.object == g_replay) return sg::Verdict::Run;   // the host's grant, replayed
     if (OwnedHere(c.object)) return sg::Verdict::Run;
-    const std::wstring key = KeyOf(c.object);
-    if (s->role() == coop::net::Role::Host) {
-        // The host's own pickup is the game's. Its hook goes, and the clients are told after the body ran.
-        if (!key.empty()) { g_hostPress = c.object; g_hostPressKey = key; }
-        return sg::Verdict::Run;
-    }
+    // The host's own pickup is the game's; the hook's end tells the clients (OnHookEnd).
+    if (s->role() == coop::net::Role::Host) return sg::Verdict::Run;
     if (Red() == "clientruns") return sg::Verdict::Run;
+    const std::wstring key = KeyOf(c.object);
     if (key.empty() || key.size() > sizeof(coop::net::WireKey::data)) {
         UE_LOGW("hook_retrieve: this client's hook %p has no save key the wire can carry -- not taken (the host's "
                 "stays)", c.object);
@@ -198,17 +208,6 @@ sg::Verdict OnActionPre(const sg::Call& c) {
     UE_LOGI("hook_retrieve: this client took hook '%ls' -- asked of the host (%llu asked)", key.c_str(),
             static_cast<unsigned long long>(g_sent));
     return sg::Verdict::Cancel;
-}
-
-void OnActionPost(const sg::Call& c) {
-    if (!g_hostPress || c.object != g_hostPress) return;
-    const std::wstring key = std::move(g_hostPressKey);
-    g_hostPress = nullptr;
-    g_hostPressKey.clear();
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || s->role() != coop::net::Role::Host) return;
-    SendGone(*s, key, coop::net::kHookRetrieveNoTaker);
-    UE_LOGI("hook_retrieve: the host player took hook '%ls' -- the clients are told", key.c_str());
 }
 
 // HOST: a client's pickup. MTA's server alone decides a pickup: CPickup::CanUse and Use (CPickup.cpp:379-405) and
@@ -297,13 +296,35 @@ void OnGone(const std::wstring& key, uint8_t taker) {
             "grants)", key.c_str(), static_cast<unsigned long long>(g_noItem));
 }
 
+// HOST: a hook's end of play, handed out by the death seam's drain, its save key noted as it went. Whatever ended it (a
+// granted pickup, the host player's own, a lifespan, its anchor's destroy), every client is told it is gone, and each
+// joiner between its save's cut and its replay keeps the key. A grant's end says a second Gone after the taker's, which
+// finds no copy. The host's own hooks in flight and its mirrors of clients' end here too, with a random key no client
+// holds: one harmless word per flight.
+void OnHookEnd(const DS::ActorEnd& end) {
+    if (Red() == "noend") return;   // the drill's red: an end is not told
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != coop::net::Role::Host || end.streamedOut || !end.note) return;
+    R::FName name{};
+    std::memcpy(&name, &end.note, sizeof(name));
+    const std::wstring key = R::ToString(name);
+    if (key.empty() || key == L"None" || D::FindHookByKey(key)) return;   // no key, or a hook of it stands again
+    SendGone(*s, key, coop::net::kHookRetrieveNoTaker);
+    if (Red() != "nojoingone")   // the drill's red: the join as it was before this answer
+        for (Cut& cut : g_cut)
+            if (cut.open) cut.ended.push_back(key);
+    UE_LOGI("hook_retrieve: hook '%ls' ended on the host -- the clients are told", key.c_str());
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    static bool s_endsHeard = false;
+    if (!s_endsHeard) s_endsHeard = DS::Install() && DS::SubscribeClass(L"hook_C", &OnHookEnd, &ReadHookKeyNote);
     if (g_watchTried) return;
     g_watchTried = true;
-    if (!sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, &OnActionPost))
+    if (!sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, nullptr))
         UE_LOGE("hook_retrieve: the gate took no watch on %ls -- a client's pickup of an anchored hook stays on "
                 "its own screen", kRowActionOptionIndex.Name());
     else if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
@@ -351,37 +372,26 @@ void PrepareAnchoredCopy(void* mirror) {
 
 // The join's answer, the shape of join_window_baseline's removes: the joiner's save is a photograph cut at one instant,
 // the host plays on while it loads, and a Gone is not sent to a slot before its world-ready (session.cpp: not queued,
-// the connect replay rebuilds). So the keys of the anchored hooks the world held at the cut are kept per slot, and at
-// the slot's connect replay each one the host no longer holds is named gone to that slot alone.
+// the connect replay rebuilds). So from the cut to the slot's connect replay the keys of the hooks that end are kept
+// for the slot, and there each is named gone to that slot alone.
 void CaptureJoinHooks(int slot) {
     if (!GT::IsGameThread() || slot < 1 || slot >= coop::players::kMaxPeers) return;
-    auto& cut = g_cut[slot];
-    cut.clear();
-    D::CollectAnchoredKeys(cut);
-    std::sort(cut.begin(), cut.end());
-    cut.erase(std::unique(cut.begin(), cut.end()), cut.end());
-    UE_LOGI("hook_retrieve: slot %d's save cut with %zu anchored hook(s) standing", slot, cut.size());
+    g_cut[slot] = Cut{true, {}};
 }
 
 void SendJoinGone(int slot) {
     if (!GT::IsGameThread() || slot < 1 || slot >= coop::players::kMaxPeers) return;
     auto* s = g_session.load(std::memory_order_acquire);
-    std::vector<std::wstring> cut;
-    cut.swap(g_cut[slot]);
-    if (!s || s->role() != coop::net::Role::Host || cut.empty()) return;
-    size_t sent = 0;
-    for (const std::wstring& key : cut) {
-        if (D::FindHookByKey(key)) continue;   // still stands: the joiner's copy is right
-        if (Red() == "nojoingone") continue;   // the drill's red: the join as it was before this answer
-        SendGone(*s, key, coop::net::kHookRetrieveNoTaker, slot);
-        ++sent;
-    }
-    UE_LOGI("hook_retrieve: slot %d world-ready -- %zu of its %zu anchored hook(s) were taken since its save was cut",
-            slot, sent, cut.size());
+    const Cut cut = std::move(g_cut[slot]);
+    g_cut[slot] = Cut{};
+    if (!s || s->role() != coop::net::Role::Host || !cut.open) return;
+    for (const std::wstring& key : cut.ended) SendGone(*s, key, coop::net::kHookRetrieveNoTaker, slot);
+    UE_LOGI("hook_retrieve: slot %d world-ready -- told gone %zu hook(s) that ended since its save was cut", slot,
+            cut.ended.size());
 }
 
 void OnPeerLeftSlot(int slot) {
-    if (slot >= 0 && slot < coop::players::kMaxPeers) g_cut[slot].clear();
+    if (slot >= 0 && slot < coop::players::kMaxPeers) g_cut[slot] = Cut{};
 }
 
 uint64_t GrantedCount() { return g_granted; }
@@ -399,11 +409,9 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_refused), static_cast<unsigned long long>(g_taken),
                 static_cast<unsigned long long>(g_noItem));
     g_sent = g_refused = g_taken = g_refusedAnswers = g_goneCopies = g_noItem = 0;
-    for (auto& cut : g_cut) cut.clear();
+    for (Cut& cut : g_cut) cut = Cut{};
     g_inFlight.clear();
     g_replay = nullptr;
-    g_hostPress = nullptr;
-    g_hostPressKey.clear();
     g_hookClass.clear();
     g_hookBase.Reset();
     g_hookBaseSeen = nullptr;

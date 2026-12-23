@@ -111,6 +111,8 @@ bool IsEventArm() { return CurrentArm() == Arm::EventElapsed || CurrentArm() == 
 std::string ArmName() {
     static const bool wipe = coop::config::ResolveFlag(::coop::config_registry::rows::host_alone_wipe);
     static const bool needsPeer = coop::config::ResolveFlag(::coop::config_registry::rows::event_begin_needs_peer);
+    static const bool noWisp = coop::config::ResolveEnum(::coop::config_registry::rows::join_walk_red) == "nowisp";
+    static const bool noEnd = coop::config::ResolveEnum(::coop::config_registry::rows::hook_retrieve_red) == "noend";
     std::string arm = CurrentArm() == Arm::EventElapsed ? "event_elapsed"
                       : CurrentArm() == Arm::EventAlone ? "event_alone"
                       : CurrentArm() == Arm::AtvSeat    ? "atv_seat"
@@ -118,6 +120,8 @@ std::string ArmName() {
                                                         : "fixture";
     if (wipe) arm += "+host_alone_wipe";
     if (needsPeer) arm += "+event_begin_needs_peer";
+    if (noWisp) arm += "+join_walk_red=nowisp";
+    if (noEnd) arm += "+hook_retrieve_red=noend";
     return arm;
 }
 

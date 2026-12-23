@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 376;
+inline constexpr uint16_t kProtocolVersion = 377;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -749,7 +749,8 @@ enum class ReliableKind : uint16_t {
     HookState = 133,
 
     // That hook is gone: released, cancelled, or its owner left (seq 0 = every hook of originSlot).
-    // From the owner, relayed, or from the host on a leaver's behalf.
+    // From the owner, relayed, or from the host on a leaver's behalf. An owner-phase hook only:
+    // an anchored one is told gone by HookRetrieve.
     HookDestroy = 134,
 
     // Client to host: the hook I fired has anchored both ends, so it stops being mine. The payload
@@ -771,13 +772,13 @@ enum class ReliableKind : uint16_t {
     // (CLIENT->HOST): this client's player used its copy of the hook, the game's own pickup, which the
     // client refused there. The host judges it (a hook of that key standing here, an end within the
     // sender's reach), destroys its hook without a drop and answers. op 1 (HOST->ALL): the hook of that
-    // key is gone on the host -- a client's pickup it granted, or the host player's own -- and every
-    // client takes its copy away; `taker`, when it names a client, replays the pickup on that client's
+    // key is gone on the host, however it ended (a granted pickup, the host player's own, a lifespan),
+    // and every client takes its copy away; `taker`, when it names a client, replays the pickup on that client's
     // copy, so the item lands in that player's inventory and nowhere else. A refused op 0 is answered
     // with op 2 (HOST->that client): the copy stays and the player may use it again; a client asks once
     // per hook until op 1 or op 2 for it arrives. Never relayed; not pre-world. Late join: the save carries
     // the hooks that stand; an op 1 is not sent to a slot before its world-ready, so the connect replay
-    // sends that slot, alone, an op 1 for each hook its save held that the host has taken since.
+    // sends that slot, alone, an op 1 for each hook that ended since its save was cut.
     // HookRetrievePayload.
     HookRetrieve = 260,
 
@@ -3998,13 +3999,11 @@ static_assert(sizeof(HookStatePayload) <= 256 - 20 - 8,
 //
 // `originSlot` is honoured ONLY from the host (transport slot 0), which is the one party allowed
 // to speak for another slot. A client naming someone else's slot is refused -- without that term
-// any peer could delete any other peer's hooks, anchored ones included.
+// any peer could delete any other peer's hooks.
 struct HookDestroyPayload {
     uint16_t seq;         // 2 -- never 0
     uint8_t  originSlot;  // 1 -- 0 = the transport sender; non-zero honoured only from the host
-    uint8_t  anchored;    // 1 -- 1 = the anchored row, 0 = the owner-phase row. The two live in
-                          //      separate key spaces so a recycled slot cannot clobber an anchored
-                          //      hook the host still owns.
+    uint8_t  reserved;    // 1 -- zero
 };
 static_assert(sizeof(HookDestroyPayload) == 4, "HookDestroyPayload must be 4 bytes");
 

@@ -5,10 +5,11 @@
 // the hook; run on a client's copy it would do that there alone. So on a client it is refused and asked of the host
 // by the hook's save key, the name every copy shares. The host takes its hook away without a drop when an end is
 // within the sender's reach and tells every client the hook is gone, naming the taker, whose copy then runs the
-// game's pickup. The host player's own pickup runs the game's and is told the same way. A refused request is answered
-// to its sender alone and the copy stays. A client holds one request per hook in flight: a press on that hook asks
-// nothing more until the host's Gone or Refused for it, or the session's end. A player's own hook before its second
-// end anchors is the owner lane's (hook_sync). Game thread.
+// game's pickup. Every end of a hook on the host -- the host player's own pickup, a lifespan, the anchor prop's
+// destroy -- is heard at the engine's end of play (coop/element/death_seam) and told the same way, with no taker. A
+// refused request is answered to its sender alone and the copy stays. A client holds one request per hook in flight: a
+// press on that hook asks nothing more until the host's Gone or Refused for it, or the session's end. A player's own
+// hook before its second end anchors is the owner lane's (hook_sync). Game thread.
 
 #pragma once
 
@@ -22,7 +23,7 @@ struct HookRetrievePayload;
 
 namespace coop::hook_retrieve {
 
-// Registers the watch on the hook's action, once; it settles at the call.
+// Registers the watch on the hook's action, once, which settles at the call; and hears the hooks' ends.
 void Install(coop::net::Session* session);
 
 // A HookRetrieve arrived: a client's request on the host, the host's word that a hook is gone on a client.
@@ -33,16 +34,16 @@ void OnMsg(const coop::net::HookRetrievePayload& p, int senderPeerSlot);
 // and nothing is pushed by it.
 void PrepareAnchoredCopy(void* mirror);
 
-// HOST: a joiner's save was just cut. Keeps the keys of the anchored hooks the world holds, which that save holds too.
+// HOST: a joiner's save was just cut. From here to the slot's replay, the key of every hook that ends is kept for it.
 // A joiner's save is a photograph, and a Gone is not sent to a slot before its world-ready.
 void CaptureJoinHooks(int slot);
 
-// HOST: the slot's connect replay (inside the snapshot scope, ahead of the snapshot). Each hook kept at its cut that the
-// host no longer holds is named gone to that slot alone, so a hook taken while the joiner loaded leaves no copy there.
-// A no-op without a cut (the stale-fallback join), and for a hook still standing.
+// HOST: the slot's connect replay (inside the snapshot scope, ahead of the snapshot). Each hook that ended since its
+// cut is named gone to that slot alone, so a hook taken while the joiner loaded leaves no copy there. A no-op without
+// a cut (the stale-fallback join).
 void SendJoinGone(int slot);
 
-// A peer left: its kept keys go.
+// A peer left: its cut goes.
 void OnPeerLeftSlot(int slot);
 
 // HOST: the pickups granted to a client since the process started (the drill reads it).
