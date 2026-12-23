@@ -15,6 +15,7 @@
 #include "coop/net/protocol.h"  // kProtocolVersion (the b<N> build rev), kDefaultPort
 #include "coop/session/host_start.h"
 #include "coop/session/shutdown.h"
+#include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the Paper-pair identity (CMake-generated)
 #include "l10n/l10n.h"
@@ -67,7 +68,10 @@ std::string TrimNickEdges(const std::string& s) {
 }  // namespace
 
 bool SetNickname(const std::string& nick) {
-    const std::string t = TrimNickEdges(nick);
+    // Composed here too, so the settings store and show the name in the form the session sends.
+    const std::string trimmed = TrimNickEdges(nick);
+    const std::string t = coop::text::ToUtf8(
+        coop::text::ComposeNfc(coop::text::FromUtf8Lossy(trimmed.data(), trimmed.size())));
     if (t.empty()) return false;  // empty or all spaces: keep the last good name
     {
         std::lock_guard<std::mutex> lk(g_cfgMu);

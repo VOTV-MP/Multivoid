@@ -23,8 +23,8 @@ namespace coop::player_handshake {
 // would accept.
 inline constexpr size_t kNickMaxChars = 20;
 
-// SanitizeNickname's own trims, asserted at boot: a non-idempotent sanitizer shows one name on the
-// host and another on every client.
+// SanitizeNickname's composing and trims, asserted at boot: a non-idempotent sanitizer shows one
+// name on the host and another on every client.
 bool RunNicknameSanitizerSelftest();
 
 // Each real builder's bytes of the player-choice packets, the roster row and the Join run through their own receive

@@ -178,7 +178,8 @@ game's fonts, and a letter no face has comes out as one box, so two names sharin
 all can appear identical; the arbiter folds every character the game's fonts do not draw to a
 single sentinel before comparing, so those names collide and one of them takes the number. The set
 of drawn characters is baked at build time (`coop/text/drawn_set`), never read from the local
-machine, so every host answers the same whichever Windows fonts it has.
+machine, so every host answers the same whichever Windows fonts it has. A name is stored composed
+(NFC), so a letter typed with a loose accent is the same name as the letter typed whole. `[?]`
 
 The nameplate is a widget of the game's own UI at the projected head, faded with distance (`coop/player/nameplate`,
 `ui/nameplate_widget`), drawn in the viewer's own style: four presets, Custom rows, or Off for no plate at all

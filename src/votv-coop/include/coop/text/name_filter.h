@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace coop::text {
 
@@ -19,11 +20,20 @@ namespace coop::text {
 bool IsDeniedInName(uint32_t cp);
 
 // The one character filter of a displayed name: a player's nickname, a chat speaker's name, a
-// thanks-list entry or title. A nickname adds its cap and dash trims (`SanitizeNickname`); the
-// thanks list adds its `Trim` and its byte cap; the speaker name takes the result as it is.
+// thanks-list entry or title. A nickname adds NFC, its cap and dash trims (`SanitizeNickname`);
+// the thanks list adds its `Trim` and its byte cap; the speaker name takes the result as it is.
 // In codepoints: a denied codepoint dropped, runs of spaces collapsed to one, leading spaces
 // dropped, a combining mark at position 0 dropped.
 std::wstring FilterNameChars(const std::wstring& raw);
+
+// The composed spelling (NFC) of a name, so a letter typed with a loose accent and the same letter
+// typed whole are one name. Text Windows refuses to normalize (an unpaired surrogate, a
+// noncharacter; FilterNameChars removes both) comes back unchanged.
+std::wstring ComposeNfc(const std::wstring& raw);
+
+// What a typed word and a name are matched by, a command's target and its completion: composed, in codepoints, each one
+// case-folded.
+std::u32string FoldForMatch(std::string_view utf8);
 
 // Asserted at boot beside the repertoire selftest: a wrong verdict here is a nickname that splits
 // a log line, which no drill sees.

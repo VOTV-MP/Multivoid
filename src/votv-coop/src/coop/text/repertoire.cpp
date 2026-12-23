@@ -136,15 +136,10 @@ bool RunRepertoireSelftest() {
     //   in repertoire        -- a face has it and we bake it
     //   in the exclude set   -- a face has it and we REFUSE to bake it
     //   in neither           -- no face has it at all
-    // COMMIT 2 INVERTED THIS ROW. It used to assert the opposite -- that a
-    // combining mark is EXCLUDED -- with a comment promising NFC would admit it.
-    // NFC was dropped (its premise, "A"+U+0301 is pixel-identical to U+00C1, was
-    // measured false in 3,559 of 3,560 face-pair combinations), and the marks were
-    // admitted on their own merit: they are how Thaana, Tamil, Thai, Arabic and
-    // Hebrew are written. Excluding them made Dhivehi unwritable, since the script
-    // is composed ENTIRELY of Mn.
+    // Combining marks are in: Thaana, Tamil, Thai, Arabic and Hebrew are written
+    // with them.
     ok(InRepertoire(0x0301) && !InExcludeSet(0x0301),
-       "a combining mark is IN the repertoire (commit 2 admits all 335 drawable ones)");
+       "a combining mark is IN the repertoire");
     // Each of these is READ OFF the generated table, not recalled: the first
     // draft of this row used U+05B4 HEBREW POINT HIRIQ, which no shipped face
     // carries at all, and the smoke caught it. The Hebrew points we actually have

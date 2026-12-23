@@ -12,8 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "coop/text/case_fold.h"
-#include "coop/text/utf8_codec.h"
+#include "coop/text/name_filter.h"
 
 namespace coop::commands {
 
@@ -65,20 +64,6 @@ bool IsHex(char c) {
 }
 
 char LowerAscii(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c; }
-
-// A nick or a word as a sequence of folded codepoints (a surrogate pair is one codepoint).
-std::u32string Fold(std::string_view utf8) {
-    std::u32string out;
-    if (utf8.empty()) return out;
-    const std::wstring w = coop::text::FromUtf8Lossy(utf8.data(), utf8.size());
-    for (size_t i = 0; i < w.size();) {
-        uint32_t cp = 0;
-        const size_t units = coop::text::DecodeCodepoint(w, i, &cp);
-        out.push_back(coop::text::CaseFold(cp));
-        i += units != 0 ? units : 1;
-    }
-    return out;
-}
 
 TargetResult ResolveNearest(const Caller& caller, const Candidates& sorted) {
     if (caller.slot < 0) return Fail(TargetError::NoCaller);
@@ -170,11 +155,11 @@ TargetResult ResolveSeated(std::string_view word, bool one, const Caller& caller
         if (!m.empty()) return FromMatches(m);
     }
 
-    const std::u32string needle = Fold(word);
+    const std::u32string needle = coop::text::FoldForMatch(word);
     if (needle.empty()) return Fail(TargetError::NoMatch);  // a failed fold would match every nick
     std::vector<std::u32string> folded;
     folded.reserve(sorted.size());
-    for (const PlayerView* p : sorted) folded.push_back(Fold(p->nick));
+    for (const PlayerView* p : sorted) folded.push_back(coop::text::FoldForMatch(p->nick));
 
     Candidates exact;
     for (size_t i = 0; i < sorted.size(); ++i)

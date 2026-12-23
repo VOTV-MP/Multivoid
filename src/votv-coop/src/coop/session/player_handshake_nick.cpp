@@ -70,15 +70,17 @@ std::wstring FromUtf8(const uint8_t* p, int len) {
 // the plate and the join. Applied symmetrically to the inbound Join and to our own outbound
 // name. Not a profanity filter.
 std::wstring SanitizeNickname(const std::wstring& raw) {
-    std::wstring out = coop::text::FilterNameChars(raw);
-    // The cap is in codepoints, never wchar_t units, or an astral character could be cut in half
-    // and leave an unpaired surrogate on the wire.
-    out = coop::text::CapCodepoints(out, kNickMaxChars);
-    // Trimming a dash can expose a leading space or mark, so filter and trim until nothing
-    // changes: the host and every client then show one name. It ends: the filter only removes and
-    // the trims only cut, so every pass that changes the name shortens it.
+    std::wstring out = raw;
+    // Filter, compose, cap and trim until nothing changes: a dash trim can expose a leading space
+    // or mark, and the host and every client must show one name. Composing follows the filter in
+    // every pass because a removed character can leave a letter beside its accent, and precedes the
+    // cap, which so counts codepoints as they are stored. It ends: after the first pass the name is
+    // composed, and a pass changes it only by removing something.
     for (;;) {
-        std::wstring next = coop::text::FilterNameChars(out);
+        std::wstring next = coop::text::ComposeNfc(coop::text::FilterNameChars(out));
+        // The cap is in codepoints, never wchar_t units, or an astral character could be cut in
+        // half and leave an unpaired surrogate on the wire.
+        next = coop::text::CapCodepoints(next, kNickMaxChars);
         // Trailing spaces and dashes.
         while (!next.empty() && (next.back() == L' ' || next.back() == L'-'))
             next.pop_back();
@@ -112,12 +114,27 @@ bool RunNicknameSanitizerSelftest() {
          "idempotent after repeated dash-mark prefixes"},
         {L"--", L"Player", "a name of dashes is the default",
          "idempotent on the default name"},
+        {L"e\x301", L"\xE9", "a loose accent is composed", "idempotent on a composed accent"},
+        {L"z\x307", L"\x17C", "a loose dot above is composed", "idempotent on a composed dot"},
+        {L"\x1112\x1161\x11AB", L"\xD55C", "Hangul jamo compose into their syllable",
+         "idempotent on a composed syllable"},
+        {L"q\x301", L"q\x301", "a mark with no composed form stays",
+         "idempotent on an uncomposable mark"},
+        {L"e\x200B\x301", L"\xE9", "a removed character leaves no loose accent",
+         "idempotent after a removed character"},
     };
     for (const Case& c : cases) {
         const std::wstring once = SanitizeNickname(c.in);
         check(once == c.want, c.what);
         check(SanitizeNickname(once) == once, c.idem);
     }
+    // Twenty letters typed as three units each, one of them removed: all twenty stay.
+    std::wstring loose, whole;
+    for (size_t i = 0; i < kNickMaxChars; ++i) {
+        loose += L"e\x34F\x301";
+        whole += L'\xE9';
+    }
+    check(SanitizeNickname(loose) == whole, "the cap counts composed letters");
 
     if (pass == total) {
         UE_LOGI("nick_sanitizer selftest: ALL PASS (%d checks)", total);
@@ -139,8 +156,9 @@ void SetLocalNickname(const std::wstring& nick) {
     // Did our own rules alter the request? Recorded here, the only moment the raw string exists:
     // the store is already sanitised, so every later reader is blind to whatever was removed, and
     // the undrawn-letter scan in AdoptCanonicalNickname reads this same store. One bit is kept rather
-    // than a second raw store that would need its own sanitisation at every use.
-    g_requestWasAltered = (g_requestedNick != nick);
+    // than a second raw store that would need its own sanitisation at every use. Composing is no
+    // alteration: it is the same name stored whole, so a number it earns is kept.
+    g_requestWasAltered = (g_requestedNick != coop::text::ComposeNfc(nick));
 }
 
 void AdoptCanonicalNickname(const std::wstring& canonical) {

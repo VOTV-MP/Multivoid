@@ -10,6 +10,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/player/skin_registry.h"  // IsValidSkinName and PickRandomStarterSkin
 #include "coop/session/player_handshake.h"  // kNickMaxChars
+#include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
 
@@ -30,15 +31,14 @@ std::atomic<bool> g_identityNotDurable{false};
 
 std::wstring ReadNickname() {
     // The nickname default is the registry row's; the env name rides the row.
-    std::string nick = ResolveString(config_registry::rows::net_nick);
+    const std::string nick = ResolveString(config_registry::rows::net_nick);
     // The ini holds UTF-8, widened as UTF-8: a byte-at-a-time widen turned a UTF-8 name into
     // mojibake that the sanitiser stripped whole, the root of Cyrillic nicknames not working. Lossy
-    // is right here and only here (the file is ours). The cap is in bytes because the wire's
-    // nicklen is a uint8, and in characters because that is the display policy: two bounds, on
-    // boundaries a raw resize would split.
-    nick = coop::text::CapUtf8Bytes(std::move(nick), coop::text::kNickMaxBytes);
+    // is right here and only here (the file is ours). Composed before the cap, so a letter with a
+    // loose accent counts as the one letter it is stored as. The cap is in codepoints, and that
+    // many are never more than the wire's kNickMaxBytes.
     return coop::text::CapCodepoints(
-        coop::text::FromUtf8Lossy(nick.data(), nick.size()),
+        coop::text::ComposeNfc(coop::text::FromUtf8Lossy(nick.data(), nick.size())),
         coop::player_handshake::kNickMaxChars);
 }
 

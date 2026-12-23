@@ -4,8 +4,7 @@
 
 #include "coop/commands/command_line.h"
 #include "coop/config/config_registry.h"
-#include "coop/text/case_fold.h"
-#include "coop/text/utf8_codec.h"
+#include "coop/text/name_filter.h"
 #include "l10n/mark.h"
 
 #include <algorithm>
@@ -118,19 +117,6 @@ CursorTokens TokenizeToCursor(std::string_view line) {
     return res;
 }
 
-std::u32string Fold(std::string_view utf8) {
-    std::u32string out;
-    if (utf8.empty()) return out;
-    const std::wstring w = coop::text::FromUtf8Lossy(utf8.data(), utf8.size());
-    for (size_t i = 0; i < w.size();) {
-        uint32_t cp = 0;
-        const size_t units = coop::text::DecodeCodepoint(w, i, &cp);
-        out.push_back(coop::text::CaseFold(cp));
-        i += (units != 0) ? units : 1;
-    }
-    return out;
-}
-
 bool StartsWithFold(const std::u32string& hay, const std::u32string& needle) {
     return hay.size() >= needle.size() && hay.compare(0, needle.size(), needle) == 0;
 }
@@ -172,7 +158,7 @@ void SuggestRoots(const CompletionCatalog& cat,
                   std::string_view prefix,
                   bool appendSpace,
                   std::vector<CompletionCandidate>& out) {
-    const std::u32string needle = Fold(prefix);
+    const std::u32string needle = coop::text::FoldForMatch(prefix);
     struct Item {
         CompletionCandidate c;
         bool isPrefix = false;
@@ -180,7 +166,7 @@ void SuggestRoots(const CompletionCatalog& cat,
     std::vector<Item> items;
     for (const auto& r : cat.roots) {
         if (!HasVisibleVerbs(r)) continue;
-        const std::u32string folded = Fold(r.name);
+        const std::u32string folded = coop::text::FoldForMatch(r.name);
         if (ContainsFold(folded, needle)) {
             items.push_back(Item{
                 CompletionCandidate{r.name, "/" + r.name, r.description, appendSpace},
@@ -188,7 +174,7 @@ void SuggestRoots(const CompletionCatalog& cat,
             });
         }
         for (const Alias& a : r.aliases) {
-            const std::u32string af = Fold(a.name);
+            const std::u32string af = coop::text::FoldForMatch(a.name);
             if (ContainsFold(af, needle)) {
                 items.push_back(Item{
                     CompletionCandidate{a.name, "/" + a.name, "-> /" + r.name + " " + a.presetWords,
@@ -209,7 +195,7 @@ void SuggestPlayers(std::string_view prefix,
                     bool allowSelectors,
                     const std::vector<PlayerHint>& players,
                     std::vector<CompletionCandidate>& out) {
-    const std::u32string needle = Fold(prefix);
+    const std::u32string needle = coop::text::FoldForMatch(prefix);
     const bool hashMode = !prefix.empty() && prefix[0] == '#';
 
     struct Item {
@@ -231,7 +217,7 @@ void SuggestPlayers(std::string_view prefix,
             }
             continue;
         }
-        const std::u32string fn = Fold(p.nick);
+        const std::u32string fn = coop::text::FoldForMatch(p.nick);
         if (ContainsFold(fn, needle)) {
             char idBuf[24] = {};
             if (p.playerNo != 0)
@@ -268,10 +254,10 @@ void SuggestPlayers(std::string_view prefix,
 void SuggestSettings(const CompletionCatalog& cat,
                      std::string_view prefix,
                      std::vector<CompletionCandidate>& out) {
-    const std::u32string needle = Fold(prefix);
+    const std::u32string needle = coop::text::FoldForMatch(prefix);
     std::vector<CompletionCandidate> substr;
     for (const auto& s : cat.settings) {
-        const std::u32string fk = Fold(s.key);
+        const std::u32string fk = coop::text::FoldForMatch(s.key);
         if (StartsWithFold(fk, needle))
             out.push_back(CompletionCandidate{s.key, s.key, s.desc, true});
         else if (ContainsFold(fk, needle))
@@ -284,9 +270,9 @@ void SuggestChoices(const std::vector<std::string>& choices,
                     std::string_view prefix,
                     std::string_view hint,
                     std::vector<CompletionCandidate>& out) {
-    const std::u32string needle = Fold(prefix);
+    const std::u32string needle = coop::text::FoldForMatch(prefix);
     for (const auto& ch : choices) {
-        const std::u32string fc = Fold(ch);
+        const std::u32string fc = coop::text::FoldForMatch(ch);
         if (StartsWithFold(fc, needle))
             out.push_back(CompletionCandidate{ch, ch, std::string(hint), true});
     }
@@ -389,10 +375,10 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
 
     const size_t expectedVerbAt = node->targeted ? next + 1 : next;
     if (expectedVerbAt == completedWords.size() && !node->subVerbs.empty()) {
-        const std::u32string needle = Fold(activeWord);
+        const std::u32string needle = coop::text::FoldForMatch(activeWord);
         for (const auto& sub : node->subVerbs) {
             if (!HasVisibleVerbs(sub)) continue;
-            if (StartsWithFold(Fold(sub.name), needle)) {
+            if (StartsWithFold(coop::text::FoldForMatch(sub.name), needle)) {
                 const bool needMore = !sub.subVerbs.empty() || !sub.args.empty();
                 res.candidates.push_back(
                     CompletionCandidate{sub.name, sub.name, sub.description, needMore});
