@@ -1,14 +1,12 @@
 // coop/creatures/npc_sync.h -- the NPC sync foundation: an interceptor on the engine's
 // deferred-spawn function that, on the host, broadcasts an entity spawn for allowlisted NPC
-// classes and, on a client, suppresses NPC spawns (the allowlist matched by a SuperStruct
-// walk) so only host-streamed NPCs exist there; a wire-received spawn bypasses the suppressor
-// through the incoming-spawn slot. The install is idempotent and called every pump tick: the
-// first call caches the session pointer, resolves the function and sets the interceptor. The
-// allowlist is matched by class name (coop/creatures/creature_class), so no class has to be loaded for it.
-// The client-side receivers live in npc_mirror.h and consume the resolved function references
-// through SetClientRefs, plus the allowlist, the session pointer and the bypass slot through the
-// accessors here; this file owns the host-side observers, the interceptor, resolution and the
-// lifecycle.
+// classes (matched by class name along the chain). The install is idempotent and called every pump
+// tick: the first call caches the session pointer, resolves the function and sets the interceptor;
+// no class has to be loaded for it (coop/creatures/creature_class). A guest's own births are refused by
+// coop/creatures/creature_births. The client-side receivers live in npc_mirror.h and consume the
+// resolved function references through SetClientRefs, plus the allowlist and the session pointer
+// through the accessors here; this file owns the host-side observers, the interceptor, resolution
+// and the lifecycle.
 
 #pragma once
 
@@ -46,16 +44,6 @@ bool IsInstalled();
 // this and IsInstalled before allocating an Npc Element, the same gate the interceptor uses,
 // so it never leaks an Element no destroy observer can close. Atomic; any thread.
 bool IsHostNpcSyncDisabled();
-
-// The bypass slot: the wire-received spawn dispatcher calls this immediately before the
-// deferred spawn to mark the next interceptor fire as allow-through. Single-shot, cleared on
-// consume; safe before the install.
-void MarkIncomingNpcSpawn(void* npcClass);
-
-// A defensive clear of the bypass slot, for the client receivers' error paths (an invalid
-// frame, a null spawn), so a later local spawn of the same class does not pass through as a
-// rogue duplicate.
-void ClearIncomingNpcSpawn();
 
 // The reverse lookup, a live or just-destroyed NPC actor to its eid, from the map the destroy
 // observer gates on; kInvalidId when untracked. Mutex-guarded, any thread (kerfur_convert
@@ -103,9 +91,8 @@ void ReleaseNpcElementSilent(coop::element::ElementId eid);
 // when creature_class::IsCreature holds for it.
 const ue_wrap::class_resolve::Family& NpcFamily();
 
-// Clear the per-session state: the tracked-NPC map, the counter, the bypass slot. The
-// interceptor stays installed; the cached classes and the function pointer remain valid across
-// a disconnect.
+// Clear the per-session state: the tracked-NPC map and the counter. The interceptor stays
+// installed; the made names and the function pointer remain valid across a disconnect.
 void OnDisconnect();
 
 // Host only, the connect snapshot: re-send an entity spawn (class and current transform) for

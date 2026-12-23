@@ -1,8 +1,8 @@
 // coop/creatures/npc_mirror.h -- the client-side NPC mirror: materialisation, teardown and the
 // pose drive. npc_sync owns the engine-side resolution and the host broadcasts; this module
 // owns the client receiver state and the wire dispatch, and depends on npc_sync in one
-// direction: the session, the allowlist gate, the incoming-spawn bypass and the refs pushed
-// through SetClientRefs.
+// direction: the session, the allowlist gate and the refs pushed through SetClientRefs. Its own
+// spawn is held in a mirror scope, which the guest's birth rule lets through.
 
 #pragma once
 
@@ -70,9 +70,9 @@ void DrainClientMirrors();
 void PruneDeadClientMirrors();
 
 // Client-side reconciliation: destroy every live allowlisted NPC actor on this client that is
-// not a host-streamed mirror. Such an actor is a ghost: a save-load NPC that spawned before the
-// suppressor armed (a save-transfer join loads the host's save, with its NPCs, before the
-// install completes), or a client blueprint spawn that escaped suppression. Returns the count.
+// not a host-streamed mirror. Such an actor is a ghost: a save-load NPC the host does not stream
+// (the guest's birth rule lets the save load bear them), or one born before the rule's hook went
+// on. Returns the count.
 // Order-independent of mirror arrival: a tracked mirror is kept whether it materialised before
 // or after the sweep, so it may run any time after the allowlist resolves. A no-op off the
 // client. Game thread; one object-array walk per call, fired once per announce.

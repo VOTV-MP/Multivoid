@@ -166,8 +166,7 @@ void Install(coop::net::Session* session) {
 
     // Register the PRE interceptor last, and only if both lifecycle observers succeeded: it
     // consumes a slot in the interceptor table, and if NPC sync is disabled for the session the
-    // slot stays free for other subsystems. The client-side suppression the interceptor implements
-    // is also useless without the host-side broadcast pipeline.
+    // slot stays free for other subsystems.
     g_installed.store(true, std::memory_order_release);
     if (g_npcSyncDisabledThisProcess.load(std::memory_order_acquire)) {
         UE_LOGW("npc-suppress: lifecycle observer install FAILED -- skipping interceptor "

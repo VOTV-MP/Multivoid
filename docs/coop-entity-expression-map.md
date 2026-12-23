@@ -291,8 +291,8 @@ lane (owed). A ranged tool's hit is not a swing and is refused. `[RD]`
 source row of the EX spawn catch, the Tools window's button spawns through the interceptor, and the allowlist gives
 either an element, so its identity, its spawn on every peer, its pose and its destroy (its own rise-away
 despawn included) are the generic ones. A client's roll is refused (`coop/world/spawn_authority`), so a client
-mints neither the Octa nor the egg; an Octa a client's own menu or toolgun spawns stays local, with its blast
-dissolved (GO-3, owed). `[V]` (`octa_drill` births, measure)
+mints neither the Octa nor the egg `[V]` (`octa_drill` births, measure); an Octa its own menu or toolgun would
+make is refused at the deferred spawn too and the player told (`coop/creatures/creature_births`) `[?]`.
 
 *The mirror.* It is marked between the two halves of its spawn (`coop/creatures/npc_mirror_brain`) and runs
 the game's Blueprint for the eye, with the twelve entries that decide refused (the wander, the target, the

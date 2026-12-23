@@ -12,17 +12,17 @@ are on the events page.
 
 ### Host-owned characters
 
-The host runs every shared-world creature's AI, and a client never spawns one of its own. A
-client's spawn of an allowlisted character class is cancelled at the engine's deferred-spawn
-call; on the host the same interceptor allocates the element, binds the actor once the spawn
-finishes, and broadcasts it (`coop/creatures/npc_sync`). Two births that interceptor cannot see
-are enrolled by other means (`coop/creatures/npc_world_enum`): characters that loaded with the
-level, by a walk at world start, and characters a Blueprint spawns from inside its own graph (the
-wisp swarm, the ambient sky wisps, the pyramid's spawner), caught at the native function seam and
-gated by the spawning class. A save-persisted character, the kerfur above all, is materialised on
-a joiner by the game's own save load at an unpredictable moment, so the joiner adopts its own
-local twin by class after a deferred poll instead of spawning a second one
-(`coop/creatures/npc_adoption`).
+The host runs every shared-world creature's AI, and a client spawns none of its own: a hook on the
+engine's deferred-spawn call refuses an allowlisted class there, but for our mirror, the save load's,
+a visited map's and the births that are each player's own (`coop/creatures/creature_births`). On the
+host an interceptor on that call allocates the element, binds the actor once the spawn finishes, and
+broadcasts it (`coop/creatures/npc_sync`). Two births it cannot see are enrolled by other means
+(`coop/creatures/npc_world_enum`): characters that loaded with the level, by a walk at world start,
+and characters a Blueprint spawns from inside its own graph (the wisp swarm, the ambient sky wisps,
+the pyramid's spawner), caught at the native function seam and gated by the spawning class. A
+save-persisted character, the kerfur above all, is materialised on a joiner by the game's own save
+load at an unpredictable moment, so the joiner adopts its own local twin by class after a deferred
+poll instead of spawning a second one (`coop/creatures/npc_adoption`).
 
 On a client the mirror is the game's actor with its brain parked: the AI timers neutralised and
 the movement tick off, with the actor tick kept where the class's tick is per-viewer cosmetic,
@@ -76,7 +76,7 @@ leaving one leaves nothing to restore.
 | the ghost log, the telephone booth, the sheet ghost and William the Protector (`log_C`, `teleBooth_C`, `gost_C`, `goat_C`) | the log's tick, `check` and `Teleport`, the booth's `Timer`, the ghost's `Teleport` and `SetVisibility`, and William's `lookPlace`, refused on a client | each moves itself by its own random roll (the log vanishes and comes back elsewhere, the booth and the ghost jump, William's stand leaves its pedestal), so each player's copy stood somewhere else. The host's roll; each one's place, turn and hidden or shown state cross as it changes and to a joiner at its world-ready (`EventCue` 127 to 129), and the log's vanish and return as they start (130; `coop/world/wanderer_sync`). `[V]` (the fork's entity probe, every peer running the four rolls itself: before, three places per entity; after, the host's on all three peers, the late joiner too) |
 | The Body and the Mushroom Duende (`theBody_C`, `npc_funguy_C`) | the gamemode's `tickerBody` and `tickerFunguy` refused on a client | two timers of the gamemode that roll a random map point and mint there; each player had their own and none of the host's. Both are gamemode catch outputs now, The Body a world-actor mirror, the Duende on the npc lane. `[V]` (entity probe: before, each peer had its own Bodies; after, every peer had the host's two at its points) |
 | the Mimic (`prop_impostor_C`) | the impostor master's `gen` refused on a client | the level's `impostorPropsMaster_C` mints a Mimic at a random point on its timer; a client's own stood beside the host's. The host's crosses as a prop. `[V]` (entity probe: a client grew its own before) |
-| gray controller, balls follower, super egger | the mint and activation bodies refused | their creature BeginDeferred calls are bytecode-internal: no spawn interceptor can see them, so the bodies must not run |
+| gray controller, balls follower, super egger, the gore slithers' spawner | the mint and activation bodies, and the slithers' `spawn`, refused | the bodies do more than bear (`spawn` puts a dirt hole and props beside its slither), so they are refused whole, with the creature birth rule behind them (`coop/creatures/creature_births`); the blue brain cheese's tick, its slither roll, is refused on every copy, the held one too (`coop/props/food_tick_gate`) `[?]` |
 | black orb spawner | tick refused | its tick counts the local player's laps around it and, past 240, mints an orb 200 m from that player's camera: a client's own would be a private orb. The host counts each client's laps by the same rule, from the client's streamed eye, and mints that client's orb, which crosses as any orb (`coop/creatures/orb_authority`) |
 | firefly, pinecone | left running | anchored on the local player's camera: each peer owns its roll and the others render a mirror |
 | eyer | left running | it stalks its own peer's player: each peer owns its eyer and the others render a mirror (`coop/creatures/owner_entity_sync`) |
@@ -254,7 +254,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 
 | State | Owner | Shape |
 |---|---|---|
-| a shared-world character: existence, pose, death | the host | an interceptor on the spawn, a pose batch, a destroy broadcast; the client's spawns are cancelled |
+| a shared-world character: existence, pose, death | the host | an interceptor on the spawn, a pose batch, a destroy broadcast; a client's own births are refused (`creature_births`) |
 | a stalker creature | the peer it rolled for | native on the owner, a display mirror elsewhere |
 | the killer wisp's kill | the host detects, the victim dies | a grab message to the victim, the tear to all |
 | the black orb's encounter and verdict | the host | its begin to all, a caught player's death to that player; the orb destroyed either way |
@@ -308,7 +308,7 @@ wisp in flight is transient and owes nothing. Every Omega's outfit is sent to th
 
 | Concept | Files |
 |---|---|
-| host-owned characters | `coop/creatures/npc_sync`, `coop/creatures/npc_mirror`, `coop/creatures/npc_world_enum`, `coop/creatures/npc_adoption`, `coop/creatures/npc_pose_host.cpp`, `coop/creatures/npc_pose_drive.cpp` |
+| host-owned characters | `coop/creatures/npc_sync`, `coop/creatures/creature_class`, `coop/creatures/creature_births`, `coop/cheats/creature_press`, `coop/creatures/npc_mirror`, `coop/creatures/npc_world_enum`, `coop/creatures/npc_adoption`, `coop/creatures/npc_pose_host.cpp`, `coop/creatures/npc_pose_drive.cpp` |
 | the engine wrappers | `ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp` |
 | per-peer creatures | `coop/creatures/owner_entity_sync` |
 | the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror`, `coop/player/ragdoll_gate` |

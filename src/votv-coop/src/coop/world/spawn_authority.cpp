@@ -130,6 +130,7 @@ UE_FACT_FN(kRowPossessAllKerfus, "spawn_authority", L"kerfusPossessor_C", L"poss
 UE_FACT_FN(kRowManualMurderfur, "spawn_authority", L"kerfusPossessor_C", L"manualSpawnMurderfur", Declared);
 UE_FACT_FN(kRowTardisSphere, "spawn_authority", L"tardis_C",
            L"BndEvt__tardis_Sphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowSpawnGoreSlithersSpawner, "spawn_authority", L"goreSlithersSpawner_C", L"spawn", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -205,9 +206,9 @@ constexpr Row kRows[] = {
     // Thunder Wisp, which is the host's and crosses as a world-actor mirror.
     {&kRowSpawnUfoSuperFog,               "superFog.spawnUfo"},
 
-    // The event spawners themselves: a client's copies must never mint children. Every
-    // BeginDeferred inside these graphs is bytecode-internal, so the spawn interceptor never
-    // sees them; refusing the bodies that contain them is the only suppression that holds.
+    // The event spawners themselves: a client's copies must never mint children. The bodies that
+    // hold the spawns are refused whole, so their other writes are refused with them; the creature
+    // birth rule (coop/creatures/creature_births) stands behind.
     // grayEventController_C (level-placed on both sides): spawn() is the only body with the
     // grayTest BeginDeferred (@2617, the marker loop) -- it also plays the Audio, writes
     // isRaining=false and runs the deac-cams SphereOverlap. begin() (@3064) is the eventer's
@@ -293,6 +294,9 @@ constexpr Row kRows[] = {
     // host never saw. The host's orb crosses by the source-gated catch and its encounter is the host's
     // (coop/creatures/orb_authority).
     {&kRowReceiveTickBlackballSpawner,       "blackballSpawner.ReceiveTick"},
+    // The gore slithers' spawner: spawn() puts a dirt hole and props beside the slither it births, so
+    // the birth rule alone would leave a client its own of those; the whole body is refused.
+    {&kRowSpawnGoreSlithersSpawner,          "goreSlithersSpawner.spawn"},
     // The plant spawners: each product is a growingPlant_C, which the host's plant_sync sends as PlantState, so a
     // client's own would stand apart from the host's under another key. The winter bush ticker's timer entry plants
     // one bush on a random trace (ticker_bushSpawning UG @206, spawnBush). A spore's hit plants a shroom_7 at the hit

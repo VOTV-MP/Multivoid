@@ -1,0 +1,147 @@
+// coop/creatures/creature_births.cpp -- see coop/creatures/creature_births.h.
+
+#include "coop/creatures/creature_births.h"
+
+#include "coop/cheats/creature_press.h"
+#include "coop/creatures/creature_class.h"  // IsCreature
+#include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
+#include "coop/player/level_visit.h"        // InVisitedMap
+#include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
+#include "coop/world/spawn_authority.h"     // IsActiveClientSession
+#include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/world_instances.h"  // IsActorClass
+
+#include <cstdint>
+#include <unordered_map>
+
+namespace coop::creature_births {
+namespace {
+
+namespace GT = ue_wrap::game_thread;
+namespace R  = ue_wrap::reflection;
+namespace SG = ue_wrap::script_gate;
+namespace UH = ue_wrap::ufunction_hook;
+
+UE_FACT_FN(kRowBeginDeferred, "creature_births", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass", Declared);
+
+// Whose a birth is. A guest's game refuses the host's and keeps the two others.
+enum class Own {
+    Hosts,          // the host's
+    EachPlayers,    // each player's game makes its own
+    EachAndShared,  // each player's game makes its own, and the host's is one the guests see
+};
+
+// The births that are one player's own, each told by the class of the object whose code bears it, the class born and, where
+// that object bears it elsewhere too, the calling function. Each runs for one machine's own player: its camera, its sleep
+// roll, its punch.
+struct Each {
+    const wchar_t* source;
+    const wchar_t* creature;
+    const wchar_t* within;  // null: from any of the source's code
+    Own            own;
+};
+constexpr Each kEach[] = {
+    {L"treehouse_C", L"arirSlapper_C", nullptr, Own::EachPlayers},
+    {L"mainGamemode_C", L"arirSlapper_C", L"ExecuteUbergraph_mainGamemode", Own::EachPlayers},  // the wake
+    {L"slapperSummoner_C", L"arirSlapper_C", nullptr, Own::EachPlayers},                       // a stolen thing's component
+    {L"wolfgangEggs_C", L"antibreather_C", nullptr, Own::EachAndShared},                       // the punch in the main cave
+};
+
+int32_t g_classOff = -1;  // ActorClass in the call's parameters
+bool    g_hooked = false;
+
+// The guest's refusals by the creature's class name, packed; each is said at its 1st, 2nd, 4th, 8th... Game thread.
+std::unordered_map<uint64_t, uint32_t> g_refused;
+
+Own OwnOf(void* source, void* creatureClass, const UH::CallerFrame& frame) {
+    if (!source) return Own::Hosts;
+    const R::FName& creature = R::NameOf(creatureClass);
+    for (const Each& e : kEach) {
+        if (!R::NameEquals(creature, e.creature) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
+        if (!e.within || (frame.function && R::NameEquals(R::NameOf(frame.function), e.within))) return e.own;
+    }
+    return Own::Hosts;
+}
+
+// The save load bears the saved followers from these two functions of the gamemode, and the join adopts them.
+bool IsSaveLoad(void* function) {
+    if (!function) return false;
+    const R::FName& name = R::NameOf(function);
+    if (!R::NameEquals(name, L"loadObjects") && !R::NameEquals(name, L"loadTriggers")) return false;
+    void* cls = R::OuterOf(function);
+    return cls && R::NameEquals(R::NameOf(cls), L"mainGamemode_C");
+}
+
+// A source in a visited map: the actor itself, or a component's owner. Any other source is in none.
+bool SourceIsVisited(void* source) {
+    if (!source || !coop::level_visit::Visiting()) return false;
+    void* actor = source;
+    if (!ue_wrap::world_instances::IsActorClass(R::ClassOf(actor))) {
+        actor = R::OuterOf(source);
+        if (!actor || !ue_wrap::world_instances::IsActorClass(R::ClassOf(actor))) return false;
+    }
+    return coop::level_visit::InVisitedMap(actor);
+}
+
+void CountRefusal(void* creatureClass, void* source) {
+    const R::FName& name = R::NameOf(creatureClass);
+    const uint64_t key = (static_cast<uint64_t>(static_cast<uint32_t>(name.ComparisonIndex)) << 32) |
+                         static_cast<uint32_t>(name.Number);
+    const uint32_t n = ++g_refused[key];
+    if ((n & (n - 1)) != 0) return;
+    UE_LOGI("creature-births: client-refuse '%ls' (source '%ls', call #%u)", R::ToString(name).c_str(),
+            source ? R::ToString(R::NameOf(R::ClassOf(source))).c_str() : L"none", n);
+}
+
+SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
+    if (!coop::spawn_authority::IsActiveClientSession()) return SG::Verdict::Run;
+    void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
+    const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
+    if (!cls || !coop::creature_class::IsCreature(cls)) {
+        // Our own mirror spawns are left out of the census, or they would inflate what it counts.
+        if (!mirror) coop::dev::rng_roll_census::NotePassThrough(cls, /*isHostRole=*/false);
+        return SG::Verdict::Run;
+    }
+    if (mirror) return SG::Verdict::Run;
+    const UH::CallerFrame frame = UH::CurrentCallerFrame();
+    if (IsSaveLoad(frame.function) || SourceIsVisited(source) || OwnOf(source, cls, frame) != Own::Hosts)
+        return SG::Verdict::Run;
+    CountRefusal(cls, source);
+    coop::cheats::creature_press::Refused(cls, source, frame);
+    return SG::Verdict::Cancel;
+}
+
+// A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
+void InstallHook() {
+    if (g_hooked) return;
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferred);
+    g_classOff = fn ? R::FindParamOffset(fn.Fn(), L"ActorClass") : -1;
+    if (g_classOff >= 0 && UH::InstallPreHook(fn, &OnBirth, /*armed=*/true)) {
+        g_hooked = true;
+        UE_LOGI("creature-births: the guest's refusal is live on BeginDeferredActorSpawnFromClass");
+    } else {
+        UE_LOGE("creature-births: BeginDeferredActorSpawnFromClass is not hooked (the row, its ActorClass or the hook was "
+                "refused) -- a guest's game makes creatures of its own");
+    }
+}
+
+// The class is listed in the index's drain, where nothing is created: the install is posted.
+bool OnStaticsReady(void* /*ctx*/, void* const* /*classes*/) {
+    GT::Post([] { InstallHook(); });
+    return true;
+}
+
+}  // namespace
+
+void Install() {
+    static ue_wrap::class_ready::Group* s_group = nullptr;
+    static const wchar_t* const kNames[] = {L"GameplayStatics"};
+    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnStaticsReady, nullptr, nullptr);
+}
+
+}  // namespace coop::creature_births

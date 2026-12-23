@@ -223,6 +223,7 @@
 #include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
 #include "coop/building/building_lifecycle.h"  // the building lane's session
+#include "coop/creatures/creature_births.h"  // a guest's game bears no creature of its own
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"
 #include "coop/creatures/npc_mirror.h"
@@ -274,6 +275,7 @@ namespace coop::subsystems {
 
 void InstallLoadWatchers(coop::net::Session& session) {
     coop::creature_class::MakeNames();  // a creature is told by its class's name from the load window on
+    coop::creature_births::Install();  // a guest's game bears no creature of its own, from the load window on
     coop::comp_sync::Install(&session);  // the refiner's decode: the host's machine alone, a joiner's restore refused
     coop::bury_sync::Install(&session);  // a client's game mints no mound once its world is announced: the choke's watches, from the load window on
     coop::player_hit::Install(&session);  // the session the host's hit deliveries send through

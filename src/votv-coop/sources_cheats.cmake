@@ -9,6 +9,7 @@ set(VOTVCOOP_CHEATS_SOURCES
     src/coop/cheats/world_cheats.cpp
     src/coop/cheats/cheat_rights.cpp
     src/coop/cheats/sandbox_gate.cpp
+    src/coop/cheats/creature_press.cpp
     src/coop/cheats/menu_click.cpp
     src/coop/cheats/self_teleport.cpp
     src/coop/cheats/cheat_run.cpp

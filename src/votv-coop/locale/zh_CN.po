@@ -2635,6 +2635,10 @@ msgstr "加入、离开和房主的消息以游戏自带的弹出提示显示。
 msgid "Only the host sleeping"
 msgstr "仅房主睡觉"
 
+#: src/coop/cheats/creature_press.cpp
+msgid "Only the host's game can make creatures here."
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 #, fuzzy
 msgid "Open Settings"

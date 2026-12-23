@@ -1,9 +1,9 @@
 // coop/creatures/npc_sync.cpp -- the host side of NPC sync: the BeginDeferredSpawnFromClass
-// interceptor that enrols an allowlisted NPC as an Npc Element and broadcasts EntitySpawn (and, on
-// a connected client, suppresses the local spawn), the POST observer that binds the spawned actor,
-// the K2_DestroyActor PRE that broadcasts EntityDestroy, and the silent register and release the
-// kerfur conversion uses. The receivers live in npc_mirror.cpp, the pose egress in
-// npc_pose_host.cpp, the install in npc_sync_install.cpp, the world walk in npc_world_enum.cpp.
+// interceptor that enrols an allowlisted NPC as an Npc Element and broadcasts EntitySpawn, the POST
+// observer that binds the spawned actor, the K2_DestroyActor PRE that broadcasts EntityDestroy, and
+// the silent register and release the kerfur conversion uses. The receivers live in npc_mirror.cpp,
+// the pose egress in npc_pose_host.cpp, the install in npc_sync_install.cpp, the world walk in
+// npc_world_enum.cpp, a guest's refusal of its own births in creature_births.cpp.
 
 #include "coop/creatures/npc_sync.h"
 #include "npc_sync_internal.h"  // install/state seam (impl-private, src-local): shared globals + callback decls
@@ -22,9 +22,7 @@
 #include "coop/net/session.h"
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/npc_world_enum.h"  // ClearPendingExSpawns at disconnect
-#include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope, the census's mirror exclusion
 #include "coop/world/creature_event_relay.h"  // OnNpcEnrolled: a creature enrolled after its own setEvent(true)
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -51,12 +49,6 @@ std::atomic<coop::net::Session*> g_session_ptr{nullptr};
 inline coop::net::Session* LoadSession() {
     return g_session_ptr.load(std::memory_order_acquire);
 }
-
-// The bypass slot for a wire-received NPC spawn: set on the game thread just before the client's
-// BeginDeferred call, consumed by the next interceptor fire that sees the matching class. Atomic
-// with a single-instruction read-and-clear, since the interceptor may fire on a parallel-anim
-// worker; a torn read once left the bypass armed for the next local spawn, a duplicate NPC.
-std::atomic<void*> g_incomingNpcSpawnClass{nullptr};
 
 // Every Npc Element, host-allocated or client-mirrored, is owned by the one MirrorManager<Npc>
 // (NpcMirrors()). A process is host or client, so the manager holds either kind, never both, and
@@ -209,171 +201,116 @@ bool NpcSuppress_Interceptor(void* self, void* params) {
     // Cheapest checks first.
     if (!params || g_npcSpawnActorClassParamOff < 0) return false;
     auto* s = LoadSession();
-    // The host branch tracks with or without peers: an event creature spawned while the host is
-    // alone must be enrolled so the join snapshot can deliver it. Only the broadcast is
-    // connected-gated; the client suppress branch needs a live connection.
-    if (!s) return false;
+    // The host tracks with or without peers: an event creature spawned while the host is alone must
+    // be enrolled so the join snapshot can deliver it. Only the broadcast is connected-gated. A
+    // guest's births are the birth rule's (coop/creatures/creature_births).
+    if (!s || s->role() != coop::net::Role::Host) return false;
 
-    // The host path: an allowlisted class gets an Npc Element and an EntitySpawn broadcast, and the
-    // spawn proceeds (the interceptor runs before the original, reading SpawnTransform from the
-    // params; false lets the original run). The POST binds the actor, the K2_DestroyActor PRE sends
-    // EntityDestroy, and the client receiver materialises a mirror through MarkIncomingNpcSpawn.
-    if (s->role() == coop::net::Role::Host) {
-        // If either lifecycle observer failed to register, the whole host path is skipped: an
-        // Element with no POST to bind it or no PRE to release it would leak and leave clients with
-        // orphan mirrors. The NPC still spawns locally.
-        if (g_npcSyncDisabledThisProcess.load(std::memory_order_acquire)) return false;
+    // An allowlisted class gets an Npc Element and an EntitySpawn broadcast, and the spawn proceeds
+    // (the interceptor runs before the original, reading SpawnTransform from the params; false lets
+    // the original run). The POST binds the actor and the K2_DestroyActor PRE sends EntityDestroy.
+    // If either lifecycle observer failed to register, the whole path is skipped: an Element with no
+    // POST to bind it or no PRE to release it would leak and leave clients with orphan mirrors. The
+    // NPC still spawns locally.
+    if (g_npcSyncDisabledThisProcess.load(std::memory_order_acquire)) return false;
 
-        void* actorClass = *reinterpret_cast<void**>(
-            reinterpret_cast<uint8_t*>(params) + g_npcSpawnActorClassParamOff);
-        if (!actorClass || !coop::creature_class::IsCreature(actorClass)) {
-            // The roll census, host half: a BP deferred spawn we do not track.
-            coop::dev::rng_roll_census::NotePassThrough(actorClass, /*isHostRole=*/true);
-            return false;  // not an NPC; let it run, no broadcast
-        }
-        // The SpawnTransform param; the offset is resolved once at Install (a function-local static
-        // here was a data race on worker threads).
-        coop::net::EntitySpawnPayload p{};
-        // A runtime spawn fires after the client's save load, so the client has no local twin:
-        // savePersisted 0 makes it fresh-spawn a mirror (save-persisted NPCs reach the client via
-        // the world walk and the snapshot, which set 1).
-        p.savePersisted = 0;
-        if (g_npcSpawnXformParamOff >= 0) {
-            // FTransform: FQuat Rotation (16 bytes), FVector Translation, FVector Scale3D,
-            // 16-aligned.
-            const uint8_t* xform = reinterpret_cast<const uint8_t*>(params) + g_npcSpawnXformParamOff;
-            // FQuat (XYZW).
-            const float qx = *reinterpret_cast<const float*>(xform + 0);
-            const float qy = *reinterpret_cast<const float*>(xform + 4);
-            const float qz = *reinterpret_cast<const float*>(xform + 8);
-            const float qw = *reinterpret_cast<const float*>(xform + 12);
-            // Translation at +0x10.
-            p.locX = *reinterpret_cast<const float*>(xform + 0x10);
-            p.locY = *reinterpret_cast<const float*>(xform + 0x14);
-            p.locZ = *reinterpret_cast<const float*>(xform + 0x18);
-            // Scale3D at +0x20, carried so a scaled spawn mirrors at true size; NPC spawners pass
-            // 1.0 today.
-            p.scaleX = *reinterpret_cast<const float*>(xform + 0x20);
-            p.scaleY = *reinterpret_cast<const float*>(xform + 0x24);
-            p.scaleZ = *reinterpret_cast<const float*>(xform + 0x28);
-            // FQuat to FRotator in degrees for the FRotator-based pose pipeline (the standard UE4
-            // conversion; the asin input is clamped).
-            const float sinp = 2.f * (qw * qy - qz * qx);
-            const float sinp_clamped = sinp >  1.f ?  1.f
-                                     : sinp < -1.f ? -1.f : sinp;
-            const float pitchRad = std::asin(sinp_clamped);
-            const float yawRad   = std::atan2(2.f * (qw * qz + qx * qy),
-                                              1.f - 2.f * (qy * qy + qz * qz));
-            const float rollRad  = std::atan2(2.f * (qw * qx + qy * qz),
-                                              1.f - 2.f * (qx * qx + qy * qy));
-            constexpr float kRadToDeg = 57.29577951308232f;
-            p.rotPitch = pitchRad * kRadToDeg;
-            p.rotYaw   = yawRad   * kRadToDeg;
-            p.rotRoll  = rollRad  * kRadToDeg;
-        }
-        // The class name for the wire: actorClass is a UClass*, so NameOf gives "npc_zombie_C"
-        // (ClassNameOf would give "Class").
-        const std::wstring cls = R::ToString(R::NameOf(actorClass));
-        p.className.len = 0;
-        for (size_t i = 0; i < cls.size() && i < 63; ++i) {
-            p.className.data[p.className.len++] = static_cast<char>(cls[i]);
-        }
-        // Allocate an Npc Element from the unified Registry (the host range).
-        auto npc = std::make_unique<coop::element::Npc>();
-        std::string typeName8;
-        for (size_t i = 0; i < cls.size() && i < 63; ++i) {
-            typeName8.push_back(static_cast<char>(cls[i]));
-        }
-        npc->SetTypeName(std::move(typeName8));
-        // AllocAndInstall into the one manager (host range, not a mirror); it takes the Registry
-        // mutex, then its own. On failure the Npc is dropped.
-        const coop::element::ElementId eid =
-            NpcMirrors().AllocAndInstall(std::move(npc), /*isHost=*/true);
-        if (eid == coop::element::kInvalidId) {
-            // The Registry is exhausted (32768 active elements) or an id collided: no broadcast.
-            UE_LOGW("npc-sync[host]: NpcMirrors().AllocAndInstall returned kInvalidId for '%ls' "
-                    "-- skipping EntitySpawn broadcast (Registry exhausted / lifecycle bug?)",
-                    cls.c_str());
-            return false;
-        }
-        p.elementId = static_cast<uint32_t>(eid);
-        // Stash (eid, params) for the matching POST on this thread; the params pointer
-        // disambiguates nested calls.
-        t_pendingNpc = {eid, params};
-        UE_LOGI("npc-sync[host]: tracked EntitySpawn class='%ls' elementId=%u loc=(%.0f, %.0f, %.0f) rot=(p=%.1f y=%.1f r=%.1f)",
-                cls.c_str(), p.elementId, p.locX, p.locY, p.locZ,
-                p.rotPitch, p.rotYaw, p.rotRoll);
-        // An alone host's spawns, and those made while every client is still loading, are
-        // delivered by the join snapshot (the connect broadcast) instead: MTA's broadcast skips a
-        // player not yet joined (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayerManager.cpp:167).
-        bool spawnSent = false;
-        if (s->connected() && s->AnyWorldReadyPeer()) {
-            spawnSent = s->SendEntitySpawn(p);
-            if (!spawnSent)
-                UE_LOGW("npc-sync[host]: SendEntitySpawn failed (reliable channel busy?) -- NPC elementId=%u not broadcast",
-                        p.elementId);
-        }
-        // The Geom Octa's lane sends none of its events before the spawn's send; this is before the actor exists. When no
-        // peer was world-ready nothing was sent, and the join's snapshot carries the spawn instead.
-        coop::geom_octa_sync::OnNpcSpawnSent(p.elementId, nullptr, p.className.data, p.className.len, spawnSent, -1);
-        // The original spawn always proceeds on the host (false = pass-through).
-        return false;
-    }
-
-    // Only a connected client suppresses; before the connection nothing is filtered.
-    if (s->role() != coop::net::Role::Client || !s->connected()) return false;
-
-    // Read the ActorClass UClass* param from the FFrame buffer.
     void* actorClass = *reinterpret_cast<void**>(
         reinterpret_cast<uint8_t*>(params) + g_npcSpawnActorClassParamOff);
-    if (!actorClass) return false;  // BP bug or default; let UE4 handle
-
-    // The bypass slot: the client receiver sets it to the class just before
-    // BeginDeferredActorSpawnFromClass for a host-streamed NPC, and it is consumed here so the
-    // original runs; single-shot, cleared on consume. compare_exchange clears it only when it
-    // equals actorClass, so an unrelated local spawn between the set and this read leaves it for
-    // the wire spawn that follows.
-    void* expected = actorClass;
-    if (g_incomingNpcSpawnClass.compare_exchange_strong(
-            expected, nullptr,
-            std::memory_order_acq_rel, std::memory_order_acquire)) {
-        UE_LOGI("npc-suppress[client]: allow-through wire-received spawn for class=%p (bypass slot consumed)",
-                actorClass);
+    if (!actorClass || !coop::creature_class::IsCreature(actorClass)) {
+        // The roll census, host half: a BP deferred spawn we do not track.
+        coop::dev::rng_roll_census::NotePassThrough(actorClass, /*isHostRole=*/true);
+        return false;  // not an NPC; let it run, no broadcast
+    }
+    // The SpawnTransform param; the offset is resolved once at Install (a function-local static
+    // here was a data race on worker threads).
+    coop::net::EntitySpawnPayload p{};
+    // A runtime spawn fires after the client's save load, so the client has no local twin:
+    // savePersisted 0 makes it fresh-spawn a mirror (save-persisted NPCs reach the client via the
+    // world walk and the snapshot, which set 1).
+    p.savePersisted = 0;
+    if (g_npcSpawnXformParamOff >= 0) {
+        // FTransform: FQuat Rotation (16 bytes), FVector Translation, FVector Scale3D, 16-aligned.
+        const uint8_t* xform = reinterpret_cast<const uint8_t*>(params) + g_npcSpawnXformParamOff;
+        // FQuat (XYZW).
+        const float qx = *reinterpret_cast<const float*>(xform + 0);
+        const float qy = *reinterpret_cast<const float*>(xform + 4);
+        const float qz = *reinterpret_cast<const float*>(xform + 8);
+        const float qw = *reinterpret_cast<const float*>(xform + 12);
+        // Translation at +0x10.
+        p.locX = *reinterpret_cast<const float*>(xform + 0x10);
+        p.locY = *reinterpret_cast<const float*>(xform + 0x14);
+        p.locZ = *reinterpret_cast<const float*>(xform + 0x18);
+        // Scale3D at +0x20, carried so a scaled spawn mirrors at true size; NPC spawners pass 1.0
+        // today.
+        p.scaleX = *reinterpret_cast<const float*>(xform + 0x20);
+        p.scaleY = *reinterpret_cast<const float*>(xform + 0x24);
+        p.scaleZ = *reinterpret_cast<const float*>(xform + 0x28);
+        // FQuat to FRotator in degrees for the FRotator-based pose pipeline (the standard UE4
+        // conversion; the asin input is clamped).
+        const float sinp = 2.f * (qw * qy - qz * qx);
+        const float sinp_clamped = sinp >  1.f ?  1.f
+                                 : sinp < -1.f ? -1.f : sinp;
+        const float pitchRad = std::asin(sinp_clamped);
+        const float yawRad   = std::atan2(2.f * (qw * qz + qx * qy),
+                                          1.f - 2.f * (qy * qy + qz * qz));
+        const float rollRad  = std::atan2(2.f * (qw * qx + qy * qz),
+                                          1.f - 2.f * (qx * qx + qy * qy));
+        constexpr float kRadToDeg = 57.29577951308232f;
+        p.rotPitch = pitchRad * kRadToDeg;
+        p.rotYaw   = yawRad   * kRadToDeg;
+        p.rotRoll  = rollRad  * kRadToDeg;
+    }
+    // The class name for the wire: actorClass is a UClass*, so NameOf gives "npc_zombie_C"
+    // (ClassNameOf would give "Class").
+    const std::wstring cls = R::ToString(R::NameOf(actorClass));
+    p.className.len = 0;
+    for (size_t i = 0; i < cls.size() && i < 63; ++i) {
+        p.className.data[p.className.len++] = static_cast<char>(cls[i]);
+    }
+    // Allocate an Npc Element from the unified Registry (the host range).
+    auto npc = std::make_unique<coop::element::Npc>();
+    std::string typeName8;
+    for (size_t i = 0; i < cls.size() && i < 63; ++i) {
+        typeName8.push_back(static_cast<char>(cls[i]));
+    }
+    npc->SetTypeName(std::move(typeName8));
+    // AllocAndInstall into the one manager (host range, not a mirror); it takes the Registry mutex,
+    // then its own. On failure the Npc is dropped.
+    const coop::element::ElementId eid =
+        NpcMirrors().AllocAndInstall(std::move(npc), /*isHost=*/true);
+    if (eid == coop::element::kInvalidId) {
+        // The Registry is exhausted (32768 active elements) or an id collided: no broadcast.
+        UE_LOGW("npc-sync[host]: NpcMirrors().AllocAndInstall returned kInvalidId for '%ls' "
+                "-- skipping EntitySpawn broadcast (Registry exhausted / lifecycle bug?)",
+                cls.c_str());
         return false;
     }
-
-    // The subclass-aware allowlist match.
-    if (coop::creature_class::IsCreature(actorClass)) {
-        UE_LOGI("npc-suppress[client]: skipping BeginDeferredActorSpawnFromClass for class=%p (matches NPC allowlist by hierarchy walk)",
-                actorClass);
-        // Zero the AActor* return so the BP graph receives nullptr and bails;
-        // K2Node_SpawnActorFromClass emits a null check before FinishSpawningActor by convention
-        // (not confirmed on every VOTV spawner; one without it would crash on
-        // FinishSpawningActor(nullptr)).
-        if (g_npcSpawnReturnParamOff >= 0) {
-            *reinterpret_cast<void**>(
-                reinterpret_cast<uint8_t*>(params) + g_npcSpawnReturnParamOff) = nullptr;
-        }
-        return true;  // SKIP the original
+    p.elementId = static_cast<uint32_t>(eid);
+    // Stash (eid, params) for the matching POST on this thread; the params pointer disambiguates
+    // nested calls.
+    t_pendingNpc = {eid, params};
+    UE_LOGI("npc-sync[host]: tracked EntitySpawn class='%ls' elementId=%u loc=(%.0f, %.0f, %.0f) rot=(p=%.1f y=%.1f r=%.1f)",
+            cls.c_str(), p.elementId, p.locX, p.locY, p.locZ,
+            p.rotPitch, p.rotYaw, p.rotRoll);
+    // An alone host's spawns, and those made while every client is still loading, are delivered by
+    // the join snapshot (the connect broadcast) instead: MTA's broadcast skips a player not yet
+    // joined (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayerManager.cpp:167).
+    bool spawnSent = false;
+    if (s->connected() && s->AnyWorldReadyPeer()) {
+        spawnSent = s->SendEntitySpawn(p);
+        if (!spawnSent)
+            UE_LOGW("npc-sync[host]: SendEntitySpawn failed (reliable channel busy?) -- NPC elementId=%u not broadcast",
+                    p.elementId);
     }
-    // The roll census, client half: a BP deferred spawn the suppression does not cover; a no-op
-    // unless the dev ini flag is on. Our own mirror spawns re-enter this interceptor on the game
-    // thread and are excluded, or they would inflate the very count the census exists for; the
-    // scope is game-thread state, so it is consulted only there.
-    if (!(ue_wrap::game_thread::IsGameThread() &&
-          coop::prop_echo_suppress::InMirrorSpawnScope()))
-        coop::dev::rng_roll_census::NotePassThrough(actorClass, /*isHostRole=*/false);
-    return false;  // not an NPC; let it run
+    // The Geom Octa's lane sends none of its events before the spawn's send; this is before the actor
+    // exists. When no peer was world-ready nothing was sent, and the join's snapshot carries the spawn.
+    coop::geom_octa_sync::OnNpcSpawnSent(p.elementId, nullptr, p.className.data, p.className.len, spawnSent, -1);
+    // The original spawn always proceeds (false = pass-through).
+    return false;
 }
 
 void SetSession(coop::net::Session* session) {
     g_session_ptr.store(session, std::memory_order_release);
-}
-
-void MarkIncomingNpcSpawn(void* npcClass) {
-    // The release pairs with the interceptor's acquire, so the class pointer and everything written
-    // before it are visible to the consumer.
-    g_incomingNpcSpawnClass.store(npcClass, std::memory_order_release);
 }
 
 void OnDisconnect() {
@@ -389,7 +326,6 @@ void OnDisconnect() {
         g_actorToNpcId.clear();
     }
 
-    g_incomingNpcSpawnClass.store(nullptr, std::memory_order_release);
     // Drop queued, undrained EX-spawn catches: a stale address must never drain into the next
     // session.
     coop::npc_world_enum::ClearPendingExSpawns();
@@ -410,10 +346,6 @@ const ue_wrap::class_resolve::Family& NpcFamily() {
                                                        ue_wrap::profile::name::kNpcAllowlistSize,
                                                        &coop::creature_class::IsCreature};
     return family;
-}
-
-void ClearIncomingNpcSpawn() {
-    g_incomingNpcSpawnClass.store(nullptr, std::memory_order_release);
 }
 
 coop::element::ElementId GetNpcIdForActor(void* actor) {

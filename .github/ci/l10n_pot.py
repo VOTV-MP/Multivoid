@@ -71,6 +71,7 @@ ALLOWLIST = [
     "src/coop/build_trust/self_identity.cpp",
     "src/coop/cheats/cheat_request.cpp",
     "src/coop/cheats/cheat_told.cpp",
+    "src/coop/cheats/creature_press.cpp",
     "src/coop/cheats/sandbox_gate.cpp",
     "src/coop/cheats/self_teleport.cpp",
     "src/coop/cheats/world_cheats.cpp",

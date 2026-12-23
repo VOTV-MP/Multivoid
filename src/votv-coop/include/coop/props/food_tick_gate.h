@@ -10,9 +10,9 @@
 // A Declared row covers a class and the subclasses that inherit its ReceiveTick, not one that overrides it: each food
 // subclass that declares its own tick has a row, and of the snacks the beer alone does (the wine inherits it).
 //
-// Refused: on an active client session, every food and beer except the one in the LOCAL player's hand (its holder's,
-// which keeps its tick); on any session, the copy shown in another slot's hand (hand_item's mirror), whose own tick
-// could burn it. A single-player game and the host's world foods run. Game thread.
+// Refused: on an active client session, every food and beer except the one in the LOCAL player's hand (its holder's, which keeps
+// its tick), and the blue brain cheese in that hand too, whose tick births a gore slither and destroys the cheese; on any session,
+// the copy shown in another slot's hand (hand_item's mirror), whose own tick could burn it. Solo and the host's foods run. Game thread.
 
 #pragma once
 

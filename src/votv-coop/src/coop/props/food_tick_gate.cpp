@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/props/mirror_gate.h"
+#include "coop/world/spawn_authority.h"  // IsActiveClientSession: the blue brain cheese's every copy on a client
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -58,8 +59,12 @@ std::uint64_t g_countedRefusals = 0;
 std::uint64_t g_countedRan = 0;            // the ticks of that actor that ran against the rule
 
 // The rule (coop/props/mirror_gate): a client's own held food keeps its tick (FoodHand: the holder's food is its own); the
-// other peers' copies never run theirs.
-bool Refuses(void* food) { return coop::mirror_gate::IsPeerCopy(food); }
+// other peers' copies never run theirs. The blue brain cheese's tick is the gore slither's roll alone, and it destroys the
+// cheese with no test after the birth, so a client refuses every copy of it, its own hand's included.
+bool Refuses(void* food, int row) {
+    if (kRows[row].row == &kRowBrainCheeseTick && coop::spawn_authority::IsActiveClientSession()) return true;
+    return coop::mirror_gate::IsPeerCopy(food);
+}
 
 // Dev red arm (never set): the beer's row lets its tick run, so a client's copy spills on its own.
 bool BeerGateOff() {
@@ -68,9 +73,8 @@ bool BeerGateOff() {
 }
 
 SG::Verdict OnRowPre(const SG::Call& call) {
-    if (!Refuses(call.object)) return SG::Verdict::Run;
     const int row = call.tag - kTagBase;
-    if (row < 0 || row >= kRowCount) return SG::Verdict::Run;
+    if (row < 0 || row >= kRowCount || !Refuses(call.object, row)) return SG::Verdict::Run;
     if (kRows[row].row == &kRowBeerTick && BeerGateOff()) return SG::Verdict::Run;
     const std::uint64_t n = ++g_refused[row];
     if (call.object == g_countedActor) ++g_countedRefusals;
@@ -82,7 +86,8 @@ SG::Verdict OnRowPre(const SG::Call& call) {
 
 // The gate skips the post of a cancelled body, so this counts the food ticks that ran against the rule.
 void OnPost(const SG::Call& call) {
-    if (!Refuses(call.object)) return;
+    const int row = call.tag - kTagBase;
+    if (row < 0 || row >= kRowCount || !Refuses(call.object, row)) return;
     ++g_ran;
     if (call.object == g_countedActor) ++g_countedRan;
 }

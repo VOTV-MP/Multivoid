@@ -23,6 +23,7 @@
 #include "coop/creatures/npc_mirror_brain.h"  // PrepareBirth / SetUpPresentation: a parked family's mirror has its brain off
 #include "npc_mirror_families.h"  // src-local: what the install parks and arms, by the spawned class's row
 #include "coop/props/join_membership_sweep.h"  // TickClientReconcile
+#include "coop/props/prop_echo_suppress.h"  // ScopedMirrorSpawn around the mirror's spawn
 #include "coop/dev/kerfur_census.h"  // the one-shot kerfur census
 #include "coop/creatures/npc_sync.h"
 #include "coop/world/creature_event_relay.h"  // OnMirrorBound: the host's event count for a new mirror
@@ -220,10 +221,6 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
     xform.SY = scaleY;
     xform.SZ = scaleZ;
 
-    // The bypass slot is marked before the spawn so our own client-side interceptor lets it
-    // through; consumed by the next interceptor fire for this class.
-    coop::npc_sync::MarkIncomingNpcSpawn(actorClass);
-
     constexpr uint8_t kAlwaysSpawn = 1;
     void* spawned = nullptr;
     {
@@ -231,8 +228,6 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         if (!begin.valid()) {
             UE_LOGE("npc-sync[client OnSpawn]: ParamFrame(BeginDeferred) invalid -- dropping eid=%u",
                     elementId);
-            // The slot is cleared: the spawn it was marked for will not happen.
-            coop::npc_sync::ClearIncomingNpcSpawn();
             return false;
         }
         begin.Set<void*>(L"WorldContextObject", worldCtx);
@@ -240,20 +235,18 @@ bool SpawnFreshNpcMirror(const std::wstring& classW, void* actorClass, uint32_t 
         begin.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         begin.Set<uint8_t>(L"CollisionHandlingOverride", kAlwaysSpawn);
         begin.Set<void*>(L"Owner", nullptr);
+        // Our own mirror: the guest's birth rule (coop/creatures/creature_births) lets this spawn through.
+        const coop::prop_echo_suppress::ScopedMirrorSpawn mirror;
         if (!Call(g_gsCdo, begin)) {
             UE_LOGE("npc-sync[client OnSpawn]: BeginDeferredActorSpawnFromClass call failed for "
                     "'%ls' eid=%u", classW.c_str(), elementId);
-            coop::npc_sync::ClearIncomingNpcSpawn();
             return false;
         }
         spawned = begin.Get<void*>(L"ReturnValue");
     }
     if (!spawned) {
-        UE_LOGE("npc-sync[client OnSpawn]: BeginDeferred returned null for '%ls' eid=%u "
-                "(suppressor swallowed it? bypass slot not consumed?)",
+        UE_LOGE("npc-sync[client OnSpawn]: BeginDeferred returned null for '%ls' eid=%u",
                 classW.c_str(), elementId);
-        // Cleared so a later local spawn of the same class does not pass through.
-        coop::npc_sync::ClearIncomingNpcSpawn();
         return false;
     }
     // Spawned as the game's own spawner spawns the class: what that spawner writes between the two halves is
@@ -548,7 +541,7 @@ int DestroyUntrackedClientNpcs() {
         if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;
         // The one caller is npc_adoption::Tick, once per world, after the snapshot is delivered and
         // every adoption has bound the client's own save kerfur as a mirror (so it is tracked and
-        // kept). Anything still untracked is a ghost: an enemy that escaped the suppressor, or a
+        // kept). Anything still untracked is a ghost: an enemy born outside the birth rule, or a
         // save NPC the host's world no longer has (a kerfur turned off after the save, for which no
         // spawn arrives).
         ++found;

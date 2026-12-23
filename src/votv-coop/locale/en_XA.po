@@ -1730,6 +1730,9 @@ msgstr "[[Only the host gets these. With Enable info popups off in the game's ow
 msgid "Only the host sleeping"
 msgstr "[[Only the host sleeping]]"
 
+msgid "Only the host's game can make creatures here."
+msgstr "[[Only the host's game can make creatures here.]]"
+
 msgid "Open Settings"
 msgstr "[[Open Settings]]"
 
