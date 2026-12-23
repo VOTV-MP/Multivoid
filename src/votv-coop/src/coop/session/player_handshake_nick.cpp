@@ -13,8 +13,8 @@
 #include "coop/player/nickname_arbiter.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/session_manager.h"
+#include "coop/text/drawn_set.h"
 #include "coop/text/name_filter.h"
-#include "coop/text/repertoire.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
 
@@ -138,7 +138,7 @@ void SetLocalNickname(const std::wstring& nick) {
     g_localNick = g_requestedNick;
     // Did our own rules alter the request? Recorded here, the only moment the raw string exists:
     // the store is already sanitised, so every later reader is blind to whatever was removed, and
-    // the repertoire scan in AdoptCanonicalNickname reads this same store. One bit is kept rather
+    // the undrawn-letter scan in AdoptCanonicalNickname reads this same store. One bit is kept rather
     // than a second raw store that would need its own sanitisation at every use.
     g_requestWasAltered = (g_requestedNick != nick);
 }
@@ -156,33 +156,31 @@ void AdoptCanonicalNickname(const std::wstring& canonical) {
     if (canonical == g_requestedNick) return;
 
     // The persist split, decided here with no new wire kind. The arbiter collides names that
-    // merely look alike: every codepoint this build cannot draw folds to one sentinel, so two CJK
-    // names take a suffix even though they share no character. That suffix is a fact about our
-    // font set, not about the person, and a later build that embeds more scripts would stop
-    // producing it; persisting it would make a rendering artefact permanent. Only the receiving
-    // peer can tell the two apart, because only it knows what it asked for: a genuine string
-    // clash is kept, while a repertoire-suspect request (any codepoint the fold sentinels) keeps
-    // displaying the assigned name and keeps requesting the original. The predicate must match
-    // what the fold does, not what the repertoire says: U+FFFD is in the repertoire (it is the
-    // fallback glyph) while its fold key is pure sentinel.
-    bool repertoireSuspect = false;
-    for (size_t i = 0; i < asked.size() && !repertoireSuspect; ) {
+    // merely look alike: every letter the game's fonts do not draw folds to one sentinel, so two
+    // names in such a script take a suffix though they share no character. That suffix is a fact
+    // about the fonts, not about the person, and persisting it would make a drawing artefact
+    // permanent. Only the receiving peer can tell the two apart, because only it knows what it
+    // asked for: a genuine string clash is kept, while a request holding such a letter keeps
+    // displaying the assigned name and keeps requesting the original. The predicate matches what
+    // the fold does: U+FFFD is drawn, yet its fold key is pure sentinel.
+    bool undrawnSuspect = false;
+    for (size_t i = 0; i < asked.size() && !undrawnSuspect; ) {
         uint32_t cp = 0;
         i += coop::text::DecodeCodepoint(asked, i, &cp);
-        if (!coop::text::InRepertoire(cp) || cp == coop::nickname_arbiter::kAbsentSentinel)
-            repertoireSuspect = true;
+        if (!coop::text::DrawnInAName(cp) || cp == coop::nickname_arbiter::kAbsentSentinel)
+            undrawnSuspect = true;
     }
     // The other way our own rules can earn a suffix: the scan above asks whether the request holds
     // something we cannot draw, and cannot ask whether we edited it, since it reads the sanitised
     // store; a name that lost a leading mark, an ignorable or a control character scans clean. The
-    // same class as the repertoire case: a local artefact, so it displays but does not persist.
-    if (repertoireSuspect || g_requestWasAltered) {
+    // same class as the undrawn letter: a local artefact, so it displays but does not persist.
+    if (undrawnSuspect || g_requestWasAltered) {
         UE_LOGI("nick: host renamed us '%s' -> '%s' (display only -- %s, so the "
                 "suffix is a local artefact and is NOT persisted)",
                 ue_wrap::log::Name(asked).c_str(), ue_wrap::log::Name(canonical).c_str(),
-                repertoireSuspect ? "the request contains characters this build "
-                                    "cannot draw"
-                                  : "our own sanitizer altered the request");
+                undrawnSuspect ? "the request contains characters this build "
+                                 "cannot draw"
+                               : "our own sanitizer altered the request");
         return;
     }
 

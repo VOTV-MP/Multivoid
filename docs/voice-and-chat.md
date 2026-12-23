@@ -182,5 +182,5 @@ A ping is transient: a joiner gets none of the live ones.
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
-| text | `coop/text/utf8_codec`, `coop/text/repertoire` |
+| text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

@@ -9,8 +9,8 @@ namespace {
 
 // Both tables are GENERATED from the fonts in assets/fonts. Regenerate -- never
 // hand-edit -- when a family or the donor changes; the generator re-derives the
-// base-coverage gap and FAILS if it moved, because that set decides which names
-// render and therefore which names fold.
+// base-coverage gap and FAILS if it moved, because that set decides which text
+// the atlas renders.
 constexpr CodepointRange kRepertoire[] = {
 #include "coop/text/repertoire_ranges.inc"
 };
@@ -31,7 +31,7 @@ constexpr size_t kMarkCount       = sizeof(kMarks) / sizeof(kMarks[0]);
 
 // The one property nothing downstream can detect: ImGui walks the exclude list
 // as a zero-terminated ImWchar array, so a table beginning at U+0000 excludes
-// NOTHING and every codepoint any face carries bakes -- fold != bake, silently,
+// NOTHING and every codepoint any face carries bakes -- repertoire != bake, silently,
 // with both of ImGui's own asserts passing before NDEBUG strips them. The
 // generator hard-fails on it; this catches a hand-edit of a generated file.
 static_assert(kExclude[0].begin != 0,
@@ -95,9 +95,9 @@ bool RunRepertoireSelftest() {
     wellFormed(kIgnorable, kIgnorableCount, "ignorable table is sorted and disjoint");
     wellFormed(kExclude, kExcludeCount, "exclude table is sorted and disjoint");
 
-    // The four membership facts the fold rests on. Two IN (Latin and Cyrillic,
-    // and the emoji the donor exists for), two OUT (the script whose
-    // absence is the whole reason the fold changed, and an invisible character).
+    // The four membership facts the atlas rests on. Two IN (Latin and Cyrillic,
+    // and the emoji the donor exists for), two OUT (a script no shipped face
+    // carries, and an invisible character).
     ok(InRepertoire(U'A') && InRepertoire(0x043F), "Latin and Cyrillic are in");
     // Latin Extended-A/B and Greek cost nothing: the embedded faces already carried them and the
     // bake simply never asked. U+0141 L-stroke, U+015E S-cedilla, U+0393 capital gamma -- Michal,
@@ -111,10 +111,10 @@ bool RunRepertoireSelftest() {
     ok(!InRepertoire(0x03A2),
        "an unassigned Greek codepoint stays OUT (the block has holes; fonts do not)");
     ok(InRepertoire(0x1F600), "an astral emoji is in (donor + WCHAR32)");
-    ok(!InRepertoire(0x4E2D), "hanzi is OUT -- it folds to the sentinel");
+    ok(!InRepertoire(0x4E2D), "hanzi is OUT");
     ok(InRepertoire(0xFFFD),
-       "U+FFFD is baked -- it is BOTH ImGui's fallback glyph and the fold sentinel, "
-       "and nothing else in the range list asks for it");
+       "U+FFFD is baked -- it is ImGui's fallback glyph, and nothing else in the range "
+       "list asks for it");
     ok(!InRepertoire(0xFE0F) && !InRepertoire(0xE007F),
        "ignorables are OUT of the bake (they cost index tables and draw nothing)");
     // Private use arrived through the donor's cmap: Twemoji assigns U+E50A to its
@@ -123,15 +123,13 @@ bool RunRepertoireSelftest() {
     ok(!InRepertoire(0xE50A) && !InRepertoire(0xF8FF),
        "private-use is OUT (a vendor logo is not a character)");
 
-    // THE WIDENING, asserted as itself. None of these is a new byte in the DLL: every one is in a
-    // face we already ship and the old inclusion list never asked for it. They are the deliverable
-    // a player can point at, so a regression that quietly narrows the repertoire back has to fail
-    // here rather than show up as boxes in somebody's chat.
+    // Punctuation and scripts the shipped faces carry: a narrower table fails here rather than
+    // showing up as boxes in an ImGui text.
     ok(InRepertoire(0x2014) && InRepertoire(0x2019) && InRepertoire(0x201C) &&
        InRepertoire(0x2026) && InRepertoire(0x20BD),
-       "em dash, curly quotes, ellipsis and the ruble sign draw (they used to be boxes)");
+       "em dash, curly quotes, ellipsis and the ruble sign draw");
     ok(InRepertoire(0x05D0) && InRepertoire(0x0E01) && InRepertoire(0x0627),
-       "Hebrew, Thai and Arabic draw -- the shipped faces always carried them");
+       "Hebrew, Thai and Arabic draw");
 
     // THE EXCLUDE SET IS NOT `!InRepertoire`, and conflating the two would make
     // the pack-failure detector lie in both directions. Three states exist:
@@ -176,15 +174,15 @@ bool RunRepertoireSelftest() {
        "the adjudicated zero-advance residue (Armenian punctuation) is admitted");
 
     // The invariant the whole two-table construction exists for. Anything in both
-    // would be folded as itself while the atlas refused to bake it -- a name that
-    // is unique in the arbiter and a row of boxes on screen, which is precisely
-    // the arc D2 defect arriving through the mechanism meant to prevent it.
+    // would count as drawable while the atlas refused to bake it -- a row of boxes
+    // on screen, which is precisely the defect the construction is meant to
+    // prevent.
     {
         bool disjoint = true;
         for (size_t i = 0; i < kRepertoireCount && disjoint; ++i)
             for (uint32_t c = kRepertoire[i].begin; c <= kRepertoire[i].end; ++c)
                 if (InExcludeSet(c)) { disjoint = false; break; }
-        ok(disjoint, "the fold set and the exclude set do not overlap (fold == bake)");
+        ok(disjoint, "the repertoire and the exclude set do not overlap (repertoire == bake)");
     }
 
     // The denylist row. U+034F is the measured hole: advance 0 in Fixedsys AND
@@ -195,7 +193,7 @@ bool RunRepertoireSelftest() {
     ok(!IsDefaultIgnorable(U' ') && !IsDefaultIgnorable(0x00A0),
        "a space is not ignorable, and neither is NBSP (it carries real advance)");
 
-    UE_LOGI("repertoire selftest: %s (%d/%d) -- %zu fold ranges, %zu exclude ranges",
+    UE_LOGI("repertoire selftest: %s (%d/%d) -- %zu repertoire ranges, %zu exclude ranges",
             pass == total ? "PASS" : "FAIL", pass, total, kRepertoireCount, kExcludeCount);
     return pass == total;
 }

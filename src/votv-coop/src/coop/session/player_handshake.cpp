@@ -13,7 +13,6 @@
 #include "coop/game_build/game_build.h"    // the Join's game build
 #include "coop/config/config.h"           // persist a host-assigned name
 #include "coop/config/config_registry.h"  // the my-name default
-#include "coop/text/repertoire.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/session/session_manager.h"
 #include "coop/moderation/seen_players.h"

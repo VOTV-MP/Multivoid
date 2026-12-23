@@ -18,23 +18,19 @@
 
 namespace coop::nickname_arbiter {
 
-// What every un-drawable codepoint folds to. PUBLIC because a second site has to
-// agree with it: the persist split in AdoptCanonicalNickname asks "did my request
-// contain anything that folds to the sentinel?", and U+FFFD is IN the repertoire
-// (it must be baked -- it is the fallback glyph) yet folds to itself, so a
-// repertoire test alone would answer NO for a name whose key is pure sentinel.
-// It is U+FFFD precisely because that is what those codepoints DRAW as.
+// What every codepoint the game's fonts do not draw folds to. PUBLIC because a second site has to
+// agree with it: the persist split in AdoptCanonicalNickname asks "did my request contain anything
+// that folds to the sentinel?", and U+FFFD is itself drawn yet folds to itself, so a drawn test
+// alone would answer NO for a name whose key is pure sentinel.
 inline constexpr wchar_t kAbsentSentinel = 0xFFFD;
 
 // The collision key. Two display names collide iff their keys are equal -- which means "iff
 // they could look the same", not merely "iff they are the same string".
 //
 // FoldKey folds in CODEPOINTS and case-folds through coop::text::CaseFold, a generated table.
-// It maps every codepoint OUTSIDE coop::text::InRepertoire to one sentinel, because ImGui
-// draws every absent codepoint as the SAME fallback glyph: two names with no codepoint in
-// common would otherwise be two distinct keys and one identical nameplate. Sentinelling them
-// makes them collide and one takes the suffix, so the guarantee holds on the SCREEN and holds
-// independently of which fonts we embed. See coop/text/repertoire.h.
+// It maps every codepoint outside coop::text::DrawnInAName to one sentinel: Slate draws a letter
+// no face has as one box, so two names with no codepoint in common can draw the same plate.
+// Folding them together makes one take the suffix. See coop/text/drawn_set.h.
 std::wstring FoldKey(const std::wstring& name);
 
 // The policy, as a pure function: the first name in the dense-smallest-free
@@ -56,9 +52,8 @@ std::wstring AssignAgainst(const std::wstring& requested,
 //
 // AND IT IS NOT COSMETIC, which is why this file carries a selftest: the assigned name is
 // written to multivoid.ini, so a suffix earned here follows a human into every future session.
-// That is also why the ADOPT side splits -- a suffix earned against a REPERTOIRE collision is an
-// artifact of this build's font set and must not rename anybody permanently
-// (player_handshake_nick.cpp).
+// That is also why the ADOPT side splits -- a suffix earned because of an undrawn letter is an
+// artefact of the fonts and must not rename anybody permanently (player_handshake_nick.cpp).
 std::wstring Assign(int slot, const std::wstring& requested);
 
 // Machine-asserted, printed at boot like `link-classify selftest`. Covers what

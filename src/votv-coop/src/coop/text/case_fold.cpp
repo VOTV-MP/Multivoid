@@ -12,8 +12,8 @@ namespace {
 
 struct Run { uint32_t begin, end; int32_t delta; };
 
-// GENERATED from a frozen Unicode 14.0.0 table intersected with the repertoire.
-// Sorted and disjoint -- the binary search below is only correct on that shape,
+// GENERATED from a frozen Unicode 14.0.0 table, over the letters ImGui's atlas or the game's
+// fonts draw. Sorted and disjoint -- the binary search below is only correct on that shape,
 // and the generator emits it in codepoint order.
 constexpr Run kRuns[] = {
 #include "coop/text/case_fold.inc"
@@ -24,7 +24,7 @@ constexpr size_t kRunCount = sizeof(kRuns) / sizeof(kRuns[0]);
 // An `#include` of a MISSING file is a compile error; an include of a file whose
 // CONTENT was lost is not. A table that arrives empty folds nothing, and nothing
 // downstream can tell that apart from an alphabet with no cased letters in it.
-static_assert(kRunCount == 575, "case_fold.inc lost rows -- regenerate");
+static_assert(kRunCount == 577, "case_fold.inc lost rows -- regenerate");
 
 }  // namespace
 

@@ -173,13 +173,12 @@ it is written in. A single byte cap would give ASCII twenty characters, Cyrillic
 Bytes arriving from another peer are decoded strictly and a malformed field is refused whole
 rather than repaired, because a repair invents a name nobody chose.
 
-Uniqueness is decided on what the name LOOKS like, not on its bytes. A font draws one fallback
-glyph for every character it does not carry, so two names sharing no character at all can appear
-identical; the arbiter folds every character this build cannot draw to a single sentinel before
-comparing, so those names collide and one of them takes the number. The set of drawable
-characters is baked at build time from the fonts that ship with the mod (`coop/text/repertoire`),
-never read from the local machine's atlas, so peers agree about who collided even when one of
-them cannot draw the name.
+Uniqueness is decided on what the name LOOKS like, not on its bytes. Names are drawn by the
+game's fonts, and a letter no face has comes out as one box, so two names sharing no character at
+all can appear identical; the arbiter folds every character the game's fonts do not draw to a
+single sentinel before comparing, so those names collide and one of them takes the number. The set
+of drawn characters is baked at build time (`coop/text/drawn_set`), never read from the local
+machine, so every host answers the same whichever Windows fonts it has.
 
 The nameplate is a widget of the game's own UI at the projected head, faded with distance (`coop/player/nameplate`,
 `ui/nameplate_widget`), drawn in the viewer's own style: four presets, Custom rows, or Off for no plate at all

@@ -12,7 +12,7 @@
 //
 // Minted from Unicode 14.0.0 against a frozen table, so the emission is reproducible, and the
 // generator re-checks it against a live unicodedata census: any cased-and-drawable codepoint
-// this table leaves unfolded fails that run. 890 codepoints in 575 runs.
+// this table leaves unfolded fails that run. 917 codepoints in 577 runs.
 
     { 0x00041, 0x0005A, 32 },
     { 0x000C0, 0x000D6, 32 },
@@ -589,3 +589,5 @@
     { 0x0A7AD, 0x0A7AD, -42305 },
     { 0x0A7B0, 0x0A7B0, -42258 },
     { 0x0A7B1, 0x0A7B1, -42282 },
+    { 0x0FF21, 0x0FF3A, 32 },
+    { 0x10400, 0x10400, 40 },

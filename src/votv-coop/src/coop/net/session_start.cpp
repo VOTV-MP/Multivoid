@@ -19,6 +19,7 @@
 #include "coop/net/session_serial.h"
 #include "session_bulk.h"                // co-located: the bulk hub Start builds and Stop parks
 #include "coop/text/case_fold.h"
+#include "coop/text/drawn_set.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/repertoire.h"
 #include "coop/text/utf8_codec.h"
@@ -230,16 +231,20 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
 
     // The repertoire table's self-test: the table is generated, and a generated table is a claim
     // about a build step nobody watches. It asserts the shape the binary search needs (sorted,
-    // disjoint) and the membership facts the fold depends on.
+    // disjoint) and the membership facts the atlas depends on.
     static const bool kRepertoireOk = coop::text::RunRepertoireSelftest();
     (void)kRepertoireOk;
+
+    // The set the game's fonts draw in a name, generated too: the arbiter folds names against it.
+    static const bool kDrawnSetOk = coop::text::RunDrawnSetSelftest();
+    (void)kDrawnSetOk;
 
     // The name filter's self-test beside the table it reads: a wrong verdict here is a nickname
     // that splits a log line, which no drill sees.
     static const bool kNameFilterOk = coop::text::RunNameFilterSelftest();
     (void)kNameFilterOk;
 
-    // The case table beside it, generated in the same run. Its rows are positive: a generated table
+    // The case table beside it, generated too. Its rows are positive: a generated table
     // that arrives empty folds nothing, and "no two names collided" is also what a healthy lobby
     // looks like, so there is no negative symptom to grep for.
     static const bool kCaseFoldOk = coop::text::RunCaseFoldSelftest();

@@ -5,7 +5,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/session/player_handshake.h"
 #include "coop/text/case_fold.h"
-#include "coop/text/repertoire.h"
+#include "coop/text/drawn_set.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -41,19 +41,12 @@ std::wstring Candidate(const std::wstring& stem, int n) {
 }  // namespace
 
 std::wstring FoldKey(const std::wstring& name) {
-    // The key describes what a human sees. It folds in codepoints: folding wchar_t units gave an
-    // astral character two keys where a BMP character has one, so two characters drawn as the same
-    // fallback box would not have collided. Every codepoint this build cannot draw folds to one
-    // sentinel, so names that render identically collide and one of them takes the numeric suffix;
-    // that makes "everyone has a unique nameplate" true on screen, and font-independently, since no
-    // donor budget covers every script. One sentinel per codepoint, never a collapsed run: N absent
-    // characters draw as N identical boxes, so a 2-character and a 3-character CJK name are
-    // distinguishable and keep distinct keys. The sentinel is U+FFFD, the character an absent
-    // codepoint actually draws as: ImGui picks the fallback glyph from U+FFFD, then '?', then a
-    // space, and the repertoire bakes U+FFFD so the first choice always wins. Any other sentinel
-    // would re-open the hole one level down, since a name containing a literal U+FFFD renders
-    // exactly like an out-of-repertoire one. The key is not a stand-in for the pixels; it is the
-    // pixels.
+    // The key describes what a human sees, in codepoints: folding wchar_t units would give an
+    // astral character two key elements where a BMP character has one. Slate draws a letter no face
+    // has as one box, so every codepoint outside coop::text::DrawnInAName folds to one sentinel and
+    // names that draw alike collide. One sentinel per codepoint, never a collapsed run: two such
+    // letters and three draw as two boxes and three. U+FFFD is drawn and folds to itself, so a
+    // name holding a literal one compares like a name with an undrawn letter.
     std::wstring key;
     key.reserve(name.size());
     for (size_t i = 0; i < name.size(); ) {
@@ -61,10 +54,10 @@ std::wstring FoldKey(const std::wstring& name) {
         const size_t units = coop::text::DecodeCodepoint(name, i, &cp);
         const wchar_t* at = name.data() + i;
         i += units;
-        if (!coop::text::InRepertoire(cp)) { key.push_back(kAbsentSentinel); continue; }
-        // The case table is generated from the same run as the repertoire, so the two cannot drift:
-        // a hand-written table covering three scripts left most cased, drawable codepoints folding
-        // to themselves, so two Greek spellings of one name did not collide.
+        if (!coop::text::DrawnInAName(cp)) { key.push_back(kAbsentSentinel); continue; }
+        // The case table is generated over the drawn set: a hand-written table covering three
+        // scripts left most cased, drawable codepoints folding to themselves, so two Greek
+        // spellings of one name did not collide.
         const uint32_t folded = coop::text::CaseFold(cp);
         // A fold may be astral (Deseret, Adlam), and truncating it to one wchar_t would corrupt the
         // key with nothing to say so.
@@ -195,21 +188,25 @@ bool RunNicknameArbiterSelftest() {
     // No collision: untouched.
     check(AssignAgainst(L"Someone", {L"Host", L"Other"}), L"Someone", "no collision");
 
-    // The fold describes pixels, not strings. Two all-hanzi names share no codepoint, so a string
-    // fold says distinct and neither takes a suffix, yet ImGui draws both as two identical fallback
-    // boxes; they must collide.
-    check(AssignAgainst(L"\x5F20\x4F1F", {L"\x674E\x660E"}), L"\x5F20\x4F1F\x32",
-          "two distinct CJK names collide (they render alike)");
-    // ...and the common case stays clean: one such peer alone keeps a bare name.
-    check(AssignAgainst(L"\x5F20\x4F1F", {L"Pelmentor"}), L"\x5F20\x4F1F",
-          "a lone out-of-repertoire name takes no suffix");
-    // Length still separates them, because N absent codepoints draw as N boxes.
-    check(AssignAgainst(L"\x5F20\x4F1F\x660E", {L"\x674E\x660E"}), L"\x5F20\x4F1F\x660E",
-          "different LENGTHS of absent text stay distinct (N boxes vs M)");
+    // The game's fonts draw hanzi, so two names in it differ on screen and both stay.
+    check(AssignAgainst(L"\x5F20\x4F1F", {L"\x674E\x660E"}), L"\x5F20\x4F1F",
+          "two distinct CJK names both keep their names");
+    check(AssignAgainst(L"\x5F20\x4F1F", {L"\x5F20\x4F1F"}), L"\x5F20\x4F1F\x32",
+          "the same CJK name twice takes a number");
+    // The fold describes pixels, not strings. No face of a name's fonts has Ethiopic, so two names
+    // in it share no codepoint and still draw as two identical boxes; they must collide.
+    check(AssignAgainst(L"\x1200\x1201", {L"\x1202\x1203"}), L"\x1200\x1201\x32",
+          "two distinct undrawn names collide (they render alike)");
+    // ...and one such peer alone keeps a bare name.
+    check(AssignAgainst(L"\x1200\x1201", {L"Pelmentor"}), L"\x1200\x1201",
+          "a lone undrawn name takes no suffix");
+    // Length still separates them, because N undrawn codepoints draw as N boxes.
+    check(AssignAgainst(L"\x1200\x1201\x1202", {L"\x1203\x1204"}), L"\x1200\x1201\x1202",
+          "different LENGTHS of undrawn text stay distinct (N boxes vs M)");
     // Mixed text sentinels only the part that cannot be drawn.
     ++total;
-    if (FoldKey(L"a\x4E2D" L"b") == FoldKey(L"a\x674E" L"b") &&
-        FoldKey(L"a\x4E2D" L"b") != FoldKey(L"a" L"cb")) ++pass;
+    if (FoldKey(L"a\x1200" L"b") == FoldKey(L"a\x1201" L"b") &&
+        FoldKey(L"a\x1200" L"b") != FoldKey(L"a" L"cb")) ++pass;
     else UE_LOGE("nickname-arbiter selftest: FAIL -- mixed in/out folding");
     // Cyrillic case folds; it is an alphabet we accept and draw.
     check(AssignAgainst(L"\x41F\x415\x41B\x42C\x41C\x415\x41D\x42C",
@@ -221,16 +218,15 @@ bool RunNicknameArbiterSelftest() {
     // An astral codepoint is one key element, not two: folding units gave an astral character two
     // sentinels and a BMP character one, so this pair would not have collided.
     ++total;
-    if (FoldKey(L"\xD840\xDC00") == FoldKey(L"\x4E2D")) ++pass;
+    if (FoldKey(L"\xD840\xDC00") == FoldKey(L"\x1200")) ++pass;
     else UE_LOGE("nickname-arbiter selftest: FAIL -- astral folds to ONE sentinel");
-    // Emoji are in the repertoire, so they are not sentinelled and stay distinct.
+    // Emoji are drawn, so they are not sentinelled and stay distinct.
     ++total;
     if (FoldKey(L"\xD83D\xDE00") != FoldKey(L"\xD83D\xDE0D")) ++pass;
     else UE_LOGE("nickname-arbiter selftest: FAIL -- two emoji collapsed together");
-    // A literal U+FFFD renders exactly like an absent codepoint, so it must fold to the same key;
-    // any other sentinel re-opens the defect one level down.
+    // A literal U+FFFD is the sentinel's own value, so it compares like an undrawn letter.
     ++total;
-    if (FoldKey(L"\xFFFD") == FoldKey(L"\x4E2D")) ++pass;
+    if (FoldKey(L"\xFFFD") == FoldKey(L"\x1200")) ++pass;
     else UE_LOGE("nickname-arbiter selftest: FAIL -- a literal U+FFFD is not the sentinel");
 
     // The cap truncates in codepoints: a 20-emoji name whose suffix displaces the tail must not

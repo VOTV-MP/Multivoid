@@ -121,7 +121,7 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     // wearing a reason. Proof is stable (a host's row keeps its mark between fetches) and puts the
     // hosts that hold their key first, so the row cap below cuts unproved rows before proved ones.
     // The id breaks ties. Byte-wise on UTF-8, which is codepoint order, and deliberately not
-    // case-folded: a correct fold needs the repertoire table (coop/text/case_fold.h), and the
+    // case-folded: a correct fold needs the case table (coop/text/case_fold.h), and the
     // ASCII-only lowering that suggests itself here is the hand-rolled casing rule that header
     // exists to have retired.
     std::sort(out.begin(), out.end(), [](const LobbyRow& a, const LobbyRow& b) {

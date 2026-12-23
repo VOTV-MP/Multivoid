@@ -1,18 +1,12 @@
-// coop/text/repertoire.h -- the set of codepoints this build can DRAW.
+// coop/text/repertoire.h -- the set of codepoints Dear ImGui's atlas draws.
 //
-// A naming module owns a font fact because Dear ImGui substitutes ONE fallback glyph for
-// every codepoint absent from the atlas, so two names with no codepoint in common draw as
-// the same nameplate. No glyph budget fixes that. The arbiter's FoldKey maps every codepoint
-// outside this repertoire to one sentinel instead, so names that render alike COLLIDE and
-// one takes the numeric suffix: uniqueness is font-independent and this table is a
-// legibility knob rather than a correctness input.
+// The repertoire serves ImGui's atlas and the novelty ledger, and goes with ImGui; the ignorable and
+// mark tables here serve the name filter too. Whether two NAMES look alike is coop/text/drawn_set.h.
 //
-// The table is a BUILD CONSTANT, not the live atlas, or one player's font install would be
-// the authority over everyone else's name. It is generated from the fonts on disk, and the
-// ranges ui::fonts::Load bakes are emitted in the same run. The two fallback font paths bake
-// no embedded family and their atlas is short of this table, which the boot font selftest
-// logs; a language pack whose script our faces lack has a Windows face bake that script beyond
-// it (ui/fonts.cpp). The FOLD moves in neither case, so peers still agree.
+// The table is a BUILD CONSTANT, generated from the fonts on disk, and the ranges ui::fonts::Load
+// bakes are emitted in the same run. The two fallback font paths bake no embedded family and their
+// atlas is short of this table, which the boot font selftest logs; a language pack whose script our
+// faces lack has a Windows face bake that script beyond it (ui/fonts.cpp).
 #pragma once
 
 #include <cstddef>
@@ -27,16 +21,15 @@ struct CodepointRange {
     uint32_t end;
 };
 
-// Can this build draw `cp`? The predicate FoldKey folds against and the atlas
-// bakes. Binary search over 453 ranges.
+// Is `cp` in the set the atlas bakes? Binary search over 453 ranges.
 bool InRepertoire(uint32_t cp);
 
 // The codepoints we REFUSE to bake: a coarse cover holding everything the render set carries
 // that InRepertoire omits, merged across unassigned space to stay under ImGui's list cap. The atlas
 // is lazy and ignores ImFontConfig::GlyphRanges, so the only lever is subtractive
-// (GlyphExcludeRanges). One generator run emits both tables, so fold and bake stay one fact for
-// every embedded face; the Windows face a pack's script needs takes this table united with all
-// outside that script (ui/fonts.cpp), so it bakes the script while the fold reads it as the sentinel.
+// (GlyphExcludeRanges). One generator run emits both tables, so the repertoire and the bake stay
+// one fact for every embedded face; the Windows face a pack's script needs takes this table united
+// with all outside that script (ui/fonts.cpp), so it bakes that script beyond the repertoire.
 //
 // InExcludeSet is NOT `!InRepertoire`: the repertoire is what we can draw, the exclude set what we
 // refuse to draw, and a codepoint no font carries is outside BOTH. "The font has it, we did not
@@ -74,7 +67,7 @@ bool IsCombiningMark(uint32_t cp);
 bool AnyRepertoireCodepoint(bool (*pred)(uint32_t));
 
 // Asserted at boot beside the codec and arbiter selftests. Covers the table's own invariants
-// (sorted, disjoint, non-empty) and the four membership facts the fold depends on.
+// (sorted, disjoint, non-empty) and the four membership facts the atlas depends on.
 bool RunRepertoireSelftest();
 
 }  // namespace coop::text
