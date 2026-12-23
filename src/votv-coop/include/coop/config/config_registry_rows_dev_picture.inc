@@ -61,7 +61,7 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "Remember brings the fourth with no row, and the window opened again has the box ticked. nothing: no window, one row. "
     "kept (run with --rejoin --rejoin-marker \"rig: MARK picture-kept\" --rejoin-env VOTVCOOP_PICTURE_DRILL_LIFE=2): the "
     "second life's window says all three are here, its button reads Show and nothing is asked. no: Not now, then the fourth: "
-    "nothing asked, held or said.")
+    "nothing asked, held or said. Every one but kept runs the client with content.keep=off, so no earlier run's files count.")
 CFG_INT(picture_drill_life, "picture_drill_life", "dev", 1, 1, 2, "VOTVCOOP_PICTURE_DRILL_LIFE",
     "Which life of a picture_drill two-life arm (rejoin, cached, damaged, kept) this CLIENT is in: 1 the first join, 2 the one after "
     "it was killed and came back. The rig sets it with --rejoin-env.")

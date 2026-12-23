@@ -23,6 +23,7 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_dialog.h"
 
+#include <optional>
 #include <string>
 
 namespace coop::dev::picture_drill::detail {
@@ -75,7 +76,7 @@ bool HeldFirst(int count) {
 // The window the policy armed, once its dialog is on screen.
 bool Window(OP::Snapshot& snap) { return ND::IsShown() && OP::Read(snap) && snap.present[kPicturesAt]; }
 
-bool Listed(const OP::Snapshot& snap, uint32_t count, uint32_t onDisk) {
+bool Listed(const OP::Snapshot& snap, uint32_t count, std::optional<uint32_t> onDisk) {
     const OF::Listing& l = snap.entry[kPicturesAt].listing;
     Fact("the window lists %u file(s), %llu byte(s) to download, %u on this PC", l.count,
          static_cast<unsigned long long>(l.bytes), l.onDisk);
@@ -83,9 +84,9 @@ bool Listed(const OP::Snapshot& snap, uint32_t count, uint32_t onDisk) {
         Fail("the window listed %u of %u", l.count, count);
         return false;
     }
-    if (l.onDisk != onDisk || (onDisk != count && l.bytes == 0)) {
+    if (onDisk && (l.onDisk != *onDisk || (*onDisk != count && l.bytes == 0))) {
         Fail("the window says %u on this PC and %llu byte(s) to download, expected %u on this PC", l.onDisk,
-             static_cast<unsigned long long>(l.bytes), onDisk);
+             static_cast<unsigned long long>(l.bytes), *onDisk);
         return false;
     }
     return true;
@@ -133,7 +134,14 @@ void OnWindow(coop::net::Session& s) {
     if (!Window(snap)) return Late("the offer window never showed");
     const Arm arm = CurrentArm();
     const bool back = arm == Arm::Kept && Life() == 2;
-    if (!Listed(snap, fixture::kPerList, back ? fixture::kPerList : 0)) return;
+    // The client's first window has nothing on this PC, so its store must hold none of an earlier run's (content.keep=off). The
+    // first life of kept is the one that fills the store, so what it holds already does not matter there.
+    const uint32_t stored = snap.entry[kPicturesAt].listing.onDisk;
+    if (arm != Arm::Kept && stored != 0)
+        return Invalid("this PC already holds %u of the drill's pictures (run with --client-config content.keep=off)", stored);
+    std::optional<uint32_t> onDisk;
+    if (arm != Arm::Kept || back) onDisk = back ? fixture::kPerList : 0;
+    if (!Listed(snap, fixture::kPerList, onDisk)) return;
     if (back && !ConfirmReads("Show")) return;
     if (arm == Arm::Click) {
         g_snap = snap;
