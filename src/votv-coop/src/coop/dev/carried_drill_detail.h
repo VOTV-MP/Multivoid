@@ -1,0 +1,55 @@
+// coop/dev/carried_drill_detail.h -- what the carried drill's two halves share: the two fills, the bounds and the read of the
+// containers standing on a peer. A private header of coop/dev/carried_drill*.cpp (src tree, not include/).
+
+#pragma once
+
+#include "ue_wrap/actors/save_record.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::carried_drill::detail {
+
+inline constexpr const char* kTag = "carried";
+
+inline constexpr const wchar_t* kPackPath  = L"/Game/objects/prop_backpack.prop_backpack_C";
+inline constexpr const wchar_t* kPackClass = L"prop_backpack_C";
+inline constexpr const wchar_t* kDiscPath  = L"/Game/objects/prop_floppyDisc_R.prop_floppyDisc_R_C";
+
+// A pack's fill: the class of its records and how many. The two differ in both, so a record says which pack it was.
+struct Fill {
+    const wchar_t* cls;
+    int count;
+};
+inline constexpr Fill kWornFill{L"prop_drive_C", 2};              // pack A, the one worn
+inline constexpr Fill kPocketFill{L"prop_floppyDisc_R_C", 3};     // pack B, the one pocketed
+
+inline constexpr uint64_t kStepBoundMs  = 60000;    // each step of the drill: past it, INVALID
+inline constexpr uint64_t kSettleBoundMs = 300000;  // a client's world settling: past it, INVALID
+inline constexpr uint64_t kCheckEveryMs = 250;
+
+// Whether the records are exactly the fill.
+bool Holds(const std::vector<ue_wrap::save_record::SaveRecord>& recs, const Fill& fill);
+
+// "2x prop_drive_C, 1x prop_food_C" in the order first seen, cut at 60 characters; "nothing" for none.
+std::string ClassList(const std::vector<ue_wrap::save_record::SaveRecord>& recs);
+
+// A container standing on this peer, as the gamemode's registry holds it.
+struct Standing {
+    std::wstring cls;
+    uint32_t eid = 0;      // 0 when it has no element id
+    int32_t index = -1;    // its GObjStack index, -1 when unread
+    bool own = false;      // the local player's own inventory
+};
+std::vector<Standing> StandingContainers();
+
+// The host's steps (carried_drill.cpp) and the client's (carried_drill_client.cpp).
+void HostTick(coop::net::Session* s);
+void HostReset();
+void ClientTick(coop::net::Session* s);
+void ClientReset();
+
+}  // namespace coop::dev::carried_drill::detail

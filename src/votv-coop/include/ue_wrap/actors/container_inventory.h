@@ -46,6 +46,15 @@ bool ReadContents(void* inventory, std::vector<save_record::SaveRecord>& out, si
 // slot, the field or the index (negative, or past the array) does not resolve; `count` is then 0.
 bool ReadStackCount(int32_t stackIndex, int32_t& count);
 
+// The records of GObjStack[stackIndex], whether or not a container is bound to it, and the array's length (-1 when the
+// save slot or the field does not resolve). False when the index is negative or past the array, or the slot holds more than
+// `maxRecords`; `out` is then left as it was.
+bool ReadStack(int32_t stackIndex, std::vector<save_record::SaveRecord>& out, size_t maxRecords, int32_t& arrayLength);
+
+// The GObjStack index an inventory component is bound to (its Index; -1 is one never initialised). False when the field
+// does not resolve.
+bool StackIndexOf(void* inventory, int32_t& index);
+
 // The GObjStack index a container record carries (ints[0][0]; an empty array reads as 0, as the game reads it).
 // False when the record is not a container's.
 bool ContainerStackIndex(const save_record::SaveRecord& r, int32_t& index);

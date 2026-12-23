@@ -100,10 +100,16 @@ uint8_t* StackSlotAt(int32_t idx) {
 
 }  // namespace
 
+bool StackIndexOf(void* inventory, int32_t& index) {
+    index = -1;
+    if (!inventory || CachedOffset(g_offInvIndex, R::ClassOf(inventory), L"Index") < 0) return false;
+    index = ReadAt<int32_t>(inventory, g_offInvIndex);
+    return true;
+}
+
 uint8_t* ContentsSlot(void* inventory) {
-    if (!inventory) return nullptr;
-    if (CachedOffset(g_offInvIndex, R::ClassOf(inventory), L"Index") < 0) return nullptr;
-    return StackSlotAt(ReadAt<int32_t>(inventory, g_offInvIndex));
+    int32_t index = -1;
+    return StackIndexOf(inventory, index) ? StackSlotAt(index) : nullptr;
 }
 
 bool ReadStackCount(int32_t stackIndex, int32_t& count) {
@@ -180,11 +186,10 @@ bool FilterHolds(void* inventory, void* cls, bool& holds) {
     return true;
 }
 
-bool ReadContents(void* inventory, std::vector<SR::SaveRecord>& out, size_t maxRecords,
-                  int32_t* countOut) {
-    if (countOut) *countOut = -1;
-    uint8_t* slot = ContentsSlot(inventory);
-    if (!slot) return false;
+namespace {
+
+// A struct_mObject element's records, read whole; nothing is read past `maxRecords`.
+bool ReadSlotRecords(const uint8_t* slot, std::vector<SR::SaveRecord>& out, size_t maxRecords, int32_t* countOut) {
     const SR::Arr objs = SR::ReadArr(slot, 0);  // struct_mObject.obj @ +0
     if (countOut) *countOut = objs.num;
     if (static_cast<size_t>(objs.num) > maxRecords) return false;
@@ -196,6 +201,24 @@ bool ReadContents(void* inventory, std::vector<SR::SaveRecord>& out, size_t maxR
         out.push_back(std::move(r));
     }
     return true;
+}
+
+}  // namespace
+
+bool ReadContents(void* inventory, std::vector<SR::SaveRecord>& out, size_t maxRecords,
+                  int32_t* countOut) {
+    if (countOut) *countOut = -1;
+    uint8_t* slot = ContentsSlot(inventory);
+    return slot && ReadSlotRecords(slot, out, maxRecords, countOut);
+}
+
+bool ReadStack(int32_t stackIndex, std::vector<SR::SaveRecord>& out, size_t maxRecords, int32_t& arrayLength) {
+    arrayLength = -1;
+    void* save = ue_wrap::inventory::ResolveSaveSlot();
+    if (!save || CachedOffset(g_offGObjStack, R::ClassOf(save), L"GObjStack") < 0) return false;
+    arrayLength = SR::ReadArr(save, g_offGObjStack).num;
+    uint8_t* const slot = StackSlotAt(stackIndex);
+    return slot && ReadSlotRecords(slot, out, maxRecords, nullptr);
 }
 
 // Lookup only: the classes a record names are resolved, and loaded when this peer has not loaded them, by the write

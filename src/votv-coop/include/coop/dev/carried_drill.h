@@ -1,0 +1,27 @@
+// coop/dev/carried_drill.h -- [dev] a guest carries two filled backpacks, one worn and one in the inventory, leaves and comes
+// back: what is in each record afterwards, and whose slot it names (carried_drill=run on both peers).
+//
+// The host stands two backpacks before the client's puppet, filled with different classes and counts, so the client needs
+// nothing kept across its lives, and logs every container it has, with its GObjStack index. The client wears one by the
+// pack's own `equip`, pockets the other, checks that both records hold their fill, sends its profile, waits for the host to
+// acknowledge it and leaves; the rig restarts it with carried_drill_life=2, where each record is read again.
+// `rig: VERDICT carried PASS` when both records name a slot holding their own fill and no standing container shares it;
+// FAIL when either does not (or already before the leave); INVALID when a fixture did not stand, a step passed its 60 s
+// bound or a record is gone. The client says it; the host says INVALID for its own fixture.
+// Run: mp.py smoke --host-fresh --config carried_drill=run --rejoin --rejoin-marker "[CARRIED-DRILL] CLIENT LIFE DONE"
+// --rejoin-env VOTVCOOP_CARRIED_DRILL_LIFE=2.
+
+#pragma once
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::carried_drill {
+
+// Advances this peer's steps; a latched read when off. Game thread.
+void Tick(coop::net::Session* s);
+
+// The session ended: the client's steps start over. The host keeps its fixture, so the client's rejoin meets it and
+// spawns no second one.
+void OnDisconnect();
+
+}  // namespace coop::dev::carried_drill
