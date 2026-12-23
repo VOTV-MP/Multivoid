@@ -207,19 +207,20 @@ belong to. And a thrown container's first contents that arrive faster than their
 pen, since they are the thrower's only copy. A client's pen is bounded per author; the host's own slices are not bounded.
 
 A container that is thrown changes hands without either verb: the game rebinds the thrown actor to its old slot of the
-thrower's own array, and the drop intent carries no contents, so the host's copy of a client's throw held none of the
-thrower's and every later client slice for it was refused for its base. That copy is now a transfer in progress: it is not published, to a joiner
-either, until the thrower's slice lands. The thrower ships its slice once the host's echo binds the container, retrying
-while its own slot is not readable; every slice of that author for the container is the newest version of the transfer (an
-edit made while the first waited included) and is taken without a base. It replaces whatever the copy holds: a class
-that stocks itself when it binds no slot of its own (the fishing crate's fish) is born holding that stock, and merging it in
-gave every throw the stock again ([#84](https://github.com/Ghezra/Multivoid/issues/84); `coop/dev/throw_drill`, mode `fish`,
-red `container_birth_merge`). An item the host put into the copy within the transfer's round trip goes with it. A birth slice is taken unjudged but not unbounded: it spends its
-author's arrival budget like an edit and, past it, waits in the pen rather than being refused, since it is sent once. The
-pen holds eight per author (a ninth evicts the oldest, said), each author has at most 64 transfers in flight (its own oldest
-given up past that), and the wait ends after thirty seconds or when the thrower leaves. A peer that joins during a transfer
-gets the container from the fan-out that completes it. A container the host throws publishes its contents at the express,
-since the mirrors are born empty, retrying while its slot is not readable.
+thrower's own array, and the drop intent carries no contents, so the host's copy of a client's throw holds none of the
+thrower's. That copy is a transfer in progress: it is not published, to a joiner either, until the thrower's slice lands. The
+thrower ships its slice once the host's echo binds the container, retrying while its own slot is not readable; every slice of
+that author for the container is the newest version of the transfer (an edit made while the first waited included) and is
+taken without a base. Whatever the host put in meanwhile is kept beside it and the merged contents go to every peer, the
+thrower included; if the two do not fit one slice the thrower's is applied alone and the host's records are dropped, with a
+warning. A class that stocks itself when it binds no slot of its own (the fishing crate's fish) has its loot cleared on that
+copy before it binds one, or every throw would give the stock again ([#84](https://github.com/Ghezra/Multivoid/issues/84);
+`coop/dev/throw_drill`, mode `fish`, red `container_birth_stock`). A birth slice is taken unjudged but not unbounded: it
+spends its author's arrival budget like an edit and, past it, waits in the pen rather than being refused, since it is sent
+once. The pen holds eight per author (a ninth evicts the oldest, said), each author has at most 64 transfers in flight (its
+own oldest given up past that), and the wait ends after thirty seconds or when the thrower leaves. A peer that joins during a
+transfer gets the container from the fan-out that completes it. A container the host throws publishes its contents at the
+express, since the mirrors are born empty, retrying while its slot is not readable.
 
 Applying a slice raw-writes the receiver's own array slot and then re-derives everything a setter owns through the game's own
 verbs (the volume and mass recalculation, the display-name rebuild). The add verb cannot be the apply verb: it takes a live

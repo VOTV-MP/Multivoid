@@ -125,6 +125,10 @@ bool MaxVolume(void* inventory, float& out);
 // when the field does not resolve.
 bool SetMaxVolume(void* inventory, float value);
 
+// Empties what addLoot fills the inventory from (its lootTableEntry and randomLoot), so its init, which runs a tick after the
+// container's spawn when it binds no slot yet, adds nothing. False when a field does not resolve. Game thread.
+bool ClearLoot(void* inventory);
+
 // Whether the container's inventory component has run its init: its `obj` field, set on init's first
 // line and never cleared, is live. False when the component or the field does not resolve.
 bool InventoryInitialized(void* container);

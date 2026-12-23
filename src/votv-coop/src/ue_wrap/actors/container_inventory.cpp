@@ -11,6 +11,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/sdk_profile.h"
 
 #include <cstring>
 #include <string>
@@ -33,6 +34,8 @@ int32_t g_offPropInv   = -2;  // prop_container_C.propInventory
 int32_t g_offCurrVol   = -2;  // propInventory_C.currVol
 int32_t g_offMaxVol    = -2;  // propInventory_C.maxVol  -- the capacity addObject's volume check reads
 int32_t g_offInvObj    = -2;  // propInventory_C.obj  -- set by init, never cleared
+int32_t g_offLootEntry = -2;  // propInventory_C.lootTableEntry -- a row of list_lootTable
+int32_t g_offLootList  = -2;  // propInventory_C.randomLoot     -- TArray of a name, an amount and a weight
 int32_t g_offAllContainers = -2;  // mainGamemode_C.allContainers
 
 int32_t CachedOffset(int32_t& slot, void* cls, const wchar_t* name) {
@@ -422,6 +425,20 @@ bool MaxVolume(void* inventory, float& out) {
 bool SetMaxVolume(void* inventory, float value) {
     if (!inventory || CachedOffset(g_offMaxVol, R::ClassOf(inventory), L"maxVol") < 0) return false;
     std::memcpy(reinterpret_cast<uint8_t*>(inventory) + g_offMaxVol, &value, sizeof(value));
+    return true;
+}
+
+bool ClearLoot(void* inventory) {
+    if (!inventory) return false;
+    void* const cls = R::ClassOf(inventory);
+    if (CachedOffset(g_offLootEntry, cls, L"lootTableEntry") < 0 || CachedOffset(g_offLootList, cls, L"randomLoot") < 0)
+        return false;
+    uint8_t* const at = reinterpret_cast<uint8_t*>(inventory);
+    const R::FName none{0, 0};
+    std::memcpy(at + g_offLootEntry, &none, sizeof(none));
+    // The count alone: the elements own no memory, and the array frees its buffer with the component.
+    const int32_t zero = 0;
+    std::memcpy(at + g_offLootList + ue_wrap::profile::off::TArray_Num, &zero, sizeof(zero));
     return true;
 }
 

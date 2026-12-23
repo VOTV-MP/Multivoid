@@ -458,13 +458,13 @@ CFG_FLAG(log_drill, "log_drill", "dev", false, "VOTVCOOP_LOG_DRILL",
 CFG_STRING(throw_drill, "throw_drill", "dev", "", "VOTVCOOP_THROW_DRILL", false,
     "Drill (BOTH peers): a container a client throws keeps its contents on the host. run -- the host fills a backpack "
     "before the client's puppet, the client throws it, the host's copy must match; fish -- the same with a fishing "
-    "crate, which stocks itself when born (its red: container_birth_merge=1 on the host); red and gone -- with "
+    "crate, which stocks itself when born (its red: container_birth_stock=1 on the host); red and gone -- with "
     "container_birth_skip_slice=1 on the client, the copy stays empty (red) or the host kicks the thrower (gone). "
     "The host's DONE line ends it.")
-CFG_FLAG(container_birth_merge, "container_birth_merge", "dev", false, "VOTVCOOP_CONTAINER_BIRTH_MERGE",
-    "Developer red of the throw drill's fish mode (the HOST): never set. A client's birth slice is merged with what the host's "
-    "copy of the thrown container holds, as before Ghezra/Multivoid issue #84, so a fishing crate's own stock is added to every "
-    "throw and the copy holds more records than the thrower's.")
+CFG_FLAG(container_birth_stock, "container_birth_stock", "dev", false, "VOTVCOOP_CONTAINER_BIRTH_STOCK",
+    "Developer red of the throw drill's fish mode (the HOST): never set. The host's copy of a container a client throws keeps its "
+    "own loot, as before Ghezra/Multivoid issue #84, so a fishing crate stocks itself on every throw and the copy holds more "
+    "records than the thrower's.")
 CFG_FLAG(container_birth_skip_slice, "container_birth_skip_slice", "dev", false, "VOTVCOOP_CONTAINER_BIRTH_SKIP_SLICE",
     "Developer: a container this client throws sends no contents slice (the throw drill's red and gone).")
 CFG_STRING(fall_drill, "fall_drill", "dev", "", "VOTVCOOP_FALL_DRILL", false,

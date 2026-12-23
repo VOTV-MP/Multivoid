@@ -179,12 +179,6 @@ bool SliceAcceptRed() {
     return on;
 }
 
-// Dev red (container_birth_merge): a client's birth slice is merged with what the host's copy holds, as before issue #84.
-bool BirthMergeRed() {
-    static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::container_birth_merge);
-    return on;
-}
-
 // The hash of the records the container holds now (the guards' hash); false when they do not read.
 bool RecordsHashOfLive(uint32_t eid, uint64_t& out) {
     void* const inv = internal::LiveWorldInventory(eid);
@@ -252,20 +246,15 @@ Ingest ParseAndApply(const std::vector<uint8_t>& blob, uint32_t& outEid, uint8_t
         UE_LOGW("container_contents: eid=%u -- %zu nested-container record(s) arrived carrying a "
                 "foreign GObjStack index; neutered before the write", outEid, foreignIndices);
     }
-    // The copy the host built from the throw is not born empty: a class that stocks itself when it binds no slot of its own
-    // (the fishing crate's fish) holds that stock, and merging it in gave every throw the stock again (Ghezra/Multivoid issue
-    // #84: 104 takes granted from a crate of 15). The thrower's slice is the container's contents, so it replaces whatever the
-    // copy holds; the copy is unpublished until the slice lands, so no other peer has seen what it replaces. The red merges as
-    // before. Read raw: the merged records stay in this array.
+    // What the host put into its copy while the transfer was in flight. That copy never stocked itself (container_birth), so
+    // all of it is the host's own and is kept beside the author's: replacing it would lose the host's
+    // item, refusing the slice would lose the author's. Read raw: these records stay in this array.
     bool merged = false;
     if (birth) {
         void* actor = LivePropActor(outEid);
         void* inv = actor && ci::IsContainer(actor) ? ci::InventoryOf(actor) : nullptr;
         std::vector<SR::SaveRecord> hostRecs;
-        if (inv && cio::ReadRecords(inv, hostRecs, /*neuterNested=*/false) && !hostRecs.empty() && !BirthMergeRed()) {
-            UE_LOGI("container_contents: eid=%u slot %u's birth slice of %zu record(s) replaces the %zu its copy here was born "
-                    "holding", outEid, static_cast<unsigned>(senderSlot), recs.size(), hostRecs.size());
-        } else if (!hostRecs.empty()) {
+        if (inv && cio::ReadRecords(inv, hostRecs, /*neuterNested=*/false) && !hostRecs.empty()) {
             if (recs.size() + hostRecs.size() <= cw::kMaxRecords) {
                 recs.insert(recs.end(), hostRecs.begin(), hostRecs.end());
                 merged = true;
