@@ -188,7 +188,9 @@ void TakeOut() {
 }
 
 // net.cheats went off: a Sandbox game's menu is the game's own and stays.
-void OnCheatsOff() { TakeOut(); }
+void OnCheatsChanged(bool on) {
+    if (!on) TakeOut();
+}
 
 // A new world starts from the defaults.
 void OnWorldChange() noexcept {
@@ -277,7 +279,7 @@ void OnPlayerClassGone(void*) {
 }  // namespace
 
 void Install() {
-    coop::cheats::world_cheats::AddOffListener(&OnCheatsOff);
+    coop::cheats::world_cheats::AddChangeListener(&OnCheatsChanged);
     GT::Post([] {
         static bool sInstalled = false;
         if (sInstalled) return;

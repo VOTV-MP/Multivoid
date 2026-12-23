@@ -131,7 +131,9 @@ void OnSessionEnd() {
 }
 
 // net.cheats went off: the switch is let go and a menu of ours closes.
-void OnCheatsOff() { Apply(false); }
+void OnCheatsChanged(bool on) {
+    if (!on) Apply(false);
+}
 
 // The pause menu's own tick: it owns the input, so a menu of ours under it only goes.
 void OnPauseFrame(void*) {
@@ -169,7 +171,7 @@ void Install() {
     sInstalled = true;
     coop::session_ended::surfaces.Add(&OnSessionEnd);
     coop::cheats::sandbox_gate::menuRightGone.Add(&OnRightGone);
-    coop::cheats::world_cheats::AddOffListener(&OnCheatsOff);
+    coop::cheats::world_cheats::AddChangeListener(&OnCheatsChanged);
     coop::multiplayer_menu::pauseFrame.Add(&OnPauseFrame);
     spawn_menu_strip::Install();
 }

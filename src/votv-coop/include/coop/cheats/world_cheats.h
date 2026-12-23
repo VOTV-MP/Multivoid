@@ -24,10 +24,11 @@ bool On();
 // On(), and this install's developer keys are on. The developer readouts draw and toggle only then. Any thread.
 bool Developer();
 
-// A function told, on the game thread, each time On() falls: a surface that stands open because cheats were on closes
-// there. Install time, the boot thread.
-using OffFn = void (*)();
-void AddOffListener(OffFn fn);
+// A function told, on the game thread, each time On() changes, with what it is now: a surface that stands open because
+// cheats were on closes on false, and a list whose lines stand only with cheats repaints on either. Install time, the boot
+// thread.
+using ChangeFn = void (*)(bool on);
+void AddChangeListener(ChangeFn fn);
 
 // The one log line of an act refused because cheats are off. `what` names the act.
 void Refuse(const char* what);

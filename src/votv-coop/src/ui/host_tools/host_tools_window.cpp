@@ -277,7 +277,9 @@ void* Build() {
 }
 
 // net.cheats went off: the window is the cheat menu, so it goes.
-void OnCheatsOff() { Close("cheats are off"); }
+void OnCheatsChanged(bool on) {
+    if (!on) Close("cheats are off");
+}
 
 }  // namespace
 
@@ -285,7 +287,7 @@ void Install() {
     static bool installed = false;
     if (installed) return;
     installed = true;
-    coop::cheats::world_cheats::AddOffListener(&OnCheatsOff);
+    coop::cheats::world_cheats::AddChangeListener(&OnCheatsChanged);
     LG::AddBitsObserver(&OnRights);
     coop::cheats::statusChanged.Add(&OnStatusChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);

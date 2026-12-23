@@ -30,7 +30,7 @@ namespace CR  = coop::config_registry;
 namespace G   = coop::permissions::grants;
 
 std::atomic<bool> g_on{false};
-subscription::SubscriberList<> g_off{"world_cheats off"};
+subscription::SubscriberList<bool> g_changed{"world_cheats changed"};
 
 // Game thread.
 bool g_inGameplay = false;   // the last world that said its kind was a gameplay world
@@ -116,7 +116,7 @@ void Recompute() {
     const bool on = Wanted(side);
     const bool was = g_on.exchange(on, std::memory_order_acq_rel);
     if (was != on) UE_LOGI("world_cheats: cheats are %s", on ? "on" : "off");
-    if (was && !on) g_off.Call();
+    if (was != on) g_changed.Call(on);
     TellGuest(side);
     TellRight();
 }
@@ -158,7 +158,7 @@ bool On() { return g_on.load(std::memory_order_acquire) || GateOffRed(); }
 
 bool Developer() { return On() && coop::dev_gate::DevKeysOn(); }
 
-void AddOffListener(OffFn fn) { g_off.Add(fn); }
+void AddChangeListener(ChangeFn fn) { g_changed.Add(fn); }
 
 void Refuse(const char* what) {
     g_refusals.fetch_add(1, std::memory_order_relaxed);
