@@ -27,7 +27,7 @@ enum class Scan : uint8_t {
     ScriptGate,      // script_gate::Patch: GNatives' dispatch site, then the VM loop found by code from it
     SaveGameToSlot,  // save_to_slot_hook::Install
     OverlayDraw,     // imgui_overlay::Init: any of the three present seams resolved; missed again at the first
-                     // world milestone when none has fired
+                     // world milestone when none has fired and the game's window could present (not minimized)
     OverlayResize,   // imgui_overlay::Init: D3D11 Resize or D3D12 ResizeInternal
     ActorEndPlay,    // actor_end_play::Patch, by code
     VulkanPresent,   // vulkan_rhi::ResolvePresent, at Init on every run: FVulkanViewport::Present, by a stretch of its body

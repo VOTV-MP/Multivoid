@@ -29,6 +29,7 @@
 #include "ui/pause_menu_state.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
+#include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
@@ -344,7 +345,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
 }
 
 bool Init() {
-    // The overlay judges its draw seams at the first milestone that means a world is up (coop::rig_ready).
+    // The overlay judges its draw seams at the first world milestone (coop::rig_ready) that can judge them.
     coop::rig_ready::milestones.Add(&OnMilestone);
     if (g_installed.load(std::memory_order_acquire)) return true;
     if (!ue_wrap::hook::Init()) { UE_LOGE("imgui_overlay: hook::Init failed"); return false; }
@@ -381,8 +382,10 @@ bool Init() {
 
 void OnMilestone(const char* milestone) {
     if (milestone && (std::strcmp(milestone, "hosting") == 0 || std::strcmp(milestone, "world-ready") == 0 ||
-                      std::strcmp(milestone, "solo-world") == 0))
-        ui::overlay_seams::NoteWorldUp();
+                      std::strcmp(milestone, "solo-world") == 0)) {
+        const HWND game = static_cast<HWND>(coop::input::game_window_proc::Hwnd());
+        ui::overlay_seams::NoteWorldUp(::IsIconic(game) != FALSE);  // false for a window not yet found
+    }
 }
 
 void SetVisible(bool visible) {

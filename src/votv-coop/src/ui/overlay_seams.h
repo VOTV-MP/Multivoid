@@ -12,9 +12,10 @@ namespace ui::overlay_seams {
 // armed, so the overlay cannot draw this run.
 bool Install(int& armed, int& total);
 
-// The first call after Install judges the draw seams: when seams were armed and none of them has fired,
-// the world is up without a present reaching the overlay, so the draw row of the scan ledger is marked
-// missed and one line names each seam resolved / armed / fired. Later calls do nothing. Any thread.
-void NoteWorldUp();
+// The first call after Install that can judge the draw seams does: when seams were armed and none of them
+// has fired, the world is up without a present reaching the overlay, so the draw row of the scan ledger is
+// marked missed and one line names each seam resolved / armed / fired. Later calls do nothing. A call with
+// the window minimized and nothing fired judges nothing and says so: that window presents nothing. Any thread.
+void NoteWorldUp(bool windowMinimized);
 
 }  // namespace ui::overlay_seams

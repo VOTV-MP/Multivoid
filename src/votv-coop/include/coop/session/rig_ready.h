@@ -49,10 +49,11 @@ namespace coop::rig_ready {
 // world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.
 // Order: the order added, after the test-code calls above. Add sites: the top of ui::imgui_overlay::Init, which
 // the boot sequence runs before the timeline thread and any session exist: the overlay's OnMilestone, which judges
-// its draw seams at the first of hosting, world-ready and solo-world and touches only atomics, so a call off the game
-// thread is safe; then ui::pause_players::Install (harness boot), whose OnMilestone acts on hosting and joined only, as does
-// coop::mods_notice::Install before it (and the mods drill's before that), which tells the player of the other mods. Every Say
-// comes after those, so no replay is owed.
+// its draw seams at the first of hosting, world-ready and solo-world with the window not minimized, and reads only
+// atomics and the window's minimized state, so a call off the game thread is safe; then ui::pause_players::Install
+// (harness boot), whose OnMilestone acts on hosting and joined only, as does coop::mods_notice::Install before it (and
+// the mods drill's before that), which tells the player of the other mods. Every Say comes after those, so no replay
+// is owed.
 extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {

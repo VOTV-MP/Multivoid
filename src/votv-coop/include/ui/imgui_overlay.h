@@ -41,7 +41,8 @@ bool HandleWindowMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lP
 
 // Called with every readiness milestone the rig is told (coop/session/rig_ready.h). The first one that
 // means a gameplay world is up (hosting, world-ready, solo-world) judges the draw seams: none of the three
-// present seams having fired by then is reported once, and the scan ledger's draw row is marked missed.
+// present seams having fired by then is reported once, and the scan ledger's draw row is marked missed. With
+// the game's window minimized and nothing fired it judges nothing, and the next such milestone does.
 // Any thread.
 void OnMilestone(const char* milestone);
 

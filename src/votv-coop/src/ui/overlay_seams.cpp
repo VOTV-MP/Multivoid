@@ -265,8 +265,8 @@ bool Install(int& armed, int& total) {
          reinterpret_cast<void**>(&g_d3d12ResizeTrampoline)},
     };
     total = present::kSeams + static_cast<int>(sizeof(brackets) / sizeof(brackets[0]));
-    // The draw row is first decided here by what resolved, and again at the world's first milestone by
-    // what fired; the resize row is decided once the loop has tried both.
+    // The draw row is first decided here by what resolved, and again by what fired at the first world
+    // milestone that can judge it (NoteWorldUp); the resize row is decided once the loop has tried both.
     bool drawFound = false, resizeFound = false;
     for (int i = 0; i < present::kSeams; ++i) drawFound = drawFound || present::StateOf(i).resolved;
     for (const Bracket& br : brackets) {
@@ -304,7 +304,14 @@ bool Install(int& armed, int& total) {
     return true;
 }
 
-void NoteWorldUp() {
+void NoteWorldUp(bool windowMinimized) {
+    if (g_worldJudged.load()) return;
+    // A minimized window presents nothing, so a silent seam says nothing yet; the latch stays unset.
+    if (windowMinimized && !present::AnyFired()) {
+        UE_LOGI("imgui_overlay: the window is minimized, so no present is due yet -- the draw seams are not judged "
+                "at this world");
+        return;
+    }
     if (g_worldJudged.exchange(true)) return;
     if (present::AnyFired()) return;
     bool anyArmed = false;
