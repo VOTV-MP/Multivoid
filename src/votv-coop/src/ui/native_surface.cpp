@@ -243,6 +243,7 @@ size_t YieldingShown() {
 void GiveWay(size_t i) {
     const ReleasedFn told = g_entries[i].cb.onReleased;
     UE_LOGI("native_surface: surface %u released (it gave way) -- hidden and unpinned", g_entries[i].id);
+    ui::native_keys::ModalClosed();   // it was shown (YieldingShown)
     TakeOff(g_entries[i], /*restoreInput*/ !InputOwnedElsewhere());
     g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));
     if (told) told();
@@ -435,6 +436,7 @@ void Hide(Handle handle) {
     for (size_t i = 0; i < g_entries.size(); ++i) {
         if (g_entries[i].id != handle.id) continue;
         const bool modal = g_entries[i].input == Input::Modal;
+        if (modal && g_entries[i].onViewport) ui::native_keys::ModalClosed();
         if (IsCover(g_entries[i])) HandCoverClaimOn(g_entries[i]);
         TakeOff(g_entries[i], /*restoreInput*/ !InputOwnedElsewhere());
         g_entries.erase(g_entries.begin() + static_cast<std::ptrdiff_t>(i));   // the pin goes with the entry

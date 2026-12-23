@@ -166,8 +166,11 @@ bool ClickInPlace(PC::Aim& aim, const std::function<void*()>& widgetOf) {
             if (!btn && state != S::Handled) { outcome = 2; text = "the dialog has no such widget to press"; return true; }
             switch (state) {
             case S::Down:
-                if (PC::PostDown(aim, nullptr) == PC::Pressed::Sent) state = S::Land;
-                else { outcome = 2; text = "the game window was not found to post to"; }
+                switch (PC::PostDown(aim, nullptr)) {
+                case PC::Pressed::Sent:     state = S::Land; break;
+                case PC::Pressed::Moved:    break;   // not yet (posted_click.h): ask again
+                case PC::Pressed::NoWindow: outcome = 2; text = "the game window was not found to post to"; break;
+                }
                 break;
             case S::Land:
                 switch (PC::AwaitPress(aim, btn, "the rebuilt button")) {
@@ -287,8 +290,11 @@ bool PressHiddenHalf(uint32_t& ignored) {
                 break;
             }
             case S::Down:
-                if (PC::PostDown(aim, nullptr) == PC::Pressed::Sent) state = S::Land;
-                else { outcome = 2; text = "the game window was not found to post to"; }
+                switch (PC::PostDown(aim, nullptr)) {
+                case PC::Pressed::Sent:     state = S::Land; break;
+                case PC::Pressed::Moved:    break;   // not yet (posted_click.h): ask again
+                case PC::Pressed::NoWindow: outcome = 2; text = "the game window was not found to post to"; break;
+                }
                 break;
             case S::Land:
                 if (PC::PostUp(aim)) state = S::Handled;

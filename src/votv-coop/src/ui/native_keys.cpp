@@ -2,6 +2,8 @@
 
 #include "ui/native_keys.h"
 
+#include "ue_wrap/core/log.h"
+
 #include <windows.h>
 
 #include <atomic>
@@ -34,6 +36,12 @@ std::atomic<bool>     g_leftSeen{false};   // a press has been seen
 std::atomic<uint32_t> g_lastPressMs{0};    // GetMessageTime of the last press
 std::atomic<uint32_t> g_burstStartMs{0};   // GetMessageTime of the press that began the current burst
 std::atomic<uint32_t> g_leftPresses{0};    // presses seen
+std::atomic<int32_t>  g_lastX{0};          // the last press's place, client pixels
+std::atomic<int32_t>  g_lastY{0};
+std::atomic<bool>     g_takingStopped{false};   // [dev] the drill's red
+std::atomic<bool>     g_closedSeen{false};   // a modal of ours has closed
+std::atomic<uint32_t> g_closedMs{0};         // GetTickCount at the last closing
+std::atomic<uint32_t> g_tailsTaken{0};
 
 int NavSlot(uintptr_t vk) {
     switch (vk) {
@@ -143,6 +151,26 @@ bool LeftClickTooSoon(uint32_t appearedMs, int32_t windowMs) {
 
 uint32_t LeftPresses() { return g_leftPresses.load(std::memory_order_relaxed); }
 
+void ModalClosed() {
+    g_closedMs.store(static_cast<uint32_t>(::GetTickCount()), std::memory_order_relaxed);
+    g_closedSeen.store(true, std::memory_order_relaxed);
+}
+
+bool PressNowWouldBeClosingTail() {
+    if (!g_closedSeen.load(std::memory_order_relaxed)) return false;
+    const uint32_t now = static_cast<uint32_t>(::GetTickCount());
+    const uint32_t window = ::GetDoubleClickTime();
+    // A press now joins the current burst, or begins its own.
+    const bool joins = g_leftSeen.load(std::memory_order_relaxed) && now - g_lastPressMs.load(std::memory_order_relaxed) < window;
+    const uint32_t burst = joins ? g_burstStartMs.load(std::memory_order_relaxed) : now;
+    // No place is known yet, so the press is taken to lie where the last one did.
+    return IsClosingTail(burst, now, g_closedMs.load(std::memory_order_relaxed), static_cast<int32_t>(window), Apart{});
+}
+
+uint32_t ClosingTailsTaken() { return g_tailsTaken.load(std::memory_order_relaxed); }
+
+void DevStopTakingClosingTails(bool stop) { g_takingStopped.store(stop, std::memory_order_relaxed); }
+
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
         // The time the message carries is the time of the press, not of the moment this procedure handles it: a press made
@@ -154,6 +182,21 @@ bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
         g_lastPressMs.store(now, std::memory_order_relaxed);
         g_leftSeen.store(true, std::memory_order_relaxed);
         g_leftPresses.fetch_add(1, std::memory_order_relaxed);
+        // lParam holds the client position, each half a signed 16 bits.
+        const int32_t x = static_cast<int16_t>(static_cast<uint16_t>(lParam & 0xFFFF));
+        const int32_t y = static_cast<int16_t>(static_cast<uint16_t>((lParam >> 16) & 0xFFFF));
+        const Apart apart{x - g_lastX.exchange(x, std::memory_order_relaxed),
+                          y - g_lastY.exchange(y, std::memory_order_relaxed), ::GetSystemMetrics(SM_CXDOUBLECLK),
+                          ::GetSystemMetrics(SM_CYDOUBLECLK)};
+        const uint32_t closed = g_closedMs.load(std::memory_order_relaxed);
+        if (g_closedSeen.load(std::memory_order_relaxed) && !g_takingStopped.load(std::memory_order_relaxed) &&
+            IsClosingTail(g_burstStartMs.load(std::memory_order_relaxed), now, closed,
+                          static_cast<int32_t>(::GetDoubleClickTime()), apart)) {
+            g_tailsTaken.fetch_add(1, std::memory_order_relaxed);
+            UE_LOGI("native_keys: a press %d ms after a window of ours closed, of a click begun before it -- taken",
+                    static_cast<int>(now - closed));
+            return true;
+        }
         TellCaretMoved();
         return false;
     }

@@ -71,7 +71,9 @@ Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks = {})
 // Takes the surface off the viewport if it is still live, gives back what Show changed (game-only input, cursor off) and, for
 // the last Modal or Cover, the menu's keyboard focus (see the file head), and unpins. The input mode is not given back while a
 // menu or the game's interface owns the input by then (a pause menu that opened over the surface): its mode stays. Safe for
-// an invalid, stale or already hidden handle.
+// an invalid, stale or already hidden handle. Hiding a Modal that was shown also takes the rest of the double click that
+// closed it, so its second press lands on nothing beneath (ui/native_keys, ModalClosed); a surface that dies with its
+// level does not.
 void Hide(Handle handle);
 
 // The release rule: every surface on the viewport except a Cover is hidden and unpinned at a level travel (world_identity's

@@ -7,6 +7,7 @@
 #include "coop/dev/click_trace.h"
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
+#include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/game_thread.h"
@@ -358,6 +359,7 @@ void Forget(Aim& aim) {
 }
 
 Pressed PostDown(Aim& aim, void* widget) {
+    if (ui::native_keys::PressNowWouldBeClosingTail()) return Pressed::Moved;   // the window procedure could take it
     if (widget && !StillOn(aim, widget)) return Pressed::Moved;
     if (TellActive() && widget) return Pressed::Moved;   // the next aim reads the hover the game has as the active application
     aim.pressTicks = 0;

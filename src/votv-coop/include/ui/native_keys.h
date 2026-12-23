@@ -90,6 +90,41 @@ static_assert(!ComesTooSoon(0x200u, 0xFFFFFFF0u, 500), "a press after the window
 // soon (ComesTooSoon), so a double click on what opened the screen answers nothing on it. Any thread.
 bool LeftClickTooSoon(uint32_t appearedMs, int32_t windowMs);
 
+// Where a press stands from the press before it, and the system's double-click rectangle centred on that one, in client
+// pixels.
+struct Apart {
+    int32_t dx = 0, dy = 0, boxW = 0, boxH = 0;
+};
+
+// Whether a press is the tail of the click that closed a modal of ours: its burst began before the closing, it came less
+// than `windowMs` after it, and it lies within the double-click rectangle of the press before it, as the second press of a
+// double click does. Times in the clock of GetTickCount, the differences signed.
+constexpr bool IsClosingTail(uint32_t burstStartMs, uint32_t pressMs, uint32_t closedMs, int32_t windowMs, Apart apart) {
+    return static_cast<int32_t>(burstStartMs - closedMs) < 0 && static_cast<int32_t>(pressMs - closedMs) < windowMs &&
+           2 * (apart.dx < 0 ? -apart.dx : apart.dx) <= apart.boxW &&
+           2 * (apart.dy < 0 ? -apart.dy : apart.dy) <= apart.boxH;
+}
+static_assert(IsClosingTail(900, 1100, 1000, 500, {0, 0, 4, 4}), "the second press of the double click that closed it");
+static_assert(!IsClosingTail(900, 1500, 1000, 500, {0, 0, 4, 4}), "a press after the time is its own");
+static_assert(!IsClosingTail(1001, 1100, 1000, 500, {0, 0, 4, 4}), "a burst that began after the closing is its own");
+static_assert(IsClosingTail(900, 1100, 1000, 500, {-2, 2, 4, 4}), "the rectangle's edge is inside it");
+static_assert(!IsClosingTail(900, 1100, 1000, 500, {3, 0, 4, 4}), "a quick press elsewhere across is its own click");
+static_assert(!IsClosingTail(900, 1100, 1000, 500, {0, -3, 4, 4}), "and so is one elsewhere down");
+static_assert(IsClosingTail(0xFFFFFF00u, 0x20u, 0x10u, 500, {}), "the clock wrapped between the click and the closing");
+static_assert(!IsClosingTail(0x20u, 0x40u, 0xFFFFFFF0u, 500, {}), "a burst after the closing, the clock wrapped between");
+
+// A modal surface of ours that was shown has just closed (ui/native_surface). From here the left press that completes a
+// double click begun on it is taken by OnWindowMessage: neither the game nor our screens see it, so it presses nothing that
+// stood beneath. The release of a taken press goes on, harmless with no press before it. Game thread.
+void ModalClosed();
+// Whether a press made now could be taken so, wherever it goes: a drill waits while it could (coop/dev/posted_click). Any
+// thread.
+bool PressNowWouldBeClosingTail();
+// How many presses were taken so. Any thread.
+uint32_t ClosingTailsTaken();
+// [dev] Nothing is taken while `stop` is set: the drill's red.
+void DevStopTakingClosingTails(bool stop);
+
 // How many left presses the window procedure has seen, so that a sink told CaretMoved tells a press from a caret key: a
 // press moved the count. Any thread.
 uint32_t LeftPresses();
@@ -97,7 +132,8 @@ uint32_t LeftPresses();
 // Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's
 // navigation keys and the left button's presses, and drops a press in progress when the window loses the keyboard, whose release
 // it will never see. True when a modal key sink consumed the message (the caller drops it: the game must not see it); a key
-// the sink consumed is not recorded in the list's navigation counts.
+// the sink consumed is not recorded in the list's navigation counts. True too for a press taken as a closing's tail
+// (ModalClosed): its press record is written as any press's, and no caret moves for it.
 bool OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 
 // A screen's reading of Escape: the release edge of a press that began while the screen was live. A press held as the

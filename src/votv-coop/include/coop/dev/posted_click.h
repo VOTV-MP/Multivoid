@@ -85,7 +85,8 @@ bool StillOn(Aim& aim, void* widget);
 enum class Pressed {
     Sent,        // the button-down was posted
     NoWindow,    // the game window was not found to post to
-    Moved,       // the rect moved since the aim settled, or the game was only now told it is active: no press, aim again
+    Moved,       // no press, ask again: the rect moved since the aim settled, the game was only now told it is active, or a
+                 // press now could be taken as the tail of the click that closed a window of ours (ui/native_keys)
 };
 
 // The button at the aim's pixel; `widget` is the one just aimed at (null after AimAtPoint, which keeps no rect), checked
