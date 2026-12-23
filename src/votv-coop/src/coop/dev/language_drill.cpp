@@ -7,7 +7,10 @@
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/language_probe.h"
 #include "coop/dev/posted_click.h"
+#include "coop/notice/hint_feed.h"
 #include "coop/session/rig_verdict.h"
+#include "l10n/l10n.h"
+#include "ui/language_notice.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -36,6 +39,8 @@ namespace {
 namespace CF = coop::config;
 namespace CR = coop::config_registry;
 namespace GL = ue_wrap::game_language;
+namespace HF = coop::hint_feed;
+namespace LN = ui::language_notice;
 namespace LP = coop::dev::language_probe;
 namespace NS = ui::native_screen;
 namespace PC = coop::dev::posted_click;
@@ -50,15 +55,21 @@ constexpr uint64_t kReadyBoundMs = 240000, kBoundMs = 60000;
 // ui_menu_C::switcher_widgets: the main page, the settings screen and the language menu (ui_settings' button_lang opens it).
 constexpr int kMainPage = 0, kSettingsPage = 1, kLanguagePage = 7;
 
-enum class Step { WaitMenu, PressSettings, SettingsShown, PressLanguage, PageShown, FindSlot, SlotInView, PressSlot, Effect, Done };
+enum class Step { WaitMenu, PressSettings, SettingsShown, PressLanguage, PageShown, FindSlot, SlotInView, PressSlot, Effect, Line, Done };
 enum class PStep { Aim, Down, Up };
+// What a pick wants of the mod's line about a restart.
+enum class Want { Nothing, Line, NoLine };
 
 Step        g_step = Step::WaitMenu;
 PStep       g_pstep = PStep::Aim;
 uint64_t    g_stepMs = 0;
 PC::Aim     g_aim;
-std::string g_tag;      // the language to pick
-std::string g_before;   // the game's language before the slot's press
+std::string g_wantCatalogue;   // the catalogue the read wants in force, "" when it wants none named
+std::string g_tag;             // the language to pick, "" for a read alone
+Want        g_want = Want::Nothing;
+std::string g_before;          // the game's language before the slot's press
+uint32_t    g_saidBefore = 0;  // the mod's lines said, the newest hint row and the lines gone to chat, before the press
+uint64_t    g_rowBefore = 0, g_chatBefore = 0;
 ue_wrap::CachedObjRef g_slot;
 
 void Go(Step s) {
@@ -211,6 +222,47 @@ bool SlotInView(void* menu, void* slot) {
     return tl.Y >= ltl.Y - 1.f && tl.Y + sz.Y <= ltl.Y + lsz.Y + 1.f;
 }
 
+// The arm's text into what it wants. False for a text that is none of the drill's.
+bool Parse(const std::string& arm) {
+    std::string rest = arm;
+    bool read = false;
+    if (rest.rfind("read", 0) == 0) {
+        const size_t comma = rest.find(',');
+        const std::string part = rest.substr(0, comma);
+        if (part.size() > 4) {
+            if (part[4] != ':' || part.size() == 5) return false;
+            g_wantCatalogue = part.substr(5);
+        }
+        read = true;
+        if (comma == std::string::npos) return true;
+        rest = rest.substr(comma + 1);
+    }
+    if (rest.rfind("pick:", 0) != 0) return false;
+    std::string tag = rest.substr(5);
+    const size_t colon = tag.find(':');
+    if (colon != std::string::npos) {
+        const std::string want = tag.substr(colon + 1);
+        if (want == "line") g_want = Want::Line;
+        else if (want == "noline") g_want = Want::NoLine;
+        else return false;
+        tag = tag.substr(0, colon);
+    }
+    g_tag = tag;
+    return !g_tag.empty() || read;
+}
+
+// The pick has had all its effects: what they were, in the verdict.
+void Picked() {
+    std::string ini;
+    if (!ReadIni(ini)) {
+        Finish(RV::Outcome::Invalid, "GameUserSettings.ini could not be read after the pick");
+        return;
+    }
+    const char* const line = g_want == Want::Line ? "in the hint feed" : g_want == Want::NoLine ? "none" : "not judged";
+    Finish(RV::Outcome::Pass, "picked %s (language before: %s), line %s; %s; ini %s", g_tag.c_str(), g_before.c_str(), line,
+           LP::Values().c_str(), ini.c_str());
+}
+
 // The game's own effect of the slot's press: its language reads another one, or the one picked once the click is handled.
 void Effect() {
     const std::string now = GL::Current();
@@ -226,20 +278,56 @@ void Effect() {
     }
     const std::string values = LP::Values();
     UE_LOGI("%s: after the pick: %s", kTag, values.c_str());
-    std::string ini;
-    if (!ReadIni(ini)) {
-        Finish(RV::Outcome::Invalid, "GameUserSettings.ini could not be read after the pick");
+    // The line is said by the click's own post observer, so once the click has had its effect the count is final.
+    const uint32_t said = LN::SaidCount() - g_saidBefore;
+    if (g_want == Want::NoLine) {
+        if (!LN::Watching()) {
+            Finish(RV::Outcome::Invalid, "the language slot's click is not watched, so no line proves nothing");
+            return;
+        }
+        if (said) {
+            Finish(RV::Outcome::Fail, "the pick of '%s' said the line about a restart, wanted none", g_tag.c_str());
+            return;
+        }
+    } else if (g_want == Want::Line) {
+        if (!said) {
+            Finish(RV::Outcome::Fail, "the pick of '%s' said no line about a restart, wanted one", g_tag.c_str());
+            return;
+        }
+        Go(Step::Line);
         return;
     }
-    Finish(RV::Outcome::Pass, "picked %s (language before: %s); %s; ini %s", g_tag.c_str(), g_before.c_str(), values.c_str(),
-           ini.c_str());
+    Picked();
 }
 
-// The arm, at the first main menu: read ends here, pick goes on to its presses.
+// The said line has to stand in the game's hint feed: a row raised holding it, not a line of our chat.
+void LineRow() {
+    if (HF::CountEmitted(LN::Line(), g_rowBefore) > 0) {
+        Picked();
+        return;
+    }
+    if (HF::Read().toChat > g_chatBefore)
+        Finish(RV::Outcome::Fail, "the line about a restart went to the chat, not the game's hint feed");
+}
+
+// The read at the menu, then the pick's presses when there is one.
 void Begin(const std::string& arm) {
     const std::string values = LP::Values();
     UE_LOGI("%s: arm '%s' at the main menu: %s", kTag, arm.c_str(), values.c_str());
-    if (arm == "read") {
+    if (!Parse(arm)) {
+        Finish(RV::Outcome::Invalid, "language_drill is '%s': read[:<catalogue>][,pick:<tag>[:line|:noline]]", arm.c_str());
+        return;
+    }
+    if (!g_wantCatalogue.empty()) {
+        const std::string have = *l10n::ActiveLocale() ? l10n::ActiveLocale() : "none";
+        if (have != g_wantCatalogue) {
+            const std::string picks = have == "none" ? "no catalogue" : "the catalogue " + have;
+            Finish(RV::Outcome::Fail, "the game's language '%s' picks %s, wanted %s", GL::Current().c_str(), picks.c_str(),
+                   g_wantCatalogue.c_str());
+            return;
+        }
+    }
+    if (g_tag.empty()) {
         std::string ini;
         if (!ReadIni(ini))
             Finish(RV::Outcome::Invalid, "GameUserSettings.ini could not be read");
@@ -247,11 +335,10 @@ void Begin(const std::string& arm) {
             Finish(RV::Outcome::Pass, "%s; ini %s", values.c_str(), ini.c_str());
         return;
     }
-    if (arm.rfind("pick:", 0) != 0 || arm.size() == 5) {
-        Finish(RV::Outcome::Invalid, "language_drill is '%s': read or pick:<tag>", arm.c_str());
+    if (g_want == Want::Line && HF::PlaceNow(HF::Kind::HostNotice) != HF::Place::Popup) {
+        Finish(RV::Outcome::Invalid, "the place of host notices is not popup, so no row of the hint feed comes: nothing to judge");
         return;
     }
-    g_tag = arm.substr(5);
     coop::dev::drill_cursor::EnsureInstalled();
     if (!coop::dev::drill_cursor::Installed()) {
         Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
@@ -301,6 +388,9 @@ void Tick(const std::string& arm) {
         }
         if (!SlotInView(menu, slot)) return;
         g_before = GL::Current();
+        g_saidBefore = LN::SaidCount();
+        g_rowBefore = HF::NewestSeq();
+        g_chatBefore = HF::Read().toChat;
         GoPress(Step::PressSlot);
         return;
     }
@@ -315,6 +405,9 @@ void Tick(const std::string& arm) {
     }
     case Step::Effect:
         Effect();
+        return;
+    case Step::Line:
+        LineRow();
         return;
     case Step::Done:
         return;
