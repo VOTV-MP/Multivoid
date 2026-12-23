@@ -160,11 +160,11 @@ bool QueueDrillStart(const coop::net::Config& cfg);
 
 // Kick an async fetch of the latest version, triggered from the browser surface. Self-debounced:
 // one worker in flight and a minimum interval between fetch starts. LatestVersionLine is empty
-// until a check completes; an unreachable master keeps the last known line.
+// until a check completes; an unreachable master keeps the last known verdict. It is worded at
+// each ask in the language in use.
 void RefreshLatestVersion();
 std::string LatestVersionLine(bool* outdated);
-// What the last check found to say, for a surface that composes its own sentence in the player's language
-// (the line above stays English for the main menu's label and the log): a newer build for this game target
+// What the last check found to say, for a surface that composes its own sentence: a newer build for this game target
 // (Update); on a known other game build, the release made for that game (ForYourGame); on an untested build,
 // the newest release and its game (Newest); or nothing.
 struct LatestNote {

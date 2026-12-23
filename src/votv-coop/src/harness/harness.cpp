@@ -5,6 +5,7 @@
 
 #include "harness/harness.h"
 #include "harness/hint_feed_wiring.h"
+#include "harness/language_wiring.h"
 #include "harness/browser_click_arm.h"
 
 #include "harness/pump.h"
@@ -650,6 +651,7 @@ void Start() {
     // first, pure, then the choice (coop/language). What this thread reads before an `auto` choice is made is English.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_bare_zh_red)) l10n::DevKeepBareZh();
+    harness::language_wiring::Install();   // the standing surfaces, told when the language changes
     coop::language_choice::Start();
     coop::dev::language_probe::AtBoot();   // [dev] the game's language on the game thread, beside the choice just made
     if (cfg::ResolveFlag(coop::config_registry::rows::l10n_sink_log)) {

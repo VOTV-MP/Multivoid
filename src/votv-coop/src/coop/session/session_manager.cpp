@@ -92,11 +92,16 @@ const char* GameTarget() { return coop::version::kGameTarget; }
 std::string DisplayVersion() {
     // The version identity is the pair (game target, build number), with no separate mod semver;
     // the build number is kProtocolVersion, which moves exactly when compatibility moves.
-    // Function-static: the inputs never change once the session runs, and the browser header calls
-    // this every frame.
+    // Only the words move, with the language: the label is kept with the catalogue it was worded in, since the menu
+    // and the browser header ask for it every tick.
     // The running game build is decided at boot, before the menu's first call: a game this Multivoid was not
     // made for carries the mark wherever the label is shown.
-    static const std::string kLabel = [] {
+    static std::mutex s_mu;
+    static std::string s_label;
+    static unsigned s_wordedAt = 0;
+    const unsigned revision = l10n::Revision();
+    std::lock_guard<std::mutex> lk(s_mu);
+    if (s_label.empty() || s_wordedAt != revision) {
         // A tag follows the build number after one space, joined here so that no msgid carries the space.
         const auto spaced = [](const char* tag) { return *tag ? std::string(" ") + tag : std::string(); };
         const std::string unofficial = spaced(coop::build_trust::StatusSuffix());
@@ -105,9 +110,10 @@ std::string DisplayVersion() {
         char label[160];
         l10n::Fmt(label, sizeof(label), l10n::T("Multivoid %1$s b%2$d%3$s%4$s"), coop::version::kGameTarget,
                   static_cast<int>(net::kProtocolVersion), unofficial.c_str(), untested.c_str());
-        return std::string(label);
-    }();
-    return kLabel;
+        s_label = label;
+        s_wordedAt = revision;
+    }
+    return s_label;
 }
 
 void Refresh() {

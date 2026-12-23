@@ -28,6 +28,7 @@
 #include "ui/server_browser_native.h"
 #include "ui/thanks_roll.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/umg_build.h"      // ChildAt: the button's text block
 #include "ue_wrap/engine/widget_state.h"   // the button's live visibility, for the browser-state drill
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -152,14 +153,15 @@ bool InjectOne(void* menu, void* buttonStart, int index, MenuButton& b, const ch
     return true;
 }
 
+const char* JoinWords() { return l10n::T("Join a game"); }
+
 // Inject Join a game at the top, above NEW GAME; it heals alone. A hidden line is not built, and that is its place as wanted.
 // Game thread only.
 bool DoInject(void* menu) {
     if (g_lineHidden) return true;
     void* buttonStart = ReadPtr(menu, g_buttonStartOff);
     if (!buttonStart) return false;  // menu not fully constructed yet
-    return InjectOne(menu, buttonStart, 0, g_join, l10n::T("Join a game"), &OnJoinClicked,
-                     coop::dev::multiplayer_click_drill::BindOff());
+    return InjectOne(menu, buttonStart, 0, g_join, JoinWords(), &OnJoinClicked, coop::dev::multiplayer_click_drill::BindOff());
 }
 
 // The current version line: the verdict if the check landed, else the plain identity, so the
@@ -419,6 +421,13 @@ void ForceInjectNow() {
             g_lineHidden ? "line hidden" : DoInject(menu) ? "injected" : "FAILED");
     ui::host_bar::Install(menu);
     g_passMenu = menu;
+}
+
+// The version line is composed each menu tick and follows by itself; the button's words are made once per menu.
+void OnLanguageChanged() {
+    void* const btn = g_join.ref.Get();
+    if (void* const text = btn ? ue_wrap::umg::ChildAt(btn, 0) : nullptr)
+        E::SetWidgetText(text, coop::text::FromUtf8Lossy(JoinWords()).c_str());
 }
 
 bool IsInjectedInto(void* menu) {

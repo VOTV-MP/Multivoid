@@ -27,6 +27,9 @@ void Init();
 // race in the brief screenshot window). Game thread only.
 void ForceInjectNow();
 
+// The mod's language changed (coop/language): the button's words are made anew. Game thread only.
+void OnLanguageChanged();
+
 // Whether our part of `menu`, the ui_menu_C instance (compared, never dereferenced), is in place: the Join a game button on
 // it, or, while the line is hidden, the menu's pass having run on it. What a test waits on before it opens the browser.
 // Game thread only.
