@@ -10,12 +10,15 @@
 #include "ui/host_tools/event_binds.h"
 #include "ui/host_tools/event_words.h"
 #include "ui/host_tools/host_tools_rows.h"
+#include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_window_frame.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+
+#include <windows.h>
 
 #include <cstdint>
 #include <string>
@@ -74,6 +77,10 @@ struct Widgets {
 Widgets g_w;
 const ET::EventInfo* g_picked = nullptr;
 Ask g_ask = Ask::None;
+uint32_t g_askedMs = 0;         // GetTickCount() as the question took the place of the run buttons
+unsigned g_earlyClicks = 0;     // clicks on the question ignored as a part of the click that raised it
+int32_t g_runItAgeMs = 0;       // [dev] how long after the question the last press on Run it began
+bool g_answerEarly = false;     // [dev] the drill's red: an early click is answered
 std::string g_state;            // what the state text holds
 int g_enabled = -1;             // the run buttons' enabled state, -1 never written
 bool g_hasBind = false;
@@ -110,13 +117,28 @@ void Press(Ask act) {
     }
     g_ask = act;
     ShowAsk();
+    g_askedMs = static_cast<uint32_t>(::GetTickCount());
 }
 
 void OnRun(void*, void*) { Press(Ask::Run); }
 void OnForce(void*, void*) { Press(Ask::Force); }
-void OnBack(void*, void*) { DropAsk(); }
+
+// The question stands where the run buttons stood, so the second press of a double click on one of them lands on it.
+bool ClickOnQuestionTooSoon() {
+    if (g_ask == Ask::None || g_answerEarly ||
+        !ui::native_keys::LeftClickTooSoon(g_askedMs, static_cast<int32_t>(::GetDoubleClickTime())))
+        return false;
+    ++g_earlyClicks;
+    return true;
+}
+
+void OnBack(void*, void*) {
+    if (!ClickOnQuestionTooSoon()) DropAsk();
+}
 
 void OnRunIt(void*, void*) {
+    g_runItAgeMs = static_cast<int32_t>(ui::native_keys::LeftBurstStartMs() - g_askedMs);
+    if (ClickOnQuestionTooSoon()) return;
     const Ask act = g_ask;
     DropAsk();
     if (act != Ask::None) Fire(act);
@@ -335,5 +357,13 @@ void* DevBackButton() { return g_w.back; }
 void* DevBindButton() { return g_w.bind; }
 void* DevClearButton() { return g_w.clear; }
 bool DevAsking() { return g_ask != Ask::None; }
+unsigned DevEarlyClicks() { return g_earlyClicks; }
+int DevRunItAgeMs() { return g_runItAgeMs; }
+void DevAnswerEarly(bool answer) { g_answerEarly = answer; }
+bool DevQuestionTakesClicks() {
+    const uint32_t wait = ::GetDoubleClickTime();
+    return g_ask != Ask::None && static_cast<uint32_t>(::GetTickCount()) - g_askedMs >= wait &&
+           ui::native_keys::MsSinceLeftPress() >= wait;
+}
 
 }  // namespace ui::host_tools::event_pane

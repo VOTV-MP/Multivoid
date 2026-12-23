@@ -6,6 +6,8 @@
 #include "host_tools_drill_shared.h"
 
 #include "coop/cheats/cheat_request.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/event_force.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "coop/world/event_fire_sync.h"
@@ -22,7 +24,9 @@
 namespace coop::dev::host_tools_drill {
 namespace {
 
+namespace CF = coop::config;
 namespace CH = coop::cheats;
+namespace CR = coop::config_registry;
 namespace EB = ui::host_tools::event_binds;
 namespace EF = coop::event_fire_sync;
 namespace EP = ui::host_tools::event_pane;
@@ -40,6 +44,8 @@ constexpr const char* kBoxEvent = "arirEgg";
 // Dangerous, and its one effect is a flag on the ATV that only a driver sets off: the drill confirms it, reads the flag,
 // drives nothing and clears it.
 constexpr const char* kRunItEvent = "atvExplode";
+
+unsigned g_earlyBase = 0;   // the question's ignored clicks before the drill's early one
 
 // Scrolls the list to the row and clicks it; true once the click was handled.
 bool PressRow(ui::native_row_list::List* list, int rank, const char* what) {
@@ -117,6 +123,10 @@ void RunSteps(Step step) {
         Next();
         return;
     case Step::AskBack:
+        if (g.sub == 0) {
+            if (!AwaitSlow(EP::DevQuestionTakesClicks(), "the question on '%s' takes no click", kAskEvent)) return;
+            g.sub = 1;
+        }
         if (Press(EP::DevBackButton(), "the Back button")) Next();
         return;
     case Step::AskGone:
@@ -248,6 +258,38 @@ void CompleteSteps(Step step) {
 
 // ---- Run it ------------------------------------------------------------------------------------------------------------------
 
+// A press on Run it as soon as the question stands, as the second press of a double click on Run event would come: it must
+// run nothing. True once it was judged and the question takes a click again.
+bool EarlyRunItHeld() {
+    if (g.sub == 0) {
+        static const bool s_red = CF::ResolveEnum(CR::rows::host_tools_drill_red) == "run_it_early";
+        EP::DevAnswerEarly(s_red);
+        g_earlyBase = EP::DevEarlyClicks();
+        g.sub = 1;
+    }
+    if (g.sub == 1) {
+        if (!Press(EP::DevRunItButton(), "the Run it button, at once")) return false;
+        g.sub = 2;
+    }
+    if (g.sub == 2) {
+        if (g.statusEvents != g.statusBase || !EP::DevAsking()) {
+            const bool late = EP::DevRunItAgeMs() >= static_cast<int>(::GetDoubleClickTime());
+            Finish(late ? RV::Outcome::Invalid : RV::Outcome::Fail, "a press on Run it %d ms after the question ran '%s'%s",
+                   EP::DevRunItAgeMs(), kRunItEvent, late ? ", too late to be judged as a double click's" : "");
+            return false;
+        }
+        if (!Await(EP::DevEarlyClicks() != g_earlyBase, "the press on Run it did not reach the question")) return false;
+        UE_LOGI("host_tools_drill: host: a press on Run it %d ms after the question ran nothing", EP::DevRunItAgeMs());
+        g.sub = 3;
+    }
+    if (g.sub == 3) {
+        if (!AwaitSlow(EP::DevQuestionTakesClicks(), "the question on '%s' takes no click", kRunItEvent)) return false;
+        Hands::Forget();   // the next press is a new one
+        g.sub = 4;
+    }
+    return true;
+}
+
 void RunItSteps(Step step) {
     int readable = 0;
     switch (step) {
@@ -275,6 +317,7 @@ void RunItSteps(Step step) {
         return;
     case Step::DangerRunIt:
         g.saved.trap = true;
+        if (!EarlyRunItHeld()) return;
         if (Press(EP::DevRunItButton(), "the Run it button")) Next();
         return;
     case Step::DangerRan: {

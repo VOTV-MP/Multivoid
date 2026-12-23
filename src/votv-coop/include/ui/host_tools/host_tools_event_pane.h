@@ -23,7 +23,9 @@ void Leave();
 // The widgets are going or gone: drops every pointer and unbinds, touching no widget. Idempotent.
 void Forget();
 
-// [dev] For the drill: the picked event's name, the buttons, and whether the dangerous question is up.
+// [dev] For the drill: the picked event's name, the buttons, whether the dangerous question is up, the clicks on it
+// ignored as a part of the click that raised it, whether a click made now would be answered, how long after the question
+// the last press on Run it began, and the red that answers an early click.
 const char* DevPicked();
 void* DevRunButton();
 void* DevForceButton();
@@ -32,5 +34,9 @@ void* DevBackButton();
 void* DevBindButton();
 void* DevClearButton();
 bool DevAsking();
+unsigned DevEarlyClicks();
+bool DevQuestionTakesClicks();
+int DevRunItAgeMs();
+void DevAnswerEarly(bool answer);
 
 }  // namespace ui::host_tools::event_pane
