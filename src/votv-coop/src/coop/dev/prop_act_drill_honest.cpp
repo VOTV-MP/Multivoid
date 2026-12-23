@@ -8,6 +8,7 @@
 #include "coop/creatures/npc_sync.h"
 #include "coop/creatures/npc_world_enum.h"
 #include "coop/dev/drill_props.h"
+#include "coop/dev/flashlight_setup.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_request.h"
@@ -55,6 +56,7 @@ using ue_wrap::FVector;
 constexpr const wchar_t* kMre     = L"/Game/objects/prop_food_mre.prop_food_mre_C";
 constexpr const wchar_t* kKit     = L"/Game/objects/prop_medkit_pack.prop_medkit_pack_C";
 constexpr const wchar_t* kPills   = L"/Game/objects/prop_sleeppills.prop_sleeppills_C";
+constexpr const wchar_t* kBatts   = L"/Game/objects/prop_batts.prop_batts_C";
 constexpr const wchar_t* kSoap    = L"/Game/objects/prop_food_soap.prop_food_soap_C";
 constexpr const wchar_t* kPlush   = L"/Game/objects/prop_eriePlush.prop_eriePlush_C";
 constexpr const wchar_t* kSponge  = L"/Game/objects/prop_sponge.prop_sponge_C";
@@ -75,13 +77,14 @@ constexpr uint64_t kBinTakeBoundMs = 10000;                     // HOST: the ite
 // Every Blueprint addHint, read to tell the full inventory's refusal from any other hint.
 UE_FACT_FN(kRowHint, "dev.prop_act_drill", nullptr, L"addHint", AnyClass);
 constexpr int kTagHint = 0x41434448;   // "ACDH"
+const wchar_t* g_hintExpected = kNoSpace;   // the hint the running step waits for
 bool g_hintSeen = false;
 bool g_hintWatch = false;
 
 sg::Verdict OnHintPre(const sg::Call& c) {
     static R::ParamOffset sText{L"InText"};
     const int32_t o = sText.Of(c.function);
-    if (o >= 0 && c.locals && ue_wrap::ftext_utils::FTextToString(c.locals + o) == kNoSpace) g_hintSeen = true;
+    if (o >= 0 && c.locals && ue_wrap::ftext_utils::FTextToString(c.locals + o) == g_hintExpected) g_hintSeen = true;
     return sg::Verdict::Run;
 }
 
@@ -121,6 +124,29 @@ const char* SetUpSoap(void* player, void* mirror) {
     if (!E::ReadMainPlayerGrabState(player, hand) || !hand.holdingActor) return "the hand holds no sponge";
     if (!WriteField<float>(sSpongeSoap, hand.holdingActor, 0.f)) return "the sponge's soapAmount could not be written";
     return WriteField<int32_t>(sSoapAmount, mirror, 1) ? nullptr : "the soap copy's soapAmount could not be written";
+}
+
+// The batteries' press reads the asker's own flashlight. A plain one, no crank one, with its charge topped: the press puts
+// the battery that was in it into the inventory and the new one into the flashlight.
+const char* SetUpFlashlight(void* player, void*) {
+    if (!coop::dev::flashlight_setup::EnsureFlashlightReady(player)) return "this client could not be given a charged flashlight";
+    E::MainPlayerFlashlightState fl{};
+    if (!E::ReadMainPlayerFlashlightState(player, fl) || !fl.hasFlashlight || fl.crankFlashlight)
+        return "this client holds no plain flashlight";
+    return nullptr;
+}
+
+// The same press with no flashlight: the game shows its hint and keeps the batteries. The press reads the player's
+// `hasFlashlight`, which the drill writes false here; the next row's setup writes it back.
+bool WriteHasFlashlight(void* player, bool has) {
+    static R::InstanceOffset sHas{L"hasFlashlight"};
+    return WriteField<bool>(sHas, player, has);
+}
+const char* SetUpNoFlashlight(void* player, void*) {
+    return WriteHasFlashlight(player, false) ? nullptr : "the player's hasFlashlight could not be written";
+}
+const char* PutFlashlightBack(void* player, void*) {
+    return WriteHasFlashlight(player, true) ? nullptr : "the player's hasFlashlight could not be written back";
 }
 
 // The client's own crowbar, spawned above its player: keyed (its init mints the key) and without a row, which the gate
@@ -313,7 +339,13 @@ constexpr Row kRows[] = {
     {"kerfur pocket",   nullptr,   L"prop_kerfurOmega_C", Verb::Pocket, Ends::Stays,     nullptr, Target::HostKerfur},
     {"kerfur hold",     nullptr,   L"prop_kerfurOmega_C", Verb::Hold,   Ends::Taken,     nullptr, Target::HostKerfur},
     {"second destroy",  kCrowbar,  L"prop_crowbar_C",     Verb::Pocket, Ends::Inventory, nullptr, Target::HostTwo},
-    {"full",            kCrowbar,  L"prop_crowbar_C",     Verb::Pocket, Ends::Stays,     nullptr, Target::Host, true, false, nullptr, &FillStep},
+    // Batteries into a flashlight end them; with none equipped the press ends in the game's hint. Both stand before the row
+    // that fills the inventory, since the first puts the old battery into it.
+    {"batteries",       kBatts,    L"prop_batts_C",       Verb::Use,    Ends::Gone,      &SetUpFlashlight},
+    {"batteries, no flashlight", kBatts, L"prop_batts_C", Verb::Use,    Ends::Stays,     &SetUpNoFlashlight, Target::Host,
+     true, false, nullptr, nullptr, false, PAH::Tally::kCount, nullptr, nullptr, false, L"Flashlight is not equipped"},
+    {"full",            kCrowbar,  L"prop_crowbar_C",     Verb::Pocket, Ends::Stays,     &PutFlashlightBack, Target::Host, true,
+     false, nullptr, &FillStep},
     // A first aid kit's `spawn` rolls the props of its `drop` list, and whether a kit spawned bare holds any is not measured
     // (the host's grant line says it): the step ends INVALID when it rolled nothing, which stops the phase, so it is the
     // last row and masks none. Otherwise it passes when each of the host's births has its mirror here. An unpack destroys
@@ -493,7 +525,10 @@ void HintWatchOff() {
     g_hintWatch = false;
 }
 
-void ClearHint() { g_hintSeen = false; }
+void ClearHint(const wchar_t* expected) {
+    g_hintExpected = expected ? expected : kNoSpace;
+    g_hintSeen = false;
+}
 bool HintSeen() { return g_hintSeen; }
 
 void* FindKerfurProp(EL::ElementId kerfurId) {

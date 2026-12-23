@@ -181,7 +181,7 @@ void ClientAct(const Row& row, void* player) {
     // value is written again right before the replay's verb, the moment the game's addFood reads it.
     g_replayFood = fullEater ? 100.f : 0.f;
     PAR::dev::SetBeforeVerb(row.verb == Verb::Use ? &FillBeforeReplay : nullptr);
-    ClearHint();
+    ClearHint(row.hint);
     g_refusedBefore = PAR::dev::RefusedCount(coop::net::PropActReason::WrongFamily);
     E::MainPlayerGrabState handBefore{};
     g_handHeldBefore = E::ReadMainPlayerGrabState(player, handBefore) && handBefore.holdingActor;
@@ -231,7 +231,8 @@ void ClientAct(const Row& row, void* player) {
     CEnter(CStep::AwaitReply);
 }
 
-// The take bailed on the full inventory: the prop is where it was, the inventory holds what it held, and the game said so.
+// The verb bailed (a full inventory, or the row's own hint): the prop is where it was, the inventory holds what it held, and
+// the game said so.
 void ClientReadStays(const Row& row) {
     if (!g_mirror.Alive() || !EL::LivePropActor(g_ceid)) {
         ClientFail(row, "the mirror is gone after a take that bailed");
@@ -244,10 +245,11 @@ void ClientReadStays(const Row& row) {
         return;
     }
     if (!HintSeen()) {
-        ClientFail(row, "the game showed no 'Not enough space' hint");
+        ClientFail(row, row.hint ? "the game showed no hint of the row's own" : "the game showed no 'Not enough space' hint");
         return;
     }
-    ClientPass(row, "asked, granted, the pocket bailed with the full-inventory hint; the mirror and the inventory stayed");
+    ClientPass(row, row.hint ? "asked, granted, the press bailed with its hint; the mirror and the inventory stayed"
+                             : "asked, granted, the pocket bailed, the inventory full; the mirror and the inventory stayed");
 }
 
 // The host refused the act (WrongFamily): the refusal came once, no request is open, and the mirror, the inventory and

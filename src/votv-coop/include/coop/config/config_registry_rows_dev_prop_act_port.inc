@@ -6,7 +6,8 @@
 CFG_FLAG(prop_act_port_ask_off, "prop_act_port_ask_off", "dev", false, "VOTVCOOP_PROP_ACT_PORT_ASK_OFF",
     "Developer red arm of the ported families' drill (the CLIENT): never set. A client's verb on a ported family's prop is not "
     "asked of the host: the game's own body runs on its copy alone, the host never runs it, and the drill must say FAIL (the "
-    "verb never ran on the host).")
+    "verb never ran on the host). It also leaves a client's use of batteries unasked, so the act drill's batteries row must "
+    "FAIL.")
 CFG_FLAG(prop_act_port_tell_off, "prop_act_port_tell_off", "dev", false, "VOTVCOOP_PROP_ACT_PORT_TELL_OFF",
     "Developer red arm of the ported families' drill's tell arms (the HOST): never set. A ported family's own body that moved its "
     "state on the host (a curio worked by the host's player) tells no client, so the witness's copy keeps its old state and the "

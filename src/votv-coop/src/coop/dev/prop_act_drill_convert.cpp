@@ -1,6 +1,6 @@
-// coop/dev/prop_act_drill_convert.cpp -- the act drill's phase `convert`: a client's use of the Arirals' bomb box, a raw
-// patty, a raw sausage, a burger dough, a hotdog dough and the lantern prank's notepad is run on the host's copy
-// (prop_act_host's Convert), and a client that joins afterwards sees what the host made. See coop/dev/prop_act_drill.h.
+// coop/dev/prop_act_drill_convert.cpp -- the act drill's phase `convert`: a client's use of the Arirals' bomb box, a raw patty
+// or sausage, burger or hotdog dough, a cookie tray, a bread mold bread and the lantern prank's notepad is run on the host's
+// copy (prop_act_host's Convert), and a client that joins afterwards sees what the host made. See coop/dev/prop_act_drill.h.
 //
 //   rows   -- the core's step machine over the table below: the client does the game's own action 4 (the notepad's use
 //             is the same call) on the host's prop, the host grants and runs the conversion on its copy once, the
@@ -50,6 +50,8 @@ constexpr const wchar_t* kPatty   = L"/Game/objects/prop_cookingFood_rawPatty.pr
 constexpr const wchar_t* kSausage = L"/Game/objects/prop_cookingFood_rawSausage.prop_cookingFood_rawSausage_C";
 constexpr const wchar_t* kBurger  = L"/Game/objects/prop_cookingFood_doughBurger.prop_cookingFood_doughBurger_C";
 constexpr const wchar_t* kHotdog  = L"/Game/objects/prop_cookingFood_doughHotdog.prop_cookingFood_doughHotdog_C";
+constexpr const wchar_t* kTray    = L"/Game/objects/prop_cookietray.prop_cookietray_C";
+constexpr const wchar_t* kBread   = L"/Game/objects/prop_breadmold_bread.prop_breadmold_bread_C";
 constexpr const wchar_t* kNotepad = L"/Game/objects/prop_notebook_busterSpawner.prop_notebook_busterSpawner_C";
 
 // The notepad row leaves a plain notebook, which the prop contents count, and sends an Ariral at the door, an NPC: the
@@ -61,6 +63,8 @@ constexpr Row kRows[] = {
     {"raw sausage", kSausage, L"prop_cookingFood_rawSausage_C",     Verb::Use, Ends::Converted, nullptr},
     {"burger dough", kBurger, L"prop_cookingFood_doughBurger_C",    Verb::Use, Ends::Converted, nullptr},
     {"hotdog dough", kHotdog, L"prop_cookingFood_doughHotdog_C",    Verb::Use, Ends::Converted, nullptr},
+    {"cookie tray",  kTray,   L"prop_cookietray_C",                 Verb::Use, Ends::Converted, nullptr},
+    {"bread mold bread", kBread, L"prop_breadmold_bread_C",         Verb::Use, Ends::Converted, nullptr},
     {"notepad",     kNotepad, L"prop_notebook_busterSpawner_C",     Verb::Use, Ends::Converted, nullptr},
 };
 
@@ -105,7 +109,9 @@ Judged Judge(const Row& row, EL::ElementId eid, const Baseline& base, std::strin
 constexpr uint64_t kLeaveBoundMs = 30000;     // HOST: the rows-done line to the first life's departure (the rig's kill)
 constexpr uint64_t kRejoinBoundMs = 240000;   // HOST: the departure to the rejoiner's slot being admitted and its snapshot sent
 
-// HOST: what the passed rows made (the props' eids) and the raw eids they consumed, each joined by commas.
+// HOST: what the passed rows made (the props' eids, at most kMadeKeptPerRow of a row's) and the raw eids they consumed, each
+// joined by commas. The joined line is one chat line of 203 bytes, and the cookie tray alone makes sixteen props.
+constexpr size_t kMadeKeptPerRow = 2;
 std::string g_made, g_raw;
 std::vector<EL::ElementId> g_madeIds;   // the same props' eids, for the join red's skip
 bool g_left = false;      // the first life's slot has been seen empty
@@ -176,12 +182,16 @@ bool HostInvalid(const std::string& why) {
     return true;
 }
 
-// HOST, a row passed: the props it made and the raw eid it consumed are kept for the joined line. A row that makes
+// HOST, a row passed: the first props it made and the raw eid it consumed are kept for the joined line. A row that makes
 // nothing (Ends::Exploded) adds no made prop: the contents line it would read is an earlier row's.
 void RowPassed(const Row& row, EL::ElementId rawEid) {
     if (row.ends != Ends::Exploded) {
-        Append(g_made, LastContentsEids());
-        for (const EL::ElementId id : ListAfter("x=" + LastContentsEids(), "x=")) g_madeIds.push_back(id);
+        size_t kept = 0;
+        for (const EL::ElementId id : ListAfter("x=" + LastContentsEids(), "x=")) {
+            if (kept++ == kMadeKeptPerRow) break;
+            Append(g_made, std::to_string(static_cast<unsigned>(id)));
+            g_madeIds.push_back(id);
+        }
     }
     Append(g_raw, std::to_string(static_cast<unsigned>(rawEid)));
 }

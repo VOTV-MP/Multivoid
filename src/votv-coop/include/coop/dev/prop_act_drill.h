@@ -10,9 +10,9 @@
 // honest: one client takes and uses each family of shared prop. race: two clients and the host contend for one prop
 // (with --observer; prop_act_drill_race.cpp, prop_act_drill_race_client.cpp). depart: a client leaves holding a
 // reservation and a newcomer takes its slot (with --rejoin; prop_act_drill_depart.cpp). edge: the windows of the ask
-// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). convert: a client's use of the bomb box, each raw food and the lantern
-// prank's notepad is run on the host, and a rejoined client sees what it made (prop_act_drill_convert.cpp). A FAIL is the lane failing; every wait on the other peer
-// ends on a chat line or a counter, and a bound that runs out first only says INVALID (a verdict is decided by an event, never by a clock).
+// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). convert: a client's use of each converting prop is run on the
+// host, and a rejoined client sees what it made (prop_act_drill_convert.cpp). A FAIL is the lane failing; every wait on the
+// other peer ends on a chat line or a counter, and a bound that runs out first only says INVALID (never a clock's verdict).
 
 #pragma once
 
@@ -94,7 +94,7 @@ enum class Verb : uint8_t { Pocket, Hold, Use, Soap, Drop };
 // last use (gone here, one wrapper, the host's, stands); Respawn the client's copy ending while the host's lives, whose
 // birth is sent again; Unspilled the mirror hung upside down, its own tick refused and none ran (no request).
 // Dropped (Verb::Drop): the hand is empty and the drop's intent went to the host. Converted (prop_act_drill_convert.cpp):
-// Unpacked's end for a raw food or the notepad, whose conversion the host runs: its contents line, mirrors and count.
+// Unpacked's end for a converting food or the notepad, whose conversion the host runs: its contents line, mirrors and count.
 // Exploded (the bomb box): the host runs the use, its explosion reaches this client and the prop is destroyed; nothing is made.
 enum class Ends : uint8_t { Inventory, Hand, Gone, Stays, Unchecked, NativeGone, Refused, Taken, Unpacked, Applied, Ended,
                             Respawn, Converted, Dropped, Exploded, Unspilled };
@@ -147,6 +147,7 @@ struct Row {
     // An Unpacked row whose contents are foods (an MRE's): the host's contents line counts the foods and the poisoned, and
     // the client checks the poison's bite. Else the contents are the unpack's prop births, whatever their class.
     bool foodContents = false;
+    const wchar_t* hint = nullptr;   // a Stays row: the hint its bail shows; null: "Not enough space"
 };
 
 // The host's commit counters for the client's slot when it said the step was ready, and the second prop's eid; the
@@ -364,11 +365,11 @@ const char* SetLastUse(void* player, void* mirror);
 void ClientTick(coop::net::Session* s, const Phase& ph);
 void ClientReset();
 
-// What the honest rows need of the engine (prop_act_drill_honest.cpp). The hint watch tells a full inventory's refusal
-// ("Not enough space") from any other game hint.
+// What the honest rows need of the engine (prop_act_drill_honest.cpp). The hint watch tells the hint a step expects (a full
+// inventory's "Not enough space" unless the row names another) from any other game hint.
 bool HintWatchLive();   // registered and live
 void HintWatchOff();    // retired when the phase ends: a live name watch costs every script call
-void ClearHint();
+void ClearHint(const wchar_t* expected = nullptr);   // and wait for `expected` (null: "Not enough space")
 bool HintSeen();        // the hint was shown since ClearHint
 void* FindKerfurProp(coop::element::ElementId kerfurId);        // the live prop whose eid names that kerfur record
 
