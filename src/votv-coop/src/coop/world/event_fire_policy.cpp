@@ -87,7 +87,7 @@ const NoReplayRow kNoReplayRows[] = {
     { "graysforest", "npc lane (controller EX-catch)" },
     { "graystank", "creature spawn (no lane yet)" }, { "arirBuster", "creature spawn (no lane yet)" },
     { "eggvasion", "npc and world-actor lanes (eventer and egger EX-catch)" },
-    { "boarwar", "creature spawn (no lane yet)" },
+    { "boarwar", "prop/npc/world-actor lanes (grayboar_C, grayboarPawn_C, npc_ariral_shooter_C, firetank_C); rumble in boar_war_sync" },
     { "soltoClean", "soltomiaCleaning_C's show, throw and end ride soltomia_sync (EventCue 110-112 and 131) on a copy; "
                     "a joiner is answered by its SendJoin" },
     { "salt", "save-actor spawn (no lane)" }, { "rozitalHole", "save-actor spawn (no lane)" },
@@ -103,8 +103,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "vaccine", "prank special (prop lane)" }, { "oil", "prank special (prop lane)" },
     { "begos", "prank special (prop lane)" }, { "gascans", "prank special (prop lane)" },
     { "bombBox", "prank special (prop lane)" },
-    { "rockThrow", "prank spawner (no lane)" }, { "hillRoller", "prank spawner (no lane)" },
-    { "alienJump", "prank spawner (no lane)" }, { "trashBase", "prank spawner (no lane)" },
+    { "rockThrow", "prop lane (rockThrower_C is a pure prop_rock_C velocity spawner)" }, { "hillRoller", "prank spawner (no lane)" },
+    { "alienJump", "prank spawner (no lane)" }, { "trashBase", "garbage_sync guards arirTrasher.trash; thrown props ride the prop lane" },
 };
 
 // The interaction rows: the row's entire effect is the prank special, host-local RNG.
