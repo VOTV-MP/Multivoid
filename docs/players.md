@@ -501,8 +501,7 @@ host. A setting that holds a password is never set or shown by command.
 
 ### Cheats
 
-The host's Tools window, on F1 (Items, Events, Creatures, World and Myself; see [ui.md](ui.md)), is the host's alone to use
-in full. `[?]` The
+The host's Tools window on F1 (Items, Events, Creatures, World, Myself; [ui.md](ui.md)) is the host's in full. `[?]` The
 server setting "Let players use cheats", `net.allow_player_cheats`, rules players the host has said nothing about:
 `by_mode` (default) gives the Sandbox menu in a Sandbox game, `yes` the menu and the cheat tools in every mode, `no`
 neither; other values read as `no`, and the old on or off words are rewritten at the next start. `/set` or
