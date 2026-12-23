@@ -186,7 +186,8 @@ void Done(const Row& r) {
     const float atMeasure = pos != 0 ? kRight - kPad - pos : 0.f;
     const double age = NowMs() - r.firstMs;
     const char* verdict;
-    if (pos == 0 || r.settled <= 0) {
+    // A row gone before it arrived, and before it could be called slow, says nothing about its slide.
+    if (pos == 0 || r.settled <= 0 || (r.slidMs < 0 && age <= kSlowMs)) {
         verdict = "UNMEASURED";
         ++g_unmeasured;
     } else if (off > kOffLimit) {

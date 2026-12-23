@@ -55,10 +55,9 @@ struct Held {
 };
 extern Held g_held;
 
-// Sets `row` for a step; `held` says it goes back at the end. False, with the run ended, when it was refused.
-template <class Row>
-bool Pin(const Row& row, const char* value, bool& held) {
-    if (coop::config::SetValue(row, value) == coop::config::SetResult::Refused) {
+// A set row: `held` says it goes back at the end. False, with the run ended, when the set was refused.
+inline bool Pinned(coop::config::SetResult r, bool& held) {
+    if (r == coop::config::SetResult::Refused) {
         End(coop::rig_verdict::Outcome::Invalid, "a row the drill sets was refused");
         return false;
     }

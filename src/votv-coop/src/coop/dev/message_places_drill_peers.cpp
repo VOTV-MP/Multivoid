@@ -105,7 +105,7 @@ void ATick() {
             End(RV::Outcome::Invalid, "A's answers or cheats row is not popup");
             return;
         }
-        if (Pin(CR::rows::ui_messages_host_rest, "off", g_held.rest)) Go(Step::AHidden);
+        if (Pinned(coop::config::SetValue(CR::rows::ui_messages_host_rest, "off"), g_held.rest)) Go(Step::AHidden);
         return;
     case Step::AHidden:
         if (HF::PlaceNow(HF::Kind::HostRest) == HF::Place::Hidden) RestLines();
@@ -152,7 +152,7 @@ void BJoinLine() {
     if (Said(j) == 0) return;   // the host bounds it
     if (!g_secondLife) {
         if (j.popup + j.chat + j.hidden != 0) {
-            End(RV::Outcome::Fail, "the host's rule arrived after the first join line (%s; the place now reads %s)",
+            End(RV::Outcome::Fail, "the host's rule did not hold B's first join line (%s; the place now reads %s)",
                 Counts(j).c_str(), HF::PlaceNow(HF::Kind::Join) == HF::Place::Silenced ? "silenced" : "not silenced");
             return;
         }

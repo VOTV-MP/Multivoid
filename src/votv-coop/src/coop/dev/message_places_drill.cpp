@@ -61,9 +61,11 @@ bool Armed() {
 
 const char* NameOf(Step s) { return kStepNames[static_cast<size_t>(s)]; }
 
+// The host's two rules are set for the session only: a client's FAIL ends the run while the host still holds one, and a
+// session's value never reaches the ini.
 void RestoreRows() {
-    if (g_held.joins) coop::config::ResetValue(CR::rows::chat_joins);
-    if (g_held.cheats) coop::config::ResetValue(CR::rows::chat_player_cheats);
+    if (g_held.joins) coop::config::SetForSession(CR::rows::chat_joins, "1");
+    if (g_held.cheats) coop::config::SetForSession(CR::rows::chat_player_cheats, "0");
     if (g_held.rest) coop::config::ResetValue(CR::rows::ui_messages_host_rest);
     g_held = Held{};
 }
@@ -152,7 +154,7 @@ void HostStart(coop::net::Session& s) {
             return;
         }
     }
-    if (Pin(CR::rows::chat_joins, "0", g_held.joins)) Go(Step::HostSilenced);
+    if (Pinned(coop::config::SetForSession(CR::rows::chat_joins, "0"), g_held.joins)) Go(Step::HostSilenced);
 }
 
 // The first cheat was told at the host, so its send is decided: with the rule off the record holds no notice.
@@ -168,7 +170,8 @@ void HostFirstCheat() {
         g_recordFail = why;
         g_recordFailMs = ::GetTickCount64();
     }
-    if (Pin(CR::rows::chat_player_cheats, "1", g_held.cheats)) Go(Step::HostWaitA5);   // A judges its own side
+    // A judges its own side.
+    if (Pinned(coop::config::SetForSession(CR::rows::chat_player_cheats, "1"), g_held.cheats)) Go(Step::HostWaitA5);
 }
 
 // The second cheat, with the rule on: one notice about B, to A and not to B.
@@ -181,7 +184,7 @@ void HostSecondCheat() {
             sent.empty() ? " none" : Slots(sent[0].receivers).c_str());
         return;
     }
-    coop::config::ResetValue(CR::rows::chat_player_cheats);
+    coop::config::SetForSession(CR::rows::chat_player_cheats, "0");
     g_held.cheats = false;
     Go(Step::HostWaitA6);
 }
@@ -213,7 +216,7 @@ void HostTick(coop::net::Session& s) {
     }
     case Step::HostWaitBoth:
         if (DC::SeenHas(kA1) && DC::SeenHas(kB1)) {
-            coop::config::ResetValue(CR::rows::chat_joins);
+            coop::config::SetForSession(CR::rows::chat_joins, "1");
             g_held.joins = false;
             Go(Step::HostWaitA2);
         } else if (s.IsSlotWorldReady(kSlotB)) {

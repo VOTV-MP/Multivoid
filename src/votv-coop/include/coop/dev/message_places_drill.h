@@ -5,8 +5,8 @@
 // (hint_feed::Read().byKind), never a text. The host's join rule is off before anyone joins, then on for B's second life;
 // A hides the host's save lines while a failed save still shows; B cheats with chat.player_cheats off and then on, and A
 // and the host's record of its notices judge who was told. One verdict, `rig: VERDICT msgplace PASS|FAIL|INVALID`: the
-// host says PASS, any peer FAIL or INVALID at the read that found it, and it does nothing after. Every row a peer set goes
-// back on every ending.
+// host says PASS, any peer FAIL or INVALID at the read that found it, and it does nothing after. The host's rules are set for
+// the session only, so no ending leaves one in the ini; A's one row goes back when its step ends.
 //
 // The reds are two rows of the feature: hint_feed_ignore_choice on the clients (FAIL at B's first join line) and
 // cheat_notice_always on the host (FAIL at the first cheat, at A and in the host's record).
