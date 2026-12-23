@@ -41,6 +41,7 @@ namespace WC = ue_wrap::widget_click;
 
 constexpr uint8_t kShown = 0, kCollapsed = 1, kSelfHitTestInvisible = 4;
 constexpr float kPanelLabelWeight = 0.4f;   // a right panel's label beside its value's 1
+constexpr size_t kIdLineChars = 16;         // the player id's 32 are cut on a narrow screen: two lines, on every screen
 
 // One row of either list.
 struct Record {
@@ -199,7 +200,9 @@ void RefreshPanel(const Record* r) {
     } else {
         cache::PutText(g_w.seenValue, g_held.seen, When(r->when));
     }
-    cache::PutText(g_w.idValue, g_held.id, Wide(r->id.c_str()));
+    std::wstring id = Wide(r->id.c_str());
+    if (id.size() > kIdLineChars) id.insert(kIdLineChars, 1, L'\n');
+    cache::PutText(g_w.idValue, g_held.id, id);
     const char* desc = nullptr;
     if (banned) desc = l10n::T("Unban lets this player join again.");
     else if (r->banned) desc = l10n::T("This player is banned. Unban is on the Banned tab.");
