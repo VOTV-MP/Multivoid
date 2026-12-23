@@ -4,12 +4,11 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/world/hint_rows.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <chrono>
@@ -23,9 +22,8 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 namespace U = ue_wrap::umg;
+namespace H = ue_wrap::hint_rows;
 
-// The row's own arithmetic (ui_hint.begin): pos = kRight - (width + kPad).
-constexpr float  kRight = 2048.f, kPad = 64.f;
 constexpr float  kOffLimit = 8.f;      // a row this far right of its place was measured early
 constexpr float  kSlid = 0.95f;        // the spring's value at which the row has arrived
 constexpr double kSlowMs = 2000.0;
@@ -56,8 +54,7 @@ struct Row {
 };
 
 std::vector<Row>         g_rows;
-void*                    g_gamemode = nullptr;   // the world the panel was resolved in
-ue_wrap::CachedObjRef    g_panel;
+void*                    g_gamemode = nullptr;   // the world the watched rows belong to
 uint64_t                 g_frame = 0;
 double                   g_prevMs = 0;
 int                      g_next = 1;
@@ -84,25 +81,6 @@ float FloatAt(void* obj, R::InstanceOffset& off) {
     return v;
 }
 
-// The game's hint panel of this world (gamemode.hints.verT_hinTs), or null.
-void* Panel() {
-    static R::InstanceOffset sHints{L"hints"}, sBox{L"verT_hinTs"};
-    if (void* const p = g_panel.Get()) return p;
-    void* const panel = ObjectAt(ObjectAt(g_gamemode, sHints), sBox);
-    g_panel.Set(panel);
-    return panel;
-}
-
-std::wstring TextOf(void* textBlock) {
-    void* const fn = textBlock ? R::FindFunction(R::ClassOf(textBlock), L"GetText") : nullptr;
-    if (!fn) return {};
-    ue_wrap::ParamFrame f(fn);
-    uint8_t text[ue_wrap::ftext_utils::kFTextSize] = {};
-    if (!f.valid() || !ue_wrap::Call(textBlock, f) || !f.GetRaw(L"ReturnValue", text, static_cast<int32_t>(sizeof(text))))
-        return {};
-    return ue_wrap::ftext_utils::FTextToString(text);
-}
-
 bool SlotPosition(void* widget, float& x) {
     static R::InstanceOffset sSlot{L"Slot"};
     void* const slot = ObjectAt(widget, sSlot);
@@ -124,20 +102,20 @@ float DesiredWidth(void* widget) {
 }
 
 Sample ReadRow(void* row) {
-    static R::InstanceOffset sPos{L"pos"}, sSpring{L"spring_X"}, sTarg{L"Targ_X"}, sSiz{L"siz"}, sCanv{L"canv"},
-        sRetainer{L"RetainerBox_80"}, sText{L"Tex_infoTex"};
+    static R::InstanceOffset sSpring{L"spring_X"}, sTarg{L"Targ_X"}, sSiz{L"siz"};
     static R::BoolOffset sResiz{L"resiz"};
     Sample s;
-    s.pos = FloatAt(row, sPos);
+    H::Pos(row, s.pos);
     s.spring = FloatAt(row, sSpring);
     s.targ = FloatAt(row, sTarg);
     s.siz = FloatAt(row, sSiz);
     int32_t at = 0;
     uint8_t mask = 0;
     if (sResiz.Of(row, at, mask)) s.resiz = (static_cast<uint8_t*>(row)[at] & mask) != 0;
-    s.retainer = DesiredWidth(ObjectAt(row, sRetainer));
-    s.text = DesiredWidth(ObjectAt(row, sText));
-    s.slotRead = SlotPosition(ObjectAt(row, sCanv), s.slotX);
+    const H::Parts parts = H::PartsOf(row);
+    s.retainer = DesiredWidth(parts.retainer);
+    s.text = DesiredWidth(parts.text);
+    s.slotRead = SlotPosition(parts.canvas, s.slotX);
     return s;
 }
 
@@ -158,7 +136,8 @@ void Watch(Row& r, const Sample& s, double now, double dt) {
         if (s.pos != r.last.pos) {
             LogState(r, "POS", s, now, dt);
             UE_LOGI("hint-row: %d POS %.1f -> %.1f: it implies a width of %.1f; the retainer's is %.1f, which puts the "
-                    "row at %.1f", r.n, r.last.pos, s.pos, kRight - kPad - s.pos, s.retainer, kRight - (s.retainer + kPad));
+                    "row at %.1f", r.n, r.last.pos, s.pos, H::kRowRight - H::kRowPad - s.pos, s.retainer,
+                    H::kRowRight - (s.retainer + H::kRowPad));
         }
         if (s.targ != r.last.targ) LogState(r, "TARG", s, now, dt);
     }
@@ -181,9 +160,9 @@ void Watch(Row& r, const Sample& s, double now, double dt) {
 // The row is gone (or its world): the summary, from what was read while it stood.
 void Done(const Row& r) {
     const float pos = r.last.pos;
-    const float right = kRight - (r.settled + kPad);
+    const float right = H::kRowRight - (r.settled + H::kRowPad);
     const float off = pos - right;
-    const float atMeasure = pos != 0 ? kRight - kPad - pos : 0.f;
+    const float atMeasure = pos != 0 ? H::kRowRight - H::kRowPad - pos : 0.f;
     const double age = NowMs() - r.firstMs;
     const char* verdict;
     // A row gone before it arrived, and before it could be called slow, says nothing about its slide.
@@ -221,10 +200,9 @@ void Tick() {
     void* const gamemode = ue_wrap::world_singleton::Gamemode();
     if (gamemode != g_gamemode) {   // another world, or none: its rows are gone with it
         DoneAll();
-        g_panel.Reset();
         g_gamemode = gamemode;
     }
-    void* const panel = gamemode ? Panel() : nullptr;
+    void* const panel = H::Panel();
     for (Row& r : g_rows) r.present = false;
     const int32_t count = panel ? U::ChildCount(panel) : 0;
     for (int32_t i = 0; i < count; ++i) {
@@ -235,12 +213,11 @@ void Tick() {
         for (Row& r : g_rows)
             if (r.ptr == widget && r.idx == idx) row = &r;
         if (!row) {
-            static R::InstanceOffset sText{L"Tex_infoTex"};
             Row fresh;
             fresh.ptr = widget;
             fresh.idx = idx;
             fresh.n = g_next++;
-            fresh.text = ue_wrap::log::Text(TextOf(ObjectAt(widget, sText)));
+            fresh.text = ue_wrap::log::Text(H::Text(widget));
             fresh.firstMs = now;
             fresh.firstFrame = g_frame;
             UE_LOGI("hint-row: %d SEEN \"%s\"", fresh.n, fresh.text.c_str());

@@ -8,12 +8,18 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
+#include "ue_wrap/world/hint_rows.h"
 #include "ue_wrap/world/profile.h"
 
 #include <windows.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -28,6 +34,7 @@ namespace {
 namespace RV = coop::rig_verdict;
 namespace HF = coop::hint_feed;
 namespace CR = ::coop::config_registry;
+namespace H = ue_wrap::hint_rows;
 
 constexpr const char* kTag = "hint_feed";
 // A wait that its event never ends is INVALID past these, counted from the step's own start. The burst waits for the pacing's
@@ -36,7 +43,14 @@ constexpr uint64_t kRowBoundMs = 20000;
 constexpr uint64_t kClearBoundMs = 40000;
 
 enum class Step { WaitWorld, Burst, WaitBurst, Switch, WaitChoice, WaitDefault, Popups, KindSet, KindWait, KindRow, WaitClear, Cap,
-                  WaitCap, Done };
+                  WaitCap, LayClear, LayMeasured, LayShown, Done };
+
+// The layout arm: the line it raises, the drill's own ticks a step stands before it reads, and how far a row may stand
+// from the place its settled width gives.
+constexpr const char* kLayText = "hint-feed-drill layout";
+constexpr uint32_t    kLayTicks = 5;
+constexpr float       kLayOff = 2.f;
+constexpr uint8_t     kCollapsed = 1;   // ESlateVisibility
 
 constexpr size_t kKindCount = static_cast<size_t>(HF::Kind::kCount);
 // Each kind's name and its player's row as this drill expects the wiring to read them, in the Kind's order.
@@ -70,6 +84,10 @@ uint64_t          g_baseSeq = 0;
 size_t            g_leg = 0;       // the kinds arm's leg: the choice is g_leg / kKindCount, the kind g_leg % kKindCount
 std::string       g_legText;       // the line the leg said
 uint64_t          g_legSeq = 0;    // the newest row when it said it
+ue_wrap::CachedObjRef g_panel;     // the hint panel, while the layout arm holds it collapsed
+uint8_t               g_panelVis = 0;
+ue_wrap::CachedObjRef g_row;       // the layout arm's row
+uint32_t              g_ticks = 0;
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(CR::rows::hint_feed_drill);
@@ -96,16 +114,23 @@ bool AllPopup() {
     return true;
 }
 
+// The hint panel as the layout arm found it; a no-op when the arm holds none.
+void ShowPanel() {
+    if (void* const panel = g_panel.Get()) ue_wrap::engine::SetWidgetVisibility(panel, g_panelVis);
+    g_panel.Reset();
+}
+
 // The settings go back whatever the verdict says: the rows to their default (ResetValue), the game's own to on (the drill
-// started only with it on).
+// started only with it on), the panel to the visibility it had.
 void Restore() {
+    ShowPanel();
     ResetKindRows();
     ue_wrap::profile::SetSettingsEnablePopups(true);
 }
 
 void Finish(RV::Outcome o, const char* fmt, ...) {
     Restore();
-    char what[256];
+    char what[320];
     va_list args;
     va_start(args, fmt);
     std::vsnprintf(what, sizeof(what), fmt, args);
@@ -273,12 +298,91 @@ void JudgeCap() {
         return;
     }
     if (raised == 3 && t.standing == 3 && t.waiting >= 2) {
-        Finish(RV::Outcome::Pass,
-               "a burst joins one row, both settings route to the chat, each kind goes where its choice says, five lines leave three "
-               "standing and two waiting");
+        UE_LOGI("[HINT-FEED-DRILL] cap: three rows stand and two wait");
+        Go(Step::LayClear);
     } else {
         Finish(RV::Outcome::Fail, "five lines left %d raised, %d standing and %d waiting, expected 3, 3 and at least 2", raised,
                t.standing, t.waiting);
+    }
+}
+
+// Once the feed is clear: the panel is collapsed, so no layout pass reaches the rows in it, and one line is raised.
+void SayLayout() {
+    const HF::Totals t = HF::Read();
+    if (t.standing != 0 || t.waiting != 0) {
+        if (Past(kClearBoundMs))
+            Finish(RV::Outcome::Invalid, "the hint feed did not clear for the layout arm (%d standing, %d waiting)", t.standing,
+                   t.waiting);
+        return;
+    }
+    void* const panel = H::Panel();
+    const auto vis = panel ? ue_wrap::umg::WidgetVisibility(panel) : std::nullopt;
+    if (!vis || !ue_wrap::engine::SetWidgetVisibility(panel, kCollapsed)) {
+        Finish(RV::Outcome::Invalid, "the hint panel cannot be collapsed here");
+        return;
+    }
+    g_panel.Set(panel);
+    g_panelVis = *vis;
+    g_row.Reset();
+    g_legSeq = HF::NewestSeq();
+    HF::Say(kLayText, HF::Kind::Notice);
+    Go(Step::LayMeasured);
+}
+
+// The row is raised and the game has read its width (pos is set) with the panel still collapsed; then the panel is shown.
+void JudgeLayMeasured() {
+    if (!g_row.Raw()) {
+        if (HF::CountEmitted(kLayText, g_legSeq) == 0) {
+            if (Past(kRowBoundMs)) Finish(RV::Outcome::Invalid, "the layout arm's row was not raised within the bound");
+            return;
+        }
+        void* const row = H::LastRow();
+        if (H::Text(row).find(L"hint-feed-drill layout") == std::wstring::npos) {
+            Finish(RV::Outcome::Invalid, "the hint panel's last row is not the layout arm's line");
+            return;
+        }
+        g_row.Set(row);
+        g_ticks = 0;
+    }
+    void* const row = g_row.Get();
+    float pos = 0.f;
+    if (!row || !H::Pos(row, pos)) {
+        Finish(RV::Outcome::Invalid, "the layout arm's row went away before it was measured");
+        return;
+    }
+    if (++g_ticks < kLayTicks || pos == 0.f) {
+        if (Past(kRowBoundMs))
+            Finish(RV::Outcome::Invalid, "the game did not read the row's width while the panel was collapsed");
+        return;
+    }
+    ShowPanel();
+    g_ticks = 0;
+    Go(Step::LayShown);
+}
+
+// Shown again, the row has its settled width: `pos` must be the place that width gives.
+void JudgeLayShown() {
+    void* const row = g_row.Get();
+    if (!row) {
+        Finish(RV::Outcome::Invalid, "the layout arm's row went away before its width settled");
+        return;
+    }
+    ue_wrap::FVector2D size{};
+    float pos = 0.f;
+    const bool read = H::Pos(row, pos) && ue_wrap::umg::WidgetDesiredSize(H::PartsOf(row).retainer, size) && size.X > 0.f;
+    if (++g_ticks < kLayTicks || !read) {
+        if (Past(kRowBoundMs))
+            Finish(RV::Outcome::Invalid, "the row never got a width after the panel was shown again");
+        return;
+    }
+    const float needs = H::kRowRight - (size.X + H::kRowPad);
+    if (std::fabs(pos - needs) <= kLayOff) {
+        Finish(RV::Outcome::Pass,
+               "a burst joins one row, both settings route to the chat, each kind goes where its choice says, five lines leave three "
+               "standing and two waiting, and a row no layout reached stands at pos %.1f, needs %.1f",
+               pos, needs);
+    } else {
+        Finish(RV::Outcome::Fail, "the row was measured before it was laid out: pos %.1f, needs %.1f", pos, needs);
     }
 }
 
@@ -355,6 +459,9 @@ void Tick() {
     }
     case Step::Cap:     SayCap(); return;
     case Step::WaitCap: JudgeCap(); return;
+    case Step::LayClear:    SayLayout(); return;
+    case Step::LayMeasured: JudgeLayMeasured(); return;
+    case Step::LayShown:    JudgeLayShown(); return;
     case Step::Done:    return;
     }
 }

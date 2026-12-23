@@ -9,6 +9,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/world/hint_rows.h"
 
 namespace ue_wrap::votv_lib {
 namespace {
@@ -39,6 +40,22 @@ void* Cdo() {
 void* Fn(const wchar_t* name) {
     void* cdo = Cdo();
     return cdo ? R::FindDispatchFunctionCached(R::ClassOf(cdo), name) : nullptr;
+}
+
+// The row addHint just appended, laid out while its `pos` is still unread (0). With the game's popups off addHint makes no
+// row, and the panel's last one has its place already.
+void LayOutNewRow() {
+    namespace H = ue_wrap::hint_rows;
+    void* const row = H::LayOutOff() ? nullptr : H::LastRow();
+    float pos = 0.f;
+    if (!row || !H::Pos(row, pos) || pos != 0.f) return;
+    if (!H::LayOut(row)) {
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGW("votv_lib: a new hint row could not be laid out -- the game may measure it at width 0");
+        }
+    }
 }
 
 }  // namespace
@@ -89,9 +106,11 @@ bool AddHint(const std::wstring& text, uint8_t type, void* worldContext) {
     ue_wrap::ParamFrame f(fn);
     // `debug` is false, as every caller in the game passes it (lib.cpp's addHint returns at once for a true one
     // outside the editor).
-    return f.valid() && f.SetRaw(L"InText", ftext, ue_wrap::ftext_utils::kFTextSize) &&
-           f.Set<uint8_t>(L"type", type) && f.Set<bool>(L"debug", false) &&
-           f.Set<void*>(L"__WorldContext", worldContext) && ue_wrap::Call(g_libCdo.Raw(), f);
+    const bool raised = f.valid() && f.SetRaw(L"InText", ftext, ue_wrap::ftext_utils::kFTextSize) &&
+                        f.Set<uint8_t>(L"type", type) && f.Set<bool>(L"debug", false) &&
+                        f.Set<void*>(L"__WorldContext", worldContext) && ue_wrap::Call(g_libCdo.Raw(), f);
+    if (raised) LayOutNewRow();
+    return raised;
 }
 
 bool PropToObject(R::FName prop, void* worldContext, PropObject& out) {

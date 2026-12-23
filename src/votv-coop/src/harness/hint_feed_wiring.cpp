@@ -10,6 +10,7 @@
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/engine/save_slots_screen.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/world/hint_rows.h"
 #include "ue_wrap/world/votv_lib.h"
 
 #include <atomic>
@@ -167,6 +168,7 @@ void Install() {
     g_ignoreChoice = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_choice);
     g_ignorePopups = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_popups);
     g_noCoalesce = coop::config::ResolveFlag(CR::rows::hint_feed_no_coalesce);
+    ue_wrap::hint_rows::SetLayOutOff(coop::config::ResolveFlag(CR::rows::hint_row_layout_off));
     for (const KindRows& k : kKinds) {   // before the first read, so a set in between is delivered; a repeat is a no-op
         coop::config::Subscribe(*k.player, &RefreshPlaces);
         if (k.host) coop::config::Subscribe(*k.host, &RefreshPlaces);
