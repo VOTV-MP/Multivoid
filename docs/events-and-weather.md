@@ -146,7 +146,7 @@ and the one eventer call it runs is the replay's own. A replay is skipped when t
 passed list already carries the row, unless the host says the event is in flight; one whose world
 or eventer is not up yet waits and is retried each second. A special fired before a peer joins is
 not replayed to it: a scare box armed earlier stays unarmed on the joiner, and a decal it spawned
-reaches the joiner only if a lane carries it. The developer menu's event trigger dispatches through the same host path, so a
+reaches the joiner only if a lane carries it. The Tools window's Events tab runs an event through the same host path, so a
 forced event broadcasts like a scheduled one. It refuses running clients, including a join in
 progress, and a queued trigger is bound to the submitting session's start serial and world
 generation, so restarting the same session object cannot carry an old request into the next run.

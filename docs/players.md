@@ -585,7 +585,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
-| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget`, `ui/hud` |
+| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |

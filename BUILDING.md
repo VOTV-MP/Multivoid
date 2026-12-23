@@ -91,7 +91,7 @@ missing one fails the CMake configure, not the link:
 - `src/votv-coop/third_party/GameNetworkingSockets` — wire layer (BSD-3),
   pinned to **v1.5.1** (`fa489fd`).
 - `src/votv-coop/third_party/imgui` — Dear ImGui (MIT), pinned **v1.92.9**,
-  for the dev menu / server browser. Our own vendored copy, never UE4SS's
+  for the overlay over the game's swap chain. Our own vendored copy, never UE4SS's
   (own-substrate rule: the mod imports nothing from its loader).
 - `src/votv-coop/third_party/opus` — libopus (BSD-3), pinned **v1.5.2**, the
   voice codec.

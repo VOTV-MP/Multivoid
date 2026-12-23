@@ -4,22 +4,21 @@
 
 Everything the mod draws: the Join a game button, the Host this game bar on the game's own Start game, and the native
 screens behind them (the server browser, the Host this game window, the address and name entry), the loading and failure surfaces,
-the version line on the main menu, the Tools window, the developer menu's overlay, the in-game HUD (nameplates,
+the version line on the main menu, the Tools window, the developer's object labels, the in-game HUD (nameplates,
 chat), the pause menu's Players page, and the game's own notifications and what the mod does about them. The
 game's widget style that the native screens must match is measured in
 [votv-ui-style.md](votv-ui-style.md).
 
 ## How it works
 
-### Two surfaces, one rule
+### Native surfaces
 
 Player-facing menus are native: hand-built Unreal widgets, constructed through reflection with
 no Blueprint, no editor and no pak, added as children of the game's own menu switcher and shown
 by writing the switcher's active index, exactly as the game shows its own sub-screens
 (`ui/native_screen` is the kit: the measured palette, a framed box, a styled text block, a real
-button cloned from a game donor). Developer and in-session surfaces are the mod's own Dear ImGui
-overlay. A native screen is judged against the game's style; the overlay is a developer surface
-and is not pretending to be part of the game.
+button cloned from a game donor). The developer's object labels are widgets of the game's UI too. The mod keeps its
+own Dear ImGui host on the game's swap chain ([The overlay](#the-overlay)), which draws no window. `[?]`
 
 ### The main menu
 
@@ -156,7 +155,6 @@ returns at a later start only when the findings differ from the ones the player 
 The overlay is one Dear ImGui host over the game's swap chain: it listens on the engine's own
 present functions (`ue_wrap/engine/present_seam`, which also feeds the frame counters through
 `coop/dev/presented_frame`), hooks the engine's resize through the mod's own detour substrate,
-takes the game window's messages from the one window subclass (`coop/input/game_window_proc`),
 learns the graphics API from the present that fired, and draws on DirectX 11 and 12 alike
 (`ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`). It survives other overlays and
 capture software on the same swap chain.
@@ -169,16 +167,12 @@ drawn, because three surfaces draw remote text and a cap in one would miss the o
 (`coop/text/novelty_ledger`). The cap bounds a stutter, not what anyone may eventually write:
 the budget keeps refilling, and the arithmetic says the whole character set fits the atlas at
 about 86% of it, with a detector watching for the packing failure that arithmetic would miss
-(`ui/atlas_watch`). While any interactive surface is up the overlay
-captures input, suppresses the game's cursor recentring and hands the pointer back on close
-(`coop/input/input_owner`, `ui/overlay_cursor`); a keystroke typed into a text field never also fires a
-game bind.
+(`ui/atlas_watch`). The overlay draws no window and takes no input; a keystroke typed into a text field of
+ours never also fires a game bind (`coop/input/input_owner`). `[?]`
 
 F1 is the mod's one menu key (`ui/menu_key`). In a world it opens and closes the Tools window. In the bare main menu it
 opens the server browser, and F1 or Escape closes it, also when the Multiplayer line is hidden. Anywhere else it does
-nothing: with the pause menu up, under a dialog or window of the mod, during a join. `[?]` The developer menu is apart:
-`[dev] dev_menu_key` names its key (empty by default), and it holds the diagnostics under the developer switch and the
-graphics API the session runs on (`ui/dev_menu`). `[?]`
+nothing: with the pause menu up, under a dialog or window of the mod, during a join. `[?]`
 
 The "changed skin" lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer: Interface, beside the peer
 action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
@@ -205,8 +199,8 @@ every client. These are refusals in the player's own game, so a changed client i
 The host answers for one player on the pause menu's Players page: the picked player's row "Sandbox menu and cheats"
 cycles As in Settings, Allowed and Not allowed, written as that player's own `multivoid.dev.local.cheats` entry, and
 adds "(now: allowed)" or "(now: not allowed)" when what the player holds differs from what that entry gives. `[?]`
-The developer's diagnostics (the object and bone overlays, the stamina test) are under Diagnostics in the developer
-menu. `[?]`
+With the dev keys on, Myself also has the row "Object labels": labels over nearby objects with their class, net
+identity, physics and health, when the host grants them (`coop/dev/object_overlay`, `ui/object_labels`). `[?]`
 
 ### In the game
 
@@ -428,9 +422,9 @@ Players page fills as roster rows arrive; nameplates appear with each puppet's f
 | the settings check | `ui/settings_check_dialog` |
 | the overlay host | `ui/window_filter`, `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | F1 and the Tools window | `ui/menu_key`, the `ui/host_tools/` folder |
-| the developer menu | `ui/dev_menu`, `ui/dev_panes` |
+| the object labels | `ui/object_labels`, `coop/dev/object_overlay` |
 | the report window | `ui/bug_report_window`, `coop/bug_report` |
-| the HUD | `ui/hud`, `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
+| the HUD | `ui/voice_lines`, `ui/game_icons`, `ui/net_stats_panel`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat_line`, `ui/link_format` |
 | the video camera's hint row | `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | the Players page | the `ui/pause_players/` folder (the page, its model, the cards of its windowed list, action band, details, status lines and the host's record tabs), `coop/input/clipboard` |
 | the rules window | `ui/world_rules_window` (opened by the Players page's World rules button), `ue_wrap/world/game_rules_list`; its drill is `coop/dev/world_rules_drill` |

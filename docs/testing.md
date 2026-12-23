@@ -36,7 +36,7 @@ The other subcommands stage one scenario each:
 | joins and the world | `joinchurn`, `reloadchurn`, `menutravel`, `wirewindow`, `fogprobe`, `hs_drill`, `gracefulexit`, `authdrill` |
 | players, entities and props | `npctest`, `death`, `ragdollshot`, `ragdollspawn`, `puppetshot`, `walkgrab`, `clumpvis`, `navprobe` |
 | devices and races | `lightgroup`, `ctakeprobe`, `ctakerace` |
-| screens and captures | `browser`, `nativeui`, `menushot`, `scoreshot`, `hudtint`, `chathistory`, `chatseed` |
+| screens and captures | `browser`, `nativeui`, `scoreshot`, `hudtint`, `chathistory`, `chatseed` |
 | variants of the smoke | `smoke_phystele`, `smoke_i18n` |
 
 `--config chat_drill=native --config drill_cursor=1 --client-config voice.enabled=1 --client-config voice_nomic_drill=1` plays the
