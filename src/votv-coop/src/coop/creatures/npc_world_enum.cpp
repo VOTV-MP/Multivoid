@@ -24,7 +24,7 @@
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/sdk_profile.h"      // NpcClass_Wisp (the ambient-wisp walk skip)
+#include "ue_wrap/core/sdk_profile.h"      // the world actors' allowlist; NpcClass_Wisp (the walk's red)
 #include "ue_wrap/core/ufunction_hook.h"   // the EX_CallMath spawn-catch thunk
 #include "ue_wrap/facts/function_row.h"
 
@@ -397,6 +397,9 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
     // install completes the allowlist is unresolved too, so this would no-op anyway.
     if (!coop::npc_sync::IsInstalled() || coop::npc_sync::IsHostNpcSyncDisabled()) return 0;
 
+    // [dev] join_walk_red=nowisp: the walk leaves an untracked plain wisp out, the drill's red.
+    static const bool s_redNoWisp = coop::config::ResolveEnum(::coop::config_registry::rows::join_walk_red) == "nowisp";
+
     const int32_t n = R::NumObjects();
     int registered = 0, found = 0, alreadyTracked = 0;
     for (int32_t i = 0; i < n; ++i) {
@@ -420,10 +423,7 @@ int RegisterExistingWorldNpcs(int joiningSlot) {
         // it every NPC would be double-registered.
         if (coop::npc_sync::GetNpcIdForActor(obj) != coop::element::kInvalidId) { ++alreadyTracked; continue; }
         const std::wstring clsName = R::ToString(R::NameOf(cls));
-        // An untracked plain wisp is left alone here: ticker and swarm output enrols at spawn
-        // through the catch, and a joiner reaches tracked wisps through the connect broadcast, not
-        // this walk.
-        if (clsName == P::name::NpcClass_Wisp) continue;
+        if (s_redNoWisp && clsName == P::name::NpcClass_Wisp) continue;
         const coop::element::ElementId eid = EnrollUntrackedNpcActor(
             obj, clsName,
             // A save-keyed creature is one the joiner may have loaded itself, so its spawn (the

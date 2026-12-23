@@ -219,6 +219,10 @@ CFG_FLAG(host_alone_wipe, "host_alone_wipe", "dev", false, "VOTVCOOP_HOST_ALONE_
     "Red switch (the HOST): when its last client leaves, the session lives on, but the teardown that runs is the "
     "session end's: everything a lane keeps for a host that is alone is dropped, as before the host-keeps rows. "
     "Every host-keeps drill's red arm sets it; it changes only which teardown runs, so it is armed per run.")
+CFG_ENUM(join_walk_red, "join_walk_red", "dev", "off", "off|nowisp", "VOTVCOOP_JOIN_WALK_RED",
+    "Red switch (the HOST) for the walk that enrols the creatures already in the world when a joiner's join is served. "
+    "nowisp: an untracked plain wisp is left out of it, so a wisp the lane did not record at its spawn never reaches the "
+    "joiner. The red of host_keep_drill=things, which then FAILs for the wisp.")
 CFG_ENUM(wa_keep_drill, "wa_keep_drill", "dev", "off", "off|green", "VOTVCOOP_WA_KEEP_DRILL",
     "Drill (BOTH peers, the same value; run on a New Game with VOTVCOOP_CAN_DIR (one absolute folder) on both, --rejoin, --rejoin-marker 'wa-keep: LIFE1 DONE' and "
     "--rejoin-env VOTVCOOP_WA_KEEP_DRILL_REJOIN=1): a host whose last client left keeps its tracked world actors, so "
