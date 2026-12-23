@@ -720,6 +720,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/session_bulk.cpp
     src/coop/net/link_kind.cpp
     src/coop/net/session_relay.cpp
+    src/coop/net/radio_relay_selftest.cpp
     src/coop/net/origin_context.cpp
     src/coop/net/ragdoll_pose_clamp.cpp
     src/coop/net/stream_refusals.cpp

@@ -32,6 +32,8 @@ public:
     uint32_t Dropped() const { return dropped_.load(std::memory_order_relaxed); }
     // The developer red voice_jam_drops_all: a jam drops every voice frame, not only radio.
     void SetDropsAll(bool all) { dropsAll_.store(all, std::memory_order_relaxed); }
+    // The developer red radio_rule_red=keep: the mark the rule refuses is left on the frame.
+    void SetKeepsFlag(bool keep) { keepsFlag_.store(keep, std::memory_order_relaxed); }
 
     // Both precedents choose a voice's listeners on the server (reference/source-sdk-2013/src/game/shared/voice_gamemgr.cpp:200-237,
     // sv_alltalk in the per-listener mask; reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3934, the list
@@ -39,7 +41,8 @@ public:
     Pass Take(VoiceFramePayload& frame) {
         if (frame.opusLen == 0) return Pass::AsSent;  // the stop marker: the flag alone, with audio, is no marker
         bool cleared = false;
-        if (!reachAll_.load(std::memory_order_relaxed) && (frame.flags & kVoiceFlagRadio) != 0) {
+        if (!reachAll_.load(std::memory_order_relaxed) && !keepsFlag_.load(std::memory_order_relaxed) &&
+            (frame.flags & kVoiceFlagRadio) != 0) {
             frame.flags = static_cast<uint8_t>(frame.flags & ~kVoiceFlagRadio);
             unflagged_.fetch_add(1, std::memory_order_relaxed);
             cleared = true;
@@ -59,10 +62,15 @@ private:
     }
 
     std::atomic<bool> reachAll_{true};
+    std::atomic<bool> keepsFlag_{false};
     std::atomic<uint32_t> unflagged_{0};
     std::atomic<int32_t> count_{0};
     std::atomic<uint32_t> dropped_{0};
     std::atomic<bool> dropsAll_{false};
 };
+
+// The table of Take on an object of its own (the flag, the stop marker, a whisper, the jam, the counts). Once per process, at
+// boot; true when every line holds.
+bool RunRadioRelaySelftest();
 
 }  // namespace coop::net

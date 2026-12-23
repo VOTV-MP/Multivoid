@@ -111,5 +111,9 @@ void DrillBurst(int frames, coop::voice::Burst kind);
 bool DrillBurstIdle();
 // The devices reopen as on a machine with no microphone (true), or as they are (false).
 void DrillNoMicrophone(bool on);
+// What this capture takes the server rule voice.radio_reach_all to be. The set is a peer that ignores the rule, or its way
+// back to the row; the next row change sets it again.
+void DrillCaptureReach(bool all);
+bool DrillCaptureReaches();
 
 }  // namespace coop::voice_chat

@@ -32,6 +32,7 @@
 #include "coop/net/lobby_proof.h"
 #include "coop/net/peer_admission.h"
 #include "coop/net/peer_identity.h"
+#include "coop/net/radio_relay.h"
 #include "coop/net/receive_budget.h"
 #include "coop/net/stream_slot.h"
 #include "coop/net/udp_port_holder.h"
@@ -181,6 +182,8 @@ void RunAll() {
     // And the words a muted player is told: the message's bytes, and the edges where seconds become minutes,
     // hours and days.
     coop::mute_notice::RunSelftest();
+    // And what the host does to a radio frame it relays: the server rule's cleared flag and the jam's drop, with their counts.
+    coop::net::RunRadioRelaySelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
     // And the pacing of our rows in the game's hint feed: a burst is one row, a standing text is not repeated, three stand at once

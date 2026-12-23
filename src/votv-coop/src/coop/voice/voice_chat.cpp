@@ -144,6 +144,7 @@ void StartDevices() {
     cc.activationMode = CFG::ResolveEnum(coop::config_registry::rows::voice_mode) == "activation";
     cc.radioHold = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_hold);
     cc.radioFlagOff = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_flag_off);
+    cc.radioRuleIgnored = CFG::ResolveEnum(coop::config_registry::rows::radio_rule_red) == "mark";
     cc.thresholdDb = CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db);
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
@@ -257,7 +258,12 @@ void OnVoiceRadioReachRowChanged() {
 void SeedRadioReach(coop::net::Session* session) {
     if (g_reachSeeded || !session || !session->running()) return;
     g_reachSeeded = true;
-    OnVoiceRadioReachRowChanged();
+    const std::string red = CFG::ResolveEnum(coop::config_registry::rows::radio_rule_red);
+    session->RadioRelayState().SetKeepsFlag(red == "keep");
+    if (red == "seed")   // [dev] the red: this process's capture takes the row and its relay never does
+        g_capture.SetRadioReaches(CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all));
+    else
+        OnVoiceRadioReachRowChanged();
 }
 
 }  // namespace
@@ -543,5 +549,7 @@ float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
+void DrillCaptureReach(bool all) { g_capture.SetRadioReaches(all); }
+bool DrillCaptureReaches() { return g_capture.RadioReaches(); }
 
 }  // namespace coop::voice_chat

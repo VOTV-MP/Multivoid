@@ -29,6 +29,7 @@ struct CaptureConfig {
     bool        activationMode = false;  // false = PTT (SVC default), true = voice-activation
     bool        radioHold = false;       // dev: the radio key counts as held (voice_radio_hold: the camcorder arm's speaker on the radio)
     bool        radioFlagOff = false;    // dev red: the radio key sends its frames unflagged (voice_radio_flag_off)
+    bool        radioRuleIgnored = false;  // dev red: the radio key marks whatever voice.radio_reach_all says (radio_rule_red=mark)
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
@@ -88,6 +89,7 @@ public:
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
     // The server rule voice.radio_reach_all: off, the radio key opens the voice and no frame is marked radio.
     void SetRadioReaches(bool all) { radioReaches_.store(all, std::memory_order_relaxed); }
+    bool RadioReaches() const { return radioReaches_.load(std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }
 
     // Capture-device names for the menu picker (one-shot enumeration; safe

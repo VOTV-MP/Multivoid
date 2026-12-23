@@ -271,7 +271,7 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // radio, and never opens the voice itself.
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
     // With the rule off the key still opens the voice, and what it sends is a normal voice (a whisper with the whisper key held).
-    const bool radioMarks = radioReaches_.load(std::memory_order_relaxed) && (radioKey || cfg_.radioHold);
+    const bool radioMarks = (RadioReaches() || cfg_.radioRuleIgnored) && (radioKey || cfg_.radioHold);
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {
