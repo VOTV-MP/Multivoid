@@ -90,6 +90,7 @@ void End(RV::Outcome outcome, const std::string& text) {
     g_ended = true;
     coop::custom_picture::dev::Arm(false);
     if (g_isHost) HostEnd();   // the host's pieces, then its picture files, on every verdict path
+    else if (IsTwoLifeArm()) TwoLifeEnd();
 }
 
 // A frame's size is its class: h is dim 0, s 1, v 2, t 3 (each subclass carries its `dim` as the class default).
@@ -327,6 +328,7 @@ void Tick(coop::net::Session* session) {
         g_ended = true;
         coop::custom_picture::dev::Arm(false);
         if (g_isHost) HostEnd();
+        else if (IsTwoLifeArm()) TwoLifeEnd();
         return;
     }
     if (g_isHost) HostTick(*session);

@@ -707,6 +707,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/cremator_fuel_drill_client.cpp
     src/coop/dev/cremator_fuel_drill_host.cpp
     src/coop/dev/picture_drill.cpp
+    src/coop/dev/picture_drill_clear.cpp
     src/coop/dev/picture_drill_client.cpp
     src/coop/dev/picture_drill_fixtures.cpp
     src/coop/dev/picture_drill_host.cpp

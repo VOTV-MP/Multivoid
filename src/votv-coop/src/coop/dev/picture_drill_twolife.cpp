@@ -2,8 +2,8 @@
 // first life shows the host's three pictures, waits until its store keeps all three and says the line the rig kills it on
 // ("rig: MARK picture-kept"); damaged first turns one byte of a kept file. The second life, a new process on the same PC, is
 // judged at one moment: every row the host announced is in and coop/content_fetch is Quiet, after which what is held and what
-// was asked cannot change. FAIL is said there; PASS follows at the paint of the last piece. A bound only says INVALID.
-// See coop/dev/picture_drill.h.
+// was asked cannot change. FAIL is said there; PASS follows at the paint of the last piece, in cached only after Settings'
+// Clear has emptied the store (picture_drill_clear.cpp). A bound only says INVALID. See coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
 
@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 
 namespace coop::dev::picture_drill::detail {
 
@@ -33,6 +34,7 @@ namespace {
 uint64_t g_firstRowAt = 0;   // when this client first held a row of the host's table
 uint64_t g_since = 0;        // when this life's wait for its own moment began
 bool g_decided = false;      // the second life's counts are said
+bool g_clearing = false;     // cached: every copy shows its picture, and Settings' Clear is being pressed
 
 uint8_t HList() { return static_cast<uint8_t>(ue_wrap::main_gamemode_pictures::List::PicsH); }
 
@@ -158,6 +160,10 @@ bool TwoLifeTick(coop::net::Session& s) {
         if (Now() - g_since > kBoundMs) Invalid("the store never kept the three pictures");
         return false;
     }
+    if (g_clearing) {
+        ClearTick();
+        return Ended();
+    }
     if (g_decided) {
         JudgeTick();
         return false;
@@ -166,6 +172,27 @@ bool TwoLifeTick(coop::net::Session& s) {
     if (AllIn()) Decide();
     else if (Now() - g_since > kBoundMs) Invalid("the rows never all came, or the reads and asks never ended");
     return Ended();
+}
+
+void TwoLifeAllShown() {
+    if (g_clearing || Ended()) return;
+    if (CurrentArm() != Arm::Cached)
+        return Pass("back on the server: what was asked and held is as the arm says, and every copy shows its picture");
+    g_clearing = true;
+    ClearBegin();
+}
+
+// The damaged arm leaves no damaged file for a later run to meet: under the hash red its own turned byte still stands, and a
+// later host of the same process id would offer the same id.
+void TwoLifeEnd() {
+    ClearEnd();
+    if (CurrentArm() != Arm::Damaged) return;
+    CPD::Row row;
+    if (!FixtureRow(HList(), 0, row)) return;
+    const std::filesystem::path file = CS::KeptFile(row.id);
+    if (file.empty()) return;
+    std::error_code ec;
+    if (std::filesystem::remove(file, ec)) Fact("removed picture 0's kept file, which this arm had damaged");
 }
 
 }  // namespace coop::dev::picture_drill::detail

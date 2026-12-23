@@ -39,6 +39,7 @@ uint64_t g_since = 0;   // when the judgement began: a picture that has not land
 // The refresh arms' second look: the one piece, against the piece word and the id word the host sent after its refresh.
 bool g_first = false;    // the first look is done: the piece showed the texture its store held
 bool g_decided = false;  // the two-life arms: the second life's counts are decided
+bool g_shownSaid = false;   // ...and how long the last picture took is said
 uint64_t g_lastShownAt = 0;
 bool g_second = false;
 uint32_t g_word2 = 0, g_idw2 = 0;
@@ -111,8 +112,11 @@ void Settle() {
             g_first = true;   // the first life goes on to its store; the second to its moment of decision
             return;
         }
-        Fact("C2: the last picture showed %llu ms after the first row", static_cast<unsigned long long>(g_lastShownAt - FirstRowAt()));
-        return Pass("back on the server: what was asked and held is as the arm says, and every copy shows its picture");
+        if (!g_shownSaid)
+            Fact("C2: the last picture showed %llu ms after the first row",
+                 static_cast<unsigned long long>(g_lastShownAt - FirstRowAt()));
+        g_shownSaid = true;
+        return TwoLifeAllShown();   // the two-life arms' ending is picture_drill_twolife.cpp's
     }
     Pass(g_second ? "the piece shows the texture its store holds for the id the host announced after its refresh"
                   : "every piece the host painted shows the texture its store holds for the id the host announced");

@@ -2,7 +2,8 @@
 // picture_drill.cpp holds the arm, the verdict, the words, the piece reads and the tick; picture_drill_host.cpp the host's
 // states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
 // reading of what its copies show, decided at the POST of each copy's paint; picture_drill_twolife.cpp the client's half of the
-// arms that come back to a server; picture_drill_fixtures.cpp the host's picture files.
+// arms that come back to a server; picture_drill_clear.cpp the cached arm's press of Settings' Clear;
+// picture_drill_fixtures.cpp the host's picture files.
 // content_button_drill.cpp makes its host offer a picture with the same files, frame spawn and pick.
 // Game thread only.
 
@@ -151,6 +152,18 @@ uint64_t FirstRowAt();   // 0 before a row came
 // The arm's tick once the paint judgement has begun. True when nothing is left to do but wait: the first life said the line it
 // is killed on, or the verdict is said.
 bool TwoLifeTick(coop::net::Session& s);
+// The second life: every copy shows its picture and the counts are as the arm says. PASS now, except in cached, which first
+// presses Settings' Clear.
+void TwoLifeAllShown();
+// The client's end on every verdict path: the damaged arm removes the file it damaged, and the pointer is given back.
+void TwoLifeEnd();
+
+// ---- the cached arm's last step (picture_drill_clear.cpp) ----
+
+// Settings' Clear is pressed and confirmed: PASS once the store and its folder hold no file. ClearEnd gives the pointer back.
+void ClearBegin();
+void ClearTick();
+void ClearEnd();
 
 // ---- the client's reading of what its copies show (picture_drill_shown.cpp) ----
 
