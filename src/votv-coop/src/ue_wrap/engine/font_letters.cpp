@@ -67,6 +67,7 @@ struct Pending {
 void* g_fontClass = nullptr;
 bool g_listening = false;
 std::vector<Pending> g_pending;
+std::vector<const wchar_t*> g_written;   // the table's names of the fonts written
 
 template <class T>
 void Put(uint8_t* base, int off, T v) {
@@ -330,7 +331,10 @@ bool Settle(const Pending& p, bool& wrote) {
     if (flags & kRfNotLoaded) return false;
     if (flags & kRfClassDefaultObject) return true;
     const wchar_t* const name = TableName(p.obj);
-    if (name && Write(p.obj, name)) wrote = true;
+    if (name && Write(p.obj, name)) {
+        g_written.push_back(name);
+        wrote = true;
+    }
     return true;
 }
 
@@ -358,6 +362,12 @@ void Tick() {
     }
     // One reset for all the fonts written this tick.
     if (wrote) ResetFontCache();
+}
+
+bool Written(const wchar_t* name) {
+    for (const wchar_t* const w : g_written)
+        if (std::wcscmp(w, name) == 0) return true;
+    return false;
 }
 
 }  // namespace ue_wrap::font_letters
