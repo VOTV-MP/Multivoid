@@ -55,6 +55,7 @@
 #include "coop/session/session_manager.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
+#include "coop/player/plate_right.h"
 #include "coop/comms/peer_action_feed.h"
 #include "coop/comms/ping.h"
 #include "coop/content_policy/policy.h"
@@ -669,6 +670,8 @@ void Start() {
     ui::host_tools::window::Install();   // the Tools window: its watches, before any session
     coop::dev::host_tools_drill::Install();   // [dev] host_tools_drill: listens for the role lines
     coop::dev::object_labels_drill::Install();   // [dev] object_labels_drill: listens for the hosting line
+    // A client the server denies hiding its plate is told: its rights arrive at the menu, before its world.
+    coop::plate_right::Install(&session_runtime::Session());
 
     // Test only (VOTVCOOP_MENU_PROCEED=1): auto-advance past the content-warning screen so an
     // autonomous run reaches the main menu. Never on by default.

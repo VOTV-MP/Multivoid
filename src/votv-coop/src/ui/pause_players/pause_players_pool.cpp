@@ -150,8 +150,9 @@ bool MakeCard(Card& c, void* btn) {
 
 const wchar_t* MicWord(const M::Entry& e, std::wstring& out, FLinearColor& col) {
     col = NS::Dim();
-    if (e.voiceDisabled) { out = Wide(l10n::T("voice off")); return out.c_str(); }
+    // First: the server's mute covers the chat too, so a player with voice off is still muted.
     if (e.muted) { out = Wide(l10n::T("muted on this server")); return out.c_str(); }
+    if (e.voiceDisabled) { out = Wide(l10n::T("voice off")); return out.c_str(); }
     if (e.isLocal) {
         // The drill's red leaves the missing microphone out, so the card says "mic on" to a player nobody can hear.
         if (e.micMissing && !dev::Red("ownmic")) { out = Wide(l10n::T("no microphone")); return out.c_str(); }

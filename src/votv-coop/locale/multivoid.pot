@@ -3371,6 +3371,11 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
+msgid "The volume and \"Mute for me\" are yours alone: %s and the others hear no change."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_details.cpp
+#, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr ""
 

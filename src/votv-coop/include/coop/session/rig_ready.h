@@ -50,8 +50,8 @@ namespace coop::rig_ready {
 // its draw seams at the first of hosting, world-ready and solo-world with the window not minimized, and reads only
 // atomics and the window's minimized state, so a call off the game thread is safe; then ui::pause_players::Install
 // (harness boot), whose OnMilestone acts on hosting and joined only, as does coop::mods_notice::Install before it (and
-// the mods drill's before that), which tells the player of the other mods. Every Say comes after those, so no replay
-// is owed.
+// the mods drill's before that), which tells the player of the other mods; then coop::plate_right::Install (harness
+// boot), on joined only. Every Say comes after those, so no replay is owed.
 extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {

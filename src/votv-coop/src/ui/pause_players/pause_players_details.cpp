@@ -381,8 +381,13 @@ void DetailsRefresh() {
         ShowVolume(v);
     }
     char text[320];
-    l10n::Fmt(text, sizeof(text), l10n::T("The volume and the mute are yours alone: %s and the others hear no change."),
-              e->nick.c_str());
+    // With "Mute for everyone" standing above, "the mute" would name that check too.
+    if (everyone)
+        l10n::Fmt(text, sizeof(text), l10n::T("The volume and \"Mute for me\" are yours alone: %s and the others hear no change."),
+                  e->nick.c_str());
+    else
+        l10n::Fmt(text, sizeof(text), l10n::T("The volume and the mute are yours alone: %s and the others hear no change."),
+                  e->nick.c_str());
     std::wstring body;
     if (voice) body = Wide(text);
     else if (own) body = Wide(l10n::T("While it is muted, nobody hears you. A key for it can be set in Settings, under Binds."));

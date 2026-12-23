@@ -8,12 +8,13 @@ namespace coop::net { class Session; }
 
 namespace coop::plate_right {
 
-// From subsystems at bring-up: the process's one Session, and one bits observer (added once) that says the
-// line when the right is first found missing, or is taken away, while the player's choice is to hide.
+// Once, from the harness at boot, before any session: the process's one Session. The line is said when the right
+// is first found missing, or is taken away, while the player's choice is to hide: at once in play, and when it is
+// found before the own world is up, once that world comes up. At boot, since a joiner's bits arrive at the menu.
 void Install(coop::net::Session* session);
 
-// True only on a client of a running session whose bits have arrived and lack the right. False on the host,
-// solo, in the menu and before the host's first answer.
+// True only on a client of a running session whose bits have arrived and lack the right. False on the host, with
+// no session and before the host's first answer.
 bool DeniedHere();
 
 // The line's msgid: the toast and the head of Settings > Multiplayer: Nameplates say the same.

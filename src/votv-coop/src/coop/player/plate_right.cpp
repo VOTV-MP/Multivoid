@@ -9,6 +9,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
+#include "coop/session/rig_ready.h"
 
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
@@ -16,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 namespace coop::plate_right {
@@ -28,6 +30,15 @@ coop::net::Session* g_session = nullptr;
 // its first denial is said even when the session before it ended denied.
 bool g_denied = false;
 uint32_t g_serial = 0;
+// The session whose world is up here, and the one whose line is owed for want of a world: both are told apart by
+// the session's serial, so a session that ends takes what it owed with it.
+uint32_t g_worldSerial = 0;
+uint32_t g_owedSerial = 0;
+
+// The stored choice is read when the line is said: it concerns a player who chose to hide.
+void SayIfHiding() {
+    if (!coop::config::ResolveFlag(::coop::config_registry::rows::nameplate)) SayDenied();
+}
 
 void OnBits(uint32_t serial, uint32_t /*bits*/) {
     const bool denied = DeniedHere();
@@ -36,7 +47,18 @@ void OnBits(uint32_t serial, uint32_t /*bits*/) {
     g_serial = serial;
     if (!denied || was) return;
     UE_LOGI("plate_right: the server does not let this player hide the nameplate");
-    if (!coop::config::ResolveFlag(::coop::config_registry::rows::nameplate)) SayDenied();  // the stored choice is "hide"
+    // A joiner gets its bits before its world, where nobody would read the line.
+    if (g_worldSerial == serial) SayIfHiding();
+    else g_owedSerial = serial;
+}
+
+// `joined` is a client's world up with the join cover gone.
+void OnMilestone(const char* milestone) {
+    if (!milestone || std::strcmp(milestone, "joined") != 0) return;
+    g_worldSerial = coop::net::session_serial::Current();
+    if (g_owedSerial != g_worldSerial) return;
+    g_owedSerial = 0;
+    if (DeniedHere()) SayIfHiding();  // still denied: the right may have been given back meanwhile
 }
 
 }  // namespace
@@ -45,6 +67,7 @@ void Install(coop::net::Session* session) {
     UE_ASSERT_GAME_THREAD("plate_right::Install");
     g_session = session;
     LG::AddBitsObserver(&OnBits);
+    coop::rig_ready::milestones.Add(&OnMilestone);
 }
 
 bool DeniedHere() {

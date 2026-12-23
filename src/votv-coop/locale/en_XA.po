@@ -2581,6 +2581,10 @@ msgid "The treehouse in the far forest jumps to building stage 6 of 6."
 msgstr "[[The treehouse in the far forest jumps to building stage 6 of 6.]]"
 
 #, c-format
+msgid "The volume and \"Mute for me\" are yours alone: %s and the others hear no change."
+msgstr "[[The volume and \"Mute for me\" are yours alone: %s and the others hear no change.]]"
+
+#, c-format
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "[[The volume and the mute are yours alone: %s and the others hear no change.]]"
 

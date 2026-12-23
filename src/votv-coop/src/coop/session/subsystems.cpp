@@ -48,7 +48,6 @@
 #include "coop/player/run_end_travel.h"
 #include "coop/player/local_body.h"  // skins: local first-person body owner
 #include "coop/player/nameplate.h"  // plate-pref session wiring (Install)
-#include "coop/player/plate_right.h"
 #include "coop/player/nick_color.h"  // nick-color session wiring (Install)
 #include "coop/creatures/orb_authority.h"    // the black orb's encounter, judged by the host
 #include "coop/world/ufo_sync.h"             // the ambient UFOs: the host's paths and the Midas run
@@ -341,7 +340,6 @@ void Install(coop::net::Session& session) {
     coop::local_body::Install(&session);  // skins: local first-person body + SkinChange announce
     coop::local_body::Tick();  // applies the persisted skin to the local pawn + 1 Hz convergence
     coop::nameplate::Install(&session);  // plate-pref announce path (the `nameplate` row -> NameplateChange)
-    coop::plate_right::Install(&session);  // a client the server denies hiding the plate is told
     coop::nick_color::Install(&session);  // nick-color announce path + local-slot mirror refresh
     coop::turbine_sync::Install(&session);  // wind-turbine facing/spin mirror (host-auth ~1 Hz)
     coop::woodchipper_sync::Install(&session);  // the host's woodchippers
