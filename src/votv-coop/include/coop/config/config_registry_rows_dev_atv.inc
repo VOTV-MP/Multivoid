@@ -203,7 +203,7 @@ CFG_FLAG(atv_engine_adopt_cue, "atv_engine_adopt_cue", "dev", false, "VOTVCOOP_A
     "start cue component is active).")
 CFG_FLAG(seated_view_drill, "seated_view_drill", "dev", false, "VOTVCOOP_SEATED_VIEW_DRILL",
     "Drill (the HOST; one client in the session): the host reads its nameplates on foot, in an ATV's seat and off it again. "
-    "'rig: VERDICT seated_view PASS|FAIL|INVALID'; FAIL when no plate is made from the seat.")
+    "'rig: VERDICT seated_view PASS|FAIL|INVALID'; FAIL when no plate, or no mark of its own ping, is made from the seat.")
 CFG_ENUM(atv_seat_drill, "atv_seat_drill", "dev", "off",
     "off|green|trio|board_off|rows_wire_off|reassign_off|full_off|driver_leave_clears|unsit_row_off|death_off|rejoin_rows_off|"
     "retire_off|view_lag|resend_rows_off|body_eye_place|capsule_kept|death_leave_off",

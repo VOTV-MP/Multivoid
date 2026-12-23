@@ -3,7 +3,9 @@
 #include "coop/dev/seated_view_drill.h"
 
 #include "atv_seat.h"  // co-located private header: the game's own seat verb
+#include "ping_drill_detail.h"  // co-located private header: the camera's turn to the ground
 
+#include "coop/comms/ping.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_sync.h"
@@ -33,9 +35,10 @@ constexpr const char* kTag = "seated_view";
 constexpr int kSearchTicks = 60;             // between two looks for an ATV: the look walks the object array
 constexpr int kReadTicks = 5;                // the plates are made anew every frame, so a few ticks after an edge they are its own
 constexpr uint64_t kPeerBoundMs = 300000;    // the other player's join, its body and an ATV; INVALID
+constexpr uint64_t kPingBoundMs = 15000;     // the seated ping's own mark; INVALID
 constexpr uint64_t kSeatBoundMs = 40000;     // the seat verb's tries and the seat's grant; INVALID
 
-enum class Step { OnFoot, Sit, Seated, OffAgain, Done };
+enum class Step { OnFoot, Sit, Seated, SeatedPing, OffAgain, Done };
 
 Step                      g_step = Step::OnFoot;
 uint64_t                  g_stepMs = 0;
@@ -130,6 +133,20 @@ void Tick(coop::net::Session* session) {
             if (!OtherPlayerHere()) return EndSeated(atv, RV::Outcome::Invalid, "the other player left during the ride");
             if (E::GetController(me)) return EndSeated(atv, RV::Outcome::Invalid, "the body keeps its controller in the seat");
             if (plates == 0) return EndSeated(atv, RV::Outcome::Fail, "no plate from the seat while the other player is there");
+            return Go(Step::SeatedPing);
+        }
+        case Step::SeatedPing: {
+            void* const atv = g_atv.Get();
+            coop::dev::ping_drill::detail::AimDown(0.f);
+            if (g_ticks == coop::dev::ping_drill::detail::kAimTicks) coop::ping::Ask();
+            float at[3];
+            if (g_ticks <= coop::dev::ping_drill::detail::kAimTicks || !coop::ping::LiveAt(0, at)) {
+                if (inStep > kPingBoundMs) EndSeated(atv, RV::Outcome::Invalid, "the seated host's ping made no mark");
+                return;
+            }
+            if (coop::ping::Current().count == 0)
+                return EndSeated(atv, RV::Outcome::Fail, "the host's mark is live and nothing of it is drawn from the seat");
+            UE_LOGI("[SEATED-VIEW] seated: a ping's mark stands at (%.0f,%.0f,%.0f)", at[0], at[1], at[2]);
             if (!ue_wrap::atv::Dismount(atv)) return End(RV::Outcome::Invalid, "the ATV's dismount did not run");
             return Go(Step::OffAgain);
         }
@@ -139,7 +156,7 @@ void Tick(coop::net::Session* session) {
             if (!OtherPlayerHere()) return End(RV::Outcome::Invalid, "the other player left after the ride");
             if (!E::GetController(me)) return End(RV::Outcome::Invalid, "the body has no controller after the dismount");
             if (plates == 0) return End(RV::Outcome::Fail, "no plate after the seat was left");
-            return End(RV::Outcome::Pass, "a plate is made on foot, in the seat and after it");
+            return End(RV::Outcome::Pass, "a plate is made on foot, in the seat and after it, and a ping is seen from the seat");
         }
         case Step::Done: return;
     }
