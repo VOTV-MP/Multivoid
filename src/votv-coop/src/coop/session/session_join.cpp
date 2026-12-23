@@ -151,6 +151,16 @@ PreflightVerdict VersionMismatchVerdict(const std::string& hostGame, int hostPro
 // inherits for the online-services backstop.
 void DialFromJoinInfo(const lobby::JoinInfo& info, const std::string& password, net::online_services::Origin masterOrigin,
                       const std::string& who) {
+    // A host on this very key is this game's twin: a second game on one key file, or on a copy of it. The dial stops here and not at the
+    // host's own refusal (session_receive.cpp), because a relay keeps one connection a key: ours would push the host's off
+    // it, and nobody could join the host any more.
+    const std::string& ours = net::peer_identity::LocalIdentityString();
+    if (!ours.empty() && info.hostIdentity == ours) {
+        UE_LOGW("session_manager: %s refused -- the host runs on this game's own key [%s]", who.c_str(),
+                net::Describe(net::EndReason::HostsOwnIdentity).id);
+        coop::join_progress::Fail(net::EndReason::HostsOwnIdentity, "");
+        return;
+    }
     net::Config cfg;
     cfg.role = net::Role::Client;
     if (info.direct) {
