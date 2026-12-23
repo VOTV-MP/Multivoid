@@ -18,6 +18,8 @@
 
 #include "coop/session/subsystems.h"  // DisconnectEdge
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::wisp_attack_sync {
@@ -38,5 +40,12 @@ void Tick();
 // inside the window cannot leave the local player permanently un-ragdollable. When the last
 // client left, the pending despawns stay and Tick completes them with the host alone.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
+
+// [dev] What the lane has done on this host, for the orb drill: grabs relayed to a client, and wisps despawned at
+// their deadline. Counted for the life of the process. Game thread.
+struct Counters {
+    uint32_t grabsRelayed = 0, despawns = 0;
+};
+Counters Read();
 
 }  // namespace coop::wisp_attack_sync

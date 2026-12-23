@@ -78,6 +78,7 @@ bool g_canRagdollForced = false;
 std::unordered_map<uint32_t, bool> g_lastNativeGrab;
 
 std::unordered_set<uint32_t> g_relayed;  // wisp eids whose grab was already relayed
+Counters g_counts;  // [dev] what Read() answers; no session's end clears it
 // The grab window: the wisp despawns at the deadline (breaking the re-grab loop), and until
 // then the host lifts it, the native kill's signature rise; the pose stream carries the lift
 // to every peer, and the attached victim and the held puppet ride.
@@ -210,6 +211,7 @@ void RelayGrab(coop::net::Session* s, void* wispActor, uint32_t wispEid, void* v
     ue_wrap::CachedObjRef wisp;
     wisp.Set(wispActor);
     g_pendingDestroy.push_back({wisp, wispEid, now + kKillDelayMs, now});
+    ++g_counts.grabsRelayed;
     UE_LOGI("wisp_attack: RELAYED grab -- wispEid=%u victimSlot=%u victimEid=%u (WispGrab->slot, "
             "WispTear->all, local tear+hold, lift armed, wisp despawn scheduled +%ums)",
             wispEid, victimSlot, victimEid, kKillDelayMs);
@@ -243,6 +245,7 @@ void DischargePendingDestroys() {
         // despawn too, and every peer's grab hold self-releases on its liveness guard.
         if (actor) {
             E::DestroyActor(actor);
+            ++g_counts.despawns;
             UE_LOGI("wisp_attack: despawned host wisp eid=%u after tear (breaks the re-grab loop)", eid);
         }
         g_pendingDestroy.erase(g_pendingDestroy.begin() + i);
@@ -546,5 +549,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) g_pendingDestroy.clear();
     g_npcKillWatch.clear();
 }
+
+Counters Read() { return g_counts; }
 
 }  // namespace coop::wisp_attack_sync

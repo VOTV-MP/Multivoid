@@ -635,6 +635,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_level_visit.cpp
     src/harness/autotest/autotest_ufo.cpp
     src/harness/autotest/autotest_orb.cpp
+    src/harness/autotest/autotest_orb_leave.cpp
     src/harness/autotest/autotest_sky_tp.cpp
     src/harness/autotest/autotest_roomba.cpp
     src/harness/autotest/autotest_container_gaps.cpp
