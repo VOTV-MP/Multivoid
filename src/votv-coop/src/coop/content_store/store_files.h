@@ -4,8 +4,9 @@
 
 #pragma once
 
-#include "coop/content_store/content_store.h"  // Id
+#include "coop/content_store/store_types.h"  // Id
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>

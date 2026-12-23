@@ -303,6 +303,7 @@ set(VOTVCOOP_SOURCES
     src/coop/content_fetch/fetch_table.cpp
     src/coop/content_fetch/fetch_table_streams.cpp
     src/coop/content_store/content_store.cpp
+    src/coop/content_store/store.cpp
     src/coop/content_store/store_files.cpp
     src/coop/content_store/store_index.cpp
     src/coop/content_store/store_selftest.cpp

@@ -4,9 +4,11 @@
 
 #pragma once
 
-#include "coop/content_store/content_store.h"
+#include "coop/content_store/store_types.h"
 
+#include <filesystem>
 #include <memory>
+#include <vector>
 
 namespace coop::content_store {
 
