@@ -37,10 +37,10 @@ constexpr float kRingPx = 2.f;
 // The details sit in a row of three over the whole screen: a fill gap, a hidden 600 x 700 spacer exactly where the centred panel
 // is, and a fill cell holding the details box at its left edge. The two fills have equal weight, so the spacer is centred and the
 // box starts at the panel's right edge at any screen width. (A left pad of 1200 on a centred overlay child did the same only on
-// a screen 1920 wide: on a narrower one the pad took the child's room and left it 143 wide, off the panel's side.) The 64 bottom
+// a screen 1920 wide: on a narrower one the pad took the child's room and left it 143 wide, off the panel's side.) The bottom
 // pad lifts the 700 high row to the panel's top, since the panel's column is 764 high with Back's band under it and is
-// centred as a whole.
-constexpr float kRowPadBottom = NS::kFooterBandH;
+// centred as a whole. The engine moves a centred child by the whole of that pad, so it is half of the 64 band.
+constexpr float kRowPadBottom = NS::kFooterBandH / 2;
 constexpr uint8_t kSelfHitTestInvisible = 4;   // the row and its spacers take no mouse of the panel below
 constexpr uint8_t kHitTestInvisible = 3;
 
