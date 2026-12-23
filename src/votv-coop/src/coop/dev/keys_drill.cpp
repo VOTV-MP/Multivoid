@@ -1,5 +1,6 @@
 // coop/dev/keys_drill.cpp -- see coop/dev/keys_drill.h. One script, a step a call: the steps of the arm that is set run in
 // order, each asked every frame tail until it says it is over.
+// The main-menu arm's steps are in keys_drill_menu.cpp.
 
 #include "coop/dev/keys_drill.h"
 
@@ -9,11 +10,11 @@
 #include "coop/dev/freecam.h"
 #include "coop/dev/host_tools_drill_input.h"
 #include "coop/input/input_owner.h"
-#include "coop/input/key_token.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "harness/screenshot.h"
+#include "keys_drill_internal.h"
 #include "mod_settings_drill_detail.h"   // scroll::ToTop, pause::SendEscape and Resume, the Binds screen
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -24,7 +25,6 @@
 #include "ui/host_tools/host_tools_window.h"
 #include "ui/menu_key.h"
 #include "ui/mod_settings/mod_settings.h"
-#include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
 #include "ui/mod_keys.h"
@@ -40,9 +40,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
-#include <vector>
 
 namespace coop::dev::keys_drill {
+
+using namespace detail;
+
 namespace {
 
 namespace CR = coop::config_registry;
@@ -53,7 +55,6 @@ namespace EB = ui::event_binds;
 namespace HT = ui::host_tools::window;
 namespace IT = ui::host_tools::items;
 namespace MK = ui::menu_key;
-namespace MM = coop::multiplayer_menu;
 namespace MS = ui::mod_settings;
 namespace NS = ui::native_screen;
 namespace OH = ui::mod_keys;
@@ -62,7 +63,6 @@ namespace RV = coop::rig_verdict;
 namespace UM = ue_wrap::ui_menu;
 namespace HF = coop::hint_feed;
 
-constexpr const char* kTag = "keys-drill";
 constexpr uint64_t kBoundMs = 60000;        // a step past its bound says INVALID, never FAIL
 constexpr uint64_t kReadyBoundMs = 240000;
 constexpr int kSettleTicks = 30;            // the frames given to a posted key after the window's queue is empty
@@ -84,22 +84,16 @@ bool        g_heldCheats = false;   // the switch, which the drill moves
 bool        g_saved = false;
 
 bool g_done = false;
-int      g_step = 0;
 uint64_t g_stepMs = 0;
 int      g_settle = 0;
-bool     g_posted = false;      // this step's key or click has been sent
 bool     g_scrolled = false;
 int      g_leg = 0;
 void*    g_target = nullptr;    // the row's button of the leg in hand
 MS::BindsCounts g_before;
-uint32_t g_fill = 0;
-int      g_presses = 0;
 int      g_shown = 0;
 uint32_t g_accepted = 0, g_refused = 0;
 uint32_t g_saves = 0, g_fails = 0, g_asks = 0;
 uint64_t g_seq = 0, g_toChat = 0;
-uint32_t g_answerPass = 0;
-bool     g_answerSeen = false;
 
 bool World() {
     static const bool on = CF::ResolveEnum(CR::rows::keys_drill) == "world";
@@ -109,22 +103,7 @@ bool Menu() {
     static const bool on = CF::ResolveEnum(CR::rows::keys_drill) == "menu";
     return on;
 }
-// The red arm that is set, by its name.
-bool Red(const char* arm) {
-    static const std::string set = CF::ResolveEnum(CR::rows::keys_drill_red);
-    return set == arm;
-}
-
 std::wstring Wide(const char* s) { return coop::text::FromUtf8Lossy(s); }
-
-void SetCheats(bool on) { CF::SetValue(CR::rows::net_cheats, on ? "1" : "0"); }
-
-void SaveKeys() {
-    for (Held& h : g_held) h.token = CF::ResolveString(*h.row);
-    g_heldBinds = EB::DevSaveBinds();
-    g_heldCheats = CF::ResolveFlag(CR::rows::net_cheats);
-    g_saved = true;
-}
 
 void RestoreKeys() {
     if (!g_saved) return;
@@ -138,6 +117,30 @@ void RestoreKeys() {
     // With the drill's own line gone the launch's value answers again; one the ini held is written back.
     CF::ResetValue(CR::rows::net_cheats);
     if (CF::ResolveFlag(CR::rows::net_cheats) != g_heldCheats) SetCheats(g_heldCheats);
+}
+
+}  // namespace
+
+namespace detail {
+
+int      g_step = 0;
+bool     g_posted = false;      // this step's key or click has been sent
+uint32_t g_fill = 0;
+int      g_presses = 0;
+
+// The red arm that is set, by its name.
+bool Red(const char* arm) {
+    static const std::string set = CF::ResolveEnum(CR::rows::keys_drill_red);
+    return set == arm;
+}
+
+void SetCheats(bool on) { CF::SetValue(CR::rows::net_cheats, on ? "1" : "0"); }
+
+void SaveKeys() {
+    for (Held& h : g_held) h.token = CF::ResolveString(*h.row);
+    g_heldBinds = EB::DevSaveBinds();
+    g_heldCheats = CF::ResolveFlag(CR::rows::net_cheats);
+    g_saved = true;
 }
 
 // The verdict, once: the mod's keys are put back first, then it is said and everything else the drill holds is given back.
@@ -184,6 +187,33 @@ bool Click(void* widget, const char* what) {
     if (invalid) Finish(RV::Outcome::Invalid, "%s: %s", what, invalid);
     return done;
 }
+
+// The cheats' two lines stand, or do not; the server list's stands either way.
+bool CheatRowsAre(bool listed) {
+    for (const CR::StringRow* row : {&CR::rows::cheats_menu_key, &CR::rows::cheats_camera_key}) {
+        if (MS::BindsRowShown(row->row) == listed) continue;
+        Finish(RV::Outcome::Fail, "with cheats %s the row of %s %s", listed ? "on" : "off", row->row->key,
+               listed ? "is not listed" : "still stands");
+        return false;
+    }
+    if (MS::BindsRowShown(CR::rows::ui_menu_key.row)) return true;
+    Finish(RV::Outcome::Fail, "the server list's row is not listed");
+    return false;
+}
+
+// The settings screen's own Back, to the first page of `menu`, where its Settings button stands.
+bool LeaveSettingsOf(void* menu) {
+    if (!g_posted) {
+        if (!Click(NS::DonorField(MS::Screen(), L"button_exit"), "the settings screen's Back button")) return false;
+        g_posted = true;
+    }
+    const std::optional<int32_t> page = MSD::escape::ActiveIndex(menu);
+    return page && *page == 0;
+}
+
+}  // namespace detail
+
+namespace {
 
 // --- the world arm: the Binds screen -----------------------------------------------------------------------------------
 
@@ -281,19 +311,6 @@ bool RowsShow(const char* chat, const char* menu, const char* shot, const char* 
 }
 
 bool DefaultsShown() { return RowsShow("T", "F1", "F12", "on opening the screen"); }
-
-// The cheats' two lines stand, or do not; the server list's stands either way.
-bool CheatRowsAre(bool listed) {
-    for (const CR::StringRow* row : {&CR::rows::cheats_menu_key, &CR::rows::cheats_camera_key}) {
-        if (MS::BindsRowShown(row->row) == listed) continue;
-        Finish(RV::Outcome::Fail, "with cheats %s the row of %s %s", listed ? "on" : "off", row->row->key,
-               listed ? "is not listed" : "still stands");
-        return false;
-    }
-    if (MS::BindsRowShown(CR::rows::ui_menu_key.row)) return true;
-    Finish(RV::Outcome::Fail, "the server list's row is not listed");
-    return false;
-}
 
 bool CheatRowsHidden() { return CheatRowsAre(false); }
 
@@ -415,15 +432,6 @@ bool LeaveBinds() {
     return !MS::BindsHeld();
 }
 
-// The settings screen's own Back, to the first page of `menu`, where its Settings button stands.
-bool LeaveSettingsOf(void* menu) {
-    if (!g_posted) {
-        if (!Click(NS::DonorField(MS::Screen(), L"button_exit"), "the settings screen's Back button")) return false;
-        g_posted = true;
-    }
-    const std::optional<int32_t> page = MSD::escape::ActiveIndex(menu);
-    return page && *page == 0;
-}
 bool LeaveSettings() { return LeaveSettingsOf(UM::PauseMenu()); }
 
 bool ClosePause() {
@@ -626,100 +634,6 @@ bool Pass() {
            "and a key in use was refused in words, K opened and closed the Tools window and typed into its search while F1 "
            "did nothing, J turned the camera on and off while Home did nothing, Y opened an empty typing bar, F9 saved a "
            "picture the feed named, and the game's Reset put the keys back");
-    return false;
-}
-
-// --- the menu arm ------------------------------------------------------------------------------------------------------
-
-void* BareMenu() {
-    void* const menu = UM::GamemodeMenu();
-    if (!menu || !MM::IsInjectedInto(menu) || ui::server_browser_native::BuildCount() == 0) return nullptr;
-    return menu;
-}
-
-bool MenuReady() {
-    void* const menu = BareMenu();
-    const char* dead = "";
-    if (!menu || BS::IsOpen() || UM::MainPageBlocker(menu) || ui::native_surface::ModalShown() ||
-        MS::Watches(&dead) != MS::WatchState::Live)
-        return false;
-    ui::window_filter::SetDrillForeground(true);
-    SaveKeys();
-    CF::ResetValue(CR::rows::ui_menu_key);
-    CF::SetValue(CR::rows::cheats_menu_key, coop::input::key_token::TokenOfVk('K').c_str());
-    SetCheats(false);
-    MS::DevBindsCheatRowsStay(Red("rows_stay"));
-    return true;
-}
-
-// The press in hand has been answered and a main-menu pass has run since, which performs an open or close of the browser.
-bool MenuSettled(int answers) {
-    if (MK::DevPresses() < g_presses + answers) return false;
-    if (!g_answerSeen) {
-        g_answerSeen = true;
-        g_answerPass = MM::MenuPasses();
-        return false;
-    }
-    return MM::MenuPasses() > g_answerPass;
-}
-
-// F1, the server list's key, with the cheat menu on K; `cheatKeyFirst` posts K before it, which is the game's here.
-bool MenuPress(bool cheatKeyFirst, bool open) {
-    if (!g_posted) {
-        if (OH::CheatMenuVk() != 'K') return false;   // the row's change is heard a task after it was set
-        g_presses = MK::DevPresses();
-        g_answerSeen = false;
-        if (cheatKeyFirst && !Post('K')) return false;
-        if (!Post(VK_F1)) return false;
-        g_posted = true;
-    }
-    if (MK::DevPresses() <= g_presses) {
-        if (Drained()) Finish(RV::Outcome::Fail, "F1 does nothing in the main menu with the cheat menu on K");
-        return false;
-    }
-    if (!MenuSettled(1) || !Drained()) return false;
-    if (MK::DevPresses() != g_presses + 1 || BS::IsOpen() != open) {
-        Finish(RV::Outcome::Fail, "%s with the cheat menu on K: %d presses answered, the last '%s', the server browser is %s",
-               cheatKeyFirst ? "K then F1" : "F1", MK::DevPresses() - g_presses, MK::DevAnswer(), BS::IsOpen() ? "open" : "closed");
-        return false;
-    }
-    UE_LOGI("%s: %s: %s", kTag, cheatKeyFirst ? "K then F1" : "F1", MK::DevAnswer());
-    return true;
-}
-bool MenuOpen() { return MenuPress(false, true); }
-bool MenuClose() { return MenuPress(false, false); }
-bool MenuCheatKey() { return MenuPress(true, true); }
-
-// The main menu's own Settings button: the screen is built and filled as from the pause menu.
-bool OpenMainSettings() {
-    if (!g_posted) {
-        void* const menu = BareMenu();
-        // Read once, before the click: the screen fills within the frame the click lands in.
-        static int sFillStep = -1;
-        if (sFillStep != g_step) {
-            sFillStep = g_step;
-            g_fill = MS::Seen().fill;
-        }
-        if (!Click(menu ? NS::DonorField(menu, L"button_Settings") : nullptr, "the main menu's Settings button")) return false;
-        g_posted = true;
-    }
-    if (const char* failure = MS::BuildFailure()) {
-        Finish(RV::Outcome::Invalid, "%s", failure);
-        return false;
-    }
-    return MS::Built() && MS::Seen().fill > g_fill;
-}
-bool LeaveMainSettings() { return LeaveSettingsOf(UM::GamemodeMenu()); }
-// The switch turned on with the Binds screen shut: the main menu reads the row when the screen is opened.
-bool CheatsOnInMenu() {
-    SetCheats(true);
-    return true;
-}
-bool CheatRowsListed() { return CheatRowsAre(true); }
-bool MenuPass() {
-    Finish(RV::Outcome::Pass,
-           "with the cheat menu on K, F1 opened and closed the server browser and K did nothing of ours; the cheat rows were "
-           "hidden in the Binds screen with cheats off and listed with them on");
     return false;
 }
 
