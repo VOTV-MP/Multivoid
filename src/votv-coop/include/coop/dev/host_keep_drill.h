@@ -3,13 +3,16 @@
 // mp.py --rejoin with --rejoin-marker 'host-keep: LIFE1 DONE' and the rejoined client's VOTVCOOP_HOST_KEEP_DRILL_REJOIN=1,
 // and VOTVCOOP_CAN_DIR (one absolute folder) on both. Events only; a time bound says INVALID, never a verdict.
 // Every arm's red is the dispatcher's host_alone_wipe=1 on the host (--host-config): its last-client edge runs the session
-// end's teardown, and the host's verdict is FAIL at the next joiner's snapshot. A host FAIL or INVALID is left as a peer
-// signal, and ends the client's wait. Game thread. The arms are told in the config row host_keep_drill.
+// end's teardown, and the host's verdict is FAIL at the next joiner's snapshot (atv_seat: once the host is alone). A host
+// FAIL or INVALID is left as a peer signal, and ends the client's wait. Game thread. The arms are told in the config row
+// host_keep_drill.
 
 // fixture: two warp arrows, the first ended; the second keeps a number a count begun again could not give it, and the
 // rejoiner's connect snapshot must send it under that number.
 // event_elapsed: the game's alien sounds fired; the rejoiner's join snapshot must carry the time since they began.
 // event_alone: the same, fired after the client left, with the host alone. Its red is event_begin_needs_peer=1 (host).
+// atv_seat: the host rides a passenger seat of an ATV it spawned (the driver's row written for a slot nobody holds); once
+// it is alone its record, the ATV's row and its own sit must stand, and the rejoiner's copy must hold its row.
 
 #pragma once
 

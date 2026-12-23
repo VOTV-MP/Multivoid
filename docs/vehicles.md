@@ -257,7 +257,8 @@ kerfur's row is seeded again under its new element id (`[?]` not run in the game
 the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
 carry already held is let go. The drill `coop/dev/atv_seat_drill` judges it on two
 peers and on three: a boarding, every way off, a driver who leaves, a kerfur beside a rider, the ATV's end, and a client that joins
-again and finds the host seated.
+again and finds the host seated. The `atv_seat` arm of `coop/dev/host_keep_drill` judges the last leave of a host who
+rides: its record, the ATV's row and its sit, then the row on a rejoiner's copy (`[?]` not run yet).
 
 The kerfur passenger is the host's. The ATV's own sit asks every kerfur to come (`tryToOccupyCar`) and its dismount
 sends the rider off, but on the host that runs only for the host's own player. When a client's seat begins, the host
