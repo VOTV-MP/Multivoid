@@ -2,6 +2,13 @@
 // its reds. Included by config_registry_rows_dev_siblings.inc after the killer wisp rows, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
+CFG_FLAG(npc_pace_drill, "npc_pace_drill", "dev", false, "VOTVCOOP_NPC_PACE_DRILL",
+    "Drill, how often a creature's copy is moved; set on the host and ONE client, and VOTVCOOP_CAN_DIR on both. The host "
+    "walks a kerfur past the client's player and then 150 m off: the near copy must be moved every frame, the far one at "
+    "most every third, and it must end at the host's place. Ends on 'rig: VERDICT npc-pace'. Red arm: npc_pace_off on the "
+    "client. It MUTATES the world.")
+CFG_FLAG(npc_pace_off, "npc_pace_off", "dev", false, "VOTVCOOP_NPC_PACE_OFF",
+    "Red arm of npc_pace_drill, on the client: every creature's copy is moved every frame, however far.")
 CFG_ENUM(roach_drill, "roach_drill", "dev", "off", "off|take|look|interval", "VOTVCOOP_ROACH_DRILL",
     "Drill, the roach lane's client-side effects; set on BOTH peers, and VOTVCOOP_CAN_DIR on both. take -- the client "
     "sets its own roach cap (the master's maxAmount) to 3, the host adds eight roaches around its player with the game's "

@@ -1,0 +1,30 @@
+// coop/creatures/npc_mirror_pace.h -- CLIENT: how often a creature's copy is moved in the engine.
+//
+// Moving a creature costs the engine about 100-150 us however it is called, so a horde far off took as much of a frame as
+// one at the player's feet. A copy within kNearCm of this machine's player is moved every frame, one within kFarCm every
+// 2nd, one past it every 4th, spread by id so they do not share a frame. The interpolation still advances every frame, so
+// the move a frame skips is in the next one, and a creature that stopped is moved to its last place. Game thread.
+
+#pragma once
+
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+
+namespace coop::npc_mirror_pace {
+
+inline constexpr float kNearCm = 5000.f;
+inline constexpr float kFarCm  = 10000.f;
+
+// Once a frame, before the frame's Due calls: the frame's number and where this machine's player is.
+void BeginFrame();
+
+// Whether the copy `id`, heading to `target`, is moved this frame. Always, while the player's place is unknown.
+bool Due(uint32_t id, const ue_wrap::FVector& target);
+
+// The drill's: the frames one copy was offered and moved on since Watch named it.
+struct Counts { uint32_t offered = 0, due = 0; };
+void Watch(uint32_t id);
+Counts Watched();
+
+}  // namespace coop::npc_mirror_pace
