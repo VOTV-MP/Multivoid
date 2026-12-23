@@ -87,6 +87,7 @@ struct Fakes {
         R().calls++; R().verb = "cremate"; R().token = o.target; R().order = o;
         return R().cremateResult;
     }
+    static bool StillMay(const coop::moderation::cremate::ReplySeat&) { return true; }
     static bool Hosted() { return R().hosted; }
     static std::vector<std::string> IdsWithPrefix(std::string_view prefix) {
         R().prefixAsked = std::string(prefix);
@@ -107,6 +108,7 @@ struct Fakes {
         p.unban = &Unban;
         p.teleport = &Teleport;
         p.cremate = &Cremate;
+        p.stillMay = &StillMay;
         p.hosted = &Hosted;
         p.idsWithPrefix = &IdsWithPrefix;
         p.recordNick = &RecordNick;
@@ -388,6 +390,7 @@ void CremateCases(Checker& check, const Registry& reg, const Caller& console, co
               F::R().order.caller.slot == 0 && F::R().order.told.size() == 1 && F::R().order.told[0].slot == 3 &&
               F::R().order.told[0].generation == 4,
           "moderation: /cremate hands the verb the target's token, its nick, the caller and the notify seats");
+    check(F::R().order.stillMay == &F::StillMay, "moderation: /cremate hands the verb the check of its caller's right");
     check(F::R().told == std::vector<Told>{{3, "Host is sending Bob to the crematorium."}},
           "moderation: /cremate tells the players holding notify that it is under way");
     {

@@ -175,6 +175,7 @@ coop::commands::moderation::Ports RealModerationPorts() {
     p.unban = &coop::moderation::Unban;
     p.teleport = &coop::moderation::TeleportPlayerTo;
     p.cremate = &StartCremate;
+    p.stillMay = &CremateStillMay;
     p.hosted = &coop::moderation::HostedSessionRunning;
     p.idsWithPrefix = &coop::ban_list::IdsWithPrefix;
     p.recordNick = &RecordNick;
@@ -403,6 +404,20 @@ void BadRequest(const Caller& caller, uint64_t now) {
 }  // namespace
 
 void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
+
+bool CremateStillMay(const coop::moderation::cremate::ReplySeat& caller) {
+    UE_ASSERT_GAME_THREAD("command_sync::CremateStillMay");
+    if (caller.slot <= 0) return true;
+    coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    if (!s || caller.generation == 0 || s->peerGenerationForSlot(caller.slot) != caller.generation) return false;
+    Caller seat{caller.slot, caller.generation, false};
+    seat.playerId = s->ProvedGuidForSlotWithToken(caller.slot, caller.generation);
+    // A seat whose proof a kick has already cleared: the node's default does not answer for it.
+    if (seat.playerId.empty()) return false;
+    constexpr const char* kNode = "multivoid.cremate";
+    const coop::commands::NodeDecl* decl = Commands().FindNode(kNode);
+    return PermissionCheck(seat, kNode, decl != nullptr && decl->defaultGranted);
+}
 
 coop::commands::Registry& Commands() {
     UE_ASSERT_GAME_THREAD("command_sync::Commands");

@@ -26,10 +26,19 @@ class Session;
 struct CommandReplyPayload;
 }  // namespace coop::net
 
+namespace coop::moderation::cremate {
+struct ReplySeat;
+}  // namespace coop::moderation::cremate
+
 namespace coop::command_sync {
 
 // Store the session pointer (subsystems Install, beside chat_sync's). Atomic.
 void Install(coop::net::Session* s);
+
+// Whether the seat that sent a player to the crematorium may still do it: the host and the console always; a client
+// while its seat holds the same occupancy and the id proved for it holds multivoid.cremate, asked as the dispatcher
+// asks a command's node. The /cremate order carries it. Game thread.
+bool CremateStillMay(const coop::moderation::cremate::ReplySeat& caller);
 
 // THE production registry: filled once, on first use, with the built-ins; it exists for the
 // process with or without a session (solo play dispatches too). The verbs of later lanes register

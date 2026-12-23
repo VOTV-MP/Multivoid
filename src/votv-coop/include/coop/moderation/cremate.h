@@ -5,8 +5,9 @@
 // cremator's burn volume taking the player's puppet in is the landing; the host then shuts the door and, when the
 // machine is idle, pulls its lever. The machine kills the player on the player's own screen, the host reads that death
 // off the pose stream and ends the player's session with the Cremated end reason, but only for a death the player's
-// burning bit had announced first. What happens is told to the caller and to the other admins as plain lines. This file
-// reaches the commands layer only through the reply and log functions it is handed. Game thread throughout.
+// burning bit had announced first. The caller's right is asked again before the lever and before the kick. What happens
+// is told to the caller and to the other admins as plain lines. This file reaches the commands layer only through the
+// functions it is handed: the reply, the log, and the order's stillMay. Game thread throughout.
 
 #pragma once
 
@@ -41,6 +42,9 @@ struct Order {
     ReplySeat              caller;      // told every outcome
     std::vector<ReplySeat> told;        // the other admins, told the same outcome lines
     coop::permissions::Action kickRecord;  // written to the action log when the trip ends in the kick
+    // Whether the caller may still do this. Asked where the trip acts, never per tick: before the machine is started
+    // and before the kick. Null answers yes.
+    bool (*stillMay)(const ReplySeat& caller) = nullptr;
 };
 
 // Started: the trip is under way. The rest refuse and do nothing. NoSession: no running hosted session. Gone: the
@@ -66,8 +70,8 @@ void Install();
 void Tick();
 
 // The slot's occupant left: its trip ends ("left before the end"), unless the session itself is ending, when it is
-// dropped without a line. A caller's departure changes nothing here: the trip goes on and the transport drops the lines
-// to its old seat.
+// dropped without a line. A caller's departure is not acted on here: the trip goes on until its next question to
+// stillMay, and the transport drops the lines to the old seat.
 void OnDisconnectSlot(int slot);
 
 // The session ended: every trip is dropped without a line.
