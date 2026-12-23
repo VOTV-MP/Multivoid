@@ -273,6 +273,7 @@ void TestWhatDeletes(Checker& check, const std::wstring& root) {
     s.Keep(stuck.id, stuck.bytes);
     s.Settle();
     check(s.Has(stuck.id, 10) && Reads(s, 9, stuck.id, 10, Answer::Product), "once it can be deleted it is replaced");
+    check(s.Current().hashMisses == 2, "each read of a file that did not hash is counted");
 
     s.DevBlind(true);
     check(!s.Has(good.id, 10) && !s.KeptFile(good.id).empty() && Reads(s, 6, good.id, 10, Answer::Miss),

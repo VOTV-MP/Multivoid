@@ -74,6 +74,7 @@ struct Now {
     State                   state = State::Off;
     size_t                  writes = 0;    // queued or in hand
     uint32_t                dropped = 0;   // not kept for the line of waiting writes
+    uint32_t                hashMisses = 0;   // reads of a kept file that did not hash to its name
 };
 Now Current();
 

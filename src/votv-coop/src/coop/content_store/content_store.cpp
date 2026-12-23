@@ -64,6 +64,7 @@ struct Store::Shared {
     size_t                  waitingBytes = 0;
     size_t                  writes = 0;
     uint32_t                dropped = 0;
+    uint32_t                hashMisses = 0;
     uint32_t                revision = 0;
 
     std::wstring      root;   // the content folder, set before the thread runs
@@ -322,9 +323,10 @@ Done Store::Shared::ReadKept(const Job& job) {
             if (says)
                 UE_LOGW("content_store: a kept file does not hash to its name -- %s",
                         deleted ? "deleted" : "it could not be deleted and is no longer held");
+            std::lock_guard<std::mutex> lk(mu);
+            ++hashMisses;
             if (!deleted) {
                 damaged.insert(job.id);
-                std::lock_guard<std::mutex> lk(mu);
                 index.Remove(job.id);
                 ++revision;
             }
@@ -510,6 +512,7 @@ Now Store::Current() const {
     now.state = s_->state;
     now.writes = s_->writes;
     now.dropped = s_->dropped;
+    now.hashMisses = s_->hashMisses;
     return now;
 }
 

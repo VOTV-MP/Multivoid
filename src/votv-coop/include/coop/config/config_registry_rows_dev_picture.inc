@@ -2,7 +2,7 @@
 // its arms and its reds. Included by config_registry_rows_dev_siblings.inc after the switch rows, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|flag|ownpick|cross|join|deny|policyoff|forged|record|hostrefresh|clientrefresh|hostile|record_client|birth",
+CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|flag|ownpick|cross|join|deny|policyoff|forged|record|hostrefresh|clientrefresh|hostile|record_client|birth|rejoin|cached|damaged",
     "VOTVCOOP_PICTURE_DRILL",
     "Drill (BOTH peers, the same value; one client): a custom picture is the host's, by its file name and by its bytes. The host "
     "writes drill pictures into the rig's asset folder (rig_asset_folder, the same path on both peers: an arm says INVALID when it is "
@@ -41,11 +41,21 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "copy a record with a blank name; PASS at the record's landing when the copy still names the host's picture, FAIL when it does not. "
     "birth (all): the host's player holds a named flag (Hold Object) and drops it (simulateDrop), which births a new flag from its record; "
     "the client says FAIL at the host's word when its copy of the new flag does not name the host's picture, PASS when it shows the "
-    "texture its store holds. Reds: prop_act_hostrun_pre_off on the client (frame..flag), prop_act_state_off (frame..flag) and "
+    "texture its store holds. rejoin, cached and damaged (run with --rejoin --rejoin-marker \"rig: MARK picture-kept\" "
+    "--rejoin-env VOTVCOOP_PICTURE_DRILL_LIFE=2): the host paints three frames; the client's first life (content.custom all) "
+    "shows them, waits until its store keeps the three files and nothing is left to write, and says that line; damaged first "
+    "turns one byte of picture 0's kept file. The second life is judged when every row is in and nothing is left to do: rejoin "
+    "asks nothing and holds all three; cached (life 2 under content.custom=cached) asks nothing, holds three, and the host's "
+    "fourth piece, painted while the client was gone, is not held and shows the class default; damaged counts one kept file "
+    "that did not hash, asks once and holds three; then PASS when each copy shows its picture. Reds: prop_act_hostrun_pre_off on the client (frame..flag), prop_act_state_off (frame..flag) and "
     "prop_act_reach_off (forged), picture_claim_off (record) and picture_drill_no_deny (deny) on the host, prop_act_born_off with "
     "prop_act_state_off (birth, the host); picture_red_gate_off (join), fieldmask_client_keep_off (record_client), "
+    "content_red_store_blind (rejoin, cached) and content_red_store_hash_off (damaged), both given to the second life only, "
     "picture_red_reappend_off (clientrefresh), picture_red_idcheck_off (hostile, wrongid) and picture_red_wantcheck_off (hostile, begin) "
     "on the client.")
+CFG_INT(picture_drill_life, "picture_drill_life", "dev", 1, 1, 2, "VOTVCOOP_PICTURE_DRILL_LIFE",
+    "Which life of a picture_drill two-life arm (rejoin, cached, damaged) this CLIENT is in: 1 the first join, 2 the one after "
+    "it was killed and came back. The rig sets it with --rejoin-env.")
 CFG_FLAG(picture_claim_off, "picture_claim_off", "dev", false, "VOTVCOOP_PICTURE_CLAIM_OFF",
     "Developer red arm of the picture drill's record arm (the HOST): never set. The lane does not claim the pieces' record field, "
     "so a client's record writes the host's frame's name and the drill must say FAIL.")

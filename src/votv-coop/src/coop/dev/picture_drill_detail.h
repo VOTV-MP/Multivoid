@@ -1,12 +1,14 @@
 // coop/dev/picture_drill_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the picture drill's files share.
 // picture_drill.cpp holds the arm, the verdict, the words, the piece reads and the tick; picture_drill_host.cpp the host's
 // states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
-// reading of what its copies show, decided at the POST of each copy's paint; picture_drill_fixtures.cpp the host's picture files.
+// reading of what its copies show, decided at the POST of each copy's paint; picture_drill_twolife.cpp the client's half of the
+// arms that come back to a server; picture_drill_fixtures.cpp the host's picture files.
 // content_button_drill.cpp makes its host offer a picture with the same files, frame spawn and pick.
 // Game thread only.
 
 #pragma once
 
+#include "coop/custom_picture/custom_picture_dev.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 #include "ue_wrap/core/types.h"
 
@@ -20,7 +22,7 @@ namespace coop::net { class Session; }
 namespace coop::dev::picture_drill::detail {
 
 enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh, Hostile,
-                           RecordClient, Birth };
+                           RecordClient, Birth, Rejoin, Cached, Damaged };
 
 // The words of the DevDrillMarker lane (tag kPicture). Control words are below kControlMax; a data word has the high bit set
 // and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none). An id word has
@@ -34,6 +36,7 @@ inline constexpr uint32_t kRowSeen = 6;  // client to host (deny): picture 0's r
 inline constexpr uint32_t kRetired = 7;  // host to client (deny): picture 1 is shown, picture 0 is no longer kept
 inline constexpr uint32_t kServed = 8;   // host to client (deny): the host decided its answer to picture 0's Want
 inline constexpr uint32_t kShown = 9;      // client to host (the refresh arms): the copy shows the held texture of picture 0
+inline constexpr uint32_t kKept = 10;      // client to host (the two-life arms): its first life's pictures are kept, it is to be killed
 inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
 inline constexpr uint32_t kPiecesIn = 12;  // client to host (hostile, ids): every forged-name piece's copy has been through the gate
 inline constexpr uint32_t kBound = 13;     // client to host (birth): its copy of the host's new piece is here
@@ -74,6 +77,11 @@ bool IsPickArm();
 bool UsesTwoPictures();
 // The refresh pair: hostrefresh (the host rewrites picture 0's file and imports) and clientrefresh (the client holds a second picture no piece shows, then imports).
 bool IsRefreshArm();
+// The arms that come back to a server (rejoin, cached, damaged): the client is killed once its store keeps the host's three
+// pictures and a new process joins the same host.
+bool IsTwoLifeArm();
+// 1, or 2 for the client that came back (the row picture_drill_life).
+int Life();
 bool On();
 bool IsHostRole();
 void Fact(const char* fmt, ...);
@@ -132,6 +140,18 @@ void HostileArm();
 // event (HostileArm's watcher), and only the bound (INVALID) runs here.
 void HostileTick(coop::net::Session& s);
 
+// The row of picture `n` of the host's run in `list` on this client: the host's name for it is mvdrill_<its process id>_<n>.png.
+bool FixtureRow(uint8_t list, int n, coop::custom_picture::dev::Row& out);
+
+// ---- the two-life arms, the client's half (picture_drill_twolife.cpp) ----
+
+// Each tick from the client's start: the time of the first row, for the line of how long the pictures took.
+void TwoLifeSeeRows();
+uint64_t FirstRowAt();   // 0 before a row came
+// The arm's tick once the paint judgement has begun. True when nothing is left to do but wait: the first life said the line it
+// is killed on, or the verdict is said.
+bool TwoLifeTick(coop::net::Session& s);
+
 // ---- the client's reading of what its copies show (picture_drill_shown.cpp) ----
 
 // The list the copy's kind reads (a frame's by its own size). False when it does not read.
@@ -152,7 +172,8 @@ bool PaintWatchReady();
 void JudgeBegin();
 // The bound: INVALID when a picture never landed on its copy. Never a verdict of PASS or FAIL.
 void JudgeTick();
-// The refresh arms judge twice. The first look is done when the one piece shows the texture its store holds (no verdict is said then).
+// The refresh arms judge twice. The first look is done when the one piece shows the texture its store holds (no verdict is said then;
+// a two-life arm's first look is the same, over its three pieces).
 // The second look (JudgeSecond, once the host's kRefreshed has come) judges the piece against the piece word and the id word the host
 // sent after its refresh: PASS at the POST that shows the texture the store holds for that id, FAIL at one that shows another after
 // the id landed. In clientrefresh the second look says no PASS: SecondLookDone says the piece shows the texture its store holds for the
@@ -160,6 +181,10 @@ void JudgeTick();
 bool FirstLookDone();
 void JudgeSecond();
 bool SecondLookDone();
+// The two-life arms' second life: its counts are decided, so the PASS may follow, at once or at the last piece's paint.
+void JudgeDecided();
+// When the last piece was first seen to show its picture; 0 before any did.
+uint64_t LastShownAt();
 
 // ---- the host's picture files (picture_drill_fixtures.cpp) ----
 namespace fixture {
@@ -179,6 +204,8 @@ uint32_t Posts();
 // with miniz); first it removes the `mvdrill_*.png` a killed run left in every list's folder there. False, said, when a folder or a
 // file could not be made; what was written is removed by End.
 bool Write(const std::wstring& root, const std::vector<ue_wrap::main_gamemode_pictures::List>& lists);
+// Writes picture `n`, one Write did not make, into `list`'s folder under `root`; removed by End. False, said, when it could not be.
+bool Add(const std::wstring& root, ue_wrap::main_gamemode_pictures::List list, int n);
 // Writes picture `n` again into each list's folder under `root`, with another pattern (the same name, other bytes): the files Write
 // made, removed by End. False, said, when a file could not be written.
 bool Rewrite(const std::wstring& root, const std::vector<ue_wrap::main_gamemode_pictures::List>& lists, int n);

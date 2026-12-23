@@ -76,6 +76,9 @@ std::string TagOf() {
     case Arm::Hostile: return "picture-hostile";
     case Arm::RecordClient: return "picture-record_client";
     case Arm::Birth: return "picture-birth";
+    case Arm::Rejoin: return "picture-rejoin";
+    case Arm::Cached: return "picture-cached";
+    case Arm::Damaged: return "picture-damaged";
     case Arm::Off: break;
     }
     return "picture";
@@ -150,6 +153,9 @@ Arm CurrentArm() {
                : v == "hostile" ? Arm::Hostile
                : v == "record_client" ? Arm::RecordClient
                : v == "birth" ? Arm::Birth
+               : v == "rejoin" ? Arm::Rejoin
+               : v == "cached" ? Arm::Cached
+               : v == "damaged" ? Arm::Damaged
                                : Arm::Off;
     }();
     return arm;
@@ -163,6 +169,16 @@ bool IsPickArm() {
 bool UsesTwoPictures() { return IsPickArm() || CurrentArm() == Arm::Forged; }
 
 bool IsRefreshArm() { return CurrentArm() == Arm::Hostrefresh || CurrentArm() == Arm::Clientrefresh; }
+
+bool IsTwoLifeArm() {
+    const Arm a = CurrentArm();
+    return a == Arm::Rejoin || a == Arm::Cached || a == Arm::Damaged;
+}
+
+int Life() {
+    static const int life = static_cast<int>(coop::config::ResolveInt(::coop::config_registry::rows::picture_drill_life));
+    return life;
+}
 
 bool On() { return CurrentArm() != Arm::Off; }
 bool IsHostRole() { return g_isHost; }

@@ -48,7 +48,8 @@ namespace {
 enum class HSt {
     Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe,
     JoinAnnounce, RecordClientWait, BirthHold, BirthDrop, BirthFind, BirthBound,
-    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, HostileIn, HostileTrigger, Finished
+    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, HostileIn, HostileTrigger,
+    KeptWait, Rejoin, RejoinImport, RejoinPick, Finished
 };
 HSt g_h = HSt::Begin;
 uint64_t g_stepAt = 0;
@@ -64,6 +65,7 @@ uint32_t g_importBase = 0;     // an import: the POSTs before the call
 uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
 std::wstring g_root;           // the rig's asset folder: the only place the fixtures are written
 CPD::Id g_oldId{};             // the refresh arms: the id the host announced for the piece before its refresh
+bool g_rejoined = false;       // the two-life arms: the client left after its first life, as the arm has it
 
 // One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class), the list its kind reads and,
 // for a poster, whether it is the WALL piece (poster_c_C) placed the way the game's own placement makes it.
@@ -123,6 +125,10 @@ std::vector<Spec> SpecsOf(Arm cur) {
     // hostile: one frame the host's own file paints; the ids forge adds the pieces the forged rows name, and a last one that paints
     // with the file, which is the announce the forge rides on
     case Arm::Hostile: return std::vector<Spec>(CurrentForge() == Forge::Ids ? CPD::kForgedIds + 1 : 1, Spec{Arm::Frame, 0, L::PicsH});
+    // the two-life arms: three pictures of one list (cached paints its fourth when the client has left)
+    case Arm::Rejoin:
+    case Arm::Cached:
+    case Arm::Damaged: return std::vector<Spec>(fixture::kPerList, Spec{Arm::Frame, 0, L::PicsH});
     case Arm::Frame: return {{cur, 0, L::PicsH}, {cur, 0, L::PicsH}};
     case Arm::Poster: return {{cur, -1, L::Posters}, {cur, -1, L::Posters}};
     case Arm::Rug: return {{cur, -1, L::Rugs}, {cur, -1, L::Rugs}};
@@ -142,8 +148,9 @@ std::vector<MGP::List> ListsOfArm() {
 // The arms whose pieces the host paints with its own pictures.
 bool PaintsFixtures(Arm cur) { return cur != Arm::Off && cur != Arm::Ownpick && cur != Arm::Record; }
 
-// The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, every other arm's take picture 0.
-int PictureOf(size_t piece) { return UsesTwoPictures() ? static_cast<int>(piece) : 0; }
+// The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, a two-life arm's take a picture each, every
+// other arm's take picture 0.
+int PictureOf(size_t piece) { return UsesTwoPictures() || IsTwoLifeArm() ? static_cast<int>(piece) : 0; }
 
 // A custom piece: its `custom` flag set before its begin play, where it has one.
 void PreBegin(void*, void* actor) {
@@ -173,31 +180,36 @@ void* PlaceWall(const PieceKind& k, const ue_wrap::FVector& at, const std::wstri
     return E::FinishDeferredSpawn(p, at, rot, &scale) ? p : nullptr;
 }
 
-// The pieces of the arm, `dist` cm along the host player's facing, side by side.
-bool SpawnPieces(float dist) {
+constexpr size_t kPerRow = 10;   // more pieces than that stand in rows 80 cm apart
+
+// Piece `n` of a row of `count`, `dist` cm along the host player's facing.
+bool SpawnOne(const Spec& spec, size_t n, size_t count, float dist) {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
     if (!me || !E::TryGetActorLocation(me, at)) return false;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
+    const float first = -60.f * static_cast<float>(std::min(count, kPerRow) - 1);
+    const float side = first + 120.f * static_cast<float>(n % kPerRow);
+    const float ahead = dist + 80.f * static_cast<float>(n / kPerRow);
+    const ue_wrap::FVector to{at.X + fwd.X * ahead - fwd.Y * side, at.Y + fwd.Y * ahead + fwd.X * side, at.Z};
+    const PieceKind& kind = spec.wall ? WallKind() : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
+    void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : SpawnPiece(kind, to);
+    if (!p) return false;
+    Piece pc;
+    pc.kind = &kind;
+    pc.list = spec.list;
+    pc.wall = spec.wall;
+    pc.ref.Set(p);
+    g_pieces.push_back(std::move(pc));
+    Fact("spawned %ls at (%.0f, %.0f, %.0f), list %u", kind.cls, to.X, to.Y, to.Z, static_cast<unsigned>(spec.list));
+    return true;
+}
+
+// The pieces of the arm, side by side.
+bool SpawnPieces(float dist) {
     const std::vector<Spec> specs = SpecsOf(CurrentArm());
-    constexpr size_t kPerRow = 10;   // more pieces than that stand in rows 80 cm apart
-    const float first = -60.f * static_cast<float>(std::min(specs.size(), kPerRow) - 1);
-    for (size_t n = 0; n < specs.size(); ++n) {
-        const Spec& spec = specs[n];
-        const float side = first + 120.f * static_cast<float>(n % kPerRow);
-        const float ahead = dist + 80.f * static_cast<float>(n / kPerRow);
-        const ue_wrap::FVector to{at.X + fwd.X * ahead - fwd.Y * side, at.Y + fwd.Y * ahead + fwd.X * side, at.Z};
-        const PieceKind& kind = spec.wall ? WallKind() : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
-        void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : SpawnPiece(kind, to);
-        if (!p) return false;
-        Piece pc;
-        pc.kind = &kind;
-        pc.list = spec.list;
-        pc.wall = spec.wall;
-        pc.ref.Set(p);
-        g_pieces.push_back(std::move(pc));
-        Fact("spawned %ls at (%.0f, %.0f, %.0f), list %u", kind.cls, to.X, to.Y, to.Z, static_cast<unsigned>(spec.list));
-    }
+    for (size_t n = 0; n < specs.size(); ++n)
+        if (!SpawnOne(specs[n], n, specs.size(), dist)) return false;
     return true;
 }
 
@@ -372,6 +384,9 @@ void HostTick(coop::net::Session& s) {
         case Arm::Hostile: return Go(HSt::Finished);   // the announce is the forge's trigger: the client's watcher says the verdict
         case Arm::Deny: SendWords(s, 1); return Go(HSt::DenyRow);
         case Arm::Policyoff: SendWords(s, 1); return Go(HSt::Finished);
+        case Arm::Rejoin:
+        case Arm::Cached:
+        case Arm::Damaged: SendBatch(s); return Go(HSt::KeptWait);   // the client leaves once its store keeps the pictures
         default:
             SendWords(s, 1);
             MarkServeBase();
@@ -380,14 +395,17 @@ void HostTick(coop::net::Session& s) {
     case HSt::JoinWait:
         if (!PeerSaid(kReady)) return;  // the joiner's world is ready: its copies' names come now, its table's rows as the encodes land
         return Go(HSt::JoinAnnounce);
-    case HSt::JoinAnnounce:
-        // The host encoded nothing before this peer: the announce of each picture is the word's id, so the words wait for it.
-        if (!AllAnnounced()) {
+    case HSt::JoinAnnounce: {
+        // The host encoded nothing before this peer: the announce of each picture is the word's id, so the words wait for it. A
+        // two-life arm's pieces take their element ids again: the host was alone in between.
+        const wchar_t* unnamed = L"";
+        if (!PiecesNamed(unnamed) || !AllAnnounced()) {
             Late("a picture the host painted was never announced after the joiner came", kBoundMs);
             return;
         }
         SendBatch(s);
         return Go(HSt::Finished);
+    }
     case HSt::WaitPick:
         if (!PeerSaid(kPicked)) {
             Late("the client's pick word never came", kWalkBoundMs);
@@ -628,6 +646,28 @@ void HostTick(coop::net::Session& s) {
         std::snprintf(said, sizeof(said), "a client's forged record did not write the host's frame: it still holds '%ls'", name.c_str());
         return Pass(said);
     }
+    case HSt::KeptWait:
+        return;   // the client's leave moves on (HostOnDisconnect)
+    case HSt::Rejoin:
+        // The host is alone. cached paints a fourth piece with a picture the client's store has never held.
+        if (CurrentArm() != Arm::Cached) return Go(HSt::JoinWait);
+        if (!fixture::Add(g_root, MGP::List::PicsH, fixture::kPerList)) return Invalid("the fourth picture could not be written");
+        g_importBase = fixture::Posts();
+        if (!fixture::Import()) return Invalid("the game's importAssets did not run");
+        return Go(HSt::RejoinImport);
+    case HSt::RejoinImport: {
+        if (fixture::Posts() == g_importBase) {
+            Late("the host's importAssets never posted", kBoundMs);
+            return;
+        }
+        if (!fixture::Listed(MGP::List::PicsH, fixture::kPerList)) return Invalid("the game's list does not hold the fourth picture");
+        const size_t n = fixture::kPerList;
+        if (!SpawnOne(Spec{Arm::Frame, 0, MGP::List::PicsH}, n, n, kSpawnAheadCm)) return Invalid("the fourth piece did not spawn");
+        return Go(HSt::RejoinPick);
+    }
+    case HSt::RejoinPick:
+        if (!CallPick(g_pieces.back().ref.Get(), fixture::Name(fixture::kPerList))) return Invalid("the host's own pick did not run");
+        return Go(HSt::JoinWait);
     case HSt::Finished:
         return;
     }
@@ -644,9 +684,18 @@ void HostEnd() {
 // the verdict: the pieces destroyed, the files deleted, importAssets once more. Before it, the disconnect is a boot relaunch (the
 // client died before its world was ready): the host keeps its state, its pieces and its fixtures, and waits for the relaunched
 // client's kReady. A verdict already said (here, or by the client: its kEnded) leaves no second one, and the end runs.
+// In a two-life arm the first leave after the client's kKept is the arm's own: the host keeps pieces and files, takes its marker
+// base anew, so the first life's words are gone, and waits for the next.
 void HostOnDisconnect() {
     if (Ended() || PeerSaid(kEnded)) return HostEnd();
     if (!PeerSaid(kReady)) return;
+    if (IsTwoLifeArm() && !g_rejoined && PeerSaid(kKept)) {
+        g_rejoined = true;
+        MarkBase();
+        for (Piece& p : g_pieces) p.eid = 0;
+        Fact("the client left with its pictures kept -- waiting for it to come back");
+        return Go(HSt::Rejoin);
+    }
     Invalid("the client left mid-arm");
 }
 

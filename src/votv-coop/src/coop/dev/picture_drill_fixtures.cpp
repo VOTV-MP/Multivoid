@@ -58,10 +58,13 @@ const wchar_t* FolderOf(MGP::List list) {
 }
 
 // A solid colour of its own per (list, n, variant), with a stripe of the inverse across it, so no two pictures share a byte stream.
+// The host's process id shifts the colours, so no run's picture has the bytes, and so the id, of an earlier run's kept file.
 // Variant 1 is the same picture's file written again with another pattern (the refresh arms).
 std::vector<uint8_t> Pixels(MGP::List list, int n, int variant) {
     const int k = static_cast<int>(list) * kPerList + n + variant * 40;
-    const uint8_t base[3] = {static_cast<uint8_t>(60 + k * 29), static_cast<uint8_t>(200 - k * 17), static_cast<uint8_t>(30 + k * 53)};
+    const uint32_t salt = static_cast<uint32_t>(::GetCurrentProcessId()) * 2654435761u;   // a multiplicative hash of the id
+    const uint8_t base[3] = {static_cast<uint8_t>(60 + k * 29 + (salt >> 8)), static_cast<uint8_t>(200 - k * 17 + (salt >> 16)),
+                             static_cast<uint8_t>(30 + k * 53 + (salt >> 24))};
     std::vector<uint8_t> px(static_cast<size_t>(kSide) * kSide * 4);
     for (int y = 0; y < kSide; ++y) {
         for (int x = 0; x < kSide; ++x) {
@@ -176,6 +179,17 @@ bool Write(const std::wstring& root, const std::vector<MGP::List>& lists) {
         }
     }
     Fact("wrote %zu picture file(s) under '%ls'", g_written.size(), root.c_str());
+    return true;
+}
+
+bool Add(const std::wstring& root, MGP::List list, int n) {
+    const fs::path file = fs::path(root) / FolderOf(list) / Name(n);
+    g_written.push_back(file);
+    if (!WritePng(file, list, n, 0)) {
+        Fact("the picture '%ls' could not be written", file.c_str());
+        return false;
+    }
+    Fact("wrote picture %d into list %u", n, static_cast<unsigned>(list));
     return true;
 }
 

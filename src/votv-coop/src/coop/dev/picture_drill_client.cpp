@@ -83,16 +83,6 @@ void StartWalk() {
     Go(CSt::Walk);
 }
 
-// The row of picture `n` of the host's run in `list`: the host's name for it is mvdrill_<its process id>_<n>.png.
-bool FixtureRow(uint8_t list, int n, CPD::Row& out) {
-    const std::wstring tail = L"_" + std::to_wstring(n) + L".png";
-    for (size_t i = 0; CPD::RowAt(i, out); ++i) {
-        if (out.list != list || out.name.compare(0, 8, L"mvdrill_") != 0) continue;
-        if (out.name.size() >= tail.size() && out.name.compare(out.name.size() - tail.size(), tail.size(), tail) == 0) return true;
-    }
-    return false;
-}
-
 // The pick arms' and the forged arm's verdict, at the host's second word: its piece holds `want`, and so must this copy. With
 // `picture`, the copy must also show that picture's texture (held here).
 void JudgeAnswer(const std::wstring& want, const char* pass, const CPD::Row* picture = nullptr) {
@@ -147,7 +137,9 @@ void OnRecordLand(void* actor, const std::wstring&) {
 }
 
 // The arms whose copies are judged at the POST of their paint (picture_drill_shown.cpp).
-bool JudgesAtPaint() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross || CurrentArm() == Arm::Birth || IsRefreshArm(); }
+bool JudgesAtPaint() {
+    return CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross || CurrentArm() == Arm::Birth || IsRefreshArm() || IsTwoLifeArm();
+}
 
 // The arms that read the family's writes on this client's copies (picture_drill_shown.cpp's write seam).
 bool WatchesWrites() { return JudgesAtPaint() || CurrentArm() == Arm::RecordClient; }
@@ -223,8 +215,9 @@ void RefreshTick(N::Session& s) {
 // What each arm needs of this client's content.custom (the rig sets it with --client-config), said INVALID when it is another.
 const char* PolicyWanted(CPO::Mode mode) {
     const Arm a = CurrentArm();
+    if (a == Arm::Cached && Life() == 2) return mode != CPO::Mode::Cached ? "cached" : nullptr;
     if ((IsPickArm() || a == Arm::Cross || a == Arm::Join || a == Arm::Hostile || a == Arm::Forged || a == Arm::RecordClient ||
-         a == Arm::Birth || IsRefreshArm()) &&
+         a == Arm::Birth || IsRefreshArm() || IsTwoLifeArm()) &&
         mode != CPO::Mode::All)
         return "all";
     if (a == Arm::Deny && mode != CPO::Mode::Ask) return "ask";
@@ -234,8 +227,18 @@ const char* PolicyWanted(CPO::Mode mode) {
 
 }  // namespace
 
+bool FixtureRow(uint8_t list, int n, CPD::Row& out) {
+    const std::wstring tail = L"_" + std::to_wstring(n) + L".png";
+    for (size_t i = 0; CPD::RowAt(i, out); ++i) {
+        if (out.list != list || out.name.compare(0, 8, L"mvdrill_") != 0) continue;
+        if (out.name.size() >= tail.size() && out.name.compare(out.name.size() - tail.size(), tail.size(), tail) == 0) return true;
+    }
+    return false;
+}
+
 void ClientTick(N::Session& s) {
     if (coop::players::Registry::Get().LocalPeerId() != 1) return;  // slot 1 is the drill's client; a second one only watches
+    if (IsTwoLifeArm()) TwoLifeSeeRows();
     switch (g_c) {
     case CSt::WaitStart:
         if (!RuleOn()) return;
@@ -277,6 +280,10 @@ void ClientTick(N::Session& s) {
         return HostileTick(s);   // every verdict is said at a lane event; only the bound runs here
     case CSt::Judge:
         if (IsRefreshArm()) return RefreshTick(s);
+        if (IsTwoLifeArm()) {
+            if (TwoLifeTick(s)) Go(CSt::Finished);
+            return;
+        }
         return JudgeTick();   // each piece is judged at the POST of its copy's paint: only the bound runs here
     case CSt::WaitPiece: {
         if (DataCount() < 1) {

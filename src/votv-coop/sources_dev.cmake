@@ -712,6 +712,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/picture_drill_host.cpp
     src/coop/dev/picture_drill_hostile.cpp
     src/coop/dev/picture_drill_shown.cpp
+    src/coop/dev/picture_drill_twolife.cpp
     src/coop/dev/claims_drill.cpp
     src/coop/dev/claims_drill_client.cpp
     src/coop/dev/claims_drill_host.cpp

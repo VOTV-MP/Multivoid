@@ -10,6 +10,8 @@
 //   hostrefresh -- the host writes picture 0's file again and imports: the copy shows the texture of the new id.
 //   clientrefresh -- the host repaints the piece with picture 1; the client's own importAssets lists the picture no piece shows again.
 //   forged, record -- a client's forged ask and its own forged record change nothing on the host.
+//   rejoin, cached, damaged -- the client is killed once its store keeps the pictures and comes back: nothing is asked for (cached
+//     shows them with downloads off and no other), and a kept file that was damaged is asked for once. Lives: picture_drill_life.
 //   hostile -- the host forges one thing (the picture_forge knob); the client says PASS at the refusal it meets, FAIL where it applies.
 
 #pragma once
@@ -22,7 +24,8 @@ namespace coop::dev::picture_drill {
 void Tick(coop::net::Session* session);
 
 // A session's end: the client's walk is cancelled. The host's drill end (its pieces, its picture files) runs when its client left
-// after its kReady (the arm says INVALID); a client that left before it is a boot relaunch and the host waits for the next.
+// after its kReady (the arm says INVALID); a client that left before it is a boot relaunch and the host waits for the next, as a
+// two-life arm does after its first life.
 void OnDisconnect();
 
 }  // namespace coop::dev::picture_drill
