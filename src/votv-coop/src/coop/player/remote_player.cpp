@@ -427,7 +427,8 @@ void RemotePlayer::Tick() {
         // rising edge and put back on the falling one. Under a body fall the Mesh is the fallen body
         // and shows the tint; under the plush the kel meshes are hidden, so only the nameplate flashes.
         // PROBE (hurt_flash_gc_probe): slot 0's material class before the flash, a collection forced inside
-        // it, and the class after the restore -- a skin material the collection took shows as a changed class.
+        // it, and the class after the restore -- a material the collection took shows as a changed class; a picture
+        // it took does not (hurt_tint_drill compares the pictures).
         static const bool sHfg = coop::config::ResolveFlag(::coop::config_registry::rows::hurt_flash_gc_probe);
         auto hfgClasses = [this](const char* when) {
             void* a = E::PuppetBodyMaterial(actor_, false, 0);

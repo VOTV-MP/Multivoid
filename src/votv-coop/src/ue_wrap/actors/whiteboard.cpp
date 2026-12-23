@@ -584,8 +584,9 @@ bool TextureSize(void* texture, int32_t& width, int32_t& height) {
     // A render target has no size function: it says its size in its own SizeX and SizeY properties.
     void* targetClass = R::FindClass(L"TextureRenderTarget2D");
     if (targetClass && R::IsDescendantOfAny(own, &targetClass, 1)) {
-        const int32_t offX = R::FindPropertyOffset(targetClass, L"SizeX");
-        const int32_t offY = R::FindPropertyOffset(targetClass, L"SizeY");
+        static int32_t offX = -1, offY = -1;  // an engine class: its layout holds for the process
+        if (offX < 0) offX = R::FindPropertyOffset(targetClass, L"SizeX");
+        if (offY < 0) offY = R::FindPropertyOffset(targetClass, L"SizeY");
         int32_t x = 0, y = 0;
         if (!ReadField(texture, offX, x) || !ReadField(texture, offY, y) || x < 1 || y < 1) return false;
         width = x;
