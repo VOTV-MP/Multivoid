@@ -219,6 +219,7 @@
 #include "coop/dev/cookier_drill.h"  // [dev] the Cookier's walk on every machine
 #include "coop/dev/possessor_drill.h"  // [dev] a client's kerfus possessor digs and possesses nothing
 #include "coop/dev/screen_visit_drill.h"  // [dev] the main desk's visitors on every machine
+#include "coop/dev/child_prop_drill.h"  // [dev] a bunkhouse door breaks on every machine
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/bulk_drill.h"  // [dev] the bulk transfer's rules, each judged at its event
 #include "coop/dev/pry_drill.h"  // [dev] a stuck pryable pried off its wall, watched on both peers
@@ -461,6 +462,7 @@ void EndSession() {
     coop::dev::cookier_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::possessor_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::screen_visit_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::child_prop_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::pried_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bulk_drill::OnDisconnect();  // [dev] the host keeps its place (the client leaving is a leg); a client's drill ends with its process
     coop::dev::pi3_drill::OnDisconnect();  // [dev] a spawner mid-arm is abandoned, a still peer lets go
@@ -540,6 +542,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::cookier_drill::Tick(&session);  // [dev] the Cookier drill (a latched read when off)
     coop::dev::possessor_drill::Tick(&session);  // [dev] the possessor drill (a single read when off)
     coop::dev::screen_visit_drill::Tick(&session);  // [dev] the visitors drill (a latched read when off)
+    coop::dev::child_prop_drill::Tick(&session);  // [dev] the bunkhouse door drill (a latched read when off)
     coop::dev::pried_drill::Tick(&session);  // [dev] the pried-prop drill (a single read when off)
     coop::dev::bulk_drill::Tick(&session);  // [dev] the bulk transfer drill (a latched bool read when off)
     coop::dev::recycled_slot_drill::Tick();  // [dev] the recycled-slot drill (a single read when off)

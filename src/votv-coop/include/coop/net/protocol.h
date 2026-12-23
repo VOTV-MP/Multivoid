@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 382;
+inline constexpr uint16_t kProtocolVersion = 383;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1844,6 +1844,15 @@ enum class ReliableKind : uint16_t {
     // player until a "no", its end or this player's leave, which takes the wisp when the last word was "yes"; an answer
     // still queued as the link closes is lost, and the wisp stays. Never relayed; not pre-world.
     WispTouchAnswer = 454,
+    // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
+    // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
+    // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
+    // refused at the host's receive edge; never relayed; not pre-world. ChildPropBreakPayload.
+    ChildPropBreak = 543,
+    // CLIENT->HOST: this client's swing landed on such a prop, which a HitIntent cannot name. Queued per sender, judged by
+    // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
+    // ChildPropHitAskPayload.
+    ChildPropHitAsk = 544,
 };
 
 #pragma pack(push, 1)
@@ -2280,6 +2289,23 @@ struct PryAskPayload {
 };
 static_assert(sizeof(PryAskPayload) == 44, "PryAskPayload must be 44 bytes");
 static_assert(sizeof(PryAskPayload) <= 256 - 20 - 8, "PryAskPayload must fit in one reliable datagram");
+
+// A child-actor prop the host broke (ChildPropBreak): its class, and its portable key (coop/element/portable_identity).
+struct ChildPropBreakPayload {
+    WireKey cls;   // 32
+    WireKey key;   // 32
+};
+static_assert(sizeof(ChildPropBreakPayload) == 64, "ChildPropBreakPayload must be 64 bytes");
+
+// A client's swing at one (ChildPropHitAsk): the damage it claims, which the host caps at the held item's most, and the
+// struck point, which the host judges.
+struct ChildPropHitAskPayload {
+    WireKey cls;         // 32
+    WireKey key;         // 32
+    float   damage;      // 4
+    float   hitLoc[3];   // 12
+};
+static_assert(sizeof(ChildPropHitAskPayload) == 80, "ChildPropHitAskPayload must be 80 bytes");
 
 // A client's scoop of a trash pile (ChipScrapAsk): the pile's element id (element::kInvalidId, 0xFFFFFFFF, for a pile with
 // none) and its place. An id the host cannot resolve to a live pile is refused; only an ask with no id is found by place.

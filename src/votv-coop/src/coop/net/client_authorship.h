@@ -199,6 +199,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::AtvPartIntent:
     case ReliableKind::AtvSpawnAsk:
     case ReliableKind::PryAsk:
+    case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChipScrapAsk:
     case ReliableKind::OvenProgressState:
     case ReliableKind::ShotReport:
@@ -342,6 +343,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BuryState:
     case ReliableKind::BuryAnswer:
     case ReliableKind::ShotEffect:
+    case ReliableKind::ChildPropBreak:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

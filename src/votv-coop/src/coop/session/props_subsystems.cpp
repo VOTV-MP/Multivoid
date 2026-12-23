@@ -28,6 +28,7 @@
 #include "coop/props/prop_food_sync.h"
 #include "coop/props/prop_hold_claim.h"
 #include "coop/props/prop_nametag.h"
+#include "coop/props/child_prop_break.h"
 #include "coop/props/prop_pry_host.h"
 #include "coop/props/prop_pry_sync.h"
 #include "coop/props/prop_record_refresh.h"
@@ -91,6 +92,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_stick_sync::OnDisconnect());  // drop commit-pending stick records
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_sync::OnDisconnect());  // the session's pry counters and its pried-keys record
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_host::OnDisconnect());  // the host's pry counters (a sender's queue goes with its slot)
+    COOP_CLEANUP_STEP("disconnect", coop::child_prop_break::OnDisconnect());  // the refusals; the broken doors go with the world
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_state::OnDisconnect());  // the states held, the told states and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_fire::OnDisconnect());  // the copies' fire cancels, counted
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_health::OnDisconnect());  // the marks, the remembered figures and the counts

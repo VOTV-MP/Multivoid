@@ -9,6 +9,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/hit_intent.h"
 #include "coop/props/active_drive.h"
+#include "coop/props/child_prop_break.h"
 #include "coop/props/prop_damage_gate.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_syncer_host.h"
@@ -62,6 +63,8 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
     // type check.
     const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
     if (eid == EL::kInvalidId) {
+        // A level building's own prop has no element on any machine: the host is asked by its class and portable key.
+        if (coop::child_prop_break::AskHit(c.object, swing.damage, swing.hitLoc)) return coop::hit_intent::kClaimedUnsent;
         if (!g_unboundSaid) {
             g_unboundSaid = true;
             UE_LOGI("hit_target_prop: a swing at a prop not yet bound to the host's is lost");

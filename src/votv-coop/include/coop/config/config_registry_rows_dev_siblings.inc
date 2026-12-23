@@ -234,3 +234,5 @@
 #include "coop/config/config_registry_rows_dev_player_data.inc"
 // The helper drill's rows: its own file, one concept, included as _dev_pile.inc is above.
 #include "coop/config/config_registry_rows_dev_helper.inc"
+// The bunkhouse door drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_child_prop.inc"
