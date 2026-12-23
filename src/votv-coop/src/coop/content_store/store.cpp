@@ -19,6 +19,8 @@
 #include <exception>
 #include <mutex>
 #include <new>
+#include <optional>
+#include <string>
 #include <system_error>
 #include <thread>
 #include <unordered_set>
@@ -427,30 +429,36 @@ Store::Store(bool says, uint64_t waitingMax) : s_(std::make_shared<Shared>(says,
 Store::~Store() { Stop(); }
 
 void Store::Start(const std::filesystem::path& modData, std::optional<uint64_t> bytes, HashFn hash) {
-    std::lock_guard<std::mutex> lk(s_->mu);
-    if (s_->started || s_->stop.load()) return;
-    s_->started = true;
-    s_->hash = hash;   // before the thread that reads it
-    s_->bound = bytes;
-    ++s_->revision;
-    if (!modData.empty()) s_->root = files::LongPath(modData / L"content");
-    if (s_->root.empty()) {
-        if (s_->says) UE_LOGI("content_store: no folder to keep files in");
-        return;
+    bool noFolder = false;
+    std::optional<std::string> noThread;
+    {
+        std::lock_guard<std::mutex> lk(s_->mu);
+        if (s_->started || s_->stop.load()) return;
+        s_->started = true;
+        s_->hash = hash;   // before the thread that reads it
+        s_->bound = bytes;
+        ++s_->revision;
+        if (!modData.empty()) s_->root = files::LongPath(modData / L"content");
+        noFolder = s_->root.empty();
+        if (!noFolder) {
+            Job scan;
+            scan.what = Job::What::Scan;
+            s_->jobs.push_back(std::move(scan));
+            s_->state = State::Scanning;
+            try {
+                std::thread thread([shared = s_] { shared->Run(); });
+                ::SetThreadPriority(thread.native_handle(), THREAD_PRIORITY_BELOW_NORMAL);
+                thread.detach();
+            } catch (const std::system_error& e) {
+                s_->jobs.clear();
+                s_->state = State::Off;
+                noThread = e.what();
+            }
+        }
     }
-    Job scan;
-    scan.what = Job::What::Scan;
-    s_->jobs.push_back(std::move(scan));
-    s_->state = State::Scanning;
-    try {
-        std::thread thread([shared = s_] { shared->Run(); });
-        ::SetThreadPriority(thread.native_handle(), THREAD_PRIORITY_BELOW_NORMAL);
-        thread.detach();
-    } catch (const std::system_error& e) {
-        s_->jobs.clear();
-        s_->state = State::Off;
-        if (s_->says) UE_LOGE("content_store: the thread did not start (%s) -- no file is kept", e.what());
-    }
+    if (!s_->says) return;
+    if (noFolder) UE_LOGI("content_store: no folder to keep files in");
+    if (noThread) UE_LOGE("content_store: the thread did not start (%s) -- no file is kept", noThread->c_str());
 }
 
 void Store::SetBound(std::optional<uint64_t> bytes) {
@@ -499,22 +507,24 @@ bool Store::TakeDone(Done& out) {
 }
 
 void Store::Keep(const Id& id, std::vector<uint8_t> bytes) {
+    bool firstDrop = false;
     {
         std::lock_guard<std::mutex> lk(s_->mu);
         if (s_->state == State::Off || s_->stop.load() || !s_->bound || *s_->bound == 0) return;
         if (s_->waitingBytes + bytes.size() > s_->waitingMax) {
-            if (s_->dropped++ == 0 && s_->says) UE_LOGW("content_store: too much waits to be written -- not every file is kept");
-            return;
+            firstDrop = s_->dropped++ == 0;
+        } else {
+            Job job;
+            job.what = Job::What::Write;
+            job.id = id;
+            job.data = std::move(bytes);
+            const size_t size = job.data.size();
+            s_->jobs.push_back(std::move(job));
+            s_->waitingBytes += size;
+            ++s_->writes;
         }
-        Job job;
-        job.what = Job::What::Write;
-        job.id = id;
-        job.data = std::move(bytes);
-        const size_t size = job.data.size();
-        s_->jobs.push_back(std::move(job));
-        s_->waitingBytes += size;
-        ++s_->writes;
     }
+    if (firstDrop && s_->says) UE_LOGW("content_store: too much waits to be written -- not every file is kept");
     s_->wake.notify_one();
 }
 
